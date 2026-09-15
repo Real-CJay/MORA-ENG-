@@ -17,7 +17,8 @@ This approves the roadmap direction, not service activation or spending.
 - Stage 11: implemented; curriculum migration applied to the existing live backend on 2026-09-14 to repair missing RPCs. See [verification and migration mapping](stage-11-curriculum.md). Frontend deployment remains separate.
 - Stage 12.1: implemented locally; see [curriculum administration and checks](stage-12-1-curriculum-admin.md). No production migration or deployment performed.
 - Legacy security repair: applied to the existing backend; user reports the supplied manual checks passed on 2026-09-15. Local icon fix and verification are recorded in [repair handoff](legacy-security-repair.md).
-- Tutorial redirect maintenance: fixed locally; manual first-visit acceptance pending (see below). Next product stage: 12.2 (placements, ordering and publication). Remaining Stage 12 parts and Stages 13-19 remain unimplemented.
+- Tutorial redirect maintenance: committed locally; manual first-visit acceptance pending (see below).
+- Stage 12.2: implemented locally with shared identities, explicit semester linking, placements, ordering and publication/archive controls. See [contract and rollout](stage-12-2-curriculum.md). Migration not applied live. Next: 12.3 after content-storage/cost decisions. Remaining Stage 12 parts and Stages 13-19 remain unimplemented.
 - Approved pre-Stage-10 maintenance: [tool compatibility checks and file inventory](tool-sync.md).
   This supports stage verification; it does not add or renumber a product stage.
 - Production client revision and full hosted/device acceptance remain unverified.
@@ -259,10 +260,11 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Next implementation unit: **12.2**, using synthetic/local backend
-verification first. Stage 11's production migration remains a prerequisite for
-live admin use, not a reason to create another hosted project. Before starting
-12.3, resolve the content-storage and cost-control decisions explicitly.
+Next implementation unit: **12.3**, after explicit content-storage and cost-control
+decisions. Stage 12.2's additive migration must precede its admin-client deployment;
+do not create another hosted project. Production SQL and deployment need separate
+authorization. Existing department mappings are explicit admin actions, not guessed
+by the migration.
 
 Stage 12 acceptance: admin/student/guest permissions; unchanged existing admin
 tabs; hierarchy and shared IDs; draft confidentiality; revision conflicts;

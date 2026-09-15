@@ -133,7 +133,10 @@
     const clean={schemaVersion:1,visibility:'published',revision:raw.revision};
     const maps={};
     const text=(value,max)=>{if(typeof value!=='string'||value.length>max)throw Error('INVALID_CATALOG');return value;};
-    for(const name of collections){
+    if(raw.identityVersion!==undefined&&raw.identityVersion!==1)throw Error('INVALID_CATALOG');
+    const names=raw.identityVersion===1?[...collections,'department_identities','stream_identities']:collections;
+    if(raw.identityVersion===1)clean.identityVersion=1;
+    for(const name of names){
       if(!Array.isArray(raw[name])||raw[name].length>10000)throw Error('INVALID_CATALOG');
       maps[name]=new Map();
       clean[name]=raw[name].map(row=>{
@@ -143,6 +146,8 @@
         if(name==='semesters'){if(!['common','departmental'].includes(row.kind))throw Error('INVALID_CATALOG');item.kind=row.kind;}
         if(name==='departments'||name==='placements')item.semester_id=row.semester_id;
         if(name==='streams'||name==='placements')item.department_id=row.department_id??null;
+        if(raw.identityVersion===1&&['departments','streams'].includes(name))item.identity_id=row.identity_id??null;
+        if(name==='stream_identities')item.department_identity_id=row.department_identity_id;
         if(name==='placements'){item.module_id=row.module_id;item.stream_id=row.stream_id??null;}
         if(name==='modules'){
           item.description=text(row.description,2000);
@@ -152,6 +157,16 @@
         }
         maps[name].set(item.id,item);return item;
       }).sort((a,b)=>a.sort_order-b.sort_order||a.id.localeCompare(b.id));
+    }
+    if(clean.identityVersion===1){
+      const links=new Set();
+      for(const i of clean.stream_identities)if(!maps.department_identities.has(i.department_identity_id))throw Error('INVALID_CATALOG');
+      for(const type of ['departments','streams'])for(const row of clean[type])if(row.identity_id){
+        const identity=maps[type==='departments'?'department_identities':'stream_identities'].get(row.identity_id);
+        const key=JSON.stringify([type,row.identity_id,row.semester_id||row.department_id]);
+        if(!identity||links.has(key)||(type==='streams'&&maps.departments.get(row.department_id)?.identity_id!==identity.department_identity_id))throw Error('INVALID_CATALOG');
+        links.add(key);row.label=identity.label;
+      }
     }
     for(const d of clean.departments)if(maps.semesters.get(d.semester_id)?.kind!=='departmental')throw Error('INVALID_CATALOG');
     for(const s of clean.streams)if(!maps.departments.has(s.department_id))throw Error('INVALID_CATALOG');
@@ -226,7 +241,15 @@
     await refresh();return response.data;
   }
   window.getStreams=getStreams;
-  window.MoraCurriculum={initialize,refresh,invalidate,applyPending,getStatus,adminSnapshot,write,isModuleAvailable,validateSnapshot};
+  function departmentModules(identityId){
+    if(!catalog?.department_identities?.some(i=>i.id===identityId))return [];
+    return catalog.semesters.map(semester=>{
+      const departments=catalog.departments.filter(d=>d.semester_id===semester.id&&d.identity_id===identityId);
+      const ids=new Set(catalog.placements.filter(p=>p.semester_id===semester.id&&departments.some(d=>d.id===p.department_id)).map(p=>p.module_id));
+      return {semester,modules:[...ids].map(id=>moduleView(catalog.modules.find(m=>m.id===id)))};
+    }).filter(group=>group.modules.length);
+  }
+  window.MoraCurriculum={initialize,refresh,invalidate,applyPending,getStatus,adminSnapshot,write,isModuleAvailable,validateSnapshot,departmentModules};
   window.addEventListener?.('online',()=>refresh());
   window.addEventListener?.('mora-auth-ready',()=>{invalidate();if(config)refresh();});
   runCurriculumRegistryAssertions();

@@ -16,4 +16,11 @@ function snapshot(revision=1){
       {...row('empty_module',''),module_id:'empty',semester_id:'sem1',department_id:null,stream_id:null}]
   };
 }
-module.exports={subjects,snapshot};
+function identitySnapshot(){
+ const data=snapshot();data.identityVersion=1;
+ data.department_identities=['mechanical','civil'].map(id=>({id:'identity_'+id,label:id==='mechanical'?'Mechanical':'Civil',status:'published',sort_order:0}));
+ data.stream_identities=[{id:'identity_mechatronics',label:'Mechatronics',department_identity_id:'identity_mechanical',status:'published',sort_order:0}];
+ for(const d of data.departments)d.identity_id='identity_'+d.id;
+ data.streams[0].identity_id='identity_mechatronics';return data;
+}
+module.exports={subjects,snapshot,identitySnapshot};

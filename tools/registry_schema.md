@@ -1,6 +1,17 @@
 # Mora Quiz Programme Registry Schema
 
-## Current authority (Stage 11)
+## Current authority (Stage 12.2 additive extension)
+
+See [Stage 12.2](../docs/stage-12-2-curriculum.md). Catalog schemaVersion remains
+1 with optional identityVersion=1, department_identities and stream_identities
+arrays, and nullable identity_id on semester-specific department/stream entries.
+New admin controls require the extension. Bundled/old public catalogs remain
+readable; no label-based identity inference. Snapshot labels are canonical when
+linked; old stored labels are compatibility fields, not independent names.
+`MoraCurriculum.departmentModules(identityId)` returns semester groups with
+deduplicated modules across all placements/streams for that identity. Enrollment
+filter UI remains Stage 13. Existing module/progress IDs and registry helpers
+are unchanged. Import tooling must not mint module IDs from department labels.
 
 The persistent contract is [Stage 11](../docs/stage-11-curriculum.md): separate
 semesters, departments, streams, modules and placements, exposed through the

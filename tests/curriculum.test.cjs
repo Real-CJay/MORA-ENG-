@@ -14,6 +14,23 @@ function environment(storage=new Map()){
   const options={project:'synthetic-project',rpc:(...args)=>rpc(...args),accountGeneration:()=>account,navigationGeneration:()=>nav,isBusy:()=>busy};
   return {c,api:c.MoraCurriculum,storage,options,events,setReply:v=>reply=v,setRpc:v=>rpc=v,account:()=>account++,navigate:()=>nav++,busy:v=>busy=v};
 }
+
+test('shared department filter spans semesters, survives renames/cache, rejects broken identities',async()=>{
+ const e=environment(),data=fixture.identitySnapshot();
+ data.semesters.push({id:'sem3',label:'Semester 3',kind:'departmental',status:'published',sort_order:3});
+ data.departments.push({...data.departments[0],id:'mechanical3',semester_id:'sem3'});
+ data.placements.push({...data.placements.find(p=>p.id==='shared_math'),id:'shared3',semester_id:'sem3',department_id:'mechanical3',stream_id:null});
+ e.setReply(data);await e.api.initialize(e.options);
+ assert.deepEqual(Array.from(e.api.departmentModules('identity_mechanical'),g=>g.semester.id),['sem2','sem3']);
+ for(const g of e.api.departmentModules('identity_mechanical'))assert.equal(g.modules[0].key,'math');
+ data.revision++;data.department_identities[0].label='Renamed';await e.api.refresh();
+ assert.equal(e.c.getDepartments('sem3')[0].label,'Renamed');
+ const offline=environment(e.storage);offline.setRpc(async()=>{throw Error('offline');});await offline.api.initialize(offline.options);
+ assert.equal(offline.api.departmentModules('identity_mechanical').length,2);
+ for(const mutate of [d=>d.department_identities[0].status='draft',d=>d.departments[0].identity_id='missing',d=>d.stream_identities[0].department_identity_id='missing',d=>d.departments.push({...d.departments[0],id:'duplicate'})]){
+  const invalid=structuredClone(data);mutate(invalid);assert.throws(()=>e.api.validateSnapshot(invalid),/INVALID_CATALOG/);
+ }
+});
 test('published placements share original subject/answer identity; streams and unavailable modules',async()=>{
   const e=environment(),q=e.c.SUBJECTS.math.pastUnit;
   await e.api.initialize(e.options);

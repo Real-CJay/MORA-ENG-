@@ -8,6 +8,12 @@
   "excludedUntracked": ["AI exports/*", ".local-reports/*"],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "curriculum-identities": {
+      "revision": 1,
+      "paths": ["supabase/migrations/*_shared_curriculum_identities.sql", "tests/curriculum-identities.test.cjs", "js/curriculum_registry.js", "js/app_curriculum_admin.js", "tests/curriculum-admin*", "tests/curriculum-fixture.cjs", "tests/curriculum.test.cjs", "docs/stage-12-2-curriculum.md", "tools/registry_schema.md"],
+      "tests": ["curriculum-identities", "curriculum-runtime", "curriculum-admin", "offline"],
+      "manual": "Synthetic admin desktop/mobile flows; migration first on authorized backend. Confirm existing identity mappings manually; never infer by label."
+    },
     "legacy-security": {
       "revision": 1,
       "paths": ["supabase/migrations/*_legacy_function_permissions.sql", "supabase/migrations/*_public_leaderboard_boundary.sql", "tests/legacy-security.test.cjs", "tests/legacy-functions-fixture.sql", "docs/legacy-security-repair.md"],

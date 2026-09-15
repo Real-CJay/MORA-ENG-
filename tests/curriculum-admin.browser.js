@@ -5,7 +5,7 @@
   const until=async fn=>{for(let i=0;i<300;i++){if(fn())return;await tick();}throw Error('Timed out: '+fn);};
   const root=()=>document.querySelector('#mora-curriculum-admin'),form=()=>root()?.querySelector('form');
   const clickText=text=>{const b=[...root().querySelectorAll('button')].find(b=>b.textContent===text);if(!b)throw Error('Missing button '+text);b.click();};
-  const field=(name,value)=>{const input=form().elements[name];input.value=value;input.dispatchEvent(new Event(name==='kind'?'change':'input',{bubbles:true}));};
+  const field=(name,value)=>{const input=form().elements[name];input.value=value;input.dispatchEvent(new Event(input.tagName==='SELECT'?'change':'input',{bubbles:true}));};
   const submit=async()=>{form().requestSubmit();await until(()=>!root()?.textContent.includes('Saving…')&&!root()?.textContent.includes('Loading curriculum…'));};
   const open=async()=>{document.querySelector('#admin-tab-curriculum').click();await until(()=>root()?.querySelector('nav'));};
   const originalConfirm=window.confirm;let confirmations=0;window.confirm=()=>{confirmations++;return true;};
@@ -13,14 +13,29 @@
     await open();assert(root().textContent.includes('All modules'),'hierarchy and module catalog render');
     clickText('New semester');field('label','Synthetic semester');field('kind','departmental');await submit();
     const sem=testCatalog.semesters.find(r=>r.label==='Synthetic semester');assert(sem?.status==='draft'&&sem.id.startsWith('semester_'),'draft semester uses generated ID');
-    root().querySelector('[data-create="departments"][data-parent="'+sem.id+'"]').click();field('label','Synthetic department');await submit();
-    const dep=testCatalog.departments.find(r=>r.label==='Synthetic department');assert(dep?.semester_id===sem.id,'department created beneath selected semester');
-    root().querySelector('[data-create="streams"][data-parent="'+dep.id+'"]').click();field('label','Synthetic stream');await submit();
+    root().querySelector('[data-create="departments"][data-parent="'+sem.id+'"]').click();field('identity_id','identity_mechanical');await submit();
+    const dep=testCatalog.departments.find(r=>r.semester_id===sem.id);assert(dep?.identity_id==='identity_mechanical','department linked beneath selected semester');
+    root().querySelector('[data-create="streams"][data-parent="'+dep.id+'"]').click();field('identity_id','identity_mechatronics');await submit();
     assert(testCatalog.streams.some(r=>r.department_id===dep.id),'stream created beneath selected department');
     clickText('New module');field('label','Synthetic new module');field('description','Only metadata');await submit();
     const mod=testCatalog.modules.find(r=>r.label==='Synthetic new module');assert(mod?.content_kind==='none'&&!testCatalog.placements.some(p=>p.module_id===mod.id),'new module remains unplaced without content');
     const before=testWrites.length;field('label','   ');await submit();assert(testWrites.length===before,'blank labels cannot write');
     field('label','Renamed draft');await submit();assert(testWrites.at(-1).p_patch.label==='Renamed draft'&&Object.keys(testWrites.at(-1).p_patch).length===1,'update includes only changed fields');
+    field('sort_order','-5');await submit();assert(testWrites.at(-1).p_patch.sort_order===-5,'order writes numeric field only');
+    window.confirm=()=>false;clickText('Publish');await tick();assert(mod.status==='draft','publication can be cancelled');
+    window.confirm=()=>true;clickText('Publish');await until(()=>root().textContent.includes('Saved values confirmed')&&!root().textContent.includes('Saving…')&&!root().textContent.includes('Loading curriculum…'));assert(mod.status==='published','publication confirms then refreshes');
+    const place=[...root().querySelectorAll('[data-create="placements"]')].find(b=>b.closest('details').querySelector('summary').textContent.startsWith('Synthetic common semester'));
+    place.click();field('module_id',mod.id);await submit();
+    const placement=testCatalog.placements.find(p=>p.module_id===mod.id);assert(placement?.status==='draft'&&placement.semester_id==='sem1','new placement references existing module');
+    clickText('Publish');await until(()=>root().textContent.includes('Saved values confirmed')&&!root().textContent.includes('Saving…')&&!root().textContent.includes('Loading curriculum…'));assert(placement.status==='published','placement publishes independently');
+    clickText('Archive');await until(()=>root().textContent.includes('Saved values confirmed')&&!root().textContent.includes('Saving…')&&!root().textContent.includes('Loading curriculum…'));assert(placement.status==='archived'&&form().querySelector('[type="submit"]').disabled,'archive preserves record and makes it read-only');
+    root().querySelector('[data-record="'+mod.id+'"]').click();clickText('Return to draft');await until(()=>root().textContent.includes('Saved values confirmed')&&!root().textContent.includes('Saving…')&&!root().textContent.includes('Loading curriculum…'));
+    clickText('New shared department');field('label','Electrical test');await submit();
+    const identity=testCatalog.department_identities.find(i=>i.label==='Electrical test');assert(identity?.status==='draft','shared department defaults to draft');
+    root().querySelector('[data-create="departments"][data-parent="'+sem.id+'"]').click();field('identity_id',identity.id);await submit();
+    const linked=testCatalog.departments.find(d=>d.identity_id===identity.id);assert(!!linked,'admin explicitly selects shared identity');
+    root().querySelector('[data-record="'+identity.id+'"]').click();field('label','Electrical renamed');await submit();
+    assert(root().querySelector('[data-record="'+linked.id+'"]').textContent.includes('Electrical renamed'),'canonical rename reaches linked semester entry');
     root().querySelector('[data-record="math"]').click();field('label','Published correction');window.confirm=()=>false;await submit();
     assert(testCatalog.modules.find(m=>m.id==='math').label!=='Published correction','published correction can be cancelled');
     window.confirm=()=>true;await submit();assert(testCatalog.modules.find(m=>m.id==='math').label==='Published correction','published correction confirmed');
@@ -33,7 +48,7 @@
     assert(form().textContent.includes(idText.match(/ID: ([a-z0-9_-]+)/)[1]),'retry retains generated ID');await submit();
     assert(testCatalog.modules.filter(m=>m.label==='Lost before').length===1,'retry creates one module');
     clickText('New module');field('label','Lost after');testFailure='after';await submit();const writes=testWrites.length;
-    clickText('Reload and review');await until(()=>root().textContent.includes('Saved values confirmed'));
+    clickText('Reload and review');await until(()=>root().textContent.includes('Saved values confirmed')&&!root().textContent.includes('Saving…')&&!root().textContent.includes('Loading curriculum…'));
     assert(testWrites.length===writes&&testCatalog.modules.filter(m=>m.label==='Lost after').length===1,'lost acknowledgement reconciles without another write');
     field('label','My conflicting edit');testCatalog.revision++;await submit();assert(root().textContent.includes('Another edit'),'conflict requires review');
     clickText('Reload and review');await until(()=>!root().textContent.includes('Loading curriculum…'));assert(form().elements.label.value==='My conflicting edit','conflict preserves entered values');await submit();
@@ -51,6 +66,7 @@
     const failedReads=readCalls;await tick();assert(readCalls===failedReads,'read failure is stable without automatic retry');testReadHook=null;clickText('Retry / refresh');await until(()=>!root().textContent.includes('Loading curriculum…'));assert(!root().textContent.includes('Could not load'),'explicit retry recovers');
     testReadHook=()=>new Promise(r=>release=r);clickText('Retry / refresh');await tick();document.querySelector('#admin-tab-settings').click();release();testReadHook=null;await tick();assert(!root()&&document.querySelector('#admin-panel').textContent==='Synthetic settings','late read cannot replace another tab');await open();
     const cache=JSON.parse(localStorage.getItem('mora_curriculum_v1:local-synthetic-admin'));assert(cache.visibility==='published'&&!cache.modules.some(m=>m.id===mod.id),'drafts absent from public cache');
+    assert(!cache.department_identities.some(i=>i.id===identity.id),'draft shared identities absent from cache');
     assert(!performance.getEntriesByType('resource').some(r=>/supabase|subject_data/.test(r.name)),'no hosted backend or real banks requested');
     return {passed:checks.length,checks,viewport:[innerWidth,innerHeight]};
   }finally{window.confirm=originalConfirm;testReadHook=null;testWriteHook=null;}

@@ -7,7 +7,7 @@ exports.html=()=>`<!doctype html><html><head><meta charset="utf-8"><meta name="v
 <button onclick="testOnline=!testOnline;dispatchEvent(new Event(testOnline?'online':'offline'))">Toggle offline</button>
 <div id="host"></div>
 <script>
-const SUBJECTS=${json(fixture.subjects())};let testCatalog=${json(fixture.snapshot())};
+const SUBJECTS=${json(fixture.subjects())};let testCatalog=${json(fixture.identitySnapshot())};
 testCatalog.modules.push({id:'archived',label:'Archived fixture',description:'',status:'archived',sort_order:0,color:'#6c8bef',icon:'book',content_kind:'none'});
 let testUser='admin',testAdmin=true,authGeneration=0,testOnline=true,testWrites=[],testFailure='',testReadHook=null,testWriteHook=null;
 Object.defineProperty(navigator,'onLine',{get:()=>testOnline,configurable:true});
@@ -20,7 +20,14 @@ async function testRpc(name,args){
   if(testReadHook)await testReadHook();
   if(args.p_admin&&!testAdmin)return {error:{message:'ADMIN_REQUIRED'}};
   const result=structuredClone(testCatalog);result.visibility=args.p_admin?'admin':'published';
-  if(!args.p_admin)for(const key of ['semesters','departments','streams','modules','placements'])result[key]=result[key].filter(r=>r.status==='published');
+  if(!args.p_admin){
+   for(const key of ['semesters','departments','streams','modules','placements','department_identities','stream_identities'])result[key]=result[key].filter(r=>r.status==='published');
+   result.stream_identities=result.stream_identities.filter(s=>result.department_identities.some(d=>d.id===s.department_identity_id));
+   result.departments=result.departments.filter(d=>result.semesters.some(s=>s.id===d.semester_id)&&(!d.identity_id||result.department_identities.some(i=>i.id===d.identity_id)));
+   result.streams=result.streams.filter(s=>result.departments.some(d=>d.id===s.department_id)&&(!s.identity_id||result.stream_identities.some(i=>i.id===s.identity_id)));
+   result.placements=result.placements.filter(p=>result.semesters.some(s=>s.id===p.semester_id)&&result.modules.some(m=>m.id===p.module_id)&&(!p.department_id||result.departments.some(d=>d.id===p.department_id))&&(!p.stream_id||result.streams.some(s=>s.id===p.stream_id)));
+  }
+  for(const type of ['departments','streams'])for(const row of result[type]){const i=result[type==='departments'?'department_identities':'stream_identities'].find(i=>i.id===row.identity_id);if(i)row.label=i.label;}
   return {data:result};
  }
  if(!testAdmin)return {error:{message:'ADMIN_REQUIRED'}};
