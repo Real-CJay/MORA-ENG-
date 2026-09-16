@@ -9,6 +9,32 @@ their explicitly scoped adapters are implemented.
 
 ## Scope and boundaries
 
+### 12.3.b execution decision — 2026-09-16
+
+The original Worker-only implementation was paused. Workers Free documents
+10 ms CPU per request. A local synthetic 4,000 × 4,000 RGB PNG (56,255 bytes,
+within the approved limits), decoded 100 times with Pillow 12.3.0, averaged
+12.19 ms process CPU and 12.26 ms wall time per decode. The first five-run check
+had coarse Windows process-clock resolution; the batch measurement reduces that
+quantization. Fixture creation was excluded. No real images/files were read or
+written and no dependencies were installed.
+
+This native local benchmark is a warning, not proof of Workers/Wasm performance.
+No compatible pinned Worker decoder has been certified against the 10 ms budget;
+the contract's full-decode gate remains unsatisfied. Do not weaken validation,
+claim image safety from headers, or silently upgrade Workers.
+
+Approved subsequent direction: Supabase Edge Functions handle authenticated
+upload reservations and validation; browsers upload directly to private R2 using
+short-lived, exact-size, create-only signed tickets. Workers Free is for later
+published-free delivery, not image decoding. No Vercel upload backend or second
+project. Full image decoding still requires a pinned Edge-compatible decoder and
+measured runtime acceptance in 12.3.c; byte hashes alone do not establish safety.
+The local private transport implementation is documented in
+[12.3.b handoff](stage-12-3-uploads.md). No hosted resources were changed.
+Sources: [Workers limits](https://developers.cloudflare.com/workers/platform/limits/),
+[Vercel function limits](https://vercel.com/docs/functions/limitations).
+
 - R2 Standard stores new image bytes and immutable JSON question packs. Existing
   backend stores references, versions, operation receipts and publication state,
   not full question/image payloads. Existing bundled banks remain untouched.

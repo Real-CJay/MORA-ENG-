@@ -12,7 +12,9 @@ This approves the roadmap direction, not service activation or spending.
 - Stage 12.3.a: [content/asset contract](stage-12-3-content-contract.md) approved
   on 2026-09-16. Limits, immutable identity rules, private staging,
   publication and synthetic acceptance are specified, not implemented. No live
-  upload support, migration or delivery change; 12.3.b local implementation authorized.
+  upload support or delivery change. 12.3.b private transport is implemented
+  locally; see [checks and remaining gates](stage-12-3-uploads.md). Admin upload
+  UI, complete validation, publication and hosted acceptance remain pending.
 
 - Baseline: main at `8686330`, including repairs `1573184`, `04ff920`, `f3dd264`.
 - 7.0C: closed for the approved local audit/repair scope; see [closeout](stage-7-0c-closeout.md).
@@ -52,6 +54,10 @@ This makes curriculum management dynamic while retaining the existing web applic
 - New question images **and versioned question JSON packs** will use R2 Standard.
   Existing bundled content stays unchanged. The user accepts possible R2
   overage charges; this is not a guaranteed-zero-cost design.
+- Approved execution: Supabase Edge issues authenticated private upload tickets
+  and verifies stored bytes; the browser sends files directly to R2. Full content
+  validation follows in 12.3.c. Worker CPU is reserved for later delivery, not
+  image decoding. Supabase remains the existing backend; no extra hosted project.
 - The user owns no custom domain. Keep the app on its existing Vercel address;
   add a small Cloudflare Worker with an R2 binding and a `workers.dev` address
   for development/early testing. This is a supporting delivery service in the
@@ -78,13 +84,13 @@ This makes curriculum management dynamic while retaining the existing web applic
   [R2 binding](https://developers.cloudflare.com/r2/get-started/workers-api/),
   [budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/).
 
-Next: **12.3.a contract approval**, before runtime implementation. Draft scope:
+Approved **12.3.a contract** scope:
 versioned JSON-only packs and manifests, immutable module/question/asset
 identities, checksums, bounded files, allowed image formats, existing live-answer
 compatibility, private staging, validated preview and revision-checked explicit
 publication. Specify retry/conflict/recovery behavior and synthetic acceptance
-tests. Exact limits, manifest fields and server operations remain to be reviewed;
-this decision does not silently establish a new live data schema.
+tests. See the approved contract for exact limits and identity rules; no existing
+live question schema or progress key is changed.
 
 - Keep static HTML/CSS/JavaScript, classic scripts and the existing backend.
   Database-driven content is compatible with static hosting. No Node/React/Next
@@ -276,9 +282,10 @@ Permissions must be enforced in the backend, not just by hidden buttons. [Supaba
     implementation: immutable asset IDs, module manifests, bounded file sizes,
     allowed formats and live-compatible answer fields. Decide question-pack
     storage separately; R2 image approval does not silently choose it.
-  - **12.3.b:** After separate activation/cost approval, introduce R2 image uploads
-    through a server-verified admin operation. Keep credentials server-side,
-    validate uploads and resolve asset references on an approved delivery origin.
+  - **12.3.b:** Implement private R2 upload transport locally; activation remains
+    separate. Supabase Edge verifies admins, reserves shared quotas and issues
+    immutable direct-upload tickets, then checks actual bytes/hash. Stored files
+    remain unvalidated/private until 12.3.c–d. Keep credentials server-side.
     Preserve bundled-image support; do not bulk-migrate existing banks.
   - **12.3.c:** Validate content and resolved assets before preview/publication.
     Keep schema-v2 preview support distinct from live scoring support. Reject
@@ -307,8 +314,9 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Next implementation unit: **12.3.a**, defining the contract using the approved
-R2/Workers Free early-testing direction above. Activation remains separate.
+Current unit: **12.3.b** private upload foundation. Next: finish its integration
+and hosted acceptance gates, then **12.3.c** full validation/preview. Activation
+remains separate; do not treat successful byte transport as content acceptance.
 Stage 12.2's additive migration must precede its admin-client deployment;
 do not create another hosted project. Production SQL and deployment need separate
 authorization. Existing department mappings are explicit admin actions, not guessed

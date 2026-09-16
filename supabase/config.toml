@@ -1,0 +1,4 @@
+[functions.content-upload]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/content-upload/index.js"

@@ -1,0 +1,35 @@
+import { AwsClient } from 'aws4fetch';
+import { createHandler, UploadError } from './core.mjs';
+import { createStorage } from './r2.mjs';
+
+const env = name => Deno.env.get(name);
+const base = env('SUPABASE_URL');
+async function jsonFetch(path, options) {
+  const response = await fetch(base + path, { ...options, signal: AbortSignal.timeout(8000), redirect: 'error' });
+  const data = await response.json();
+  return { response, data };
+}
+// Initialization fails closed when deployment secrets are absent.
+const handler = createHandler({
+  origins: (env('UPLOAD_ALLOWED_ORIGINS') || '').split(',').map(x => x.trim()).filter(Boolean),
+  storage: createStorage({ AwsClient, account: env('R2_ACCOUNT_ID'), bucket: env('R2_PRIVATE_BUCKET'), accessKeyId: env('R2_ACCESS_KEY_ID'), secretAccessKey: env('R2_SECRET_ACCESS_KEY') }),
+  async authenticate(token) {
+    const { response, data } = await jsonFetch('/auth/v1/user', { headers: { Authorization: token, apikey: env('SUPABASE_ANON_KEY') } });
+    if (!response.ok || !data.id || data.is_anonymous) throw new UploadError('SIGN_IN_REQUIRED', 401);
+    return data.id;
+  },
+  async manage(actor, action, payload) {
+    const key = env('SUPABASE_SERVICE_ROLE_KEY');
+    const { response, data } = await jsonFetch('/rest/v1/rpc/content_upload_manage', {
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_actor: actor, p_action: action, p_payload: payload })
+    });
+    if (!response.ok) {
+      const allowed = ['UPLOAD_ADMIN_REQUIRED', 'UPLOAD_INVALID_INPUT', 'UPLOAD_INVALID_ACTION', 'UPLOAD_OPERATION_CONFLICT', 'UPLOAD_MODULE_UNAVAILABLE', 'UPLOAD_DRAFT_LIMIT', 'UPLOAD_NOT_FOUND', 'UPLOAD_FILE_TYPE', 'UPLOAD_VERSION_LIMIT', 'UPLOAD_BYTE_BUDGET', 'UPLOAD_INTEGRITY'];
+      const code = allowed.includes(data?.message) ? data.message : 'UPLOAD_UNAVAILABLE';
+      throw new UploadError(code, code === 'UPLOAD_ADMIN_REQUIRED' ? 403 : code === 'UPLOAD_UNAVAILABLE' ? 503 : 409);
+    }
+    return data;
+  }
+});
+Deno.serve(handler);

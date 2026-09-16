@@ -8,6 +8,12 @@
   "excludedUntracked": ["AI exports/*", ".local-reports/*"],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "content-uploads": {
+      "revision": 1,
+      "paths": ["supabase/migrations/*_content_upload_reservations.sql", "supabase/functions/content-upload/*", "supabase/config.toml", "tests/content-upload.test.cjs", "tests/package.json", "tests/package-lock.json", "docs/stage-12-3-uploads.md"],
+      "tests": ["content-uploads"],
+      "manual": "Private transport only. Run synthetic local tests; live R2 conditional PUT, signed length, CORS and Edge acceptance remain gated before activation. No admin upload UI or publication yet."
+    },
     "guest-statistics": {
       "revision": 1,
       "paths": ["supabase/migrations/*_admin_guest_statistics.sql", "tests/guest-statistics.test.cjs"],
