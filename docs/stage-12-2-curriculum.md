@@ -1,5 +1,36 @@
 # Stage 12.2 — shared curriculum identities and publication
 
+## Authorized live backend update — 2026-09-16
+
+The user authorized application after seeing backend-not-ready and guest-statistics
+404 errors. Both migrations below are now applied to existing project
+`zjjvtqcuaqyccxdklvbs`; do not replay them. Earlier local-only statements below
+describe the original implementation handoff, not current backend status.
+
+| Local source | Live tracking version |
+| --- | --- |
+| 20260915163949_shared_curriculum_identities.sql | 20260916050657 |
+| 20260915165847_admin_guest_statistics.sql | 20260916050700 |
+
+The missing guest RPC now returns only the seven numeric aggregates consumed by
+Admin Statistics. A private, fixed-search-path function verifies the protected
+admin flag; the public wrapper is an invoker, with anonymous execution revoked.
+Existing guest table permissions/policies and records were not changed. Guest
+counts describe recorded guest IDs, not verified unique people. Conversion counts
+only existing linked records with user IDs; missing historical links are not guessed.
+
+Isolated SQL tests passed for both migrations, including admin/non-admin denial,
+empty/populated aggregates, duplicate guest IDs and revoked admin access. Live
+read-only checks confirmed public/admin identityVersion=1 and successful admin
+guest-statistics execution without returning user records or totals to agent context.
+Security advisors reported no new findings: the two intentional private-table
+RLS notices and existing paid leaked-password protection limitation remain.
+
+Manual check now: reload the normal app → Admin → Curriculum → Retry / refresh.
+The migration-required message should disappear. Statistics should no longer
+request a missing admin_guest_stats RPC. No frontend push/deployment or spending
+was performed. Hosted browser acceptance remains with the user.
+
 Implemented locally from `aec0444`. Classic scripts and existing registry/RPC
 boundaries retained. No live migration, deployment, new hosted project, spending,
 question inspection, enrollment or uploads in this unit.

@@ -18,7 +18,7 @@ This approves the roadmap direction, not service activation or spending.
 - Stage 12.1: implemented locally; see [curriculum administration and checks](stage-12-1-curriculum-admin.md). No production migration or deployment performed.
 - Legacy security repair: applied to the existing backend; user reports the supplied manual checks passed on 2026-09-15. Local icon fix and verification are recorded in [repair handoff](legacy-security-repair.md).
 - Tutorial redirect maintenance: committed locally; manual first-visit acceptance pending (see below).
-- Stage 12.2: implemented locally with shared identities, explicit semester linking, placements, ordering and publication/archive controls. See [contract and rollout](stage-12-2-curriculum.md). Migration not applied live. Next: 12.3 after content-storage/cost decisions. Remaining Stage 12 parts and Stages 13-19 remain unimplemented.
+- Stage 12.2: implemented with shared identities, explicit semester linking, placements, ordering and publication/archive controls. Its migration and the missing admin guest-statistics RPC were applied live with authorization on 2026-09-16. See [contract and rollout](stage-12-2-curriculum.md). No frontend deployment performed in that repair. Next: 12.3 after content-storage/cost decisions. Remaining Stage 12 parts and Stages 13-19 remain unimplemented.
 - Approved pre-Stage-10 maintenance: [tool compatibility checks and file inventory](tool-sync.md).
   This supports stage verification; it does not add or renumber a product stage.
 - Production client revision and full hosted/device acceptance remain unverified.

@@ -8,6 +8,12 @@
   "excludedUntracked": ["AI exports/*", ".local-reports/*"],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "guest-statistics": {
+      "revision": 1,
+      "paths": ["supabase/migrations/*_admin_guest_statistics.sql", "tests/guest-statistics.test.cjs"],
+      "tests": ["guest-statistics"],
+      "manual": "Admin Statistics should load guest aggregates without a missing RPC. Non-admins must remain denied."
+    },
     "curriculum-identities": {
       "revision": 1,
       "paths": ["supabase/migrations/*_shared_curriculum_identities.sql", "tests/curriculum-identities.test.cjs", "js/curriculum_registry.js", "js/app_curriculum_admin.js", "tests/curriculum-admin*", "tests/curriculum-fixture.cjs", "tests/curriculum.test.cjs", "docs/stage-12-2-curriculum.md", "tools/registry_schema.md"],
