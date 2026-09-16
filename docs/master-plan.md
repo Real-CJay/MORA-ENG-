@@ -42,6 +42,45 @@ This makes curriculum management dynamic while retaining the existing web applic
 
 ## Architecture and cost direction
 
+### Stage 12.3 storage decision — approved 2026-09-16
+
+- New question images **and versioned question JSON packs** will use R2 Standard.
+  Existing bundled content stays unchanged. The user accepts possible R2
+  overage charges; this is not a guaranteed-zero-cost design.
+- The user owns no custom domain. Keep the app on its existing Vercel address;
+  add a small Cloudflare Worker with an R2 binding and a `workers.dev` address
+  for development/early testing. This is a supporting delivery service in the
+  existing repository, not a second frontend or framework rewrite.
+- Use Workers Free initially. Domain purchase, paid Workers upgrades, R2
+  subscription activation, production SQL and deployment require separate
+  explicit authorization. No service has been activated by this decision.
+- Workers Free currently allows 100,000 requests/day across the account;
+  exhaustion can interrupt delivery. Its limit does not cap R2 storage or
+  operation charges. R2 Standard includes 10 GB-month storage, 1 million Class A
+  and 10 million Class B operations monthly; overages are billed. Recheck terms
+  before activation, estimate retained versions and requests, and configure
+  usage warnings. Alerts are notifications, not spending caps.
+- Keep R2 buckets private by default. The Worker must expose only explicitly
+  published free assets/packs; no arbitrary object-key proxy, public drafts or
+  future premium files. Server-verified admin access is required for uploads
+  and draft preview. CORS is not authentication.
+- Revisit a custom domain and delivery capacity before business-critical/store
+  release. Do not use the testing-only `r2.dev` public endpoint as production
+  delivery. Provider-independent asset IDs allow later origin changes.
+- Sources checked 2026-09-16: [R2 pricing](https://developers.cloudflare.com/r2/pricing/),
+  [Worker limits](https://developers.cloudflare.com/workers/platform/limits/),
+  [Worker routing guidance](https://developers.cloudflare.com/workers/configuration/routing/),
+  [R2 binding](https://developers.cloudflare.com/r2/get-started/workers-api/),
+  [budget alerts](https://developers.cloudflare.com/billing/manage/budget-alerts/).
+
+Next: **12.3.a contract approval**, before runtime implementation. Draft scope:
+versioned JSON-only packs and manifests, immutable module/question/asset
+identities, checksums, bounded files, allowed image formats, existing live-answer
+compatibility, private staging, validated preview and revision-checked explicit
+publication. Specify retry/conflict/recovery behavior and synthetic acceptance
+tests. Exact limits, manifest fields and server operations remain to be reviewed;
+this decision does not silently establish a new live data schema.
+
 - Keep static HTML/CSS/JavaScript, classic scripts and the existing backend.
   Database-driven content is compatible with static hosting. No Node/React/Next
   rewrite, build-step migration or second application is planned.
@@ -263,8 +302,9 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Next implementation unit: **12.3**, after explicit content-storage and cost-control
-decisions. Stage 12.2's additive migration must precede its admin-client deployment;
+Next implementation unit: **12.3.a**, defining the contract using the approved
+R2/Workers Free early-testing direction above. Activation remains separate.
+Stage 12.2's additive migration must precede its admin-client deployment;
 do not create another hosted project. Production SQL and deployment need separate
 authorization. Existing department mappings are explicit admin actions, not guessed
 by the migration.
