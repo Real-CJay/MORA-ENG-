@@ -313,6 +313,11 @@ Add exercises and an editor first. Separately approve automated execution, secur
 
 ## Verification and approval gates
 
+Approved scoped Sample bank UI repair (2026-09-16): clearer folder/answer cards,
+selection highlighting and mobile navigation, matching curriculum-admin clarity.
+No new sample formats, live scoring or data changes; see
+`docs/stage-9-sample-explorer.md`. This maintenance does not advance the roadmap.
+
 - Test admin versus student permissions, cross-account enrollment isolation, duplicate requests and account switching.
 - Test shared modules, archived entries, empty modules, offline catalog recovery and preservation of historical progress.
 - Keep samples excluded from real enrollment and student content.

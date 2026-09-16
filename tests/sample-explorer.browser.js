@@ -7,7 +7,7 @@
   const panel = () => dialog().querySelector('article');
   const tick = () => new Promise(resolve => setTimeout(resolve, 10));
   const until = async predicate => { for(let n=0;n<300;n++){if(predicate())return;await tick();}throw Error('Timed out'); };
-  const click = (root, text) => { const b = [...root.querySelectorAll('button')].find(b=>b.textContent===text); if(!b)throw Error('Missing '+text); b.click(); };
+  const click = (root, text) => { const b = [...root.querySelectorAll('button')].find(b=>b.textContent===text.replaceAll('_',' ')); if(!b)throw Error('Missing '+text); b.click(); };
   const loaded = () => dialog()?.querySelector('nav button');
   const beforeStorage = JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)]);
   let fail = false, delay = false, release;
@@ -27,6 +27,13 @@
     assert(['Electrical','Mechanical','Aeronautical','Mechatronics','Common Stream','Full papers','Target hard'].every(s=>tree.textContent.includes(s)),'hierarchy includes departments, streams and modes');
     assert(tree.textContent.includes('No sample questions.'),'empty module shown');
     click(tree,'minimal'); click(panel(),'Check answer');
+    assert(tree.querySelectorAll('[aria-pressed=true]').length===1,'only selected appearance highlighted');
+    assert(panel().querySelector('h3').textContent==='minimal','readable question heading');
+    assert(!panel().querySelector('details:last-child').open,'technical fields collapsed');
+    assert(dialog().scrollWidth<=dialog().clientWidth+1 && panel().scrollWidth<=panel().clientWidth+1,'question panel fits viewport');
+    click(panel(),'Back to folders'); assert(document.activeElement===tree && dialog().dataset.selected==='false','back action focuses folders');
+    click(tree,'minimal'); assert(document.activeElement===panel().querySelector('h3'),'question selection focuses heading');
+    click(panel(),'Check answer');
     assert(panel().textContent.includes('Select an option first.'),'selection required');
     const choose = index => { const radio=panel().querySelectorAll('input')[index];radio.checked=true;radio.dispatchEvent(new Event('change'));click(panel(),'Check answer'); };
     choose(0); assert(panel().textContent.includes('Incorrect.'),'incorrect answer feedback');
@@ -40,6 +47,7 @@
     click(tree,'math'); assert(panel().querySelector('.katex'),'LaTeX rendered');
     for(const name of ['mcq','multi_select','numeric','numeric_exact','short_answer','structured','written','code_output','matching','image_based']) {
       click(tree,name);
+      assert(panel().scrollWidth<=panel().clientWidth+1,name+' fits narrow answer panel');
       const manual=['structured','written'].includes(name), action=manual?'Compare with model answer':'Check answer';
       click(panel(),action);assert(panel().textContent.includes('Enter or select an answer first.'),name+' empty response rejected');
       let inputs=[...panel().querySelectorAll('input,textarea')];

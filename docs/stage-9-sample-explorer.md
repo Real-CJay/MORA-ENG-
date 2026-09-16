@@ -1,5 +1,27 @@
 # Stage 9 — Admin sample explorer
 
+## Scoped UI repair — 2026-09-16
+
+Folder navigation and answer testing now have distinct cards, readable sample
+names (spaces instead of underscores), selected-appearance highlighting, larger
+controls and grouped check/reset actions. Coverage tags remain inside collapsed
+Raw synthetic fields. Mobile selection brings the answer panel first; Back to
+folders returns focus without clearing the answer. Live/preview boundaries,
+grading, sample data, permissions and unsaved-answer behavior are unchanged.
+
+Local verification: 58 Node tests, 77 sample browser assertions and 14 tab
+assertions at each desktop/mobile size; screenshots inspected and browser error
+log empty. Syntax, diff and affected compatibility checks passed. No deployment.
+
+Manual UI check: run `node tests/serve.cjs --samples` (or set
+`$env:MORA_TEST_PORT='4195'` first if the default port is occupied), open
+`http://127.0.0.1:4195/sample-explorer-test` for that port, choose Open admin tabs
+then Sample bank. Expand Semester 1 (samples) → Common modules → Sample
+Engineering → Preview-only formats → numeric exact. Enter 2 and -2 and check:
+Correct. Change 2 to 2.005: Incorrect. Reset clears both. At phone width the
+question appears first; Back to folders returns to navigation. In the real local
+app use Admin Dashboard → Sample bank; the hosted site is unchanged.
+
 Implemented locally, 2026-09-11; extensions 9.5–9.7 approved and implemented
 2026-09-13. No database migration or deployment performed.
 

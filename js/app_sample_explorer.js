@@ -93,13 +93,22 @@
   function detail(session, question, pack, live, breadcrumb) {
     if (!current(session)) { checkAccess(); return; }
     session.selected = question.id;
+    session.dialog.dataset.selected = 'true';
+    session.tree.querySelectorAll('button[data-sample-id]').forEach(el =>
+      el.setAttribute('aria-pressed', String(el.dataset.sampleId === question.id && el.dataset.trail === breadcrumb)));
     const panel = session.panel;
     panel.replaceChildren();
+    button('Back to folders', panel, () => {
+      if (!current(session)) { checkAccess(); return; }
+      session.dialog.dataset.selected = 'false';
+      session.tree.focus();
+      session.tree.scrollIntoView({block:'start'});
+    }).className = 'sample-back';
     node('p', breadcrumb, panel).className = 'sample-breadcrumb';
-    node('h3', question.id.replace('__dev_synthetic_', ''), panel);
+    const title = node('h3', question.id.replace(/^__dev_synthetic_(preview_)?/, '').replaceAll('_', ' '), panel);
+    title.tabIndex = -1;
     node('p', live ? 'Live-compatible · synthetic only' : 'Preview-only · not supported for live imports', panel).className = 'sample-badge';
     const coverage = Object.entries(session.bank.catalog.coverage).filter(([,ids]) => ids.includes(question.id)).map(([name]) => name);
-    node('p', 'Tests: ' + coverage.join(', '), panel);
     if (live) {
       if (question.context) rich(question.context, node('div', undefined, panel));
       rich(question.text, node('div', undefined, panel));
@@ -127,12 +136,13 @@
       });
       const feedback = node('p', '', panel);
       feedback.setAttribute('role', 'status');
-      button('Check answer', panel, () => {
+      const actions = node('div', undefined, panel); actions.className = 'sample-actions';
+      button('Check answer', actions, () => {
         if (!current(session)) { checkAccess(); return; }
         feedback.textContent = selected === null ? 'Select an option first.' :
           selected === question.ans ? 'Correct. Nothing was saved.' : 'Incorrect. Try again; nothing was saved.';
       });
-      button('Reset', panel, () => {
+      button('Reset', actions, () => {
         if (!current(session)) { checkAccess(); return; }
         selected = null; radios.forEach(radio => { radio.checked = false; });
         feedback.textContent = '';
@@ -159,7 +169,10 @@
     }
     const raw = node('details', undefined, panel);
     node('summary', 'Raw synthetic fields', raw);
+    node('p', 'Tests: ' + coverage.join(', '), raw);
     node('pre', JSON.stringify(question, null, 2), raw);
+    title.focus({preventScroll:true});
+    if (window.matchMedia('(max-width:800px)').matches) panel.scrollIntoView({block:'start'});
   }
   function previewControls(session, question, pack, panel, answerPanel, breadcrumb) {
     const answer = question.answer || {}, mode = answer.mode;
@@ -208,7 +221,8 @@
     }
     const feedback = node('p', '', panel); feedback.setAttribute('role', 'status');
     form.addEventListener('input', () => { if(current(session)) feedback.textContent=''; else checkAccess(); });
-    button(manual ? 'Compare with model answer' : 'Check answer', panel, () => {
+    const actions = node('div', undefined, panel); actions.className = 'sample-actions';
+    button(manual ? 'Compare with model answer' : 'Check answer', actions, () => {
       if (!current(session)) { checkAccess(); return; }
       const choices = mode === 'single' || mode === 'multiple';
       const values = choices ? inputs.filter(i=>i.checked).map(i=>i.value) : inputs.map(i=>i.value.trim());
@@ -222,7 +236,7 @@
       } else correct = mode === 'numeric' ? session.renderer.checkNumericAnswer(answer, values) : session.renderer.checkTextAnswer(answer, values);
       feedback.textContent = correct ? 'Correct. Nothing was saved.' : 'Incorrect. Try again; nothing was saved.';
     });
-    button('Reset', panel, () => detail(session, question, pack, false, breadcrumb));
+    button('Reset', actions, () => detail(session, question, pack, false, breadcrumb));
   }
   function folder(label, parent) {
     const el = node('details', undefined, parent);
@@ -235,6 +249,14 @@
     const {catalog, live, preview} = session.bank;
     const tree = session.tree;
     tree.replaceChildren();
+    node('h3', 'Browse samples', tree);
+    node('p', 'Open folders, then choose a question. Shared modules use the same samples.', tree).className = 'sample-hint';
+    function questionButton(id, parent, pack, liveCompatible, trail) {
+      const label = id.replace(/^__dev_synthetic_(preview_)?/, '').replaceAll('_', ' ');
+      const el = button(label, parent, () => detail(session, pack.questions.find(q => q.id === id), pack, liveCompatible, trail));
+      el.dataset.sampleId = id; el.dataset.trail = trail;
+      el.setAttribute('aria-pressed', 'false');
+    }
     function moduleTree(placement, parent, trail) {
       const module = catalog.modules.find(m => m.id === placement.moduleId);
       const content = folder(module.label, parent);
@@ -248,14 +270,12 @@
         for (const group of groups) {
           const groupLabel = group.unit ? module.units.find(unit => unit.id === group.unit)?.label || group.label : group.label;
           const groupFolder = folder(groupLabel, mode);
-          for (const id of group.questionIds) button(id.replace('__dev_synthetic_', ''), groupFolder, () =>
-            detail(session, live.questions.find(q => q.id === id), live, true, moduleTrail + ' / ' + label + ' / ' + groupLabel));
+          for (const id of group.questionIds) questionButton(id, groupFolder, live, true, moduleTrail + ' / ' + label + ' / ' + groupLabel);
         }
       }
       if (module.previewQuestionIds.length) {
         const previewFolder = folder('Preview-only formats', content);
-        for (const id of module.previewQuestionIds) button(id.replace('__dev_synthetic_preview_', ''), previewFolder, () =>
-          detail(session, preview.questions.find(q => q.id === id), preview, false, moduleTrail + ' / Preview-only formats'));
+        for (const id of module.previewQuestionIds) questionButton(id, previewFolder, preview, false, moduleTrail + ' / Preview-only formats');
       }
     }
     for (const semester of catalog.semesters) {
@@ -316,7 +336,8 @@
       validateBank(catalog, live, preview);
       session.bank = {catalog, live, preview}; session.renderer = renderer;
       showTree(session);
-      session.panel.replaceChildren(node('p', 'Choose a sample question from the folders.'));
+      session.panel.replaceChildren(node('h3', 'Try a sample question'), node('p', 'Choose a sample question from the folders.'));
+      node('p', 'Answer, check and reset here without changing any quiz progress. Preview-only formats remain separate from live quizzes.', session.panel);
     } catch (_) {
       if (!current(session)) { checkAccess(); return; }
       session.tree.replaceChildren();
@@ -332,34 +353,48 @@
     dialog.id = 'mora-sample-explorer';
     dialog.setAttribute('aria-labelledby', 'sample-explorer-title');
     const style = node('style', `
-      #mora-sample-explorer{box-sizing:border-box;width:min(1100px,96vw);height:88vh;max-height:94vh;padding:20px;background:var(--bg,#101320);color:var(--text,#eef);border:1px solid var(--border,#455);border-radius:8px}
+      #mora-sample-explorer{box-sizing:border-box;width:min(1200px,96vw);height:88vh;max-height:94vh;padding:24px;background:var(--bg,#101320);color:var(--text,#eef);border:1px solid var(--border,#394157);border-radius:18px;overflow:auto;line-height:1.6}
+      #mora-sample-explorer *{box-sizing:border-box}
       #mora-sample-explorer::backdrop{background:#0009}
-      #mora-sample-explorer .sample-layout{display:grid;grid-template-columns:minmax(230px,35%) minmax(0,1fr);gap:20px;height:calc(100% - 150px)}
-      #mora-sample-explorer nav,#mora-sample-explorer article{overflow:auto;padding:8px;min-width:0}
-      #mora-sample-explorer .sample-folder{padding-left:16px}
-      #mora-sample-explorer summary{cursor:pointer;padding:7px 0}
-      #mora-sample-explorer button{font:inherit;color:inherit;background:transparent;border:1px solid #64748b;border-radius:4px;padding:6px 10px;margin:4px;cursor:pointer}
-      #mora-sample-explorer nav button{display:block;text-align:left;overflow-wrap:anywhere}
+      #mora-sample-explorer .sample-layout{display:grid;grid-template-columns:minmax(260px,36%) minmax(0,1fr);gap:24px;align-items:start;margin-top:24px}
+      #mora-sample-explorer nav,#mora-sample-explorer article{padding:20px;min-width:0;background:var(--surface,#151b2a);border:1px solid var(--border,#394157);border-radius:16px;overflow-wrap:anywhere}
+      #mora-sample-explorer .sample-folder{padding-left:12px;border-left:1px solid var(--border,#394157);margin-left:4px}
+      #mora-sample-explorer summary{cursor:pointer;padding:10px 0;font-weight:600;min-height:44px}
+      #mora-sample-explorer button{font:inherit;font-size:.88rem;color:inherit;background:var(--surface2,#252d43);border:1px solid var(--border,#394157);border-radius:9px;padding:10px 14px;min-height:44px;cursor:pointer;white-space:normal}
+      #mora-sample-explorer button:hover{border-color:#8799ff}
+      #mora-sample-explorer :focus-visible{outline:2px solid #a2b0ff;outline-offset:3px}
+      #mora-sample-explorer nav button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;margin:6px 0}
+      #mora-sample-explorer nav button[aria-pressed=true]{background:#2b365a;border-color:#93a4ff;box-shadow:inset 3px 0 #93a4ff;color:#fff}
+      #mora-sample-explorer h3{margin:0 0 12px;font-size:1.3rem}
+      #mora-sample-explorer .sample-actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 24px}
+      #mora-sample-explorer .sample-actions button:first-child{background:#5969cf;border-color:#8493ee;color:#fff}
+      #mora-sample-explorer article>details{border-top:1px solid var(--border,#394157);padding:8px 0}
+      #mora-sample-explorer fieldset{min-width:0;border:1px solid var(--border,#394157);border-radius:12px;padding:16px;margin:24px 0 12px}
+      #mora-sample-explorer legend{font-weight:600;padding:0 6px}
+      #mora-sample-explorer [role=status]:not(:empty){padding:12px;border-left:3px solid #91a1ff;background:var(--surface2,#252d43);border-radius:6px}
+      #mora-sample-explorer .sample-back{margin-bottom:14px}
       #mora-sample-explorer pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0002;padding:10px}
       #mora-sample-explorer img{max-width:100%;max-height:240px}
-      #mora-sample-explorer .sample-option{display:flex;gap:10px;align-items:center;padding:8px}
+      #mora-sample-explorer .sample-option{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--border,#394157);border-radius:9px;cursor:pointer}
+      #mora-sample-explorer .sample-option:has(input:checked){background:#2b365a;border-color:#93a4ff;color:#fff}
+      #mora-sample-explorer input[type=radio],#mora-sample-explorer input[type=checkbox]{flex:0 0 auto;width:18px;height:18px;accent-color:#8493ee}
       #mora-sample-explorer fieldset>label{display:block;margin:8px 0}
       #mora-sample-explorer fieldset>label.sample-option{display:flex}
-      #mora-sample-explorer input:not([type=radio]):not([type=checkbox]),#mora-sample-explorer textarea{display:block;box-sizing:border-box;width:100%;font:inherit;padding:8px}
+      #mora-sample-explorer input:not([type=radio]):not([type=checkbox]),#mora-sample-explorer textarea{display:block;width:100%;font:inherit;padding:12px;background:var(--bg,#101320);color:inherit;border:1px solid var(--border,#394157);border-radius:8px;margin-top:6px}
       section#mora-sample-explorer{width:100%;height:auto;max-height:none}
-      section#mora-sample-explorer .sample-layout{height:65vh}
-      #mora-sample-explorer .sample-breadcrumb{font-size:.8em;overflow-wrap:anywhere}
-      #mora-sample-explorer .sample-badge{font-weight:bold}
+      #mora-sample-explorer .sample-breadcrumb,#mora-sample-explorer .sample-hint{font-size:.9rem;color:var(--text2,#b8c1d8);overflow-wrap:anywhere}
+      #mora-sample-explorer .sample-badge{font-size:.85rem;font-weight:600;padding:8px 12px;border:1px solid var(--border,#394157);border-radius:8px;background:var(--surface2,#252d43)}
       #mora-sample-explorer table{border-collapse:collapse} #mora-sample-explorer td,#mora-sample-explorer th{border:1px solid #64748b;padding:6px}
-      @media(max-width:650px){#mora-sample-explorer .sample-layout,section#mora-sample-explorer .sample-layout{grid-template-columns:1fr;height:auto}#mora-sample-explorer nav{max-height:32vh}}
+      @media(max-width:800px){#mora-sample-explorer{padding:12px}#mora-sample-explorer .sample-layout{grid-template-columns:1fr;gap:16px}#mora-sample-explorer nav,#mora-sample-explorer article{padding:14px}#mora-sample-explorer[data-selected=true] article{grid-row:1}#mora-sample-explorer .sample-folder{padding-left:8px;margin-left:2px}}
     `, document.head);
     const session = {dialog,style,host:embedded ? options.host : null,owner:getUserId(),generation:generation(),abort:new AbortController(),focus:document.activeElement};
     active = session;
     node('h2', 'Sample bank', dialog).id = 'sample-explorer-title';
-    node('p', 'Stage 9 · Made-up questions only. Answers are not saved.', dialog);
+    node('p', 'A practice workspace for testing question formats. Made-up questions only — answers are never saved.', dialog).className = 'sample-hint';
     if (!embedded) button('Close sample bank', dialog, close);
     const layout = node('div', undefined, dialog); layout.className = 'sample-layout';
     session.tree = node('nav', undefined, layout); session.tree.setAttribute('aria-label','Sample folders');
+    session.tree.tabIndex = -1;
     session.panel = node('article', undefined, layout);
     node('p', 'Loading samples…', session.panel);
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
