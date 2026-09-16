@@ -11,6 +11,15 @@
   const originalConfirm=window.confirm;let confirmations=0;window.confirm=()=>{confirmations++;return true;};
   try{
     await open();assert(root().textContent.includes('All modules'),'hierarchy and module catalog render');
+    root().querySelector('[data-placement="shared_math"]').click();
+    assert(form().querySelector('h3').textContent.includes('Synthetic math → Synthetic departmental semester → Mechanical → Mechatronics'),'appearance editor identifies module and full location');
+    assert(root().querySelector('[data-placement="shared_math"]').getAttribute('aria-pressed')==='true','selected appearance highlighted');
+    assert(!form().querySelector('.ca-technical').open,'technical IDs collapsed by default');
+    assert(form().querySelector('[type="submit"]').textContent==='Save position','appearance save explains its scope');
+    assert(form().querySelector('.ca-publication').textContent.includes('appearance'),'publication controls explain appearance-only effect');
+    assert(form().getBoundingClientRect().right<=innerWidth+1&&form().getBoundingClientRect().left>=0,'editor fits viewport');
+    for(const control of form().querySelectorAll('button,input,select,textarea')){const box=control.getBoundingClientRect();assert(box.right<=innerWidth+1&&box.left>=0,'editor control fits viewport: '+(control.textContent||control.name));}
+    clickText('Close form');
     clickText('New semester');field('label','Synthetic semester');field('kind','departmental');await submit();
     const sem=testCatalog.semesters.find(r=>r.label==='Synthetic semester');assert(sem?.status==='draft'&&sem.id.startsWith('semester_'),'draft semester uses generated ID');
     root().querySelector('[data-create="departments"][data-parent="'+sem.id+'"]').click();field('identity_id','identity_mechanical');await submit();

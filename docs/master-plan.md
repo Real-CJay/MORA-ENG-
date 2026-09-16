@@ -23,6 +23,9 @@ This approves the roadmap direction, not service activation or spending.
   This supports stage verification; it does not add or renumber a product stage.
 - Production client revision and full hosted/device acceptance remain unverified.
 - Manual CS preparation continues independently; Mechanics figures are excluded.
+- Approved post-12.2 UI repair: clearer appearance/shared-module actions, human-readable
+  locations, hidden technical IDs and responsive editor implemented locally. No
+  database or deletion changes; see the Stage 12.2 handoff for manual checks.
 - Each stage remains a separate verified unit. Production SQL, deployment,
   spending, commits and pushes require separate authorization.
 

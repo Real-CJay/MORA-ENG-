@@ -8023,3 +8023,38 @@ html[data-theme="light"] .lp-start-practicing.secondary:hover {
     inset 0 -1px 0 rgba(82,104,150,0.08),
     0 18px 38px rgba(57,74,112,0.16) !important;
 }
+
+/* Curriculum admin only: readable hierarchy and a bounded editing panel. */
+#mora-curriculum-admin { color:var(--text,#e7eaf5); overflow-wrap:anywhere; }
+#mora-curriculum-admin .ca-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(320px,1fr); gap:24px; align-items:start; margin-top:20px; }
+#mora-curriculum-admin .ca-tree,#mora-curriculum-admin .ca-editor { min-width:0; padding:20px; border:1px solid var(--border,#394157); border-radius:18px; background:var(--surface,#151b2a); }
+#mora-curriculum-admin h3 { margin:0 0 16px; font-size:1.2rem; scroll-margin-top:100px; }
+#mora-curriculum-admin p { line-height:1.6; }
+#mora-curriculum-admin button { font:inherit; font-size:.86rem; line-height:1.4; color:var(--text,#e7eaf5); background:var(--surface2,#252d43); border:1px solid var(--border,#47526d); border-radius:9px; padding:10px 14px; margin:4px 4px 4px 0; max-width:100%; white-space:normal; overflow-wrap:anywhere; cursor:pointer; min-height:42px; }
+#mora-curriculum-admin button:hover:not(:disabled) { border-color:#9da9ff; }
+#mora-curriculum-admin button:disabled { opacity:.5; cursor:not-allowed; }
+#mora-curriculum-admin :is(button,input,select,textarea,summary):focus-visible { outline:3px solid #9da9ff; outline-offset:3px; }
+#mora-curriculum-admin .ca-record { display:block; width:100%; text-align:left; }
+#mora-curriculum-admin .ca-selected { border-color:#a5b4fc; box-shadow:inset 4px 0 #a5b4fc; background:#303b62; color:#fff; }
+#mora-curriculum-admin .ca-folder { padding:8px 0; }
+#mora-curriculum-admin .ca-folder .ca-folder { margin-left:12px; padding-left:12px; border-left:1px solid var(--border,#47526d); }
+#mora-curriculum-admin summary { cursor:pointer; padding:10px 0; font-weight:600; }
+#mora-curriculum-admin .ca-appearance { padding:14px; margin:10px 0; border:1px solid var(--border,#47526d); border-radius:12px; }
+#mora-curriculum-admin .ca-appearance strong { display:block; margin-bottom:6px; }
+#mora-curriculum-admin .ca-badge { display:block; width:fit-content; margin:6px 0; padding:3px 9px; border-radius:12px; background:var(--surface2,#252d43); font-size:.76rem; }
+#mora-curriculum-admin .ca-editor label { display:block; margin:16px 0 8px; font-weight:600; }
+#mora-curriculum-admin .ca-editor :is(input,select,textarea) { display:block; width:100%; max-width:100%; box-sizing:border-box; margin-top:8px; padding:12px; border:1px solid var(--border,#47526d); border-radius:9px; color:var(--text,#e7eaf5); background:var(--bg,#0f1421); font:inherit; }
+#mora-curriculum-admin textarea { min-height:100px; resize:vertical; }
+#mora-curriculum-admin .ca-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+#mora-curriculum-admin .ca-primary { background:#5969cf; color:white; border-color:#8b9aff; }
+#mora-curriculum-admin .ca-danger { border-color:#ed9a9a; }
+#mora-curriculum-admin .ca-publication { margin-top:24px; padding-top:16px; border-top:1px solid var(--border,#47526d); }
+#mora-curriculum-admin .ca-publication h4 { margin:0; }
+#mora-curriculum-admin .ca-technical { margin:18px 0; font-size:.8rem; }
+#mora-curriculum-admin .ca-visibility,#mora-curriculum-admin .ca-review { padding:12px; border-radius:10px; background:var(--surface2,#252d43); }
+#mora-curriculum-admin .ca-empty { border-style:dashed; }
+@media(max-width:900px) {
+  #mora-curriculum-admin .ca-layout { grid-template-columns:minmax(0,1fr); }
+  #mora-curriculum-admin form.ca-editor { grid-row:1; }
+  #mora-curriculum-admin .ca-tree,#mora-curriculum-admin .ca-editor { padding:16px; }
+}

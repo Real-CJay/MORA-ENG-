@@ -1,5 +1,30 @@
 # Stage 12.2 — shared curriculum identities and publication
 
+## Curriculum UI usability repair — 2026-09-16
+
+Local-only UI repair after backend checkpoint `4799d5d`. Database operations,
+permissions, IDs, draft/publication rules and progress are unchanged. No delete
+feature was added. Asset query 92 / worker v96 deliver the updated script/styles.
+
+- Module appearance cards now identify the module and separate **Manage appearance**
+  (this location only) from **Edit shared module** (shared metadata everywhere).
+- The editor heading shows module → semester → department → stream where applicable.
+  Selected controls are highlighted. Technical IDs are collapsed by default.
+- Visibility descriptions distinguish draft/archive from a published entry hidden
+  behind an unpublished parent. Position guidance and save buttons explain scope.
+- Save/close and publish/draft/archive are separate groups. Styling is scoped to
+  the curriculum panel; all existing save/conflict/uncertain-outcome guards remain.
+- On small screens the editor appears above the tree and receives focus on selection.
+  Fields/buttons wrap instead of overflowing. Browser-verification skills prompted
+  visual and control-bound checks at 1262×568 and 390×844: 53 assertions passed each.
+
+Manual check: `node tests/serve.cjs --curriculum-admin` (or set MORA_TEST_PORT=4194)
+→ `/curriculum-admin-test` → Curriculum. Expand a semester, choose Manage appearance:
+verify the heading/location and Save position. Open Technical details only if IDs
+are needed. Compare Edit shared module, cancel a publication confirmation, and
+repeat at phone width. The same UI is available locally under normal Admin →
+Curriculum with the existing live backend. No new production SQL is required.
+
 ## Authorized live backend update — 2026-09-16
 
 The user authorized application after seeing backend-not-ready and guest-statistics

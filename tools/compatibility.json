@@ -16,7 +16,7 @@
     },
     "curriculum-identities": {
       "revision": 1,
-      "paths": ["supabase/migrations/*_shared_curriculum_identities.sql", "tests/curriculum-identities.test.cjs", "js/curriculum_registry.js", "js/app_curriculum_admin.js", "tests/curriculum-admin*", "tests/curriculum-fixture.cjs", "tests/curriculum.test.cjs", "docs/stage-12-2-curriculum.md", "tools/registry_schema.md"],
+      "paths": ["supabase/migrations/*_shared_curriculum_identities.sql", "tests/curriculum-identities.test.cjs", "js/curriculum_registry.js", "js/app_curriculum_admin.js", "quiz_style.css", "tests/curriculum-admin*", "tests/curriculum-fixture.cjs", "tests/curriculum.test.cjs", "docs/stage-12-2-curriculum.md", "tools/registry_schema.md"],
       "tests": ["curriculum-identities", "curriculum-runtime", "curriculum-admin", "offline"],
       "manual": "Synthetic admin desktop/mobile flows; migration first on authorized backend. Confirm existing identity mappings manually; never infer by label."
     },

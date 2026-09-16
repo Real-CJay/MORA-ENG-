@@ -7,7 +7,22 @@
   const generation=()=>typeof authGeneration==='number'?authGeneration:0;
   const current=s=>active===s&&s.host.isConnected&&allowed()&&s.owner===getUserId()&&s.generation===generation();
   const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
-  function button(text,fn){const b=node('button',text);b.type='button';b.style.cssText='margin:3px;max-width:100%;white-space:normal';b.addEventListener('click',fn);return b;}
+  function button(text,fn){const b=node('button',text);b.type='button';b.addEventListener('click',fn);return b;}
+  const entityNames={semesters:'semester',departments:'department in this semester',streams:'stream in this department',modules:'module',placements:'module appearance',department_identities:'shared department',stream_identities:'shared stream'};
+  function record(s,type,id){return s.catalog?.[type]?.find(r=>r.id===id);}
+  function locationLabel(s,row){return [record(s,'semesters',row?.semester_id)?.label,record(s,'departments',row?.department_id)?.label,record(s,'streams',row?.stream_id)?.label].filter(Boolean).join(' → ');}
+  function visibility(s,entity,row){
+    if(!row||row.status==='draft')return 'Draft — hidden from students';
+    if(row.status==='archived')return 'Archived — hidden, history preserved';
+    const dep=record(s,'departments',row.department_id),stream=record(s,'streams',row.stream_id);
+    const parents=[record(s,'semesters',row.semester_id),dep,stream,record(s,'modules',row.module_id),record(s,'department_identities',dep?.identity_id),record(s,'stream_identities',stream?.identity_id)];
+    if(entity==='departments')parents.push(record(s,'department_identities',row.identity_id));
+    if(entity==='streams'){const d=record(s,'departments',row.department_id);parents.push(record(s,'semesters',d?.semester_id),record(s,'department_identities',d?.identity_id),record(s,'stream_identities',row.identity_id));}
+    if(entity==='stream_identities')parents.push(record(s,'department_identities',row.department_identity_id));
+    const hidden=parents.find(p=>p&&p.status!=='published');
+    return hidden?'Published, but hidden: '+hidden.label+' is '+hidden.status:'Published — required parents are published';
+  }
+  function selectStyle(s,b,entity,id){const selected=s.draft?.entity===entity&&s.draft?.id===id;b.setAttribute('aria-pressed',String(selected));if(selected)b.classList.add('ca-selected');}
   function dirty(s){return !!s?.draft&&(s.pending||s.uncertain||JSON.stringify(s.draft.values)!==JSON.stringify(s.draft.initial));}
   function canLeave(){
     const s=active;if(!s||!current(s))return true;
@@ -66,6 +81,8 @@
     if(create&&entity==='placements')initial.module_id='';
     s.draft={entity,id,create,row:row||null,parent,initial,values:{...initial},blocked:row?.status==='archived'};
     s.message='';s.needsReload=false;s.uncertain=false;draw(s);
+    const heading=s.host.querySelector('.ca-editor h3');heading?.focus({preventScroll:true});
+    if(window.matchMedia?.('(max-width: 900px)').matches)heading?.scrollIntoView({block:'start'});
   }
   async function save(s){
     if(!current(s)||s.pending||s.loading||s.needsReload||!s.draft||s.draft.blocked||navigator.onLine===false)return;
@@ -103,20 +120,24 @@
   function draw(s){
     if(!current(s))return;
     s.host.replaceChildren();
-    const section=node('section');section.id='mora-curriculum-admin';section.style.cssText='overflow-wrap:anywhere';
-    section.append(node('h2','Curriculum'),node('p','Manage shared identities, semester placements, order and publication. Uploads remain Stage 12.3. Lower order numbers appear first.'));
+    const section=node('section');section.id='mora-curriculum-admin';
+    section.append(node('h2','Curriculum'),node('p','Choose a semester or module below to edit it. A module can appear in several folders without copying its questions.'));
     const status=node('p',s.loading?'Loading curriculum…':s.message);status.setAttribute('role','status');section.append(status);
     const retry=button(s.needsReload?'Reload and review':'Retry / refresh',()=>{if(s.draft&&!s.needsReload&&!canLeave())return;load(s,!!s.draft);});retry.disabled=s.loading||s.pending;section.append(retry);
     if(navigator.onLine===false)section.append(node('p','Offline: writes disabled. Drafts are kept only while this interface stays open.'));
     if(s.catalog){
-      const layout=node('div');layout.style.cssText='display:flex;flex-wrap:wrap;gap:20px';
-      const tree=node('nav');tree.setAttribute('aria-label','Curriculum hierarchy');tree.style.cssText='flex:1 1 280px;min-width:0';
-      const folder=(parent,key,label)=>{const el=node('details');el.style.paddingLeft='12px';el.open=s.expanded.has(key);el.addEventListener('toggle',()=>{if(el.open)s.expanded.add(key);else s.expanded.delete(key);});el.append(node('summary',label));parent.append(el);return el;};
-      const item=(parent,e,r)=>{const b=button(r.label+' ['+r.status+']'+(e==='modules'?' — '+(r.content_kind==='none'?'No content':'Bundled content'):''),()=>edit(s,e,r));b.dataset.record=r.id;b.dataset.entity=e;parent.append(b);};
+      const layout=node('div');layout.className='ca-layout';
+      const tree=node('nav');tree.setAttribute('aria-label','Curriculum hierarchy');tree.className='ca-tree';
+      tree.append(node('h3','Browse curriculum'));
+      const folder=(parent,key,label)=>{const el=node('details');el.className='ca-folder';el.open=s.expanded.has(key);el.addEventListener('toggle',()=>{if(el.open)s.expanded.add(key);else s.expanded.delete(key);});el.append(node('summary',label));parent.append(el);return el;};
+      const item=(parent,e,r)=>{const b=button(r.label+' ['+r.status+']'+(e==='modules'?' — '+(r.content_kind==='none'?'No content':'Bundled content'):''),()=>edit(s,e,r));b.dataset.record=r.id;b.dataset.entity=e;b.classList.add('ca-record');selectStyle(s,b,e,r.id);parent.append(b);};
       const add=(parent,text,e,id)=>{const b=button(text,()=>edit(s,e,null,id));b.dataset.create=e;if(id)b.dataset.parent=id;b.disabled=s.pending||s.loading||navigator.onLine===false;parent.append(b);};
       const placements=(parent,sem,dep,stream)=>{
         for(const p of s.catalog.placements.filter(p=>p.semester_id===sem&&(p.department_id||null)===dep&&(p.stream_id||null)===stream)){
-          const m=s.catalog.modules.find(m=>m.id===p.module_id);if(m){const line=node('div');line.append(button('Placement ['+p.status+']',()=>edit(s,'placements',p)));item(line,'modules',m);parent.append(line);}
+          const m=s.catalog.modules.find(m=>m.id===p.module_id);if(m){const line=node('div');line.className='ca-appearance';
+            line.append(node('strong',m.label));const badge=node('span',p.status);badge.className='ca-badge';line.append(badge);
+            const manage=button('Manage appearance',()=>edit(s,'placements',p));manage.dataset.placement=p.id;manage.setAttribute('aria-label','Manage '+m.label+' in '+locationLabel(s,p));selectStyle(s,manage,'placements',p.id);line.append(manage);
+            const shared=button('Edit shared module',()=>edit(s,'modules',m));shared.setAttribute('aria-label','Edit shared module '+m.label);line.append(shared);parent.append(line);}
         }
         if(s.catalog.semesters.find(r=>r.id===sem)?.status!=='archived'&&(!dep||s.catalog.departments.find(r=>r.id===dep)?.status!=='archived')&&(!stream||s.catalog.streams.find(r=>r.id===stream)?.status!=='archived'))add(parent,'Place existing module','placements',{semester_id:sem,department_id:dep,stream_id:stream});
       };
@@ -140,24 +161,31 @@
         for(const stream of s.catalog.stream_identities.filter(r=>r.department_identity_id===identity.id))item(f,'stream_identities',stream);
       }
       layout.append(tree);
-      if(s.draft){const d=s.draft,form=node('form');form.style.cssText='flex:1 1 280px;min-width:0';
-        form.append(node('h3',(d.create?'Create draft ':'Edit ')+d.entity),node('p','ID: '+d.id));
-        if(d.parent||d.row?.semester_id||d.row?.department_id)form.append(node('p','Parent: '+(typeof d.parent==='object'?JSON.stringify(d.parent):(d.parent||d.row.semester_id||d.row.department_id))));
-        if(d.row)form.append(node('p','Status: '+d.row.status+(d.entity==='semesters'?' · Type: '+d.row.kind:'')));
+      if(s.draft){const d=s.draft,form=node('form');form.className='ca-editor';
+        const heading=node('h3',d.entity==='placements'?(record(s,'modules',d.row?.module_id)?.label||'Add module')+' → '+locationLabel(s,d.row||d.parent):(d.create?'New ':'Edit ')+(d.row?.label||entityNames[d.entity]));heading.tabIndex=-1;form.append(heading);
+        const path=d.entity==='departments'?locationLabel(s,{semester_id:d.parent||d.row?.semester_id}):d.entity==='streams'?locationLabel(s,{...record(s,'departments',d.parent||d.row?.department_id),department_id:d.parent||d.row?.department_id}):'';
+        if(path)form.append(node('p','Location: '+path));
+        const visible=node('p',visibility(s,d.entity,d.row));visible.className='ca-visibility';form.append(visible);
+        if(d.entity==='placements')form.append(node('p','These controls affect this folder appearance only. The shared module and its questions stay unchanged.'));
+        const technical=node('details');technical.className='ca-technical';technical.append(node('summary','Technical details'),node('p','ID: '+d.id),node('p','Parent: '+JSON.stringify(d.parent||{semester:d.row?.semester_id,department:d.row?.department_id,stream:d.row?.stream_id})));form.append(technical);
         if(d.entity==='modules')form.append(node('p','Creating a module does not add questions or make it available to students. Existing placements share this same module.'));
-        if(d.review)form.append(node('p','Current saved values: '+JSON.stringify(d.initial)));
+        if(d.review){const review=node('div');review.className='ca-review';review.append(node('strong','Review current saved values before retrying'));for(const [key,value] of Object.entries(d.initial))review.append(node('p',(key==='sort_order'?'Position':key==='label'?'Name':key)+': '+value));form.append(review);}
         const field=(name,multiline)=>{const label=node('label',name==='label'?'Label':'Description'),input=node(multiline?'textarea':'input');input.name=name;input.value=d.values[name];input.style.cssText='display:block;width:100%;box-sizing:border-box;margin-bottom:12px';input.disabled=d.blocked||s.pending||s.loading||s.needsReload;input.addEventListener('input',()=>{d.values[name]=input.value;});label.append(input);form.append(label);};
         if(d.values.label!==undefined)field('label',false);if(d.entity==='modules')field('description',true);
-        const order=node('label','Order'),number=node('input');number.type='number';number.name='sort_order';number.value=d.values.sort_order;number.disabled=d.blocked||s.pending||s.loading||s.needsReload;number.addEventListener('input',()=>{d.values.sort_order=number.value===''?NaN:Number(number.value);});order.append(number);form.append(order);
+        const order=node('label','Position in list'),number=node('input');number.type='number';number.name='sort_order';number.value=d.values.sort_order;number.disabled=d.blocked||s.pending||s.loading||s.needsReload;number.addEventListener('input',()=>{d.values.sort_order=number.value===''?NaN:Number(number.value);});order.append(number);form.append(order,node('small','Lower numbers appear first. Save changes to apply the position.'));
         const choose=(name,rows)=>{const label=node('label',name==='identity_id'?'Shared identity':'Existing module'),select=node('select');select.name=name;const blank=node('option','Choose…');blank.value='';select.append(blank);for(const row of rows.filter(r=>r.status!=='archived')){const option=node('option',row.label+' ['+row.status+']');option.value=row.id;select.append(option);}select.value=d.values[name];select.disabled=d.blocked||s.pending||s.loading||s.needsReload;select.addEventListener('change',()=>{d.values[name]=select.value;});label.append(select);form.append(label);};
         if('identity_id' in d.values){const dep=s.catalog.departments.find(r=>r.id===(d.parent||d.row?.department_id));choose('identity_id',d.entity==='departments'?s.catalog.department_identities:s.catalog.stream_identities.filter(i=>i.department_identity_id===dep?.identity_id));}
         if('module_id' in d.values)choose('module_id',s.catalog.modules);
-        if(d.row?.identity_id)form.append(node('p','Shared identity: '+d.row.identity_id+' — edit its name under Shared departments and streams.'));
-        if(!d.create&&!d.blocked)for(const target of ['draft','published','archived'].filter(status=>status!==d.row.status)){const b=button(target==='published'?'Publish':target==='archived'?'Archive':'Return to draft',()=>setStatus(s,target));b.disabled=s.pending||s.loading||s.needsReload||navigator.onLine===false;form.append(b);}
+        if(d.row?.identity_id)form.append(node('p','Shared name: '+(record(s,d.entity==='departments'?'department_identities':'stream_identities',d.row.identity_id)?.label||'Unavailable')+' — edit it under Shared departments and streams.'));
         if(d.create&&d.entity==='semesters'){const label=node('label','Semester type'),select=node('select');select.name='kind';for(const kind of ['common','departmental']){const o=node('option',kind);o.value=kind;select.append(o);}select.value=d.values.kind;select.disabled=s.pending;select.addEventListener('change',()=>{d.values.kind=select.value;});label.append(select);form.append(label);}
         if(d.blocked)form.append(node('p','Read-only: archived or unavailable record.'));
-        const submit=node('button',s.pending?'Saving…':'Save');submit.type='submit';submit.disabled=d.blocked||s.pending||s.loading||s.needsReload||navigator.onLine===false;
-        form.append(submit,button('Close form',()=>{if(canLeave())draw(s);}));form.addEventListener('submit',e=>{e.preventDefault();save(s);});layout.append(form);
+        const submit=node('button',s.pending?'Saving…':d.create?'Create draft':d.entity==='placements'?'Save position':'Save changes');submit.type='submit';submit.className='ca-primary';submit.disabled=d.blocked||s.pending||s.loading||s.needsReload||navigator.onLine===false;
+        const actions=node('div');actions.className='ca-actions';actions.append(submit,button('Close form',()=>{if(canLeave())draw(s);}));form.append(actions);
+        if(!d.create&&!d.blocked){const publishing=node('section');publishing.className='ca-publication';publishing.append(node('h4','Visibility & archive'),node('p',d.entity==='placements'?'Publish or hide this appearance. Archiving preserves the module and history.':'Publishing requires published parents. Archiving hides descendants and preserves history.'));
+          const controls=node('div');controls.className='ca-actions';for(const target of ['draft','published','archived'].filter(status=>status!==d.row.status)){const b=button(target==='published'?'Publish':target==='archived'?'Archive':'Return to draft',()=>setStatus(s,target));if(target==='archived')b.className='ca-danger';b.disabled=s.pending||s.loading||s.needsReload||navigator.onLine===false;controls.append(b);}publishing.append(controls);form.append(publishing);}
+        form.addEventListener('submit',e=>{e.preventDefault();save(s);});layout.append(form);
+      }else{
+        const empty=node('aside');empty.className='ca-editor ca-empty';empty.append(node('h3','Select an item to begin'),node('p','Expand a semester to see its modules. Choose Manage appearance to control where a module is shown, or Edit shared module to change its name everywhere.'));layout.append(empty);
       }
       section.append(layout);
     }
