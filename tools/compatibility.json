@@ -51,9 +51,9 @@
     },
     "live-import": {
       "revision": 1,
-      "paths": ["tools/quiz_manager.py", "tools/validate_content_safe.py", "tools/tests/test_quiz_manager.py", "tools/tests/test_sample_bank.py", "tools/validate_questions.py", "tools/question_schema.md", "examples/synthetic/*"],
+      "paths": ["tools/quiz_manager.py", "tools/validate_content_safe.py", "tools/tests/test_quiz_manager.py", "tools/tests/test_sample_bank.py", "tools/validate_questions.py", "tools/question_schema.md", "examples/synthetic/*", "docs/stage-12-3-content-contract.md"],
       "tests": ["imports", "samples"],
-      "manual": "Schema/preview support never grants live import support. No real-content inspection is authorized by this check."
+      "manual": "Schema/preview support never grants live import support. No real-content inspection is authorized by this check. Stage 12.3.a is a pending specification: existing tests verify baseline compatibility, not unimplemented upload/publication operations."
     },
     "curriculum": {
       "revision": 2,

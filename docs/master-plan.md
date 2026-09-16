@@ -9,6 +9,11 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- Stage 12.3.a: [content/asset contract](stage-12-3-content-contract.md) approved
+  on 2026-09-16. Limits, immutable identity rules, private staging,
+  publication and synthetic acceptance are specified, not implemented. No live
+  upload support, migration or delivery change; 12.3.b local implementation authorized.
+
 - Baseline: main at `8686330`, including repairs `1573184`, `04ff920`, `f3dd264`.
 - 7.0C: closed for the approved local audit/repair scope; see [closeout](stage-7-0c-closeout.md).
 - Stage 8: implemented locally; see [sample bank and verification boundary](sample-bank-contract.md).
