@@ -170,8 +170,9 @@ class QuestionGroup:
 MASTER_FILENAME = "CS_EXTRACTION_MASTER.md"
 PLAN_FILENAME = "prompt_plan.json"
 CHUNKS_DIRNAME = "chunks"
-MASTER_SCHEMA_VERSION = "1.0"
-CHUNK_SCHEMA_VERSION = "1.0"
+# 2.0 replaced the per-chunk-type section master with one fixed extraction prompt.
+MASTER_SCHEMA_VERSION = "2.0"
+CHUNK_SCHEMA_VERSION = "2.0"
 PLAN_SCHEMA_VERSION = "1.0"
 ANSWER_TYPES = ("single_choice",)
 CONTENT_TYPES = (
@@ -182,13 +183,6 @@ CONTENT_TYPES = (
     "table",
     "image",
 )
-
-
-@dataclass(frozen=True)
-class MasterSection:
-    key: str
-    version: str
-    body: str
 
 
 @dataclass(frozen=True)
@@ -245,7 +239,6 @@ class ChunkSpec:
     pdf_pages: tuple[int, ...]
     notes: str = ""
     content_types: tuple[str, ...] = ("text",)
-    printed_pages: tuple[int, ...] = ()
     answer_pages: tuple[int, ...] = ()
     source_line: int | None = None
 
@@ -354,99 +347,165 @@ class PackageUpdate:
     master_changed: bool
 
 
-MASTER_SECTIONS: dict[str, MasterSection] = {
-    "base": MasterSection(
-        "base", "1",
-        "## Universal Extraction Contract\n\nPaper-specific examples are generated when this "
-        "section is first added."
-    ),
-    "defects": MasterSection(
-        "defects", "1",
-        "## Defects\n\nFor every unresolved item, add a defect with its question number, source "
-        "metadata, a concise reason, and a short source excerpt when available."
-    ),
-    "single-choice-answer": MasterSection(
-        "single-choice-answer", "1",
-        "## Single-Choice Answers\n\nUse one zero-based integer `ans` index into the question's "
-        "`opts` array. Do not infer an answer when the source is unclear."
-    ),
-    "text-block": MasterSection(
-        "text-block", "1",
-        "## Text Blocks\n\nUse `{ \"type\": \"text\", \"text\": \"...\" }` for prose. Keep "
-        "code, mathematics, tables, and figures in their dedicated block types."
-    ),
-    "math-block": MasterSection(
-        "math-block", "1",
-        "## Math Blocks\n\nUse `{ \"type\": \"math\", \"latex\": \"...\" }` when mathematical "
-        "notation needs preservation."
-    ),
-    "code-block-python": MasterSection(
-        "code-block-python", "1",
-        "## Python Code Blocks\n\nUse `{ \"type\": \"code\", \"language\": \"python\", "
-        "\"text\": \"...\" }`. Preserve indentation and line breaks exactly."
-    ),
-    "code-block-pseudocode": MasterSection(
-        "code-block-pseudocode", "1",
-        "## Pseudocode Blocks\n\nUse `{ \"type\": \"code\", \"language\": \"pseudocode\", "
-        "\"text\": \"...\" }`. Preserve indentation and execution order."
-    ),
-    "table-block": MasterSection(
-        "table-block", "1",
-        "## Table Blocks\n\nUse `{ \"type\": \"table\", \"rows\": [[\"Header\"], [\"Value\"]] }` "
-        "only when rows and columns can be transcribed reliably; otherwise use an image block."
-    ),
-    "image-block": MasterSection(
-        "image-block", "1",
-        "## Image Blocks\n\nUse `{ \"type\": \"image\", \"img\": \"filename.png\", \"alt\": "
-        "\"brief description\" }`. Before cropping, `img` must be a filename only."
-    ),
-    "image-manifest": MasterSection(
-        "image-manifest", "1",
-        "## Image Manifest\n\nWhen images are needed, append `====IMAGES====` after the JSON. Each "
-        "entry must include FILENAME, PAGE, QUESTIONS, UNIT, FOLDER, and DESCRIPTION. Reuse one "
-        "filename for shared images and list every question that uses it."
-    ),
-    "shared-content": MasterSection(
-        "shared-content", "1",
-        "## Shared Content\n\nPreserve shared code or setup once where the extractor format allows it. "
-        "Do not flatten shared material into unrelated prose or invent omitted content."
-    ),
-    "shared-image": MasterSection(
-        "shared-image", "1",
-        "## Shared Images\n\nUse the same filename for every question that relies on one figure, and "
-        "ensure the image manifest's QUESTIONS field lists all of them."
-    ),
+# The master is one fixed extraction prompt. Paper-level placeholders are filled
+# when the package is created; chunk-level ones point at the chunk JSON that is
+# attached alongside the PDF pages for each extraction.
+EXTRACTION_PROMPT_TEMPLATE = r"""Extract one chunk of a CS past paper into Mora Quiz extraction JSON.
+
+Paper:  {{PAPER_CODE}} — {{BATCH}} ({{SITTING}})
+Unit:   {{UNIT}}
+Folder: {{FOLDER}}
+ID prefix for this paper: {{ID_PREFIX}} — question 8 is {{ID_PREFIX}}_q008, figure 1 is {{ID_PREFIX}}_fig1.png
+Chunk:  {{CHUNK_ID}}   Type: {{CHUNK_TYPE}}
+Questions to extract: {{QUESTION_RANGE}}
+PDF pages: {{PDF_PAGES}}
+Notes: {{CHUNK_NOTES}}
+
+The pages are attached. Extract ONLY the questions listed above. Transcribe from
+the paper exactly — do not rewrite, shorten, correct or modernise the wording,
+and keep every option even when an option looks wrong or contains a typo.
+
+TARGET SHAPE — a valid file looks exactly like this:
+
+{
+  "questionSchemaVersion": "1.0",
+  "chunkId": "003",
+  "chunkType": "normal_code",
+  "paper": { "code": "CS1033", "batch": "2024 Intake S1", "sitting": "July 2025" },
+  "sharedContent": [],
+  "questions": [
+    {
+      "id": "cs1033_24s1_q008",
+      "source": { "page": 2, "questionNumber": 8 },
+      "type": "normal_code",
+      "blocks": [
+        { "type": "text", "text": "What kind of error is illustrated by the following Python code?" },
+        { "type": "code", "lang": "python", "code": "total = 10\ncount = 0\naverage = total / count" }
+      ],
+      "opts": [
+        "Runtime error",
+        "Syntax error",
+        "Logic error",
+        "Typing error",
+        "There is no error in the code"
+      ],
+      "ans": 0,
+      "explanationBlocks": [
+        { "type": "text", "text": "count is 0, so the division raises ZeroDivisionError at run time. The syntax itself is valid." }
+      ],
+      "defects": []
+    }
+  ],
+  "questionNumbers": [8],
+  "sourcePages": [2]
 }
 
-for _chunk_type in sorted(SUPPORTED_GROUP_TYPES):
-    MASTER_SECTIONS[f"chunk-{_chunk_type.replace('_', '-')}"] = MasterSection(
-        f"chunk-{_chunk_type.replace('_', '-')}",
-        "1",
-        f"## Chunk Relationship: {_chunk_type}\n\n"
-        + "Extract this group according to its declared relationship type. Keep material shared by "
-        "the listed questions consistent and preserve source structure.",
-    )
+A chunk whose questions share a stem, code listing or figure also carries:
 
-CHUNK_TYPE_SECTIONS: dict[str, tuple[str, ...]] = {
-    "algorithm_trace": ("chunk-algorithm-trace",),
-    "code_table": ("chunk-code-table",),
-    "image_question": ("chunk-image-question",),
-    "mixed": ("chunk-mixed",),
-    "normal": ("chunk-normal",),
-    "normal_code": ("chunk-normal-code",),
-    "shared_code": ("chunk-shared-code", "shared-content"),
-    "shared_flowchart": ("chunk-shared-flowchart", "shared-image"),
-    "statement_group": ("chunk-statement-group",),
+  "sharedContent": [
+    {
+      "id": "shared_result_algorithm",
+      "kind": "pseudocode",
+      "usedBy": [10, 11, 12],
+      "lead": "Consider the following to answer the next three questions.",
+      "blocks": [
+        { "type": "text", "text": "<the shared preamble, verbatim>" },
+        { "type": "code", "lang": "pseudocode", "code": "<the shared listing, verbatim>" }
+      ]
+    }
+  ]
+
+and each question that uses it carries  "uses": ["shared_result_algorithm"].
+
+FIELD RULES
+- id: "<unit lowercase>_<batch slug>_q<3-digit question number>", e.g.
+  cs1033_24s1_q008. Unique across the whole package.
+- source.page is the PDF page index counting from 1 — the page of the file, not
+  the number printed on the paper. source.questionNumber is the number the paper
+  gives the question. Both are required on every question.
+- type is one of: normal, normal_code, shared_code, shared_flowchart,
+  statement_group, algorithm_trace, code_table, image_question, mixed.
+  Inside a shared chunk a question may carry its own type — a trace question in
+  a shared_code chunk is "algorithm_trace".
+- opts is a flat array of option strings in paper order (a, b, c, d, e). Do not
+  put the letter labels inside the strings.
+- ans is a 0-based index into opts. It must always be an integer, never null.
+- explanationBlocks: one short block saying why the answer is right. Plain
+  sentences, no HTML tags.
+- defects: [] when nothing is wrong. See DEFECTS below.
+
+BLOCK TYPES — these four only:
+  text        -> { "type": "text", "text": "..." }
+  code        -> { "type": "code", "lang": "python|pseudocode", "code": "..." }
+  statements  -> { "type": "statements", "items": [ { "label": "I", "text": "..." } ] }
+  image       -> { "type": "image", "img": "file.png", "alt": "short description" }
+
+- Put real Python or pseudocode in a code block, never inside a text block.
+  Preserve indentation and blank lines with \n.
+- Ordinary prose that merely mentions len(A), A[i][j], N^2, i, j, IF, FOR, WHILE
+  or RETURN stays as text. Do not wrap a sentence in a code block because it
+  contains a keyword.
+- Roman-numeral statement lists (I, II, III) go in a statements block, with the
+  lead-in sentence and the "Which of the above..." sentence as text blocks
+  around it.
+
+ANSWER KEY
+- If a marking scheme is attached, use it.
+- If not, work each answer out yourself, set ans to it, and add to that
+  question's defects:
+    { "type": "unverified_answer", "note": "derived, no marking scheme supplied" }
+- Never leave ans null, and never omit that marker on a derived answer.
+
+DEFECTS
+Add an entry whenever the source is unclear rather than silently guessing:
+  { "type": "ocr_uncertain", "field": "blocks[2].code", "note": "<what could not be read>" }
+  { "type": "unverified_answer", "note": "derived, no marking scheme supplied" }
+  { "type": "ambiguous_question", "note": "<why more than one option defends>" }
+
+IMAGES
+- Only make something an image when it cannot be transcribed: a flowchart, a
+  circuit, a diagram. A table of code, a list of options or a matrix of values
+  transcribes as text and code blocks — prefer that, so there is nothing to crop.
+- An image block must appear inside the blocks array of EVERY question that uses
+  it. A figure placed only in sharedContent does not count as referenced.
+- img is a bare filename, no path: "cs1033_24s1_fig1.png".
+- Every referenced filename needs one ====IMAGES==== entry, and every entry must
+  be referenced by at least one question.
+- QUESTIONS lists question id values, comma separated — not question numbers.
+- Manifest format, exactly, two entries shown:
+
+====IMAGES====
+FILENAME: cs1033_24s1_fig1.png
+PAGE: 1
+QUESTIONS: cs1033_24s1_q001,cs1033_24s1_q002
+UNIT: CS1033
+FOLDER: 24_Batch_2025
+DESCRIPTION: Fig. 1 flowchart
+{{SEPARATOR}}
+FILENAME: cs1033_24s1_fig2.png
+PAGE: 7
+QUESTIONS: cs1033_24s1_q031
+UNIT: CS1033
+FOLDER: 24_Batch_2025
+DESCRIPTION: Fig. 2 memory layout
+
+OUTPUT
+- Return the file and nothing else. No markdown fences, no commentary before or
+  after, no explanation of what you did.
+- The JSON object comes first; the first character must be {.
+- If any image is referenced, append the ====IMAGES==== block after the closing
+  brace. The file is therefore JSON followed by a manifest, not pure JSON.
+"""
+# Values the chunk JSON supplies; the master is shared by every chunk in a package.
+CHUNK_PLACEHOLDER_VALUES = {
+    "CHUNK_ID": "<chunkId from the attached chunk JSON>",
+    "CHUNK_TYPE": "<chunkType from the attached chunk JSON>",
+    "QUESTION_RANGE": "<questionNumbers from the attached chunk JSON>",
+    "PDF_PAGES": "<pdfPages from the attached chunk JSON>",
+    "CHUNK_NOTES": "<notes from the attached chunk JSON>",
 }
-CONTENT_CAPABILITY_SECTIONS: dict[str, tuple[str, ...]] = {
-    "text": ("text-block",),
-    "math": ("math-block",),
-    "code_python": ("code-block-python",),
-    "code_pseudocode": ("code-block-pseudocode",),
-    "table": ("table-block",),
-    "image": ("image-block", "image-manifest"),
-}
-ANSWER_CAPABILITY_SECTIONS = {"single_choice": ("single-choice-answer",)}
+# Both the cropper and the reviewer split manifest entries on a line of dashes.
+MANIFEST_SEPARATOR = "---"
 CHUNK_DEFAULT_CONTENT_TYPES: dict[str, tuple[str, ...]] = {
     "algorithm_trace": ("text", "code_pseudocode", "table"),
     "code_table": ("text", "code_python", "table"),
@@ -458,8 +517,7 @@ CHUNK_DEFAULT_CONTENT_TYPES: dict[str, tuple[str, ...]] = {
     "shared_flowchart": ("text", "image"),
     "statement_group": ("text",),
 }
-SECTION_START_RE = re.compile(r"<!-- MORA-CS-SECTION:([a-z0-9-]+):v([0-9]+) -->")
-SECTION_END_RE = re.compile(r"<!-- END-MORA-CS-SECTION:([a-z0-9-]+) -->")
+MASTER_VERSION_RE = re.compile(r"<!-- MORA-CS-MASTER:([0-9.]+) -->")
 PAPER_IDENTITY_RE = re.compile(r"<!-- MORA-CS-PAPER:(\{.*?\}) -->")
 
 
@@ -532,101 +590,53 @@ def parse_group_block(text: str) -> tuple[list[ChunkSpec], list[ParseIssue]]:
     return groups, issues
 
 
-def required_master_sections(group: ChunkSpec) -> list[str]:
-    keys = ["base"]
-    keys.extend(CHUNK_TYPE_SECTIONS[group.chunk_type])
-    for content_type in group.content_types:
-        keys.extend(CONTENT_CAPABILITY_SECTIONS[content_type])
-    keys.extend(ANSWER_CAPABILITY_SECTIONS["single_choice"])
-    keys.append("defects")
-    return list(dict.fromkeys(keys))
+def paper_code(paper: PaperSpec) -> str:
+    parts = paper.module_name.split()
+    return parts[0] if parts else paper.module_name
 
 
-def render_master_section(section: MasterSection) -> str:
+def paper_batch_and_sitting(paper: PaperSpec) -> tuple[str, str]:
+    """Split a derived title such as "24 Batch (2025)" into batch and sitting."""
+    match = re.fullmatch(r"(.+?)\s*\((.+)\)", paper.paper_title.strip())
+    if match:
+        return match.group(1).strip(), match.group(2).strip()
+    return paper.paper_title.strip(), paper.year_batch
+
+
+def render_extraction_prompt(paper: PaperSpec, folder: str) -> str:
+    batch, sitting = paper_batch_and_sitting(paper)
+    code = paper_code(paper)
+    values = {
+        "PAPER_CODE": code,
+        "BATCH": batch,
+        "SITTING": sitting,
+        "UNIT": code,
+        "FOLDER": folder,
+        "ID_PREFIX": paper.id_prefix,
+        "SEPARATOR": MANIFEST_SEPARATOR,
+        **CHUNK_PLACEHOLDER_VALUES,
+    }
+    text = EXTRACTION_PROMPT_TEMPLATE
+    for key, value in values.items():
+        text = text.replace("{{" + key + "}}", value)
+    leftover = sorted(set(re.findall(r"\{\{[A-Z_]+\}\}", text)))
+    if leftover:
+        raise ValueError(f"extraction prompt has unfilled placeholders: {', '.join(leftover)}")
+    return text
+
+
+def build_master(paper: PaperSpec, folder: str) -> str:
+    identity = json.dumps(paper.identity(), ensure_ascii=False, separators=(",", ":"))
     return (
-        f"<!-- MORA-CS-SECTION:{section.key}:v{section.version} -->\n"
-        f"{section.body.strip()}\n"
-        f"<!-- END-MORA-CS-SECTION:{section.key} -->"
+        f"<!-- MORA-CS-MASTER:{MASTER_SCHEMA_VERSION} -->\n"
+        f"<!-- MORA-CS-PAPER:{identity} -->\n\n"
+        + render_extraction_prompt(paper, folder)
     )
 
 
-def inspect_master_sections(
-    text: str,
-    paper: PaperSpec | None = None,
-) -> tuple[dict[str, tuple[str, str]], list[str], list[str]]:
-    """Return marker bodies, hard errors, and manual-edit warnings."""
-    events: list[tuple[int, str, re.Match[str]]] = []
-    events.extend((match.start(), "start", match) for match in SECTION_START_RE.finditer(text))
-    events.extend((match.start(), "end", match) for match in SECTION_END_RE.finditer(text))
-    events.sort(key=lambda item: item[0])
-    found: dict[str, tuple[str, str]] = {}
-    errors: list[str] = []
-    warnings: list[str] = []
-    open_section: tuple[str, str, int] | None = None
-
-    for _, kind, match in events:
-        if kind == "start":
-            key, version = match.group(1), match.group(2)
-            if open_section is not None:
-                errors.append(f"nested or unclosed generated section {open_section[0]!r}")
-            if key in found:
-                errors.append(f"duplicate generated section {key!r}")
-            open_section = (key, version, match.end())
-            continue
-
-        key = match.group(1)
-        if open_section is None:
-            errors.append(f"end marker without start marker for {key!r}")
-            continue
-        open_key, version, body_start = open_section
-        if key != open_key:
-            errors.append(f"mismatched generated section markers {open_key!r} and {key!r}")
-            open_section = None
-            continue
-        found[key] = (version, text[body_start:match.start()])
-        open_section = None
-
-    if open_section is not None:
-        errors.append(f"missing end marker for generated section {open_section[0]!r}")
-
-    for key, (version, body) in found.items():
-        known = master_section_for(key, paper) if paper is not None and key in MASTER_SECTIONS else MASTER_SECTIONS.get(key)
-        if known is None:
-            errors.append(f"unknown generated section {key!r}")
-            continue
-        if version != known.version:
-            errors.append(
-                f"generated section {key!r} uses incompatible version v{version}; expected v{known.version}"
-            )
-        elif body.replace("\r\n", "\n").strip() != known.body.strip():
-            warnings.append(f"generated section {key!r} was manually edited and will be preserved")
-    return found, errors, warnings
-
-
-def build_master_header(paper: PaperSpec) -> str:
-    identity = json.dumps(paper.identity(), ensure_ascii=False, separators=(",", ":"))
-    answer_line = paper.answer_source_filename or "Not supplied"
-    return textwrap.dedent(f"""\
-        # CS Extraction Master
-
-        <!-- MORA-CS-MASTER:{MASTER_SCHEMA_VERSION} -->
-        <!-- MORA-CS-PAPER:{identity} -->
-
-        ## Paper Identity
-
-        - Module: {paper.module_name}
-        - Paper title: {paper.paper_title}
-        - Year/batch: {paper.year_batch}
-        - Question ID prefix: {paper.id_prefix}
-        - ID format: {paper.id_prefix}_Q<number>
-        - Source PDF filename: {paper.source_pdf_filename}
-        - Answer/marking-scheme filename: {answer_line}
-        - Page-number convention: {paper.page_number_convention}
-
-        PDF page means the physical one-based page in the source PDF. Printed page means the page
-        number printed inside the examination paper. Answer page means the physical one-based page
-        in the answer or marking-scheme file.
-        """).rstrip()
+def master_schema_version(text: str) -> str | None:
+    match = MASTER_VERSION_RE.search(text)
+    return match.group(1) if match else None
 
 
 def parse_master_paper(text: str) -> PaperSpec:
@@ -696,51 +706,6 @@ def derived_paper_spec(source_pdf: Path, batch: str, paper_year: str) -> PaperSp
         source_pdf_filename=source_pdf.name,
         page_number_convention="physical one-based PDF pages",
     )
-
-
-def build_base_section(paper: PaperSpec) -> MasterSection:
-    example = {
-        "questions": [{
-            "id": f"{paper.id_prefix}_Q1",
-            "year": paper.year_batch,
-            "source": {
-                "paper": paper.paper_title,
-                "page": 1,
-                "questionNumber": 1,
-            },
-            "blocks": [{"type": "text", "text": "Example question text."}],
-            "opts": ["Option A", "Option B", "Option C", "Option D", "Option E"],
-            "ans": 0,
-            "explanationBlocks": [{"type": "text", "text": "Option A is correct."}],
-        }],
-        "defects": [{
-            "questionNumber": 2,
-            "source": {"paper": paper.paper_title, "page": 1, "questionNumber": 2},
-            "reason": "Unreadable source content.",
-        }],
-    }
-    return MasterSection(
-        "base",
-        "1",
-        "## Universal Extraction Contract\n\n"
-        "The attached PDF/pages are the source of truth. Preserve wording, option order, code, "
-        "tables, figures, and numerical values. Do not invent unreadable content or unsupported "
-        "answers. Output JSON only. Do not introduce raw HTML blocks.\n\n"
-        f"ID format: `{paper.id_prefix}_Q<number>`\n\n"
-        "`ans` is a zero-based index into `opts`. `source.page` is the physical one-based PDF page. "
-        "Put unresolved items in `defects`. Each valid question uses only `id`, `year`, "
-        "`source.paper`, `source.page`, `source.questionNumber`, `blocks`, `opts`, `ans`, and "
-        "`explanationBlocks`.\n\n"
-        "```json\n"
-        + json.dumps(example, indent=2, ensure_ascii=False)
-        + "\n```"
-    )
-
-
-def master_section_for(key: str, paper: PaperSpec) -> MasterSection:
-    if key == "base":
-        return build_base_section(paper)
-    return MASTER_SECTIONS[key]
 
 
 def package_folder_for(batch: str, paper_year: str, root: Path | None = None) -> Path:
@@ -843,38 +808,19 @@ def page_values_are_valid(values: tuple[int, ...]) -> bool:
 
 
 def build_chunk_payload(chunk_id: str, group: ChunkSpec) -> dict[str, Any]:
-    shared_content: list[dict[str, Any]] = []
-    images: list[dict[str, Any]] = []
-    if group.chunk_type == "shared_code":
-        shared_content.append({
-            "kind": "python_code",
-            "usedBy": group.question_numbers,
-            "description": group.notes or f"Shared code used by {group.label}.",
-        })
-    if group.chunk_type in {"shared_flowchart", "image_question"}:
-        kind = "flowchart" if group.chunk_type == "shared_flowchart" else "figure"
-        stem = f"SHARED_{kind.upper()}_{chunk_id}" if group.chunk_type == "shared_flowchart" else f"Q{group.q_start:03d}_FIG1"
-        images.append({
-            "kind": kind,
-            "sourcePdfPage": group.pdf_pages[0],
-            "usedBy": group.question_numbers,
-            "suggestedFilename": f"{stem}.png",
-            "description": group.notes or f"{kind.title()} used by {group.label}.",
-        })
+    # Only the values the master's chunk placeholders point at, plus planning
+    # metadata. Output-shaped keys such as sharedContent or image filenames are
+    # deliberately absent so they cannot contradict the master.
     return {
         "chunkSchemaVersion": CHUNK_SCHEMA_VERSION,
         "masterSchemaVersion": MASTER_SCHEMA_VERSION,
         "chunkId": chunk_id,
-        "questionNumbers": group.question_numbers,
         "chunkType": group.chunk_type,
+        "questionNumbers": group.question_numbers,
+        "pdfPages": list(group.pdf_pages),
+        "answerPages": list(group.answer_pages),
         "contentTypes": list(group.content_types),
         "answerTypes": list(ANSWER_TYPES),
-        "requiredMasterSections": required_master_sections(group),
-        "pdfPages": list(group.pdf_pages),
-        "printedPages": list(group.printed_pages),
-        "answerPages": list(group.answer_pages),
-        "sharedContent": shared_content,
-        "images": images,
         "notes": group.notes,
     }
 
@@ -897,57 +843,30 @@ def validate_chunk_payload(payload: dict[str, Any]) -> list[str]:
     content_types = payload.get("contentTypes")
     if not isinstance(content_types, list) or not content_types or any(value not in CONTENT_TYPES for value in content_types):
         errors.append("contentTypes contains an unsupported capability")
-    for field in ("pdfPages", "printedPages", "answerPages"):
+    for field in ("pdfPages", "answerPages"):
         values = payload.get(field)
         if not isinstance(values, list) or any(
             not isinstance(value, int) or isinstance(value, bool) or value <= 0 for value in values
         ):
             errors.append(f"{field} must contain only positive integers")
-    required = payload.get("requiredMasterSections")
-    if not isinstance(required, list) or any(key not in MASTER_SECTIONS for key in required):
-        errors.append("requiredMasterSections contains an unknown section")
-    allowed_questions = set(question_numbers) if isinstance(question_numbers, list) else set()
-    for field in ("sharedContent", "images"):
-        entries = payload.get(field)
-        if not isinstance(entries, list):
-            errors.append(f"{field} must be an array")
-            continue
-        for index, entry in enumerate(entries):
-            if not isinstance(entry, dict):
-                errors.append(f"{field}[{index}] must be an object")
-                continue
-            used_by = entry.get("usedBy")
-            if not isinstance(used_by, list) or not used_by or not set(used_by).issubset(allowed_questions):
-                errors.append(f"{field}[{index}].usedBy must belong to this chunk")
-            if field == "images":
-                source_page = entry.get("sourcePdfPage")
-                if not isinstance(source_page, int) or isinstance(source_page, bool) or source_page <= 0:
-                    errors.append(f"images[{index}].sourcePdfPage must be a positive page")
-                elif source_page not in payload.get("pdfPages", []):
-                    errors.append(f"images[{index}].sourcePdfPage must belong to pdfPages")
-                filename = entry.get("suggestedFilename")
-                if not isinstance(filename, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", filename):
-                    errors.append(f"images[{index}].suggestedFilename is unsafe")
+    if not payload.get("pdfPages"):
+        errors.append("pdfPages must not be empty")
     return errors
 
 
-def build_updated_master(existing_text: str, paper: PaperSpec, groups: list[ChunkSpec]) -> tuple[str, list[str]]:
-    found, errors, warnings = inspect_master_sections(existing_text, paper) if existing_text else ({}, [], [])
-    if errors:
-        raise ValueError("; ".join(errors))
-    required: list[str] = []
-    for group in groups:
-        required.extend(required_master_sections(group))
-    missing = [key for key in dict.fromkeys(required) if key not in found]
-    additions = "\n\n".join(render_master_section(master_section_for(key, paper)) for key in missing)
+def build_updated_master(existing_text: str, paper: PaperSpec, folder: str) -> tuple[str, list[str]]:
+    """Return the master for a package; an existing current master is kept as-is."""
     if not existing_text:
-        text = build_master_header(paper)
-        if additions:
-            text += "\n\n" + additions
-        return text.rstrip() + "\n", warnings
-    if additions:
-        separator = "\n" if existing_text.endswith("\n") else "\n\n"
-        return existing_text + separator + additions + "\n", warnings
+        return build_master(paper, folder), []
+    version = master_schema_version(existing_text)
+    if version != MASTER_SCHEMA_VERSION:
+        raise ValueError(
+            f"package master uses schema {version or 'unknown'}, but this tool writes "
+            f"{MASTER_SCHEMA_VERSION}; create a new package folder for this paper"
+        )
+    warnings: list[str] = []
+    if existing_text.replace("\r\n", "\n") != build_master(paper, folder):
+        warnings.append("package master was manually edited and will be preserved")
     return existing_text, warnings
 
 
@@ -1006,7 +925,7 @@ def prepare_package_update(
         })
         used_questions.update(group.question_numbers)
 
-    master_text, warnings = build_updated_master(existing_master, paper, groups)
+    master_text, warnings = build_updated_master(existing_master, paper, output_dir.name)
     plan_text = json.dumps(plan, indent=2, ensure_ascii=False) + "\n"
     source_bytes: dict[Path, bytes] = {}
     if not is_new_package:

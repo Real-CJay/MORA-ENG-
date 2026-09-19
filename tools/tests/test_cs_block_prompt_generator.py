@@ -81,47 +81,71 @@ class PackageCreationTests(unittest.TestCase):
             self.assertNotIn("parsed", chunks[0].read_text(encoding="utf-8").lower())
             self.assertNotIn("C:\\", master + chunks[0].read_text(encoding="utf-8"))
             self.assertEqual(payload["answerTypes"], ["single_choice"])
-            self.assertEqual(
-                payload["requiredMasterSections"],
-                ["base", "chunk-normal", "text-block", "single-choice-answer", "defects"],
-            )
+            self.assertEqual(payload["chunkSchemaVersion"], generator.CHUNK_SCHEMA_VERSION)
+            self.assertEqual(payload["masterSchemaVersion"], generator.MASTER_SCHEMA_VERSION)
+            self.assertEqual(payload["questionNumbers"], [1, 2, 3, 4])
+            self.assertEqual(payload["pdfPages"], [3, 4])
+            # Output-shaped or retired keys must not appear in a chunk: they would
+            # contradict the master's own sharedContent and image naming rules.
+            for retired in ("requiredMasterSections", "printedPages", "sharedContent", "images"):
+                self.assertNotIn(retired, payload)
 
-    def test_derived_master_has_paper_specific_question_and_defect_examples(self) -> None:
+    def test_master_is_the_filled_extraction_prompt(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
-            source = Path(temp) / "25 Batch (2024).pdf"
+            source = Path(temp) / "24 Batch (2025).pdf"
             source.write_bytes(b"%PDF-test")
-            spec = generator.derived_paper_spec(source, "25", "2024")
-            root = Path(temp) / "paper"
+            spec = generator.derived_paper_spec(source, "24", "2025")
+            root = Path(temp) / "24_Batch_2025"
             update = generator.prepare_package_update(root, spec, [group("1 | normal | page 3 | text")], is_new_package=True)
             generator.commit_package_update(update)
             master = (root / generator.MASTER_FILENAME).read_text(encoding="utf-8")
             chunk = next((root / generator.CHUNKS_DIRNAME).glob("*.json")).read_text(encoding="utf-8")
-            self.assertIn("ID format: cs1033_2024_Q<number>", master)
-            self.assertIn('"id": "cs1033_2024_Q1"', master)
-            self.assertIn('"paper": "25 Batch (2024)"', master)
-            self.assertIn('"year": "2024"', master)
-            self.assertIn('"reason": "Unreadable source content."', master)
-            self.assertIn("physical one-based PDF page", master)
+
+            self.assertTrue(master.startswith(f"<!-- MORA-CS-MASTER:{generator.MASTER_SCHEMA_VERSION} -->\n"))
+            self.assertIn("Extract one chunk of a CS past paper into Mora Quiz extraction JSON.", master)
+            self.assertIn("Paper:  CS1033 — 24 Batch (2025)", master)
+            self.assertIn("Unit:   CS1033", master)
+            self.assertIn("Folder: 24_Batch_2025", master)
+            self.assertIn("question 8 is cs1033_2025_q008", master)
+            self.assertIn("Chunk:  <chunkId from the attached chunk JSON>", master)
+            self.assertIn("PDF pages: <pdfPages from the attached chunk JSON>\n", master)
+            self.assertIn("DESCRIPTION: Fig. 1 flowchart\n---\nFILENAME: cs1033_24s1_fig2.png", master)
+            self.assertIn('"code": "total = 10\\ncount = 0\\naverage = total / count"', master)
+            self.assertNotIn("{{", master)
+            self.assertNotIn("printedPage", master)
             self.assertIn(source.name, master)
             self.assertNotIn(str(source), master)
-            self.assertNotIn("25 Batch (2024)", chunk)
-            self.assertNotIn("cs1033_2024_Q1", chunk)
+            self.assertNotIn("24 Batch (2025)", chunk)
+            self.assertNotIn("cs1033_2025", chunk)
+            self.assertEqual(generator.parse_master_paper(master), spec)
 
-    def test_all_supported_chunk_types_have_known_sections(self) -> None:
+    def test_body_matches_template_apart_from_filled_placeholders(self) -> None:
+        rendered = generator.render_extraction_prompt(paper(), "paper")
+        template_lines = generator.EXTRACTION_PROMPT_TEMPLATE.splitlines()
+        rendered_lines = rendered.splitlines()
+        self.assertEqual(len(template_lines), len(rendered_lines))
+        for template_line, rendered_line in zip(template_lines, rendered_lines):
+            if "{{" not in template_line:
+                self.assertEqual(template_line, rendered_line)
+
+    def test_all_supported_chunk_types_build_valid_payloads(self) -> None:
         for index, chunk_type in enumerate(sorted(generator.SUPPORTED_GROUP_TYPES), start=1):
             with self.subTest(chunk_type=chunk_type):
                 parsed = group(f"{index} | {chunk_type} | page {index + 1} | test")
-                self.assertEqual(parsed.answer_types if hasattr(parsed, "answer_types") else ["single_choice"], ["single_choice"])
-                self.assertTrue(set(generator.required_master_sections(parsed)).issubset(generator.MASTER_SECTIONS))
-                self.assertEqual(generator.build_chunk_payload("001", parsed)["answerTypes"], ["single_choice"])
+                payload = generator.build_chunk_payload("001", parsed)
+                self.assertEqual(generator.validate_chunk_payload(payload), [])
+                self.assertEqual(payload["chunkType"], chunk_type)
+                # The master's FIELD RULES must name every type the tool can plan.
+                self.assertIn(chunk_type, generator.EXTRACTION_PROMPT_TEMPLATE)
 
-    def test_dynamic_master_sections_only_append_once(self) -> None:
+    def test_appending_groups_leaves_master_unchanged(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "paper"
             create_package(root, [group("1 | normal | page 3 | text")])
+            master_path = root / generator.MASTER_FILENAME
+            before = master_path.read_bytes()
             for line in (
                 "2 | normal_code | page 4 | code",
-                "3 | normal_code | page 5 | more code",
                 "4 | shared_code | page 6 | shared program",
                 "5-6 | shared_flowchart | pages 7-8 | flowchart",
             ):
@@ -130,90 +154,50 @@ class PackageCreationTests(unittest.TestCase):
                     root, existing_paper, [group(line)], is_new_package=False,
                     existing_master=master, existing_plan=plan,
                 )
+                self.assertFalse(update.master_changed)
+                self.assertEqual(update.warnings, [])
                 generator.commit_package_update(update)
+            self.assertEqual(master_path.read_bytes(), before)
+            self.assertEqual(len(list((root / generator.CHUNKS_DIRNAME).glob("*.json"))), 4)
 
-            master = (root / generator.MASTER_FILENAME).read_text(encoding="utf-8")
-            self.assertEqual(master.count("MORA-CS-SECTION:code-block-python:v1"), 1)
-            self.assertEqual(master.count("MORA-CS-SECTION:shared-content:v1"), 1)
-            self.assertEqual(master.count("MORA-CS-SECTION:image-block:v1"), 1)
-            self.assertEqual(master.count("MORA-CS-SECTION:image-manifest:v1"), 1)
-
-    def test_manual_master_text_and_manual_section_are_preserved(self) -> None:
+    def test_manual_master_edits_are_preserved_with_a_warning(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "paper"
             create_package(root, [group("1 | normal | page 3 | text")])
             master_path = root / generator.MASTER_FILENAME
-            original = master_path.read_text(encoding="utf-8") + "\nManual project note.  \n"
-            master_path.write_text(original, encoding="utf-8")
-            original_bytes = master_path.read_bytes()
+            edited = master_path.read_text(encoding="utf-8") + "\nManual project note.\n"
+            master_path.write_text(edited, encoding="utf-8")
             existing_paper, master, plan = existing_context(root)
             update = generator.prepare_package_update(
                 root, existing_paper, [group("2 | normal_code | page 4 | code")], is_new_package=False,
                 existing_master=master, existing_plan=plan,
             )
-            generator.commit_package_update(update)
-            self.assertTrue(master_path.read_bytes().startswith(original_bytes))
-            self.assertTrue(master_path.read_text(encoding="utf-8").startswith(original))
-
-            edited = master_path.read_text(encoding="utf-8").replace(
-                "Use one zero-based integer", "Use a carefully verified zero-based integer", 1
-            )
-            master_path.write_text(edited, encoding="utf-8")
-            existing_paper, master, plan = existing_context(root)
-            update = generator.prepare_package_update(
-                root, existing_paper, [group("3 | shared_code | page 5 | shared")], is_new_package=False,
-                existing_master=master, existing_plan=plan,
-            )
             self.assertTrue(any("manually edited" in warning for warning in update.warnings))
+            self.assertFalse(update.master_changed)
             generator.commit_package_update(update)
-            self.assertIn("carefully verified zero-based integer", master_path.read_text(encoding="utf-8"))
+            self.assertEqual(master_path.read_text(encoding="utf-8"), edited)
 
-    def test_incompatible_or_malformed_markers_stop_without_writes(self) -> None:
+    def test_old_schema_master_is_refused_without_writes(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "paper"
             create_package(root, [group("1 | normal | page 3 | text")])
             master_path = root / generator.MASTER_FILENAME
             plan_path = root / generator.PLAN_FILENAME
+            old_master = master_path.read_text(encoding="utf-8").replace(
+                f"MORA-CS-MASTER:{generator.MASTER_SCHEMA_VERSION}", "MORA-CS-MASTER:1.0", 1
+            )
+            master_path.write_text(old_master, encoding="utf-8")
             before_master = master_path.read_bytes()
             before_plan = plan_path.read_bytes()
-            master_path.write_text(
-                master_path.read_text(encoding="utf-8").replace("chunk-normal:v1", "chunk-normal:v2", 1),
-                encoding="utf-8",
-            )
             existing_paper, master, plan = existing_context(root)
-            with self.assertRaisesRegex(ValueError, "incompatible version"):
+            with self.assertRaisesRegex(ValueError, "schema 1.0"):
                 generator.prepare_package_update(
                     root, existing_paper, [group("2 | normal_code | page 4 | code")], is_new_package=False,
                     existing_master=master, existing_plan=plan,
                 )
+            self.assertEqual(master_path.read_bytes(), before_master)
             self.assertEqual(plan_path.read_bytes(), before_plan)
-            self.assertNotEqual(master_path.read_bytes(), before_master)
             self.assertEqual(len(list((root / generator.CHUNKS_DIRNAME).glob("*.json"))), 1)
-
-    def test_duplicate_markers_and_unchanged_master_are_handled_safely(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp) / "paper"
-            create_package(root, [group("1 | normal | page 3 | text")])
-            master_path = root / generator.MASTER_FILENAME
-            existing_paper, master, plan = existing_context(root)
-            update = generator.prepare_package_update(
-                root, existing_paper, [group("2 | normal | page 4 | more text")], is_new_package=False,
-                existing_master=master, existing_plan=plan,
-            )
-            self.assertFalse(update.master_changed)
-            before = master_path.read_bytes()
-            generator.commit_package_update(update)
-            self.assertEqual(master_path.read_bytes(), before)
-
-            duplicated = master_path.read_text(encoding="utf-8")
-            duplicated += "\n" + generator.render_master_section(generator.MASTER_SECTIONS["text-block"])
-            master_path.write_text(duplicated, encoding="utf-8")
-            existing_paper, master, plan = existing_context(root)
-            with self.assertRaisesRegex(ValueError, "duplicate"):
-                generator.prepare_package_update(
-                    root, existing_paper, [group("3 | normal_code | page 5 | code")], is_new_package=False,
-                    existing_master=master, existing_plan=plan,
-                )
 
 
 class ExistingPackageProtectionTests(unittest.TestCase):
