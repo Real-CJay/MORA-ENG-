@@ -56,7 +56,7 @@ export function controlJSON(text) {
   return result;
 }
 
-export function createHandler({ origins, authenticate, manage, storage }) {
+export function createHandler({ origins, authenticate, manage, setDiagnostics, storage }) {
   return async request => {
     const origin = request.headers.get('origin');
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' };
@@ -74,7 +74,7 @@ export function createHandler({ origins, authenticate, manage, storage }) {
       const actor = await authenticate(token);
       const input = controlJSON(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBytes(request.body, 262144)));
       if (Object.keys(input).sort().join(',') !== 'action,payload' || !input.payload || typeof input.payload !== 'object') throw new UploadError('INVALID_INPUT');
-      if (!['begin', 'reserve', 'status', 'complete'].includes(input.action)) throw new UploadError('INVALID_ACTION');
+      if (!['begin', 'reserve', 'status', 'complete', 'validate'].includes(input.action)) throw new UploadError('INVALID_ACTION');
       const rpc = async (action, payload) => {
         const result = await manage(actor, action, payload);
         if (result?.error) throw new UploadError(result.error, result.error === 'UPLOAD_RATE_LIMIT' ? 429 : 409);
@@ -83,11 +83,17 @@ export function createHandler({ origins, authenticate, manage, storage }) {
       let result;
       if (input.action === 'complete') {
         const slot = await rpc('slot', input.payload);
-        // Even a repeated acknowledgement checks present bytes; no client can
-        // directly invoke the service-only 'stored' operation.
         const bytes = await storage.read(slot);
         if (bytes.length !== slot.bytes || await sha256(bytes) !== slot.sha256) throw new UploadError('UPLOAD_INTEGRITY', 409);
         result = await rpc('stored', { uploadId: slot.uploadId, bytes: bytes.length, sha256: slot.sha256 });
+      } else if (input.action === 'validate') {
+        const draft = await rpc('status', input.payload);
+        const { validateDraft } = await import('./validation.mjs');
+        const validationResult = await validateDraft(draft, storage);
+        
+        // Pass actor, draftId, state, diagnostics to the new setDiagnostics wrapper (must be destructured from the handler args)
+        // Wait, the handler args are `origins, authenticate, manage, setDiagnostics, storage`
+        result = await setDiagnostics(actor, draft.draftId, validationResult.state, validationResult.diagnostics);
       } else {
         result = await rpc(input.action, input.payload);
         if (input.action === 'reserve' && result.state === 'reserved') result = { ...result, ...await storage.ticket(result) };

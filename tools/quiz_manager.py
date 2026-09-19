@@ -1815,6 +1815,45 @@ def apply_import_plan(html, plan):
     return write_array(html, var_name, objects)
 
 
+def export_for_admin_upload(html, subject_key):
+    section("EXPORT FOR ADMIN UPLOAD")
+    hint()
+    print("  This packages the subject's local questions into the Version 1 envelope")
+    print("  so you can upload them to the cloud via the Admin UI.\n")
+    
+    questions = []
+    for arr_type in ('past', 'hard', 'normal'):
+        var_name = get_array_var_name(subject_key, arr_type)
+        arr = extract_array(html, var_name)
+        if arr:
+            # Map legacy arr_type to new bucket identifiers if needed, or just append
+            for q in arr:
+                q['bucket'] = arr_type
+            questions.extend(arr)
+            
+    if not questions:
+        warn("No questions found for this subject.")
+        return html
+        
+    import uuid
+    envelope = {
+        "contentVersion": 1,
+        "moduleKey": subject_key,
+        "versionId": str(uuid.uuid4()),
+        "schemaVersion": 2,
+        "questions": questions,
+        "units": {},
+        "papers": {}
+    }
+    
+    out_name = f"upload_{subject_key}.json"
+    with open(out_name, 'w', encoding='utf-8') as f:
+        json.dump(envelope, f, indent=2)
+        
+    ok(f"Exported {len(questions)} question(s) to {out_name}.")
+    print(DIM("  You can now upload this file through the Admin UI -> Curriculum -> Upload Content."))
+    return html
+
 def import_json_questions(html, subject_key):
     section("IMPORT FROM JSON")
     hint()
@@ -2425,6 +2464,7 @@ def main_menu(html):
                                 ("Delete a question",                     "del"),
                                 ("Delete all questions in a unit / paper", "del_unit"),
                                 ("Delete all questions in this subject",  "del_subject_qs"),
+                                ("Export questions for Admin Upload",     "export_admin"),
                                 ("Import questions from JSON",            "import"),
                                 ("List all questions",                    "list"),
                             ])
@@ -2436,6 +2476,7 @@ def main_menu(html):
                             elif qa == "del":            html = delete_question_interactive(html, subj_key)
                             elif qa == "del_unit":       html = delete_unit_questions_interactive(html, subj_key)
                             elif qa == "del_subject_qs": html = delete_all_questions_one_subject(html, subj_key)
+                            elif qa == "export_admin":   html = export_for_admin_upload(html, subj_key)
                             elif qa == "import":         html = import_json_questions(html, subj_key)
                             elif qa == "list":           list_questions(html, subj_key)
                         except GoBack:

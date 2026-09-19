@@ -30,6 +30,15 @@ const handler = createHandler({
       throw new UploadError(code, code === 'UPLOAD_ADMIN_REQUIRED' ? 403 : code === 'UPLOAD_UNAVAILABLE' ? 503 : 409);
     }
     return data;
+  },
+  async setDiagnostics(actor, draftId, state, diagnostics) {
+    const key = env('SUPABASE_SERVICE_ROLE_KEY');
+    const { response, data } = await jsonFetch('/rest/v1/rpc/content_upload_validate_result', {
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_actor: actor, p_draft_id: draftId, p_state: state, p_diagnostics: diagnostics })
+    });
+    if (!response.ok) throw new UploadError(data?.message || 'UPLOAD_UNAVAILABLE', 503);
+    return data;
   }
 });
 Deno.serve(handler);

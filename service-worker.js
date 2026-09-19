@@ -31,6 +31,7 @@ const REQUIRED_APP_SHELL = [
   versionedAppAsset('/js/app_question_render_bridge.js'),
   versionedAppAsset('/js/app_sample_explorer.js'),
   versionedAppAsset('/js/app_curriculum_admin.js'),
+  versionedAppAsset('/js/app_content_upload.js'),
   versionedAppAsset('/js/app_admin_tabs.js'),
   versionedAppAsset('/js/app_chat_controls.js'),
   '/js/question_renderer.js',
