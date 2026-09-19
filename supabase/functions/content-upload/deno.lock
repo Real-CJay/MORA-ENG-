@@ -1,12 +1,52 @@
 {
   "version": "5",
   "specifiers": {
-    "npm:aws4fetch@1.0.20": "1.0.20"
+    "npm:@jsquash/jpeg@1.2.0": "1.2.0",
+    "npm:@jsquash/png@2.2.0": "2.2.0",
+    "npm:@jsquash/webp@1.2.0": "1.2.0",
+    "npm:aws4fetch@1.0.20": "1.0.20",
+    "npm:jpeg-js@0.4.4": "0.4.4",
+    "npm:upng-js@2.1.0": "2.1.0"
   },
   "npm": {
+    "@jsquash/jpeg@1.2.0": {
+      "integrity": "sha512-lJqzn28eB42zgGrBPYC3tFXf9Yr6aAr6GtN6pe1B3sCln7HpVrv41n6GWApbjC/pA3gonNsyslV2EdfEMQCU8Q=="
+    },
+    "@jsquash/png@2.2.0": {
+      "integrity": "sha512-k7BiVGekzaXj88ikJL9SXatU3Eq2DJtklYV4n5/y+NU3xcGFVkVcoa2EW+3oRk1AG+WwRPjTQDIKeYd6oTu6bg=="
+    },
+    "@jsquash/webp@1.2.0": {
+      "integrity": "sha512-wCoybWJE1rfaWMdn3BCCHnUVbcaxqRWmuwrAqQWxdgSFa7bMNkW/H9t1Qkjh2f7QvTz8Kf7/y3RKecrRM7Hl2Q==",
+      "dependencies": [
+        "wasm-feature-detect"
+      ]
+    },
     "aws4fetch@1.0.20": {
       "integrity": "sha512-/djoAN709iY65ETD6LKCtyyEI04XIBP5xVvfmNxsEP0uJB5tyaGBztSryRr4HqMStr9R06PisQE7m9zDTXKu6g=="
+    },
+    "jpeg-js@0.4.4": {
+      "integrity": "sha512-WZzeDOEtTOBK4Mdsar0IqEU5sMr3vSV2RqkAIzUEV2BHnUfKGyswWFPFwK5EeDo93K3FohSHbLAjj0s1Wzd+dg=="
+    },
+    "pako@1.0.11": {
+      "integrity": "sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw=="
+    },
+    "upng-js@2.1.0": {
+      "integrity": "sha512-d3xzZzpMP64YkjP5pr8gNyvBt7dLk/uGI67EctzDuVp4lCZyVMo0aJO6l/VDlgbInJYDY6cnClLoBp29eKWI6g==",
+      "dependencies": [
+        "pako"
+      ]
+    },
+    "wasm-feature-detect@1.9.0": {
+      "integrity": "sha512-zonE+xlIIYtxPy++L24ow0hAD8CICb4+FgPyROd3buyXIqsJvUEDkBgfCCoXOd1Hu3DUr0GOfnPIdcGV+YpNaA=="
     }
+  },
+  "remote": {
+    "https://esm.sh/@jsquash/jpeg@1.2.0/decode.js": "6c822e36fd55964bf5e69c4a1b0072006f04a986c7412bd5c338dc4adc75669b",
+    "https://esm.sh/@jsquash/jpeg@1.2.0/denonext/decode.mjs": "d14f7d81614eefb0ed3e94cc0f6008a143ec3dc6ec46b3147dff30d18ea57905",
+    "https://esm.sh/@jsquash/png@2.2.0/decode.js": "ad8899fe125ef15689350c8b5d8d5439d6cc73bc63c8737dce1b509b1f800b07",
+    "https://esm.sh/@jsquash/png@2.2.0/denonext/decode.mjs": "700dab5bf420dd0202fb21c5fbe7932fb18ba203dd01d74a0f3acc9956d1b5d8",
+    "https://esm.sh/@jsquash/webp@1.2.0/decode.js": "c66d9f88925cded8ec78e1ddf7aa3b4b940cb4caec19f2616ecee9c14c10cac2",
+    "https://esm.sh/@jsquash/webp@1.2.0/denonext/decode.mjs": "9cc7dfb59d5833672d869fa8b7a030b6c162a12bd08b2f842b1a8220501896d6"
   },
   "workspace": {
     "dependencies": [
