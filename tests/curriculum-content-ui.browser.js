@@ -1,0 +1,52 @@
+(async()=>{
+ if(location.hostname!=='127.0.0.1'||location.pathname!=='/curriculum-admin-test')throw Error('Local synthetic harness required');
+ const checks=[],assert=(ok,message)=>{if(!ok)throw Error(message);checks.push(message);};
+ const tick=()=>new Promise(r=>setTimeout(r,10));
+ const until=async fn=>{for(let i=0;i<300;i++){if(fn())return;await tick();}throw Error('Timed out: '+fn);};
+ const admin=()=>document.querySelector('#mora-curriculum-admin'),studio=()=>document.querySelector('#mora-content-studio');
+ const form=()=>admin().querySelector('form');
+ const click=(root,text)=>{const b=[...root.querySelectorAll('button')].find(b=>b.textContent===text);if(!b)throw Error('Missing '+text);b.click();};
+ const field=(name,value)=>{const input=form().elements[name];input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));};
+ const settle=()=>until(()=>!admin()?.textContent.includes('Loading curriculum…')&&!admin()?.textContent.includes('Saving…'));
+ const submit=async()=>{form().requestSubmit();await settle();};
+ const select=(name,value)=>{const input=studio().querySelector('[name="'+name+'"]');input.value=value;input.dispatchEvent(new Event('change',{bubbles:true}));};
+ const openStudio=async()=>{document.querySelector('#admin-tab-upload').click();await until(()=>studio()?.querySelector('[name="semesterId"]'));};
+ const original=window.confirm;window.confirm=()=>true;
+ try{
+  document.querySelector('#admin-tab-curriculum').click();await until(()=>admin()?.querySelector('nav'));
+  admin().querySelector('[data-create="units"][data-parent="math"]').click();field('label','Browser unit');field('unit_key','3');await submit();
+  const unit=testCatalog.units.find(r=>r.label==='Browser unit');assert(unit?.status==='draft'&&unit.unit_key===3,'unit created with numeric key and draft status');
+  assert(!form().elements.unit_key&&form().textContent.includes('3 (cannot be changed)'),'saved unit key is read-only');
+  field('label','Renamed browser unit');await submit();assert(Object.keys(testWrites.at(-1).p_patch).join()==='label','rename writes only label');
+  admin().querySelector('[data-create="units"][data-parent="math"]').click();field('label','Duplicate');field('unit_key','3');const count=testWrites.length;await submit();assert(testWrites.length===count&&admin().textContent.includes('already exists'),'duplicate content key stopped before write');
+  admin().querySelector('[data-create="papers"][data-parent="math"]').click();field('label','Browser paper');field('paper_key','2025 Session B');testFailure='after';await submit();
+  assert(form().querySelector('[type="submit"]').disabled,'uncertain paper save prevents duplicate retry');const writes=testWrites.length;
+  testCatalog.papers.find(p=>p.paper_key==='2025 Session B').label='Concurrent rename';
+  click(admin(),'Reload and review');await settle();assert(testWrites.length===writes&&testCatalog.papers.filter(p=>p.paper_key==='2025 Session B').length===1,'lost paper acknowledgement reconciles stable ID');
+  assert(!form().elements.paper_key&&form().elements.label.value==='Browser paper','concurrent rename retains editable values but locks saved paper key');
+  await submit();assert(Object.keys(testWrites.at(-1).p_patch).join()==='label','reconciled create retry does not resend immutable key');
+  const paper=testCatalog.papers.find(p=>p.paper_key==='2025 Session B');
+  const parent=testCatalog.modules.find(m=>m.id==='math');parent.status='archived';click(admin(),'Retry / refresh');await settle();
+  admin().querySelector('[data-record="'+paper.id+'"]').click();assert(form().elements.label.disabled&&form().querySelector('[type="submit"]').disabled,'archived parent disables metadata editing');
+  assert(![...form().querySelectorAll('button')].some(b=>b.textContent==='Publish')&&[...form().querySelectorAll('button')].some(b=>b.textContent==='Archive'),'archived parent permits only child archive');parent.status='published';
+  await openStudio();select('semesterId','sem1');select('moduleKey','math');select('entryId',unit.id);
+  assert(studio().querySelector('pre').textContent.includes(unit.id+'_'),'prompt uses immutable entry ID');
+  assert(studio().querySelector('pre').textContent.includes('numeric unit key 3'),'prompt preserves numeric unit key');
+  select('semesterId','sem2');select('departmentId','mechanical');select('streamId','mechatronics');select('moduleKey','math');select('entryId',unit.id);
+  assert(studio().querySelector('pre').textContent.includes(unit.id+'_'),'shared placement keeps same question prefix');
+  select('bucket','pastPaper');assert(studio().querySelector('[name="entryId"]').value==='','changing type clears stale unit');select('entryId',paper.id);
+  assert(studio().querySelector('pre').textContent.includes('2025 Session B')&&studio().querySelector('pre').textContent.includes('several units'),'paper prompt retains key and allows several units');
+  select('semesterId','all');select('moduleKey','empty');assert(studio().textContent.includes('No available entries'),'unplaced/empty module has explicit creation guidance');
+  select('moduleKey','math');select('entryId',paper.id);paper.status='archived';click(studio(),'Retry / refresh curriculum');await until(()=>!studio().textContent.includes('Loading curriculum…'));
+  assert(!studio().querySelector('pre').textContent.includes(paper.id+'_'),'refresh clears archived selection');
+  const savedVersion=testCatalog.contentMetadataVersion;delete testCatalog.contentMetadataVersion;click(studio(),'Retry / refresh curriculum');await until(()=>studio().textContent.includes('database update is required'));
+  assert(!studio().querySelector('select'),'missing migration gives stable blocked state');testCatalog.contentMetadataVersion=savedVersion;click(studio(),'Retry / refresh curriculum');await until(()=>studio().querySelector('select'));
+  let calls=0;testReadHook=async()=>{calls++;throw Error('offline');};click(studio(),'Retry / refresh curriculum');await until(()=>studio().textContent.includes('Could not load'));await tick();assert(calls===1,'failure does not loop');testReadHook=null;click(studio(),'Retry / refresh curriculum');await until(()=>studio().querySelector('select'));
+  testOnline=false;dispatchEvent(new Event('offline'));assert([...studio().querySelectorAll('button')].find(b=>b.textContent==='Retry / refresh curriculum').disabled,'offline refresh disabled');testOnline=true;dispatchEvent(new Event('online'));
+  for(const input of studio().querySelectorAll('select')){const r=input.getBoundingClientRect();assert(r.left>=0&&r.right<=innerWidth+1,'selector fits viewport: '+input.name);}
+  let release;testReadHook=()=>new Promise(r=>release=r);click(studio(),'Retry / refresh curriculum');await tick();document.querySelector('#admin-tab-settings').click();release();testReadHook=null;await tick();assert(!studio()&&document.querySelector('#admin-panel').textContent==='Synthetic settings','late Studio read cannot replace another tab');
+  await openStudio();testAccount('student',false);assert(!studio(),'account change clears Studio');testAccount(null,false);assert(!studio(),'guest denied');
+  assert(!performance.getEntriesByType('resource').some(r=>/supabase|subject_data/.test(r.name)),'no real content or hosted backend used');
+  return {passed:checks.length,viewport:[innerWidth,innerHeight]};
+ }finally{window.confirm=original;testReadHook=null;testOnline=true;}
+})();

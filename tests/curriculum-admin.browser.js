@@ -69,8 +69,8 @@
     testAccount('admin',true);await open();testAdmin=false;MoraCurriculumAdmin.checkAccess();assert(!root(),'role revocation clears interface');testAccount('admin',true);await open();
     document.querySelector('#admin-tab-curriculum').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));await tick();
     assert(document.activeElement.id==='admin-tab-statistics','keyboard Home restores statistics');
-    document.querySelector('#admin-tab-statistics').dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}));await until(()=>root()?.querySelector('nav'));
-    assert(document.activeElement.id==='admin-tab-curriculum','keyboard End opens curriculum');
+    document.querySelector('#admin-tab-statistics').dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true}));await until(()=>document.querySelector('#mora-content-studio'));
+    assert(document.activeElement.id==='admin-tab-upload','keyboard End opens Content Studio');await open();
     let readCalls=0;testReadHook=async()=>{readCalls++;throw Error('missing RPC');};clickText('Retry / refresh');await until(()=>root().textContent.includes('Could not load'));
     const failedReads=readCalls;await tick();assert(readCalls===failedReads,'read failure is stable without automatic retry');testReadHook=null;clickText('Retry / refresh');await until(()=>!root().textContent.includes('Loading curriculum…'));assert(!root().textContent.includes('Could not load'),'explicit retry recovers');
     testReadHook=()=>new Promise(r=>release=r);clickText('Retry / refresh');await tick();document.querySelector('#admin-tab-settings').click();release();testReadHook=null;await tick();assert(!root()&&document.querySelector('#admin-panel').textContent==='Synthetic settings','late read cannot replace another tab');await open();

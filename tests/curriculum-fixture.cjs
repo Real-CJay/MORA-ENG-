@@ -23,4 +23,11 @@ function identitySnapshot(){
  for(const d of data.departments)d.identity_id='identity_'+d.id;
  data.streams[0].identity_id='identity_mechatronics';return data;
 }
-module.exports={subjects,snapshot,identitySnapshot};
+function contentSnapshot(){
+ const data=identitySnapshot();data.contentMetadataVersion=1;
+ data.units=[{id:'unit_math_one',module_id:'math',unit_key:1,label:'Synthetic unit one',status:'published',sort_order:0},
+ {id:'unit_math_draft',module_id:'math',unit_key:2,label:'Synthetic draft unit',status:'draft',sort_order:1}];
+ data.papers=[{id:'paper_math_2024',module_id:'math',paper_key:'2024 Batch A',label:'Synthetic 2024 paper',status:'published',sort_order:0}];
+ return data;
+}
+module.exports={subjects,snapshot,identitySnapshot,contentSnapshot};

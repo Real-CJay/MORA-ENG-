@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'mora-quiz';
-const CACHE_VERSION = 'mora-quiz-v98';
+const CACHE_VERSION = 'mora-quiz-v99';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE   = `${CACHE_VERSION}-runtime`;
 // Subject data cache is not versioned; it survives app updates so downloaded
@@ -30,7 +30,9 @@ const REQUIRED_APP_SHELL = [
   versionedAppAsset('/js/app_subject_helpers.js'),
   versionedAppAsset('/js/app_question_render_bridge.js'),
   versionedAppAsset('/js/app_sample_explorer.js'),
+  versionedAppAsset('/js/curriculum_content_metadata.js'),
   versionedAppAsset('/js/app_curriculum_admin.js'),
+  versionedAppAsset('/js/app_content_studio.js'),
   versionedAppAsset('/js/app_content_upload.js'),
   versionedAppAsset('/js/app_admin_tabs.js'),
   versionedAppAsset('/js/app_chat_controls.js'),

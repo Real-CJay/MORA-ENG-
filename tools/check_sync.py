@@ -17,6 +17,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # Fixed commands: the manifest cannot inject executable shell commands.
 TESTS = {
+    'curriculum-content-metadata': ['node', '--test', 'tests/curriculum-content-metadata.test.cjs'],
+    'curriculum-content-ui': ['node', '--test', 'tests/curriculum-content-ui.test.cjs'],
     'content-uploads': ['node', '--test', 'tests/content-upload.test.cjs'],
     'content-validation': ['node', '--test', 'tests/content-validation.test.cjs', 'tests/content-upload-ui.test.cjs'],
     'content-package': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_content_upload_package.py'],

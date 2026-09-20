@@ -9,6 +9,15 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- Approved units/papers database foundation (2026-09-20): additive migration
+  and synthetic permission/compatibility coverage implemented locally. Separate
+  module-owned units and papers preserve numeric unit keys and string paper keys;
+  no question/progress changes or automatic real-content backfill. See
+  [contract and checks](curriculum-content-metadata.md). The follow-on
+  [Admin controls and Studio selectors](curriculum-content-ui.md) are implemented
+  locally. Production migration, legacy metadata backfill and publication reference
+  checks remain pending. This is a scoped prerequisite, not a renumbered stage.
+
 - Stage 12.3.a: [content/asset contract](stage-12-3-content-contract.md) approved
   on 2026-09-16. Limits, immutable identity rules, private staging,
   publication and synthetic acceptance are specified, not implemented. No live

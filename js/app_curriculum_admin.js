@@ -3,12 +3,13 @@
   'use strict';
   let active=null;
   const entities=['semesters','departments','streams','modules','department_identities','stream_identities'];
+  const contentEntity=entity=>entity==='units'||entity==='papers';
   const allowed=()=>typeof isAdmin==='function'&&isAdmin()&&!!getUserId();
   const generation=()=>typeof authGeneration==='number'?authGeneration:0;
   const current=s=>active===s&&s.host.isConnected&&allowed()&&s.owner===getUserId()&&s.generation===generation();
   const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
   function button(text,fn){const b=node('button',text);b.type='button';b.addEventListener('click',fn);return b;}
-  const entityNames={semesters:'semester',departments:'department in this semester',streams:'stream in this department',modules:'module',placements:'module appearance',department_identities:'shared department',stream_identities:'shared stream'};
+  const entityNames={semesters:'semester',departments:'department in this semester',streams:'stream in this department',modules:'module',placements:'module appearance',department_identities:'shared department',stream_identities:'shared stream',units:'unit',papers:'past paper'};
   function record(s,type,id){return s.catalog?.[type]?.find(r=>r.id===id);}
   function locationLabel(s,row){return [record(s,'semesters',row?.semester_id)?.label,record(s,'departments',row?.department_id)?.label,record(s,'streams',row?.stream_id)?.label].filter(Boolean).join(' → ');}
   function visibility(s,entity,row){
@@ -44,6 +45,7 @@
         ids.add(r.id);
       }
     }
+    window.MoraCurriculumContent.validate(data);
     return data;
   }
   async function bounded(promise){let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Request timed out')),10000);})]);}finally{clearTimeout(timer);}}
@@ -62,6 +64,7 @@
         }else if(!d.create&&!row){s.message='This record is no longer available. Close the form.';d.blocked=true;}
         else if(row){
           d.create=false;d.row=row;d.initial=values(d.entity,row);
+          if(contentEntity(d.entity))d.values={label:d.values.label,sort_order:d.values.sort_order};
           s.message='Catalog reloaded. Review current values below against your retained edits, then save explicitly.';
           d.review=true;d.blocked=row.status==='archived';
         }else{s.message='The record was not found. Review and explicitly retry with the same ID.';}
@@ -79,19 +82,26 @@
     if(create&&entity==='semesters')initial.kind='common';
     if((create||!row?.identity_id)&&['departments','streams'].includes(entity))initial.identity_id='';
     if(create&&entity==='placements')initial.module_id='';
+    if(create&&contentEntity(entity))initial[entity==='units'?'unit_key':'paper_key']='';
     s.draft={entity,id,create,row:row||null,parent,initial,values:{...initial},blocked:row?.status==='archived'};
     s.message='';s.needsReload=false;s.uncertain=false;draw(s);
     const heading=s.host.querySelector('.ca-editor h3');heading?.focus({preventScroll:true});
     if(window.matchMedia?.('(max-width: 900px)').matches)heading?.scrollIntoView({block:'start'});
   }
   async function save(s){
-    if(!current(s)||s.pending||s.loading||s.needsReload||!s.draft||s.draft.blocked||navigator.onLine===false)return;
+    if(!current(s)||s.pending||s.loading||s.needsReload||!s.draft||s.draft.blocked||s.draft.parentArchived||navigator.onLine===false)return;
     const d=s.draft,v=d.values;
-    if((v.label!==undefined&&(!v.label.trim()||[...v.label.trim()].length>160))||(v.description!==undefined&&[...v.description].length>2000)||!Number.isInteger(v.sort_order)||Math.abs(v.sort_order)>2147483647){message(s,'Enter a label (1–160 characters), description up to 2000 characters, and integer order.');return;}
+    const labelLimit=contentEntity(d.entity)?120:160;
+    if((v.label!==undefined&&(!v.label.trim()||[...v.label.trim()].length>labelLimit))||(v.description!==undefined&&[...v.description].length>2000)||!Number.isInteger(v.sort_order)||Math.abs(v.sort_order)>2147483647){message(s,'Enter a label (1–'+labelLimit+' characters), description up to 2000 characters, and integer order.');return;}
+    if(contentEntity(d.entity)&&d.create){
+      const key=d.entity==='units'?'unit_key':'paper_key';
+      if(d.entity==='units'?(!Number.isInteger(v[key])||v[key]<1||v[key]>2147483647):(typeof v[key]!=='string'||!v[key].trim()||v[key]!==v[key].trim()||[...v[key]].length>120)){message(s,'Enter a positive whole unit number, or a paper key of 1–120 characters without surrounding spaces.');return;}
+      if(s.catalog[d.entity].some(r=>r.module_id===d.parent&&r[key]===v[key])){message(s,'This content key already exists in the module, including archived entries. Choose another key.');return;}
+    }
     if(('identity_id' in v&&!v.identity_id)||('module_id' in v&&!v.module_id)){message(s,'Select an existing identity or module first.');return;}
     const patch={};
     for(const [k,value] of Object.entries(v)){const next=k==='label'?value.trim():value;if(d.create||next!==d.initial[k])patch[k]=next;}
-    if(d.create){patch.status='draft';if(d.entity==='departments')patch.semester_id=d.parent;if(d.entity==='streams')patch.department_id=d.parent;if(d.entity==='stream_identities')patch.department_identity_id=d.parent;if(d.entity==='placements')Object.assign(patch,d.parent);}
+    if(d.create){patch.status='draft';if(d.entity==='departments')patch.semester_id=d.parent;if(d.entity==='streams')patch.department_id=d.parent;if(d.entity==='stream_identities')patch.department_identity_id=d.parent;if(d.entity==='placements')Object.assign(patch,d.parent);if(contentEntity(d.entity))patch.module_id=d.parent;}
     if(patch.identity_id&&!window.confirm('Link this semester entry to the selected shared identity? Its canonical name will be used. This link cannot be reassigned.'))return;
     if(!Object.keys(patch).length){message(s,'No changes to save.');return;}
     if(d.row?.status==='published'&&!window.confirm('These metadata changes become public immediately after a successful save. Save changes?'))return;
@@ -113,6 +123,7 @@
   }
   async function setStatus(s,status){
     if(!current(s)||!s.draft||s.draft.create||s.draft.blocked||s.pending||s.loading||s.needsReload||navigator.onLine===false)return;
+    if(s.draft.parentArchived&&status!=='archived')return;
     if(dirty(s)){message(s,'Save or discard metadata edits before changing publication.');return;}
     if(!window.confirm(status==='archived'?'Archive this record? Public descendants disappear; progress is preserved. Archived records are read-only.':status==='published'?'Publish this record? All required parents and shared identities must be published. Modules without content remain unavailable.':'Return to draft? Public descendants will be hidden; progress is preserved.'))return;
     await persist(s,{status},status==='archived'?'archive':'update');
@@ -154,7 +165,17 @@
         }
       }
       const all=folder(tree,'all-modules','All modules');add(all,'New module','modules');
-      for(const m of s.catalog.modules){const line=node('div');item(line,'modules',m);all.append(line);}
+      for(const m of s.catalog.modules){
+        const line=folder(all,'module-'+m.id,m.label+' ['+m.status+']');item(line,'modules',m);
+        if(s.catalog.contentMetadataVersion===1){
+          for(const [type,title] of [['units','Units'],['papers','Past papers']]){
+            const group=folder(line,type+'-'+m.id,title);
+            for(const row of s.catalog[type].filter(r=>r.module_id===m.id))item(group,type,row);
+            if(m.status!=='archived')add(group,type==='units'?'New unit':'New past paper',type,m.id);
+          }
+        }
+      }
+      if(s.catalog.contentMetadataVersion!==1)all.append(node('p','Unit and past-paper controls require the units/papers database update. Existing curriculum controls remain available.'));
       const identities=folder(tree,'identities','Shared departments and streams');add(identities,'New shared department','department_identities');
       for(const identity of s.catalog.department_identities){const f=folder(identities,identity.id,identity.label+' ['+identity.status+']');item(f,'department_identities',identity);
         if(identity.status!=='archived')add(f,'New shared stream','stream_identities',identity.id);
@@ -162,6 +183,7 @@
       }
       layout.append(tree);
       if(s.draft){const d=s.draft,form=node('form');form.className='ca-editor';
+        d.parentArchived=contentEntity(d.entity)&&record(s,'modules',d.parent||d.row?.module_id)?.status==='archived';
         const heading=node('h3',d.entity==='placements'?(record(s,'modules',d.row?.module_id)?.label||'Add module')+' → '+locationLabel(s,d.row||d.parent):(d.create?'New ':'Edit ')+(d.row?.label||entityNames[d.entity]));heading.tabIndex=-1;form.append(heading);
         const path=d.entity==='departments'?locationLabel(s,{semester_id:d.parent||d.row?.semester_id}):d.entity==='streams'?locationLabel(s,{...record(s,'departments',d.parent||d.row?.department_id),department_id:d.parent||d.row?.department_id}):'';
         if(path)form.append(node('p','Location: '+path));
@@ -169,6 +191,17 @@
         if(d.entity==='placements')form.append(node('p','These controls affect this folder appearance only. The shared module and its questions stay unchanged.'));
         const technical=node('details');technical.className='ca-technical';technical.append(node('summary','Technical details'),node('p','ID: '+d.id),node('p','Parent: '+JSON.stringify(d.parent||{semester:d.row?.semester_id,department:d.row?.department_id,stream:d.row?.stream_id})));form.append(technical);
         if(d.entity==='modules')form.append(node('p','Creating a module does not add questions or make it available to students. Existing placements share this same module.'));
+        if(contentEntity(d.entity)){
+          const module=record(s,'modules',d.parent||d.row?.module_id),key=d.entity==='units'?'unit_key':'paper_key';
+          form.append(node('p','Module: '+(module?.label||'Unavailable')),node('p','This defines a content folder. Creating or publishing it does not upload questions or release private content.'));
+          if(d.create){
+            const label=node('label',d.entity==='units'?'Unit number':'Paper key (year and optional batch/session)'),input=node('input');
+            input.name=key;input.type=d.entity==='units'?'number':'text';if(d.entity==='units'){input.min='1';input.step='1';}else input.maxLength=120;
+            input.value=d.values[key];input.disabled=s.pending||s.loading||s.needsReload;
+            input.addEventListener('input',()=>{d.values[key]=d.entity==='units'?(input.value===''?'':Number(input.value)):input.value;});label.append(input);form.append(label);
+          }else form.append(node('p',(d.entity==='units'?'Unit number: ':'Paper key: ')+d.row[key]+' (cannot be changed)'));
+          if(module?.status==='archived')form.append(node('p','The parent module is archived. Only archiving this entry is allowed.'));
+        }
         if(d.review){const review=node('div');review.className='ca-review';review.append(node('strong','Review current saved values before retrying'));for(const [key,value] of Object.entries(d.initial))review.append(node('p',(key==='sort_order'?'Position':key==='label'?'Name':key)+': '+value));form.append(review);}
         const field=(name,multiline)=>{const label=node('label',name==='label'?'Label':'Description'),input=node(multiline?'textarea':'input');input.name=name;input.value=d.values[name];input.style.cssText='display:block;width:100%;box-sizing:border-box;margin-bottom:12px';input.disabled=d.blocked||s.pending||s.loading||s.needsReload;input.addEventListener('input',()=>{d.values[name]=input.value;});label.append(input);form.append(label);};
         if(d.values.label!==undefined)field('label',false);if(d.entity==='modules')field('description',true);
@@ -179,10 +212,11 @@
         if(d.row?.identity_id)form.append(node('p','Shared name: '+(record(s,d.entity==='departments'?'department_identities':'stream_identities',d.row.identity_id)?.label||'Unavailable')+' — edit it under Shared departments and streams.'));
         if(d.create&&d.entity==='semesters'){const label=node('label','Semester type'),select=node('select');select.name='kind';for(const kind of ['common','departmental']){const o=node('option',kind);o.value=kind;select.append(o);}select.value=d.values.kind;select.disabled=s.pending;select.addEventListener('change',()=>{d.values.kind=select.value;});label.append(select);form.append(label);}
         if(d.blocked)form.append(node('p','Read-only: archived or unavailable record.'));
-        const submit=node('button',s.pending?'Saving…':d.create?'Create draft':d.entity==='placements'?'Save position':'Save changes');submit.type='submit';submit.className='ca-primary';submit.disabled=d.blocked||s.pending||s.loading||s.needsReload||navigator.onLine===false;
+        if(d.parentArchived)for(const input of form.querySelectorAll('input,textarea,select'))input.disabled=true;
+        const submit=node('button',s.pending?'Saving…':d.create?'Create draft':d.entity==='placements'?'Save position':'Save changes');submit.type='submit';submit.className='ca-primary';submit.disabled=d.blocked||d.parentArchived||s.pending||s.loading||s.needsReload||navigator.onLine===false;
         const actions=node('div');actions.className='ca-actions';actions.append(submit,button('Close form',()=>{if(canLeave())draw(s);}));form.append(actions);
         if(!d.create&&!d.blocked){const publishing=node('section');publishing.className='ca-publication';publishing.append(node('h4','Visibility & archive'),node('p',d.entity==='placements'?'Publish or hide this appearance. Archiving preserves the module and history.':'Publishing requires published parents. Archiving hides descendants and preserves history.'));
-          const controls=node('div');controls.className='ca-actions';for(const target of ['draft','published','archived'].filter(status=>status!==d.row.status)){const b=button(target==='published'?'Publish':target==='archived'?'Archive':'Return to draft',()=>setStatus(s,target));if(target==='archived')b.className='ca-danger';b.disabled=s.pending||s.loading||s.needsReload||navigator.onLine===false;controls.append(b);}publishing.append(controls);form.append(publishing);}
+          const controls=node('div');controls.className='ca-actions';for(const target of ['draft','published','archived'].filter(status=>status!==d.row.status&&(!d.parentArchived||status==='archived'))){const b=button(target==='published'?'Publish':target==='archived'?'Archive':'Return to draft',()=>setStatus(s,target));if(target==='archived')b.className='ca-danger';b.disabled=s.pending||s.loading||s.needsReload||navigator.onLine===false;controls.append(b);}publishing.append(controls);form.append(publishing);}
         form.addEventListener('submit',e=>{e.preventDefault();save(s);});layout.append(form);
       }else{
         const empty=node('aside');empty.className='ca-editor ca-empty';empty.append(node('h3','Select an item to begin'),node('p','Expand a semester to see its modules. Choose Manage appearance to control where a module is shown, or Edit shared module to change its name everywhere.'));layout.append(empty);
