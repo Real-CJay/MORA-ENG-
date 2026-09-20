@@ -1836,7 +1836,7 @@ function resolveCurriculumRoute(parts) {
 }
 
 function applyRoute(path, routeState) {
-  if(window.MoraCurriculumAdmin?.canLeave()===false){
+  if(window.MoraCurriculumAdmin?.canLeave()===false || window.MoraContentUploadAdmin?.canLeave()===false){
     if(canUseAppHistory())history.replaceState(routePayloadForState(),'',routeForState());
     return;
   }
@@ -2131,7 +2131,7 @@ function hydrateBlockRenderSurface(methodName, root = document.getElementById('a
 }
 
 function renderApp() {
-  if(window.MoraCurriculumAdmin?.canLeave()===false){state.screen='admin';return;}
+  if(window.MoraCurriculumAdmin?.canLeave()===false || window.MoraContentUploadAdmin?.canLeave()===false){state.screen='admin';return;}
   if (typeof _appTutorialActive !== 'undefined' && _appTutorialActive &&
       _appTutorialPrevState?.owner !== appTutorialStorageKey()) finishAppTutorial(false, false);
   window.MoraCurriculum?.applyPending();

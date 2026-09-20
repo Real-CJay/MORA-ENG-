@@ -1,311 +1,195 @@
-
 (function () {
-  "use strict";
+  'use strict';
   let active = null;
-  const allowed = () => typeof isAdmin === "function" && isAdmin() && !!getUserId();
-  const generation = () => typeof authGeneration === "number" ? authGeneration : 0;
+  const allowed = () => typeof isAdmin === 'function' && isAdmin() && !!getUserId();
+  const generation = () => typeof authGeneration === 'number' ? authGeneration : 0;
   const current = s => active === s && s.host.isConnected && allowed() && s.owner === getUserId() && s.generation === generation();
-  const node = (tag, text) => { const el = document.createElement(tag); if(text !== undefined) el.textContent = text; return el; };
-  function button(text, fn) { const b = node("button", text); b.type = "button"; b.addEventListener("click", fn); return b; }
-
-  async function hashFile(file) {
-    const buffer = await file.arrayBuffer();
-    const hash = await crypto.subtle.digest("SHA-256", buffer);
-    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
-  }
-
-  async function getAuthToken() {
-    if (typeof window._sb !== 'undefined' && window._sb?.auth?.getSession) {
-      try {
-        const { data } = await window._sb.auth.getSession();
-        return data?.session?.access_token || null;
-      } catch { return null; }
-    }
-    // Fallback for curriculum global if _sb isn't global
-    if (typeof window.MoraAppGlobals?.session?.access_token === 'string') {
-      return window.MoraAppGlobals.session.access_token;
-    }
-    return null;
-  }
-
-  async function edgeRpc(action, payload, s) {
-    const token = await getAuthToken();
-    if (!token) throw new Error("Not authenticated");
-    const res = await fetch("https://zjjvtqcuaqyccxdklvbs.supabase.co/functions/v1/content-upload", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${token}`
-      },
-      body: JSON.stringify({ action, payload }),
-      signal: s?.abortController?.signal
+  const node = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };
+  function button(text, action) { const b = node('button', text); b.type = 'button'; b.addEventListener('click', action); return b; }
+  function assertCurrent(s) { if (!current(s) || s.controller.signal.aborted) throw new DOMException('Upload cancelled', 'AbortError'); }
+  async function hash(file) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())), x => x.toString(16).padStart(2, '0')).join(''); }
+  async function rpc(s, action, payload, binary) {
+    assertCurrent(s);
+    if (!navigator.onLine) throw new Error('Offline. Reconnect and use Retry.');
+    // auth.js declares a classic-script lexical binding, not window._sb.
+    const { data, error } = await _sb.auth.getSession();
+    assertCurrent(s);
+    if (error || !data.session?.access_token || data.session.user.id !== s.owner) throw new Error('Sign in again before uploading.');
+    const response = await fetch(SUPABASE_URL + '/functions/v1/content-upload', {
+      method: 'POST', signal: s.controller.signal,
+      headers: { Authorization: 'Bearer ' + data.session.access_token, apikey: SUPABASE_ANON, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, payload })
     });
-    if (!res.ok) {
-      let msg = res.statusText;
-      try { const errObj = await res.json(); msg = errObj.error || msg; } catch(_) {}
-      throw new Error(msg);
+    assertCurrent(s);
+    if (!response.ok) { const result = await response.json().catch(() => ({})); throw new Error(result.error || 'Upload service unavailable.'); }
+    const result = binary ? await response.blob() : await response.json(); assertCurrent(s); return result;
+  }
+  function release(s) { for (const url of s.urls) URL.revokeObjectURL(url); s.urls = []; }
+  function notify(s, message) { if (current(s)) { s.message = message; draw(s); } }
+
+  async function prepare(s, manifestFile, companions) {
+    if (!manifestFile || manifestFile.size > 262144) throw new Error('Select a manifest under 256 KiB.');
+    const template = parseManifest(await manifestFile.text());
+    if (template.contentVersion !== 1 || !template.moduleKey || !Array.isArray(template.packs) || !Array.isArray(template.assets)) throw new Error('Use the current manifest.json export.');
+    const files = [manifestFile, ...companions], names = new Set();
+    if (files.length > 221 || files.reduce((n, f) => n + f.size, 0) > 104857600) throw new Error('Package exceeds the upload limit.');
+    const signatures = [];
+    for (const file of files) {
+      if (file.size < 1 || file.size > 2097152 || names.has(file.name)) throw new Error('Files must have unique names and be at most 2 MiB each.');
+      names.add(file.name); signatures.push(file.name + ':' + await hash(file)); assertCurrent(s);
     }
-    return res.json();
+    const expected = new Set(template.packs.map(p => p.packId + '.json'));
+    for (const a of template.assets) expected.add(a.assetId + '.' + { 'image/png':'png','image/jpeg':'jpg','image/webp':'webp' }[a.mime]);
+    if (companions.length !== expected.size || companions.some(f => !expected.has(f.name))) throw new Error('Select exactly the companion files listed by this manifest.');
+    signatures.sort();
+    const fingerprint = await hash(new Blob([JSON.stringify(signatures)]));
+    const key = 'mora-upload-receipt-v1:' + s.owner + ':' + fingerprint;
+    let receipt;
+    try { receipt = JSON.parse(sessionStorage.getItem(key)); } catch (_) {}
+    if (!receipt || typeof receipt.operationId !== 'string' || !receipt.operations) receipt = { operationId: crypto.randomUUID(), operations: {} };
+    s.plan = { template, manifestFile, companions, key, receipt };
+    // Only operation IDs are stored for reload recovery; no tokens/content.
+    sessionStorage.setItem(key, JSON.stringify(receipt));
   }
-
-  async function uploadFile(s, draftId, opId, file, kind) {
-    const sha256Hex = await hashFile(file);
-    const bytes = file.size;
-    const slot = await edgeRpc("reserve", {
-      operationId: opId,
-      draftId,
-      kind,
-      filename: file.name,
-      mime: file.type,
-      bytes,
-      sha256: sha256Hex
-    }, s);
-
-    const putRes = await fetch(slot.putUrl, {
-      method: "PUT",
-      headers: slot.putHeaders || {
-        "Content-Type": file.type,
-        "If-None-Match": "*"
-      },
-      body: file,
-      signal: s?.abortController?.signal
-    });
-    if (!putRes.ok) throw new Error(`R2 PUT Failed: ${putRes.status}`);
-
-    const complete = await edgeRpc("complete", { uploadId: slot.uploadId }, s);
-    return complete;
+  // Detect duplicate keys before replacing the authoring template's versionId.
+  // Grammar parity is tested against the server strict parser.
+  function parseManifest(text) {
+    let i=0;
+    const bad=()=>{throw new Error('INVALID_JSON');};
+    const space=()=>{while(i<text.length && /[\t\r\n ]/.test(text[i]))i++;};
+    function string(){const start=i++;while(i<text.length){const c=text[i++];if(c==='\\'){i++;continue;}if(c==='"')return JSON.parse(text.slice(start,i));}bad();}
+    function value(depth){
+      if(depth>32)bad();space();if(text[i]==='"')return string();
+      if(text[i]==='{'){i++;space();const out=Object.create(null);if(text[i]==='}'){i++;return out;}
+        while(i<text.length){space();if(text[i]!=='"')bad();const key=string();if(Object.hasOwn(out,key))bad();space();if(text[i++]!==':')bad();out[key]=value(depth+1);space();if(text[i]==='}'){i++;return out;}if(text[i++]!==',')bad();}bad();}
+      if(text[i]==='['){i++;space();const out=[];if(text[i]===']'){i++;return out;}while(i<text.length){out.push(value(depth+1));space();if(text[i]===']'){i++;return out;}if(text[i++]!==',')bad();}bad();}
+      const m=/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(text.slice(i));if(!m)bad();i+=m[0].length;const out=JSON.parse(m[0]);if(typeof out==='number'&&!Number.isFinite(out))bad();return out;
+    }
+    const out=value(0);space();if(i!==text.length)bad();return out;
   }
-
-  async function performUpload(s, packFile, imageFiles) {
-    s.state = "uploading";
-    s.abortController = new AbortController();
-    s.log = ["Starting upload process..."];
-    draw(s);
-
-    const log = (msg) => {
-      s.log.push(msg);
-      if (current(s)) draw(s);
-    };
-
+  async function sendFile(s, file, kind, mime) {
+    assertCurrent(s);
+    const p = s.plan, id = p.receipt.operations[file.name] || crypto.randomUUID();
+    p.receipt.operations[file.name] = id; sessionStorage.setItem(p.key, JSON.stringify(p.receipt));
+    const sha256 = await hash(file); assertCurrent(s);
+    const stored = s.stored?.get(file.name);
+    if (stored?.state === 'stored_unvalidated' && stored.sha256 === sha256 && stored.bytes === file.size && stored.mime === mime && stored.kind === kind) return;
+    const slot = await rpc(s, 'reserve', { draftId: s.draftId, operationId: id, filename: file.name, kind, mime, bytes: file.size, sha256 });
+    if (slot.state === 'stored_unvalidated') return;
+    const response = await fetch(slot.putUrl, { method: 'PUT', body: file, headers: slot.putHeaders, signal: s.controller.signal });
+    assertCurrent(s);
+    // A lost PUT response can leave an immutable object already present.
+    if (!response.ok && response.status !== 412) throw new Error('File transfer interrupted. Use Retry.');
+    await rpc(s, 'complete', { uploadId: slot.uploadId });
+  }
+  async function run(s, manifestFile, companions) {
+    if (s.busy || !current(s)) return;
+    s.busy = true; s.error = false; s.validated = false; s.controller = new AbortController(); release(s); s.preview = null;
+    notify(s, 'Preparing upload…');
     try {
-      const packText = await packFile.text();
-      s.packData = JSON.parse(packText);
-      const packJson = s.packData;
-      if (!packJson.moduleKey) throw new Error("Pack JSON missing moduleKey");
-
-      const opId = crypto.randomUUID();
-      log(`Begin draft for module: ${packJson.moduleKey}`);
-      const draft = await edgeRpc("begin", { operationId: opId, moduleKey: packJson.moduleKey }, s);
+      if (!s.plan) await prepare(s, manifestFile, companions);
+      const p = s.plan;
+      const draft = await rpc(s, 'begin', { operationId: p.receipt.operationId, moduleKey: p.template.moduleKey });
       s.draftId = draft.draftId;
-      
-      log(`Uploading pack: ${packFile.name} (${packFile.size} bytes)`);
-      await uploadFile(s, draft.draftId, crypto.randomUUID(), packFile, "pack");
-
-      for (const img of imageFiles) {
-        log(`Uploading image: ${img.name} (${img.size} bytes)`);
-        await uploadFile(s, draft.draftId, crypto.randomUUID(), img, "image");
+      const status = await rpc(s, 'status', { draftId: s.draftId });
+      s.stored = new Map(status.uploads.map(u => [u.filename,u]));
+      if (status.state === 'draft') {
+        const manifest = { ...p.template, versionId: s.draftId };
+        const file = new File([JSON.stringify(manifest)], 'manifest.json', { type: 'application/json' });
+        notify(s, 'Uploading manifest…');
+        await sendFile(s, file, 'manifest', 'application/json');
+        for (const file of p.companions) {
+          assertCurrent(s); notify(s, 'Uploading ' + file.name + '…');
+          const ext = file.name.split('.').pop().toLowerCase();
+          const mime = { json:'application/json', png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp' }[ext];
+          if (!mime) throw new Error('Unsupported file type.');
+          await sendFile(s, file, ext === 'json' ? 'pack' : 'image', mime);
+        }
       }
-
-      log("Validating draft on the Edge...");
-      const valRes = await edgeRpc("validate", { draftId: draft.draftId }, s);
-
-      if (valRes.state === "invalid") {
-        s.state = "invalid";
-        s.diagnostics = valRes.diagnostics;
-        log("Validation failed.");
-      } else {
-        s.state = "validated";
-        s.diagnostics = valRes.diagnostics;
-        s.packData = packJson;
-        log("Validation succeeded! Ready for preview.");
-      }
-    } catch (err) {
-      s.state = "error";
-      s.errorMsg = err.message;
-      log(`Error: ${err.message}`);
-    }
-    if (current(s)) draw(s);
+      notify(s, 'Validating the frozen candidate…');
+      const result = await rpc(s, 'validate', { draftId: s.draftId });
+      if (result.state !== 'validated') throw new Error('Validation refused: ' + (result.diagnostics?.errors || ['INVALID_CONTENT']).join(', ') + '. Correct the export and choose a new draft.');
+      s.validated = true; notify(s, 'Validated. Preview and try the questions below. Nothing is published.');
+    } catch (error) {
+      if (error.name !== 'AbortError' && current(s)) { s.error = true; notify(s, error.message); }
+    } finally { if (current(s)) { s.busy = false; draw(s); } }
   }
-
+  async function preview(s, packIndex = 0) {
+    if (s.busy) return; s.busy = true; s.controller = new AbortController(); release(s); s.preview = null; draw(s);
+    try {
+      const status = await rpc(s, 'status', { draftId: s.draftId });
+      const byName = new Map(status.uploads.map(u => [u.filename, u]));
+      const read = async name => { const u = byName.get(name); if (!u) throw new Error('Preview file missing.'); return rpc(s, 'preview', { uploadId: u.uploadId }, true); };
+      const manifestBlob = await read('manifest.json');
+      const manifest = JSON.parse(await manifestBlob.text());
+      const p = manifest.packs[packIndex], blob = await read(p.packId + '.json');
+      assertCurrent(s); s.preview = { manifest, questions:JSON.parse(await blob.text()).questions, images:{}, packIndex, questionIndex:0, byName };
+      await previewImage(s);
+    } catch (e) { if (current(s)) { release(s); s.message = e.message; } }
+    finally { if (current(s)) { s.busy = false; draw(s); } }
+  }
+  async function previewImage(s) {
+    const p=s.preview, ref=p.manifest.questionImages[p.questions[p.questionIndex].id];
+    if(!ref || p.images[ref.assetId])return;
+    const a=p.manifest.assets.find(a=>a.assetId===ref.assetId), extension={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[a.mime];
+    const blob=await rpc(s,'preview',{uploadId:p.byName.get(a.assetId+'.'+extension).uploadId},true);assertCurrent(s);
+    const url=URL.createObjectURL(blob);s.urls.push(url);p.images[a.assetId]=url;
+  }
+  async function selectQuestion(s,index) {
+    if(s.busy)return;s.busy=true;s.controller=new AbortController();s.preview.questionIndex=index;draw(s);
+    try{await previewImage(s);}catch(e){if(current(s))s.message=e.message;}
+    finally{if(current(s)){s.busy=false;draw(s);}}
+  }
   function draw(s) {
     if (!current(s)) return;
     s.host.replaceChildren();
-
-    // Wrap in mora-curriculum-admin to inherit the layout styles seamlessly
-    const section = node("section");
-    section.id = "mora-curriculum-admin";
-    section.append(node("h2", "Upload Content"));
-    section.append(node("p", "Upload Version 1 envelope packages alongside associated image assets. Content remains draft until published in Stage 12.4."));
-
-    const layout = node("div");
-    layout.className = "ca-layout";
-
-    // Left Panel: Guide/Tree equivalent
-    const tree = node("nav");
-    tree.className = "ca-tree";
-    tree.append(node("h3", "Upload Guide"));
-    
-    const guideP = node("p");
-    guideP.innerHTML = `
-      <strong>1. Export Content</strong><br>
-      Use the local <code>quiz_manager.py</code> tool to export a module.<br><br>
-      <strong>2. Select Envelope</strong><br>
-      Provide the <code>upload_{subject}.json</code> generated file.<br><br>
-      <strong>3. Select Images</strong><br>
-      If your questions contain images, select all required PNG/JPEG/WEBP assets.<br><br>
-      <strong>4. Validate</strong><br>
-      The Edge Function validates dimensions and schemas securely.
-    `;
-    tree.append(guideP);
-
-    // Right Panel: Form/Editor
-    const editor = node("form");
-    editor.className = "ca-editor";
-    editor.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const packFile = packInput.files[0];
-      const imageFiles = Array.from(imgInput.files);
-      if (!packFile) return;
-      performUpload(s, packFile, imageFiles);
-    });
-
-    const formTitle = node("h3", s.state === "idle" ? "New Draft Upload" : "Upload Status");
-    editor.append(formTitle);
-
-    let packInput, imgInput;
-
-    if (s.state === "idle") {
-      const fieldset = node("fieldset");
-      fieldset.style.border = "none"; fieldset.style.padding = "0"; fieldset.style.margin = "0";
-
-      const packLabel = node("label", "Pack JSON File (Required)");
-      packLabel.style.display = "block"; packLabel.style.marginBottom = "16px";
-      packInput = node("input"); packInput.type = "file"; packInput.accept = "application/json"; packInput.required = true;
-      packInput.style.display = "block"; packInput.style.marginTop = "8px";
-      packLabel.append(packInput);
-
-      const imgLabel = node("label", "Image Files (Optional)");
-      imgLabel.style.display = "block"; imgLabel.style.marginBottom = "24px";
-      imgInput = node("input"); imgInput.type = "file"; imgInput.accept = "image/png, image/jpeg, image/webp"; imgInput.multiple = true;
-      imgInput.style.display = "block"; imgInput.style.marginTop = "8px";
-      imgLabel.append(imgInput);
-
-      fieldset.append(packLabel, imgLabel);
-
-      const submitBtn = button("Upload & Validate", null);
-      submitBtn.type = "submit";
-      submitBtn.style.background = "#818cf8"; submitBtn.style.color = "#fff";
-      
-      fieldset.append(submitBtn);
-      editor.append(fieldset);
-    } else {
-      const logBox = node("pre");
-      logBox.style.background = "#000"; logBox.style.color = "#0f0"; logBox.style.padding = "12px"; 
-      logBox.style.borderRadius = "8px"; logBox.style.whiteSpace = "pre-wrap"; logBox.style.fontSize = "0.9rem";
-      logBox.textContent = (s.log || []).join("\n");
-      editor.append(logBox);
-
-      if (s.state === "error") {
-        const errP = node("p", `Error: ${s.errorMsg}`);
-        errP.style.color = "#f87171"; errP.style.fontWeight = "bold";
-        editor.append(errP);
-      } else if (s.state === "invalid") {
-        const errP = node("p", "Validation Failed!");
-        errP.style.color = "#f87171"; errP.style.fontWeight = "bold";
-        editor.append(errP);
-        const ul = node("ul");
-        (s.diagnostics?.errors || []).forEach(e => ul.append(node("li", e)));
-        editor.append(ul);
-      } else if (s.state === "validated") {
-        const succ = node("p", "Validation Passed! Draft is secured.");
-        succ.style.color = "#4ade80"; succ.style.fontWeight = "bold";
-        editor.append(succ);
-
-        if (s.diagnostics?.warnings?.length) {
-          const wul = node("ul");
-          s.diagnostics.warnings.forEach(w => wul.append(node("li", `Warning: ${w}`)));
-          editor.append(wul);
-        }
-
-        const previewBtn = button("Preview Candidate Bytes", () => {
-          const previewDiv = node("div");
-          previewDiv.style.marginTop = "16px"; previewDiv.style.padding = "16px"; previewDiv.style.border = "1px solid #4ade80";
-          previewDiv.style.borderRadius = "8px";
-          (s.packData?.questions || []).forEach(q => {
-            const qdiv = node("div");
-            qdiv.style.marginBottom = "24px";
-            qdiv.style.background = "#0f172a";
-            qdiv.style.padding = "16px";
-            qdiv.style.borderRadius = "8px";
-            
-            const p = node("p", q.text || "[No Text]");
-            p.style.fontWeight = "bold";
-            p.style.marginBottom = "8px";
-            qdiv.append(p);
-
-            if (q.opts) {
-              const ol = node("ol");
-              q.opts.forEach((opt, i) => {
-                const li = node("li", typeof opt === "string" ? opt : opt.text || "[Image Option]");
-                if (q.ans === i) li.style.color = "#4ade80";
-                ol.append(li);
-              });
-              qdiv.append(ol);
-            }
-            
-            previewDiv.append(qdiv);
-          });
-          editor.append(previewDiv);
-          previewBtn.disabled = true;
-
-          if (typeof window.renderMathInElement === 'function') {
-            setTimeout(() => {
-              window.renderMathInElement(previewDiv, {
-                throwOnError: false, delimiters: [
-                  {left: '$$', right: '$$', display: true}, {left: '\\[', right: '\\]', display: true},
-                  {left: '\\(', right: '\\)', display: false}, {left: '$', right: '$', display: false}
-                ]
-              });
-            }, 40);
-          }
-        });
-        previewBtn.style.background = "#4ade80"; previewBtn.style.color = "#000";
-        editor.append(previewBtn);
-      }
-
-        const resetBtn = button("Start Over", async () => {
-          if (s.draftId) {
-            try { await edgeRpc("abandon", { draftId: s.draftId }); } catch (_) {}
-          }
-          s.state = "idle"; s.log = []; s.diagnostics = null; s.packData = null; s.draftId = null;
-          draw(s);
-        });
-      resetBtn.style.marginTop = "16px";
-      editor.append(resetBtn);
+    const section = node('section'); section.id = 'mora-curriculum-admin';
+    section.append(node('h2', 'Upload content'), node('p', 'Select manifest.json and its companion packs/images from the current export. Publication is a separate Stage 12.3.d step.'));
+    if (s.message) { const message = node('p', s.message); message.setAttribute('role','status'); section.append(message); }
+    if (!s.plan && !s.busy) {
+      const form = node('form'); form.className = 'ca-editor';
+      const manifest = node('input'); manifest.type = 'file'; manifest.accept = '.json'; manifest.required = true;
+      const files = node('input'); files.type = 'file'; files.multiple = true; files.accept = '.json,.png,.jpg,.jpeg,.webp'; files.required = true;
+      const first = node('label','Manifest JSON'); first.append(manifest);
+      const second = node('label','All companion files (exclude manifest.json)'); second.append(files);
+      const submit = node('button','Upload and validate'); submit.type = 'submit'; form.append(first, second, submit);
+      form.addEventListener('submit', e => { e.preventDefault(); run(s, manifest.files[0], Array.from(files.files)); }); section.append(form);
     }
-
-    layout.append(tree, editor);
-    section.append(layout);
+    if (s.plan && !s.busy && s.error) section.append(button('Retry same draft', () => run(s)));
+    if (s.validated && !s.busy) section.append(button('Load verified preview', () => preview(s)));
+    if (s.busy) section.append(button('Cancel request', () => { s.controller.abort(); s.error = true; s.message = 'Stopping. Retry will reconcile completed server work.'; draw(s); }));
+    if (s.plan && !s.busy) section.append(button('New draft', () => {
+      if (!window.confirm('Leave this draft? Uploaded files remain private and continue counting toward storage limits.')) return;
+      s.controller.abort(); release(s); sessionStorage.removeItem(s.plan.key); s.plan = null; s.preview = null; s.validated = false; s.error = false; s.message = ''; draw(s);
+    }));
+    if (s.preview) {
+      const p=s.preview,index=p.questionIndex,q=p.questions[index];
+      const navigation=node('div');
+      navigation.append(node('p','Pack '+(p.packIndex+1)+' / '+p.manifest.packs.length+' · Question '+(index+1)+' / '+p.questions.length));
+      for(const [label,action,disabled] of [
+        ['Previous question',()=>selectQuestion(s,index-1),index===0],['Next question',()=>selectQuestion(s,index+1),index===p.questions.length-1],
+        ['Previous pack',()=>preview(s,p.packIndex-1),p.packIndex===0],['Next pack',()=>preview(s,p.packIndex+1),p.packIndex===p.manifest.packs.length-1],
+        ['Retry image',()=>selectQuestion(s,index),!p.manifest.questionImages[q.id]]]) {
+        const b=button(label,action);b.disabled=s.busy||disabled;navigation.append(b);
+      }
+      section.append(navigation);
+      const field = node('fieldset'); field.append(node('legend', 'Question ' + (index + 1)), node('p', q.text));
+      if (q.context) field.append(node('p',q.context));
+      const ref = s.preview.manifest.questionImages[q.id];
+      if (ref && s.preview.images[ref.assetId]) { const image = node('img'); image.src = s.preview.images[ref.assetId]; image.alt = ref.alt; image.style.maxWidth = '100%'; field.append(image); }
+      let selected = -1;
+      q.opts.forEach((opt, i) => { const label = node('label'); const input = node('input'); input.type='radio'; input.name='upload-preview-'+index; input.addEventListener('change',()=>{selected=i;}); label.append(input,document.createTextNode(opt)); label.style.display='block'; field.append(label); });
+      const result = node('p'); result.setAttribute('role','status');
+      field.append(button('Check answer',()=>{result.textContent=selected<0?'Choose an answer.':selected===q.ans?'Correct. Nothing saved.':'Incorrect. Nothing saved.';}),result);
+      if (q.exp) { const details=node('details');details.append(node('summary','Explanation'),node('p',q.exp));field.append(details); }
+      section.append(field);
+    }
     s.host.append(section);
+    if (s.preview && typeof renderMathInElement === 'function') renderMathInElement(section,{throwOnError:false,delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}]});
   }
-
-  window.MoraContentUploadAdmin = {
-    open(options) {
-      if (!allowed()) return;
-      active = {
-        host: options.host,
-        owner: getUserId(),
-        generation: generation(),
-        state: "idle"
-      };
-      draw(active);
-    },
-    close() {
-      if (active) {
-        if (active.abortController) active.abortController.abort();
-        active.host.replaceChildren(); active = null;
-      }
-    }
-  };
+  function close() { if (active) { active.controller.abort(); release(active); active.host.replaceChildren(); active = null; } }
+  function canLeave() { return !active?.busy || window.confirm('Stop this upload request and leave? You can retry the same files later.'); }
+  window.MoraContentUploadAdmin = { open({host}) { close(); if (!allowed()) return; active={host,owner:getUserId(),generation:generation(),controller:new AbortController(),urls:[],busy:false};draw(active); },close,canLeave };
+  window.addEventListener('mora-auth-ready',()=>{if(active&&!current(active))close();});
+  window.addEventListener('beforeunload',e=>{if(active?.busy){e.preventDefault();e.returnValue='';}});
 })();
-

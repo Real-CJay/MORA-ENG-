@@ -1,0 +1,47 @@
+// Synthetic-only backend. Never connects to Supabase or R2.
+const { PGlite } = require('@electric-sql/pglite');
+const { randomUUID } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const encode = x => new TextEncoder().encode(JSON.stringify(x));
+async function fixture({validateImage}={}) {
+  const core = await import('../supabase/functions/content-upload/core.mjs');
+  const db = new PGlite(), objects = new Map(), admin = randomUUID(), student = randomUUID(), other = randomUUID();
+  await db.exec(`create role anon; create role authenticated; create role service_role;
+    create schema mora_private; create table public.user_profiles(id uuid primary key,is_admin boolean);
+    create table public.curriculum_modules(id text primary key,status text);
+    insert into public.curriculum_modules values('synthetic','draft'),('other','published');`);
+  await db.query('insert into public.user_profiles values($1,true),($2,false),($3,true)', [admin,student,other]);
+  for (const name of ['20260916122337_content_upload_reservations.sql','20260919191600_content_validation.sql','20260920075557_content_validation_repair.sql'])
+    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations',name),'utf8'));
+  const sql = async (name, args, casts) => {
+    try { return (await db.query(`select public.${name}(${casts.map((c,i)=>'$'+(i+1)+'::'+c).join(',')}) as result`,args)).rows[0].result; }
+    catch (e) { throw new core.UploadError(/^UPLOAD_[A-Z_]+$/.test(e.message)?e.message:'TEST_SQL_ERROR',409); }
+  };
+  const manage = (a,b,c)=>sql('content_upload_manage',[a,b,JSON.stringify(c)],['uuid','text','jsonb']);
+  const freeze = (a,b)=>sql('content_upload_freeze',[a,b],['uuid','uuid']);
+  const finish = (a,b,c,d,e,f)=>sql('content_upload_validate_result',[a,b,c,d,e,JSON.stringify(f)],['uuid','uuid','uuid','text','text','jsonb']);
+  const storage = {ticket:async s=>({putUrl:'http://127.0.0.1/__content-put/'+s.uploadId,putHeaders:{'Content-Type':s.mime,'If-None-Match':'*'}}),
+    read:async s=>{ if(!objects.has(s.objectKey))throw new core.UploadError('UPLOAD_NOT_STORED',409);return objects.get(s.objectKey); }};
+  const handler=core.createHandler({origins:[],authenticate:async token=>{
+    if(![admin,student,other].includes(token.slice(7)))throw new core.UploadError('SIGN_IN_REQUIRED',401);return token.slice(7);
+  },manage,freeze,setDiagnostics:finish,storage,inventory:{version:1,ids:{}},validateImage});
+  const call=async(action,payload,who=admin)=>handler(new Request('http://synthetic.test/upload',{method:'POST',headers:{authorization:'Bearer '+who,'content-type':'application/json'},body:JSON.stringify({action,payload})}));
+  const resetRate=()=>db.exec('update mora_private.content_upload_budget set requests=0');
+  const put=async(draft,name,bytes,kind=name==='manifest.json'?'manifest':'pack',mime='application/json')=>{
+    const slot=await manage(admin,'reserve',{draftId:draft.draftId,operationId:randomUUID(),filename:name,bytes:bytes.length,sha256:await core.sha256(bytes),kind,mime});
+    objects.set(slot.objectKey,bytes);
+    const result=await call('complete',{uploadId:slot.uploadId});
+    if(!result.ok)throw Error(JSON.stringify(await result.json()));return slot;
+  };
+  return {db,objects,admin,student,other,core,manage,freeze,finish,storage,handler,call,put,resetRate};
+}
+async function packageFiles(versionId=null, mutate=()=>{}, moduleKey='synthetic') {
+  const {sha256}=await import('../supabase/functions/content-upload/core.mjs');
+  const pack={schemaVersion:2,subject:moduleKey,bucket:'pastUnit',questions:[{id:'synthetic_q1',text:'Choose the larger number.',opts:['1','2'],ans:1,unit:1,exp:'2 is larger than 1.'}]};
+  mutate(pack);
+  const bytes=encode(pack);
+  const manifest={contentVersion:1,moduleKey,versionId,units:[{id:1,label:'Synthetic unit'}],papers:[],packs:[{packId:'sample',bucket:pack.bucket,bytes:bytes.length,sha256:await sha256(bytes),questionCount:pack.questions.length}],assets:[],questionImages:{}};
+  return {'manifest.json':encode(manifest),'sample.json':bytes};
+}
+module.exports={fixture,packageFiles,encode};

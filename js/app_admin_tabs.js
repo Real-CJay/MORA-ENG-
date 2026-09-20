@@ -50,6 +50,7 @@
     async function select(id) {
       if(!current(session)) { checkAccess(); return; }
       if(window.MoraCurriculumAdmin?.canLeave()===false)return;
+      if(window.MoraContentUploadAdmin?.canLeave()===false)return;
       window.MoraCurriculumAdmin?.close();
       window.MoraContentUploadAdmin?.close();
       selected=id; const request=++session.request;

@@ -18,6 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # Fixed commands: the manifest cannot inject executable shell commands.
 TESTS = {
     'content-uploads': ['node', '--test', 'tests/content-upload.test.cjs'],
+    'content-validation': ['node', '--test', 'tests/content-validation.test.cjs', 'tests/content-upload-ui.test.cjs'],
+    'content-package': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_content_upload_package.py'],
+    'bundled-inventory': ['python', '-B', 'tools/content_upload_package.py', '--inventory', '--check'],
     'guest-statistics': ['node', '--test', 'tests/guest-statistics.test.cjs'],
     'curriculum-identities': ['node', '--test', 'tests/curriculum-identities.test.cjs'],
     'legacy-security': ['node', '--test', 'tests/legacy-security.test.cjs'],

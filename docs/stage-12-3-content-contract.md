@@ -113,7 +113,9 @@ MiB means 1,048,576 bytes. Oversize requests stop before full buffering.
 
 Verify extension, MIME, signature and actual decodability/dimensions; reject
 SVG, animated/polyglot/invalid files. Decoder dependencies must be pinned and
-tested within Workers Free CPU/memory limits before implementation is accepted.
+tested within the chosen Supabase Edge CPU/memory limits before hosted activation.
+The approved follow-up moved image validation off Workers Free; the Worker is
+reserved for later delivery. Local decode timings are not hosted CPU evidence.
 If decoding/validation cannot fit, stop and propose alternatives; never silently
 skip validation or upgrade the plan. Existing bundled synthetic SVG is unaffected.
 Limits apply to new uploads, not retroactive rewriting of bundled data.

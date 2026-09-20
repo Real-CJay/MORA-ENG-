@@ -56,7 +56,7 @@ export function controlJSON(text) {
   return result;
 }
 
-export function createHandler({ origins, authenticate, manage, setDiagnostics, storage }) {
+export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, storage, inventory, validateImage }) {
   return async request => {
     const origin = request.headers.get('origin');
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' };
@@ -74,7 +74,7 @@ export function createHandler({ origins, authenticate, manage, setDiagnostics, s
       const actor = await authenticate(token);
       const input = controlJSON(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBytes(request.body, 262144)));
       if (Object.keys(input).sort().join(',') !== 'action,payload' || !input.payload || typeof input.payload !== 'object') throw new UploadError('INVALID_INPUT');
-      if (!['begin', 'reserve', 'status', 'complete', 'validate'].includes(input.action)) throw new UploadError('INVALID_ACTION');
+      if (!['begin', 'reserve', 'status', 'complete', 'validate', 'preview'].includes(input.action)) throw new UploadError('INVALID_ACTION');
       const rpc = async (action, payload) => {
         const result = await manage(actor, action, payload);
         if (result?.error) throw new UploadError(result.error, result.error === 'UPLOAD_RATE_LIMIT' ? 429 : 409);
@@ -86,19 +86,22 @@ export function createHandler({ origins, authenticate, manage, setDiagnostics, s
         const bytes = await storage.read(slot);
         if (bytes.length !== slot.bytes || await sha256(bytes) !== slot.sha256) throw new UploadError('UPLOAD_INTEGRITY', 409);
         result = await rpc('stored', { uploadId: slot.uploadId, bytes: bytes.length, sha256: slot.sha256 });
+      } else if (input.action === 'preview') {
+        const slot = await rpc('slot', input.payload);
+        const draft = await rpc('status', { draftId: slot.draftId });
+        if (draft.state !== 'validated') throw new UploadError('UPLOAD_NOT_VALIDATED', 409);
+        const bytes = await storage.read(slot);
+        if (bytes.length !== slot.bytes || await sha256(bytes) !== slot.sha256) throw new UploadError('UPLOAD_INTEGRITY', 409);
+        await rpc('slot', input.payload); // Recheck access after slow storage read.
+        return new Response(bytes, { headers: { ...headers, 'Content-Type': slot.mime, 'X-Content-Type-Options': 'nosniff' } });
       } else if (input.action === 'validate') {
-        const draft = await rpc('status', input.payload);
+        if (Object.keys(input.payload).join(',') !== 'draftId') throw new UploadError('INVALID_INPUT');
+        const draft = await freeze(actor, input.payload.draftId);
+        if (draft.error) throw new UploadError(draft.error, 429);
         const { validateDraft } = await import('./validation.mjs');
-        const validationResult = await validateDraft(draft, storage);
-        
-        // Pass actor, draftId, state, diagnostics to the new setDiagnostics wrapper (must be destructured from the handler args)
-        // Wait, the handler args are `origins, authenticate, manage, setDiagnostics, storage`
-        result = await setDiagnostics(actor, draft.draftId, validationResult.state, validationResult.diagnostics);
+        const v = await validateDraft(draft, storage, { inventory, validateImage });
+        result = await setDiagnostics(actor, draft.draftId, draft.validationToken, v.state, v.manifestHash, v.diagnostics);
       } else {
-        if (input.action === 'reserve') {
-          const draft = await rpc('status', { draftId: input.payload.draftId });
-          if (draft.state === 'validated') throw new UploadError('UPLOAD_OPERATION_CONFLICT', 409);
-        }
         result = await rpc(input.action, input.payload);
         if (input.action === 'reserve' && result.state === 'reserved') result = { ...result, ...await storage.ticket(result) };
       }

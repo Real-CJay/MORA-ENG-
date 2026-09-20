@@ -402,6 +402,24 @@ Stage 7.0 does not import CS. Do not create `subject_data/cs.js` during this wor
 
 ## Compatibility and file status
 
+### Admin upload export (Stage 12.3.b–c)
+
+`quiz_manager.py` → subject → **Export for Admin Upload** reads all four local
+source buckets using their existing array names. It creates a new folder only
+after confirmation; existing folders and question banks are never overwritten.
+The folder contains a `manifest.json` template, bounded flat-MCQ packs and copied
+PNG/JPEG/WebP companions. Existing `IMAGES/...` paths resolve relative to the
+repository, then become hash-based asset references in the exported manifest.
+Missing images or unsupported live fields refuse export instead of being guessed.
+The browser fills the template's null `versionId` with the server draft ID.
+This is not a block-schema converter or a change to CS merge/crop behavior.
+See [upload checks and manual steps](../docs/stage-12-3-uploads.md).
+
+The generated bundled identity inventory contains IDs/module keys/scored hashes,
+not question prose. After approved bundled question/image edits, regenerate with
+`python -B tools/content_upload_package.py --inventory`; verify with the same
+command plus `--check`. Never manually mark a stale inventory as synchronized.
+
 Before a stage handoff, run `python -B tools/check_sync.py`. It connects mapped
 generators, validators, samples, runtime checks and offline shell metadata. For
 all mapped checks use `--all`. Prompt/doc changes require review; unmapped changes

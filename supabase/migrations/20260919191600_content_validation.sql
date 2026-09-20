@@ -24,7 +24,7 @@ revoke all on public.curriculum_question_ids from public,anon,authenticated;
 grant select on public.curriculum_question_ids to service_role;
 
 create function mora_private.content_upload_validate_result(p_actor uuid, p_draft_id uuid, p_state text, p_diagnostics jsonb)
-returns jsonb language plpgsql security definer set search_path = '' as $$$
+returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   draft mora_private.content_drafts;
 begin
@@ -40,15 +40,15 @@ begin
   update mora_private.content_drafts set state=p_state, diagnostics=p_diagnostics where id=p_draft_id returning * into draft;
   return jsonb_build_object('draftId', draft.id, 'state', draft.state, 'diagnostics', draft.diagnostics);
 end;
-$$$;
+$$;
 revoke all on function mora_private.content_upload_validate_result(uuid, uuid, text, jsonb) from public,anon,authenticated;
 grant usage on schema mora_private to service_role;
 grant execute on function mora_private.content_upload_validate_result(uuid, uuid, text, jsonb) to service_role;
 
 create function public.content_upload_validate_result(p_actor uuid, p_draft_id uuid, p_state text, p_diagnostics jsonb)
-returns jsonb language sql security invoker set search_path = '' as $$$
+returns jsonb language sql security invoker set search_path = '' as $$
  select mora_private.content_upload_validate_result(p_actor, p_draft_id, p_state, p_diagnostics);
-$$$;
+$$;
 revoke all on function public.content_upload_validate_result(uuid, uuid, text, jsonb) from public,anon,authenticated;
 grant execute on function public.content_upload_validate_result(uuid, uuid, text, jsonb) to service_role;
 

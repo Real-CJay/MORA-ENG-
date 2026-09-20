@@ -1821,40 +1821,24 @@ def export_for_admin_upload(html, subject_key):
     print("  This packages the subject's local questions into the Version 1 envelope")
     print("  so you can upload them to the cloud via the Admin UI.\n")
     
-    questions = []
-    for arr_type in ('pastUnit', 'pastPaper', 'targetNormal', 'targetHard'):
-        var_name = get_array_var_name(subject_key, arr_type)
-        try:
+    from content_upload_package import build_package, write_package
+    try:
+        buckets = {}
+        for arr_type, bucket in ARRAY_TYPE_TO_BUCKET.items():
+            var_name = get_array_var_name(subject_key, arr_type)
             _, _, objects = read_array(html, var_name)
-        except Exception:
-            continue
-        
-        if objects:
-            for q in objects:
-                q['bucket'] = arr_type
-            questions.extend(objects)
-            
-    if not questions:
-        warn("No questions found for this subject.")
+            buckets[bucket] = [question_to_dict(q) for q in objects]
+        files = build_package(subject_key, buckets, get_subject_meta(html, subject_key).get('units', {}), repo_root())
+        folder = Path(ask('New export folder', f'upload_{subject_key}'))
+        if folder.exists():
+            warn('Choose a new folder; existing exports are never overwritten.')
+            return html
+        if not confirm(f'Write {len(files)} files to {folder}?'): return html
+        write_package(folder, files)
+    except (ValueError, OSError) as exc:
+        warn(f'Export refused: {exc}')
         return html
-        
-    import uuid
-    envelope = {
-        "contentVersion": 1,
-        "moduleKey": subject_key,
-        "versionId": str(uuid.uuid4()),
-        "schemaVersion": 2,
-        "questions": questions,
-        "units": {},
-        "papers": {}
-    }
-    
-    out_name = f"upload_{subject_key}.json"
-    with open(out_name, 'w', encoding='utf-8') as f:
-        json.dump(envelope, f, indent=2)
-        
-    ok(f"Exported {len(questions)} question(s) to {out_name}.")
-    print(DIM("  You can now upload this file through the Admin UI -> Curriculum -> Upload Content."))
+    ok('Export ready. Select manifest.json and all companion files in Admin → Upload Content.')
     return html
 
 def import_json_questions(html, subject_key):

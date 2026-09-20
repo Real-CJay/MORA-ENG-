@@ -1,0 +1,88 @@
+const {test,before,after,beforeEach}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const {webcrypto}=require('node:crypto');const {fixture,packageFiles}=require('./content-upload-fixture.cjs');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../js/app_content_upload.js'),'utf8');
+let f;before(async()=>{const {imageHeader}=await import('../supabase/functions/content-upload/image-header.mjs');f=await fixture({validateImage:imageHeader});});beforeEach(async()=>f.resetRate());after(async()=>f?.db.close());
+class Element {
+  constructor(tag,text=''){this.tag=tag;this.textContent=text;this.children=[];this.handlers={};this.isConnected=true;this.files=[];}
+  append(...nodes){this.children.push(...nodes);}replaceChildren(...nodes){this.children=nodes;}setAttribute(){}get style(){return this._style||= {};}
+  addEventListener(type,fn){this.handlers[type]=fn;}click(){return this.handlers.click?.({preventDefault(){}});}
+}
+const all=e=>[e,...e.children.flatMap(all)],text=e=>all(e).map(x=>x.textContent).join(' ');
+async function settled(host,expected){for(let i=0;i<2000;i++){if(text(host).includes(expected))return;await new Promise(setImmediate);}assert.fail('UI did not show '+expected+': '+text(host));}
+function ui(receipts=new Map()) {
+  const created=[],revoked=[];
+  const host=new Element('div'),calls=[],context={console,DOMException,AbortController,crypto:webcrypto,Blob,File,TextEncoder,Uint8Array,Map,Set,URL:{createObjectURL:b=>{const u=URL.createObjectURL(b);created.push(u);return u;},revokeObjectURL:u=>{revoked.push(u);URL.revokeObjectURL(u);}},
+    navigator:{onLine:true},document:{createElement:tag=>new Element(tag),createTextNode:t=>new Element('#text',t)},
+    sessionStorage:{getItem:k=>receipts.get(k)||null,setItem:(k,v)=>receipts.set(k,v),removeItem:k=>receipts.delete(k)},
+    owner:f.admin,admin:true,authGeneration:0,getUserId:()=>context.owner,isAdmin:()=>context.admin,
+    SUPABASE_URL:'http://synthetic.test',SUPABASE_ANON:'synthetic',handlers:{},confirm:()=>true};
+  context.window=context;context.addEventListener=(e,fn)=>context.handlers[e]=fn;
+  context.fetch=async(url,options)=>{
+    if(options.signal.aborted)throw new DOMException('Aborted','AbortError');
+    if(options.method==='PUT'){
+      const id=context.lastSlot,slot=await f.manage(f.admin,'slot',{uploadId:id});
+      if(f.objects.has(slot.objectKey))return new Response(null,{status:412});
+      f.objects.set(slot.objectKey,new Uint8Array(await options.body.arrayBuffer()));return new Response();
+    }
+    const input=JSON.parse(options.body);calls.push(input);
+    if(context.hold){await context.hold;context.hold=null;}
+    const response=await f.handler(new Request(url,options));
+    if(input.action==='reserve'&&response.ok)context.lastSlot=(await response.clone().json()).uploadId;
+    if(input.action==='complete'&&context.lose){context.lose=false;throw Error('Lost acknowledgement');}
+    return response;
+  };
+  vm.createContext(context);
+  // Deliberately lexical: there is NO window._sb property.
+  vm.runInContext('const _sb={auth:{getSession:async()=>({data:{session:{access_token:owner,user:{id:owner}}}})}};',context);
+  vm.runInContext(source,context);context.MoraContentUploadAdmin.open({host});
+  const click=label=>{const b=all(host).find(x=>x.tag==='button'&&x.textContent===label);assert.ok(b,label);return b.click();};
+  async function submit(withImage=false){
+    const files=await packageFiles(null,withImage?p=>{p.questions[0].id='synthetic_image1';}:undefined),inputs=all(host).filter(x=>x.tag==='input');
+    if(withImage){const {png}=await import('./image-fixtures.mjs');const bytes=png(),m=JSON.parse(new TextDecoder().decode(files['manifest.json']));files['figure.png']=bytes;m.assets=[{assetId:'figure',sha256:await f.core.sha256(bytes),bytes:bytes.length,mime:'image/png',width:2,height:2}];m.questionImages.synthetic_image1={assetId:'figure',alt:'Synthetic square'};files['manifest.json']=new TextEncoder().encode(JSON.stringify(m));}
+    inputs[0].files=[new File([files['manifest.json']],'manifest.json')];inputs[1].files=Object.entries(files).filter(([n])=>n!=='manifest.json').map(([n,b])=>new File([b],n));all(host).find(x=>x.tag==='form').handlers.submit({preventDefault(){}});
+  }
+  return {host,context,calls,click,submit,receipts,created,revoked};
+}
+test('lexical auth works; lost acknowledgement resumes and server preview answers save nothing',async()=>{
+  const u=ui();u.context.lose=true;await u.submit();await settled(u.host,'Lost acknowledgement');
+  const begin=u.calls.find(c=>c.action==='begin').payload.operationId;
+  u.click('Retry same draft');await settled(u.host,'Validated.');
+  assert.equal(u.calls.filter(c=>c.action==='begin').at(-1).payload.operationId,begin);
+  // The stored manifest is skipped using status; a retry doesn't consume another reservation.
+  assert.equal(u.calls.filter(c=>c.action==='reserve'&&c.payload.filename==='manifest.json').length,1);
+  u.click('Load verified preview');await settled(u.host,'Choose the larger number.');
+  const before=u.calls.length,radio=all(u.host).filter(x=>x.tag==='input'&&x.type==='radio')[1];radio.handlers.change();u.click('Check answer');
+  assert.ok(text(u.host).includes('Correct. Nothing saved.'));assert.equal(u.calls.length,before);
+  assert.equal(u.context._sb,undefined);
+});
+test('reload/reselection restores receipt without making duplicate drafts',async()=>{
+  const a=ui();a.context.lose=true;await a.submit();await settled(a.host,'Lost acknowledgement');a.context.MoraContentUploadAdmin.close();
+  const b=ui(a.receipts);await b.submit();await settled(b.host,'Validated.');
+  assert.equal(b.calls[0].payload.operationId,a.calls[0].payload.operationId);
+  b.click('New draft');assert.equal(b.receipts.size,0);
+});
+test('cancel retains busy guard until old request ends; stale account response never continues',async()=>{
+  const a=ui();let release;a.context.hold=new Promise(r=>release=r);await a.submit();
+  for(let i=0;i<100&&!a.calls.length;i++)await new Promise(setImmediate);
+  a.click('Cancel request');assert.ok(!all(a.host).some(x=>x.textContent==='Retry same draft'));
+  release();await settled(a.host,'Retry same draft');assert.equal(a.calls.length,1);
+  const b=ui();let finish;b.context.hold=new Promise(r=>finish=r);await b.submit();for(let i=0;i<100&&!b.calls.length;i++)await new Promise(setImmediate);
+  b.context.owner=f.student;b.context.admin=false;b.context.authGeneration++;b.context.handlers['mora-auth-ready']();finish();
+  for(let i=0;i<20;i++)await new Promise(setImmediate);assert.equal(b.calls.length,1);assert.equal(b.host.children.length,0);
+});
+test('offline start produces a stable error without sending requests',async()=>{
+  const u=ui();u.context.navigator.onLine=false;await u.submit();await settled(u.host,'Offline.');assert.equal(u.calls.length,0);
+});
+test('client manifest grammar matches server duplicate-key and nesting protections',async()=>{
+  const {parseStrictJSON}=await import('../supabase/functions/content-upload/strict-json.mjs');
+  const c={};vm.createContext(c);vm.runInContext(source.slice(source.indexOf('  function parseManifest('),source.indexOf('  async function sendFile(')),c);
+  for(const input of ['{"a":1,"a":2}','{"a":{"x":1,"\\u0078":2}}','[1,]','{"a":01}','{"a":1e999}','['.repeat(40)+'0'+']'.repeat(40)]){
+    assert.throws(()=>c.parseManifest(input));assert.throws(()=>parseStrictJSON(input));
+  }
+});
+test('preview resolves the server-verified image and revokes its private URL on close',async()=>{
+  const u=ui();await u.submit(true);await settled(u.host,'Validated.');u.click('Load verified preview');await settled(u.host,'Check answer');
+  const img=all(u.host).find(x=>x.tag==='img');assert.ok(img);assert.equal(img.alt,'Synthetic square');assert.equal(img.src,u.created[0]);
+  assert.equal(u.calls.filter(c=>c.action==='preview').length,3);
+  u.context.MoraContentUploadAdmin.close();assert.deepEqual(u.revoked,u.created);
+});

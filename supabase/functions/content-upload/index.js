@@ -1,6 +1,7 @@
 import { AwsClient } from 'aws4fetch';
 import { createHandler, UploadError } from './core.mjs';
 import { createStorage } from './r2.mjs';
+import inventory from './bundled-ids.json' with { type: 'json' };
 
 const env = name => Deno.env.get(name);
 const base = env('SUPABASE_URL');
@@ -11,6 +12,7 @@ async function jsonFetch(path, options) {
 }
 // Initialization fails closed when deployment secrets are absent.
 const handler = createHandler({
+  inventory,
   origins: (env('UPLOAD_ALLOWED_ORIGINS') || '').split(',').map(x => x.trim()).filter(Boolean),
   storage: createStorage({ AwsClient, account: env('R2_ACCOUNT_ID'), bucket: env('R2_PRIVATE_BUCKET'), accessKeyId: env('R2_ACCESS_KEY_ID'), secretAccessKey: env('R2_SECRET_ACCESS_KEY') }),
   async authenticate(token) {
@@ -25,19 +27,28 @@ const handler = createHandler({
       body: JSON.stringify({ p_actor: actor, p_action: action, p_payload: payload })
     });
     if (!response.ok) {
-      const allowed = ['UPLOAD_ADMIN_REQUIRED', 'UPLOAD_INVALID_INPUT', 'UPLOAD_INVALID_ACTION', 'UPLOAD_OPERATION_CONFLICT', 'UPLOAD_MODULE_UNAVAILABLE', 'UPLOAD_DRAFT_LIMIT', 'UPLOAD_NOT_FOUND', 'UPLOAD_FILE_TYPE', 'UPLOAD_VERSION_LIMIT', 'UPLOAD_BYTE_BUDGET', 'UPLOAD_INTEGRITY'];
+      const allowed = ['UPLOAD_FROZEN', 'UPLOAD_FILENAME_CONFLICT', 'UPLOAD_ADMIN_REQUIRED', 'UPLOAD_INVALID_INPUT', 'UPLOAD_INVALID_ACTION', 'UPLOAD_OPERATION_CONFLICT', 'UPLOAD_MODULE_UNAVAILABLE', 'UPLOAD_DRAFT_LIMIT', 'UPLOAD_NOT_FOUND', 'UPLOAD_FILE_TYPE', 'UPLOAD_VERSION_LIMIT', 'UPLOAD_BYTE_BUDGET', 'UPLOAD_INTEGRITY'];
       const code = allowed.includes(data?.message) ? data.message : 'UPLOAD_UNAVAILABLE';
       throw new UploadError(code, code === 'UPLOAD_ADMIN_REQUIRED' ? 403 : code === 'UPLOAD_UNAVAILABLE' ? 503 : 409);
     }
     return data;
   },
-  async setDiagnostics(actor, draftId, state, diagnostics) {
+  async freeze(actor, draftId) {
+    const key = env('SUPABASE_SERVICE_ROLE_KEY');
+    const { response, data } = await jsonFetch('/rest/v1/rpc/content_upload_freeze', {
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_actor: actor, p_draft_id: draftId })
+    });
+    if (!response.ok) throw new UploadError('UPLOAD_FREEZE_FAILED', 409);
+    return data;
+  },
+  async setDiagnostics(actor, draftId, token, state, hash, diagnostics) {
     const key = env('SUPABASE_SERVICE_ROLE_KEY');
     const { response, data } = await jsonFetch('/rest/v1/rpc/content_upload_validate_result', {
       method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_actor: actor, p_draft_id: draftId, p_state: state, p_diagnostics: diagnostics })
+      body: JSON.stringify({ p_actor: actor, p_draft_id: draftId, p_token: token, p_state: state, p_hash: hash, p_diagnostics: diagnostics })
     });
-    if (!response.ok) throw new UploadError(data?.message || 'UPLOAD_UNAVAILABLE', 503);
+    if (!response.ok) throw new UploadError(data?.message === 'UPLOAD_QUESTION_ID_CONFLICT' ? data.message : 'UPLOAD_VALIDATION_SAVE_FAILED', 409);
     return data;
   }
 });

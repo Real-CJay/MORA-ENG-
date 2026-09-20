@@ -1,87 +1,141 @@
-# Stage 12.3.b — private upload transport
+# Stage 12.3.b–c — private upload, validation and preview
 
-Local implementation only, 2026-09-16. No live SQL, R2 activation, Edge deployment,
-Worker deployment, frontend upload screen or public delivery is included.
-This is a backend checkpoint, not completion of Stage 12.3.
+Local repair, 2026-09-20. No production SQL, R2 activation, deployment, publication
+or student delivery performed. 12.3.d publication and 12.4 loading remain separate.
+CS prompt/merge/crop behavior, source banks and progress are unchanged.
 
-## Implemented boundary
+## Package and protocol
 
-Supabase Auth verifies the bearer token. A service-only RPC checks the current
-protected admin flag and draft ownership on every operation. Private RLS tables
-hold metadata only. Anonymous/authenticated roles cannot invoke the RPC or read
-those tables. No progress, question banks or curriculum records are modified.
+Manager → subject → **Export for Admin Upload** reads all four existing arrays,
+parses question objects and creates a NEW folder after confirmation. Existing
+folders are never overwritten. Missing images or incompatible fields refuse export.
 
-POST JSON `{ "action": "begin|reserve|status|complete", "payload": {...} }`:
+- `manifest.json`: Version 1 contract, authoring `versionId: null`.
+- `<packId>.json`: `schemaVersion`, `subject`, `bucket`, `questions` only.
+  Question fields: `id`, `text`, `opts`, `ans`, `unit`; optional `year`, `hard`,
+  `exp`, `context`, `subject`, `type`. Block/unknown fields are not converted.
+- `<assetId>.png|jpg|webp`: copied local images, referenced by hash-based identity
+  in manifest `assets` and `questionImages`. No arbitrary URL fetching.
 
-- `begin`: `operationId` (UUID), `moduleKey`. Returns stable `draftId`.
-- `reserve`: `operationId`, `draftId`, `kind` (`pack`/`image`), safe `filename`,
-  `mime`, `bytes`, lowercase `sha256`. Returns stable `uploadId`, a 60-second PUT
-  URL and required headers. Browser sends the exact Blob, not multipart/form-data.
-  Its automatic Content-Length must match the signed length; never set that
-  forbidden browser header manually. Signed `If-None-Match: *` prevents replacement.
-- `complete`: `uploadId`. Server reads private R2 bytes (bounded/time-limited),
-  checks MIME, length and SHA-256 and records `stored_unvalidated`.
-- `status`: `draftId`. Returns owned reservation/receipt metadata after a lost
-  response. Retry the original operation ID and payload, not a newly generated ID.
+Admin → **Upload Content** selects manifest and all companions separately. The
+current lexical auth session supplies the token. The server's draft UUID replaces
+the template's null `versionId` BEFORE hashing/uploading; companions remain exact.
+Duplicate JSON keys (including escaped duplicates) fail rather than being lost.
 
-Tickets are bearer capabilities: keep URLs in memory, never log/cache them.
-Revocation stops new operations immediately; an already issued ticket lasts up
-to 60 seconds and can only write its reserved private slot. Completion rechecks
-admin status after the read. A 412 upload response requires status/completion,
-not overwriting an existing object. A wrong-hash slot remains reserved/private;
-corrected bytes require a new reservation. No automatic deletion or quota refund.
+Authenticated POST actions:
 
-Limits: 2 MiB per file, 20 packs/200 images/100 MiB per draft; globally 1 GiB
-reserved retained bytes and 100 MiB new reservations per UTC day. Failed and
-orphaned reservations still count. Shared limit: 60 successful metadata operations
-per minute, not per instance. Metadata safety ceiling: 1,000 drafts (explicit
-review needed before increasing). These are application limits, not billing caps.
-All quotas are locked/updated in short transactions; no R2 I/O inside SQL locks.
+- `begin` (`operationId`, `moduleKey`) → stable draft ID.
+- `reserve` (`operationId`, `draftId`, `kind`, `filename`, `mime`, `bytes`, `sha256`)
+  → immutable receipt/60-second PUT ticket. Kind: manifest/pack/image. Signed
+  size, MIME, `If-None-Match: *`; browser sets Content-Length, not application JS.
+- `complete` (`uploadId`) → server checks bounded bytes/MIME/hash, then records
+  `stored_unvalidated`. This is NOT content approval.
+- `status` (`draftId`) → owned receipt metadata for reconciliation.
+- `validate` (`draftId`) → atomic database freeze/token; reread/hash every file,
+  check manifest, live MCQs, units/papers, assets and global IDs, then atomically
+  record diagnostics/manifest hash/ID claims. Late reservations cannot mutate it.
+- `preview` (`uploadId`) → exact verified server bytes from a validated owned
+  draft. Access rechecked after reading; no-store/nosniff; no public storage URL.
 
-**Not validated yet:** MCQ schema, figures, dimensions, image decoding, module
-units/papers, question identity and publication eligibility. A MIME/hash match
-is NOT safety approval. Only 12.3.c–d may introduce validated/published states.
-Stored packs cannot become playable merely by creating curriculum metadata.
+Only service-role RPCs can mutate private metadata; each checks protected admin
+status/ownership/module availability. Anonymous/authenticated roles cannot call
+them or read identity claims. No curriculum or progress records are changed.
 
-## Local checks (no account, spending or second project)
+Preview uses server bytes, not local files. Radio/check controls save nothing.
+LaTeX is supported; HTML is shown as text without expanding renderer usage.
+Packs/questions are paged and images load on demand; image retries are explicit.
+Changing scored prompt/options/order/answer/context/figure requires a new question
+ID. Explanation-only edits may retain the ID. The bundled-ID inventory has IDs,
+module keys and scored hashes only; missing/ambiguous existing identity fails closed.
 
-From the repository folder:
+## Limits and recovery
+
+256 KiB manifest; 2 MiB pack/image; 500 questions/pack; 20 packs, 5,000 questions,
+200 images and 100 MiB/version including manifest. Images: max 4,096 pixels/side,
+16 MP. Full container/CRC/segment bounds and dimensions checked BEFORE decoding;
+actual decoding and hashes remain mandatory. Animation/appended payloads fail.
+The conservative image gate also refuses EXIF/ICC/text metadata containers;
+manually re-export clean static images rather than silently stripping metadata.
+
+Shared limits: 1 GiB retained, 100 MiB new/day, 60 metadata operations/minute,
+1,000 drafts. Orphans/reservations count; no automatic deletion/refund/paid upgrade.
+Rate-limited? Wait a minute and Retry; status skips completed files so large
+uploads progress rather than repeatedly spending quota on old reservations.
+
+Account-scoped operation IDs ONLY are saved in sessionStorage for same-tab reload
+recovery. Tokens, URLs, files and preview content stay in memory. After interruption,
+reselect the identical original export. Lost PUT responses reconcile 412 through
+completion/hash checks. Cancel blocks overlapping retries until the request settles.
+Account/tab changes clear private in-memory UI and ignore late responses. New draft
+removes the local recovery link, NOT stored objects. Invalid/frozen content needs a
+new candidate to change bytes. There is no pretend abandon API or retry loop.
+
+## Local automated checks
+
+Dependencies: `npm.cmd ci --prefix tests`; Python requirements in
+`tools/requirements.txt`. Deno 2.9.6 must be cached for offline npm invocation.
+Pinned decoder/WASM imports require network/read permission:
 
 ```powershell
-npm.cmd ci --prefix tests
-node --test tests/content-upload.test.cjs
-npm.cmd exec --yes --package=deno@2.9.6 -- deno check --config supabase/functions/content-upload/deno.json supabase/functions/content-upload/index.js
-npm.cmd exec --offline --package=deno@2.9.6 -- deno test --config supabase/functions/content-upload/deno.json supabase/functions/content-upload/runtime_test.js
-python -B tools/check_sync.py --base 48d72e0 --reviewed --inventory --output .local-reports/sync-status.json
+node --test tests/content-upload.test.cjs tests/content-validation.test.cjs tests/content-upload-ui.test.cjs
+python -B -m unittest discover -s tools/tests -p test_content_upload_package.py
+python -B tools/content_upload_package.py --inventory --check
+npm.cmd exec --offline --package=deno@2.9.6 -- deno check --config supabase/functions/content-upload/deno.json supabase/functions/content-upload/index.js
+npm.cmd exec --offline --package=deno@2.9.6 -- deno test --allow-net --allow-read --config supabase/functions/content-upload/deno.json supabase/functions/content-upload/runtime_test.js
+python -B tools/check_sync.py --base 9ec4825 --reviewed --inventory --output .local-reports/sync-status.json
 ```
 
-Expected: all upload tests pass. They exercise real isolated PostgreSQL logic
-(PGlite), handler requests and the actual pinned signer, using synthetic bytes
-and a mocked R2 transport. Deno checks the Edge entrypoint/import graph.
-There is no new browser screen to test at this backend checkpoint. Existing
-Admin → Curriculum and quizzes should appear unchanged. No local server is
-needed for these checks. The full Docker Supabase stack/advisors were not run;
-Docker is unavailable. PGlite is not evidence of hosted gateway behavior.
+Node tests use actual isolated PostgreSQL (PGlite), handler and synthetic memory
+storage. Deno tests decode PNG/JPEG/WebP and a 16 MP synthetic PNG; refuse malformed,
+oversized, appended and animated inputs. Local wall timings are NOT hosted CPU
+proof. `--reviewed` requires actual review and never replaces browser acceptance.
 
-## Database-first activation checklist — separate authorization required
+## Manual browser checks
 
-1. Review/apply only `20260916122337_content_upload_reservations.sql` after Stage
-   11/12.2 curriculum prerequisites. Keep `mora_private` outside exposed schemas.
-   Verify grants/RLS and hosted advisors; do not replay historical SQL.
-2. Use a private R2 Standard bucket, public access disabled. Restrict S3
-   credentials to this bucket; keep all keys out of frontend/files/logs.
-3. Configure Edge secrets `R2_ACCOUNT_ID`, `R2_PRIVATE_BUCKET`, `R2_ACCESS_KEY_ID`,
-   `R2_SECRET_ACCESS_KEY`, `UPLOAD_ALLOWED_ORIGINS` (comma-separated exact origins).
-   Standard Supabase URL/anon/service-role environment variables are also used.
-   Commit the pinned Deno lockfile; configure the custom JS entrypoint.
-4. R2 CORS: exact approved app/local origins, PUT method, Content-Type and
-   If-None-Match allowed headers. No wildcard public bucket policy. Origin is
-   not authentication. No browser GET/list permissions are needed in this unit.
-5. Before enabling admin uploads, use synthetic data to verify real-browser
-   Content-Length signing and R2 conditional PUT, expired/altered tickets,
-   blocked replacement, interrupted upload, Edge JWT validation, revocation,
-   timeouts and quota accounting. These live integration checks are **pending**.
-6. Do not enable public delivery. Add full validation/preview/publication first;
-   benchmark a pinned Edge-compatible decoder against actual Edge limits before
-   claiming image support. R2 transfer being free does not eliminate Supabase
-   invocations/egress or R2 operation/storage usage.
+```powershell
+$env:MORA_TEST_PORT='4193'
+node tests/serve.cjs --content-upload
+```
+
+Open `http://127.0.0.1:4193/content-upload-test` (not the real app root).
+
+1. **Select synthetic files → Upload and validate → Load verified preview**.
+   Choose `2` → **Check answer**: “Correct. Nothing saved.” `1` is incorrect.
+2. Select files, **Lose next completion response**, upload. Stable error appears;
+   **Retry same draft** recovers without duplicates. Reload/reselect also recovers.
+3. **Select invalid answer → Upload and validate**: `INVALID_LIVE_MCQ`; no preview
+   or publication button for that draft.
+4. Select files, **Delay next request**, upload, **Cancel request**: retry remains
+   blocked until the old request settles, then safely resumes completed work.
+5. **Student** clears admin UI; **Admin** reopens. Switching during a delayed
+   request must not let its late response reopen the screen.
+6. Browser offline: stable error, reconnect/retry explicitly. Check keyboard
+   radio/buttons and narrow mobile layout. No real progress writes occur.
+
+The harness uses only local synthetic data and memory storage. Restarting the
+server discards its DB/files; stale recovery receipts safely begin fresh drafts.
+It is not included in the production page. Browser checks passed locally for
+upload/retry/preview/answer checking, invalid answers, role changes and mobile layout.
+
+## Database-first activation — separate authorization required
+
+1. After Stage 11/12.2, apply MISSING migrations in order:
+   `20260916122337_content_upload_reservations.sql`,
+   `20260919191600_content_validation.sql` (repaired SQL delimiters),
+   `20260920075557_content_validation_repair.sql`. Do not replay applied scripts.
+   The additive repair replaces the unsafe writer, adds freeze/hash/identity
+   checks, and returns prior validated/invalid drafts to draft for fresh checks.
+   Private files and diagnostics remain intact.
+2. Keep private schema unexposed; verify grants/RLS/hosted advisors. Docker/full
+   Supabase advisors were unavailable locally; PGlite does not verify the gateway.
+3. Private R2 Standard, public access disabled, bucket-scoped credentials. Edge
+   secrets: `R2_ACCOUNT_ID`, `R2_PRIVATE_BUCKET`, `R2_ACCESS_KEY_ID`,
+   `R2_SECRET_ACCESS_KEY`, `UPLOAD_ALLOWED_ORIGINS`; standard Supabase URL/anon/
+   service-role environment variables. Never expose secrets in clients.
+4. R2 CORS: exact approved origins, PUT, Content-Type, If-None-Match. Deploy the
+   pinned Edge backend/current inventory before the client. No public GET proxy.
+5. Hosted synthetic gates still pending: CORS, signed length, conditional PUT,
+   expired/tampered tickets, JWT/auth revocation, quotas, timeouts and complete
+   maximum-candidate CPU/memory. Local tiny-image timing cannot pass this gate.
+6. Publication/delivery stay disabled. R2 free transfer does not eliminate
+   Supabase invocation/egress or R2 operation/storage usage.

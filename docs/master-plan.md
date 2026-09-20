@@ -13,8 +13,11 @@ This approves the roadmap direction, not service activation or spending.
   on 2026-09-16. Limits, immutable identity rules, private staging,
   publication and synthetic acceptance are specified, not implemented. No live
   upload support or delivery change. 12.3.b private transport is implemented
-  locally; see [checks and remaining gates](stage-12-3-uploads.md). Admin upload
-  UI, complete validation, publication and hosted acceptance remain pending.
+  locally; 12.3.c validation/upload UI repair is locally implemented, including
+  atomic freeze, strict manifests/MCQs, image preflight/decode, global identity
+  checks, recoverable receipts and server-backed unsaved previews. See
+  [checks and remaining gates](stage-12-3-uploads.md). Publication, student
+  delivery and hosted acceptance remain pending; nothing was activated live.
 
 - Baseline: main at `8686330`, including repairs `1573184`, `04ff920`, `f3dd264`.
 - 7.0C: closed for the approved local audit/repair scope; see [closeout](stage-7-0c-closeout.md).
@@ -314,9 +317,13 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Current unit: **12.3.b** private upload foundation. Next: finish its integration
-and hosted acceptance gates, then **12.3.c** full validation/preview. Activation
-remains separate; do not treat successful byte transport as content acceptance.
+Current unit: **12.3.b–c repair**, locally implemented and tested with synthetic
+data. Next: separately authorized hosted acceptance (R2 CORS/conditional PUT,
+gateway auth, CPU/memory for the largest complete candidate), then **12.3.d**
+explicit revision-checked publication. **12.4** student delivery remains later.
+Neither a local decoder benchmark nor successful byte transport is hosted
+acceptance. No Content Studio, CS prompt/merge/crop changes or paid activation
+are included in this repair.
 Stage 12.2's additive migration must precede its admin-client deployment;
 do not create another hosted project. Production SQL and deployment need separate
 authorization. Existing department mappings are explicit admin actions, not guessed

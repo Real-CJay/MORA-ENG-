@@ -5,10 +5,11 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const port = Number(process.env.MORA_TEST_PORT || 4173);
 const mime = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
-http.createServer((req,res)=>{
+http.createServer(async(req,res)=>{
   let pathname;
   try { pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname); } catch {res.writeHead(400).end();return;}
   // Explicit local-only harness; never included in production index.html.
+  if (process.argv.includes('--content-upload') && await require('./content-upload-harness.cjs').handle(req,res,pathname)) return;
   if (process.argv.includes('--curriculum-admin') && pathname === '/curriculum-admin-test') {
     res.writeHead(200, {'Content-Type':'text/html','Cache-Control':'no-store'}).end(require('./curriculum-admin-harness.cjs').html());
     return;
