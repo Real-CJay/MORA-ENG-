@@ -16,6 +16,20 @@
     owner=null; ownerGeneration=null; selected='statistics';
   }
   function checkAccess() { if(active && !current(active)) close(); }
+  window.switchAdminStatsTab = function(id) {
+    document.querySelectorAll('.stats-panel').forEach(p => p.style.display = 'none');
+    document.querySelectorAll('.admin-stats-tabs button').forEach(b => {
+      b.style.background = 'transparent';
+      b.style.color = 'var(--text)';
+    });
+    const panel = document.getElementById('stats-panel-' + id);
+    if(panel) panel.style.display = 'block';
+    const btn = document.getElementById('tab-btn-' + id);
+    if(btn) {
+      btn.style.background = '#818cf8';
+      btn.style.color = '#fff';
+    }
+  };
   function render() {
     if(!allowed()) return '<p>Access denied.</p>';
     return `<section id="mora-admin-tabs">
@@ -56,6 +70,16 @@
         const html=await renderAdminStatistics();
         if(!current(session) || request!==session.request) return;
         panel.innerHTML=html;
+        if (typeof window.renderMathInElement === 'function') {
+          setTimeout(() => {
+            window.renderMathInElement(panel, {
+              throwOnError: false, delimiters: [
+                {left: '$$', right: '$$', display: true}, {left: '\\[', right: '\\]', display: true},
+                {left: '\\(', right: '\\)', display: false}, {left: '$', right: '$', display: false}
+              ]
+            });
+          }, 40);
+        }
       } catch (_) {
         if(!current(session) || request!==session.request) return;
         panel.textContent='Could not load statistics. ';

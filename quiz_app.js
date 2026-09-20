@@ -4584,90 +4584,111 @@ async function renderAdminStatistics() {
   const thStyle = 'padding:8px 12px;text-align:left;font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #2e3348;';
 
   return `
-  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:1.5rem;">
-    ${statCard(overview.total_users, 'Total Users', '#7dd3fc')}
-    ${statCard(overview.active_7d, 'Active (7d)', '#4ade80')}
-    ${statCard(overview.active_30d, 'Active (30d)', '#a78bfa')}
-    ${statCard(overview.total_quizzes, 'Total Quizzes', '#fbbf24')}
-    ${statCard(globalAcc + '%', 'Overall Accuracy', globalAcc >= 60 ? '#4ade80' : '#f87171')}
-    ${statCard(overview.quizzes_today, 'Today', '#f9a8d4')}
+  <div class="admin-stats-tabs" style="display:flex;gap:8px;margin-bottom:1rem;border-bottom:1px solid #2e3348;padding-bottom:12px;overflow-x:auto;">
+    <button onclick="window.switchAdminStatsTab('overview')" id="tab-btn-overview" style="background:#818cf8;color:#fff;border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Overview</button>
+    <button onclick="window.switchAdminStatsTab('users')" id="tab-btn-users" style="background:transparent;color:var(--text);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Users</button>
+    <button onclick="window.switchAdminStatsTab('missed')" id="tab-btn-missed" style="background:transparent;color:var(--text);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Most Missed</button>
+    <button onclick="window.switchAdminStatsTab('guests')" id="tab-btn-guests" style="background:transparent;color:var(--text);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Guests</button>
   </div>
 
-  ${activityDays.length > 0 ? `
-  <div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;padding:1.2rem 1.3rem;margin-bottom:1.5rem;">
-    <div style="font-size:0.82rem;font-weight:600;color:var(--text);margin-bottom:1rem;">Quiz Activity - Last 14 Days</div>
-    <div style="display:flex;gap:4px;align-items:flex-end;padding-bottom:24px;">${activityBars}</div>
-    <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">Numbers above bars = quizzes completed that day</div>
-  </div>` : ''}
-
-  ${missed.length > 0 ? `
-  <div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
-    <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;">
-      <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Most Missed Questions</div>
-      <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Globally lowest accuracy (min. 2 attempts)</div>
+  <div id="stats-panel-overview" class="stats-panel" style="display:block;">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:1.5rem;">
+      ${statCard(overview.total_users, 'Total Users', '#7dd3fc')}
+      ${statCard(overview.active_7d, 'Active (7d)', '#4ade80')}
+      ${statCard(overview.active_30d, 'Active (30d)', '#a78bfa')}
+      ${statCard(overview.total_quizzes, 'Total Quizzes', '#fbbf24')}
+      ${statCard(globalAcc + '%', 'Overall Accuracy', globalAcc >= 60 ? '#4ade80' : '#f87171')}
+      ${statCard(overview.quizzes_today, 'Today', '#f9a8d4')}
     </div>
-    <div style="overflow-x:auto;">
-      <table style="${tableStyle}">
-        <thead><tr>
-          <th style="${thStyle}">ID</th>
-          <th style="${thStyle}">Question Preview</th>
-          <th style="${thStyle}text-align:center;">Attempts</th>
-          <th style="${thStyle}text-align:center;">Accuracy</th>
-        </tr></thead>
-        <tbody>${missedRows}</tbody>
-      </table>
-    </div>
-  </div>` : ''}
+    ${activityDays.length > 0 ? `
+    <div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;padding:1.2rem 1.3rem;margin-bottom:1.5rem;">
+      <div style="font-size:0.82rem;font-weight:600;color:var(--text);margin-bottom:1rem;">Quiz Activity - Last 14 Days</div>
+      <div style="display:flex;gap:4px;align-items:flex-end;padding-bottom:24px;">${activityBars}</div>
+      <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">Numbers above bars = quizzes completed that day</div>
+    </div>` : ''}
+  </div>
 
-  ${(() => {
-    // Guest stats section
-    const gAcc = guests.total_questions > 0
-      ? Math.round(guests.total_correct / guests.total_questions * 100) : 0;
-    const convRate = guests.total_guests > 0
-      ? Math.round(guests.converted / guests.total_guests * 100) : 0;
-    return guests.total_guests > 0 ? `
+  <div id="stats-panel-users" class="stats-panel" style="display:none;">
+    ${users.length > 0 ? `
     <div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
-      <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;display:flex;align-items:center;gap:8px;">
-        <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Guest Users</div>
-        <div style="font-size:0.72rem;color:var(--text-muted);">Unregistered visitors</div>
+      <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;display:flex;justify-content:space-between;align-items:baseline;">
+        <div style="font-size:0.85rem;font-weight:600;color:var(--text);">All Users</div>
+        <div style="font-size:0.75rem;color:var(--text-muted);">${users.length} registered</div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:12px;padding:1.1rem 1.2rem;">
-        ${statCard(guests.total_guests,    'Unique Guests',    '#7dd3fc')}
-        ${statCard(guests.active_7d,       'Active (7d)',      '#a78bfa')}
-        ${statCard(guests.active_30d,      'Active (30d)',     '#818cf8')}
-        ${statCard(guests.total_quizzes,   'Guest Quizzes',   '#fbbf24')}
-        ${statCard(gAcc + '%',             'Avg Accuracy',    gAcc >= 60 ? '#4ade80' : '#f87171')}
-        ${statCard(convRate + '%',         'Conversion Rate', convRate >= 20 ? '#4ade80' : '#fbbf24')}
+      <div style="overflow-x:auto;">
+        <table style="${tableStyle}">
+          <thead><tr>
+            <th style="${thStyle}">Name</th>
+            <th style="${thStyle}">Email</th>
+            <th style="${thStyle}text-align:center;">Quizzes</th>
+            <th style="${thStyle}text-align:center;">Questions</th>
+            <th style="${thStyle}text-align:center;">Accuracy</th>
+            <th style="${thStyle}text-align:right;">Last Active</th>
+            <th style="${thStyle}text-align:center;">Actions</th>
+          </tr></thead>
+          <tbody>${userRows}</tbody>
+        </table>
       </div>
-      <div style="padding:0 1.2rem 0.9rem;font-size:0.74rem;color:var(--text-muted);">
-        Conversion rate = guests who later created an account. Total questions answered by guests: <strong style="color:var(--text);">${guests.total_questions ?? 0}</strong>
-      </div>
-    </div>` : '';
-  })()}
+    </div>` : '<p style="color:var(--text-muted);text-align:center;padding:2rem;">No users yet.</p>'}
+  </div>
 
-  ${users.length > 0 ? `
-  <div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:2rem;">
-    <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;display:flex;justify-content:space-between;align-items:baseline;">
-      <div style="font-size:0.85rem;font-weight:600;color:var(--text);">All Users</div>
-      <div style="font-size:0.75rem;color:var(--text-muted);">${users.length} registered</div>
-    </div>
-    <div style="overflow-x:auto;">
-      <table style="${tableStyle}">
-        <thead><tr>
-          <th style="${thStyle}">Name</th>
-          <th style="${thStyle}">Email</th>
-          <th style="${thStyle}text-align:center;">Quizzes</th>
-          <th style="${thStyle}text-align:center;">Questions</th>
-          <th style="${thStyle}text-align:center;">Accuracy</th>
-          <th style="${thStyle}text-align:right;">Last Active</th>
-          <th style="${thStyle}text-align:center;">Actions</th>
-        </tr></thead>
-        <tbody>${userRows}</tbody>
-      </table>
-    </div>
-  </div>` : '<p style="color:var(--text-muted);text-align:center;padding:2rem;">No users yet.</p>'}
+  <div id="stats-panel-missed" class="stats-panel" style="display:none;">
+    ${missed.length > 0 ? `
+    <div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
+      <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;">
+        <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Most Missed Questions</div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Globally lowest accuracy (min. 2 attempts)</div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="${tableStyle} table-layout:fixed;">
+          <thead><tr>
+            <th style="${thStyle} width:90px;">ID</th>
+            <th style="${thStyle}">Question Preview</th>
+            <th style="${thStyle}text-align:center;width:80px;">Attempts</th>
+            <th style="${thStyle}text-align:center;width:80px;">Accuracy</th>
+          </tr></thead>
+          <tbody>
+            ${missed.map(r => {
+              const q = lookupQuestion(r.question_id);
+              const preview = q ? q.text : r.question_id;
+              const accColor = r.accuracy < 30 ? '#f87171' : r.accuracy < 50 ? '#fbbf24' : '#4ade80';
+              return `<tr style="border-top:1px solid #1e2235;">
+                <td style="padding:10px 12px;font-size:0.8rem;color:var(--text-muted);font-family:'DM Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${lpEscape(r.question_id)}">${lpEscape(r.question_id)}</td>
+                <td style="padding:10px 12px;font-size:0.82rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${lpEscape(preview.replace(/\n/g, ' '))}</td>
+                <td style="padding:10px 12px;text-align:center;font-family:'DM Mono',monospace;font-size:0.82rem;color:var(--text-muted);">${r.total_attempts}</td>
+                <td style="padding:10px 12px;text-align:center;font-family:'DM Mono',monospace;font-weight:700;color:${accColor};">${r.accuracy}%</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>` : '<div style="color:var(--text-muted);text-align:center;padding:2rem;">No missed questions data available yet.</div>'}
+  </div>
 
-  `;
+  <div id="stats-panel-guests" class="stats-panel" style="display:none;">
+    ${(() => {
+      const gAcc = guests.total_questions > 0 ? Math.round(guests.total_correct / guests.total_questions * 100) : 0;
+      const convRate = guests.total_guests > 0 ? Math.round(guests.converted / guests.total_guests * 100) : 0;
+      return guests.total_guests > 0 ? `
+      <div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
+        <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;display:flex;align-items:center;gap:8px;">
+          <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Guest Users</div>
+          <div style="font-size:0.72rem;color:var(--text-muted);">Unregistered visitors</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;padding:1.1rem 1.2rem;">
+          ${statCard(guests.total_guests,    'Unique Guests',    '#7dd3fc')}
+          ${statCard(guests.active_7d,       'Active (7d)',      '#a78bfa')}
+          ${statCard(guests.active_30d,      'Active (30d)',     '#818cf8')}
+          ${statCard(guests.total_quizzes,   'Guest Quizzes',   '#fbbf24')}
+          ${statCard(gAcc + '%',             'Avg Accuracy',    gAcc >= 60 ? '#4ade80' : '#f87171')}
+          ${statCard(convRate + '%',         'Conversion Rate', convRate >= 20 ? '#4ade80' : '#fbbf24')}
+        </div>
+        <div style="padding:0 1.2rem 0.9rem;font-size:0.74rem;color:var(--text-muted);">
+          Conversion rate = guests who later created an account. Total questions answered by guests: <strong style="color:var(--text);">${guests.total_questions ?? 0}</strong>
+        </div>
+      </div>` : '<div style="color:var(--text-muted);text-align:center;padding:2rem;">No guest statistics available.</div>';
+    })()}
+  </div>`;
 }
 
 // ── View All Questions (browse mode) ─────────────────────────────────────────

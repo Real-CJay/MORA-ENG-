@@ -95,6 +95,10 @@ export function createHandler({ origins, authenticate, manage, setDiagnostics, s
         // Wait, the handler args are `origins, authenticate, manage, setDiagnostics, storage`
         result = await setDiagnostics(actor, draft.draftId, validationResult.state, validationResult.diagnostics);
       } else {
+        if (input.action === 'reserve') {
+          const draft = await rpc('status', { draftId: input.payload.draftId });
+          if (draft.state === 'validated') throw new UploadError('UPLOAD_OPERATION_CONFLICT', 409);
+        }
         result = await rpc(input.action, input.payload);
         if (input.action === 'reserve' && result.state === 'reserved') result = { ...result, ...await storage.ticket(result) };
       }

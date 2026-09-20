@@ -24,7 +24,7 @@ export async function validateDraft(draft, storage) {
     // storage.read requires an objectKey, but status response does not include it.
     // However, status returns uploadId. The object key is drafts/draft.id/upload.id.
     const key = `drafts/${draft.draftId}/${upload.uploadId}`;
-    const bytes = await storage.read({ objectKey: key });
+    const bytes = await storage.read({ objectKey: key, mime: upload.mime, bytes: upload.bytes });
 
     if (upload.kind === "pack") {
       try {
@@ -57,6 +57,9 @@ export async function validateDraft(draft, storage) {
       diagnostics.errors.push(`${filename}: questions must be an array.`);
       continue;
     }
+    const units = data.units || {};
+    const papers = data.papers || {};
+    
     for (const q of qs) {
       if (!q.id || typeof q.id !== "string") {
         diagnostics.errors.push(`${filename}: question missing valid id.`);
@@ -67,20 +70,28 @@ export async function validateDraft(draft, storage) {
       } else {
         diagnostics.questionIds.push(q.id);
       }
+      
+      // Manifest checks
+      if (q.unit && !units[q.unit]) {
+        diagnostics.errors.push(`Question ${q.id} references undefined unit: ${q.unit}`);
+      }
+      if (q.paper && !papers[q.paper]) {
+        diagnostics.errors.push(`Question ${q.id} references undefined paper: ${q.paper}`);
+      }
 
       // Check required fields for schema-v2 flat MCQs
-      if (!q.type || !q.topic || !q.prompt || !Array.isArray(q.options) || typeof q.answer !== "string") {
-        diagnostics.errors.push(`Question ${q.id} is missing schema-v2 required fields.`);
+      if (!q.text || !Array.isArray(q.opts) || q.ans === undefined) {
+        diagnostics.errors.push(`Question ${q.id} is missing schema-v2 required fields (text, opts, ans).`);
       }
       
       // Image checks
-      if (q.image && !imageNames.has(q.image)) {
-        diagnostics.errors.push(`Question ${q.id} references missing image: ${q.image}`);
+      if (q.img && !imageNames.has(q.img)) {
+        diagnostics.errors.push(`Question ${q.id} references missing image: ${q.img}`);
       }
-      if (q.options) {
-        for (const opt of q.options) {
-          if (opt.image && !imageNames.has(opt.image)) {
-            diagnostics.errors.push(`Question ${q.id} option references missing image: ${opt.image}`);
+      if (q.opts) {
+        for (const opt of q.opts) {
+          if (opt && typeof opt === 'object' && opt.img && !imageNames.has(opt.img)) {
+            diagnostics.errors.push(`Option in ${q.id} references missing image: ${opt.img}`);
           }
         }
       }

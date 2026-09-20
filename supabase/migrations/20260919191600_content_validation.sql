@@ -3,14 +3,14 @@ begin;
 
 alter table mora_private.content_drafts add column diagnostics jsonb;
 
-do $$$ 
+do $$
 declare
   r record;
 begin
   for r in (select conname from pg_constraint where conrelid = 'mora_private.content_drafts'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%state%') loop
     execute 'alter table mora_private.content_drafts drop constraint ' || quote_ident(r.conname);
   end loop;
-end $$$;
+end $$;
 
 alter table mora_private.content_drafts add constraint content_drafts_state_check check(state in ('draft', 'validated', 'invalid'));
 

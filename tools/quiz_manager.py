@@ -1822,14 +1822,17 @@ def export_for_admin_upload(html, subject_key):
     print("  so you can upload them to the cloud via the Admin UI.\n")
     
     questions = []
-    for arr_type in ('past', 'hard', 'normal'):
+    for arr_type in ('pastUnit', 'pastPaper', 'targetNormal', 'targetHard'):
         var_name = get_array_var_name(subject_key, arr_type)
-        arr = extract_array(html, var_name)
-        if arr:
-            # Map legacy arr_type to new bucket identifiers if needed, or just append
-            for q in arr:
+        try:
+            _, _, objects = read_array(html, var_name)
+        except Exception:
+            continue
+        
+        if objects:
+            for q in objects:
                 q['bucket'] = arr_type
-            questions.extend(arr)
+            questions.extend(objects)
             
     if not questions:
         warn("No questions found for this subject.")
