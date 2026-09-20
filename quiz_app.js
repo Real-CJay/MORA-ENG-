@@ -4650,11 +4650,12 @@ async function renderAdminStatistics() {
           <tbody>
             ${missed.map(r => {
               const q = lookupQuestion(r.question_id);
-              const preview = q ? q.text : r.question_id;
+              const preview = (q ? q.text || q.id : r.question_id) || '';
+              const previewStr = String(preview).replace(/\n/g, ' ');
               const accColor = r.accuracy < 30 ? '#f87171' : r.accuracy < 50 ? '#fbbf24' : '#4ade80';
               return `<tr style="border-top:1px solid #1e2235;">
                 <td style="padding:10px 12px;font-size:0.8rem;color:var(--text-muted);font-family:'DM Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${lpEscape(r.question_id)}">${lpEscape(r.question_id)}</td>
-                <td style="padding:10px 12px;font-size:0.82rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${lpEscape(preview.replace(/\n/g, ' '))}</td>
+                <td style="padding:10px 12px;font-size:0.82rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${lpEscape(previewStr)}">${lpEscape(previewStr)}</td>
                 <td style="padding:10px 12px;text-align:center;font-family:'DM Mono',monospace;font-size:0.82rem;color:var(--text-muted);">${r.total_attempts}</td>
                 <td style="padding:10px 12px;text-align:center;font-family:'DM Mono',monospace;font-weight:700;color:${accColor};">${r.accuracy}%</td>
               </tr>`;
