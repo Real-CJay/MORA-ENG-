@@ -9,8 +9,8 @@
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
     "department-modules": {
-      "revision": 1,
-      "paths": ["supabase/migrations/*_department_owned_modules.sql", "docs/department-owned-modules.md"],
+      "revision": 2,
+      "paths": ["supabase/migrations/*_department_owned_modules.sql", "docs/department-owned-modules.md", "docs/curriculum-content-handoff-*.md"],
       "tests": ["curriculum-content-metadata", "curriculum-content-ui", "curriculum-admin", "curriculum-runtime"],
       "manual": "Create a department module in the synthetic Admin harness; verify atomic module+placement creation, same-department reuse, exclusion from another department, shared-module availability, lost-ack reconciliation and mobile layout. Hosted migration remains separate."
     },
