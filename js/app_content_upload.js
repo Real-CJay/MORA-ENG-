@@ -21,7 +21,7 @@
       body: JSON.stringify({ action, payload })
     });
     assertCurrent(s);
-    if (!response.ok) { const result = await response.json().catch(() => ({})); throw new Error(result.error || 'Upload service unavailable.'); }
+    if (!response.ok) { const result = await response.json().catch(() => ({})); const error = new Error(result.error || 'Upload service unavailable.'); error.code = result.error; throw error; }
     const result = binary ? await response.blob() : await response.json(); assertCurrent(s); return result;
   }
   function release(s) { for (const url of s.urls) URL.revokeObjectURL(url); s.urls = []; }
@@ -84,7 +84,7 @@
   }
   async function run(s, manifestFile, companions) {
     if (s.busy || !current(s)) return;
-    s.busy = true; s.error = false; s.validated = false; s.controller = new AbortController(); release(s); s.preview = null;
+    s.busy = true; s.error = false; s.validated = false; s.publication = null; s.controller = new AbortController(); release(s); s.preview = null;
     notify(s, 'Preparing upload…');
     try {
       if (!s.plan) await prepare(s, manifestFile, companions);
@@ -109,7 +109,10 @@
       notify(s, 'Validating the frozen candidate…');
       const result = await rpc(s, 'validate', { draftId: s.draftId });
       if (result.state !== 'validated') throw new Error('Validation refused: ' + (result.diagnostics?.errors || ['INVALID_CONTENT']).join(', ') + '. Correct the export and choose a new draft.');
-      s.validated = true; notify(s, 'Validated. Preview and try the questions below. Nothing is published.');
+      s.validated = true;
+      try { s.publication = await rpc(s, 'publishStatus', { moduleKey: p.template.moduleKey }); }
+      catch (_) { s.publication = null; }
+      notify(s, s.publication ? 'Validated. Preview and test it, then publish explicitly when ready.' : 'Validated. Preview is ready; publication status is temporarily unavailable.');
     } catch (error) {
       if (error.name !== 'AbortError' && current(s)) { s.error = true; notify(s, error.message); }
     } finally { if (current(s)) { s.busy = false; draw(s); } }
@@ -128,6 +131,37 @@
     } catch (e) { if (current(s)) { release(s); s.message = e.message; } }
     finally { if (current(s)) { s.busy = false; draw(s); } }
   }
+  async function refreshPublication(s) {
+    if (s.busy || !s.validated) return;
+    s.busy = true; s.controller = new AbortController(); draw(s);
+    try {
+      s.publication = await rpc(s, 'publishStatus', { moduleKey: s.plan.template.moduleKey });
+      s.message = 'Publication status refreshed.';
+    } catch (error) { if (current(s)) s.message = error.message; }
+    finally { if (current(s)) { s.busy = false; draw(s); } }
+  }
+  async function publishValidated(s) {
+    if (s.busy || !s.validated || !s.publication) return;
+    if (!window.confirm('Publish this exact validated version publicly? Existing students will not load it until Stage 12.4 delivery is enabled.')) return;
+    const receipt = s.plan.receipt;
+    if (!receipt.publication || receipt.publication.draftId !== s.draftId || receipt.publication.expectedRevision !== s.publication.revision) {
+      receipt.publication = { operationId: crypto.randomUUID(), draftId: s.draftId, expectedRevision: s.publication.revision };
+      sessionStorage.setItem(s.plan.key, JSON.stringify(receipt));
+    }
+    s.busy = true; s.controller = new AbortController(); draw(s);
+    try {
+      const p = receipt.publication;
+      const result = await rpc(s, 'publish', { draftId: p.draftId, operationId: p.operationId, expectedRevision: p.expectedRevision });
+      s.publication = await rpc(s, 'publishStatus', { moduleKey: s.plan.template.moduleKey });
+      s.message = 'Published revision ' + result.revision + '. Previous versions remain available for recovery.';
+    } catch (error) {
+      if (current(s) && error.code === 'CONTENT_PUBLICATION_CONFLICT') {
+        try { s.publication = await rpc(s, 'publishStatus', { moduleKey: s.plan.template.moduleKey }); } catch (_) {}
+        receipt.publication = null; sessionStorage.setItem(s.plan.key, JSON.stringify(receipt));
+        s.message = 'Publication changed elsewhere. Review the refreshed version before publishing again.';
+      } else if (current(s)) s.message = error.message;
+    } finally { if (current(s)) { s.busy = false; draw(s); } }
+  }
   async function previewImage(s) {
     const p=s.preview, ref=p.manifest.questionImages[p.questions[p.questionIndex].id];
     if(!ref || p.images[ref.assetId])return;
@@ -144,7 +178,7 @@
     if (!current(s)) return;
     s.host.replaceChildren();
     const section = node('section'); section.id = 'mora-curriculum-admin';
-    section.append(node('h2', 'Upload content'), node('p', 'Select manifest.json and its companion packs/images from the current export. Publication is a separate Stage 12.3.d step.'));
+    section.append(node('h2', 'Upload content'), node('p', 'Upload and validate privately, test the exact server copy, then use the separate publication control.'));
     if (s.message) { const message = node('p', s.message); message.setAttribute('role','status'); section.append(message); }
     if (!s.plan && !s.busy) {
       const form = node('form'); form.className = 'ca-editor';
@@ -156,11 +190,19 @@
       form.addEventListener('submit', e => { e.preventDefault(); run(s, manifest.files[0], Array.from(files.files)); }); section.append(form);
     }
     if (s.plan && !s.busy && s.error) section.append(button('Retry same draft', () => run(s)));
-    if (s.validated && !s.busy) section.append(button('Load verified preview', () => preview(s)));
+    if (s.validated && !s.busy) {
+      section.append(button('Load verified preview', () => preview(s)));
+      section.append(button('Refresh publication status', () => refreshPublication(s)));
+      if (s.publication) {
+        const active = s.publication.activeDraftId === s.draftId;
+        section.append(node('p', active ? 'This validated version is public at revision ' + s.publication.revision + '.' : 'Current public revision: ' + s.publication.revision + '. This draft is still private.'));
+        if (!active) section.append(button('Publish publicly', () => publishValidated(s)));
+      }
+    }
     if (s.busy) section.append(button('Cancel request', () => { s.controller.abort(); s.error = true; s.message = 'Stopping. Retry will reconcile completed server work.'; draw(s); }));
     if (s.plan && !s.busy) section.append(button('New draft', () => {
       if (!window.confirm('Leave this draft? Uploaded files remain private and continue counting toward storage limits.')) return;
-      s.controller.abort(); release(s); sessionStorage.removeItem(s.plan.key); s.plan = null; s.preview = null; s.validated = false; s.error = false; s.message = ''; draw(s);
+      s.controller.abort(); release(s); sessionStorage.removeItem(s.plan.key); s.plan = null; s.preview = null; s.validated = false; s.publication = null; s.error = false; s.message = ''; draw(s);
     }));
     if (s.preview) {
       const p=s.preview,index=p.questionIndex,q=p.questions[index];

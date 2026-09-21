@@ -28,7 +28,7 @@ function ui(receipts=new Map()) {
     if(context.hold){await context.hold;context.hold=null;}
     const response=await f.handler(new Request(url,options));
     if(input.action==='reserve'&&response.ok)context.lastSlot=(await response.clone().json()).uploadId;
-    if(input.action==='complete'&&context.lose){context.lose=false;throw Error('Lost acknowledgement');}
+    if((input.action==='complete'&&context.lose)||input.action===context.loseAction){context.lose=false;context.loseAction=null;throw Error('Lost acknowledgement');}
     return response;
   };
   vm.createContext(context);
@@ -85,4 +85,18 @@ test('preview resolves the server-verified image and revokes its private URL on 
   const img=all(u.host).find(x=>x.tag==='img');assert.ok(img);assert.equal(img.alt,'Synthetic square');assert.equal(img.src,u.created[0]);
   assert.equal(u.calls.filter(c=>c.action==='preview').length,3);
   u.context.MoraContentUploadAdmin.close();assert.deepEqual(u.revoked,u.created);
+});
+test('publication is separate, confirmed and a lost response retries one receipt',async()=>{
+  const first=ui();await first.submit();await settled(first.host,'Validated.');
+  assert.ok(text(first.host).includes('This draft is still private.'));
+  first.click('Publish publicly');await settled(first.host,'Published revision 1.');
+  assert.ok(text(first.host).includes('This validated version is public at revision 1.'));
+  assert.equal(first.calls.filter(c=>c.action==='publish').length,1);
+
+  const second=ui();await second.submit();await settled(second.host,'Validated.');
+  second.context.loseAction='publish';second.click('Publish publicly');await settled(second.host,'Lost acknowledgement');
+  const operation=second.calls.find(c=>c.action==='publish').payload.operationId;
+  second.click('Publish publicly');await settled(second.host,'Published revision 2.');
+  const publishes=second.calls.filter(c=>c.action==='publish');
+  assert.equal(publishes.length,2);assert.equal(publishes[1].payload.operationId,operation);
 });

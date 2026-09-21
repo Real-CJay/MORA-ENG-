@@ -103,13 +103,14 @@ test('bounded readers time out and control parser rejects nested/escaped duplica
 test('R2 signature locks byte length, type, immutable create and expiry; reads bounded', async () => {
   const { createStorage } = await import('../supabase/functions/content-upload/r2.mjs');
   const config = { AwsClient, account: 'a'.repeat(32), bucket: 'synthetic-private', accessKeyId: 'synthetic-key', secretAccessKey: 'synthetic-secret' };
-  const storage = createStorage({ ...config, fetchFn: async () => new Response(bytes, { headers: { 'content-type': slot.mime } }) });
+  const storage = createStorage({ ...config, fetchFn: async () => new Response(bytes, { headers: { 'content-type': slot.mime, 'content-length': String(bytes.length) } }) });
   const ticket = await storage.ticket(slot), url = new URL(ticket.putUrl);
   assert.equal(url.searchParams.get('X-Amz-Expires'), '60');
   assert.equal(url.searchParams.get('X-Amz-SignedHeaders'), 'content-length;content-type;host;if-none-match');
   assert.equal(ticket.putHeaders['If-None-Match'], '*');
   assert.notEqual(new URL((await storage.ticket({ ...slot, bytes: slot.bytes + 1 })).putUrl).searchParams.get('X-Amz-Signature'), url.searchParams.get('X-Amz-Signature'));
   assert.deepEqual(await storage.read(slot), bytes);
+  assert.equal(await storage.exists(slot), true);
   const oversized = createStorage({ ...config, fetchFn: async () => new Response(new Uint8Array(slot.bytes + 1), { headers: { 'content-type': slot.mime } }) });
   await assert.rejects(() => oversized.read(slot), /BODY_TOO_LARGE/);
 });

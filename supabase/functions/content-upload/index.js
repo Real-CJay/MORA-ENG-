@@ -50,6 +50,27 @@ const handler = createHandler({
     });
     if (!response.ok) throw new UploadError(data?.message === 'UPLOAD_QUESTION_ID_CONFLICT' ? data.message : 'UPLOAD_VALIDATION_SAVE_FAILED', 409);
     return data;
+  },
+  async publicationStatus(actor, moduleKey) {
+    const key = env('SUPABASE_SERVICE_ROLE_KEY');
+    const { response, data } = await jsonFetch('/rest/v1/rpc/content_publication_status', {
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_actor: actor, p_module_key: moduleKey })
+    });
+    if (!response.ok) throw new UploadError(data?.message === 'UPLOAD_MODULE_UNAVAILABLE' ? data.message : 'PUBLICATION_STATUS_UNAVAILABLE', 409);
+    return data;
+  },
+  async publish(actor, operationId, draftId, expectedRevision) {
+    const key = env('SUPABASE_SERVICE_ROLE_KEY');
+    const { response, data } = await jsonFetch('/rest/v1/rpc/content_publish', {
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_actor: actor, p_operation_id: operationId, p_draft_id: draftId, p_expected_revision: expectedRevision })
+    });
+    if (!response.ok) {
+      const allowed = ['UPLOAD_ADMIN_REQUIRED', 'UPLOAD_NOT_FOUND', 'UPLOAD_MODULE_UNAVAILABLE', 'UPLOAD_OPERATION_CONFLICT', 'UPLOAD_INCOMPLETE', 'PUBLICATION_INVALID_INPUT', 'PUBLICATION_NOT_VALIDATED', 'CONTENT_PUBLICATION_CONFLICT'];
+      throw new UploadError(allowed.includes(data?.message) ? data.message : 'PUBLICATION_UNAVAILABLE', data?.message === 'UPLOAD_ADMIN_REQUIRED' ? 403 : 409);
+    }
+    return data;
   }
 });
 Deno.serve(handler);

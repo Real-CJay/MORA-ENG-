@@ -25,6 +25,19 @@ export function createStorage({ AwsClient, account, bucket, accessKeyId, secretA
         if (response.headers.get('content-type')?.split(';')[0] !== slot.mime) throw new UploadError('UPLOAD_INTEGRITY', 409);
         return await boundedBytes(response.body, slot.bytes);
       } finally { clearTimeout(timer); }
+    },
+    async exists(slot) {
+      const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const signed = await signer.sign(url(slot), { method: 'HEAD' });
+        const response = await fetchFn(signed, { method: 'HEAD', signal: controller.signal, redirect: 'error' });
+        if (response.status === 404) throw new UploadError('UPLOAD_NOT_STORED', 409);
+        if (!response.ok) throw new UploadError('STORAGE_UNAVAILABLE', 503);
+        const size = Number(response.headers.get('content-length'));
+        const mime = response.headers.get('content-type')?.split(';')[0];
+        if (size !== slot.bytes || mime !== slot.mime) throw new UploadError('UPLOAD_INTEGRITY', 409);
+        return true;
+      } finally { clearTimeout(timer); }
     }
   };
 }

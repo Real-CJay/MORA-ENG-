@@ -56,7 +56,7 @@ export function controlJSON(text) {
   return result;
 }
 
-export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, storage, inventory, validateImage }) {
+export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, publicationStatus, publish, storage, inventory, validateImage }) {
   return async request => {
     const origin = request.headers.get('origin');
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' };
@@ -74,7 +74,7 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
       const actor = await authenticate(token);
       const input = controlJSON(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBytes(request.body, 262144)));
       if (Object.keys(input).sort().join(',') !== 'action,payload' || !input.payload || typeof input.payload !== 'object') throw new UploadError('INVALID_INPUT');
-      if (!['begin', 'reserve', 'status', 'complete', 'validate', 'preview'].includes(input.action)) throw new UploadError('INVALID_ACTION');
+      if (!['begin', 'reserve', 'status', 'complete', 'validate', 'preview', 'publishStatus', 'publish'].includes(input.action)) throw new UploadError('INVALID_ACTION');
       const rpc = async (action, payload) => {
         const result = await manage(actor, action, payload);
         if (result?.error) throw new UploadError(result.error, result.error === 'UPLOAD_RATE_LIMIT' ? 429 : 409);
@@ -101,6 +101,19 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
         const { validateDraft } = await import('./validation.mjs');
         const v = await validateDraft(draft, storage, { inventory, validateImage });
         result = await setDiagnostics(actor, draft.draftId, draft.validationToken, v.state, v.manifestHash, v.diagnostics);
+      } else if (input.action === 'publishStatus') {
+        if (Object.keys(input.payload).join(',') !== 'moduleKey' || typeof input.payload.moduleKey !== 'string') throw new UploadError('INVALID_INPUT');
+        result = await publicationStatus(actor, input.payload.moduleKey);
+      } else if (input.action === 'publish') {
+        if (Object.keys(input.payload).sort().join(',') !== 'draftId,expectedRevision,operationId'
+          || typeof input.payload.draftId !== 'string' || typeof input.payload.operationId !== 'string'
+          || !Number.isSafeInteger(input.payload.expectedRevision) || input.payload.expectedRevision < 0) throw new UploadError('INVALID_INPUT');
+        const draft = await rpc('status', { draftId: input.payload.draftId });
+        if (draft.state !== 'validated') throw new UploadError('PUBLICATION_NOT_VALIDATED', 409);
+        for (let i = 0; i < draft.uploads.length; i += 8) {
+          await Promise.all(draft.uploads.slice(i, i + 8).map(slot => storage.exists({ ...slot, objectKey: `drafts/${draft.draftId}/${slot.uploadId}` })));
+        }
+        result = await publish(actor, input.payload.operationId, input.payload.draftId, input.payload.expectedRevision);
       } else {
         result = await rpc(input.action, input.payload);
         if (input.action === 'reserve' && result.state === 'reserved') result = { ...result, ...await storage.ticket(result) };
