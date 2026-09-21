@@ -22,13 +22,13 @@
     },
     "curriculum-content-metadata": {
       "revision": 1,
-      "paths": ["supabase/migrations/*_curriculum_units_and_papers.sql", "supabase/migrations/*_curriculum_content_placement_ownership.sql", "tests/curriculum-content-metadata.test.cjs", "docs/curriculum-content-metadata.md"],
+      "paths": ["supabase/migrations/*_curriculum_units_and_papers.sql", "supabase/migrations/*_curriculum_content_placement_ownership.sql", "tests/curriculum-content-metadata.test.cjs", "docs/curriculum-content-metadata.md", "tools/seed_curriculum_metadata.py"],
       "tests": ["curriculum-content-metadata", "curriculum-database", "curriculum-identities", "curriculum-runtime"],
       "manual": "Database-only foundation. Run the synthetic PGlite test; hosted migration and PostgREST permission acceptance require separate authorization. Admin/Studio unit controls and publication integration remain pending."
     },
     "content-uploads": {
       "revision": 2,
-      "paths": ["supabase/migrations/*_content_upload_reservations.sql", "supabase/migrations/*_content_validation.sql", "supabase/migrations/*_content_validation_repair.sql", "supabase/functions/content-upload/*", "supabase/config.toml", "tests/content-upload*.cjs", "tests/content-validation.test.cjs", "tests/image-fixtures.mjs", "tests/package.json", "tests/package-lock.json", "docs/stage-12-3-uploads.md", "docs/stage-12-3-content-contract.md", "js/app_content_upload.js", "tools/quiz_manager.py", "tools/content_upload_package.py", "tools/tests/test_content_upload_package.py", "subject_data/*.js", "IMAGES/*", "js/app_admin_tabs.js", "tests/serve.cjs"],
+      "paths": ["supabase/migrations/*_content_upload_reservations.sql", "supabase/migrations/*_content_validation.sql", "supabase/migrations/*_content_validation_repair.sql", "supabase/migrations/*_content_publication.sql", "supabase/functions/content-upload/*", "supabase/config.toml", "tests/content-upload*.cjs", "tests/content-validation.test.cjs", "tests/image-fixtures.mjs", "tests/package.json", "tests/package-lock.json", "docs/stage-12-3-uploads.md", "docs/stage-12-3-content-contract.md", "js/app_content_upload.js", "tools/quiz_manager.py", "tools/content_upload_package.py", "tools/tests/test_content_upload_package.py", "subject_data/*.js", "IMAGES/*", "js/app_admin_tabs.js", "tests/serve.cjs"],
       "tests": ["content-uploads", "content-validation", "content-package", "bundled-inventory"],
       "manual": "Use --content-upload synthetic harness: upload, retry after lost acknowledgement, verified answer preview, invalid content refusal and role changes. Run the documented Deno image suite separately. Hosted R2 conditional PUT, signed length, CORS, JWT and aggregate Edge CPU/memory acceptance remain gated. No publication or student delivery."
     },
