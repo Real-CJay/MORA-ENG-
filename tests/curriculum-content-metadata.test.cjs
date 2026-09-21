@@ -23,15 +23,15 @@ test('units and papers: additive migration, ownership, permissions, keys and rev
   await migrate('_dynamic_curriculum.sql');await migrate('_shared_curriculum_identities.sql');
   const snapshot=async full=>(await db.query('select public.curriculum_snapshot($1) as value',[!!full])).rows[0].value;
   const before=await snapshot();
-  await migrate('_curriculum_units_and_papers.sql');
+  await migrate('_curriculum_units_and_papers.sql');await migrate('_curriculum_content_placement_ownership.sql');
   let revision=(await snapshot()).revision;
   const role=async(name,id='')=>{await db.exec('set role '+name);await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);};
   const write=(entity,action,id,patch,rev=revision)=>db.query('select public.curriculum_write($1,$2,$3,$4::jsonb,$5) as revision',[entity,action,id,JSON.stringify(patch),rev]);
   const change=async(...args)=>{const r=await write(...args);revision=Number(r.rows[0].revision);};
   await t.test('empty metadata does not replace the existing catalog',async()=>{
    const after=await snapshot();
-   assert.equal(after.contentMetadataVersion,1);assert.deepEqual(after.units,[]);assert.deepEqual(after.papers,[]);
-   assert.equal(after.revision,before.revision+1);
+   assert.equal(after.contentMetadataVersion,2);assert.deepEqual(after.units,[]);assert.deepEqual(after.papers,[]);
+   assert.equal(after.revision,before.revision+2);
    for(const key of Object.keys(before).filter(k=>k!=='revision')) assert.deepEqual(after[key],before[key]);
    const context={SUBJECTS:fixture.subjects(),navigator:{onLine:true},setTimeout,clearTimeout,addEventListener(){}};
    context.window=context;vm.createContext(context);
@@ -45,7 +45,7 @@ test('units and papers: additive migration, ownership, permissions, keys and rev
    for(const r of ['anon','authenticated']){
     await role(r,r==='authenticated'?student:'');
     await assert.rejects(snapshot(true),/ADMIN_REQUIRED/);
-    await assert.rejects(write('units','create','forbidden',{module_id:'math',unit_key:1,label:'No'}),/permission denied|ADMIN_REQUIRED/);
+    await assert.rejects(write('units','create','forbidden',{placement_id:'sem1_math',unit_key:1,label:'No'}),/permission denied|ADMIN_REQUIRED/);
    }
    await role('authenticated',admin);
    for(const entity of ['units','papers']){
@@ -53,25 +53,25 @@ test('units and papers: additive migration, ownership, permissions, keys and rev
      await assert.rejects(db.exec(sql),/permission denied/);
    }
    await assert.rejects(db.exec("select mora_private.curriculum_write_structure('modules','archive','math','{}',3)"),/permission denied/);
-   await change('units','create','unit_math_one',{module_id:'math',unit_key:1,label:'First unit'});
-   await change('papers','create','paper_math_old',{module_id:'math',paper_key:'2015 Batch 14',label:'Synthetic paper'});
+   await change('units','create','unit_math_one',{placement_id:'sem1_math',unit_key:1,label:'First unit'});
+   await change('papers','create','paper_math_old',{placement_id:'sem1_math',paper_key:'2015 Batch 14',label:'Synthetic paper'});
    assert.equal((await snapshot(true)).units[0].status,'draft');
    assert.deepEqual((await snapshot()).units,[]);assert.deepEqual((await snapshot()).papers,[]);
   });
   await t.test('invalid inputs roll back without changing the revision',async()=>{
    const cases=[
-    ['units',{module_id:'missing',unit_key:1,label:'X'},/INVALID_MODULE_PARENT/],
-    ['units',{module_id:'math',unit_key:0,label:'X'},/check constraint/],
-    ['units',{module_id:'math',unit_key:1.5,label:'X'},/FIELD_TYPE/],
-    ['units',{module_id:'math',unit_key:'2',label:'X'},/FIELD_TYPE/],
-    ['units',{module_id:'math',unit_key:2,label:null},/FIELD_TYPE/],
-    ['units',{module_id:'math',unit_key:2,label:' '.repeat(2)},/check constraint/],
-    ['units',{module_id:'math',unit_key:2,label:'x'.repeat(121)},/check constraint/],
-    ['units',{module_id:'math',unit_key:2,label:'X',status:'published'},/CREATE_AS_DRAFT/],
-    ['units',{module_id:'math',unit_key:2,label:'X',sort_order:0.5},/FIELD_TYPE/],
-    ['papers',{module_id:'math',paper_key:' ',label:'X'},/check constraint/],
-    ['papers',{module_id:'math',paper_key:2024,label:'X'},/FIELD_TYPE/],
-    ['papers',{module_id:'math',paper_key:'2024',label:'X',unexpected:true},/IMMUTABLE/]
+    ['units',{placement_id:'missing',unit_key:1,label:'X'},/INVALID_PLACEMENT_PARENT/],
+    ['units',{placement_id:'sem1_math',unit_key:0,label:'X'},/check constraint/],
+    ['units',{placement_id:'sem1_math',unit_key:1.5,label:'X'},/FIELD_TYPE/],
+    ['units',{placement_id:'sem1_math',unit_key:'2',label:'X'},/FIELD_TYPE/],
+    ['units',{placement_id:'sem1_math',unit_key:2,label:null},/FIELD_TYPE/],
+    ['units',{placement_id:'sem1_math',unit_key:2,label:' '.repeat(2)},/check constraint/],
+    ['units',{placement_id:'sem1_math',unit_key:2,label:'x'.repeat(121)},/check constraint/],
+    ['units',{placement_id:'sem1_math',unit_key:2,label:'X',status:'published'},/CREATE_AS_DRAFT/],
+    ['units',{placement_id:'sem1_math',unit_key:2,label:'X',sort_order:0.5},/FIELD_TYPE/],
+    ['papers',{placement_id:'sem1_math',paper_key:' ',label:'X'},/check constraint/],
+    ['papers',{placement_id:'sem1_math',paper_key:2024,label:'X'},/FIELD_TYPE/],
+    ['papers',{placement_id:'sem1_math',paper_key:'2024',label:'X',unexpected:true},/IMMUTABLE/]
    ];
    for(const [entity,patch,error] of cases) await assert.rejects(change(entity,'create','invalid',patch),error);
    await assert.rejects(write('units','create','bad id',{}),/INVALID_CATALOG_WRITE/);
@@ -83,14 +83,14 @@ test('units and papers: additive migration, ownership, permissions, keys and rev
    await change('papers','update','paper_math_old',{status:'published'});
    for(const [entity,id,key,value] of [['units','unit_math_one','unit_key',2],['papers','paper_math_old','paper_key','new']]){
     await assert.rejects(change(entity,'update',id,{[key]:value}),/IMMUTABLE/);
-    await assert.rejects(change(entity,'update',id,{module_id:'fluid'}),/IMMUTABLE/);
+    await assert.rejects(change(entity,'update',id,{placement_id:'sem1_fluid'}),/IMMUTABLE/);
     await assert.rejects(change(entity,'update',id,{id:'new_id'}),/IMMUTABLE/);
    }
-   await assert.rejects(change('units','create','duplicate',{module_id:'math',unit_key:1,label:'Duplicate'}),/duplicate key/);
-   await assert.rejects(change('papers','create','duplicate',{module_id:'math',paper_key:'2015 Batch 14',label:'Duplicate'}),/duplicate key/);
+   await assert.rejects(change('units','create','duplicate',{placement_id:'sem1_math',unit_key:1,label:'Duplicate'}),/duplicate key/);
+   await assert.rejects(change('papers','create','duplicate',{placement_id:'sem1_math',paper_key:'2015 Batch 14',label:'Duplicate'}),/duplicate key/);
    await change('semesters','create','second',{label:'Second',status:'published'});
    await change('placements','create','shared_math',{module_id:'math',semester_id:'second',status:'published'});
-   await change('units','create','unit_fluid_one',{module_id:'fluid',unit_key:1,label:'Different module'});
+   await change('units','create','unit_math_second',{placement_id:'shared_math',unit_key:1,label:'Different semester'});
    for(const r of ['anon','authenticated']){
     await role(r,r==='authenticated'?student:'');
     const s=await snapshot();assert.equal(s.units.length,1);assert.equal(s.papers.length,1);
@@ -102,7 +102,8 @@ test('units and papers: additive migration, ownership, permissions, keys and rev
   });
   await t.test('parent publication, competing edits, renames and archive retention',async()=>{
    await change('modules','create','empty',{label:'Empty'});
-   await change('units','create','empty_unit',{module_id:'empty',unit_key:1,label:'Empty unit'});
+   await change('placements','create','empty_module',{module_id:'empty',semester_id:'sem1'});
+   await change('units','create','empty_unit',{placement_id:'empty_module',unit_key:1,label:'Empty unit'});
    await assert.rejects(change('units','update','empty_unit',{status:'published'}),/PARENT_NOT_PUBLISHED/);
    const attempts=await Promise.allSettled([
     write('units','update','unit_math_one',{label:'New label'}),
@@ -115,11 +116,11 @@ test('units and papers: additive migration, ownership, permissions, keys and rev
    assert.equal((await snapshot()).units[0].unit_key,1);
    await change('papers','archive','paper_math_old',{});
    await assert.rejects(change('papers','update','paper_math_old',{status:'published'}),/ARCHIVED_READ_ONLY/);
-   await assert.rejects(change('papers','create','reuse',{module_id:'math',paper_key:'2015 Batch 14',label:'Reuse'}),/duplicate key/);
+   await assert.rejects(change('papers','create','reuse',{placement_id:'sem1_math',paper_key:'2015 Batch 14',label:'Reuse'}),/duplicate key/);
    await change('modules','archive','math',{});
    assert.deepEqual((await snapshot()).units,[]);assert.deepEqual((await snapshot()).papers,[]);
    assert.ok((await snapshot(true)).units.some(u=>u.id==='unit_math_one'));
-   await assert.rejects(change('units','create','under_archived',{module_id:'math',unit_key:2,label:'No'}),/PARENT_ARCHIVED/);
+   await assert.rejects(change('units','create','under_archived',{placement_id:'sem1_math',unit_key:2,label:'No'}),/PARENT_NOT_PUBLISHED|PARENT_ARCHIVED/);
    await change('units','archive','unit_math_one',{});
    await role('authenticated',student);
    assert.equal((await db.query('select * from public.curriculum_units')).rows.length,0);

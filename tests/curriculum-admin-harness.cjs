@@ -22,11 +22,11 @@ async function testRpc(name,args){
   const result=structuredClone(testCatalog);result.visibility=args.p_admin?'admin':'published';
   if(!args.p_admin){
    for(const key of ['semesters','departments','streams','modules','placements','department_identities','stream_identities','units','papers'])if(result[key])result[key]=result[key].filter(r=>r.status==='published');
-   for(const key of ['units','papers'])if(result[key])result[key]=result[key].filter(r=>result.modules.some(m=>m.id===r.module_id));
    result.stream_identities=result.stream_identities.filter(s=>result.department_identities.some(d=>d.id===s.department_identity_id));
    result.departments=result.departments.filter(d=>result.semesters.some(s=>s.id===d.semester_id)&&(!d.identity_id||result.department_identities.some(i=>i.id===d.identity_id)));
    result.streams=result.streams.filter(s=>result.departments.some(d=>d.id===s.department_id)&&(!s.identity_id||result.stream_identities.some(i=>i.id===s.identity_id)));
    result.placements=result.placements.filter(p=>result.semesters.some(s=>s.id===p.semester_id)&&result.modules.some(m=>m.id===p.module_id)&&(!p.department_id||result.departments.some(d=>d.id===p.department_id))&&(!p.stream_id||result.streams.some(s=>s.id===p.stream_id)));
+   for(const key of ['units','papers'])if(result[key])result[key]=result[key].filter(r=>result.placements.some(p=>p.id===r.placement_id));
   }
   for(const type of ['departments','streams'])for(const row of result[type]){const i=result[type==='departments'?'department_identities':'stream_identities'].find(i=>i.id===row.identity_id);if(i)row.label=i.label;}
   return {data:result};
@@ -37,12 +37,12 @@ async function testRpc(name,args){
  if(testFailure==='before'){testFailure='';throw Error('Lost connection');}
  const rows=testCatalog[args.p_entity],row=rows.find(r=>r.id===args.p_id);
  if(['units','papers'].includes(args.p_entity)){
-  const parent=testCatalog.modules.find(m=>m.id===(row?.module_id||args.p_patch.module_id));
+  const parent=testCatalog.placements.find(p=>p.id===(row?.placement_id||args.p_patch.placement_id));
   const key=args.p_entity==='units'?'unit_key':'paper_key';
-  if(!parent)return {error:{message:'INVALID_MODULE_PARENT'}};
+  if(!parent)return {error:{message:'INVALID_PLACEMENT_PARENT'}};
   if(row?.status==='archived')return {error:{message:'ARCHIVED_READ_ONLY'}};
   if(args.p_patch.status==='published'&&parent.status!=='published')return {error:{message:'PARENT_NOT_PUBLISHED'}};
-  if(args.p_action==='create'&&rows.some(r=>r.module_id===parent.id&&r[key]===args.p_patch[key]))return {error:{message:'DUPLICATE_CONTENT_KEY'}};
+  if(args.p_action==='create'&&rows.some(r=>r.placement_id===parent.id&&r[key]===args.p_patch[key]))return {error:{message:'DUPLICATE_CONTENT_KEY'}};
  }
  if(args.p_action==='create'){
   if(row)return {error:{message:'CATALOG_ID_EXISTS'}};

@@ -6,15 +6,17 @@ No new stage number, hosted migration, deployment or public content release.
 
 ## Changes
 
-- Curriculum → All modules → a module now contains expandable Units and Past
-  papers folders. Create entries, rename/reorder them, publish metadata or archive.
+- Curriculum → semester → optional department/stream → module appearance now
+  contains expandable Units and Past papers folders. Create entries,
+  rename/reorder them, publish metadata or archive.
   Internal IDs are generated once and retained through uncertain save retries.
 - Unit numbers and paper keys are required on creation and read-only after saving.
   Archived keys cannot be reused. Labels are limited to 120 characters.
 - Studio Setup selects semester → optional department → optional stream → module
-  → content type → unit/paper. Common/direct placements and All modules (including
-  unplaced modules) are explicit choices. Changing a parent clears child choices.
-- Both shared appearances resolve to the same module, unit/paper key and prefix.
+  → content type → unit/paper. Common/direct placements are explicit choices.
+  Changing a parent clears child choices. Unplaced modules have no content folders.
+- Shared appearances resolve to the same module identity but separate semester/
+  location content folders, keys and prefixes.
   For newly authored content, the immutable unit/paper record ID is the prefix;
   existing question IDs are never rewritten. Renaming labels cannot change it.
   Additional chunks for the same entry still need unique question suffixes;
@@ -50,7 +52,7 @@ node tests/serve.cjs --curriculum-admin
 If that server is already running, open the URL instead of starting it again.
 Open `http://127.0.0.1:4187/curriculum-admin-test`.
 
-1. Choose Curriculum → All modules → Synthetic math → Units → New unit.
+1. Choose Curriculum → Synthetic common semester → Synthetic math → Units → New unit.
    Enter a label and unused unit number (e.g. 3). Create draft. Its number becomes
    read-only; editing the label preserves the same entry. Duplicate number 3
    must be refused even if the original entry is archived.
@@ -59,11 +61,13 @@ Open `http://127.0.0.1:4187/curriculum-admin-test`.
 3. Choose Content Studio. Select Synthetic common semester → Synthetic math →
    Unit questions → your unit. The prompt must contain numeric unit key 3.
 4. Select Synthetic departmental semester → Mechanical → Mechatronics →
-   Synthetic math → the same unit. The generated prefix must remain identical.
+   Synthetic math. Its units are separate from Semester 1 even though the shared
+   module is the same.
 5. Change Content type to Past paper. The previous unit selection clears. Select
    your paper: the prompt retains `2025 Session B` and allows several units.
-6. All modules lets you find unplaced modules. Empty modules show instructions
-   to create entries in Curriculum. Toggle offline: save and catalog refresh
+6. Empty module placements show instructions to create entries in Curriculum.
+   Unplaced modules appear only in Curriculum → All modules and cannot own content.
+   Toggle offline: save and catalog refresh
    controls disable. Student/Guest switches remove admin access.
 7. Check the same controls in a narrow/mobile window. Labels and inputs must fit.
 

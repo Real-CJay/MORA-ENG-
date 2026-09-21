@@ -92,9 +92,9 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     if(!s.catalog){container.append(el('p','The catalog must load before selecting a destination.'));return container;}
     const choices=window.MoraCurriculumContent.options(s.catalog,s.selection);
     const fields=[
-      {id:'semesterId',label:'Semester',rows:[{id:'all',label:'All modules (including unplaced)'},...choices.semesters]},
-      {id:'departmentId',label:'Department',rows:choices.departments,blank:'Common / directly under semester',disabled:s.selection.semesterId==='all'},
-      {id:'streamId',label:'Stream',rows:choices.streams,blank:'Common / directly under department',disabled:!s.selection.departmentId||s.selection.semesterId==='all'},
+      {id:'semesterId',label:'Semester',rows:choices.semesters},
+      {id:'departmentId',label:'Department',rows:choices.departments,blank:'Common / directly under semester'},
+      {id:'streamId',label:'Stream',rows:choices.streams,blank:'Common / directly under department',disabled:!s.selection.departmentId},
       {id:'moduleKey',label:'Module',rows:choices.modules},
       {id:'bucket',label:'Content type',rows:[{id:'pastUnit',label:'Unit questions'},{id:'pastPaper',label:'Past paper'}]},
       {id:'entryId',label:s.selection.bucket==='pastPaper'?'Past paper':'Unit',rows:choices.entries}
@@ -134,8 +134,8 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     formGrid.append(prefixWrap);
 
     container.append(formGrid);
-    if(!choices.modules.length)container.append(el('p','No modules in this location. Try All modules or manage appearances in Curriculum.'));
-    if(s.selection.moduleKey&&!choices.entries.length)container.append(el('p','No available entries. In Curriculum → All modules, open this module and create a unit or past paper.'));
+    if(!choices.modules.length)container.append(el('p','No modules in this location. Manage module appearances in Curriculum.'));
+    if(s.selection.moduleKey&&!choices.entries.length)container.append(el('p','No available entries. In Curriculum, open this semester and module appearance to create a unit or past paper.'));
     container.append(el('p','Folder names can change; content keys and generated prefixes stay stable. Creating metadata does not upload or publicly release questions.'));
 
     // Chunking Prompt section

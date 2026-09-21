@@ -12,11 +12,11 @@
       "revision": 1,
       "paths": ["js/curriculum_content_metadata.js", "js/app_content_studio.js", "tests/curriculum-content-ui.*", "docs/curriculum-content-ui.md"],
       "tests": ["curriculum-content-ui", "curriculum-content-metadata", "curriculum-admin", "curriculum-runtime", "offline"],
-      "manual": "Run both curriculum admin browser suites at desktop and mobile sizes against --curriculum-admin. Covers draft unit/paper creation, stable keys, shared/unplaced module selection, conflicts/uncertain outcomes, capability gates and stale reads. Studio's later tabs remain placeholders."
+      "manual": "Run both curriculum admin browser suites at desktop and mobile sizes against --curriculum-admin. Covers placement-owned draft unit/paper creation, semester-specific selection, stable keys, conflicts/uncertain outcomes, capability gates and stale reads. Studio's later tabs remain placeholders."
     },
     "curriculum-content-metadata": {
       "revision": 1,
-      "paths": ["supabase/migrations/*_curriculum_units_and_papers.sql", "tests/curriculum-content-metadata.test.cjs", "docs/curriculum-content-metadata.md"],
+      "paths": ["supabase/migrations/*_curriculum_units_and_papers.sql", "supabase/migrations/*_curriculum_content_placement_ownership.sql", "tests/curriculum-content-metadata.test.cjs", "docs/curriculum-content-metadata.md"],
       "tests": ["curriculum-content-metadata", "curriculum-database", "curriculum-identities", "curriculum-runtime"],
       "manual": "Database-only foundation. Run the synthetic PGlite test; hosted migration and PostgREST permission acceptance require separate authorization. Admin/Studio unit controls and publication integration remain pending."
     },

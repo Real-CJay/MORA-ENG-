@@ -5,9 +5,9 @@ real-content inspection or backfill. Existing Studio work remains separate.
 
 ## Contract
 
-- `curriculum_units`: stable text `id`, immutable `module_id` and positive
+- `curriculum_units`: stable text `id`, immutable `placement_id` and positive
   integer `unit_key`, editable `label`, `sort_order`, `status`.
-- `curriculum_papers`: stable text `id`, immutable `module_id` and string
+- `curriculum_papers`: stable text `id`, immutable `placement_id` and string
   `paper_key`, editable `label`, `sort_order`, `status`.
 - IDs follow existing curriculum rules (lowercase letter first, then lowercase
   letters/digits/underscore/hyphen; at most 64 characters). New UI should generate
@@ -16,14 +16,15 @@ real-content inspection or backfill. Existing Studio work remains separate.
   characters, no leading/trailing spaces. Unit keys remain numbers, not UUIDs.
   Existing manifest `units[].id` maps to `unit_key`; `papers[].year` maps to
   `paper_key`. A year key can contain a batch/session suffix.
-- Uniqueness is per module, including archived records. Parent and content keys
+- Uniqueness is per module placement, including archived records. Parent and content keys
   cannot be changed through the write API. Archive instead of delete; archived
   entries are read-only. Client roles have no direct mutation privileges.
-- Records belong to the shared module, not its semester/department placements.
-  A paper can span multiple units; neither table has a paper-to-unit parent link.
+- Records belong to an exact semester/department/stream module placement. The
+  module identity remains shared, while Semester 1 and Semester 2 may have different
+  content. A paper can span multiple units; neither table has a paper-to-unit link.
 - Creation is draft-only. Publication requires a published parent module.
-  An archived parent prevents new records/edits but permits archiving children.
-  Public reads hide children of unpublished/archived modules. Admins retain them.
+  An archived parent chain prevents new records/edits but permits archiving children.
+  Public reads require the placement and every ancestor to be published.
 - Metadata publication does not publish questions or make empty modules playable.
   Database selection metadata does not rewrite immutable R2 manifests or offline
   content. Existing question IDs, progress keys and loaders are unchanged.
@@ -34,17 +35,23 @@ real-content inspection or backfill. Existing Studio work remains separate.
 ## Existing API, additive fields
 
 `curriculum_snapshot(p_admin)` retains `schemaVersion: 1` and `identityVersion: 1`.
-It adds `contentMetadataVersion: 1`, `units: []`, and `papers: []`. The single stable
+The placement correction raises `contentMetadataVersion` to `2` and returns
+`units: []` and `papers: []`. The single stable
 snapshot includes its catalog revision. Public mode filters drafts even for an
 admin caller; administrative snapshots must never enter persistent public caches.
 Old clients can ignore these fields; new selectors must check the capability flag.
+The correction refuses to run if unit/paper rows already exist, because assigning
+module-owned rows to one of several placements would be ambiguous. The user reported
+Create draft was not working and the repository is not CLI-linked, so no hosted
+rows were migrated or assumed. If hosted rows exist, inspect them and prepare an
+explicit mapping before applying the correction.
 
 `curriculum_write(p_entity,p_action,p_id,p_patch,p_revision)` accepts `units` and
 `papers` in addition to existing entities. The existing `MoraCurriculum.write()`
 and `adminSnapshot()` transport methods need no change. Use a fresh admin snapshot
 revision for each write; stale revisions fail with `CATALOG_CONFLICT`.
 
-Create patches contain `module_id`, `unit_key` or `paper_key`, and `label`, with
+Create patches contain `placement_id`, `unit_key` or `paper_key`, and `label`, with
 optional `sort_order` and `status: draft`. Update patches contain only changed
 label/order/status fields. Archive uses action `archive` and an empty patch.
 On an uncertain acknowledgement, fetch a fresh snapshot and reconcile by stable
@@ -89,7 +96,8 @@ excluded and uncommitted. See the interface handoff for the current checks.
 
 1. Verify the existing migration ledger and take the normal database backup.
 2. After separate authorization, apply only the pending reviewed migration
-   `20260920164000_curriculum_units_and_papers.sql` in normal migration order.
+   `20260920164000_curriculum_units_and_papers.sql` followed by
+   `20260920171209_curriculum_content_placement_ownership.sql` in migration order.
    It requires the existing dynamic curriculum and shared-identity migrations.
    Do not blindly replay historical SQL. It is transactional and not a rerun script.
 3. Verify actual PostgREST guest/student/admin reads and denial of direct writes;
@@ -97,8 +105,9 @@ excluded and uncommitted. See the interface handoff for the current checks.
 4. In an isolated database, create a draft unit and paper, publish each under a
    published module, and check guest visibility. Archive the parent: public reads
    must hide children, while admin reads retain them. A stale write must fail.
-5. Follow with separately scoped Admin controls and Studio cascading selectors,
-   including unplaced shared modules. Keep unit selection separate from paper
+5. Follow with separately scoped Admin controls and Studio cascading selectors.
+   Content requires a placement; unplaced modules cannot own units/papers. Keep
+   unit selection separate from paper
    selection. Add publication-time reference checks/version metadata capture
    before relying on these records for uploads; existing upload formats are not
    changed here.

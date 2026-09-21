@@ -14,12 +14,12 @@
  const original=window.confirm;window.confirm=()=>true;
  try{
   document.querySelector('#admin-tab-curriculum').click();await until(()=>admin()?.querySelector('nav'));
-  admin().querySelector('[data-create="units"][data-parent="math"]').click();field('label','Browser unit');field('unit_key','3');await submit();
+  admin().querySelector('[data-create="units"][data-parent="sem1_math"]').click();field('label','Browser unit');field('unit_key','3');await submit();
   const unit=testCatalog.units.find(r=>r.label==='Browser unit');assert(unit?.status==='draft'&&unit.unit_key===3,'unit created with numeric key and draft status');
   assert(!form().elements.unit_key&&form().textContent.includes('3 (cannot be changed)'),'saved unit key is read-only');
   field('label','Renamed browser unit');await submit();assert(Object.keys(testWrites.at(-1).p_patch).join()==='label','rename writes only label');
-  admin().querySelector('[data-create="units"][data-parent="math"]').click();field('label','Duplicate');field('unit_key','3');const count=testWrites.length;await submit();assert(testWrites.length===count&&admin().textContent.includes('already exists'),'duplicate content key stopped before write');
-  admin().querySelector('[data-create="papers"][data-parent="math"]').click();field('label','Browser paper');field('paper_key','2025 Session B');testFailure='after';await submit();
+  admin().querySelector('[data-create="units"][data-parent="sem1_math"]').click();field('label','Duplicate');field('unit_key','3');const count=testWrites.length;await submit();assert(testWrites.length===count&&admin().textContent.includes('already exists'),'duplicate content key stopped before write');
+  admin().querySelector('[data-create="papers"][data-parent="sem1_math"]').click();field('label','Browser paper');field('paper_key','2025 Session B');testFailure='after';await submit();
   assert(form().querySelector('[type="submit"]').disabled,'uncertain paper save prevents duplicate retry');const writes=testWrites.length;
   testCatalog.papers.find(p=>p.paper_key==='2025 Session B').label='Concurrent rename';
   click(admin(),'Reload and review');await settle();assert(testWrites.length===writes&&testCatalog.papers.filter(p=>p.paper_key==='2025 Session B').length===1,'lost paper acknowledgement reconciles stable ID');
@@ -33,11 +33,11 @@
   assert(studio().querySelector('pre').textContent.includes(unit.id+'_'),'prompt uses immutable entry ID');
   assert(studio().querySelector('pre').textContent.includes('numeric unit key 3'),'prompt preserves numeric unit key');
   select('semesterId','sem2');select('departmentId','mechanical');select('streamId','mechatronics');select('moduleKey','math');select('entryId',unit.id);
-  assert(studio().querySelector('pre').textContent.includes(unit.id+'_'),'shared placement keeps same question prefix');
-  select('bucket','pastPaper');assert(studio().querySelector('[name="entryId"]').value==='','changing type clears stale unit');select('entryId',paper.id);
+  select('entryId','unit_math_sem2');assert(studio().querySelector('pre').textContent.includes('unit_math_sem2_'),'second semester selects its own content folder');
+  select('semesterId','sem1');select('moduleKey','math');select('bucket','pastPaper');assert(studio().querySelector('[name="entryId"]').value==='','changing type clears stale unit');select('entryId',paper.id);
   assert(studio().querySelector('pre').textContent.includes('2025 Session B')&&studio().querySelector('pre').textContent.includes('several units'),'paper prompt retains key and allows several units');
-  select('semesterId','all');select('moduleKey','empty');assert(studio().textContent.includes('No available entries'),'unplaced/empty module has explicit creation guidance');
-  select('moduleKey','math');select('entryId',paper.id);paper.status='archived';click(studio(),'Retry / refresh curriculum');await until(()=>!studio().textContent.includes('Loading curriculum…'));
+  select('semesterId','sem1');select('moduleKey','empty');assert(studio().textContent.includes('No available entries'),'empty placement has explicit creation guidance');
+  select('moduleKey','math');select('bucket','pastPaper');select('entryId',paper.id);paper.status='archived';click(studio(),'Retry / refresh curriculum');await until(()=>!studio().textContent.includes('Loading curriculum…'));
   assert(!studio().querySelector('pre').textContent.includes(paper.id+'_'),'refresh clears archived selection');
   const savedVersion=testCatalog.contentMetadataVersion;delete testCatalog.contentMetadataVersion;click(studio(),'Retry / refresh curriculum');await until(()=>studio().textContent.includes('database update is required'));
   assert(!studio().querySelector('select'),'missing migration gives stable blocked state');testCatalog.contentMetadataVersion=savedVersion;click(studio(),'Retry / refresh curriculum');await until(()=>studio().querySelector('select'));

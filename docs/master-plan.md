@@ -11,7 +11,8 @@ This approves the roadmap direction, not service activation or spending.
 
 - Approved units/papers database foundation (2026-09-20): additive migration
   and synthetic permission/compatibility coverage implemented locally. Separate
-  module-owned units and papers preserve numeric unit keys and string paper keys;
+  placement-owned units and papers preserve numeric unit keys and string paper keys,
+  so one shared module can have different content in each semester/location;
   no question/progress changes or automatic real-content backfill. See
   [contract and checks](curriculum-content-metadata.md). The follow-on
   [Admin controls and Studio selectors](curriculum-content-ui.md) are implemented
