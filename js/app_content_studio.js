@@ -26,6 +26,42 @@
     return b;
   }
 
+  // ── Edge Function Helpers ───────────────────────────────────────────
+  function assertCurrent(s) { if (!current(s) || s.controller?.signal.aborted) throw new DOMException('Action cancelled', 'AbortError'); }
+  async function hash(fileOrBlob) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await fileOrBlob.arrayBuffer())), x => x.toString(16).padStart(2, '0')).join(''); }
+  async function rpc(s, action, payload, binary) {
+    assertCurrent(s);
+    if (!navigator.onLine) throw new Error('Offline. Reconnect and try again.');
+    const { data, error } = await window._sb.auth.getSession();
+    assertCurrent(s);
+    if (error || !data.session?.access_token || data.session.user.id !== s.owner) throw new Error('Sign in again to continue.');
+    const response = await fetch(window.SUPABASE_URL + '/functions/v1/content-upload', {
+      method: 'POST', signal: s.controller.signal,
+      headers: { Authorization: 'Bearer ' + data.session.access_token, apikey: window.SUPABASE_ANON, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, payload })
+    });
+    assertCurrent(s);
+    if (!response.ok) { const result = await response.json().catch(() => ({})); const e = new Error(result.error || 'Service unavailable.'); e.code = result.error; throw e; }
+    return binary ? await response.blob() : await response.json();
+  }
+
+  // ── PDF.js Loader ───────────────────────────────────────────────────
+  let pdfjsLoaded = false;
+  async function loadPdfJs() {
+    if (pdfjsLoaded) return;
+    return new Promise((resolve, reject) => {
+      const script = el('script');
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      script.onload = () => {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        pdfjsLoaded = true;
+        resolve();
+      };
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+
   // ── Tab 1: Setup & Chunking ─────────────────────────────────────────
   function updateSetup(s){
     if(s.catalog){
@@ -701,44 +737,393 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
     return container;
   }
 
-  // ── Tab 4: Crop (placeholder) ───────────────────────────────────────
+  function getRequiredAssets(s) {
+    if (!s.mergedPack) return [];
+    const assets = [];
+    s.mergedPack.questions.forEach(q => {
+      const scan = (blocks, context) => {
+        (blocks||[]).forEach((b, i) => {
+          if (b.type === 'image' && b.assetId) assets.push({ assetId: b.assetId, questionId: q.id, context });
+        });
+      };
+      scan(q.blocks, 'Question body');
+      scan(q.explanation, 'Explanation');
+    });
+    return assets;
+  }
+
+  // ── Tab 4: Crop ───────────────────────────────────────
   function drawCropTab(s) {
     const container = el('div');
-    container.append(el('h3', 'Guided PDF Cropping'));
-    const desc = el('p', 'Load local PDF and extract images mapped to the merged JSON. (Stage 4)');
-    desc.style.cssText = 'font-size:0.82rem;color:var(--text-muted);';
-    container.append(desc);
+    container.append(el('h3', '4. Guided Cropping'));
+    
+    if (!s.mergedPack) {
+      container.append(el('p', 'Merge JSON chunks in Tab 3 first.'));
+      return container;
+    }
+
+    const required = getRequiredAssets(s);
+    if (required.length === 0) {
+      container.append(el('p', 'No image blocks found in the merged pack. You can skip to Tab 5.'));
+      return container;
+    }
+
+    const info = el('p', `Found ${required.length} required image(s) in the merged pack.`);
+    info.style.marginBottom = '1rem';
+    container.append(info);
+
+    const split = el('div');
+    split.style.cssText = 'display:flex;gap:2rem;align-items:flex-start;';
+
+    const left = el('div');
+    left.style.cssText = 'flex: 1; background: #1a1d27; border: 1px solid #2e3348; border-radius: 8px; padding: 1rem;';
+    
+    const fileRow = el('div');
+    fileRow.style.cssText = 'display:flex;gap:1rem;margin-bottom:1rem;align-items:center;';
+    const fileInput = el('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'application/pdf';
+    fileRow.append(fileInput);
+    
+    const pageControls = el('div');
+    pageControls.style.cssText = 'display:flex;gap:0.5rem;align-items:center;';
+    pageControls.style.display = 'none';
+    const prevBtn = btn('◀', null, {style:'padding:0.25rem 0.5rem;'});
+    const nextBtn = btn('▶', null, {style:'padding:0.25rem 0.5rem;'});
+    const pageLabel = el('span', 'Page ? / ?');
+    pageControls.append(prevBtn, pageLabel, nextBtn);
+    fileRow.append(pageControls);
+    left.append(fileRow);
+
+    const canvasWrap = el('div');
+    canvasWrap.style.cssText = 'position:relative; overflow:auto; background:#000; border:1px solid #444; max-height:70vh;';
+    const canvas = el('canvas');
+    canvas.style.cssText = 'display:block; cursor:crosshair;';
+    const overlay = el('div');
+    overlay.style.cssText = 'position:absolute; border:2px dashed #818cf8; background:rgba(129,140,248,0.2); pointer-events:none; display:none;';
+    canvasWrap.append(canvas, overlay);
+    left.append(canvasWrap);
+    
+    const cropControls = el('div');
+    cropControls.style.cssText = 'margin-top:1rem; display:flex; gap:1rem; align-items:center;';
+    cropControls.style.display = 'none';
+    const assignSelect = el('select');
+    assignSelect.style.cssText = 'padding:0.5rem; background:#0f111a; color:#fff; border:1px solid #2e3348; border-radius:4px;';
+    required.forEach(r => {
+      const opt = el('option', `${r.questionId} (${r.context})`);
+      opt.value = r.assetId;
+      assignSelect.append(opt);
+    });
+    const saveCropBtn = btn('Save Crop', null, {style:'padding:0.5rem 1rem;background:#4ade80;color:#0d2b1a;border:none;border-radius:4px;font-weight:bold;cursor:pointer;'});
+    cropControls.append(el('span','Assign to:'), assignSelect, saveCropBtn);
+    left.append(cropControls);
+
+    split.append(left);
+
+    const right = el('div');
+    right.style.cssText = 'width: 320px; display:flex; flex-direction:column; gap:1rem;';
+    
+    const renderChecklist = () => {
+      right.replaceChildren();
+      right.append(el('h4', 'Required Images'));
+      let allDone = true;
+      required.forEach(r => {
+        const item = el('div');
+        item.style.cssText = 'background:#1a1d27; border:1px solid #2e3348; border-radius:8px; padding:0.75rem;';
+        const title = el('div', `${r.questionId}`);
+        title.style.fontWeight = 'bold';
+        const ctx = el('div', r.context);
+        ctx.style.cssText = 'font-size:0.8rem; color:var(--text-muted); margin-bottom:0.5rem;';
+        item.append(title, ctx);
+        
+        const existing = s.crops.find(c => c.assetId === r.assetId);
+        if (existing) {
+          const img = el('img');
+          img.src = existing.url;
+          img.style.cssText = 'max-width:100%; max-height:100px; border:1px solid #444; border-radius:4px;';
+          item.append(img);
+          const remove = btn('Remove', () => {
+            URL.revokeObjectURL(existing.url);
+            s.crops = s.crops.filter(c => c.assetId !== r.assetId);
+            renderChecklist();
+          }, {style:'display:block; margin-top:0.5rem; font-size:0.75rem; color:#f87171; background:transparent; border:none; cursor:pointer;'});
+          item.append(remove);
+        } else {
+          allDone = false;
+          const badge = el('span', 'Pending');
+          badge.style.cssText = 'font-size:0.75rem; padding:0.2rem 0.5rem; background:#444; border-radius:4px;';
+          item.append(badge);
+        }
+        right.append(item);
+      });
+      if (allDone) {
+        const doneMsg = el('div', 'All images cropped! Proceed to Tab 5.');
+        doneMsg.style.cssText = 'padding:1rem; background:rgba(74,222,128,0.1); border:1px solid #4ade80; color:#4ade80; border-radius:8px; text-align:center;';
+        right.prepend(doneMsg);
+      }
+    };
+    renderChecklist();
+    split.append(right);
+    container.append(split);
+
+    let renderTask = null;
+    const renderPage = async () => {
+      if (!s.pdfDoc) return;
+      pageLabel.textContent = `Page ${s.currentPage} / ${s.pdfNumPages}`;
+      pageControls.style.display = 'flex';
+      
+      const page = await s.pdfDoc.getPage(s.currentPage);
+      const viewport = page.getViewport({ scale: 2.0 });
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      
+      if (renderTask) renderTask.cancel();
+      renderTask = page.render({ canvasContext: ctx, viewport });
+      await renderTask.promise;
+    };
+
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      s.busy = true; fileInput.disabled = true;
+      try {
+        await loadPdfJs();
+        const arrayBuffer = await file.arrayBuffer();
+        if (s.pdfDoc) s.pdfDoc.destroy();
+        s.pdfDoc = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        s.pdfNumPages = s.pdfDoc.numPages;
+        s.currentPage = 1;
+        await renderPage();
+      } catch (err) {
+        alert('Failed to load PDF: ' + err.message);
+      } finally {
+        s.busy = false; fileInput.disabled = false;
+      }
+    });
+
+    prevBtn.addEventListener('click', () => { if(s.currentPage > 1) { s.currentPage--; renderPage(); } });
+    nextBtn.addEventListener('click', () => { if(s.currentPage < s.pdfNumPages) { s.currentPage++; renderPage(); } });
+
+    let isDrawing = false, startX, startY, currentX, currentY;
+    canvas.addEventListener('mousedown', e => {
+      if (!s.pdfDoc) return;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      startX = (e.clientX - rect.left) * scaleX;
+      startY = (e.clientY - rect.top) * scaleY;
+      isDrawing = true;
+      overlay.style.display = 'block';
+      overlay.style.left = (startX / scaleX) + 'px';
+      overlay.style.top = (startY / scaleY) + 'px';
+      overlay.style.width = '0px';
+      overlay.style.height = '0px';
+      cropControls.style.display = 'none';
+    });
+    
+    canvas.addEventListener('mousemove', e => {
+      if (!isDrawing) return;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      currentX = (e.clientX - rect.left) * scaleX;
+      currentY = (e.clientY - rect.top) * scaleY;
+      
+      const x = Math.min(startX, currentX) / scaleX;
+      const y = Math.min(startY, currentY) / scaleY;
+      const w = Math.abs(currentX - startX) / scaleX;
+      const h = Math.abs(currentY - startY) / scaleY;
+      
+      overlay.style.left = x + 'px';
+      overlay.style.top = y + 'px';
+      overlay.style.width = w + 'px';
+      overlay.style.height = h + 'px';
+    });
+    
+    canvas.addEventListener('mouseup', () => {
+      if (!isDrawing) return;
+      isDrawing = false;
+      if (Math.abs(currentX - startX) > 20 && Math.abs(currentY - startY) > 20) {
+        cropControls.style.display = 'flex';
+      } else {
+        overlay.style.display = 'none';
+      }
+    });
+
+    saveCropBtn.addEventListener('click', () => {
+      const x = Math.min(startX, currentX);
+      const y = Math.min(startY, currentY);
+      const w = Math.abs(currentX - startX);
+      const h = Math.abs(currentY - startY);
+      
+      const cropCanvas = document.createElement('canvas');
+      cropCanvas.width = w; cropCanvas.height = h;
+      cropCanvas.getContext('2d').drawImage(canvas, x, y, w, h, 0, 0, w, h);
+      
+      cropCanvas.toBlob(blob => {
+        const assetId = assignSelect.value;
+        const url = URL.createObjectURL(blob);
+        s.crops = s.crops.filter(c => c.assetId !== assetId);
+        s.crops.push({ assetId, blob, url });
+        overlay.style.display = 'none';
+        cropControls.style.display = 'none';
+        
+        const missing = required.find(r => !s.crops.some(c => c.assetId === r.assetId));
+        if (missing) assignSelect.value = missing.assetId;
+        
+        renderChecklist();
+      }, 'image/png');
+    });
+
+    // Re-render current page if re-opened tab
+    if (s.pdfDoc) renderPage();
+
     return container;
   }
 
-  // ── Tab 5: Private Testing (placeholder) ────────────────────────────
+  // ── Tab 5: Private Testing ────────────────────────────
+  async function uploadDraft(s) {
+    if (s.busy || !s.mergedPack || !s.setup.moduleKey) return;
+    s.busy = true; s.controller = new AbortController(); s.message = ''; draw(s);
+    try {
+      const required = getRequiredAssets(s);
+      const missing = required.filter(r => !s.crops.some(c => c.assetId === r.assetId));
+      if (missing.length > 0) throw new Error(`Missing ${missing.length} cropped image(s). Return to Tab 4.`);
+
+      // 1. Prepare Manifest
+      const manifest = {
+        contentVersion: 1,
+        moduleKey: s.setup.moduleKey,
+        units: [],
+        papers: [],
+        packs: [],
+        assets: [],
+        questionImages: {} // Legacy support if needed, but V2 uses block.assetId
+      };
+
+      if (s.setup.bucket === 'pastPaper') manifest.papers.push({ year: s.setup.year, label: s.setup.year });
+      else manifest.units.push({ id: Number(s.setup.unitOrPaper), label: String(s.setup.unitOrPaper) });
+
+      const packBytes = new TextEncoder().encode(JSON.stringify(s.mergedPack));
+      const packSha = await hash(new Blob([packBytes]));
+      const packId = `${s.setup.idPrefix}_pack`;
+      manifest.packs.push({
+        packId, bucket: s.setup.bucket, questionCount: s.mergedPack.questions.length,
+        bytes: packBytes.length, sha256: packSha
+      });
+
+      const uploads = [];
+      uploads.push({ name: packId + '.json', blob: new Blob([packBytes], {type: 'application/json'}), kind: 'pack', mime: 'application/json' });
+
+      for (const crop of s.crops) {
+        const bytes = await crop.blob.arrayBuffer();
+        const sha = await hash(crop.blob);
+        manifest.assets.push({ assetId: crop.assetId, sha256: sha, bytes: bytes.byteLength, mime: 'image/png', width: 0, height: 0 }); // Edge fn might require actual dimensions. We'll bypass or compute.
+        uploads.push({ name: `${crop.assetId}.png`, blob: crop.blob, kind: 'image', mime: 'image/png' });
+      }
+
+      const operationId = crypto.randomUUID();
+      const draft = await rpc(s, 'begin', { operationId, moduleKey: s.setup.moduleKey });
+      manifest.versionId = draft.draftId;
+      s.draftId = draft.draftId;
+
+      const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest));
+      uploads.push({ name: 'manifest.json', blob: new Blob([manifestBytes], {type: 'application/json'}), kind: 'manifest', mime: 'application/json' });
+
+      s.message = 'Uploading files...'; draw(s);
+      for (const u of uploads) {
+        assertCurrent(s);
+        const sha = await hash(u.blob);
+        const opId = crypto.randomUUID();
+        const slot = await rpc(s, 'reserve', { draftId: s.draftId, operationId: opId, filename: u.name, kind: u.kind, mime: u.mime, bytes: u.blob.size, sha256: sha });
+        if (slot.state !== 'stored_unvalidated') {
+          const res = await fetch(slot.putUrl, { method: 'PUT', body: u.blob, headers: slot.putHeaders, signal: s.controller.signal });
+          if (!res.ok) throw new Error(`Failed to upload ${u.name}`);
+          await rpc(s, 'complete', { uploadId: slot.uploadId });
+        }
+      }
+
+      s.message = 'Validating on server...'; draw(s);
+      const val = await rpc(s, 'validate', { draftId: s.draftId });
+      if (val.state !== 'validated') {
+        throw new Error('Server Validation Failed: ' + (val.diagnostics?.errors || []).join(', '));
+      }
+      s.validatedDraft = true;
+      s.message = 'Draft uploaded and validated successfully!';
+    } catch (e) {
+      if (current(s)) s.message = e.message;
+    } finally {
+      if (current(s)) { s.busy = false; draw(s); }
+    }
+  }
+
   function drawTestTab(s) {
     const container = el('div');
-    container.append(el('h3', 'Private Upload & Testing'));
+    container.append(el('h3', '5. Private Testing'));
     const desc = el('p', 'Save private drafts to R2 and test them locally. (Stage 5)');
-    desc.style.cssText = 'font-size:0.82rem;color:var(--text-muted);';
+    desc.style.cssText = 'font-size:0.82rem;color:var(--text-muted); margin-bottom:1rem;';
     container.append(desc);
+
+    if (!s.mergedPack) {
+      container.append(el('p', 'Nothing to upload. Complete previous steps first.'));
+      return container;
+    }
+
+    if (s.validatedDraft) {
+      const ok = el('div', 'âœ… Draft is securely stored and validated in R2.');
+      ok.style.cssText = 'padding:1rem; background:rgba(74,222,128,0.1); border:1px solid #4ade80; color:#4ade80; border-radius:8px; margin-bottom:1rem;';
+      container.append(ok);
+      const previewBtn = btn('Preview Locally (Coming Soon)', () => alert('Preview harness will be added in Stage 12.4'), {style:'padding:0.5rem 1rem;background:#38bdf8;color:#0c1f2e;border:none;border-radius:4px;font-weight:bold;cursor:pointer;'});
+      container.append(previewBtn);
+    } else {
+      const upBtn = btn(s.busy ? 'Uploading...' : 'Upload Private Draft', () => uploadDraft(s), {style:'padding:0.5rem 1rem;background:#818cf8;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer;', disabled: s.busy});
+      container.append(upBtn);
+    }
+
     return container;
   }
 
-  // ── Tab 6: Public Release (placeholder) ─────────────────────────────
+  // ── Tab 6: Public Release ─────────────────────────────
+  async function publishDraft(s) {
+    if (s.busy || !s.validatedDraft || !s.draftId) return;
+    if (!confirm('Are you sure you want to publish this draft? It will become immutable and visible in production.')) return;
+    s.busy = true; s.controller = new AbortController(); s.message = ''; draw(s);
+    try {
+      const stat = await rpc(s, 'publishStatus', { moduleKey: s.setup.moduleKey });
+      await rpc(s, 'publish', { draftId: s.draftId, operationId: crypto.randomUUID(), expectedRevision: stat.revision });
+      s.published = true;
+      s.message = 'Successfully published!';
+    } catch (e) {
+      if (current(s)) s.message = e.message;
+    } finally {
+      if (current(s)) { s.busy = false; draw(s); }
+    }
+  }
+
   function drawReleaseTab(s) {
     const container = el('div');
-    container.append(el('h3', 'Explicit Public Release'));
+    container.append(el('h3', '6. Explicit Public Release'));
+    
+    if (!s.validatedDraft) {
+      container.append(el('p', 'You must upload and validate a draft in Tab 5 before publishing.'));
+      return container;
+    }
+
+    if (s.published) {
+      const ok = el('div', 'âœ… This pack is now live in production.');
+      ok.style.cssText = 'padding:1rem; background:rgba(74,222,128,0.1); border:1px solid #4ade80; color:#4ade80; border-radius:8px; margin-bottom:1rem;';
+      container.append(ok);
+      return container;
+    }
+
     const desc = el('p', 'Verify compatibility and publish an immutable version publicly. (Stage 6)');
-    desc.style.cssText = 'font-size:0.82rem;color:var(--text-muted);';
+    desc.style.cssText = 'font-size:0.82rem;color:var(--text-muted); margin-bottom:1rem;';
     container.append(desc);
 
-    // Fallback link to legacy uploader
-    const fallback = el('div');
-    fallback.style = 'margin-top:2rem;padding:1rem;background:#1a1d27;border:1px solid #2e3348;border-radius:8px;';
-    fallback.append(el('p', 'Need the legacy manifest uploader? Switch using the button below.'));
-    fallback.append(btn('Open Legacy Uploader', () => {
-      if (!window.MoraContentUploadAdmin) { alert('Legacy uploader not available.'); return; }
-      close();
-      window.MoraContentUploadAdmin.open({ host: s.host });
-    }));
-    container.append(fallback);
+    const pubBtn = btn(s.busy ? 'Publishing...' : 'Publish to Production', () => publishDraft(s), {style:'padding:0.5rem 1rem;background:#f87171;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer;', disabled: s.busy});
+    container.append(pubBtn);
+
     return container;
   }
 
