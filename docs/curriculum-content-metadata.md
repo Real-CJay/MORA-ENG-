@@ -97,7 +97,8 @@ excluded and uncommitted. See the interface handoff for the current checks.
 1. Verify the existing migration ledger and take the normal database backup.
 2. After separate authorization, apply only the pending reviewed migration
    `20260920164000_curriculum_units_and_papers.sql` followed by
-   `20260920171209_curriculum_content_placement_ownership.sql` in migration order.
+   `20260920171209_curriculum_content_placement_ownership.sql` and then
+   `20260921040209_department_owned_modules.sql` in migration order.
    It requires the existing dynamic curriculum and shared-identity migrations.
    Do not blindly replay historical SQL. It is transactional and not a rerun script.
 3. Verify actual PostgREST guest/student/admin reads and denial of direct writes;

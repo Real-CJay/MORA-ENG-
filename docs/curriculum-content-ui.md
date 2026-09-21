@@ -30,6 +30,9 @@ No new stage number, hosted migration, deployment or public content release.
 - Existing curriculum editing remains usable when content metadata is absent.
   The shared validation/selection script and Studio are covered by offline shell
   caching. This does not enable offline admin writes.
+- Department folders also offer **New department module**. The module and its
+  first placement are created atomically and constrained by shared department
+  identity; see [the ownership contract](department-owned-modules.md).
 
 The user's later Studio tabs are still placeholders. This unit does not implement
 V2 validation/compilation, PDF cropping, uploads, publication, legacy metadata
@@ -88,8 +91,9 @@ The browser suites check actual controls, stale responses, uncertain writes,
 permissions, visibility and viewport bounds. Database tests exercise real SQL;
 the synthetic browser backend is not proof of hosted permission configuration.
 
-Verified locally: all 22 mapped compatibility suites passed; the existing Admin
-browser suite passed 53 assertions and the new content UI suite passed 30 at both
+Initial verification passed all 22 mapped compatibility suites. After adding
+placement ownership and department module creation, the existing Admin browser
+suite passes 53 assertions and the content UI suite passes 34 at both
 desktop and 390px mobile width. Syntax and whitespace checks passed. The new suite
 also covers lost create acknowledgement followed by a concurrent rename, ensuring
 review/retry submits editable fields without resending an immutable content key.

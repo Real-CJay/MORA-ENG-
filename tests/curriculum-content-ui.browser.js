@@ -14,6 +14,15 @@
  const original=window.confirm;window.confirm=()=>true;
  try{
   document.querySelector('#admin-tab-curriculum').click();await until(()=>admin()?.querySelector('nav'));
+  const newDepartmentModule=[...admin().querySelectorAll('[data-create="module_placements"]')].find(b=>b.closest('details')?.querySelector('summary')?.textContent.startsWith('Mechanical'));
+  newDepartmentModule.click();field('label','Department circuits');field('description','Mechanical-only metadata');await submit();
+  const owned=testCatalog.modules.find(m=>m.label==='Department circuits'),ownedPlacement=testCatalog.placements.find(p=>p.module_id===owned?.id);
+  assert(owned?.department_identity_id==='identity_mechanical'&&ownedPlacement?.department_id==='mechanical','department module and first placement created atomically');
+  newDepartmentModule.click();field('label','Lost department module');testFailure='after';await submit();const departmentWrites=testWrites.length;
+  assert(form().querySelector('[type="submit"]').disabled,'uncertain department module create blocks duplicate retry');click(admin(),'Reload and review');await settle();
+  assert(testWrites.length===departmentWrites&&testCatalog.modules.filter(m=>m.label==='Lost department module').length===1,'department module lost acknowledgement reconciles by stable IDs');
+  const civilPlace=[...admin().querySelectorAll('[data-create="placements"]')].find(b=>b.closest('details')?.querySelector('summary')?.textContent.startsWith('Civil'));
+  civilPlace.click();assert(![...form().elements.module_id.options].some(o=>o.value===owned.id),'department module excluded from another department');click(admin(),'Close form');
   admin().querySelector('[data-create="units"][data-parent="sem1_math"]').click();field('label','Browser unit');field('unit_key','3');await submit();
   const unit=testCatalog.units.find(r=>r.label==='Browser unit');assert(unit?.status==='draft'&&unit.unit_key===3,'unit created with numeric key and draft status');
   assert(!form().elements.unit_key&&form().textContent.includes('3 (cannot be changed)'),'saved unit key is read-only');

@@ -19,6 +19,12 @@ This approves the roadmap direction, not service activation or spending.
   locally. Production migration, legacy metadata backfill and publication reference
   checks remain pending. This is a scoped prerequisite, not a renumbered stage.
 
+- Department-owned modules (2026-09-21): [shared versus department ownership](department-owned-modules.md)
+  is implemented locally. Admins can create a module inside a department; one
+  shared department identity constrains it across semesters while shared modules
+  remain reusable everywhere. Module plus first placement creation is atomic.
+  Production migration and hosted acceptance remain pending.
+
 - Stage 12.3.a: [content/asset contract](stage-12-3-content-contract.md) approved
   on 2026-09-16. Limits, immutable identity rules, private staging,
   publication and synthetic acceptance are specified, not implemented. No live

@@ -9,7 +9,7 @@
   const current=s=>active===s&&s.host.isConnected&&allowed()&&s.owner===getUserId()&&s.generation===generation();
   const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
   function button(text,fn){const b=node('button',text);b.type='button';b.addEventListener('click',fn);return b;}
-  const entityNames={semesters:'semester',departments:'department in this semester',streams:'stream in this department',modules:'module',placements:'module appearance',department_identities:'shared department',stream_identities:'shared stream',units:'unit',papers:'past paper'};
+  const entityNames={semesters:'semester',departments:'department in this semester',streams:'stream in this department',modules:'module',module_placements:'department module',placements:'module appearance',department_identities:'shared department',stream_identities:'shared stream',units:'unit',papers:'past paper'};
   function record(s,type,id){return s.catalog?.[type]?.find(r=>r.id===id);}
   function locationLabel(s,row){return [record(s,'semesters',row?.semester_id)?.label,record(s,'departments',row?.department_id)?.label,record(s,'streams',row?.stream_id)?.label].filter(Boolean).join(' → ');}
   function visibility(s,entity,row){
@@ -58,8 +58,9 @@
       if(!current(s))return;
       s.catalog=data;s.message='';
       if(reconcile&&s.draft){
-        const d=s.draft,row=data[d.entity].find(r=>r.id===d.id);
-        if(s.uncertain&&row&&Object.entries(d.attempt||{}).every(([k,v])=>row[k]===v)){
+        const d=s.draft,composite=d.entity==='module_placements',row=composite?data.modules.find(r=>r.id===d.id):data[d.entity].find(r=>r.id===d.id),placed=composite&&data.placements.find(r=>r.id===d.placementId);
+        if(composite&&row&&placed){d.entity='modules';d.create=false;d.row=row;d.parent=null;d.initial=values('modules',row);d.values={...d.initial};d.blocked=row.status==='archived';s.message='Department module and its first placement were created together.';s.uncertain=false;s.needsReload=false;}
+        else if(s.uncertain&&row&&Object.entries(d.attempt||{}).every(([k,v])=>row[k]===v)){
           d.create=false;d.row=row;d.blocked=row.status==='archived';d.initial=values(d.entity,row);d.values={...d.initial};s.message='Saved values confirmed in the current catalog.';
         }else if(!d.create&&!row){s.message='This record is no longer available. Close the form.';d.blocked=true;}
         else if(row){
@@ -73,17 +74,17 @@
     }catch(e){if(current(s))s.message=String(e.message).includes('12.2')?'Stage 12.2 backend migration is required. No writes were made.':'Could not load curriculum. Check connectivity and backend availability, then Retry.';}
     finally{if(current(s)){s.loading=false;draw(s);}}
   }
-  function values(entity,row){const v={sort_order:row.sort_order||0};if(entity!=='placements'&&!['departments','streams'].includes(entity))v.label=row.label||'';if(entity==='modules')v.description=row.description||'';return v;}
+  function values(entity,row){const v={sort_order:row.sort_order||0};if(entity!=='placements'&&!['departments','streams'].includes(entity))v.label=row.label||'';if(entity==='modules'||entity==='module_placements')v.description=row.description||'';return v;}
   function edit(s,entity,row,parent){
     if(!current(s)||s.pending||s.loading||!canLeave())return;
     const create=!row;
-    const id=row?.id||entity.slice(0,-1)+'_'+crypto.randomUUID();
+    const id=row?.id||(entity==='module_placements'?'module':entity.slice(0,-1))+'_'+crypto.randomUUID();
     const initial=values(entity,row||{});
     if(create&&entity==='semesters')initial.kind='common';
     if((create||!row?.identity_id)&&['departments','streams'].includes(entity))initial.identity_id='';
     if(create&&entity==='placements')initial.module_id='';
     if(create&&contentEntity(entity))initial[entity==='units'?'unit_key':'paper_key']='';
-    s.draft={entity,id,create,row:row||null,parent,initial,values:{...initial},blocked:row?.status==='archived'};
+    s.draft={entity,id,placementId:entity==='module_placements'?'placement_'+crypto.randomUUID():null,create,row:row||null,parent,initial,values:{...initial},blocked:row?.status==='archived'};
     s.message='';s.needsReload=false;s.uncertain=false;draw(s);
     const heading=s.host.querySelector('.ca-editor h3');heading?.focus({preventScroll:true});
     if(window.matchMedia?.('(max-width: 900px)').matches)heading?.scrollIntoView({block:'start'});
@@ -101,7 +102,7 @@
     if(('identity_id' in v&&!v.identity_id)||('module_id' in v&&!v.module_id)){message(s,'Select an existing identity or module first.');return;}
     const patch={};
     for(const [k,value] of Object.entries(v)){const next=k==='label'?value.trim():value;if(d.create||next!==d.initial[k])patch[k]=next;}
-    if(d.create){patch.status='draft';if(d.entity==='departments')patch.semester_id=d.parent;if(d.entity==='streams')patch.department_id=d.parent;if(d.entity==='stream_identities')patch.department_identity_id=d.parent;if(d.entity==='placements')Object.assign(patch,d.parent);if(contentEntity(d.entity))patch.placement_id=d.parent;}
+    if(d.create){patch.status='draft';if(d.entity==='departments')patch.semester_id=d.parent;if(d.entity==='streams')patch.department_id=d.parent;if(d.entity==='stream_identities')patch.department_identity_id=d.parent;if(d.entity==='placements')Object.assign(patch,d.parent);if(d.entity==='module_placements')Object.assign(patch,d.parent,{placement_id:d.placementId});if(contentEntity(d.entity))patch.placement_id=d.parent;}
     if(patch.identity_id&&!window.confirm('Link this semester entry to the selected shared identity? Its canonical name will be used. This link cannot be reassigned.'))return;
     if(!Object.keys(patch).length){message(s,'No changes to save.');return;}
     if(d.row?.status==='published'&&!window.confirm('These metadata changes become public immediately after a successful save. Save changes?'))return;
@@ -141,19 +142,22 @@
       const tree=node('nav');tree.setAttribute('aria-label','Curriculum hierarchy');tree.className='ca-tree';
       tree.append(node('h3','Browse curriculum'));
       const folder=(parent,key,label)=>{const el=node('details');el.className='ca-folder';el.open=s.expanded.has(key);el.addEventListener('toggle',()=>{if(el.open)s.expanded.add(key);else s.expanded.delete(key);});el.append(node('summary',label));parent.append(el);return el;};
-      const item=(parent,e,r)=>{const b=button(r.label+' ['+r.status+']'+(e==='modules'?' — '+(r.content_kind==='none'?'No content':'Bundled content'):''),()=>edit(s,e,r));b.dataset.record=r.id;b.dataset.entity=e;b.classList.add('ca-record');selectStyle(s,b,e,r.id);parent.append(b);};
+      const item=(parent,e,r)=>{const owner=e==='modules'&&r.department_identity_id?record(s,'department_identities',r.department_identity_id)?.label:null;const b=button(r.label+' ['+r.status+']'+(e==='modules'?' — '+(owner?'Department: '+owner:r.content_kind==='none'?'Shared · No content':'Shared · Bundled content'):''),()=>edit(s,e,r));b.dataset.record=r.id;b.dataset.entity=e;b.classList.add('ca-record');selectStyle(s,b,e,r.id);parent.append(b);};
       const add=(parent,text,e,id)=>{const b=button(text,()=>edit(s,e,null,id));b.dataset.create=e;if(id)b.dataset.parent=id;b.disabled=s.pending||s.loading||navigator.onLine===false;parent.append(b);};
       const placements=(parent,sem,dep,stream)=>{
         for(const p of s.catalog.placements.filter(p=>p.semester_id===sem&&(p.department_id||null)===dep&&(p.stream_id||null)===stream)){
           const m=s.catalog.modules.find(m=>m.id===p.module_id);if(m){const line=folder(parent,'placement-'+p.id,m.label+' ['+p.status+']');line.classList.add('ca-appearance');
             const actions=node('div');const badge=node('span',p.status);badge.className='ca-badge';actions.append(badge);
             const manage=button('Manage appearance',()=>edit(s,'placements',p));manage.dataset.placement=p.id;manage.setAttribute('aria-label','Manage '+m.label+' in '+locationLabel(s,p));selectStyle(s,manage,'placements',p.id);line.append(manage);
-            const shared=button('Edit shared module',()=>edit(s,'modules',m));shared.setAttribute('aria-label','Edit shared module '+m.label);actions.append(manage,shared);line.append(actions);
+            const shared=button(m.department_identity_id?'Edit department module':'Edit shared module',()=>edit(s,'modules',m));shared.setAttribute('aria-label','Edit module '+m.label);actions.append(manage,shared);line.append(actions);
             if(s.catalog.contentMetadataVersion===2)for(const [type,title] of [['units','Units'],['papers','Past papers']]){
               const group=folder(line,type+'-'+p.id,title);for(const row of s.catalog[type].filter(r=>r.placement_id===p.id))item(group,type,row);
               if(p.status!=='archived')add(group,type==='units'?'New unit':'New past paper',type,p.id);
             }
           }
+        }
+        if(dep&&s.catalog.departments.find(r=>r.id===dep)?.identity_id&&s.catalog.semesters.find(r=>r.id===sem)?.status!=='archived'&&s.catalog.departments.find(r=>r.id===dep)?.status!=='archived'&&(!stream||s.catalog.streams.find(r=>r.id===stream)?.status!=='archived')){
+          const department=s.catalog.departments.find(r=>r.id===dep);add(parent,'New department module','module_placements',{semester_id:sem,department_id:dep,stream_id:stream,department_identity_id:department.identity_id});
         }
         if(s.catalog.semesters.find(r=>r.id===sem)?.status!=='archived'&&(!dep||s.catalog.departments.find(r=>r.id===dep)?.status!=='archived')&&(!stream||s.catalog.streams.find(r=>r.id===stream)?.status!=='archived'))add(parent,'Place existing module','placements',{semester_id:sem,department_id:dep,stream_id:stream});
       };
@@ -187,7 +191,8 @@
         const visible=node('p',visibility(s,d.entity,d.row));visible.className='ca-visibility';form.append(visible);
         if(d.entity==='placements')form.append(node('p','These controls affect this folder appearance only. The shared module and its questions stay unchanged.'));
         const technical=node('details');technical.className='ca-technical';technical.append(node('summary','Technical details'),node('p','ID: '+d.id),node('p','Parent: '+JSON.stringify(d.parent||{semester:d.row?.semester_id,department:d.row?.department_id,stream:d.row?.stream_id})));form.append(technical);
-        if(d.entity==='modules')form.append(node('p','Creating a module does not add questions or make it available to students. Existing placements share this same module.'));
+        if(d.entity==='modules')form.append(node('p',(d.row?.department_identity_id?'This module is restricted to '+(record(s,'department_identities',d.row.department_identity_id)?.label||'its department')+'. ':'This is a shared module. ')+'Creating a module does not add questions or make it available to students.'));
+        if(d.entity==='module_placements')form.append(node('p','Location: '+locationLabel(s,d.parent)),node('p','This creates a department-owned module and its first draft appearance together. It can later be reused only in this department.'));
         if(contentEntity(d.entity)){
           const placement=record(s,'placements',d.parent||d.row?.placement_id),module=record(s,'modules',placement?.module_id),key=d.entity==='units'?'unit_key':'paper_key';
           form.append(node('p','Location: '+locationLabel(s,placement)+' → '+(module?.label||'Unavailable')),node('p','This defines a semester-specific content folder. Creating or publishing it does not upload questions or release private content.'));
@@ -201,11 +206,11 @@
         }
         if(d.review){const review=node('div');review.className='ca-review';review.append(node('strong','Review current saved values before retrying'));for(const [key,value] of Object.entries(d.initial))review.append(node('p',(key==='sort_order'?'Position':key==='label'?'Name':key)+': '+value));form.append(review);}
         const field=(name,multiline)=>{const label=node('label',name==='label'?'Label':'Description'),input=node(multiline?'textarea':'input');input.name=name;input.value=d.values[name];input.style.cssText='display:block;width:100%;box-sizing:border-box;margin-bottom:12px';input.disabled=d.blocked||s.pending||s.loading||s.needsReload;input.addEventListener('input',()=>{d.values[name]=input.value;});label.append(input);form.append(label);};
-        if(d.values.label!==undefined)field('label',false);if(d.entity==='modules')field('description',true);
+        if(d.values.label!==undefined)field('label',false);if(d.entity==='modules'||d.entity==='module_placements')field('description',true);
         const order=node('label','Position in list'),number=node('input');number.type='number';number.name='sort_order';number.value=d.values.sort_order;number.disabled=d.blocked||s.pending||s.loading||s.needsReload;number.addEventListener('input',()=>{d.values.sort_order=number.value===''?NaN:Number(number.value);});order.append(number);form.append(order,node('small','Lower numbers appear first. Save changes to apply the position.'));
         const choose=(name,rows)=>{const label=node('label',name==='identity_id'?'Shared identity':'Existing module'),select=node('select');select.name=name;const blank=node('option','Choose…');blank.value='';select.append(blank);for(const row of rows.filter(r=>r.status!=='archived')){const option=node('option',row.label+' ['+row.status+']');option.value=row.id;select.append(option);}select.value=d.values[name];select.disabled=d.blocked||s.pending||s.loading||s.needsReload;select.addEventListener('change',()=>{d.values[name]=select.value;});label.append(select);form.append(label);};
         if('identity_id' in d.values){const dep=s.catalog.departments.find(r=>r.id===(d.parent||d.row?.department_id));choose('identity_id',d.entity==='departments'?s.catalog.department_identities:s.catalog.stream_identities.filter(i=>i.department_identity_id===dep?.identity_id));}
-        if('module_id' in d.values)choose('module_id',s.catalog.modules);
+        if('module_id' in d.values){const dep=record(s,'departments',d.parent?.department_id||d.row?.department_id),rows=s.catalog.modules.filter(m=>!m.department_identity_id||m.department_identity_id===dep?.identity_id);choose('module_id',rows);}
         if(d.row?.identity_id)form.append(node('p','Shared name: '+(record(s,d.entity==='departments'?'department_identities':'stream_identities',d.row.identity_id)?.label||'Unavailable')+' — edit it under Shared departments and streams.'));
         if(d.create&&d.entity==='semesters'){const label=node('label','Semester type'),select=node('select');select.name='kind';for(const kind of ['common','departmental']){const o=node('option',kind);o.value=kind;select.append(o);}select.value=d.values.kind;select.disabled=s.pending;select.addEventListener('change',()=>{d.values.kind=select.value;});label.append(select);form.append(label);}
         if(d.blocked)form.append(node('p','Read-only: archived or unavailable record.'));

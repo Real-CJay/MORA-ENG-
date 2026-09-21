@@ -35,6 +35,13 @@ async function testRpc(name,args){
  testWrites.push(structuredClone(args));if(testWriteHook)await testWriteHook();
  if(args.p_revision!==testCatalog.revision)return {error:{message:'CATALOG_CONFLICT'}};
  if(testFailure==='before'){testFailure='';throw Error('Lost connection');}
+ if(args.p_entity==='module_placements'){
+  const owner=testCatalog.department_identities.find(i=>i.id===args.p_patch.department_identity_id),dep=testCatalog.departments.find(d=>d.id===args.p_patch.department_id);
+  if(!owner||!dep||dep.identity_id!==owner.id||dep.semester_id!==args.p_patch.semester_id)return {error:{message:'INVALID_DEPARTMENT_MODULE'}};
+  testCatalog.modules.push({id:args.p_id,label:args.p_patch.label,description:args.p_patch.description||'',status:'draft',sort_order:args.p_patch.sort_order||0,color:'#6c8bef',icon:'book',content_kind:'none',department_identity_id:owner.id});
+  testCatalog.placements.push({id:args.p_patch.placement_id,module_id:args.p_id,semester_id:args.p_patch.semester_id,department_id:args.p_patch.department_id,stream_id:args.p_patch.stream_id||null,status:'draft',sort_order:args.p_patch.sort_order||0});
+  testCatalog.revision+=2;if(testFailure==='after'){testFailure='';throw Error('Lost acknowledgement');}return {data:testCatalog.revision};
+ }
  const rows=testCatalog[args.p_entity],row=rows.find(r=>r.id===args.p_id);
  if(['units','papers'].includes(args.p_entity)){
   const parent=testCatalog.placements.find(p=>p.id===(row?.placement_id||args.p_patch.placement_id));
@@ -46,6 +53,10 @@ async function testRpc(name,args){
  }
  if(args.p_action==='create'){
   if(row)return {error:{message:'CATALOG_ID_EXISTS'}};
+  if(args.p_entity==='placements'){
+   const module=testCatalog.modules.find(m=>m.id===args.p_patch.module_id),dep=testCatalog.departments.find(d=>d.id===args.p_patch.department_id);
+   if(module?.department_identity_id&&module.department_identity_id!==dep?.identity_id)return {error:{message:'DEPARTMENT_MODULE_SCOPE_MISMATCH'}};
+  }
   rows.push({id:args.p_id,label:'',description:'',status:'draft',sort_order:0,color:'#6c8bef',icon:'book',content_kind:'none',...args.p_patch});
  }else Object.assign(row,args.p_patch);
  testCatalog.revision++;

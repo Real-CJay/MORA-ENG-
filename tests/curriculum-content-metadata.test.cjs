@@ -23,7 +23,7 @@ test('units and papers: additive migration, ownership, permissions, keys and rev
   await migrate('_dynamic_curriculum.sql');await migrate('_shared_curriculum_identities.sql');
   const snapshot=async full=>(await db.query('select public.curriculum_snapshot($1) as value',[!!full])).rows[0].value;
   const before=await snapshot();
-  await migrate('_curriculum_units_and_papers.sql');await migrate('_curriculum_content_placement_ownership.sql');
+  await migrate('_curriculum_units_and_papers.sql');await migrate('_curriculum_content_placement_ownership.sql');await migrate('_department_owned_modules.sql');
   let revision=(await snapshot()).revision;
   const role=async(name,id='')=>{await db.exec('set role '+name);await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);};
   const write=(entity,action,id,patch,rev=revision)=>db.query('select public.curriculum_write($1,$2,$3,$4::jsonb,$5) as revision',[entity,action,id,JSON.stringify(patch),rev]);
@@ -31,8 +31,9 @@ test('units and papers: additive migration, ownership, permissions, keys and rev
   await t.test('empty metadata does not replace the existing catalog',async()=>{
    const after=await snapshot();
    assert.equal(after.contentMetadataVersion,2);assert.deepEqual(after.units,[]);assert.deepEqual(after.papers,[]);
-   assert.equal(after.revision,before.revision+2);
-   for(const key of Object.keys(before).filter(k=>k!=='revision')) assert.deepEqual(after[key],before[key]);
+   assert.equal(after.revision,before.revision+3);
+   for(const key of Object.keys(before).filter(k=>!['revision','modules'].includes(k))) assert.deepEqual(after[key],before[key]);
+   assert.deepEqual(after.modules.map(({department_identity_id,...m})=>m),before.modules);
    const context={SUBJECTS:fixture.subjects(),navigator:{onLine:true},setTimeout,clearTimeout,addEventListener(){}};
    context.window=context;vm.createContext(context);
    vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/curriculum_registry.js'),'utf8'),context);
@@ -99,6 +100,32 @@ test('units and papers: additive migration, ownership, permissions, keys and rev
     assert.equal((await db.query('select * from public.curriculum_papers')).rows.length,1);
    }
    await role('authenticated',admin);
+  });
+  await t.test('department-owned modules stay in their department across semesters',async()=>{
+   await change('department_identities','create','identity_electrical',{label:'Electrical'});
+   await change('department_identities','update','identity_electrical',{status:'published'});
+   await change('semesters','create','third',{label:'Third',kind:'departmental'});
+   await change('semesters','update','third',{status:'published'});
+   await change('departments','create','electrical_third',{label:'Electrical',semester_id:'third',identity_id:'identity_electrical',status:'published'});
+   const before=revision;
+   await change('module_placements','create','circuits',{placement_id:'third_circuits',label:'Circuits',description:'Department module',semester_id:'third',department_id:'electrical_third',stream_id:null,department_identity_id:'identity_electrical'});
+   assert.equal(revision,before+2);
+   let adminView=await snapshot(true);
+   assert.equal(adminView.modules.find(m=>m.id==='circuits').department_identity_id,'identity_electrical');
+   assert.equal(adminView.placements.find(p=>p.id==='third_circuits').module_id,'circuits');
+   await assert.rejects(change('placements','create','wrong_scope',{module_id:'circuits',semester_id:'sem1'}),/SCOPE_MISMATCH/);
+   await change('modules','update','circuits',{status:'published'});await change('placements','update','third_circuits',{status:'published'});
+   await role('authenticated',student);assert.ok((await snapshot()).modules.some(m=>m.id==='circuits'));
+   await role('authenticated',admin);await change('department_identities','update','identity_electrical',{status:'draft'});
+   await role('authenticated',student);assert.ok(!(await snapshot()).modules.some(m=>m.id==='circuits'));
+   assert.ok(!(await db.query("select id from public.curriculum_modules where id='circuits'")).rows.length);
+   await role('authenticated',admin);await change('department_identities','update','identity_electrical',{status:'published'});
+   await change('semesters','create','fourth',{label:'Fourth',kind:'departmental'});
+   await change('semesters','update','fourth',{status:'published'});
+   await change('departments','create','electrical_fourth',{label:'Electrical',semester_id:'fourth',identity_id:'identity_electrical',status:'published'});
+   await change('placements','create','fourth_circuits',{module_id:'circuits',semester_id:'fourth',department_id:'electrical_fourth'});
+   adminView=await snapshot(true);assert.equal(adminView.placements.filter(p=>p.module_id==='circuits').length,2);
+   await assert.rejects(change('modules','update','circuits',{department_identity_id:null}),/IMMUTABLE/);
   });
   await t.test('parent publication, competing edits, renames and archive retention',async()=>{
    await change('modules','create','empty',{label:'Empty'});

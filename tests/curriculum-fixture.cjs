@@ -9,8 +9,8 @@ function snapshot(revision=1){
     semesters:[{...row('sem1','Synthetic common semester'),kind:'common'},{...row('sem2','Synthetic departmental semester'),kind:'departmental'}],
     departments:[{...row('mechanical','Mechanical'),semester_id:'sem2'},{...row('civil','Civil'),semester_id:'sem2'}],
     streams:[{...row('mechatronics','Mechatronics'),department_id:'mechanical'}],
-    modules:[...Object.keys(subjects()).map(id=>({...row(id,'Synthetic '+id),description:'Synthetic fixture',color:'#6c8bef',icon:'book',content_kind:'bundled'})),
-      {...row('empty','Empty module'),description:'No content yet',color:'#6c8bef',icon:'book',content_kind:'none'}],
+    modules:[...Object.keys(subjects()).map(id=>({...row(id,'Synthetic '+id),description:'Synthetic fixture',color:'#6c8bef',icon:'book',content_kind:'bundled',department_identity_id:null})),
+      {...row('empty','Empty module'),description:'No content yet',color:'#6c8bef',icon:'book',content_kind:'none',department_identity_id:null}],
     placements:[...Object.keys(subjects()).map(id=>({...row('sem1_'+id,''),module_id:id,semester_id:'sem1',department_id:null,stream_id:null})),
       {...row('shared_math',''),module_id:'math',semester_id:'sem2',department_id:'mechanical',stream_id:'mechatronics'},
       {...row('empty_module',''),module_id:'empty',semester_id:'sem1',department_id:null,stream_id:null}]
