@@ -58,15 +58,48 @@ export async function validateDraft(draft, storage, options = {}) {
       const bytes = await read(name), pack = decode(bytes);
       if (!exact(pack,['schemaVersion','subject','bucket','questions']) || pack.schemaVersion !== 2 || pack.subject !== m.moduleKey || pack.bucket !== p.bucket || !Array.isArray(pack.questions) || pack.questions.length !== p.questionCount) fail('INVALID_PACK');
       for (const q of pack.questions) {
-        if (!object(q) || Object.keys(q).some(k => !['id','text','opts','ans','unit','year','hard','exp','context','subject','type'].includes(k)) || typeof q.id !== 'string' || !ID.test(q.id) || seen.has(q.id)) fail('INVALID_QUESTION_ID_OR_FIELDS');
+        if (!object(q) || typeof q.id !== 'string' || !ID.test(q.id) || seen.has(q.id)) fail('INVALID_QUESTION_ID_OR_FIELDS');
         seen.add(q.id);
-        if (!safeText(q.text) || !q.text.trim() || !Array.isArray(q.opts) || q.opts.length < 2 || !q.opts.every(x => safeText(x) && x.trim()) || !Number.isInteger(q.ans) || q.ans < 0 || q.ans >= q.opts.length || !Number.isInteger(q.unit) || !units.has(q.unit) || encode(q).length > 65536) fail('INVALID_LIVE_MCQ');
-        if ((q.subject !== undefined && q.subject !== m.moduleKey) || (q.type !== undefined && q.type !== 'mcq') || (q.exp !== undefined && !safeText(q.exp)) || (q.context !== undefined && !safeText(q.context))) fail('UNSUPPORTED_PRESENTATION');
-        if ((p.bucket === 'pastPaper' && !papers.has(String(q.year))) || (q.year !== undefined && ((typeof q.year !== 'string' && !Number.isInteger(q.year)) || !papers.has(String(q.year))))) fail('INVALID_PAPER');
-        if (q.hard !== undefined && (typeof q.hard !== 'boolean' || q.hard !== (p.bucket === 'targetHard'))) fail('INVALID_DIFFICULTY');
-        const mapping = m.questionImages[q.id]; let imageHash = null;
-        if (mapping !== undefined) { if (!exact(mapping,['assetId','alt']) || !assets.has(mapping.assetId) || typeof mapping.alt !== 'string' || mapping.alt.length > 1000 || /[<>]/.test(mapping.alt)) fail('INVALID_QUESTION_IMAGE'); imageHash = assets.get(mapping.assetId).sha256; }
-        const scoredHash = await sha256(encode([q.text, q.opts, q.ans, q.context || '', imageHash]));
+
+        let scoredHash;
+        if (q.body !== undefined) {
+          // Schema V2 Branch
+          if (Object.keys(q).some(k => !['id','body','options','answer','explanation','unit','year','hard','subject','type','stimulusId','topic','source','images','status'].includes(k))) fail('INVALID_QUESTION_ID_OR_FIELDS');
+          
+          if (!Array.isArray(q.body) || !Number.isInteger(q.unit) || !units.has(q.unit) || encode(q).length > 65536) fail('INVALID_LIVE_MCQ');
+          
+          if (q.options !== undefined && (!Array.isArray(q.options) || q.options.length < 2)) fail('INVALID_LIVE_MCQ');
+          if (q.answer === undefined || !object(q.answer)) fail('INVALID_LIVE_MCQ');
+          
+          if ((q.subject !== undefined && q.subject !== m.moduleKey) || (q.type !== undefined && !['mcq','multi_select','numeric','short_answer','structured','written','code_output','matching','image_based'].includes(q.type))) fail('UNSUPPORTED_PRESENTATION');
+          if ((p.bucket === 'pastPaper' && !papers.has(String(q.year))) || (q.year !== undefined && ((typeof q.year !== 'string' && !Number.isInteger(q.year)) || !papers.has(String(q.year))))) fail('INVALID_PAPER');
+          if (q.hard !== undefined && (typeof q.hard !== 'boolean' || q.hard !== (p.bucket === 'targetHard'))) fail('INVALID_DIFFICULTY');
+          
+          // Note: Full block typing/images validation is enforced heavily by tools/validate_questions.py.
+          // This edge validation mainly prevents arbitrary huge payloads, bad types, or unknown IDs.
+          const scanBlocks = (blocks) => {
+            for (const b of (blocks || [])) {
+              if (object(b) && b.type === 'image' && b.assetId && !assets.has(b.assetId)) fail('INVALID_QUESTION_IMAGE');
+            }
+          };
+          scanBlocks(q.body);
+          scanBlocks(q.explanation);
+          (q.options || []).forEach(o => scanBlocks(o.body));
+
+          scoredHash = await sha256(encode([q.body, q.options || [], q.answer, q.explanation || []]));
+        } else {
+          // Schema V1 Legacy Branch
+          if (Object.keys(q).some(k => !['id','text','opts','ans','unit','year','hard','exp','context','subject','type'].includes(k))) fail('INVALID_QUESTION_ID_OR_FIELDS');
+          if (!safeText(q.text) || !q.text.trim() || !Array.isArray(q.opts) || q.opts.length < 2 || !q.opts.every(x => safeText(x) && x.trim()) || !Number.isInteger(q.ans) || q.ans < 0 || q.ans >= q.opts.length || !Number.isInteger(q.unit) || !units.has(q.unit) || encode(q).length > 65536) fail('INVALID_LIVE_MCQ');
+          if ((q.subject !== undefined && q.subject !== m.moduleKey) || (q.type !== undefined && q.type !== 'mcq') || (q.exp !== undefined && !safeText(q.exp)) || (q.context !== undefined && !safeText(q.context))) fail('UNSUPPORTED_PRESENTATION');
+          if ((p.bucket === 'pastPaper' && !papers.has(String(q.year))) || (q.year !== undefined && ((typeof q.year !== 'string' && !Number.isInteger(q.year)) || !papers.has(String(q.year))))) fail('INVALID_PAPER');
+          if (q.hard !== undefined && (typeof q.hard !== 'boolean' || q.hard !== (p.bucket === 'targetHard'))) fail('INVALID_DIFFICULTY');
+          
+          const mapping = m.questionImages[q.id]; let imageHash = null;
+          if (mapping !== undefined) { if (!exact(mapping,['assetId','alt']) || !assets.has(mapping.assetId) || typeof mapping.alt !== 'string' || mapping.alt.length > 1000 || /[<>]/.test(mapping.alt)) fail('INVALID_QUESTION_IMAGE'); imageHash = assets.get(mapping.assetId).sha256; }
+          scoredHash = await sha256(encode([q.text, q.opts, q.ans, q.context || '', imageHash]));
+        }
+
         const previous = Object.hasOwn(options.inventory.ids, q.id) ? options.inventory.ids[q.id] : null;
         if (previous && (previous.length !== 1 || previous[0].moduleKey !== m.moduleKey || previous[0].scoredHash !== scoredHash)) fail('BUNDLED_QUESTION_ID_CONFLICT');
         diagnostics.identities.push({ id: q.id, scoredHash }); questions.push(q);

@@ -746,8 +746,10 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
           if (b.type === 'image' && b.assetId) assets.push({ assetId: b.assetId, questionId: q.id, context });
         });
       };
-      scan(q.blocks, 'Question body');
+      scan(q.body, 'Question body');
       scan(q.explanation, 'Explanation');
+      // Also scan option bodies
+      (q.options||[]).forEach(opt => scan(opt.body, `Option ${opt.label}`));
     });
     return assets;
   }
