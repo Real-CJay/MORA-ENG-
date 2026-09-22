@@ -22,15 +22,15 @@ async function handle(req,res,pathname){
       window.fetch=async(url,options)=>{const a=options?.body&&typeof options.body==='string'?JSON.parse(options.body).action:'';
         if(delayNext){delayNext=false;await new Promise(r=>setTimeout(r,2500));}
         const result=await nativeFetch(url,options);if(loseNext&&a==='complete'){loseNext=false;throw Error('Simulated lost acknowledgement. Retry safely.');}return result;};
-      function switchRole(value){admin=value;authGeneration++;dispatchEvent(new Event('mora-auth-ready'));if(admin)MoraContentUploadAdmin.open({host:document.getElementById('host')});}
+      function switchRole(value){admin=value;authGeneration++;dispatchEvent(new Event('mora-auth-ready'));if(admin)MoraContentStudio.open({host:document.getElementById('host')});}
       async function sample(invalid=false){
-        MoraContentUploadAdmin.open({host:document.getElementById('host')});
+        MoraContentStudio.open({host:document.getElementById('host')});
         const source=${JSON.stringify(Object.fromEntries(Object.entries(files).map(([n,b])=>[n,new TextDecoder().decode(b)])))};
         if(invalid){const p=JSON.parse(source['sample.json']);p.questions[0].ans=99;source['sample.json']=JSON.stringify(p);const m=JSON.parse(source['manifest.json']),b=new TextEncoder().encode(source['sample.json']);m.packs[0].bytes=b.length;m.packs[0].sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');source['manifest.json']=JSON.stringify(m);}
         const inputs=document.querySelectorAll('input[type=file]');
         ['manifest.json','sample.json'].forEach((name,i)=>{const dt=new DataTransfer();dt.items.add(new File([source[name]],name,{type:'application/json'}));inputs[i].files=dt.files;});
       }
-      </script><script src="/js/app_content_upload.js"></script><script>MoraContentUploadAdmin.open({host:document.getElementById('host')});</script>`);
+      </script><script>window.MoraCurriculum={adminSnapshot:async()=>{const result=${JSON.stringify(require('./curriculum-fixture.cjs').contentSnapshot())};result.visibility='admin';return result;}};</script><script src="/js/curriculum_content_metadata.js"></script><script src="/js/app_content_studio.js"></script><script>MoraContentStudio.open({host:document.getElementById('host')});</script>`);
     }else if(pathname==='/__content-fixture'){
       res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({drafts:(await f.db.query('select count(*) from mora_private.content_drafts')).rows[0].count,objects:f.objects.size}));
     }else{
@@ -50,3 +50,5 @@ async function handle(req,res,pathname){
   return true;
 }
 module.exports={handle};
+
+
