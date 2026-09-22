@@ -339,7 +339,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
 
     const importBtn = btn('Import Chunks', () => {
       try {
-        const parsed = JSON.parse(textarea.value.trim());
+        const parsed = JSON.parse(stripMarkdownJson(textarea.value));
         if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Must be a non-empty JSON array.');
         for (const c of parsed) {
           if (typeof c.chunk !== 'number' || !c.questions) throw new Error('Each chunk needs "chunk" (number) and "questions" fields.');
@@ -421,12 +421,21 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
     return container;
   }
 
-  // ── V2 Validator (browser-side) ───────────────────────────────────────
+  function stripMarkdownJson(text) {
+    let t = text.trim();
+    if (t.startsWith('```')) {
+      t = t.replace(/^```[a-z]*\s*/i, '');
+      if (t.endsWith('```')) t = t.replace(/\s*```$/, '');
+    }
+    return t;
+  }
+
+  // ── V2 Validator (browser-side) ────────────────────────────────────────────────────────────
   function validateV2Pack(jsonText) {
     const errors = [];
     const warnings = [];
     let pack;
-    try { pack = JSON.parse(jsonText); } catch (e) { return { errors: ['JSON parse error: ' + e.message], warnings: [], pack: null, questions: [] }; }
+    try { pack = JSON.parse(stripMarkdownJson(jsonText)); } catch (e) { return { errors: ['JSON parse error: ' + e.message], warnings: [], pack: null, questions: [] }; }
 
     if (!pack || typeof pack !== 'object') return { errors: ['Root must be a JSON object.'], warnings: [], pack: null, questions: [] };
     if (pack.schemaVersion !== 2) errors.push('schemaVersion must be the number 2, got: ' + JSON.stringify(pack.schemaVersion));
@@ -1247,3 +1256,4 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
   window.addEventListener('online',()=>{if(active)draw(active);});
   window.addEventListener('offline',()=>{if(active)draw(active);});
 })();
+
