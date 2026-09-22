@@ -276,6 +276,7 @@ BLOCK TYPES (used in body, explanation, option bodies):
 - Code: {"type":"code","language":"python","value":"print(42)"}  — preserve indentation
 - Table: {"type":"table","header":true,"rows":[["Col1","Col2"],["val1","val2"]]}  — all cells are strings
 - Image: {"type":"image","assetId":"my_figure"}  — asset must exist in pack-level images registry
+- NEVER convert flowcharts, circuit diagrams, or complex figures into text or pseudocode. You MUST use an Image block.
 - There is NO html block type. Never output type "html" or raw HTML.
 
 OPTIONS (required for mcq and multi_select):
