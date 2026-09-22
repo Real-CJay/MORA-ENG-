@@ -169,7 +169,9 @@ async function initAuth() {
           _passwordRecoveryActive = !!session?.user;
           showAuthModal('recovery');
         }
-        window.dispatchEvent(new Event('mora-auth-ready'));
+        if (needsRender) {
+          window.dispatchEvent(new Event('mora-auth-ready'));
+        }
       }, 0);
     });
   }

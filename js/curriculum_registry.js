@@ -193,17 +193,25 @@
   function cacheKey(){return 'mora_curriculum_v1:'+config.project;}
   function changed(){config?.onChange?.();}
   function applySnapshot(next,nextSource){
-    if(config?.isBusy?.()){pending={next,nextSource};return;}
+    if(catalog && catalog.revision===next.revision && catalog.visibility===next.visibility && source===nextSource && !pending) return false;
+    if(config?.isBusy?.()){
+      if(pending?.next?.revision===next.revision) return false;
+      pending={next,nextSource};
+      return true;
+    }
     catalog=next;source=nextSource;pending=null;
+    return true;
   }
-  function applyPending(){if(pending&&!config?.isBusy?.())applySnapshot(pending.next,pending.nextSource);}
+  function applyPending(){if(pending&&!config?.isBusy?.()){ if(applySnapshot(pending.next,pending.nextSource)) changed(); }}
   function invalidate(){epoch++;request++;loading=false;pending=null;}
   function getStatus(){return {source,error,loading,revision:catalog?.revision??null};}
   async function refresh(){
     if(!config)return getStatus();
     const serial=++request,owner=epoch,account=config.accountGeneration?.(),navigation=config.navigationGeneration?.();
     const current=()=>serial===request&&owner===epoch&&account===config.accountGeneration?.()&&navigation===config.navigationGeneration?.();
-    loading=true;error='';let timer;
+    loading=true;
+    const oldError=error;
+    error='';let timer, didChange=false;
     try{
       const response=await Promise.race([config.rpc('curriculum_snapshot',{p_admin:false}),
         new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('CATALOG_TIMEOUT')),5000);})]);
@@ -211,10 +219,19 @@
       if(response.error)throw Error('CATALOG_UNAVAILABLE');
       const next=validateSnapshot(response.data);
       if(next.revision<Math.max(catalog?.revision||0,pending?.next.revision||0))throw Error('STALE_CATALOG');
-      applySnapshot(next,'server');
+      didChange = applySnapshot(next,'server');
       try{localStorage.setItem(cacheKey(),JSON.stringify(next));}catch(_){}
     }catch(_){if(current())error='Curriculum could not be refreshed. Using available offline information.';}
-    finally{clearTimeout(timer);if(serial===request){loading=false;if(current())changed();}}
+    finally{
+      clearTimeout(timer);
+      if(serial===request){
+        loading=false;
+        if(current()){
+          didChange = didChange || (error !== oldError);
+          if (didChange) changed();
+        }
+      }
+    }
     return getStatus();
   }
   async function initialize(options){
