@@ -772,18 +772,36 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
   function getRequiredAssets(s) {
     if (!s.mergedPack) return [];
     const assets = [];
+    
+    const scan = (blocks, questionId, context) => {
+      (blocks||[]).forEach((b) => {
+        if (b.type === 'image' && b.assetId) {
+          assets.push({ assetId: b.assetId, questionId, context });
+        }
+      });
+    };
+
+    if (s.mergedPack.stimuli) {
+      for (const [stimId, stim] of Object.entries(s.mergedPack.stimuli)) {
+        scan(stim.body, `Stimulus: ${stimId}`, 'Shared Stimulus');
+      }
+    }
+
     s.mergedPack.questions.forEach(q => {
-      const scan = (blocks, context) => {
-        (blocks||[]).forEach((b, i) => {
-          if (b.type === 'image' && b.assetId) assets.push({ assetId: b.assetId, questionId: q.id, context });
-        });
-      };
-      scan(q.body, 'Question body');
-      scan(q.explanation, 'Explanation');
-      // Also scan option bodies
-      (q.options||[]).forEach(opt => scan(opt.body, `Option ${opt.label}`));
+      scan(q.body, q.id, 'Question body');
+      scan(q.explanation, q.id, 'Explanation');
+      (q.options||[]).forEach(opt => scan(opt.body, q.id, `Option ${opt.label}`));
     });
-    return assets;
+
+    const uniqueAssets = [];
+    const seen = new Set();
+    for (const a of assets) {
+      if (!seen.has(a.assetId)) {
+        seen.add(a.assetId);
+        uniqueAssets.push(a);
+      }
+    }
+    return uniqueAssets;
   }
 
   // ── Tab 4: Crop ───────────────────────────────────────
