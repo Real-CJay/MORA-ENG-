@@ -207,10 +207,33 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
   const V2_ANSWER_MODES = ['single','multiple','numeric','text','self_mark','manual'];
   const V2_BUCKETS = ['pastUnit','pastPaper','targetHard','targetNormal'];
 
-  function getMasterPrompt(setup) {
+  function getMasterPrompt(setup, catalog) {
     const idPrefix = setup.idPrefix || 'MODULE';
     const moduleKey = setup.moduleKey || 'module';
     const bucket = setup.bucket || 'pastUnit';
+    
+    let yearRule = '- year: string';
+    let unitRule = '- unit: string or number';
+    let contextExtra = '';
+
+    if (bucket === 'pastPaper' && setup.unitOrPaper) {
+      yearRule = `- year: MUST BE "${setup.unitOrPaper}" for all questions in this paper.`;
+      
+      let unitsText = '';
+      if (catalog && setup.placementId) {
+        const moduleUnits = catalog.units.filter(u => u.status !== 'archived' && u.placement_id === setup.placementId);
+        if (moduleUnits.length > 0) {
+          unitsText = moduleUnits.map(u => `${u.unit_key} (${u.label})`).join(', ');
+        }
+      }
+      unitRule = `- unit: MUST BE ASSIGNED based on the topic. Valid units for this module are: ${unitsText || 'unknown'}. Use the numeric unit_key only.`;
+      contextExtra = `\n  - year: ${setup.unitOrPaper}\n  - valid units: ${unitsText || 'unknown'}`;
+    } else if (bucket === 'pastUnit' && setup.unitOrPaper) {
+      yearRule = `- year: string (leave blank or null if unknown)`;
+      unitRule = `- unit: MUST BE ${setup.unitOrPaper} for all questions in this unit.`;
+      contextExtra = `\n  - unit: ${setup.unitOrPaper}`;
+    }
+
     return `Mora Quiz — Schema V2 Master Prompt
 
 ROLE: You are generating Mora Quiz schemaVersion 2 JSON question packs.
@@ -219,7 +242,7 @@ Return valid JSON only. No markdown fences. No commentary before or after the JS
 MODULE CONTEXT:
 - module/dataKey: "${moduleKey}"
 - destination bucket: "${bucket}"
-- ID prefix for all questions: "${idPrefix}_"
+- ID prefix for all questions: "${idPrefix}_"${contextExtra}
 
 REQUIRED TOP-LEVEL JSON STRUCTURE:
 {"schemaVersion":2,"subject":"${moduleKey}","bucket":"${bucket}","stimuli":{},"images":{},"questions":[]}
@@ -237,11 +260,11 @@ QUESTION OBJECT — REQUIRED FIELDS:
 - explanation: array of blocks — the model answer/explanation
 - status: "published" or "draft"
 
-QUESTION OBJECT — OPTIONAL FIELDS:
+QUESTION OBJECT — METADATA FIELDS:
 - subject: string (include when practical, defaults to pack-level subject)
-- unit: string or number
+${unitRule}
+${yearRule}
 - topic: string
-- year: string
 - stimulusId: string (reference to a shared stimulus)
 - options: array (required for mcq and multi_select)
 - source: object with pdf, page, qno fields
@@ -363,7 +386,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
     masterDesc.style.cssText = 'font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;';
     masterSection.append(masterDesc);
 
-    const masterText = getMasterPrompt(s.setup);
+    const masterText = getMasterPrompt(s.setup, s.catalog);
     const masterPre = el('pre', masterText);
     masterPre.style.cssText = 'background: #0f111a; border: 1px solid #2e3348; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: 0.8rem; white-space: pre-wrap; max-height: 400px; overflow-y: auto;';
     masterSection.append(masterPre);
@@ -1256,4 +1279,5 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
   window.addEventListener('online',()=>{if(active)draw(active);});
   window.addEventListener('offline',()=>{if(active)draw(active);});
 })();
+
 
