@@ -152,9 +152,12 @@ async function initAuth() {
   if (!_authStateSubscribed) {
     _authStateSubscribed = true;
     _sb.auth.onAuthStateChange((event, session) => {
+      const oldGeneration = authGeneration;
       setAuthUser(session?.user);
       const generation = authGeneration;
-      const needsRender = event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED';
+      // Only re-render the app if the user actually changed, ignoring INITIAL_SESSION
+      // which is already handled by bootAuth.
+      const needsRender = (generation !== oldGeneration) && (event === 'SIGNED_IN' || event === 'SIGNED_OUT');
       // Do not await Supabase calls inside its auth-state callback/lock.
       setTimeout(() => {
         if (generation !== authGeneration) return;
