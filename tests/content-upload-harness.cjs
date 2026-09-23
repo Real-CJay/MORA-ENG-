@@ -15,9 +15,9 @@ async function handle(req,res,pathname){
       <button onclick="loseNext=true">Lose next completion response</button><button onclick="delayNext=true">Delay next request</button>
       <div id="host"></div><script>
       let authGeneration=0,admin=true,loseNext=false,delayNext=false;
-      const SUPABASE_URL=location.origin,SUPABASE_ANON='synthetic-only';
+      window.SUPABASE_URL=location.origin; window.SUPABASE_ANON='synthetic-only';
       function getUserId(){return admin?'${f.admin}':'${f.student}';}function isAdmin(){return admin;}
-      const _sb={auth:{getSession:async()=>({data:{session:{access_token:getUserId(),user:{id:getUserId()}}}})}};
+      window._sb={auth:{getSession:async()=>({data:{session:{access_token:getUserId(),user:{id:getUserId()}}}})}};
       const nativeFetch=window.fetch.bind(window);
       window.fetch=async(url,options)=>{const a=options?.body&&typeof options.body==='string'?JSON.parse(options.body).action:'';
         if(delayNext){delayNext=false;await new Promise(r=>setTimeout(r,2500));}
