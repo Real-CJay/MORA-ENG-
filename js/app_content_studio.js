@@ -841,6 +841,14 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
     const pageControls = el('div');
     pageControls.style.cssText = 'display:flex;gap:0.5rem;align-items:center;';
     pageControls.style.display = 'none';
+      const zoomControls = el('div');
+      zoomControls.style.cssText = 'display:flex;gap:0.5rem;align-items:center;margin-left:auto;';
+      const zoomOutBtn = btn('Zoom Out (-)', null, {style:'padding:0.25rem 0.5rem;'});
+      const zoomLabel = el('span', '100%');
+      const zoomInBtn = btn('Zoom In (+)', null, {style:'padding:0.25rem 0.5rem;'});
+      zoomControls.append(zoomOutBtn, zoomLabel, zoomInBtn);
+      fileRow.append(zoomControls);
+
     const prevBtn = btn('◀', null, {style:'padding:0.25rem 0.5rem;'});
     const nextBtn = btn('▶', null, {style:'padding:0.25rem 0.5rem;'});
     const pageLabel = el('span', 'Page ? / ?');
@@ -890,12 +898,48 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
         item.append(title, ctx);
         
         const existing = s.crops.find(c => c.assetId === r.assetId);
+
         if (existing) {
           const img = el('img');
           img.src = existing.url;
-          img.style.cssText = 'max-width:100%; max-height:100px; border:1px solid #444; border-radius:4px;';
+          img.style.cssText = 'max-width:100%; max-height:100px; border:1px solid #444; border-radius:4px; cursor:zoom-in;';
+          img.title = 'Click to enlarge';
+          img.addEventListener('click', () => {
+            const overlay = el('div');
+            overlay.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.8); z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2rem; box-sizing:border-box;';
+            const closeBtn = document.createElement('button');
+            closeBtn.textContent = 'Close (Esc)';
+            closeBtn.style.cssText = 'position:absolute; top:20px; right:20px; padding:0.5rem 1rem; font-size:1rem; cursor:pointer; z-index:10000; background:#333; color:#fff; border:none; border-radius:4px;';
+            closeBtn.onclick = () => overlay.remove();
+            const wrap = el('div');
+            wrap.style.cssText = 'overflow:auto; max-width:100%; max-height:100%; position:relative;';
+            const largeImg = el('img');
+            largeImg.src = existing.url;
+            largeImg.style.cssText = 'display:block; margin:auto; max-width:100%; max-height:100vh; object-fit:contain; transition: transform 0.2s; cursor:zoom-in;';
+            let zoomed = false;
+            largeImg.addEventListener('click', (e) => {
+              e.stopPropagation();
+              zoomed = !zoomed;
+              if (zoomed) {
+                largeImg.style.maxHeight = 'none';
+                largeImg.style.maxWidth = 'none';
+                largeImg.style.cursor = 'zoom-out';
+              } else {
+                largeImg.style.maxHeight = '100vh';
+                largeImg.style.maxWidth = '100%';
+                largeImg.style.cursor = 'zoom-in';
+              }
+            });
+            wrap.append(largeImg);
+            overlay.append(closeBtn, wrap);
+            overlay.addEventListener('click', () => overlay.remove());
+            const handleEsc = (e) => { if (e.key === 'Escape') { overlay.remove(); document.removeEventListener('keydown', handleEsc); } };
+            document.addEventListener('keydown', handleEsc);
+            document.body.append(overlay);
+          });
           item.append(img);
           const remove = btn('Remove', () => {
+
             URL.revokeObjectURL(existing.url);
             s.crops = s.crops.filter(c => c.assetId !== r.assetId);
             renderChecklist();
@@ -919,22 +963,40 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
     split.append(right);
     container.append(split);
 
+
     let renderTask = null;
+    s.zoomLevel = s.zoomLevel || 1.0;
+    
+    const applyZoom = () => {
+      zoomLabel.textContent = Math.round(s.zoomLevel * 100) + '%';
+      if (s.pdfBaseWidth) {
+        canvas.style.width = (s.pdfBaseWidth * s.zoomLevel) + 'px';
+        canvas.style.height = 'auto';
+      }
+    };
+    
+    zoomOutBtn.addEventListener('click', () => { s.zoomLevel = Math.max(0.2, s.zoomLevel - 0.2); applyZoom(); });
+    zoomInBtn.addEventListener('click', () => { s.zoomLevel = Math.min(3.0, s.zoomLevel + 0.2); applyZoom(); });
+    
     const renderPage = async () => {
       if (!s.pdfDoc) return;
       pageLabel.textContent = `Page ${s.currentPage} / ${s.pdfNumPages}`;
       pageControls.style.display = 'flex';
       
       const page = await s.pdfDoc.getPage(s.currentPage);
+      s.pdfBaseWidth = page.getViewport({ scale: 1.0 }).width;
+      
       const viewport = page.getViewport({ scale: 2.0 });
       canvas.width = viewport.width;
       canvas.height = viewport.height;
       const ctx = canvas.getContext('2d');
+      applyZoom();
       
       if (renderTask) renderTask.cancel();
       renderTask = page.render({ canvasContext: ctx, viewport });
       await renderTask.promise;
     };
+
 
     fileInput.addEventListener('change', async (e) => {
       const file = e.target.files[0];
