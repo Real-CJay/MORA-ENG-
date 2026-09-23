@@ -2099,3 +2099,8 @@ async function submitAuth() {
     if (_isAuthRateLimit(err)) _startAuthCooldown();
   }
 }
+
+window._sb = _sb;
+
+window.SUPABASE_URL = SUPABASE_URL;
+window.SUPABASE_ANON = SUPABASE_ANON;
