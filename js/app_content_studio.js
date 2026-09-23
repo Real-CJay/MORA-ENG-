@@ -1107,18 +1107,32 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
       if (missing.length > 0) throw new Error(`Missing ${missing.length} cropped image(s). Return to Tab 4.`);
 
       // 1. Prepare Manifest
-      const manifest = {
+const manifest = {
         contentVersion: 1,
         moduleKey: s.setup.moduleKey,
         units: [],
         papers: [],
         packs: [],
         assets: [],
-        questionImages: {} // Legacy support if needed, but V2 uses block.assetId
+        questionImages: {}
       };
 
-      if (s.setup.bucket === 'pastPaper') manifest.papers.push({ year: s.setup.year, label: s.setup.year });
-      else manifest.units.push({ id: Number(s.setup.unitOrPaper), label: String(s.setup.unitOrPaper) });
+      const usedUnits = new Set();
+      const usedYears = new Set();
+      s.mergedPack.questions.forEach(q => {
+        if (Number.isInteger(q.unit)) usedUnits.add(q.unit);
+        else if (typeof q.unit === 'string' && !isNaN(parseInt(q.unit))) { q.unit = parseInt(q.unit); usedUnits.add(q.unit); }
+        if (typeof q.year === 'string' && q.year) usedYears.add(q.year);
+      });
+      
+      for (const u of usedUnits) manifest.units.push({ id: u, label: String(u) });
+      for (const y of usedYears) manifest.papers.push({ year: y, label: y });
+
+      if (s.setup.bucket === 'pastPaper' && s.setup.year && !usedYears.has(s.setup.year)) {
+         manifest.papers.push({ year: s.setup.year, label: s.setup.year });
+      } else if (s.setup.bucket === 'pastUnit' && s.setup.unitOrPaper && !usedUnits.has(Number(s.setup.unitOrPaper))) {
+         manifest.units.push({ id: Number(s.setup.unitOrPaper), label: String(s.setup.unitOrPaper) });
+      }
 
       const packBytes = new TextEncoder().encode(JSON.stringify(s.mergedPack));
       const packSha = await hash(new Blob([packBytes]));
@@ -1131,10 +1145,18 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
       const uploads = [];
       uploads.push({ name: packId + '.json', blob: new Blob([packBytes], {type: 'application/json'}), kind: 'pack', mime: 'application/json' });
 
+const getImageDims = (blob) => new Promise(res => {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); res({w: img.naturalWidth, h: img.naturalHeight}); };
+        img.src = url;
+      });
+
       for (const crop of s.crops) {
         const bytes = await crop.blob.arrayBuffer();
         const sha = await hash(crop.blob);
-        manifest.assets.push({ assetId: crop.assetId, sha256: sha, bytes: bytes.byteLength, mime: 'image/png', width: 0, height: 0 }); // Edge fn might require actual dimensions. We'll bypass or compute.
+        const dims = await getImageDims(crop.blob);
+        manifest.assets.push({ assetId: crop.assetId, sha256: sha, bytes: bytes.byteLength, mime: 'image/png', width: dims.w, height: dims.h });
         uploads.push({ name: `${crop.assetId}.png`, blob: crop.blob, kind: 'image', mime: 'image/png' });
       }
 
