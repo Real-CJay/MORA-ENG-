@@ -1,12 +1,12 @@
 const CACHE_PREFIX = 'mora-quiz';
-const CACHE_VERSION = 'mora-quiz-v100';
+const CACHE_VERSION = 'mora-quiz-v104';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE   = `${CACHE_VERSION}-runtime`;
 // Subject data cache is not versioned; it survives app updates so downloaded
 // modules remain available offline even after the user gets a new app version.
 const SUBJECTS_CACHE  = `${CACHE_PREFIX}-subjects`;
 // This mirrors the cache-busting query currently used by index.html.
-const PRECACHE_ASSET_VERSION = '95';
+const PRECACHE_ASSET_VERSION = '99';
 
 const versionedAppAsset = path => `${path}?v=${PRECACHE_ASSET_VERSION}`;
 
@@ -33,6 +33,7 @@ const REQUIRED_APP_SHELL = [
   versionedAppAsset('/js/curriculum_content_metadata.js'),
   versionedAppAsset('/js/app_curriculum_admin.js'),
   versionedAppAsset('/js/app_content_studio.js'),
+  versionedAppAsset('/js/content_schema.js'),
   versionedAppAsset('/js/app_content_upload.js'),
   versionedAppAsset('/js/app_admin_tabs.js'),
   versionedAppAsset('/js/app_chat_controls.js'),
@@ -41,7 +42,7 @@ const REQUIRED_APP_SHELL = [
   versionedAppAsset('/pwa.js'),
   '/vendor/katex/katex.min.css',
   '/vendor/katex/katex.min.js',
-  '/vendor/katex/contrib/auto-render.min.js'
+  '/vendor/katex/contrib/auto-render.min.js',
 ];
 
 const OPTIONAL_APP_SHELL = [

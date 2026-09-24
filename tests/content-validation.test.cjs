@@ -43,6 +43,14 @@ test('database blocks changed scored identities, but permits explanation-only re
   const {draft}=await candidate(undefined,'other');
   assert.equal((await (await f.call('validate',{draftId:draft.draftId})).json()).error,'UPLOAD_QUESTION_ID_CONFLICT');
 });
+test('result writer rejects duplicate IDs in one validation receipt',async()=>{
+  const {draft}=await candidate();
+  const frozen=await f.freeze(f.admin,draft.draftId);
+  const result=await validateDraft(frozen,f.storage,{inventory:{version:1,ids:{}}});
+  result.diagnostics.identities.push({...result.diagnostics.identities[0]});
+  await assert.rejects(()=>f.finish(f.admin,draft.draftId,frozen.validationToken,result.state,result.manifestHash,result.diagnostics),/UPLOAD_INVALID_INPUT/);
+  assert.equal((await f.manage(f.admin,'status',{draftId:draft.draftId})).state,'validating');
+});
 test('revoked administrator and archived module cannot approve a frozen candidate',async()=>{
   const {draft}=await candidate();const snapshot=await f.freeze(f.admin,draft.draftId);
   const v=await validateDraft(snapshot,f.storage,{inventory:{version:1,ids:{}}});

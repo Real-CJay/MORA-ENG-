@@ -27,7 +27,7 @@ const handler = createHandler({
       body: JSON.stringify({ p_actor: actor, p_action: action, p_payload: payload })
     });
     if (!response.ok) {
-      const allowed = ['UPLOAD_FROZEN', 'UPLOAD_FILENAME_CONFLICT', 'UPLOAD_ADMIN_REQUIRED', 'UPLOAD_INVALID_INPUT', 'UPLOAD_INVALID_ACTION', 'UPLOAD_OPERATION_CONFLICT', 'UPLOAD_MODULE_UNAVAILABLE', 'UPLOAD_DRAFT_LIMIT', 'UPLOAD_NOT_FOUND', 'UPLOAD_FILE_TYPE', 'UPLOAD_VERSION_LIMIT', 'UPLOAD_BYTE_BUDGET', 'UPLOAD_INTEGRITY'];
+      const allowed = ['UPLOAD_SCOPE_REQUIRED','UPLOAD_DESTINATION_MISMATCH','UPLOAD_DESTINATION_UNAVAILABLE','UPLOAD_FROZEN', 'UPLOAD_FILENAME_CONFLICT', 'UPLOAD_ADMIN_REQUIRED', 'UPLOAD_INVALID_INPUT', 'UPLOAD_INVALID_ACTION', 'UPLOAD_OPERATION_CONFLICT', 'UPLOAD_MODULE_UNAVAILABLE', 'UPLOAD_DRAFT_LIMIT', 'UPLOAD_NOT_FOUND', 'UPLOAD_FILE_TYPE', 'UPLOAD_VERSION_LIMIT', 'UPLOAD_BYTE_BUDGET', 'UPLOAD_INTEGRITY'];
       const code = allowed.includes(data?.message) ? data.message : 'UPLOAD_UNAVAILABLE';
       throw new UploadError(code, code === 'UPLOAD_ADMIN_REQUIRED' ? 403 : code === 'UPLOAD_UNAVAILABLE' ? 503 : 409);
     }
@@ -60,6 +60,15 @@ const handler = createHandler({
     if (!response.ok) throw new UploadError(data?.message === 'UPLOAD_MODULE_UNAVAILABLE' ? data.message : 'PUBLICATION_STATUS_UNAVAILABLE', 409);
     return data;
   },
+  async scopeStatus(actor, scope) {
+    const key = env('SUPABASE_SERVICE_ROLE_KEY');
+    const { response, data } = await jsonFetch('/rest/v1/rpc/content_scope_status', {
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type':'application/json' },
+      body: JSON.stringify({p_actor:actor,p_module_key:scope.moduleKey,p_placement_id:scope.placementId,p_entry_id:scope.entryId,p_bucket:scope.bucket})
+    });
+    if (!response.ok) throw new UploadError('PUBLICATION_STATUS_UNAVAILABLE',409);
+    return data;
+  },
   async publish(actor, operationId, draftId, expectedRevision) {
     const key = env('SUPABASE_SERVICE_ROLE_KEY');
     const { response, data } = await jsonFetch('/rest/v1/rpc/content_publish', {
@@ -67,7 +76,7 @@ const handler = createHandler({
       body: JSON.stringify({ p_actor: actor, p_operation_id: operationId, p_draft_id: draftId, p_expected_revision: expectedRevision })
     });
     if (!response.ok) {
-      const allowed = ['UPLOAD_ADMIN_REQUIRED', 'UPLOAD_NOT_FOUND', 'UPLOAD_MODULE_UNAVAILABLE', 'UPLOAD_OPERATION_CONFLICT', 'UPLOAD_INCOMPLETE', 'PUBLICATION_INVALID_INPUT', 'PUBLICATION_NOT_VALIDATED', 'CONTENT_PUBLICATION_CONFLICT'];
+      const allowed = ['UPLOAD_SCOPE_REQUIRED','UPLOAD_DESTINATION_MISMATCH','UPLOAD_DESTINATION_UNAVAILABLE','PUBLICATION_PREVIEW_ONLY','UPLOAD_ADMIN_REQUIRED', 'UPLOAD_NOT_FOUND', 'UPLOAD_MODULE_UNAVAILABLE', 'UPLOAD_OPERATION_CONFLICT', 'UPLOAD_INCOMPLETE', 'PUBLICATION_INVALID_INPUT', 'PUBLICATION_NOT_VALIDATED', 'CONTENT_PUBLICATION_CONFLICT'];
       throw new UploadError(allowed.includes(data?.message) ? data.message : 'PUBLICATION_UNAVAILABLE', data?.message === 'UPLOAD_ADMIN_REQUIRED' ? 403 : 409);
     }
     return data;

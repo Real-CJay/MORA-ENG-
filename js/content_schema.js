@@ -1,0 +1,148 @@
+// Shared classic-script/Edge validation for Studio's private V2 authoring surface.
+// Schema validity is deliberately NOT live-quiz compatibility.
+(function (root) {
+  'use strict';
+  const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+  const id = x => typeof x === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(x) && !['__proto__','constructor','prototype'].includes(x);
+  const text = x => typeof x === 'string' && x.trim().length > 0;
+  const number = x => typeof x === 'number' && Number.isFinite(x);
+  const types = ['mcq','multi_select','numeric','short_answer','structured','written','code_output','matching','image_based'];
+  const buckets = ['pastUnit','pastPaper','targetNormal','targetHard'];
+  const assert = (ok, code) => { if (!ok) throw Error(code); };
+  function keys(x, required, optional = []) {
+    return object(x) && required.every(k => Object.hasOwn(x,k)) && Object.keys(x).every(k => required.includes(k) || optional.includes(k));
+  }
+  function parse(text) {
+    let i=0;
+    const bad=()=>{throw Error('INVALID_JSON');};
+    const space=()=>{while(i<text.length && /[\t\r\n ]/.test(text[i]))i++;};
+    function string(){const start=i++;while(i<text.length){const c=text[i++];if(c==='\\'){i++;continue;}if(c==='"')return JSON.parse(text.slice(start,i));}bad();}
+    function value(depth){
+      if(depth>32)bad();space();if(text[i]==='"')return string();
+      if(text[i]==='{'){i++;space();const out=Object.create(null);if(text[i]==='}'){i++;return out;}
+        while(i<text.length){space();if(text[i]!=='"')bad();const key=string();if(Object.hasOwn(out,key))bad();space();if(text[i++]!==':')bad();out[key]=value(depth+1);space();if(text[i]==='}'){i++;return out;}if(text[i++]!==',')bad();}bad();}
+      if(text[i]==='['){i++;space();const out=[];if(text[i]===']'){i++;return out;}while(i<text.length){out.push(value(depth+1));space();if(text[i]===']'){i++;return out;}if(text[i++]!==',')bad();}bad();}
+      const m=/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(text.slice(i));if(!m)bad();i+=m[0].length;const out=JSON.parse(m[0]);if(typeof out==='number'&&!Number.isFinite(out))bad();return out;
+    }
+    const out=value(0);space();if(i!==text.length)bad();return out;
+  }
+  function blocks(value, images, required = false) {
+    assert(Array.isArray(value) && (!required || value.length > 0), 'INVALID_BLOCKS');
+    for (const b of value) {
+      assert(object(b),'INVALID_BLOCK');
+      if (b.type==='text') assert(keys(b,['type','value']) && text(b.value),'INVALID_TEXT_BLOCK');
+      else if(b.type==='math') assert(keys(b,['type','latex'],['display']) && text(b.latex) && (b.display===undefined||typeof b.display==='boolean'),'INVALID_MATH_BLOCK');
+      else if(b.type==='code') assert(keys(b,['type','value'],['language']) && text(b.value) && (b.language===undefined||typeof b.language==='string'),'INVALID_CODE_BLOCK');
+      else if(b.type==='image') assert(keys(b,['type','assetId']) && id(b.assetId) && Object.hasOwn(images,b.assetId),'INVALID_IMAGE_REFERENCE');
+      else if(b.type==='table') assert(keys(b,['type','rows'],['header']) && Array.isArray(b.rows) && b.rows.length>0 && b.rows.every(r=>Array.isArray(r)&&r.length>0&&r.every(c=>typeof c==='string')) && (b.header===undefined||typeof b.header==='boolean'),'INVALID_TABLE_BLOCK');
+      else throw Error('INVALID_BLOCK_TYPE');
+    }
+  }
+  function refs(value,images) {
+    assert(Array.isArray(value) && new Set(value).size===value.length && value.every(a=>id(a)&&Object.hasOwn(images,a)),'INVALID_IMAGE_REFERENCE');
+  }
+  function answer(a, labels, type) {
+    assert(keys(a,['mode','value'],['matchMode','orderedMatch','extraAllowed','tolerance','toleranceType']),'INVALID_ANSWER');
+    assert(['single','multiple','numeric','text','self_mark','manual'].includes(a.mode),'INVALID_ANSWER_MODE');
+    if(type==='mcq')assert(a.mode==='single','INVALID_ANSWER_MODE');
+    if(type==='multi_select')assert(a.mode==='multiple','INVALID_ANSWER_MODE');
+    if(type==='numeric')assert(a.mode==='numeric','INVALID_ANSWER_MODE');
+    if(a.matchMode!==undefined)assert(['any','all'].includes(a.matchMode)&&['numeric','text','multiple'].includes(a.mode),'INVALID_MATCH_MODE');
+    for(const k of ['orderedMatch','extraAllowed']) if(a[k]!==undefined)assert(typeof a[k]==='boolean','INVALID_ANSWER');
+    if(a.orderedMatch!==undefined||a.extraAllowed!==undefined)assert(a.matchMode==='all','INVALID_MATCH_MODE');
+    if(a.tolerance!==undefined)assert(a.mode==='numeric'&&number(a.tolerance)&&a.tolerance>=0,'INVALID_TOLERANCE');
+    if(a.toleranceType!==undefined)assert(a.mode==='numeric'&&['absolute','relative'].includes(a.toleranceType),'INVALID_TOLERANCE');
+    if(a.mode==='single')assert(typeof a.value==='string'&&labels.includes(a.value),'INVALID_ANSWER_VALUE');
+    if(a.mode==='multiple')assert(Array.isArray(a.value)&&a.value.length>0&&new Set(a.value).size===a.value.length&&a.value.every(x=>labels.includes(x)),'INVALID_ANSWER_VALUE');
+    if(['numeric','text'].includes(a.mode)) {
+      const values=Array.isArray(a.value)?a.value:[a.value];
+      assert(values.length>0&&values.every(a.mode==='numeric'?number:text),'INVALID_ANSWER_VALUE');
+      assert(values.length<2||a.matchMode!==undefined,'INVALID_MATCH_MODE');
+    }
+    if(['manual','self_mark'].includes(a.mode))assert(a.value===null,'INVALID_ANSWER_VALUE');
+  }
+  function validate(pack) {
+    assert(keys(pack,['schemaVersion','subject','bucket','questions'],['stimuli','images'])&&pack.schemaVersion===2&&id(pack.subject)&&buckets.includes(pack.bucket)&&Array.isArray(pack.questions)&&pack.questions.length>0&&pack.questions.length<=500,'INVALID_PACK');
+    const images=pack.images||{}, stimuli=pack.stimuli||{};
+    assert(object(images)&&object(stimuli),'INVALID_REGISTRY');
+    for(const [key,a] of Object.entries(images)) {
+      assert(id(key)&&keys(a,['src'],['alt','sourcePage','caption'])&&text(a.src)&&typeof(a.alt??'')==='string'&&(a.caption===undefined||typeof a.caption==='string')&&(a.sourcePage===undefined||(Number.isInteger(a.sourcePage)&&a.sourcePage>0)),'INVALID_IMAGE_REGISTRY');
+      // Source paths are authoring hints, never fetch targets. Preview resolves only verified assets.
+      assert(!/^(?:[a-z]+:|\/\/)|\.\.|[<>\\]/i.test(a.src),'INVALID_IMAGE_SOURCE');
+    }
+    for(const [key,s] of Object.entries(stimuli)) {
+      assert(id(key)&&keys(s,[],['body','title','images'])&&(s.title===undefined||typeof s.title==='string'),'INVALID_STIMULUS');
+      if(s.images!==undefined)refs(s.images,images);blocks(s.body||[],images,!s.images?.length);
+    }
+    const seen=new Set();
+    for(const q of pack.questions) {
+      assert(keys(q,['id','type','body','answer','unit'],['subject','year','hard','options','explanation','stimulusId','images','source','topic','status'])&&id(q.id)&&!seen.has(q.id),'INVALID_QUESTION_FIELDS');seen.add(q.id);
+      assert(types.includes(q.type)&&Number.isInteger(q.unit)&&q.unit>0&&(q.subject===undefined||q.subject===pack.subject),'INVALID_QUESTION_METADATA');
+      if(q.year!==undefined)assert(text(q.year)&&q.year.length<=120,'INVALID_PAPER');
+      if(pack.bucket==='pastPaper')assert(text(q.year),'INVALID_PAPER');
+      if(q.hard!==undefined)assert(typeof q.hard==='boolean'&&q.hard===(pack.bucket==='targetHard'),'INVALID_DIFFICULTY');
+      if(q.stimulusId!==undefined)assert(id(q.stimulusId)&&Object.hasOwn(stimuli,q.stimulusId),'INVALID_STIMULUS_REFERENCE');
+      blocks(q.body,images,!q.stimulusId);blocks(q.explanation||[],images);
+      if(q.images!==undefined)refs(q.images,images);
+      if(q.status!==undefined)assert(['draft','published'].includes(q.status),'INVALID_QUESTION_STATUS');
+      if(q.options!==undefined)assert(Array.isArray(q.options),'INVALID_OPTIONS');
+      const options=q.options||[],labels=[];
+      if(['mcq','multi_select'].includes(q.type))assert(options.length>=2,'INVALID_OPTIONS');
+      for(const o of options){assert(keys(o,['label','body'])&&text(o.label)&&!labels.includes(o.label),'INVALID_OPTIONS');labels.push(o.label);blocks(o.body,images,true);}
+      answer(q.answer,labels,q.type);
+    }
+    return pack;
+  }
+  function requiredAssets(pack) {
+    const found=new Set();
+    const scan=b=>{for(const x of b||[])if(x.type==='image')found.add(x.assetId);};
+    const scanStimulus=s=>{if(!s)return;scan(s.body);for(const a of s.images||[])found.add(a);};
+    for(const q of pack.questions){scanStimulus(pack.stimuli?.[q.stimulusId]);scan(q.body);for(const o of q.options||[])scan(o.body);for(const a of q.images||[])found.add(a);scan(q.explanation);}
+    for(const s of Object.values(pack.stimuli||{}))scanStimulus(s);
+    return [...found];
+  }
+  function questionOrder(q) {
+    const source=q.source;
+    const explicit=source?.order;
+    assert(explicit===undefined||(Number.isSafeInteger(explicit)&&explicit>0),'INVALID_SOURCE_ORDER');
+    const printed=String(source?.qno??'').trim();
+    const printedNumber=/^0*[1-9][0-9]*$/.test(printed)?Number(printed):null;
+    const idMatch=/_Q([0-9]+)$/i.exec(q.id);
+    const idNumber=idMatch?Number(idMatch[1]):null;
+    if(explicit===undefined)for(const value of [printedNumber,idNumber])if(value!==null&&!Number.isSafeInteger(value))throw Error('INVALID_SOURCE_ORDER');
+    // An explicit whole-paper position is the author's correction. Printed
+    // labels and immutable legacy IDs need not equal that position.
+    if(explicit===undefined&&printedNumber!==null&&idNumber!==null&&printedNumber!==idNumber)throw Error('SOURCE_ORDER_CONFLICT');
+    const order=explicit??printedNumber??idNumber;
+    assert(Number.isSafeInteger(order)&&order>0,'SOURCE_ORDER_REQUIRED');
+    return order;
+  }
+  function orderPack(pack) {
+    validate(pack);
+    const seen=new Set(),questions=[...pack.questions].sort((a,b)=>questionOrder(a)-questionOrder(b));
+    for(const q of questions){const order=questionOrder(q);assert(!seen.has(order),'DUPLICATE_SOURCE_ORDER');seen.add(order);}
+    return {...pack,questions};
+  }
+  function merge(packs) {
+    assert(packs.length>0,'EMPTY_MERGE');
+    const out={schemaVersion:2,subject:packs[0].subject,bucket:packs[0].bucket,stimuli:Object.create(null),images:Object.create(null),questions:[]},seen=new Set();
+    for(const p of packs){validate(p);assert(p.subject===out.subject&&p.bucket===out.bucket,'CHUNK_DESTINATION_MISMATCH');
+      for(const field of ['stimuli','images'])for(const [key,value] of Object.entries(p[field]||{})){
+        assert(!Object.hasOwn(out[field],key)||JSON.stringify(out[field][key])===JSON.stringify(value),'REGISTRY_CONFLICT');out[field][key]=value;
+      }
+      for(const q of p.questions){assert(!seen.has(q.id),'DUPLICATE_QUESTION_ID');seen.add(q.id);out.questions.push(q);}
+    }
+    assert(out.questions.length<=5000,'VERSION_LIMIT');return orderPack(out);
+  }
+  // Includes scored figure bytes and shared stimulus, excludes explanation-only edits.
+  function scoredIdentity(q,pack,assets) {
+    const needed=new Set(q.images||[]),scan=bs=>{for(const b of bs||[])if(b.type==='image')needed.add(b.assetId);};
+    scan(q.body);for(const o of q.options||[])scan(o.body);
+    const stimulus=q.stimulusId?pack.stimuli[q.stimulusId]:null;
+    if(stimulus){scan(stimulus.body);for(const a of stimulus.images||[])needed.add(a);}
+    return [q.body,q.options||[],q.answer,stimulus,[...needed].sort().map(a=>[a,assets.get(a)?.sha256])];
+  }
+  const api={parse,validate,merge,orderPack,questionOrder,requiredAssets,scoredIdentity};
+  root.MoraContentSchema=api;
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(globalThis);

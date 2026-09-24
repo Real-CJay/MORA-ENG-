@@ -225,14 +225,6 @@ export function renderCodeBlock(block, options = {}) {
 
   wrapper.append(top, pre);
 
-  if (options.highlight && typeof window !== 'undefined' && window.hljs && typeof window.hljs.highlightElement === 'function') {
-    try {
-      window.hljs.highlightElement(code);
-    } catch {
-      // Keep plain escaped code if highlighting fails.
-    }
-  }
-
   return wrapper;
 }
 
@@ -290,7 +282,7 @@ export function renderBlock(block, parent, context = {}, options = {}) {
   } else if (type === 'image') {
     renderImageBlock(block, parent, context);
   } else if (type === 'code') {
-    parent.appendChild(renderCodeBlock(block, { highlight: options.role === 'explanation' }));
+    parent.appendChild(renderCodeBlock(block));
   } else if (type === 'table') {
     renderTableBlock(block, parent);
   } else {

@@ -60,7 +60,7 @@ A question links a stimulus with `stimulusId`.
 {
   "id": "CS1033_2024_Q001",
   "subject": "cs",
-  "unit": "Algorithms",
+  "unit": 1,
   "topic": "Flowcharts",
   "year": "2024",
   "type": "mcq",
@@ -76,13 +76,19 @@ A question links a stimulus with `stimulusId`.
   "explanation": [
     { "type": "text", "value": "Trace the flowchart step by step." }
   ],
-  "source": { "pdf": "CS1033_2024.pdf", "page": 2, "qno": 1 },
+  "source": { "pdf": "CS1033_2024.pdf", "page": 2, "qno": "1", "order": 1 },
   "images": [],
   "status": "published"
 }
 ```
 
 `subject` may inherit the pack-level subject, but authors should include it on new questions when practical.
+For Studio uploads, `unit` is the registered numeric key for the selected
+placement. `source.order` is the unique positive integer position in the whole
+paper; `source.qno` preserves the printed label. Chunk arrival order is ignored.
+Older packs can derive order only from an unambiguous numeric `qno` or `_QNNN`
+ID suffix. If those disagree or neither exists, the author must supply an
+explicit `source.order`; do not change the ID or printed label to force a match.
 
 ## Question Types
 

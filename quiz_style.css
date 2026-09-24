@@ -8058,3 +8058,28 @@ html[data-theme="light"] .lp-start-practicing.secondary:hover {
   #mora-curriculum-admin form.ca-editor { grid-row:1; }
   #mora-curriculum-admin .ca-tree,#mora-curriculum-admin .ca-editor { padding:16px; }
 }
+
+/* Shared V2 question surface. Used by private previews and published quizzes. */
+[data-mora-block-render] .mq-question { display:grid; gap:16px; min-width:0; }
+[data-mora-block-render] .mq-question-number { color:var(--text-muted); font-size:.82rem; }
+[data-mora-block-render] .mq-options { display:grid; gap:10px; padding:0; margin:0; border:0; min-width:0; }
+[data-mora-block-render] .mq-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+[data-mora-block-render] .mq-option { display:grid; grid-template-columns:auto 32px minmax(0,1fr); align-items:start; gap:10px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface2); cursor:pointer; min-width:0; }
+[data-mora-block-render] .mq-option:focus-within { outline:2px solid var(--accent-light); outline-offset:2px; }
+[data-mora-block-render] .mq-option input { margin:8px 0 0; }
+[data-mora-block-render] .mq-option-marker { display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--surface); color:var(--text); font-weight:700; }
+[data-mora-block-render] .mq-option-body { min-width:0; overflow-wrap:anywhere; }
+[data-mora-block-render] .mq-option-body .mq-text-block { margin:0; }
+[data-mora-block-render] .mq-stimulus,[data-mora-block-render] .mq-explanation { padding:12px 14px; border-left:3px solid var(--accent-light); border-radius:8px; background:var(--surface2); }
+[data-mora-block-render] .mq-numeric-inputs,[data-mora-block-render] .mq-text-inputs { display:grid; gap:10px; }
+[data-mora-block-render] .mq-input-label { display:grid; gap:6px; }
+[data-mora-block-render] .mq-input-label input { max-width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; color:var(--text); background:var(--surface); }
+[data-mora-block-render] .mq-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+[data-mora-block-render] .mq-actions button,[data-mora-block-render] .mq-self-mark-button { padding:8px 12px; border:1px solid var(--border); border-radius:8px; color:var(--text); background:var(--surface2); cursor:pointer; }
+[data-mora-block-render] .mq-result-host { margin-top:10px; }
+[data-mora-block-render] .mq-result { padding:10px 12px; border-radius:8px; background:var(--surface2); }
+[data-mora-block-render] .mq-result-correct { color:var(--correct); }
+[data-mora-block-render] .mq-result-incorrect { color:var(--wrong); }
+[data-mora-block-render] .mq-code-block { border:1px solid var(--border); border-radius:10px; }
+[data-mora-block-render] .mq-code-pre { overflow-x:auto; }
+@media(max-width:600px) { [data-mora-block-render] .mq-option { grid-template-columns:auto 28px minmax(0,1fr); gap:7px; padding:9px; } }

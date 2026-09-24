@@ -9,6 +9,20 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-09-24 Studio integration repair:** local 12.3.c–d repair reconciles
+  strict private V2 validation, semester/entry ownership, receipt-based retries,
+  verified private preview, Setup creation/renaming of units and past papers,
+  direct full-V2 JSON import to cropping,
+  and the separate live-MCQ publication gate. See
+  [current repair, manual checks and rollout](content-studio-repair.md).
+  Hosted review on 2026-09-23 confirmed Edge function v4 and the earlier
+  curriculum/content/publication migrations exist. The scoped migration and
+  matching Edge function v6 are now deployed on the existing project; the
+  frontend is local only. A tiny synthetic hosted private upload and verified
+  preview passed on 2026-09-24; hosted boundary/stress checks remain open.
+  Older “nothing activated” statements below describe historical units, not
+  the current live state. Stage 12.4 remains separate.
+
 - Approved units/papers database foundation (2026-09-20): additive migration
   and synthetic permission/compatibility coverage implemented locally. Separate
   placement-owned units and papers preserve numeric unit keys and string paper keys,
@@ -16,14 +30,15 @@ This approves the roadmap direction, not service activation or spending.
   no question/progress changes or automatic real-content backfill. See
   [contract and checks](curriculum-content-metadata.md). The follow-on
   [Admin controls and Studio selectors](curriculum-content-ui.md) are implemented
-  locally. Production migration, legacy metadata backfill and publication reference
-  checks remain pending. This is a scoped prerequisite, not a renumbered stage.
+  locally. The foundation migrations were recorded live on 2026-09-21;
+  hosted acceptance and the new scoped-publication repair remain pending.
+  This is a scoped prerequisite, not a renumbered stage.
 
 - Department-owned modules (2026-09-21): [shared versus department ownership](department-owned-modules.md)
   is implemented locally. Admins can create a module inside a department; one
   shared department identity constrains it across semesters while shared modules
   remain reusable everywhere. Module plus first placement creation is atomic.
-  Production migration and hosted acceptance remain pending.
+  The migration is recorded live; hosted acceptance remains pending.
 
 - Stage 12.3.a: [content/asset contract](stage-12-3-content-contract.md) approved
   on 2026-09-16. Limits, immutable identity rules, private staging,
@@ -32,8 +47,9 @@ This approves the roadmap direction, not service activation or spending.
   locally; 12.3.c validation/upload UI repair is locally implemented, including
   atomic freeze, strict manifests/MCQs, image preflight/decode, global identity
   checks, recoverable receipts and server-backed unsaved previews. See
-  [checks and remaining gates](stage-12-3-uploads.md). Publication, student
-  delivery and hosted acceptance remain pending; nothing was activated live.
+  [historical checks](stage-12-3-uploads.md). Publication support exists locally
+  and in the reviewed hosted function/SQL, but Studio integration required the
+  linked repair above. Student delivery and hosted acceptance remain pending.
 
 - Baseline: main at `8686330`, including repairs `1573184`, `04ff920`, `f3dd264`.
 - 7.0C: closed for the approved local audit/repair scope; see [closeout](stage-7-0c-closeout.md).
@@ -324,6 +340,8 @@ Permissions must be enforced in the backend, not just by hidden buttons. [Supaba
   - **12.4.c:** Keep drafts inaccessible through public delivery. Design separate
     delivery policies for published free content and future premium content;
     do not make premium assets public or implement payments in this stage.
+    Reconcile question IDs reserved by unpublished private V2 drafts before
+    enabling public V2 release; protect already published scored identities.
 
 Creating a module does not generate its questions. This stage must address content delivery too; database metadata alone cannot remove today’s hard-coded file dependency.
 
@@ -333,13 +351,15 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Current unit: **12.3.b–c repair**, locally implemented and tested with synthetic
-data. Next: separately authorized hosted acceptance (R2 CORS/conditional PUT,
-gateway auth, CPU/memory for the largest complete candidate), then **12.3.d**
-explicit revision-checked publication. **12.4** student delivery remains later.
-Neither a local decoder benchmark nor successful byte transport is hosted
-acceptance. No Content Studio, CS prompt/merge/crop changes or paid activation
-are included in this repair.
+Current unit: **12.3.c–d Studio integration repair**, locally tested with
+synthetic content. Database backup, scoped migration and matching Edge v6 are
+done on the existing hosted project; a small authenticated private-upload path
+passed. The additive private V2 draft-identity migration is also hosted; retry
+of the previously frozen real draft remains a manual acceptance check.
+Frontend deployment and hosted boundary/stress acceptance remain
+separate. **12.4** student delivery remains later. V2 authoring/private preview
+does not authorize block-format publication or new live scoring. A successful
+small upload does not establish maximum-candidate CPU/memory acceptance.
 Stage 12.2's additive migration must precede its admin-client deployment;
 do not create another hosted project. Production SQL and deployment need separate
 authorization. Existing department mappings are explicit admin actions, not guessed

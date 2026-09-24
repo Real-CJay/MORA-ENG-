@@ -1,5 +1,7 @@
 import { sha256 } from './core.mjs';
 import { parseStrictJSON } from './strict-json.mjs';
+import '../../../js/content_schema.js';
+const schema = globalThis.MoraContentSchema;
 const encode = value => new TextEncoder().encode(JSON.stringify(value));
 const ID = /^[A-Za-z0-9_-]{1,120}$/;
 const HASH = /^[a-f0-9]{64}$/;
@@ -11,7 +13,7 @@ const safeText = x => typeof x === 'string' && !/<\s*(?:script|iframe|object|emb
 export const assetFilename = a => `${a.assetId}.${{'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[a.mime] || 'invalid'}`;
 
 export async function validateDraft(draft, storage, options = {}) {
-  const diagnostics = { errors: [], warnings: [], identities: [] };
+  const diagnostics = { errors: [], warnings: [], identities: [], publicationEligible: true, validationVersion: 2 };
   const fail = code => { throw new Error(code); };
   let manifestHash = await sha256(encode(draft.uploads || []));
   try {
@@ -33,11 +35,18 @@ export async function validateDraft(draft, storage, options = {}) {
     manifestHash = await sha256(manifestBytes);
     const decode = b => parseStrictJSON(new TextDecoder('utf-8', { fatal: true }).decode(b));
     const m = decode(manifestBytes);
-    if (!exact(m, ['contentVersion','moduleKey','versionId','units','papers','packs','assets','questionImages']) || m.contentVersion !== 1 || m.moduleKey !== draft.moduleKey || m.versionId !== draft.draftId) fail('INVALID_MANIFEST');
+    const scopeFields = draft.placementId ? ['placementId','entryId','bucket'] : [];
+    if (!exact(m, ['contentVersion','moduleKey','versionId','units','papers','packs','assets','questionImages', ...scopeFields]) || m.contentVersion !== 1 || m.moduleKey !== draft.moduleKey || m.versionId !== draft.draftId) fail('INVALID_MANIFEST');
     if (!Array.isArray(m.units) || !Array.isArray(m.papers) || !Array.isArray(m.packs) || !Array.isArray(m.assets) || !object(m.questionImages)) fail('INVALID_MANIFEST');
+    if (draft.placementId) {
+      if (m.placementId !== draft.placementId || m.entryId !== draft.entryId || m.bucket !== draft.bucket) fail('UPLOAD_DESTINATION_MISMATCH');
+      for (const u of m.units) if (!draft.catalogUnits?.some(r => r.id === u.id && r.label === u.label)) fail('INVALID_UNIT');
+      for (const p of m.papers) if (!draft.catalogPapers?.some(r => r.year === p.year && r.label === p.label)) fail('INVALID_PAPER');
+    }
     const units = new Set(), papers = new Set(), packIds = new Set(), assets = new Map(), questions = [];
     for (const u of m.units) { if (!exact(u,['id','label']) || !Number.isInteger(u.id) || u.id < 1 || !label(u.label) || units.has(u.id)) fail('INVALID_UNIT'); units.add(u.id); }
     for (const p of m.papers) { if (!exact(p,['year','label']) || !label(p.year) || !label(p.label) || papers.has(p.year)) fail('INVALID_PAPER'); papers.add(p.year); }
+    diagnostics.units = [...units]; diagnostics.papers = [...papers];
     if (!m.packs.length || m.packs.length > 20 || m.assets.length > 200) fail('VERSION_LIMIT');
     const expectedFiles = new Set(['manifest.json']);
     for (const a of m.assets) {
@@ -56,37 +65,22 @@ export async function validateDraft(draft, storage, options = {}) {
       packIds.add(p.packId); const name = p.packId + '.json', u = names.get(name); expectedFiles.add(name);
       if (!u || u.kind !== 'pack' || u.sha256 !== p.sha256 || u.bytes !== p.bytes) fail('PACK_MISMATCH');
       const bytes = await read(name), pack = decode(bytes);
-      if (!exact(pack,['schemaVersion','subject','bucket','questions']) || pack.schemaVersion !== 2 || pack.subject !== m.moduleKey || pack.bucket !== p.bucket || !Array.isArray(pack.questions) || pack.questions.length !== p.questionCount) fail('INVALID_PACK');
+      const v2 = Array.isArray(pack?.questions) && pack.questions.some(q => q?.body !== undefined);
+      if (v2) { schema.validate(pack); diagnostics.publicationEligible = false; }
+      else if (!exact(pack,['schemaVersion','subject','bucket','questions']) || pack.schemaVersion !== 2 || !Array.isArray(pack.questions)) fail('INVALID_PACK');
+      if (pack.subject !== m.moduleKey || pack.bucket !== p.bucket || pack.questions.length !== p.questionCount) fail('INVALID_PACK');
+      if (draft.placementId && p.bucket !== draft.bucket) fail('UPLOAD_DESTINATION_MISMATCH');
+      if (v2 && schema.requiredAssets(pack).some(id => !assets.has(id))) fail('INVALID_QUESTION_IMAGE');
       for (const q of pack.questions) {
         if (!object(q) || typeof q.id !== 'string' || !ID.test(q.id) || seen.has(q.id)) fail('INVALID_QUESTION_ID_OR_FIELDS');
         seen.add(q.id);
 
         let scoredHash;
         if (q.body !== undefined) {
-          // Schema V2 Branch
-          if (Object.keys(q).some(k => !['id','body','options','answer','explanation','unit','year','hard','subject','type','stimulusId','topic','source','images','status'].includes(k))) fail('INVALID_QUESTION_ID_OR_FIELDS');
-          
-          if (!Array.isArray(q.body) || !Number.isInteger(q.unit) || !units.has(q.unit) || encode(q).length > 65536) fail('INVALID_LIVE_MCQ');
-          
-          if (q.options !== undefined && (!Array.isArray(q.options) || q.options.length < 2)) fail('INVALID_LIVE_MCQ');
-          if (q.answer === undefined || !object(q.answer)) fail('INVALID_LIVE_MCQ');
-          
-          if ((q.subject !== undefined && q.subject !== m.moduleKey) || (q.type !== undefined && !['mcq','multi_select','numeric','short_answer','structured','written','code_output','matching','image_based'].includes(q.type))) fail('UNSUPPORTED_PRESENTATION');
-          if ((p.bucket === 'pastPaper' && !papers.has(String(q.year))) || (q.year !== undefined && ((typeof q.year !== 'string' && !Number.isInteger(q.year)) || !papers.has(String(q.year))))) fail('INVALID_PAPER');
-          if (q.hard !== undefined && (typeof q.hard !== 'boolean' || q.hard !== (p.bucket === 'targetHard'))) fail('INVALID_DIFFICULTY');
-          
-          // Note: Full block typing/images validation is enforced heavily by tools/validate_questions.py.
-          // This edge validation mainly prevents arbitrary huge payloads, bad types, or unknown IDs.
-          const scanBlocks = (blocks) => {
-            for (const b of (blocks || [])) {
-              if (object(b) && b.type === 'image' && b.assetId && !assets.has(b.assetId)) fail('INVALID_QUESTION_IMAGE');
-            }
-          };
-          scanBlocks(q.body);
-          scanBlocks(q.explanation);
-          (q.options || []).forEach(o => scanBlocks(o.body));
-
-          scoredHash = await sha256(encode([q.body, q.options || [], q.answer, q.explanation || []]));
+          if (Object.hasOwn(m.questionImages,q.id)) fail('UNSUPPORTED_PRESENTATION');
+          if (!Number.isInteger(q.unit) || !units.has(q.unit) || encode(q).length > 65536) fail('INVALID_QUESTION_METADATA');
+          if (q.year !== undefined && !papers.has(q.year)) fail('INVALID_PAPER');
+          scoredHash = await sha256(encode(schema.scoredIdentity(q, pack, assets)));
         } else {
           // Schema V1 Legacy Branch
           if (Object.keys(q).some(k => !['id','text','opts','ans','unit','year','hard','exp','context','subject','type'].includes(k))) fail('INVALID_QUESTION_ID_OR_FIELDS');
@@ -100,6 +94,7 @@ export async function validateDraft(draft, storage, options = {}) {
           scoredHash = await sha256(encode([q.text, q.opts, q.ans, q.context || '', imageHash]));
         }
 
+        if (draft.placementId && (draft.bucket === 'pastPaper' ? String(q.year) !== draft.entryKey : q.unit !== draft.entryKey)) fail('UPLOAD_DESTINATION_MISMATCH');
         const previous = Object.hasOwn(options.inventory.ids, q.id) ? options.inventory.ids[q.id] : null;
         if (previous && (previous.length !== 1 || previous[0].moduleKey !== m.moduleKey || previous[0].scoredHash !== scoredHash)) fail('BUNDLED_QUESTION_ID_CONFLICT');
         diagnostics.identities.push({ id: q.id, scoredHash }); questions.push(q);

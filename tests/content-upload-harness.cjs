@@ -1,16 +1,16 @@
 const {fixture,packageFiles,encode}=require('./content-upload-fixture.cjs');
 let backend;
-async function get(){if(!backend)backend=fixture();return backend;}
+async function get(){if(!backend)backend=fixture({scoped:true});return backend;}
 async function handle(req,res,pathname){
-  if(!['/content-upload-test','/functions/v1/content-upload','/__content-fixture'].includes(pathname)&&!pathname.startsWith('/__content-put/'))return false;
+  if(!['/content-upload-test','/functions/v1/content-upload','/__content-fixture','/__content-curriculum'].includes(pathname)&&!pathname.startsWith('/__content-put/'))return false;
   try {
     const f=await get();
     if(pathname==='/content-upload-test'){
       const files=await packageFiles();
       res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Synthetic upload test</title>
-      <link rel="stylesheet" href="/quiz_style.css"><style>body{padding:24px}#host{max-width:960px;margin:auto}button{margin:6px}input{display:block;margin:8px}fieldset{padding:20px}h1{font-size:28px}</style>
+      <link rel="stylesheet" href="/quiz_style.css"><link rel="stylesheet" href="/vendor/katex/katex.min.css"><script src="/vendor/katex/katex.min.js"></script><script src="/vendor/katex/contrib/auto-render.min.js"></script><style>body{padding:24px}#host{max-width:960px;margin:auto}button{margin:6px}input{display:block;margin:8px}fieldset{padding:20px}h1{font-size:28px}</style>
       <h1>Local synthetic upload test</h1><p>No live backend, real question banks, progress saves or charges. Full SQL + handler; storage is in memory.</p>
-      <button onclick="sample()">Select synthetic files</button><button onclick="sample(true)">Select invalid answer</button>
+      <button onclick="sample()">Load synthetic V2</button><button onclick="sample(true)">Select invalid answer</button>
       <button onclick="switchRole(true)">Admin</button><button onclick="switchRole(false)">Student</button>
       <button onclick="loseNext=true">Lose next completion response</button><button onclick="delayNext=true">Delay next request</button>
       <div id="host"></div><script>
@@ -24,15 +24,52 @@ async function handle(req,res,pathname){
         const result=await nativeFetch(url,options);if(loseNext&&a==='complete'){loseNext=false;throw Error('Simulated lost acknowledgement. Retry safely.');}return result;};
       function switchRole(value){admin=value;authGeneration++;dispatchEvent(new Event('mora-auth-ready'));if(admin)MoraContentStudio.open({host:document.getElementById('host')});}
       async function sample(invalid=false){
+        if(!admin)return;
         MoraContentStudio.open({host:document.getElementById('host')});
-        const source=${JSON.stringify(Object.fromEntries(Object.entries(files).map(([n,b])=>[n,new TextDecoder().decode(b)])))};
-        if(invalid){const p=JSON.parse(source['sample.json']);p.questions[0].ans=99;source['sample.json']=JSON.stringify(p);const m=JSON.parse(source['manifest.json']),b=new TextEncoder().encode(source['sample.json']);m.packs[0].bytes=b.length;m.packs[0].sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');source['manifest.json']=JSON.stringify(m);}
-        const inputs=document.querySelectorAll('input[type=file]');
-        ['manifest.json','sample.json'].forEach((name,i)=>{const dt=new DataTransfer();dt.items.add(new File([source[name]],name,{type:'application/json'}));inputs[i].files=dt.files;});
+        for(let i=0;i<100&&!document.querySelector('#studio-semesterId');i++)await new Promise(r=>setTimeout(r,20));
+        const choose=(id,value)=>{const input=document.getElementById('studio-'+id);input.value=value;input.dispatchEvent(new Event('change'));};
+        choose('semesterId','sem1');choose('moduleKey','math');choose('entryId','unit_math_one');
+        const click=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text).click();
+        click('3. Validate & Merge');
+        const pack={schemaVersion:2,subject:'math',bucket:'pastUnit',stimuli:{},images:{},questions:[
+          {id:'studio_synthetic_mcq',source:{order:1,qno:'1'},type:'mcq',unit:1,body:[{type:'code',language:'python',value:'print(1 + 1)'},{type:'text',value:'What does the code print?'}],
+           options:[{label:'a',body:[{type:'text',value:'1'}]},{label:'b',body:[{type:'text',value:'2'}]}],
+           answer:{mode:'single',value:'b'},explanation:[{type:'text',value:'Two is larger than one.'}]},
+          {id:'studio_synthetic_exact',source:{order:2,qno:'2'},type:'numeric',unit:1,body:[{type:'text',value:'Enter both numbers whose square is four.'}],
+           answer:{mode:'numeric',value:[-2,2],matchMode:'all',tolerance:0},explanation:[]}
+        ]};
+        if(invalid)pack.questions[0].answer={};
+        document.querySelector('textarea').value=JSON.stringify(pack);
+        click('Validate & Add Chunk');
+        if(!invalid){click('Merge & Save to Studio');click('5. Private Testing');}
       }
-      </script><script>window.MoraCurriculum={adminSnapshot:async()=>{const result=${JSON.stringify(require('./curriculum-fixture.cjs').contentSnapshot())};result.visibility='admin';return result;}};</script><script src="/js/curriculum_content_metadata.js"></script><script src="/js/app_content_studio.js"></script><script>MoraContentStudio.open({host:document.getElementById('host')});</script>`);
+      </script><script>window.MoraCurriculum={
+        adminSnapshot:async()=>{const response=await fetch('/__content-curriculum',{headers:{Authorization:'Bearer '+getUserId()}});if(!response.ok)throw Error('CATALOG_UNAVAILABLE');return response.json();},
+        write:async(entity,action,id,patch,revision)=>{const response=await fetch('/__content-curriculum',{method:'POST',headers:{Authorization:'Bearer '+getUserId(),'Content-Type':'application/json'},body:JSON.stringify({entity,action,id,patch,revision})});const result=await response.json();if(!response.ok)throw Error(result.error);return result.revision;}
+      };</script><script src="/js/curriculum_content_metadata.js"></script><script src="/js/content_schema.js"></script><script src="/js/app_content_upload.js"></script><script src="/js/app_content_studio.js"></script><script>MoraContentStudio.open({host:document.getElementById('host')});</script>`);
     }else if(pathname==='/__content-fixture'){
       res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({drafts:(await f.db.query('select count(*) from mora_private.content_drafts')).rows[0].count,objects:f.objects.size}));
+    }else if(pathname==='/__content-curriculum'){
+      const send=(status,value)=>res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(value));
+      if(req.headers.authorization!=='Bearer '+f.admin){send(403,{error:'ADMIN_REQUIRED'});return true;}
+      if(req.method==='GET'){send(200,structuredClone(f.catalog));return true;}
+      if(req.method!=='POST'){send(405,{error:'METHOD_NOT_ALLOWED'});return true;}
+      let n=0;const parts=[];for await(const part of req){n+=part.length;if(n>4096)throw Error('TEST_SIZE_LIMIT');parts.push(part);}
+      const {entity,action,id,patch,revision}=JSON.parse(Buffer.concat(parts).toString('utf8'));
+      if(!['units','papers'].includes(entity)||!['create','update'].includes(action)||!/^\w[\w-]{0,63}$/.test(id)||!patch||typeof patch!=='object'){send(400,{error:'INVALID_CATALOG_WRITE'});return true;}
+      if(revision!==f.catalog.revision){send(409,{error:'CATALOG_CONFLICT'});return true;}
+      const key=entity==='units'?'unit_key':'paper_key',existing=f.catalog[entity].find(row=>row.id===id);
+      if(action==='create'){
+        const valid=typeof patch.label==='string'&&!!patch.label.trim()&&patch.label.length<=120&&patch.status==='draft'&&patch.sort_order===0&&f.catalog.placements.some(p=>p.id===patch.placement_id&&p.status!=='archived')&&
+          (entity==='units'?Number.isInteger(patch.unit_key)&&patch.unit_key>0:typeof patch.paper_key==='string'&&!!patch.paper_key.trim()&&patch.paper_key===patch.paper_key.trim()&&patch.paper_key.length<=120);
+        if(!valid||existing||f.catalog[entity].some(row=>row.placement_id===patch.placement_id&&row[key]===patch[key])){send(400,{error:'INVALID_CATALOG_WRITE'});return true;}
+        await f.db.query(`insert into public.curriculum_${entity}(id,placement_id,${key},label,status) values($1,$2,$3,$4,'draft')`,[id,patch.placement_id,patch[key],patch.label]);
+        f.catalog[entity].push({id,...patch});
+      }else{
+        if(!existing||existing.status==='archived'||Object.keys(patch).length!==1||typeof patch.label!=='string'||!patch.label.trim()||patch.label.length>120){send(400,{error:'INVALID_CATALOG_WRITE'});return true;}
+        await f.db.query(`update public.curriculum_${entity} set label=$1 where id=$2`,[patch.label,id]);existing.label=patch.label;
+      }
+      f.catalog.revision++;send(200,{revision:f.catalog.revision});
     }else{
       let n=0;const chunks=[];for await(const b of req){n+=b.length;if(n>2097152)throw Error('TEST_SIZE_LIMIT');chunks.push(b);}const bytes=new Uint8Array(Buffer.concat(chunks));
       if(pathname.startsWith('/__content-put/')){

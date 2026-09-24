@@ -1,0 +1,154 @@
+const {test,before,after,beforeEach}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const {webcrypto}=require('node:crypto'),{fixture}=require('./content-upload-fixture.cjs');
+let f;before(async()=>{f=await fixture({scoped:true});});beforeEach(async()=>f.resetRate());after(async()=>f?.db.close());
+class Element{
+ constructor(tag){this.tag=tag;this.children=[];this.handlers={};this.isConnected=true;this.textContent='';this.value='';this.files=[];this._style={};}
+ get style(){return this._style;}set style(v){this._style=typeof v==='string'?{cssText:v}:v;}
+ append(...xs){this.children.push(...xs);}appendChild(x){this.append(x);}replaceChildren(...xs){this.children=xs;}
+ setAttribute(k,v){this[k]=v;}addEventListener(k,fn){if(fn)(this.handlers[k]||=[]).push(fn);}focus(){}
+ querySelector(sel){return all(this).find(x=>sel[0]==='#'?x.id===sel.slice(1):x.tag===sel);}
+ click(){if(this.disabled)return;for(const fn of this.handlers.click||[])fn({target:this,preventDefault(){}});}
+}
+const all=e=>[e,...e.children.flatMap(all)],text=e=>all(e).map(x=>x.textContent).join(' ');
+async function settle(host,label){for(let i=0;i<2000;i++){if(text(host).includes(label))return;await new Promise(setImmediate);}assert.fail(text(host));}
+function ui(receipts=new Map()){
+ const host=new Element('div'),calls=[],copied=[],writes=[],catalog=structuredClone(f.catalog),c={console,DOMException,AbortController,crypto:webcrypto,Blob,File,TextEncoder,Uint8Array,URL,setTimeout,clearTimeout,
+  navigator:{onLine:true,clipboard:{writeText:async value=>{copied.push(value);}}},document:{createElement:t=>new Element(t),createTextNode:t=>Object.assign(new Element('#text'),{textContent:t})},
+  sessionStorage:{getItem:k=>receipts.get(k)||null,setItem:(k,v)=>receipts.set(k,v),removeItem:k=>receipts.delete(k)},
+  owner:f.admin,admin:true,authGeneration:0,SUPABASE_URL:'http://local.test',SUPABASE_ANON:'synthetic',confirm:()=>true,handlers:{}};
+ c.window=c;c.getUserId=()=>c.owner;c.isAdmin=()=>c.admin;c.addEventListener=(n,fn)=>(c.handlers[n]||=[]).push(fn);c.removeEventListener=()=>{};
+ c.MoraCurriculum={adminSnapshot:async()=>structuredClone(catalog),write:async(entity,action,id,patch,revision)=>{
+  writes.push({entity,action,id,patch,revision});
+  if(!c.admin)throw Error('ADMIN_REQUIRED');
+  if(c.writeHold)await c.writeHold;
+  if(revision!==catalog.revision)throw Error('CATALOG_CONFLICT');
+  if(action==='create'){
+    if(catalog[entity].some(row=>row.id===id||row.placement_id===patch.placement_id&&row[entity==='units'?'unit_key':'paper_key']===patch[entity==='units'?'unit_key':'paper_key']))throw Error('DUPLICATE');
+    catalog[entity].push({id,...patch});
+  }else{
+    const row=catalog[entity].find(row=>row.id===id);if(!row)throw Error('CATALOG_NOT_FOUND');Object.assign(row,patch);
+  }
+  catalog.revision++;
+  if(c.loseWrite){c.loseWrite=false;throw Error('Lost acknowledgement');}
+  return catalog.revision;
+ }};
+ c.fetch=async(url,options)=>{
+  if(options.signal.aborted)throw new DOMException('Aborted','AbortError');
+  if(options.method==='PUT'){
+    const slot=await f.manage(f.admin,'slot',{uploadId:c.slot});
+    if(f.objects.has(slot.objectKey))return new Response(null,{status:412});
+    f.objects.set(slot.objectKey,new Uint8Array(await options.body.arrayBuffer()));return new Response();
+  }
+  const input=JSON.parse(options.body);calls.push(input);if(c.hold)await c.hold;
+  const response=await f.handler(new Request(url,options));
+  if(input.action==='reserve'&&response.ok)c.slot=(await response.clone().json()).uploadId;
+  if(input.action===c.lose){c.lose=null;throw Error('Lost acknowledgement');}return response;
+ };
+ vm.createContext(c);vm.runInContext('const _sb={auth:{getSession:async()=>({data:{session:{access_token:owner,user:{id:owner}}}})}};',c);
+ for(const file of ['curriculum_content_metadata.js','content_schema.js','app_content_upload.js','app_content_studio.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../js',file),'utf8'),c);
+ c.MoraContentStudio.open({host});
+ const click=label=>{const b=all(host).find(x=>x.tag==='button'&&x.textContent===label);assert.ok(b,label);b.click();};
+ const select=(name,value)=>{const el=all(host).find(x=>x.name===name);assert.ok(el,name);el.value=value;for(const fn of el.handlers.change||[])fn({target:el});};
+ const input=(name,value)=>{const el=all(host).find(x=>x.name===name);assert.ok(el,name);el.value=value;for(const fn of el.handlers.input||[])fn({target:el});};
+ async function assemble(mutate=()=>{}){
+  await settle(host,'Choose a unit');select('semesterId','sem1');select('moduleKey','math');select('entryId','unit_math_one');click('3. Validate & Merge');
+  const pack={schemaVersion:2,subject:'math',bucket:'pastUnit',stimuli:{},images:{},questions:[{id:'studio_ui_question',source:{order:1,qno:'1'},type:'mcq',unit:1,body:[{type:'text',value:'Choose two.'}],options:[{label:'a',body:[{type:'text',value:'One'}]},{label:'b',body:[{type:'text',value:'Two'}]}],answer:{mode:'single',value:'b'}}]};
+  mutate(pack);all(host).find(x=>x.tag==='textarea').value='```json\n'+JSON.stringify(pack)+'\n```';click('Validate & Add Chunk');
+ }
+ return {c,host,calls,copied,writes,catalog,click,select,input,assemble,receipts};
+}
+test('actual Studio packages placement context and resumes the same draft after a lost acknowledgement',async()=>{
+ const u=ui();await u.assemble();u.click('Merge & Save to Studio');u.click('5. Private Testing');u.c.lose='complete';u.click('Upload Private Draft');
+ await settle(u.host,'Lost acknowledgement');const begin=u.calls.find(c=>c.action==='begin').payload;assert.equal(begin.placementId,'sem1_math');assert.equal(begin.entryId,'unit_math_one');
+ u.click('Retry same draft');await settle(u.host,'Preview-only V2 format');assert.equal(u.calls.filter(c=>c.action==='begin').at(-1).payload.operationId,begin.operationId);
+ u.click('6. Public Release');assert.ok(!all(u.host).some(x=>x.textContent==='Publish publicly'));
+ u.click('1. Setup');u.select('semesterId','sem2');u.click('5. Private Testing');assert.ok(!text(u.host).includes('Load verified preview'));
+ u.c.MoraContentStudio.close();
+});
+test('actual Studio rejects empty answers and invalid destination metadata before upload',async()=>{
+ const a=ui();await a.assemble(p=>p.questions[0].answer={});assert.ok(text(a.host).includes('INVALID_ANSWER'));assert.ok(!text(a.host).includes('Merge & Save to Studio'));a.c.MoraContentStudio.close();
+ const b=ui();await b.assemble(p=>p.questions[0].unit=99);assert.ok(text(b.host).includes('INVALID_UNIT'));assert.ok(!text(b.host).includes('Merge & Save to Studio'));assert.equal(b.calls.length,0);b.c.MoraContentStudio.close();
+});
+test('corrected chunk replaces its predecessor and shows its source range',async()=>{
+ const u=ui();await u.assemble(p=>{p.questions[0].source={order:3,qno:'3'};});
+ assert.match(text(u.host),/source 3–3/);
+ u.click('Edit / replace');
+ const field=all(u.host).find(x=>x.tag==='textarea'),pack=JSON.parse(field.value.replace(/^```json\s*|\s*```$/g,''));
+ pack.questions[0].source={order:2,qno:'2'};field.value=JSON.stringify(pack);
+ u.click('Validate & Replace Selected Chunk');
+ assert.match(text(u.host),/Chunks \(1\/1 valid, 1 questions\)/);
+ assert.match(text(u.host),/source 2–2/);
+ assert.ok(!text(u.host).includes('source 3–3'));
+ u.c.MoraContentStudio.close();
+});
+test('past-paper prompts require registered numeric units and explain missing-unit correction without guessing',async()=>{
+ const u=ui();await settle(u.host,'Choose a unit');u.select('semesterId','sem1');u.select('moduleKey','math');u.select('bucket','pastPaper');u.select('entryId','paper_math_2024');
+ u.click('Copy Prompt to Clipboard');await new Promise(setImmediate);assert.match(u.copied.at(-1),/"questionTypes": \["mcq", "code_output"\]/);assert.doesNotMatch(u.copied.at(-1),/algorithm_trace/);
+ u.click('2. Master Prompts');u.click('Copy Master Prompt');await new Promise(setImmediate);
+ assert.match(u.copied.at(-1),/unit: positive integer/);assert.match(u.copied.at(-1),/1 \(Synthetic unit one\)/);assert.match(u.copied.at(-1),/2 \(Synthetic draft unit\)/);assert.match(u.copied.at(-1),/year: MUST BE "2024 Batch A"/);assert.match(u.copied.at(-1),/numeric exact: \{"mode":"numeric","value":3\.14,"tolerance":0\}/);assert.doesNotMatch(u.copied.at(-1),/unit: string or number/);
+ const chunkInput=()=>all(u.host).find(x=>x.tag==='textarea');
+ chunkInput().value=JSON.stringify([{chunk:1,questions:'1-2',questionTypes:['algorithm_trace'],blockTypes:['text'],answerModes:['single']}]);u.click('Import Chunks');assert.match(text(u.host),/questionTypes must list only supported values/);
+ chunkInput().value=JSON.stringify([{chunk:1,questions:'1-2',questionTypes:['code_output'],blockTypes:['text','code'],answerModes:['text']}]);u.click('Import Chunks');u.click('Copy');await new Promise(setImmediate);assert.match(u.copied.at(-1),/Every question needs a numeric unit/);assert.match(u.copied.at(-1),/"year":"2024 Batch A"/);
+ u.click('3. Validate & Merge');
+ const pack={schemaVersion:2,subject:'math',bucket:'pastPaper',stimuli:{},images:{},questions:[{id:'paper_synthetic_q1',source:{order:1,qno:'1'},type:'mcq',year:'2024 Batch A',body:[{type:'text',value:'Synthetic question'}],options:[{label:'a',body:[{type:'text',value:'One'}]},{label:'b',body:[{type:'text',value:'Two'}]}],answer:{mode:'single',value:'b'}}]};
+ const input=all(u.host).find(x=>x.tag==='textarea');input.value=JSON.stringify(pack);u.click('Validate & Add Chunk');assert.match(text(u.host),/INVALID_QUESTION_FIELDS/);
+ u.click('Copy Correction Prompt');await new Promise(setImmediate);assert.match(u.copied.at(-1),/paper_synthetic_q1/);assert.match(u.copied.at(-1),/numeric "unit"/);assert.match(u.copied.at(-1),/1 \(Synthetic unit one\)/);assert.match(u.copied.at(-1),/question types/);assert.match(u.copied.at(-1),/ask me to classify/);
+ pack.questions[0].unit='unknown';u.click('Remove');all(u.host).find(x=>x.tag==='textarea').value=JSON.stringify(pack);u.click('Validate & Add Chunk');assert.match(text(u.host),/INVALID_QUESTION_METADATA/);
+ pack.questions[0].unit=1;u.click('Remove');all(u.host).find(x=>x.tag==='textarea').value=JSON.stringify(pack);u.click('Validate & Add Chunk');assert.match(text(u.host),/Chunk 1: ✓ Valid/);u.c.MoraContentStudio.close();
+});
+test('Setup creates placement-owned draft units and papers, selects them, and renames labels',async()=>{
+ const u=ui();await settle(u.host,'Choose a unit');u.select('semesterId','sem1');u.select('moduleKey','math');
+ u.click('New unit');u.input('unit_key','3');u.input('entry_label','Synthetic unit three');u.click('Save draft');await settle(u.host,'Saved and confirmed');
+ const unit=u.catalog.units.find(row=>row.unit_key===3);assert.equal(unit.placement_id,'sem1_math');assert.equal(unit.status,'draft');assert.equal(u.host.querySelector('#studio-entryId').value,unit.id);
+ u.click('Rename selected');u.input('entry_label','Renamed synthetic unit');u.click('Save name');await settle(u.host,'Saved and confirmed');assert.equal(unit.label,'Renamed synthetic unit');assert.equal(unit.unit_key,3);
+ u.click('New past paper');u.input('paper_key','2025 Session A');u.input('entry_label','Synthetic 2025 paper');u.click('Save draft');await settle(u.host,'Saved and confirmed');
+ const paper=u.catalog.papers.find(row=>row.paper_key==='2025 Session A');assert.equal(paper.placement_id,'sem1_math');assert.equal(paper.status,'draft');assert.equal(u.host.querySelector('#studio-bucket').value,'pastPaper');assert.equal(u.host.querySelector('#studio-entryId').value,paper.id);
+ assert.equal(u.writes.length,3);assert.ok(u.writes.every(w=>w.entity==='units'||w.entity==='papers'));u.c.MoraContentStudio.close();
+});
+test('Setup assigns the next unit number when the number is left empty',async()=>{
+ const u=ui();await settle(u.host,'Choose a unit');u.select('semesterId','sem1');u.select('moduleKey','math');
+ u.click('New unit');assert.equal(all(u.host).find(x=>x.name==='unit_key').value,'');
+ u.input('entry_label','Automatic unit');u.click('Save draft');await settle(u.host,'Saved and confirmed');
+ const first=u.catalog.units.find(row=>row.label==='Automatic unit');assert.equal(first.unit_key,3);
+ u.click('New unit');u.input('entry_label','Automatic following unit');u.click('Save draft');await settle(u.host,'Saved and confirmed');
+ assert.equal(u.catalog.units.find(row=>row.label==='Automatic following unit').unit_key,4);
+ assert.equal(u.writes[0].patch.unit_key,3);assert.equal(u.writes[1].patch.unit_key,4);u.c.MoraContentStudio.close();
+});
+test('Setup imports an existing complete V2 JSON directly to Guided Cropping',async()=>{
+ const u=ui();await settle(u.host,'Choose a unit');u.select('semesterId','sem1');u.select('moduleKey','math');u.select('entryId','unit_math_one');
+ const pack={schemaVersion:2,subject:'math',bucket:'pastUnit',stimuli:{},images:{},questions:[{id:'direct_import_q1',type:'mcq',unit:1,body:[{type:'text',value:'Synthetic question'}],options:[{label:'a',body:[{type:'text',value:'One'}]},{label:'b',body:[{type:'text',value:'Two'}]}],answer:{mode:'single',value:'b'}}]};
+ u.input('full_json',JSON.stringify({...pack,subject:'wrong'}));u.click('Validate full JSON & open cropping');
+ assert.match(text(u.host),/CHUNK_DESTINATION_MISMATCH/);assert.equal(u.host.querySelector('#studio-entryId').value,'unit_math_one');
+ u.input('full_json','```json\n'+JSON.stringify(pack)+'\n```');u.click('Validate full JSON & open cropping');
+ assert.match(text(u.host),/4\. Guided Cropping/);assert.match(text(u.host),/No image blocks found/);
+ assert.equal(u.c.MoraContentStudio.canLeave(),true);u.click('5. Private Testing');assert.ok(text(u.host).includes('Upload Private Draft'));
+ assert.equal(u.calls.length,0);u.c.MoraContentStudio.close();
+});
+test('Setup reconciles a lost save acknowledgement and protects conflicting edits',async()=>{
+ const u=ui();await settle(u.host,'Choose a unit');u.select('semesterId','sem1');u.select('moduleKey','math');
+ u.click('New past paper');u.input('paper_key','2026 Session B');u.input('entry_label','Synthetic paper B');u.c.loseWrite=true;u.click('Save draft');await settle(u.host,'Saved and confirmed');
+ assert.equal(u.catalog.papers.filter(row=>row.paper_key==='2026 Session B').length,1);assert.equal(u.writes.length,1);
+ u.click('Rename selected');u.input('entry_label','Revised paper B');u.catalog.revision++;u.click('Save name');await settle(u.host,'Another edit changed the curriculum');
+ assert.equal(u.catalog.papers.find(row=>row.paper_key==='2026 Session B').label,'Synthetic paper B');assert.equal(u.writes.length,2);
+ u.click('Save name');await settle(u.host,'Saved and confirmed');assert.equal(u.catalog.papers.find(row=>row.paper_key==='2026 Session B').label,'Revised paper B');u.c.MoraContentStudio.close();
+});
+test('Setup can create the missing unit and paper for a module with no content entries',async()=>{
+ const u=ui();await settle(u.host,'Choose a unit');u.select('semesterId','sem1');u.select('moduleKey','empty');
+ u.click('New past paper');u.input('paper_key','2024');u.input('entry_label','Synthetic first paper');u.click('Save draft');await settle(u.host,'Saved and confirmed');
+ u.click('2. Master Prompts');assert.match(text(u.host),/No units are registered/);
+ u.click('1. Setup');u.click('New unit');u.input('unit_key','1');u.input('entry_label','Synthetic first unit');u.click('Save draft');await settle(u.host,'Saved and confirmed');
+ u.select('bucket','pastPaper');u.select('entryId',u.catalog.papers.find(row=>row.paper_key==='2024'&&row.placement_id==='empty_module').id);
+ u.click('2. Master Prompts');assert.ok(!text(u.host).includes('No units are registered'));assert.equal(u.catalog.units.filter(row=>row.placement_id==='empty_module').length,1);u.c.MoraContentStudio.close();
+});
+test('account change while Studio upload is delayed clears UI and ignores the late response',async()=>{
+ const u=ui();await u.assemble();u.click('Merge & Save to Studio');u.click('5. Private Testing');let release;u.c.hold=new Promise(r=>release=r);u.click('Upload Private Draft');
+ for(let i=0;i<1000&&!u.calls.length;i++)await new Promise(setImmediate);assert.equal(u.calls.length,1);
+ u.c.admin=false;u.c.owner=f.student;u.c.authGeneration++;for(const fn of u.c.handlers['mora-auth-ready'])fn();release();
+ for(let i=0;i<30;i++)await new Promise(setImmediate);assert.equal(u.host.children.length,0);assert.equal(u.calls.length,1);
+});
+test('Studio upload timeout exposes an explicit retry and never starts another operation automatically',async()=>{
+ const u=ui();await u.assemble();u.click('Merge & Save to Studio');u.click('5. Private Testing');
+ u.c.setTimeout=(fn,ms)=>setTimeout(fn,ms===30000?10:ms);let release;u.c.hold=new Promise(r=>release=r);
+ u.click('Upload Private Draft');await settle(u.host,'Request timed out');assert.equal(u.calls.length,1);
+ assert.ok(text(u.host).includes('Retry same draft'));u.c.MoraContentStudio.close();release();
+});

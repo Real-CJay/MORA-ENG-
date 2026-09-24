@@ -5,9 +5,33 @@
   "questionTypes": ["mcq", "multi_select", "numeric", "short_answer", "structured", "written", "code_output", "matching", "image_based"],
   "answerModes": ["single", "multiple", "numeric", "text", "self_mark", "manual"],
   "blockTypes": ["text", "math", "code", "table", "image"],
-  "excludedUntracked": ["AI exports/*", ".local-reports/*", "scratch/app_content_studio_v1.js"],
+  "excludedUntracked": [
+    "AI exports/*",
+    ".local-reports/*",
+    "scratch/app_content_studio_v1.js",
+    "apply_fixes.js",
+    "cropTab.js",
+    "cropTab2.js",
+    "cropTab3.js",
+    "fix_croptab.js",
+    "fix_inject.js",
+    "fix_inject2.js",
+    "fix_manifest.js",
+    "fix_upload.js",
+    "run_test.js",
+    "test_rpc.js",
+    "vendor/highlight/LICENSE",
+    "vendor/highlight/github-dark.min.css",
+    "vendor/highlight/highlight.min.js"
+  ],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "content-studio": {
+      "revision": 1,
+      "paths": ["js/content_schema.js", "js/app_content_studio.js", "js/app_content_upload.js", "js/question_renderer.js", "quiz_style.css", "index.html", "service-worker.js", "supabase/functions/content-upload/*", "supabase/migrations/*_studio_scope_validation.sql", "supabase/migrations/*_private_v2_draft_identity.sql", "tests/content-studio*.cjs", "tests/content-upload*.cjs", "docs/content-studio-repair.md"],
+      "tests": ["content-studio", "content-validation", "content-uploads", "curriculum-content-ui", "offline", "sync"],
+      "manual": "Use --content-upload: in Studio Setup create draft unit/past paper, rename its label with key unchanged, then select a destination and paste complete V2 JSON. Validate chunks in reverse order, inspect source ranges and replace one corrected chunk; merged/exported/cropped questions remain in source order. Upload/retry, private code-panel and option-row preview, exact numeric marking, preview-only public refusal, role switch and narrow viewport. For hosted browser uploads, verify exact UPLOAD_ALLOWED_ORIGINS OPTIONS preflight. Apply reviewed scoped migration before Edge/client deployment; authenticated hosted R2 acceptance remains separate."
+    },
     "department-modules": {
       "revision": 2,
       "paths": ["supabase/migrations/*_department_owned_modules.sql", "docs/department-owned-modules.md", "docs/curriculum-content-handoff-*.md"],
@@ -18,7 +42,7 @@
       "revision": 1,
       "paths": ["js/curriculum_content_metadata.js", "js/app_content_studio.js", "tests/curriculum-content-ui.*", "docs/curriculum-content-ui.md"],
       "tests": ["curriculum-content-ui", "curriculum-content-metadata", "curriculum-admin", "curriculum-runtime", "offline"],
-      "manual": "Run both curriculum admin browser suites at desktop and mobile sizes against --curriculum-admin. Covers placement-owned draft unit/paper creation, semester-specific selection, stable keys, conflicts/uncertain outcomes, capability gates and stale reads. Studio's later tabs remain placeholders."
+      "manual": "Run curriculum admin browser checks against --curriculum-admin for placement-owned unit/paper creation and selection. Test Studio upload/preview separately with --content-upload; no real content or live writes."
     },
     "curriculum-content-metadata": {
       "revision": 1,
@@ -28,9 +52,9 @@
     },
     "content-uploads": {
       "revision": 2,
-      "paths": ["supabase/migrations/*_content_upload_reservations.sql", "supabase/migrations/*_content_validation.sql", "supabase/migrations/*_content_validation_repair.sql", "supabase/migrations/*_content_publication.sql", "supabase/functions/content-upload/*", "supabase/config.toml", "tests/content-upload*.cjs", "tests/content-validation.test.cjs", "tests/image-fixtures.mjs", "tests/package.json", "tests/package-lock.json", "docs/stage-12-3-uploads.md", "docs/stage-12-3-content-contract.md", "js/app_content_upload.js", "tools/quiz_manager.py", "tools/content_upload_package.py", "tools/tests/test_content_upload_package.py", "subject_data/*.js", "IMAGES/*", "js/app_admin_tabs.js", "tests/serve.cjs"],
+      "paths": ["supabase/migrations/*_content_upload_reservations.sql", "supabase/migrations/*_content_validation.sql", "supabase/migrations/*_content_validation_repair.sql", "supabase/migrations/*_content_publication.sql", "supabase/migrations/*_private_v2_draft_identity.sql", "supabase/functions/content-upload/*", "supabase/config.toml", "tests/content-upload*.cjs", "tests/content-validation.test.cjs", "tests/image-fixtures.mjs", "tests/package.json", "tests/package-lock.json", "docs/stage-12-3-uploads.md", "docs/stage-12-3-content-contract.md", "js/app_content_upload.js", "tools/quiz_manager.py", "tools/content_upload_package.py", "tools/tests/test_content_upload_package.py", "subject_data/*.js", "IMAGES/*", "js/app_admin_tabs.js", "tests/serve.cjs"],
       "tests": ["content-uploads", "content-validation", "content-package", "bundled-inventory"],
-      "manual": "Use --content-upload synthetic harness: upload, retry after lost acknowledgement, verified answer preview, invalid content refusal and role changes. Run the documented Deno image suite separately. Hosted R2 conditional PUT, signed length, CORS, JWT and aggregate Edge CPU/memory acceptance remain gated. No publication or student delivery."
+      "manual": "Use --content-upload synthetic Studio harness: upload, retry after lost acknowledgement, verified answer preview, invalid content refusal and role changes. Test publication/rollback with scoped synthetic database tests. Run the Deno image suite separately. Hosted R2 conditional PUT, signed length, CORS, JWT and aggregate Edge CPU/memory acceptance remain gated. Student delivery remains Stage 12.4."
     },
     "guest-statistics": {
       "revision": 1,

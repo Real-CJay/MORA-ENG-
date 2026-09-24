@@ -8,22 +8,49 @@
   function button(text, action) { const b = node('button', text); b.type = 'button'; b.addEventListener('click', action); return b; }
   function assertCurrent(s) { if (!current(s) || s.controller.signal.aborted) throw new DOMException('Upload cancelled', 'AbortError'); }
   async function hash(file) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())), x => x.toString(16).padStart(2, '0')).join(''); }
+  async function deadline(s, work) {
+    let timer;
+    const expired=new Promise((_,reject)=>{timer=setTimeout(()=>{
+      reject(new Error('Request timed out. Retry will reconcile the same operation.'));s.controller.abort();
+    },30000);});
+    try{return await Promise.race([work(),expired]);}finally{clearTimeout(timer);}
+  }
   async function rpc(s, action, payload, binary) {
+    return deadline(s,()=>rpcRequest(s,action,payload,binary));
+  }
+  async function rpcRequest(s, action, payload, binary) {
     assertCurrent(s);
     if (!navigator.onLine) throw new Error('Offline. Reconnect and use Retry.');
     // auth.js declares a classic-script lexical binding, not window._sb.
     const { data, error } = await _sb.auth.getSession();
     assertCurrent(s);
     if (error || !data.session?.access_token || data.session.user.id !== s.owner) throw new Error('Sign in again before uploading.');
-    const response = await fetch(SUPABASE_URL + '/functions/v1/content-upload', {
-      method: 'POST', signal: s.controller.signal,
-      headers: { Authorization: 'Bearer ' + data.session.access_token, apikey: SUPABASE_ANON, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, payload })
-    });
+    let response;
+    try {
+      response = await fetch(SUPABASE_URL + '/functions/v1/content-upload', {
+        method: 'POST', signal: s.controller.signal,
+        headers: { Authorization: 'Bearer ' + data.session.access_token, apikey: SUPABASE_ANON, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, payload })
+      });
+    } catch (error) {
+      assertCurrent(s);
+      if (error?.name === 'TypeError') throw new Error('Upload network/CORS request failed. Check that UPLOAD_ALLOWED_ORIGINS includes this exact site origin (' + (window.location?.origin || 'current origin') + ') and the Edge Function is deployed.');
+      throw error;
+    }
     assertCurrent(s);
-    if (!response.ok) { const result = await response.json().catch(() => ({})); const error = new Error(result.error || 'Upload service unavailable.'); error.code = result.error; throw error; }
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      const message = result.error === 'UPLOAD_QUESTION_ID_CONFLICT'
+        ? 'Question ID conflict: an ID is already registered with different scored content. Review changed questions and their IDs before creating another draft; existing progress may depend on those IDs.'
+        : result.error || 'Upload service unavailable.';
+      const error = new Error(message); error.code = result.error; throw error;
+    }
     const result = binary ? await response.blob() : await response.json(); assertCurrent(s); return result;
   }
+  const destination = s => {
+    const t=s.plan.template;
+    return t.placementId ? {moduleKey:t.moduleKey,placementId:t.placementId,entryId:t.entryId,bucket:t.bucket} : {moduleKey:t.moduleKey};
+  };
   function release(s) { for (const url of s.urls) URL.revokeObjectURL(url); s.urls = []; }
   function notify(s, message) { if (current(s)) { s.message = message; draw(s); } }
 
@@ -43,7 +70,7 @@
     if (companions.length !== expected.size || companions.some(f => !expected.has(f.name))) throw new Error('Select exactly the companion files listed by this manifest.');
     signatures.sort();
     const fingerprint = await hash(new Blob([JSON.stringify(signatures)]));
-    const key = 'mora-upload-receipt-v1:' + s.owner + ':' + fingerprint;
+    const key = 'mora-upload-receipt-v2:' + SUPABASE_URL + ':' + s.owner + ':' + fingerprint;
     let receipt;
     try { receipt = JSON.parse(sessionStorage.getItem(key)); } catch (_) {}
     if (!receipt || typeof receipt.operationId !== 'string' || !receipt.operations) receipt = { operationId: crypto.randomUUID(), operations: {} };
@@ -76,7 +103,7 @@
     if (stored?.state === 'stored_unvalidated' && stored.sha256 === sha256 && stored.bytes === file.size && stored.mime === mime && stored.kind === kind) return;
     const slot = await rpc(s, 'reserve', { draftId: s.draftId, operationId: id, filename: file.name, kind, mime, bytes: file.size, sha256 });
     if (slot.state === 'stored_unvalidated') return;
-    const response = await fetch(slot.putUrl, { method: 'PUT', body: file, headers: slot.putHeaders, signal: s.controller.signal });
+    const response = await deadline(s,()=>fetch(slot.putUrl, { method: 'PUT', body: file, headers: slot.putHeaders, signal: s.controller.signal }));
     assertCurrent(s);
     // A lost PUT response can leave an immutable object already present.
     if (!response.ok && response.status !== 412) throw new Error('File transfer interrupted. Use Retry.');
@@ -89,7 +116,7 @@
     try {
       if (!s.plan) await prepare(s, manifestFile, companions);
       const p = s.plan;
-      const draft = await rpc(s, 'begin', { operationId: p.receipt.operationId, moduleKey: p.template.moduleKey });
+      const draft = await rpc(s, 'begin', { operationId: p.receipt.operationId, ...destination(s) });
       s.draftId = draft.draftId;
       const status = await rpc(s, 'status', { draftId: s.draftId });
       s.stored = new Map(status.uploads.map(u => [u.filename,u]));
@@ -110,6 +137,7 @@
       const result = await rpc(s, 'validate', { draftId: s.draftId });
       if (result.state !== 'validated') throw new Error('Validation refused: ' + (result.diagnostics?.errors || ['INVALID_CONTENT']).join(', ') + '. Correct the export and choose a new draft.');
       s.validated = true;
+      s.publicationEligible = result.diagnostics?.publicationEligible !== false;
       try { s.publication = await rpc(s, 'publishStatus', { moduleKey: p.template.moduleKey }); }
       catch (_) { s.publication = null; }
       notify(s, s.publication ? 'Validated. Preview and test it, then publish explicitly when ready.' : 'Validated. Preview is ready; publication status is temporarily unavailable.');
@@ -126,25 +154,28 @@
       const manifestBlob = await read('manifest.json');
       const manifest = JSON.parse(await manifestBlob.text());
       const p = manifest.packs[packIndex], blob = await read(p.packId + '.json');
-      assertCurrent(s); s.preview = { manifest, questions:JSON.parse(await blob.text()).questions, images:{}, packIndex, questionIndex:0, byName };
+      const pack=JSON.parse(await blob.text());
+      const renderer=pack.questions.some(q=>q.body)?await import('/js/question_renderer.js'):null;
+      assertCurrent(s); s.preview={manifest,pack,questions:pack.questions,renderer,images:{},packIndex,questionIndex:0,byName};
       await previewImage(s);
-    } catch (e) { if (current(s)) { release(s); s.message = e.message; } }
+    } catch (e) { if (current(s)) { release(s); s.preview=null; s.message = e.message; } }
     finally { if (current(s)) { s.busy = false; draw(s); } }
   }
   async function refreshPublication(s) {
     if (s.busy || !s.validated) return;
     s.busy = true; s.controller = new AbortController(); draw(s);
     try {
-      s.publication = await rpc(s, 'publishStatus', { moduleKey: s.plan.template.moduleKey });
+      s.publication = await rpc(s, 'publishStatus', destination(s));
       s.message = 'Publication status refreshed.';
     } catch (error) { if (current(s)) s.message = error.message; }
     finally { if (current(s)) { s.busy = false; draw(s); } }
   }
   async function publishValidated(s) {
-    if (s.busy || !s.validated || !s.publication) return;
+    if (s.busy || !s.validated || !s.publication || s.publicationEligible === false) return;
+    if (s.embedded && !s.preview) { s.message='Load and test the verified preview first.'; draw(s); return; }
     if (!window.confirm('Publish this exact validated version publicly? Existing students will not load it until Stage 12.4 delivery is enabled.')) return;
     const receipt = s.plan.receipt;
-    if (!receipt.publication || receipt.publication.draftId !== s.draftId || receipt.publication.expectedRevision !== s.publication.revision) {
+    if (!receipt.publication) {
       receipt.publication = { operationId: crypto.randomUUID(), draftId: s.draftId, expectedRevision: s.publication.revision };
       sessionStorage.setItem(s.plan.key, JSON.stringify(receipt));
     }
@@ -152,26 +183,42 @@
     try {
       const p = receipt.publication;
       const result = await rpc(s, 'publish', { draftId: p.draftId, operationId: p.operationId, expectedRevision: p.expectedRevision });
-      s.publication = await rpc(s, 'publishStatus', { moduleKey: s.plan.template.moduleKey });
+      s.publication = await rpc(s, 'publishStatus', destination(s));
       s.message = 'Published revision ' + result.revision + '. Previous versions remain available for recovery.';
     } catch (error) {
       if (current(s) && error.code === 'CONTENT_PUBLICATION_CONFLICT') {
-        try { s.publication = await rpc(s, 'publishStatus', { moduleKey: s.plan.template.moduleKey }); } catch (_) {}
+        try { s.publication = await rpc(s, 'publishStatus', destination(s)); } catch (_) {}
         receipt.publication = null; sessionStorage.setItem(s.plan.key, JSON.stringify(receipt));
+        s.preview = null;
         s.message = 'Publication changed elsewhere. Review the refreshed version before publishing again.';
       } else if (current(s)) s.message = error.message;
     } finally { if (current(s)) { s.busy = false; draw(s); } }
   }
-  async function previewImage(s) {
-    const p=s.preview, ref=p.manifest.questionImages[p.questions[p.questionIndex].id];
-    if(!ref || p.images[ref.assetId])return;
-    const a=p.manifest.assets.find(a=>a.assetId===ref.assetId), extension={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[a.mime];
-    const blob=await rpc(s,'preview',{uploadId:p.byName.get(a.assetId+'.'+extension).uploadId},true);assertCurrent(s);
-    const url=URL.createObjectURL(blob);s.urls.push(url);p.images[a.assetId]=url;
+  function questionImageIds(p, q) {
+    if (q.body) {
+      const stimuli=q.stimulusId ? {[q.stimulusId]:p.pack.stimuli?.[q.stimulusId]} : {};
+      return window.MoraContentSchema.requiredAssets({...p.pack,questions:[q],stimuli});
+    }
+    const ref=p.manifest.questionImages[q.id];
+    return ref ? [ref.assetId] : [];
   }
-  async function selectQuestion(s,index) {
+  async function previewImage(s, reload = false) {
+    const p=s.preview,q=p.questions[p.questionIndex],required=questionImageIds(p,q);
+    for(const id of required) {
+      if(p.images[id]&&!reload)continue;
+      const a=p.manifest.assets.find(a=>a.assetId===id);
+      if(!a)throw Error('Preview image missing.');
+      const extension={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[a.mime];
+      const upload=p.byName.get(a.assetId+'.'+extension);
+      if(!upload)throw Error('Preview image missing.');
+      const blob=await rpc(s,'preview',{uploadId:upload.uploadId},true);assertCurrent(s);
+      const url=URL.createObjectURL(blob),old=p.images[id];s.urls.push(url);p.images[id]=url;
+      if(old){URL.revokeObjectURL(old);s.urls=s.urls.filter(value=>value!==old);}
+    }
+  }
+  async function selectQuestion(s,index,reloadImage=false) {
     if(s.busy)return;s.busy=true;s.controller=new AbortController();s.preview.questionIndex=index;draw(s);
-    try{await previewImage(s);}catch(e){if(current(s))s.message=e.message;}
+    try{await previewImage(s,reloadImage);if(current(s)&&reloadImage)s.message='Image reloaded.';}catch(e){if(current(s))s.message=e.message;}
     finally{if(current(s)){s.busy=false;draw(s);}}
   }
   function draw(s) {
@@ -180,7 +227,7 @@
     const section = node('section'); section.id = 'mora-curriculum-admin';
     section.append(node('h2', 'Upload content'), node('p', 'Upload and validate privately, test the exact server copy, then use the separate publication control.'));
     if (s.message) { const message = node('p', s.message); message.setAttribute('role','status'); section.append(message); }
-    if (!s.plan && !s.busy) {
+    if (!s.plan && !s.busy && !s.embedded) {
       const form = node('form'); form.className = 'ca-editor';
       const manifest = node('input'); manifest.type = 'file'; manifest.accept = '.json'; manifest.required = true;
       const files = node('input'); files.type = 'file'; files.multiple = true; files.accept = '.json,.png,.jpg,.jpeg,.webp'; files.required = true;
@@ -191,30 +238,40 @@
     }
     if (s.plan && !s.busy && s.error) section.append(button('Retry same draft', () => run(s)));
     if (s.validated && !s.busy) {
-      section.append(button('Load verified preview', () => preview(s)));
+      if(s.view!=='release')section.append(button('Load verified preview', () => preview(s)));
       section.append(button('Refresh publication status', () => refreshPublication(s)));
-      if (s.publication) {
+      if (s.publication && s.view!=='test') {
         const active = s.publication.activeDraftId === s.draftId;
         section.append(node('p', active ? 'This validated version is public at revision ' + s.publication.revision + '.' : 'Current public revision: ' + s.publication.revision + '. This draft is still private.'));
-        if (!active) section.append(button('Publish publicly', () => publishValidated(s)));
+        if (!active && s.publicationEligible !== false) section.append(button('Publish publicly', () => publishValidated(s)));
       }
     }
+    if(s.validated && s.publicationEligible===false) section.append(node('p','Preview-only V2 format. Private testing is available; public release requires the supported live MCQ format. No automatic conversion.'));
     if (s.busy) section.append(button('Cancel request', () => { s.controller.abort(); s.error = true; s.message = 'Stopping. Retry will reconcile completed server work.'; draw(s); }));
-    if (s.plan && !s.busy) section.append(button('New draft', () => {
+    if (s.plan && !s.busy && !s.embedded) section.append(button('New draft', () => {
       if (!window.confirm('Leave this draft? Uploaded files remain private and continue counting toward storage limits.')) return;
       s.controller.abort(); release(s); sessionStorage.removeItem(s.plan.key); s.plan = null; s.preview = null; s.validated = false; s.publication = null; s.error = false; s.message = ''; draw(s);
     }));
-    if (s.preview) {
+    if (s.preview && s.view!=='release') {
       const p=s.preview,index=p.questionIndex,q=p.questions[index];
       const navigation=node('div');
       navigation.append(node('p','Pack '+(p.packIndex+1)+' / '+p.manifest.packs.length+' · Question '+(index+1)+' / '+p.questions.length));
       for(const [label,action,disabled] of [
         ['Previous question',()=>selectQuestion(s,index-1),index===0],['Next question',()=>selectQuestion(s,index+1),index===p.questions.length-1],
         ['Previous pack',()=>preview(s,p.packIndex-1),p.packIndex===0],['Next pack',()=>preview(s,p.packIndex+1),p.packIndex===p.manifest.packs.length-1],
-        ['Retry image',()=>selectQuestion(s,index),!p.manifest.questionImages[q.id]]]) {
+        ['Retry image',()=>selectQuestion(s,index,true),questionImageIds(p,q).length===0]]) {
         const b=button(label,action);b.disabled=s.busy||disabled;navigation.append(b);
       }
       section.append(navigation);
+      if(q.body) {
+        const host=node('div'), images=Object.create(null);
+        host.setAttribute('data-mora-block-render','preview');
+        for(const [id,url] of Object.entries(p.images))images[id]={src:url,alt:p.pack.images?.[id]?.alt||''};
+        section.append(node('p','Private preview — answers are never saved. Matching uses typed pairs; manual questions use self-assessment.'));
+        p.renderer.renderQuestion(host,q,{images,stimuli:p.pack.stimuli||{}},{questionNumber:index+1});
+        for(const id of q.images||[])p.renderer.renderBlocks([{type:'image',assetId:id}],host,{images});
+        section.append(host);
+      } else {
       const field = node('fieldset'); field.append(node('legend', 'Question ' + (index + 1)), node('p', q.text));
       if (q.context) field.append(node('p',q.context));
       const ref = s.preview.manifest.questionImages[q.id];
@@ -225,13 +282,22 @@
       field.append(button('Check answer',()=>{result.textContent=selected<0?'Choose an answer.':selected===q.ans?'Correct. Nothing saved.':'Incorrect. Nothing saved.';}),result);
       if (q.exp) { const details=node('details');details.append(node('summary','Explanation'),node('p',q.exp));field.append(details); }
       section.append(field);
+      }
     }
     s.host.append(section);
     if (s.preview && typeof renderMathInElement === 'function') renderMathInElement(section,{throwOnError:false,delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}]});
   }
   function close() { if (active) { active.controller.abort(); release(active); active.host.replaceChildren(); active = null; } }
   function canLeave() { return !active?.busy || window.confirm('Stop this upload request and leave? You can retry the same files later.'); }
-  window.MoraContentUploadAdmin = { open({host}) { close(); if (!allowed()) return; active={host,owner:getUserId(),generation:generation(),controller:new AbortController(),urls:[],busy:false};draw(active); },close,canLeave };
+  window.MoraContentUploadAdmin = {
+    openPackage({host,manifest,companions,view='test'}) {
+      close();if(!allowed())return;
+      active={host,owner:getUserId(),generation:generation(),controller:new AbortController(),urls:[],busy:false,embedded:true,view};
+      void run(active,manifest,companions);
+    },
+    setView(view){if(active){active.view=view;draw(active);}},
+    isBusy(){return !!active?.busy;},
+    open({host}) { close(); if (!allowed()) return; active={host,owner:getUserId(),generation:generation(),controller:new AbortController(),urls:[],busy:false};draw(active); },close,canLeave };
   window.addEventListener('mora-auth-ready',()=>{if(active&&!current(active))close();});
   window.addEventListener('beforeunload',e=>{if(active?.busy){e.preventDefault();e.returnValue='';}});
 })();

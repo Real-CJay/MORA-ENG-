@@ -1,5 +1,10 @@
 # Stage 12.3.b–c — private upload, validation and preview
 
+**Historical handoff.** Current Studio behavior, scoped destination protocol,
+deployed-state correction and manual instructions are in
+[Content Studio integration repair](content-studio-repair.md). The old bulk
+export/upload steps below are not the current Studio workflow.
+
 Local repair, 2026-09-20. No production SQL, R2 activation, deployment, publication
 or student delivery performed. 12.3.d publication and 12.4 loading remain separate.
 CS prompt/merge/crop behavior, source banks and progress are unchanged.
@@ -131,7 +136,10 @@ upload/retry/preview/answer checking, invalid answers, role changes and mobile l
 3. Private R2 Standard, public access disabled, bucket-scoped credentials. Edge
    secrets: `R2_ACCOUNT_ID`, `R2_PRIVATE_BUCKET`, `R2_ACCESS_KEY_ID`,
    `R2_SECRET_ACCESS_KEY`, `UPLOAD_ALLOWED_ORIGINS`; standard Supabase URL/anon/
-   service-role environment variables. Never expose secrets in clients.
+   service-role environment variables. `UPLOAD_ALLOWED_ORIGINS` must include each
+   exact app origin used for browser uploads, including an explicitly approved
+   localhost port for local-to-hosted testing; do not use a wildcard. Never expose
+   secrets in clients.
 4. R2 CORS: exact approved origins, PUT, Content-Type, If-None-Match. Deploy the
    pinned Edge backend/current inventory before the client. No public GET proxy.
 5. Hosted synthetic gates still pending: CORS, signed length, conditional PUT,

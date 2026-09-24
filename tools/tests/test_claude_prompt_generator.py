@@ -24,6 +24,11 @@ class ClaudePromptGeneratorTests(unittest.TestCase):
         prompt = generator.build_prompt(generator.PromptConfig())
         self.assertIn('"schemaVersion":2', prompt)
         self.assertIn("schemaVersion 2", prompt)
+        self.assertIn("registered numeric unit key(s)", prompt)
+        self.assertIn("Every question in a Studio upload pack requires unit as a positive integer", prompt)
+        self.assertIn("source.order as a unique positive integer", prompt)
+        self.assertIn("printed question label separately in source.qno", prompt)
+        self.assertNotIn("- unit: use source material, or leave blank", prompt)
         self.assertNotIn("legacy-compatible flat MCQ prompt", prompt)
 
     def test_general_module_names_are_accepted(self):

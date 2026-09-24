@@ -56,7 +56,7 @@ export function controlJSON(text) {
   return result;
 }
 
-export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, publicationStatus, publish, storage, inventory, validateImage }) {
+export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, publicationStatus, scopeStatus, publish, storage, inventory, validateImage }) {
   return async request => {
     const origin = request.headers.get('origin');
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' };
@@ -102,8 +102,13 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
         const v = await validateDraft(draft, storage, { inventory, validateImage });
         result = await setDiagnostics(actor, draft.draftId, draft.validationToken, v.state, v.manifestHash, v.diagnostics);
       } else if (input.action === 'publishStatus') {
-        if (Object.keys(input.payload).join(',') !== 'moduleKey' || typeof input.payload.moduleKey !== 'string') throw new UploadError('INVALID_INPUT');
-        result = await publicationStatus(actor, input.payload.moduleKey);
+        if (Object.hasOwn(input.payload,'placementId')) {
+          if (Object.keys(input.payload).sort().join(',') !== 'bucket,entryId,moduleKey,placementId' || Object.values(input.payload).some(v=>typeof v!=='string')) throw new UploadError('INVALID_INPUT');
+          result = await scopeStatus(actor,input.payload);
+        } else {
+          if (Object.keys(input.payload).join(',') !== 'moduleKey' || typeof input.payload.moduleKey !== 'string') throw new UploadError('INVALID_INPUT');
+          result = await publicationStatus(actor, input.payload.moduleKey);
+        }
       } else if (input.action === 'publish') {
         if (Object.keys(input.payload).sort().join(',') !== 'draftId,expectedRevision,operationId'
           || typeof input.payload.draftId !== 'string' || typeof input.payload.operationId !== 'string'
@@ -113,6 +118,11 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
         for (let i = 0; i < draft.uploads.length; i += 8) {
           await Promise.all(draft.uploads.slice(i, i + 8).map(slot => storage.exists({ ...slot, objectKey: `drafts/${draft.draftId}/${slot.uploadId}` })));
         }
+        // Never rely on an older, more permissive validation receipt at release.
+        const { validateDraft } = await import('./validation.mjs');
+        const checked = await validateDraft(draft, storage, { inventory, validateImage });
+        if (checked.state !== 'validated') throw new UploadError('PUBLICATION_NOT_VALIDATED',409);
+        if (!checked.diagnostics.publicationEligible) throw new UploadError('PUBLICATION_PREVIEW_ONLY',409);
         result = await publish(actor, input.payload.operationId, input.payload.draftId, input.payload.expectedRevision);
       } else {
         result = await rpc(input.action, input.payload);

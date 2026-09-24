@@ -11,7 +11,7 @@ const all=e=>[e,...e.children.flatMap(all)],text=e=>all(e).map(x=>x.textContent)
 async function settled(host,expected){for(let i=0;i<2000;i++){if(text(host).includes(expected))return;await new Promise(setImmediate);}assert.fail('UI did not show '+expected+': '+text(host));}
 function ui(receipts=new Map()) {
   const created=[],revoked=[];
-  const host=new Element('div'),calls=[],context={console,DOMException,AbortController,crypto:webcrypto,Blob,File,TextEncoder,Uint8Array,Map,Set,URL:{createObjectURL:b=>{const u=URL.createObjectURL(b);created.push(u);return u;},revokeObjectURL:u=>{revoked.push(u);URL.revokeObjectURL(u);}},
+  const host=new Element('div'),calls=[],context={console,DOMException,AbortController,setTimeout,clearTimeout,crypto:webcrypto,Blob,File,TextEncoder,Uint8Array,Map,Set,URL:{createObjectURL:b=>{const u=URL.createObjectURL(b);created.push(u);return u;},revokeObjectURL:u=>{revoked.push(u);URL.revokeObjectURL(u);}},
     navigator:{onLine:true},document:{createElement:tag=>new Element(tag),createTextNode:t=>new Element('#text',t)},
     sessionStorage:{getItem:k=>receipts.get(k)||null,setItem:(k,v)=>receipts.set(k,v),removeItem:k=>receipts.delete(k)},
     owner:f.admin,admin:true,authGeneration:0,getUserId:()=>context.owner,isAdmin:()=>context.admin,
@@ -73,6 +73,19 @@ test('cancel retains busy guard until old request ends; stale account response n
 test('offline start produces a stable error without sending requests',async()=>{
   const u=ui();u.context.navigator.onLine=false;await u.submit();await settled(u.host,'Offline.');assert.equal(u.calls.length,0);
 });
+test('browser network or CORS failure gives the admin an exact-origin diagnostic',async()=>{
+  const u=ui();u.context.location={origin:'http://localhost:4195'};
+  u.context.fetch=async()=>{throw new TypeError('Failed to fetch');};
+  await u.submit();await settled(u.host,'UPLOAD_ALLOWED_ORIGINS');
+  assert.match(text(u.host),/http:\/\/localhost:4195/);
+});
+test('a remaining scored-ID conflict explains the blocked revision',async()=>{
+  const u=ui();
+  u.context.fetch=async()=>new Response(JSON.stringify({error:'UPLOAD_QUESTION_ID_CONFLICT'}),{status:409,headers:{'Content-Type':'application/json'}});
+  await u.submit();await settled(u.host,'Question ID conflict:');
+  assert.match(text(u.host),/different scored content/);
+  assert.ok(all(u.host).some(x=>x.tag==='button'&&x.textContent==='Retry same draft'));
+});
 test('client manifest grammar matches server duplicate-key and nesting protections',async()=>{
   const {parseStrictJSON}=await import('../supabase/functions/content-upload/strict-json.mjs');
   const c={};vm.createContext(c);vm.runInContext(source.slice(source.indexOf('  function parseManifest('),source.indexOf('  async function sendFile(')),c);
@@ -84,7 +97,25 @@ test('preview resolves the server-verified image and revokes its private URL on 
   const u=ui();await u.submit(true);await settled(u.host,'Validated.');u.click('Load verified preview');await settled(u.host,'Check answer');
   const img=all(u.host).find(x=>x.tag==='img');assert.ok(img);assert.equal(img.alt,'Synthetic square');assert.equal(img.src,u.created[0]);
   assert.equal(u.calls.filter(c=>c.action==='preview').length,3);
+  u.click('Retry image');await settled(u.host,'Image reloaded.');
+  assert.equal(u.calls.filter(c=>c.action==='preview').length,4);
+  assert.notEqual(all(u.host).find(x=>x.tag==='img').src,img.src);
+  assert.deepEqual(u.revoked,[u.created[0]]);
   u.context.MoraContentUploadAdmin.close();assert.deepEqual(u.revoked,u.created);
+});
+test('V2 retry image eligibility includes question and shared-stimulus assets only',()=>{
+  const context={MoraContentSchema:{requiredAssets:pack=>{
+    const ids=[];
+    for(const q of pack.questions){for(const b of q.body)if(b.type==='image')ids.push(b.assetId);}
+    for(const stimulus of Object.values(pack.stimuli))for(const b of stimulus.body)if(b.type==='image')ids.push(b.assetId);
+    return ids;
+  }}};
+  context.window=context;vm.createContext(context);
+  vm.runInContext(source.slice(source.indexOf('  function questionImageIds('),source.indexOf('  async function previewImage(')),context);
+  const p={pack:{stimuli:{shared:{body:[{type:'image',assetId:'shared_figure'}]},unrelated:{body:[{type:'image',assetId:'other_figure'}]}}},manifest:{questionImages:{}}};
+  assert.deepEqual([...context.questionImageIds(p,{id:'v2_1',body:[{type:'text',value:'Refer to figure'}],stimulusId:'shared'})],['shared_figure']);
+  assert.deepEqual([...context.questionImageIds(p,{id:'v2_2',body:[{type:'image',assetId:'own_figure'}]})],['own_figure']);
+  assert.deepEqual([...context.questionImageIds(p,{id:'v2_3',body:[{type:'text',value:'No figure'}]})],[]);
 });
 test('publication is separate, confirmed and a lost response retries one receipt',async()=>{
   const first=ui();await first.submit();await settled(first.host,'Validated.');

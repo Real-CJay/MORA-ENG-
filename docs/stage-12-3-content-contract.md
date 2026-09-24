@@ -1,5 +1,12 @@
 # Stage 12.3.a — Content and asset contract
 
+**2026-09-24 scoped implementation amendment:** see
+[Studio repair](content-studio-repair.md). Uploaded candidates now identify an
+explicit placement, bucket and unit/paper entry; published heads use that scope
+rather than replacing a shared module's entire content. Module/question IDs and
+the flat-live-MCQ public gate remain unchanged. Strict block V2 validation permits
+private preview only. Historical unscoped versions are retained, not remapped.
+
 Status: contract approved by the user, 2026-09-16. No upload endpoint,
 database migration, Worker deployment or live loader is implemented here.
 Storage/provider direction, 2 MiB limits and compatible-MCQ publication are

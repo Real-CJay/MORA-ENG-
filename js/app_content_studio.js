@@ -29,20 +29,15 @@
   // ── Edge Function Helpers ───────────────────────────────────────────
   function assertCurrent(s) { if (!current(s) || s.controller?.signal.aborted) throw new DOMException('Action cancelled', 'AbortError'); }
   async function hash(fileOrBlob) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await fileOrBlob.arrayBuffer())), x => x.toString(16).padStart(2, '0')).join(''); }
-  async function rpc(s, action, payload, binary) {
-    assertCurrent(s);
-    if (!navigator.onLine) throw new Error('Offline. Reconnect and try again.');
-    const { data, error } = await window._sb.auth.getSession();
-    assertCurrent(s);
-    if (error || !data.session?.access_token || data.session.user.id !== s.owner) throw new Error('Sign in again to continue.');
-    const response = await fetch(window.SUPABASE_URL + '/functions/v1/content-upload', {
-      method: 'POST', signal: s.controller.signal,
-      headers: { Authorization: 'Bearer ' + data.session.access_token, apikey: window.SUPABASE_ANON, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, payload })
-    });
-    assertCurrent(s);
-    if (!response.ok) { const result = await response.json().catch(() => ({})); const e = new Error(result.error || 'Service unavailable.'); e.code = result.error; throw e; }
-    return binary ? await response.blob() : await response.json();
+  const working = s => s.busy || (s.uploadHost && window.MoraContentUploadAdmin.isBusy());
+  function invalidateUpload(s) {
+    if(s.uploadHost)window.MoraContentUploadAdmin.close();
+    s.uploadHost=null;s.uploadPackage=null;s.uploadOpened=false;
+  }
+  function invalidateContent(s) {
+    invalidateUpload(s);s.mergedPack=null;
+    for(const crop of s.crops||[])URL.revokeObjectURL(crop.url);
+    s.crops=[];
   }
 
   // ── PDF.js Loader ───────────────────────────────────────────────────
@@ -75,16 +70,91 @@
     s.setup=resolved||{moduleKey:'',bucket:s.selection.bucket,unitOrPaper:'',year:'',idPrefix:''};
   }
   async function loadCatalog(s){
-    if(!current(s)||s.loading)return;
+    if(!current(s)||s.loading||working(s))return;
     if(navigator.onLine===false){s.message='Connect to load the admin catalog, then Retry.';draw(s);return;}
     s.loading=true;s.message='Loading curriculum…';draw(s);let timer;
     try{
       const data=await Promise.race([window.MoraCurriculum.adminSnapshot(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('TIMEOUT')),10000);})]);
       if(!current(s))return;
       s.catalog=window.MoraCurriculumContent.validate(data,true);updateSetup(s);
-      s.message='Choose a unit or past paper. Draft entries are available to admins only.';
+      if(s.entryEditor?.needsReview)reconcileEntryEditor(s);
+      else s.message='Choose a unit or past paper. Draft entries are available to admins only.';
     }catch(e){if(current(s)){s.catalog=null;updateSetup(s);s.message=e.message==='CONTENT_METADATA_REQUIRED'?'The units/papers database update is required. Apply the reviewed migration before using these selectors.':'Could not load curriculum. Check connectivity and choose Retry.';}}
     finally{clearTimeout(timer);if(current(s)){s.loading=false;draw(s);}}
+  }
+
+  function boundedCatalog(promise){
+    let timer;
+    return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('TIMEOUT')),10000);})]).finally(()=>clearTimeout(timer));
+  }
+  function entryEditorDirty(s){
+    const e=s.entryEditor;
+    return !!e&&!e.needsReview&&(e.create||e.label!==e.originalLabel||e.key!==e.originalKey);
+  }
+  function writablePlacement(s,choices){
+    const p=choices.placement;
+    if(!p||p.status==='archived')return false;
+    const chain=[['semesters',p.semester_id],['departments',p.department_id],['streams',p.stream_id],['modules',p.module_id]];
+    return chain.every(([type,id])=>!id||s.catalog[type].some(row=>row.id===id&&row.status!=='archived'));
+  }
+  function nextUnitNumber(s,placementId){
+    return 1+Math.max(0,...s.catalog.units.filter(u=>u.placement_id===placementId).map(u=>u.unit_key));
+  }
+  function openEntryEditor(s,entity,row,placement){
+    if(working(s)||!placement||navigator.onLine===false)return;
+    if(entryEditorDirty(s)&&!window.confirm('Discard unsaved unit or paper edits?'))return;
+    if((s.mergedPack||s.validatedChunks.length||s.crops.length)&&!window.confirm('Selecting a new destination after saving clears assembled chunks and crops. Continue?'))return;
+    const keyName=entity==='units'?'unit_key':'paper_key';
+    const key=row?.[keyName]??'';
+    s.entryEditor={entity,id:row?.id||(entity==='units'?'unit_':'paper_')+crypto.randomUUID(),placementId:placement.id,
+      create:!row,key,originalKey:key,label:row?.label||'',originalLabel:row?.label||'',status:row?.status||'draft',needsReview:false,attempt:null};
+    s.message='';draw(s);
+  }
+  function selectSavedEntry(s,e){
+    if(s.selection.bucket!==(e.entity==='units'?'pastUnit':'pastPaper')||s.selection.entryId!==e.id){
+      invalidateContent(s);releaseResources(s);s.validatedChunks=[];
+    }
+    s.selection.bucket=e.entity==='units'?'pastUnit':'pastPaper';s.selection.entryId=e.id;
+    updateSetup(s);s.entryEditor=null;
+  }
+  function reconcileEntryEditor(s){
+    const e=s.entryEditor;if(!e)return;
+    const row=s.catalog[e.entity].find(r=>r.id===e.id);
+    if(row&&e.attempt&&row.label===e.attempt.label&&(!e.create||row[e.entity==='units'?'unit_key':'paper_key']===e.attempt.key)){
+      selectSavedEntry(s,e);s.message='Saved and confirmed in the current curriculum. The new entry is a private draft.';return;
+    }
+    e.needsReview=false;
+    if(row){e.create=false;e.status=row.status;e.originalLabel=row.label;e.originalKey=row[e.entity==='units'?'unit_key':'paper_key'];}
+    s.message='Catalog refreshed. Review the current entry and your retained name before saving again.';
+  }
+  async function saveEntryEditor(s){
+    const e=s.entryEditor;
+    if(!e||working(s)||navigator.onLine===false||!current(s)||e.needsReview)return;
+    const label=e.label.trim(),key=e.create&&e.entity==='units'&&e.key===''?nextUnitNumber(s,e.placementId):e.key,keyName=e.entity==='units'?'unit_key':'paper_key';
+    if(!label||[...label].length>120){s.message='Enter a name of 1–120 characters.';draw(s);return;}
+    if(e.create){
+      if(e.entity==='units'?(!Number.isInteger(key)||key<1||key>2147483647):(typeof key!=='string'||!key.trim()||key!==key.trim()||[...key].length>120)){
+        s.message='Enter a positive whole unit number or a paper key of 1–120 characters.';draw(s);return;
+      }
+      if(s.catalog[e.entity].some(row=>row.placement_id===e.placementId&&row[keyName]===key)){
+        s.message='That unit number or paper key already exists here. Choose another.';draw(s);return;
+      }
+    }else if(label===e.originalLabel){s.message='Change the name before saving.';draw(s);return;}
+    if(!e.create&&e.status==='published'&&!window.confirm('This name change becomes public immediately after saving. Continue?'))return;
+    const patch=e.create?{placement_id:e.placementId,[keyName]:key,label,sort_order:0,status:'draft'}:{label};
+    e.attempt={label,key};s.busy=true;s.message='Saving curriculum…';draw(s);
+    let confirmed=false,conflict=false;
+    try{await boundedCatalog(window.MoraCurriculum.write(e.entity,e.create?'create':'update',e.id,patch,s.catalog.revision));confirmed=true;}
+    catch(error){conflict=String(error.message).includes('CATALOG_CONFLICT');}
+    if(!current(s)||s.entryEditor!==e)return;
+    e.needsReview=true;
+    try{
+      s.catalog=window.MoraCurriculumContent.validate(await boundedCatalog(window.MoraCurriculum.adminSnapshot()),true);
+      if(!current(s)||s.entryEditor!==e)return;
+      updateSetup(s);reconcileEntryEditor(s);
+      if(s.entryEditor)s.message=confirmed?'Save returned, but the entry was not confirmed in the refreshed catalog. Review before retrying.':conflict?'Another edit changed the curriculum. Review the current values before saving again.':'Save result was uncertain. Review the refreshed catalog before retrying with the same ID.';
+    }catch(_){if(current(s)&&s.entryEditor===e)s.message=confirmed?'Saved, but the catalog could not refresh. Retry / refresh before continuing.':conflict?'Curriculum changed. Retry / refresh and review before saving.':'Save result is uncertain. Retry / refresh to reconcile before saving again.';}
+    finally{if(current(s)&&(s.entryEditor===e||!s.entryEditor)){s.busy=false;draw(s);}}
   }
 
   function getChunkingPrompt(setup) {
@@ -105,8 +175,13 @@ TASK:
 2. Read the entire document and divide the questions into logical "chunks" (e.g., "Chunk 1: Q1-Q10", "Chunk 2: Q11-Q20"). Keep chunks to roughly 10-15 questions maximum.
 3. For each chunk, output a JSON array describing what it contains. For example:
 [
-  { "chunk": 1, "questions": "1-10", "questionTypes": ["mcq", "algorithm_trace"], "blockTypes": ["text", "code", "image"], "answerModes": ["single"] }
+  { "chunk": 1, "questions": "1-10", "questionTypes": ["mcq", "code_output"], "blockTypes": ["text", "code", "image"], "answerModes": ["single", "text"] }
 ]
+
+Use only these exact question types: mcq, multi_select, numeric, short_answer, structured, written, code_output, matching, image_based.
+Use only these block types: text, math, image, code, table.
+Use only these answer modes: single, multiple, numeric, text, self_mark, manual.
+Do not invent other type or mode labels.
 
 IMPORTANT RULE:
 Do NOT generate the question JSONs yet. Only output the chunk analysis array. In Phase 2, I will give you explicit instructions to generate JSON ONLY for specific chunks I supply. Do not generate all chunks at once when we begin Phase 2.`;
@@ -145,12 +220,18 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
       const input=el('select');input.name=f.id;input.id='studio-'+f.id;lbl.htmlFor=input.id;
       if(f.id!=='bucket'){const blank=el('option',f.blank||'Choose…');blank.value='';input.append(blank);}
       for(const row of f.rows){const option=el('option',row.label+(row.status?' ['+row.status+']':''));option.value=row.id;input.append(option);}
-      input.disabled=s.loading||!!f.disabled;
+      input.disabled=s.loading||working(s)||!!f.disabled;
 
       input.style.cssText = 'width: 100%; padding: 0.5rem; background: #0f111a; border: 1px solid #2e3348; border-radius: 4px; color: #fff;';
       input.value = s.selection[f.id];
 
       input.addEventListener('change', (e) => {
+        if(working(s))return;
+        if(entryEditorDirty(s)&&!window.confirm('Discard unsaved unit or paper edits?')){e.target.value=s.selection[f.id];return;}
+        if((s.mergedPack||s.validatedChunks.length||s.crops.length||s.fullJsonText) && !window.confirm('Changing destination clears pasted JSON, assembled chunks and crops. Uploaded drafts remain private. Continue?')){e.target.value=s.selection[f.id];return;}
+        s.entryEditor=null;
+        invalidateContent(s);releaseResources(s);s.validatedChunks=[];
+        s.fullJsonText='';s.fullJsonErrors=[];
         s.selection[f.id]=e.target.value;
         const reset={semesterId:['departmentId','streamId','moduleKey','entryId'],departmentId:['streamId','moduleKey','entryId'],streamId:['moduleKey','entryId'],moduleKey:['entryId'],bucket:['entryId']};
         for(const key of reset[f.id]||[])s.selection[key]='';
@@ -170,9 +251,75 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     formGrid.append(prefixWrap);
 
     container.append(formGrid);
+    if(choices.placement){
+      const manager=el('section');manager.style.cssText='border:1px solid #2e3348;border-radius:8px;padding:1rem;margin-bottom:1.5rem;';
+      manager.append(el('h4','Units & past papers'));
+      manager.append(el('p','Create a draft here for this semester and module, or rename the selected item. Unit numbers and paper keys stay fixed after creation.'));
+      const canEdit=writablePlacement(s,choices)&&navigator.onLine!==false;
+      const actionStyle='margin:.25rem .4rem .25rem 0;padding:.45rem .7rem;background:#29334f;color:#fff;border:1px solid #59678e;border-radius:6px;cursor:pointer;';
+      for(const [entity,label] of [['units','New unit'],['papers','New past paper']]){
+        const add=btn(label,()=>openEntryEditor(s,entity,null,choices.placement));add.style.cssText=actionStyle;add.disabled=!canEdit||working(s);manager.append(add);
+      }
+      const selected=choices.entries.find(row=>row.id===s.selection.entryId),entity=s.selection.bucket==='pastPaper'?'papers':'units';
+      const rename=btn('Rename selected',()=>openEntryEditor(s,entity,selected,choices.placement));
+      rename.style.cssText=actionStyle;
+      rename.disabled=!canEdit||working(s)||!selected||selected.status==='archived';manager.append(rename);
+      if(!canEdit)manager.append(el('p','Connect to save changes. Archived curriculum locations are read-only.'));
+      if(s.entryEditor){
+        const e=s.entryEditor,form=el('form');form.style.cssText='margin-top:1rem;display:grid;gap:.6rem;max-width:520px;';
+        form.append(el('h4',(e.create?'Create draft ':'Rename ')+(e.entity==='units'?'unit':'past paper')));
+        const keyName=e.entity==='units'?'Unit number':'Paper key (year and optional batch/session)';
+        if(e.create){
+          const label=el('label',keyName),input=el('input');input.name=e.entity==='units'?'unit_key':'paper_key';input.type=e.entity==='units'?'number':'text';
+          if(e.entity==='units'){
+            input.min='1';input.step='1';
+            input.placeholder='Automatic: '+nextUnitNumber(s,e.placementId);
+          }else input.maxLength=120;
+          input.value=e.key;input.disabled=working(s)||e.needsReview||!canEdit;
+          input.style.cssText='display:block;width:100%;box-sizing:border-box;margin-top:.25rem;padding:.55rem;background:#0f111a;color:#fff;border:1px solid #59678e;border-radius:6px;';
+          input.addEventListener('input',()=>{e.key=e.entity==='units'?(input.value===''?'':Number(input.value)):input.value;});
+          label.append(input);form.append(label);
+          if(e.entity==='units')form.append(el('p','Leave blank to assign the next number automatically.'));
+        }else form.append(el('p',keyName+': '+e.key+' (fixed; only the name can change)'));
+        const nameLabel=el('label','Display name'),name=el('input');name.name='entry_label';name.maxLength=120;name.value=e.label;
+        name.style.cssText='display:block;width:100%;box-sizing:border-box;margin-top:.25rem;padding:.55rem;background:#0f111a;color:#fff;border:1px solid #59678e;border-radius:6px;';
+        name.disabled=working(s)||e.needsReview||!canEdit;name.addEventListener('input',()=>{e.label=name.value;});nameLabel.append(name);form.append(nameLabel);
+        if(!e.create&&e.originalLabel!==e.label)form.append(el('p','Current saved name: '+e.originalLabel));
+        const actions=el('div'),save=btn(e.needsReview?'Refresh before retry':'Save '+(e.create?'draft':'name'),()=>saveEntryEditor(s));
+        actions.style.cssText='display:flex;flex-wrap:wrap;gap:.5rem;';save.style.cssText='padding:.55rem .85rem;background:#818cf8;color:#fff;border:0;border-radius:6px;cursor:pointer;';
+        save.disabled=working(s)||e.needsReview||!canEdit;actions.append(save);
+        const cancel=btn('Cancel',()=>{if(entryEditorDirty(s)&&!window.confirm('Discard unsaved unit or paper edits?'))return;s.entryEditor=null;draw(s);});cancel.style.cssText=actionStyle;actions.append(cancel);
+        form.addEventListener('submit',event=>{event.preventDefault();saveEntryEditor(s);});
+        form.append(actions);manager.append(form);
+      }
+      container.append(manager);
+    }
     if(!choices.modules.length)container.append(el('p','No modules in this location. Manage module appearances in Curriculum.'));
-    if(s.selection.moduleKey&&!choices.entries.length)container.append(el('p','No available entries. In Curriculum, open this semester and module appearance to create a unit or past paper.'));
+    if(s.selection.moduleKey&&!choices.entries.length)container.append(el('p','No entries yet. Use New unit or New past paper above.'));
     container.append(el('p','Folder names can change; content keys and generated prefixes stay stable. Creating metadata does not upload or publicly release questions.'));
+
+    const direct=el('section');direct.style.cssText='border:1px solid #59678e;border-radius:8px;padding:1rem;margin-bottom:1.5rem;';
+    direct.append(el('h3','Already have a complete V2 JSON?'));
+    direct.append(el('p','Select the destination above, paste the full question pack, then validate and go straight to Guided Cropping. This does not upload or publish it.'));
+    const fullJson=el('textarea');fullJson.name='full_json';fullJson.value=s.fullJsonText;
+    fullJson.placeholder='{"schemaVersion":2,"subject":"...","bucket":"pastUnit","stimuli":{},"images":{},"questions":[...]}';
+    fullJson.style.cssText='display:block;width:100%;box-sizing:border-box;min-height:180px;padding:.75rem;background:#0f111a;color:#fff;border:1px solid #59678e;border-radius:6px;font-family:monospace;';
+    fullJson.addEventListener('input',()=>{s.fullJsonText=fullJson.value;s.fullJsonErrors=[];});direct.append(fullJson);
+    const importFull=btn('Validate full JSON & open cropping',()=>{
+      if(working(s)||!s.catalog||!s.setup.entryId)return;
+      const result=validateV2Pack(s.fullJsonText);
+      if(result.pack){const destinationError=validateChunkDestination(result.pack,s.setup,s.catalog);if(destinationError)result.errors.push(destinationError);}
+      if(result.errors.length){s.fullJsonErrors=result.errors;s.message='Full JSON was not imported. Fix the errors below and try again.';draw(s);return;}
+      if((s.mergedPack||s.validatedChunks.length||s.crops.length)&&!window.confirm('Replace assembled chunks and crops with this full JSON? Uploaded drafts remain private.'))return;
+      invalidateContent(s);releaseResources(s);s.validatedChunks=[];
+      s.mergedPack=result.pack;s.fullJsonText='';s.fullJsonErrors=[];s.tab='crop';
+      s.message=`Validated ${result.questions.length} questions. Continue with Guided Cropping; nothing was uploaded.`;draw(s);
+    });
+    importFull.disabled=working(s)||!s.setup.entryId;
+    importFull.style.cssText='margin-top:.6rem;padding:.55rem .85rem;background:#818cf8;color:#fff;border:0;border-radius:6px;cursor:pointer;';
+    direct.append(importFull);
+    if(s.fullJsonErrors.length){const errors=el('ul');errors.style.color='#f87171';for(const error of s.fullJsonErrors)errors.append(el('li',error));direct.append(errors);}
+    container.append(direct);
 
     // Chunking Prompt section
     container.append(el('h3', '2. Chunking Prompt'));
@@ -207,30 +354,29 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
   const V2_ANSWER_MODES = ['single','multiple','numeric','text','self_mark','manual'];
   const V2_BUCKETS = ['pastUnit','pastPaper','targetHard','targetNormal'];
 
+  function registeredUnits(setup, catalog) {
+    return (catalog?.units || []).filter(u => u.placement_id === setup.placementId && u.status !== 'archived');
+  }
+
   function getMasterPrompt(setup, catalog) {
     const idPrefix = setup.idPrefix || 'MODULE';
     const moduleKey = setup.moduleKey || 'module';
     const bucket = setup.bucket || 'pastUnit';
     
     let yearRule = '- year: string';
-    let unitRule = '- unit: string or number';
+    let unitRule = '- unit: positive integer from the selected placement catalog; never a string';
     let contextExtra = '';
 
     if (bucket === 'pastPaper' && setup.unitOrPaper) {
       yearRule = `- year: MUST BE "${setup.unitOrPaper}" for all questions in this paper.`;
-      
-      let unitsText = '';
-      if (catalog && setup.placementId) {
-        const moduleUnits = catalog.units.filter(u => u.status !== 'archived' && u.placement_id === setup.placementId);
-        if (moduleUnits.length > 0) {
-          unitsText = moduleUnits.map(u => `${u.unit_key} (${u.label})`).join(', ');
-        }
-      }
-      unitRule = `- unit: MUST BE ASSIGNED based on the topic. Valid units for this module are: ${unitsText || 'unknown'}. Use the numeric unit_key only.`;
-      contextExtra = `\n  - year: ${setup.unitOrPaper}\n  - valid units: ${unitsText || 'unknown'}`;
+      const unitsText = registeredUnits(setup, catalog).map(u => `${u.unit_key} (${u.label})`).join(', ');
+      if (!unitsText) return 'No units are registered for this semester and module appearance. Create the relevant units in Curriculum, refresh Setup, then generate the master prompt. Do not assign a made-up unit.';
+      unitRule = `- unit: REQUIRED on EVERY question. Use a positive integer unit_key from this placement only: ${unitsText}. Match each question to its actual topic. Never use a string, "unknown", null, or a unit from another semester. If the source does not establish the unit, ask me to classify the question before producing JSON.`;
+      contextExtra = `\n  - year: ${setup.unitOrPaper}\n  - allowed numeric unit keys for this placement: ${unitsText}`;
     } else if (bucket === 'pastUnit' && setup.unitOrPaper) {
-      yearRule = `- year: string (leave blank or null if unknown)`;
-      unitRule = `- unit: MUST BE ${setup.unitOrPaper} for all questions in this unit.`;
+      const years=(catalog?.papers||[]).filter(p=>p.placement_id===setup.placementId&&p.status!=='archived').map(p=>p.paper_key);
+      yearRule = `- year: optional; OMIT this field if unknown. If included, use exactly one registered paper key: ${JSON.stringify(years)}. Never use blank or null.`;
+      unitRule = `- unit: REQUIRED on EVERY question and MUST BE the number ${setup.unitOrPaper} (not a string).`;
       contextExtra = `\n  - unit: ${setup.unitOrPaper}`;
     }
 
@@ -255,27 +401,32 @@ SCHEMA RULES:
 QUESTION OBJECT — REQUIRED FIELDS:
 - id: string — globally unique, must start with "${idPrefix}_" (e.g., "${idPrefix}_Q001")
 - type: string — one of: ${V2_QUESTION_TYPES.join(', ')}
-- body: array of blocks — the question text/content
+- unit: positive integer — ${bucket === 'pastUnit' ? `exactly ${setup.unitOrPaper}` : 'one of the allowed numeric unit keys listed above'}
+- body: array of blocks — nonempty question text/content, or an empty array only when a valid shared stimulusId supplies the content
 - answer: object — see answer modes below
-- explanation: array of blocks — the model answer/explanation
-- status: "published" or "draft"
+
+ALSO INCLUDE ON EVERY GENERATED QUESTION:
+- explanation: array of blocks (empty array if no supported explanation is available)
+- status: "published" or "draft"; use draft when source evidence or an answer is uncertain
 
 QUESTION OBJECT — METADATA FIELDS:
-- subject: string (include when practical, defaults to pack-level subject)
+- subject: optional string; if included it must exactly equal the pack-level subject "${moduleKey}"
 ${unitRule}
 ${yearRule}
 - topic: string
 - stimulusId: string (reference to a shared stimulus)
 - options: array (required for mcq and multi_select)
-- source: object with pdf, page, qno fields
+- source: object with pdf, page, qno and order fields. qno preserves the printed question label; order is a unique positive integer giving its exact position in the complete paper.
 - images: array of assetId strings
 
 BLOCK TYPES (used in body, explanation, option bodies):
-- Text: {"type":"text","value":"Prose text. Inline math: \\\\( x^2 \\\\) or $x^2$"}
-- Math: {"type":"math","latex":"\\\\frac{a}{b}","display":true}  — for standalone formulas
+- Text: {"type":"text","value":"Prose text with $x^2$ inline."}
+- Math: {"type":"math","latex":"x^2","display":true}  — for standalone formulas; escape backslashes properly in JSON LaTeX
 - Code: {"type":"code","language":"python","value":"print(42)"}  — preserve indentation
 - Table: {"type":"table","header":true,"rows":[["Col1","Col2"],["val1","val2"]]}  — all cells are strings
 - Image: {"type":"image","assetId":"my_figure"}  — asset must exist in pack-level images registry
+- Image registry entry example: "my_figure":{"src":"my_figure.png","alt":"Figure description","sourcePage":1}. This is a crop reference, never a remote URL.
+- Shared stimulus example: "shared_figure":{"images":["my_figure"]}; a question may then use "stimulusId":"shared_figure". Every referenced assetId must exist in images.
 - NEVER convert flowcharts, circuit diagrams, or complex figures into text or pseudocode. You MUST use an Image block.
 - There is NO html block type. Never output type "html" or raw HTML.
 
@@ -288,30 +439,40 @@ OPTIONS (required for mcq and multi_select):
 ANSWER MODES:
 - single (for mcq): {"mode":"single","value":"b"}  — value is one option label
 - multiple (for multi_select): {"mode":"multiple","value":["a","c"],"matchMode":"all"}
-- numeric: {"mode":"numeric","value":3.14,"tolerance":0,"toleranceType":"relative"}
+- numeric exact: {"mode":"numeric","value":3.14,"tolerance":0}
   - Exact answers: tolerance 0. Nonzero tolerance only when explicitly approximate.
+  - For approximate values only, use toleranceType "absolute" or "relative" as justified by the source.
   - Arrays with 2+ values require matchMode ("any" or "all")
 - text (for short_answer): {"mode":"text","value":["EU","European Union"],"matchMode":"any"}
 - self_mark: {"mode":"self_mark","value":null}  — value must be null exactly
 - manual: {"mode":"manual","value":null}  — value must be null exactly
+
+TYPE/ANSWER PAIRING:
+- mcq uses single with a matching option label; multi_select uses multiple; numeric uses numeric; short_answer uses text.
+- For code_output, choose single when the source provides labeled options, text for an exact output, or self_mark/manual when automatic grading is not reliable. Keep the source's question type; do not relabel it to fix metadata.
+- For structured, written, matching, or image_based, choose the answer mode that matches the actual response and marking evidence. For matching with typed pairs, use text with matchMode "all"; do not invent a matching answer mode.
 
 CRITICAL RULES:
 1. I will NOT give you all chunks at once. I will supply chunks one at a time (or a few at a time).
 2. Generate JSON ONLY for the specific chunk(s) I explicitly supply. Do NOT generate questions for chunks I have not given you.
 3. Do NOT generate all questions from the document at once. Wait for me to supply each chunk.
 4. Every question ID must be globally unique and start with "${idPrefix}_".
+4a. Every question needs source.order as its unique positive integer position in the complete paper and source.qno as printed. Preserve source order when chunks arrive out of order.
 5. Preserve source meaning, numbers, units, symbols, code indentation, option order exactly.
 6. If an answer is uncertain, set status to "draft" and add source.note explaining the uncertainty.
 7. True/false questions → model as mcq with labels a and b, answer mode single.
 8. Matching → use as question type only. Do NOT create answer mode "matching".
 9. Explanations must be block arrays, not plain strings.
+10. Every question needs its own numeric unit even when all questions share one past paper. The paper year is a separate string; it is not a unit number.
+11. If a unit cannot be established from the source and the allowed unit list, stop and ask me to map the affected question IDs. Do not generate placeholder metadata.
 
 VALIDATION CHECKLIST (check before outputting):
 ✓ Top-level JSON parses with no comments and no trailing commas
 ✓ schemaVersion is the number 2
 ✓ No markdown fences or extra text surround the JSON
 ✓ No html blocks anywhere
-✓ Every question has id, type, body, answer, explanation, and status
+✓ Every question has id, type, numeric unit, body, answer, explanation, and status
+✓ Every question has a numeric unit from the selected semester/module placement; no "unknown" placeholder
 ✓ MCQ/multi_select options have labels and block-array bodies
 ✓ single/multiple answer labels match option labels
 ✓ numeric/text arrays with 2+ values include matchMode
@@ -319,15 +480,21 @@ VALIDATION CHECKLIST (check before outputting):
 ✓ Image assetIds used by blocks exist in pack-level images registry`;
   }
 
-  function getChunkInstruction(setup, chunk) {
+  function getChunkInstruction(setup, chunk, catalog) {
     const idPrefix = setup.idPrefix || 'MODULE';
     const startQ = chunk.questions?.split?.('-')?.[0] || '?';
     const endQ = chunk.questions?.split?.('-')?.[1] || '?';
+    const unitLine = setup.bucket === 'pastPaper'
+      ? `Every question needs a numeric unit selected from this placement: ${registeredUnits(setup,catalog).map(u=>u.unit_key).join(', ')}. If a question cannot be classified, ask me for its unit; do not guess.`
+      : `Every question needs "unit": ${Number(setup.unitOrPaper)} as a number.`;
     return `CHUNK ${chunk.chunk}: Generate JSON for questions ${chunk.questions} only.
 Question types present: ${(chunk.questionTypes || []).join(', ') || 'mcq'}
 Block types needed: ${(chunk.blockTypes || []).join(', ') || 'text'}
 Answer modes: ${(chunk.answerModes || []).join(', ') || 'single'}
 Suggested IDs: ${idPrefix}_Q${String(startQ).padStart(3,'0')} through ${idPrefix}_Q${String(endQ).padStart(3,'0')}
+Pack subject: "${setup.moduleKey}". Bucket: "${setup.bucket}". ${setup.bucket==='pastPaper'?`Every question has "year":"${setup.unitOrPaper}".`:''}
+Set source.order to each question's unique position in the COMPLETE paper, never its position within this chunk. Preserve the printed label in source.qno.
+${unitLine}
 
 Generate the complete pack JSON for ONLY these questions. Follow the master prompt rules exactly.`;
   }
@@ -367,6 +534,9 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
         if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Must be a non-empty JSON array.');
         for (const c of parsed) {
           if (typeof c.chunk !== 'number' || !c.questions) throw new Error('Each chunk needs "chunk" (number) and "questions" fields.');
+          for(const [field,allowed] of [['questionTypes',V2_QUESTION_TYPES],['blockTypes',V2_BLOCK_TYPES],['answerModes',V2_ANSWER_MODES]]){
+            if(!Array.isArray(c[field])||!c[field].length||c[field].some(value=>!allowed.includes(value)))throw new Error(`Chunk ${c.chunk}: ${field} must list only supported values: ${allowed.join(', ')}.`);
+          }
         }
         s.chunkAnalysis = parsed;
         s.message = `Imported ${parsed.length} chunk(s) successfully.`;
@@ -388,6 +558,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
     masterSection.append(masterDesc);
 
     const masterText = getMasterPrompt(s.setup, s.catalog);
+    const missingUnits = s.setup.bucket === 'pastPaper' && registeredUnits(s.setup, s.catalog).length === 0;
     const masterPre = el('pre', masterText);
     masterPre.style.cssText = 'background: #0f111a; border: 1px solid #2e3348; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: 0.8rem; white-space: pre-wrap; max-height: 400px; overflow-y: auto;';
     masterSection.append(masterPre);
@@ -399,6 +570,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
         setTimeout(() => { copyMasterBtn.textContent = 'Copy Master Prompt'; }, 2000);
       } catch (e) { alert('Failed to copy: ' + e.message); }
     }, { style: 'padding: 0.5rem 1rem; background: #818cf8; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;' });
+    copyMasterBtn.disabled = missingUnits;
     masterSection.append(copyMasterBtn);
     container.append(masterSection);
 
@@ -424,7 +596,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
         meta.textContent = `Types: ${(chunk.questionTypes||[]).join(', ')} | Blocks: ${(chunk.blockTypes||[]).join(', ')} | Answers: ${(chunk.answerModes||[]).join(', ')}`;
         card.append(meta);
 
-        const instructionText = getChunkInstruction(s.setup, chunk);
+        const instructionText = getChunkInstruction(s.setup, chunk, s.catalog);
         const pre = el('pre', instructionText);
         pre.style.cssText = 'background: #0f111a; border: 1px solid #2e3348; padding: 0.75rem; border-radius: 4px; font-size: 0.8rem; white-space: pre-wrap; margin: 0.5rem 0;';
         card.append(pre);
@@ -436,6 +608,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
             setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2000);
           } catch (e) { alert('Failed: ' + e.message); }
         }, { style: 'padding: 0.25rem 0.75rem; background: #818cf8; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem;' });
+        copyBtn.disabled = missingUnits;
         card.append(copyBtn);
         chunksSection.append(card);
       });
@@ -456,129 +629,47 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
 
   // ── V2 Validator (browser-side) ────────────────────────────────────────────────────────────
   function validateV2Pack(jsonText) {
-    const errors = [];
-    const warnings = [];
-    let pack;
-    try { pack = JSON.parse(stripMarkdownJson(jsonText)); } catch (e) { return { errors: ['JSON parse error: ' + e.message], warnings: [], pack: null, questions: [] }; }
-
-    if (!pack || typeof pack !== 'object') return { errors: ['Root must be a JSON object.'], warnings: [], pack: null, questions: [] };
-    if (pack.schemaVersion !== 2) errors.push('schemaVersion must be the number 2, got: ' + JSON.stringify(pack.schemaVersion));
-    if (!V2_BUCKETS.includes(pack.bucket)) errors.push('bucket must be one of: ' + V2_BUCKETS.join(', ') + ', got: ' + JSON.stringify(pack.bucket));
-    if (!pack.subject || typeof pack.subject !== 'string') warnings.push('Pack-level subject is missing or not a string.');
-    if (!Array.isArray(pack.questions) || pack.questions.length === 0) {
-      errors.push('questions must be a non-empty array.');
-      return { errors, warnings, pack, questions: [] };
-    }
-
-    const ids = new Set();
-    const imageRegistry = pack.images && typeof pack.images === 'object' ? Object.keys(pack.images) : [];
-    const stimuliRegistry = pack.stimuli && typeof pack.stimuli === 'object' ? Object.keys(pack.stimuli) : [];
-
-    for (let i = 0; i < pack.questions.length; i++) {
-      const q = pack.questions[i];
-      const prefix = `Q[${i}] (${q.id || 'no id'})`;
-
-      // ID
-      if (!q.id || typeof q.id !== 'string') { errors.push(`${prefix}: missing or invalid id.`); }
-      else if (ids.has(q.id)) { errors.push(`${prefix}: duplicate id "${q.id}".`); }
-      else { ids.add(q.id); }
-
-      // Type
-      if (!V2_QUESTION_TYPES.includes(q.type)) errors.push(`${prefix}: invalid type "${q.type}". Must be one of: ${V2_QUESTION_TYPES.join(', ')}`);
-
-      // Body
-      if (!Array.isArray(q.body) || q.body.length === 0) {
-        if (!q.stimulusId) errors.push(`${prefix}: body must be a non-empty block array (or supply a stimulusId).`);
-      } else {
-        for (let j = 0; j < q.body.length; j++) {
-          const b = q.body[j];
-          if (!b || !V2_BLOCK_TYPES.includes(b.type)) errors.push(`${prefix}: body[${j}] has invalid block type "${b?.type}". Must be: ${V2_BLOCK_TYPES.join(', ')}`);
-          if (b?.type === 'html') errors.push(`${prefix}: body[${j}] uses forbidden "html" block type.`);
-          if (b?.type === 'image' && b.assetId && !imageRegistry.includes(b.assetId)) warnings.push(`${prefix}: body[${j}] references image "${b.assetId}" not in pack images registry.`);
-        }
-      }
-
-      // Stimulus
-      if (q.stimulusId && !stimuliRegistry.includes(q.stimulusId)) warnings.push(`${prefix}: stimulusId "${q.stimulusId}" not found in pack stimuli.`);
-
-      // Options (required for mcq/multi_select)
-      if (['mcq', 'multi_select'].includes(q.type)) {
-        if (!Array.isArray(q.options) || q.options.length < 2) {
-          errors.push(`${prefix}: mcq/multi_select requires at least 2 options.`);
-        } else {
-          const labels = new Set();
-          for (let j = 0; j < q.options.length; j++) {
-            const opt = q.options[j];
-            if (!opt.label || typeof opt.label !== 'string') errors.push(`${prefix}: options[${j}] missing label.`);
-            else if (labels.has(opt.label)) errors.push(`${prefix}: duplicate option label "${opt.label}".`);
-            else labels.add(opt.label);
-            if (!Array.isArray(opt.body) || opt.body.length === 0) errors.push(`${prefix}: options[${j}] body must be a non-empty block array.`);
-          }
-        }
-      }
-
-      // Answer
-      if (!q.answer || typeof q.answer !== 'object') {
-        errors.push(`${prefix}: missing answer object.`);
-      } else {
-        if (!V2_ANSWER_MODES.includes(q.answer.mode)) {
-          errors.push(`${prefix}: invalid answer mode "${q.answer.mode}". Must be: ${V2_ANSWER_MODES.join(', ')}`);
-        } else {
-          const mode = q.answer.mode;
-          if (mode === 'single') {
-            if (typeof q.answer.value !== 'string') errors.push(`${prefix}: single answer value must be a string.`);
-            else if (q.options && !q.options.some(o => o.label === q.answer.value)) errors.push(`${prefix}: answer value "${q.answer.value}" not in option labels.`);
-          }
-          if (mode === 'multiple') {
-            if (!Array.isArray(q.answer.value)) errors.push(`${prefix}: multiple answer value must be an array.`);
-            else {
-              for (const v of q.answer.value) {
-                if (q.options && !q.options.some(o => o.label === v)) errors.push(`${prefix}: answer value "${v}" not in option labels.`);
-              }
-            }
-          }
-          if (mode === 'numeric') {
-            if (q.answer.value === null || q.answer.value === undefined) errors.push(`${prefix}: numeric answer must have a value.`);
-            if (Array.isArray(q.answer.value) && q.answer.value.length >= 2 && !q.answer.matchMode) errors.push(`${prefix}: numeric array with 2+ values requires matchMode.`);
-          }
-          if (mode === 'text') {
-            if (Array.isArray(q.answer.value) && q.answer.value.length >= 2 && !q.answer.matchMode) errors.push(`${prefix}: text array with 2+ values requires matchMode.`);
-          }
-          if (['self_mark', 'manual'].includes(mode)) {
-            if (q.answer.value !== null) errors.push(`${prefix}: ${mode} answer value must be null.`);
-          }
-        }
-      }
-
-      // Explanation
-      if (!Array.isArray(q.explanation) || q.explanation.length === 0) {
-        warnings.push(`${prefix}: explanation is missing or empty.`);
-      } else {
-        for (let j = 0; j < q.explanation.length; j++) {
-          const b = q.explanation[j];
-          if (!b || !V2_BLOCK_TYPES.includes(b.type)) errors.push(`${prefix}: explanation[${j}] invalid block type "${b?.type}".`);
-          if (b?.type === 'html') errors.push(`${prefix}: explanation[${j}] uses forbidden "html" block type.`);
-        }
-      }
-
-      // Status
-      if (q.status && !['published', 'draft'].includes(q.status)) warnings.push(`${prefix}: status should be "published" or "draft".`);
-      if (!q.status) warnings.push(`${prefix}: status missing.`);
-
-      // Metadata warnings
-      if (!q.unit && q.unit !== 0) warnings.push(`${prefix}: unit missing.`);
-      if (!q.year) warnings.push(`${prefix}: year missing.`);
-    }
-
-    return { errors, warnings, pack, questions: pack.questions };
+    try {
+      if(new TextEncoder().encode(jsonText).length>2097152)throw Error('PACK_TOO_LARGE');
+      const pack=window.MoraContentSchema.orderPack(window.MoraContentSchema.parse(stripMarkdownJson(jsonText)));
+      return {errors:[],warnings:[],pack,questions:pack.questions};
+    } catch(e) {return {errors:[e.message],warnings:[],pack:null,questions:[]};}
   }
 
-  function generateCorrectionPrompt(errors) {
-    return `The following validation errors were found in your JSON output. Please fix them and return the corrected JSON only (no commentary):
+  function validateChunkDestination(pack, setup, catalog) {
+    if(pack.subject!==setup.moduleKey||pack.bucket!==setup.bucket)return 'CHUNK_DESTINATION_MISMATCH';
+    const units=registeredUnits(setup,catalog).map(u=>u.unit_key);
+    if(!units.length)return 'NO_REGISTERED_UNITS';
+    if(pack.questions.some(q=>!units.includes(q.unit)))return 'INVALID_UNIT: use a registered numeric unit for this semester and module appearance.';
+    if(setup.bucket==='pastUnit'&&pack.questions.some(q=>q.unit!==Number(setup.unitOrPaper)))return 'CHUNK_DESTINATION_MISMATCH: question unit differs from the selected unit.';
+    if(setup.bucket==='pastPaper'&&pack.questions.some(q=>q.year!==setup.unitOrPaper))return 'CHUNK_DESTINATION_MISMATCH: question year differs from the selected paper.';
+    return null;
+  }
+
+  function generateCorrectionPrompt(chunk, setup, catalog) {
+    const errors=chunk.result.errors;
+    const units=registeredUnits(setup,catalog);
+    const unitRule=setup.bucket==='pastUnit'
+      ? `Every question MUST have "unit": ${Number(setup.unitOrPaper)} (a number, not a string).`
+      : `Every question MUST have a numeric "unit" chosen from this semester/module placement: ${units.map(u=>`${u.unit_key} (${u.label})`).join(', ') || 'NONE REGISTERED'}. Classify by the actual question topic.`;
+    let missing=[];
+    try {
+      const pack=window.MoraContentSchema.parse(stripMarkdownJson(chunk.rawText));
+      missing=(pack.questions||[]).filter(q=>q&&typeof q==='object'&&!Object.hasOwn(q,'unit')).map(q=>q.id).filter(Boolean);
+    } catch (_) { /* The error list still explains malformed JSON. */ }
+    return `Correct only the schema and destination errors below in the COMPLETE JSON pack you just produced. Preserve existing question IDs, question types, wording, options, answer modes and values, explanations, source metadata, stimuli and image references. Do not regenerate or add questions.
+
+Destination: subject "${setup.moduleKey}", bucket "${setup.bucket}", ID prefix "${setup.idPrefix}_"${setup.bucket==='pastPaper' ? `, paper year "${setup.unitOrPaper}"` : ''}.
+${unitRule}
+The required fields on EVERY question are id, type, unit, body and answer. The optional question-level subject, if present, must equal the pack subject. Never put "unknown", null, or a string in unit. Never guess a unit from a question ID or paper year.
+Every question also needs source.order: its unique positive integer position in the COMPLETE paper, not its chunk index. Preserve the printed question label in source.qno and preserve all existing question IDs. If a source-order conflict cannot be resolved from the supplied paper, ask me to correct it instead of guessing or renumbering IDs.
+${missing.length?`These question IDs are missing unit: ${missing.join(', ')}.\n`:''}If the source does not establish which registered unit a question belongs to, ask me to classify those IDs; do not invent metadata or return a misleading corrected pack.
+
+Validation errors:
 
 ${errors.map((e, i) => `${i + 1}. ${e}`).join('\n')}
 
-Return the corrected complete JSON pack. Follow the master prompt rules exactly.`;
+If all units can be assigned from the source, return corrected complete JSON only, with no commentary or markdown fences.`;
   }
 
   // ── Tab 3: Validate & Merge ─────────────────────────────────────────
@@ -598,20 +689,29 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
     const textarea = el('textarea');
     textarea.style.cssText = 'width: 100%; min-height: 200px; background: #0f111a; border: 1px solid #2e3348; border-radius: 8px; padding: 0.75rem; color: #fff; font-family: monospace; font-size: 0.82rem;';
     textarea.placeholder = '{"schemaVersion":2,"subject":"cs","bucket":"pastUnit","stimuli":{},"images":{},"questions":[...]}';
+    textarea.value=s.chunkDraft||'';
+    textarea.addEventListener('input',()=>{s.chunkDraft=textarea.value;});
     inputSection.append(textarea);
 
-    const validateBtn = btn('Validate & Add Chunk', () => {
+    const validateBtn = btn(s.replacingChunk===null?'Validate & Add Chunk':'Validate & Replace Selected Chunk', () => {
+      if(working(s))return;
       const text = textarea.value.trim();
       if (!text) { s.message = 'Paste a JSON pack first.'; draw(s); return; }
       const result = validateV2Pack(text);
+      if(result.pack){const destinationError=validateChunkDestination(result.pack,s.setup,s.catalog);if(destinationError)result.errors.push(destinationError);}
+      const replacing=s.replacingChunk;
+      if(replacing!==null&&!window.confirm('Replace the selected chunk with this corrected JSON? The previous version will no longer be merged.'))return;
+      invalidateContent(s);
       const chunkEntry = {
-        index: s.validatedChunks.length + 1,
+        index: replacing===null?s.validatedChunks.length+1:s.validatedChunks[replacing].index,
         result,
         rawText: text,
         valid: result.errors.length === 0,
         addedAt: new Date().toLocaleTimeString()
       };
-      s.validatedChunks.push(chunkEntry);
+      if(replacing===null)s.validatedChunks.push(chunkEntry);
+      else s.validatedChunks[replacing]=chunkEntry;
+      s.replacingChunk=null;s.chunkDraft='';
 
       if (chunkEntry.valid) {
         s.message = `Chunk ${chunkEntry.index}: ✓ Valid (${result.questions.length} questions, ${result.warnings.length} warning(s))`;
@@ -638,11 +738,15 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
 
         const header = el('div');
         header.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
-        const title = el('strong', `Chunk ${chunk.index}: ${chunk.valid ? '✓ Valid' : '✗ Errors'} (${chunk.result.questions.length} Q)`);
+        const range=chunk.valid?` · source ${window.MoraContentSchema.questionOrder(chunk.result.pack.questions[0])}–${window.MoraContentSchema.questionOrder(chunk.result.pack.questions.at(-1))}`:'';
+        const title = el('strong', `Upload ${chunk.index}${range}: ${chunk.valid ? '✓ Valid' : '✗ Errors'} (${chunk.result.questions.length} Q)`);
         title.style.color = chunk.valid ? '#22c55e' : '#f87171';
         header.append(title);
+        header.append(btn('Edit / replace',()=>{if(working(s))return;s.replacingChunk=idx;s.chunkDraft=chunk.rawText;draw(s);},{style:'font-size:0.72rem;'}));
         header.append(btn('Remove', () => {
+          if(working(s))return;invalidateContent(s);
           s.validatedChunks.splice(idx, 1);
+          s.replacingChunk=null;s.chunkDraft='';
           draw(s);
         }, { style: 'font-size: 0.72rem; color: #f87171; background: transparent; border: 1px solid #f87171; border-radius: 4px; padding: 2px 8px; cursor: pointer;' }));
         card.append(header);
@@ -658,7 +762,7 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
           errList.append(ul);
 
           // Correction prompt
-          const correctionText = generateCorrectionPrompt(chunk.result.errors);
+          const correctionText = generateCorrectionPrompt(chunk,s.setup,s.catalog);
           const copyCorr = btn('Copy Correction Prompt', async () => {
             try {
               await navigator.clipboard.writeText(correctionText);
@@ -666,6 +770,8 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
               setTimeout(() => { copyCorr.textContent = 'Copy Correction Prompt'; }, 2000);
             } catch (e) { alert('Failed: ' + e.message); }
           }, { style: 'margin-top: 0.5rem; padding: 0.25rem 0.75rem; background: #f87171; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem;' });
+          copyCorr.disabled = s.setup.bucket === 'pastPaper' && registeredUnits(s.setup,s.catalog).length === 0;
+          if(copyCorr.disabled)errList.append(el('p','Create units for this semester and module in Setup before requesting a corrected pack.'));
           errList.append(copyCorr);
           card.append(errList);
         }
@@ -690,47 +796,24 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
       container.append(listSection);
 
       // Merge section
-      if (validCount >= 1) {
+      if (validCount < s.validatedChunks.length) {
+        container.append(el('p','Resolve or remove every invalid chunk before merging; invalid questions will not be silently omitted.'));
+      }
+      if (validCount >= 1 && validCount === s.validatedChunks.length) {
         const mergeSection = el('div');
         mergeSection.style.cssText = 'border-top: 1px solid #2e3348; padding-top: 1.5rem;';
         mergeSection.append(el('h4', 'Merge Valid Chunks'));
-        const mergeDesc = el('p', `Merge all ${validCount} valid chunk(s) into a single pack (${totalQ} questions total). Invalid chunks are excluded.`);
+        const mergeDesc = el('p', `Merge all ${validCount} valid chunk(s) into one source-ordered pack (${totalQ} questions total).`);
         mergeDesc.style.cssText = 'font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;';
         mergeSection.append(mergeDesc);
 
         const mergeBtn = btn('Merge & Save to Studio', () => {
           const validChunks = s.validatedChunks.filter(c => c.valid);
-          const first = validChunks[0].result.pack;
-          const merged = {
-            schemaVersion: 2,
-            subject: first.subject || s.setup.moduleKey,
-            bucket: first.bucket || s.setup.bucket,
-            stimuli: {},
-            images: {},
-            questions: []
-          };
-
-          const allIds = new Set();
-          const idConflicts = [];
-          for (const chunk of validChunks) {
-            const p = chunk.result.pack;
-            // Merge stimuli
-            if (p.stimuli) Object.assign(merged.stimuli, p.stimuli);
-            // Merge images
-            if (p.images) Object.assign(merged.images, p.images);
-            // Merge questions (checking for ID conflicts)
-            for (const q of p.questions) {
-              if (allIds.has(q.id)) { idConflicts.push(q.id); }
-              else { allIds.add(q.id); merged.questions.push(q); }
-            }
-          }
-
-          if (idConflicts.length > 0) {
-            s.message = `Merge failed: duplicate IDs across chunks: ${idConflicts.join(', ')}`;
-            draw(s);
-            return;
-          }
-
+          if(working(s))return;
+          let merged;
+          try { merged=window.MoraContentSchema.merge(validChunks.map(c=>c.result.pack)); }
+          catch(e){s.message='Merge failed: '+e.message;draw(s);return;}
+          invalidateUpload(s);
           s.mergedPack = merged;
           s.message = `Merged ${validChunks.length} chunk(s) → ${merged.questions.length} questions. Ready for Tab 4 (Cropping).`;
           draw(s);
@@ -771,38 +854,7 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
   }
 
   function getRequiredAssets(s) {
-    if (!s.mergedPack) return [];
-    const assets = [];
-    
-    const scan = (blocks, questionId, context) => {
-      (blocks||[]).forEach((b) => {
-        if (b.type === 'image' && b.assetId) {
-          assets.push({ assetId: b.assetId, questionId, context });
-        }
-      });
-    };
-
-    if (s.mergedPack.stimuli) {
-      for (const [stimId, stim] of Object.entries(s.mergedPack.stimuli)) {
-        scan(stim.body, `Stimulus: ${stimId}`, 'Shared Stimulus');
-      }
-    }
-
-    s.mergedPack.questions.forEach(q => {
-      scan(q.body, q.id, 'Question body');
-      scan(q.explanation, q.id, 'Explanation');
-      (q.options||[]).forEach(opt => scan(opt.body, q.id, `Option ${opt.label}`));
-    });
-
-    const uniqueAssets = [];
-    const seen = new Set();
-    for (const a of assets) {
-      if (!seen.has(a.assetId)) {
-        seen.add(a.assetId);
-        uniqueAssets.push(a);
-      }
-    }
-    return uniqueAssets;
+    return s.mergedPack ? window.MoraContentSchema.requiredAssets(s.mergedPack).map(assetId=>({assetId,questionId:'Pack',context:'Required image'})) : [];
   }
 
   // ── Tab 4: Crop ───────────────────────────────────────
@@ -811,7 +863,7 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
     container.append(el('h3', '4. Guided Cropping'));
     
     if (!s.mergedPack) {
-      container.append(el('p', 'Merge JSON chunks in Tab 3 first.'));
+      container.append(el('p', 'Import a complete V2 JSON in Setup or merge chunks in Tab 3 first.'));
       return container;
     }
 
@@ -871,7 +923,7 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
     const assignSelect = el('select');
     assignSelect.style.cssText = 'padding:0.5rem; background:#0f111a; color:#fff; border:1px solid #2e3348; border-radius:4px;';
     required.forEach(r => {
-      const opt = el('option', `${r.questionId} (${r.context})`);
+      const opt = el('option', `${r.assetId} (${r.context})`);
       opt.value = r.assetId;
       assignSelect.append(opt);
     });
@@ -891,7 +943,7 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
       required.forEach(r => {
         const item = el('div');
         item.style.cssText = 'background:#1a1d27; border:1px solid #2e3348; border-radius:8px; padding:0.75rem;';
-        const title = el('div', `${r.questionId}`);
+        const title = el('div', r.assetId);
         title.style.fontWeight = 'bold';
         const ctx = el('div', r.context);
         ctx.style.cssText = 'font-size:0.8rem; color:var(--text-muted); margin-bottom:0.5rem;';
@@ -905,12 +957,15 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
           img.style.cssText = 'max-width:100%; max-height:100px; border:1px solid #444; border-radius:4px; cursor:zoom-in;';
           img.title = 'Click to enlarge';
           img.addEventListener('click', () => {
+            if(!current(s))return;s.closeLightbox?.();
             const overlay = el('div');
             overlay.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.8); z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2rem; box-sizing:border-box;';
             const closeBtn = document.createElement('button');
             closeBtn.textContent = 'Close (Esc)';
             closeBtn.style.cssText = 'position:absolute; top:20px; right:20px; padding:0.5rem 1rem; font-size:1rem; cursor:pointer; z-index:10000; background:#333; color:#fff; border:none; border-radius:4px;';
-            closeBtn.onclick = () => overlay.remove();
+            const closeLightbox=()=>{overlay.remove();document.removeEventListener('keydown',handleEsc);s.closeLightbox=null;};
+            const handleEsc=e=>{if(e.key==='Escape')closeLightbox();};
+            s.closeLightbox=closeLightbox;closeBtn.onclick=closeLightbox;
             const wrap = el('div');
             wrap.style.cssText = 'overflow:auto; max-width:100%; max-height:100%; position:relative;';
             const largeImg = el('img');
@@ -932,13 +987,13 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
             });
             wrap.append(largeImg);
             overlay.append(closeBtn, wrap);
-            overlay.addEventListener('click', () => overlay.remove());
-            const handleEsc = (e) => { if (e.key === 'Escape') { overlay.remove(); document.removeEventListener('keydown', handleEsc); } };
+            overlay.addEventListener('click', closeLightbox);
             document.addEventListener('keydown', handleEsc);
             document.body.append(overlay);
           });
           item.append(img);
           const remove = btn('Remove', () => {
+            if(working(s))return;invalidateUpload(s);
 
             URL.revokeObjectURL(existing.url);
             s.crops = s.crops.filter(c => c.assetId !== r.assetId);
@@ -980,10 +1035,14 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
     
     const renderPage = async () => {
       if (!s.pdfDoc) return;
+      const doc=s.pdfDoc,revision=(s.pdfRenderRevision||0)+1;s.pdfRenderRevision=revision;
+      if(renderTask)renderTask.cancel();
+      try {
       pageLabel.textContent = `Page ${s.currentPage} / ${s.pdfNumPages}`;
       pageControls.style.display = 'flex';
       
       const page = await s.pdfDoc.getPage(s.currentPage);
+      if(!current(s)||s.pdfDoc!==doc||s.pdfRenderRevision!==revision||!canvas.isConnected)return;
       s.pdfBaseWidth = page.getViewport({ scale: 1.0 }).width;
       
       const viewport = page.getViewport({ scale: 2.0 });
@@ -995,6 +1054,9 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
       if (renderTask) renderTask.cancel();
       renderTask = page.render({ canvasContext: ctx, viewport });
       await renderTask.promise;
+      } catch(error) {
+        if(current(s)&&s.pdfRenderRevision===revision&&error.name!=='RenderingCancelledException')pageLabel.textContent='Page unavailable. Select the page again to retry.';
+      }
     };
 
 
@@ -1005,13 +1067,15 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
       try {
         await loadPdfJs();
         const arrayBuffer = await file.arrayBuffer();
+        if(!current(s))return;
         if (s.pdfDoc) s.pdfDoc.destroy();
-        s.pdfDoc = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const pdfDoc = await window.pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported:false }).promise;
+        if(!current(s)){await pdfDoc.destroy();return;}s.pdfDoc=pdfDoc;
         s.pdfNumPages = s.pdfDoc.numPages;
         s.currentPage = 1;
         await renderPage();
       } catch (err) {
-        alert('Failed to load PDF: ' + err.message);
+        if(current(s))alert('Failed to load PDF: ' + err.message);
       } finally {
         s.busy = false; fileInput.disabled = false;
       }
@@ -1067,6 +1131,8 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
     });
 
     saveCropBtn.addEventListener('click', () => {
+      if(working(s)||!current(s))return;
+      const assetId=assignSelect.value,sourcePack=s.mergedPack;
       const x = Math.min(startX, currentX);
       const y = Math.min(startY, currentY);
       const w = Math.abs(currentX - startX);
@@ -1077,10 +1143,11 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
       cropCanvas.getContext('2d').drawImage(canvas, x, y, w, h, 0, 0, w, h);
       
       cropCanvas.toBlob(blob => {
-        const assetId = assignSelect.value;
+        if(!current(s)||working(s)||s.mergedPack!==sourcePack||!blob)return;invalidateUpload(s);
         const url = URL.createObjectURL(blob);
+        for(const crop of s.crops)if(crop.assetId===assetId)URL.revokeObjectURL(crop.url);
         s.crops = s.crops.filter(c => c.assetId !== assetId);
-        s.crops.push({ assetId, blob, url });
+        s.crops.push({ assetId, blob, url, width:cropCanvas.width, height:cropCanvas.height });
         overlay.style.display = 'none';
         cropControls.style.display = 'none';
         
@@ -1099,168 +1166,67 @@ Return the corrected complete JSON pack. Follow the master prompt rules exactly.
 
   // ── Tab 5: Private Testing ────────────────────────────
   async function uploadDraft(s) {
-    if (s.busy || !s.mergedPack || !s.setup.moduleKey) return;
-    s.busy = true; s.controller = new AbortController(); s.message = ''; draw(s);
+    if(working(s)||!s.mergedPack||!s.setup.entryId)return;
+    s.busy=true;s.controller=new AbortController();s.message='Preparing private candidate…';draw(s);
     try {
-      const required = getRequiredAssets(s);
-      const missing = required.filter(r => !s.crops.some(c => c.assetId === r.assetId));
-      if (missing.length > 0) throw new Error(`Missing ${missing.length} cropped image(s). Return to Tab 4.`);
-
-      // 1. Prepare Manifest
-const manifest = {
-        contentVersion: 1,
-        moduleKey: s.setup.moduleKey,
-        units: [],
-        papers: [],
-        packs: [],
-        assets: [],
-        questionImages: {}
-      };
-
-      const usedUnits = new Set();
-      const usedYears = new Set();
-      s.mergedPack.questions.forEach(q => {
-        if (Number.isInteger(q.unit)) usedUnits.add(q.unit);
-        else if (typeof q.unit === 'string' && !isNaN(parseInt(q.unit))) { q.unit = parseInt(q.unit); usedUnits.add(q.unit); }
-        if (typeof q.year === 'string' && q.year) usedYears.add(q.year);
-      });
-      
-      for (const u of usedUnits) manifest.units.push({ id: u, label: String(u) });
-      for (const y of usedYears) manifest.papers.push({ year: y, label: y });
-
-      if (s.setup.bucket === 'pastPaper' && s.setup.year && !usedYears.has(s.setup.year)) {
-         manifest.papers.push({ year: s.setup.year, label: s.setup.year });
-      } else if (s.setup.bucket === 'pastUnit' && s.setup.unitOrPaper && !usedUnits.has(Number(s.setup.unitOrPaper))) {
-         manifest.units.push({ id: Number(s.setup.unitOrPaper), label: String(s.setup.unitOrPaper) });
+      // Snapshot without mutating the authoring data or coercing invalid unit strings.
+      const pack=JSON.parse(JSON.stringify(s.mergedPack)), setup={...s.setup};
+      const required=getRequiredAssets(s);
+      if(required.some(r=>!s.crops.some(c=>c.assetId===r.assetId)))throw Error('Missing cropped images. Return to Tab 4.');
+      const units=s.catalog.units.filter(u=>u.placement_id===setup.placementId&&u.status!=='archived');
+      const papers=s.catalog.papers.filter(p=>p.placement_id===setup.placementId&&p.status!=='archived');
+      for(const q of pack.questions){
+        if(!units.some(u=>u.unit_key===q.unit))throw Error('INVALID_UNIT: select a registered unit, without converting strings.');
+        if(q.year!==undefined&&!papers.some(p=>p.paper_key===q.year))throw Error('INVALID_PAPER');
+        if(setup.bucket==='pastPaper'?q.year!==setup.year:q.unit!==Number(setup.unitOrPaper))throw Error('CHUNK_DESTINATION_MISMATCH');
       }
-
-      const packBytes = new TextEncoder().encode(JSON.stringify(s.mergedPack));
-      const packSha = await hash(new Blob([packBytes]));
-      const packId = `${s.setup.idPrefix}_pack`;
-      manifest.packs.push({
-        packId, bucket: s.setup.bucket, questionCount: s.mergedPack.questions.length,
-        bytes: packBytes.length, sha256: packSha
-      });
-
-      const uploads = [];
-      uploads.push({ name: packId + '.json', blob: new Blob([packBytes], {type: 'application/json'}), kind: 'pack', mime: 'application/json' });
-
-const getImageDims = (blob) => new Promise(res => {
-        const url = URL.createObjectURL(blob);
-        const img = new Image();
-        img.onload = () => { URL.revokeObjectURL(url); res({w: img.naturalWidth, h: img.naturalHeight}); };
-        img.src = url;
-      });
-
-      for (const crop of s.crops) {
-        const bytes = await crop.blob.arrayBuffer();
-        const sha = await hash(crop.blob);
-        const dims = await getImageDims(crop.blob);
-        manifest.assets.push({ assetId: crop.assetId, sha256: sha, bytes: bytes.byteLength, mime: 'image/png', width: dims.w, height: dims.h });
-        uploads.push({ name: `${crop.assetId}.png`, blob: crop.blob, kind: 'image', mime: 'image/png' });
+      const manifest={contentVersion:1,versionId:null,moduleKey:setup.moduleKey,placementId:setup.placementId,entryId:setup.entryId,bucket:setup.bucket,
+        units:units.filter(u=>pack.questions.some(q=>q.unit===u.unit_key)).map(u=>({id:u.unit_key,label:u.label})),
+        papers:papers.filter(p=>pack.questions.some(q=>q.year===p.paper_key)).map(p=>({year:p.paper_key,label:p.label})),
+        packs:[],assets:[],questionImages:{}};
+      const companions=[];
+      // Bound each pack by both question count and encoded bytes.
+      let chunk=[];
+      async function addPack(){
+        if(!chunk.length)return;
+        const candidate={...pack,questions:chunk};
+        window.MoraContentSchema.validate(candidate);
+        const file=new File([JSON.stringify(candidate)],'pack_'+(manifest.packs.length+1)+'.json',{type:'application/json'});
+        if(file.size>2097152||manifest.packs.length>=20)throw Error('PACK_OR_VERSION_LIMIT');
+        manifest.packs.push({packId:file.name.slice(0,-5),bucket:setup.bucket,questionCount:chunk.length,bytes:file.size,sha256:await hash(file)});
+        assertCurrent(s);companions.push(file);chunk=[];
       }
-
-      const operationId = crypto.randomUUID();
-      const draft = await rpc(s, 'begin', { operationId, moduleKey: s.setup.moduleKey });
-      manifest.versionId = draft.draftId;
-      s.draftId = draft.draftId;
-
-      const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest));
-      uploads.push({ name: 'manifest.json', blob: new Blob([manifestBytes], {type: 'application/json'}), kind: 'manifest', mime: 'application/json' });
-
-      s.message = 'Uploading files...'; draw(s);
-      for (const u of uploads) {
-        assertCurrent(s);
-        const sha = await hash(u.blob);
-        const opId = crypto.randomUUID();
-        const slot = await rpc(s, 'reserve', { draftId: s.draftId, operationId: opId, filename: u.name, kind: u.kind, mime: u.mime, bytes: u.blob.size, sha256: sha });
-        if (slot.state !== 'stored_unvalidated') {
-          const res = await fetch(slot.putUrl, { method: 'PUT', body: u.blob, headers: slot.putHeaders, signal: s.controller.signal });
-          if (!res.ok) throw new Error(`Failed to upload ${u.name}`);
-          await rpc(s, 'complete', { uploadId: slot.uploadId });
-        }
+      for(const q of pack.questions){
+        const proposed=[...chunk,q];
+        if(chunk.length && (proposed.length>500 || new Blob([JSON.stringify({...pack,questions:proposed})]).size>2097152))await addPack();
+        chunk.push(q);
       }
-
-      s.message = 'Validating on server...'; draw(s);
-      const val = await rpc(s, 'validate', { draftId: s.draftId });
-      if (val.state !== 'validated') {
-        throw new Error('Server Validation Failed: ' + (val.diagnostics?.errors || []).join(', '));
+      await addPack();
+      for(const {assetId} of required){
+        const crop=s.crops.find(c=>c.assetId===assetId);
+        if(!crop.blob||crop.blob.size>2097152||!crop.width||!crop.height||crop.width>4096||crop.height>4096||crop.width*crop.height>16000000)throw Error('IMAGE_LIMIT: crop again within 2 MiB / 4096 pixels.');
+        const sha256=await hash(crop.blob);assertCurrent(s);
+        manifest.assets.push({assetId,sha256,bytes:crop.blob.size,mime:'image/png',width:crop.width,height:crop.height});
+        companions.push(new File([crop.blob],assetId+'.png',{type:'image/png'}));
       }
-      s.validatedDraft = true;
-      s.message = 'Draft uploaded and validated successfully!';
-    } catch (e) {
-      if (current(s)) s.message = e.message;
-    } finally {
-      if (current(s)) { s.busy = false; draw(s); }
-    }
+      const manifestFile=new File([JSON.stringify(manifest)],'manifest.json',{type:'application/json'});
+      invalidateUpload(s);s.uploadPackage={manifest:manifestFile,companions};s.uploadHost=el('div');s.message='';
+    }catch(e){if(current(s))s.message=e.message;}
+    finally{if(current(s)){s.busy=false;draw(s);}}
   }
-
   function drawTestTab(s) {
-    const container = el('div');
-    container.append(el('h3', '5. Private Testing'));
-    const desc = el('p', 'Save private drafts to R2 and test them locally. (Stage 5)');
-    desc.style.cssText = 'font-size:0.82rem;color:var(--text-muted); margin-bottom:1rem;';
-    container.append(desc);
-
-    if (!s.mergedPack) {
-      container.append(el('p', 'Nothing to upload. Complete previous steps first.'));
-      return container;
+    const container=el('div');container.append(el('h3','5. Private Testing'));
+    if(s.uploadHost)container.append(s.uploadHost);
+    else{
+      container.append(el('p','Upload the frozen candidate privately, then load the exact server-verified preview. Answers are never saved.'));
+      container.append(btn('Upload Private Draft',()=>uploadDraft(s),{disabled:working(s)||!s.mergedPack||!s.setup.entryId||navigator.onLine===false}));
     }
-
-    if (s.validatedDraft) {
-      const ok = el('div', 'âœ… Draft is securely stored and validated in R2.');
-      ok.style.cssText = 'padding:1rem; background:rgba(74,222,128,0.1); border:1px solid #4ade80; color:#4ade80; border-radius:8px; margin-bottom:1rem;';
-      container.append(ok);
-      const previewBtn = btn('Preview Locally (Coming Soon)', () => alert('Preview harness will be added in Stage 12.4'), {style:'padding:0.5rem 1rem;background:#38bdf8;color:#0c1f2e;border:none;border-radius:4px;font-weight:bold;cursor:pointer;'});
-      container.append(previewBtn);
-    } else {
-      const upBtn = btn(s.busy ? 'Uploading...' : 'Upload Private Draft', () => uploadDraft(s), {style:'padding:0.5rem 1rem;background:#818cf8;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer;', disabled: s.busy});
-      container.append(upBtn);
-    }
-
     return container;
   }
-
-  // ── Tab 6: Public Release ─────────────────────────────
-  async function publishDraft(s) {
-    if (s.busy || !s.validatedDraft || !s.draftId) return;
-    if (!confirm('Are you sure you want to publish this draft? It will become immutable and visible in production.')) return;
-    s.busy = true; s.controller = new AbortController(); s.message = ''; draw(s);
-    try {
-      const stat = await rpc(s, 'publishStatus', { moduleKey: s.setup.moduleKey });
-      await rpc(s, 'publish', { draftId: s.draftId, operationId: crypto.randomUUID(), expectedRevision: stat.revision });
-      s.published = true;
-      s.message = 'Successfully published!';
-    } catch (e) {
-      if (current(s)) s.message = e.message;
-    } finally {
-      if (current(s)) { s.busy = false; draw(s); }
-    }
-  }
-
   function drawReleaseTab(s) {
-    const container = el('div');
-    container.append(el('h3', '6. Explicit Public Release'));
-    
-    if (!s.validatedDraft) {
-      container.append(el('p', 'You must upload and validate a draft in Tab 5 before publishing.'));
-      return container;
-    }
-
-    if (s.published) {
-      const ok = el('div', 'âœ… This pack is now live in production.');
-      ok.style.cssText = 'padding:1rem; background:rgba(74,222,128,0.1); border:1px solid #4ade80; color:#4ade80; border-radius:8px; margin-bottom:1rem;';
-      container.append(ok);
-      return container;
-    }
-
-    const desc = el('p', 'Verify compatibility and publish an immutable version publicly. (Stage 6)');
-    desc.style.cssText = 'font-size:0.82rem;color:var(--text-muted); margin-bottom:1rem;';
-    container.append(desc);
-
-    const pubBtn = btn(s.busy ? 'Publishing...' : 'Publish to Production', () => publishDraft(s), {style:'padding:0.5rem 1rem;background:#f87171;color:#fff;border:none;border-radius:4px;font-weight:bold;cursor:pointer;', disabled: s.busy});
-    container.append(pubBtn);
-
+    const container=el('div');container.append(el('h3','6. Public Release'));
+    if(s.uploadHost)container.append(s.uploadHost);
+    else container.append(el('p','First upload and test a private draft in Tab 5. Publication is a separate confirmed action; student delivery remains Stage 12.4.'));
     return container;
   }
 
@@ -1278,7 +1244,8 @@ const getImageDims = (blob) => new Promise(res => {
     ];
     tabs.forEach(t => {
       const isSelected = s.tab === t.id;
-      const b = btn(t.label, () => { s.tab = t.id; draw(s); }, {
+      const b = btn(t.label, () => { if(working(s))return; s.tab = t.id; draw(s); }, {
+        disabled:working(s),
         style: `padding:8px 16px;border-radius:6px;border:none;cursor:pointer;font-weight:600;background:${isSelected ? '#818cf8' : 'transparent'};color:${isSelected ? '#fff' : 'var(--text)'};white-space:nowrap;`
       });
       nav.append(b);
@@ -1312,11 +1279,16 @@ const getImageDims = (blob) => new Promise(res => {
 
     section.append(content);
     s.host.append(section);
+    if(s.uploadHost&&['test','release'].includes(s.tab)){
+      if(!s.uploadOpened){s.uploadOpened=true;window.MoraContentUploadAdmin.openPackage({host:s.uploadHost,...s.uploadPackage,view:s.tab});}
+      else window.MoraContentUploadAdmin.setView(s.tab);
+    }
   }
 
   // ── Lifecycle ───────────────────────────────────────────────────────
   function releaseResources(s) {
     if (!s) return;
+    s.closeLightbox?.();
     for (const crop of s.crops) URL.revokeObjectURL(crop.url);
     s.crops = [];
     if (s.pdfDoc) { try { s.pdfDoc.destroy(); } catch (_) {} }
@@ -1326,7 +1298,7 @@ const getImageDims = (blob) => new Promise(res => {
   function close() {
     window.removeEventListener('beforeunload', beforeUnload);
     if (active) {
-      releaseResources(active);
+      active.controller?.abort();invalidateUpload(active);releaseResources(active);
       active.host.replaceChildren();
       active = null;
     }
@@ -1334,17 +1306,18 @@ const getImageDims = (blob) => new Promise(res => {
 
   function canLeave() {
     if (!active) return true;
-    if (active.busy) return window.confirm('A task is still running. Leave anyway?');
+    if (working(active)) return window.confirm('A task is still running. Leave anyway?');
+    if(entryEditorDirty(active)&&!window.confirm('Discard unsaved unit or paper edits?'))return false;
     const hasWork = (active.crops && active.crops.length > 0) ||
       (active.validatedChunks && active.validatedChunks.length > 0) ||
-      active.mergedPack;
-    if (hasWork) return window.confirm('You have unsaved studio work (chunks, images, or merged data). Leave anyway?');
+      active.mergedPack || active.fullJsonText;
+    if (hasWork) return window.confirm('You have unsaved studio work (pasted JSON, chunks, images, or merged data). Leave anyway?');
     return true;
   }
 
   function beforeUnload(e) {
     if (active && (active.busy || (active.crops && active.crops.length > 0) ||
-      (active.validatedChunks && active.validatedChunks.length > 0) || active.mergedPack)) {
+      (active.validatedChunks && active.validatedChunks.length > 0) || active.mergedPack || active.fullJsonText || working(active) || entryEditorDirty(active))) {
       e.preventDefault();
       e.returnValue = '';
     }
@@ -1361,11 +1334,14 @@ const getImageDims = (blob) => new Promise(res => {
         pdfDoc: null, pdfName: '', pdfNumPages: 0, currentPage: 0,
         crops: [],
         catalog:null,loading:false,
+        entryEditor:null,
         selection:{semesterId:'',departmentId:'',streamId:'',moduleKey:'',bucket:'pastUnit',entryId:''},
         setup:{moduleKey:'',bucket:'pastUnit',unitOrPaper:'',year:'',idPrefix:''},
         chunkAnalysis: [],
         validatedChunks: [],
-        mergedPack: null
+        replacingChunk:null,chunkDraft:'',
+        mergedPack: null,
+        fullJsonText:'',fullJsonErrors:[]
       };
 
       window.addEventListener('beforeunload', beforeUnload);
@@ -1382,5 +1358,3 @@ const getImageDims = (blob) => new Promise(res => {
   window.addEventListener('online',()=>{if(active)draw(active);});
   window.addEventListener('offline',()=>{if(active)draw(active);});
 })();
-
-

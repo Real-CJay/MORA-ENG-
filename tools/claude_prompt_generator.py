@@ -232,12 +232,13 @@ Role and scope:
 Generate a Mora Quiz schemaVersion 2 JSON question pack for the module/dataKey "{module_key}" ({module_label}).
 This universal prompt can be used for Materials, Mechanics, Fluid Mechanics, Mathematics, Computer Science, or a future custom module. Computer Science is not required or special here.
 Return valid JSON only. No markdown fences. No commentary before or after the JSON.
+If a required Studio upload destination or numeric unit mapping is missing, ask for it before generating the JSON; the JSON-only rule applies once that information is known.
 
 Context:
 - module/dataKey: {module_key}
 - display label: {module_label}
 - destination bucket: {bucket}
-- unit: {config.unit or "use source material, or leave blank if genuinely unknown"}
+- unit: {config.unit or "not supplied; ask for the registered numeric unit key(s) before generating a Studio upload pack"}
 - topic: {config.topic or "use source material, or leave blank if genuinely unknown"}
 - year/paper metadata: {config.year or "unknown"}{(" / " + config.paper) if config.paper else ""}
 - source scenario: {config.source_scenario}
@@ -258,6 +259,9 @@ Schema rules:
 - Use bucket exactly "{bucket}".
 - Use subject "{module_key}" at pack level and include subject on each new question when practical.
 - questions must be an array of current-schema question objects.
+- Every question in a Studio upload pack requires unit as a positive integer registered for the selected semester/module placement. Never output a blank, null, string, or "unknown" unit. For mixed past papers, assign each question from its source topic; do not copy one unit to every question without evidence. Ask the user to classify unclear question IDs.
+- For past-paper uploads, every question also requires the exact selected paper key as a year string. A paper year is not a unit number.
+- Every question must include source.order as a unique positive integer giving its position in the complete source paper, even when generating only one chunk. Preserve the printed question label separately in source.qno. If the whole-paper order cannot be established, ask the user instead of guessing or assigning positions by chunk arrival.
 - Allowed question types in this prompt: {", ".join(question_types)}.
 - Validator-supported question types are: {", ".join(VALID_QUESTION_TYPES)}.
 - Allowed answer modes in this prompt: {", ".join(answer_modes)}.
@@ -309,7 +313,8 @@ Validation checklist before output:
 - schemaVersion is the number 2.
 - No markdown fences or extra text surround the JSON.
 - No html blocks appear anywhere.
-- Every question has id, type, body or stimulusId, answer, explanation, and status.
+- Every question has id, type, numeric unit, body or stimulusId, answer, explanation, and status.
+- Every question has a unique positive integer source.order and its printed source.qno; IDs are unchanged when correcting ordering.
 - MCQ/multi_select options have labels and block-array bodies.
 - single/multiple answer labels match option labels.
 - numeric/text arrays with two or more values include matchMode.

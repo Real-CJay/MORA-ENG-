@@ -1819,7 +1819,8 @@ def export_for_admin_upload(html, subject_key):
     section("EXPORT FOR ADMIN UPLOAD")
     hint()
     print("  This packages the subject's local questions into the Version 1 envelope")
-    print("  so you can upload them to the cloud via the Admin UI.\n")
+    print("  for local archival/validation. This legacy bulk export has no semester placement.")
+    print("  The current Studio upload API requires an explicit placement and unit/paper; do not upload this export unchanged.\n")
     
     from content_upload_package import build_package, write_package
     try:
@@ -1838,7 +1839,7 @@ def export_for_admin_upload(html, subject_key):
     except (ValueError, OSError) as exc:
         warn(f'Export refused: {exc}')
         return html
-    ok('Export ready. Select manifest.json and all companion files in Admin → Upload Content.')
+    ok('Legacy export ready for local recovery/validation. Repackage with an explicit catalog destination before cloud upload; no destination is inferred.')
     return html
 
 def import_json_questions(html, subject_key):
