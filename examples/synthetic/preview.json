@@ -348,6 +348,28 @@
       "status": "draft"
     },
     {
+      "id": "__dev_synthetic_preview_matching_pairs",
+      "subject": "__sample_shared",
+      "unit": 1,
+      "year": "Sample paper P",
+      "type": "matching",
+      "body": [{"type":"text","value":"Match the synthetic counters using the selectors."}],
+      "matching": {
+        "left": [
+          {"id":"left_a","body":[{"type":"text","value":"One counter"}]},
+          {"id":"left_b","body":[{"type":"text","value":"Two counters"}]}
+        ],
+        "right": [
+          {"id":"right_1","body":[{"type":"text","value":"Single"}]},
+          {"id":"right_2","body":[{"type":"text","value":"Pair"}]}
+        ]
+      },
+      "answer": {"mode":"matching","value":[{"leftId":"left_a","rightId":"right_1"},{"leftId":"left_b","rightId":"right_2"}]},
+      "explanation": [{"type":"text","value":"Synthetic model answer; nothing is saved."}],
+      "source": {"pdf":"synthetic","page":1,"qno":"8b"},
+      "status": "draft"
+    },
+    {
       "id": "__dev_synthetic_preview_image_based",
       "subject": "__sample_shared",
       "unit": 1,

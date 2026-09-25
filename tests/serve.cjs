@@ -31,7 +31,7 @@ http.createServer(async(req,res)=>{
       <script>let authGeneration=0; let sampleUser=null; let sampleAdmin=false;
       function getUserId(){return sampleUser;} function isAdmin(){return sampleAdmin;}
       function sampleAccount(id,admin){authGeneration++;sampleUser=id;sampleAdmin=admin;window.dispatchEvent(new Event('mora-auth-ready'));}</script>
-      <script src="/js/app_sample_explorer.js"></script>
+      <script src="/js/question_runtime.js"></script><script src="/js/app_sample_explorer.js"></script>
       <script src="/js/app_admin_tabs.js"></script>
       <script>let sampleStatsCalls=0; let sampleStatsImpl=async()=>'<p>Synthetic statistics only</p>';
       function renderAdminStatistics(){sampleStatsCalls++;return sampleStatsImpl();}

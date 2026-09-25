@@ -163,24 +163,29 @@ process on the same port. Otherwise change the port to an unused one.
    answer**: Correct. No answers are saved.
 2. **Next question**: enter `-2` and `2`; it is correct. `2.001` must be wrong
    because the example uses exact numeric comparison (tolerance zero).
-3. **6. Public Release**: this V2 example is clearly preview-only and has no
+3. **Next question**: use the two pair selectors. Choosing Item 1 for the
+   first left item disables Item 1 for the other; Item 1 then Item 2 scores
+   Correct. **Next question**: enter a written response, reveal the model
+   answer, and self-assess. Exam preview hides feedback until submission and
+   excludes this manual question from its automatic score. Nothing is saved.
+4. **6. Public Release**: this V2 example is clearly preview-only and has no
    Publish button. This is intentional, not a failed deployment.
-4. Reload the fixture, choose **Lose next completion response** before uploading,
+5. Reload the fixture, choose **Lose next completion response** before uploading,
    then **Retry same draft**. Validation resumes without another draft/file copy.
-5. **Select invalid answer**: validation fails before an upload can begin.
-6. **Student** clears the workspace. **Admin** reopens it. Repeat during a delayed
+6. **Select invalid answer**: validation fails before an upload can begin.
+7. **Student** clears the workspace. **Admin** reopens it. Repeat during a delayed
    upload; late responses must not reopen private content.
-7. Change the semester/destination after merging: confirmation is required and
+8. Change the semester/destination after merging: confirmation is required and
    the old merged candidate/crops/preview are cleared. Check narrow mobile width
    and keyboard navigation; the tab ribbon scrolls horizontally.
-8. In **1. Setup**, choose **Semester 1 → Synthetic math**. Use **New unit**
+9. In **1. Setup**, choose **Semester 1 → Synthetic math**. Use **New unit**
    or **New past paper**, enter a display name (and a paper key for a paper), then
    **Save draft**. The new item should appear selected. **Rename selected**
    changes its display name, not its fixed number/key. Leave a unit number blank:
    the first synthetic math unit created this way should get number 3, the next
    number 4. These are synthetic,
    private draft catalog writes, not writes to the hosted curriculum.
-9. Choose **Semester 1 → Empty module**, create a past paper, then a unit. Its
+10. Choose **Semester 1 → Empty module**, create a past paper, then a unit. Its
    master prompt remains blocked until the unit exists; afterward select the
    paper and confirm the allowed unit appears in the prompt. A lost response
    or revision conflict must retain the entered values for explicit review.

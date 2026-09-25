@@ -8070,10 +8070,17 @@ html[data-theme="light"] .lp-start-practicing.secondary:hover {
 [data-mora-block-render] .mq-option-marker { display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--surface); color:var(--text); font-weight:700; }
 [data-mora-block-render] .mq-option-body { min-width:0; overflow-wrap:anywhere; }
 [data-mora-block-render] .mq-option-body .mq-text-block { margin:0; }
+[data-mora-block-render] .mq-matching-references,[data-mora-block-render] .mq-matching-rows { display:grid; gap:10px; min-width:0; }
+[data-mora-block-render] .mq-matching-reference,[data-mora-block-render] .mq-matching-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(140px,220px); align-items:center; gap:12px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface2); min-width:0; }
+[data-mora-block-render] .mq-matching-reference { grid-template-columns:32px minmax(0,1fr); }
+[data-mora-block-render] .mq-matching-left { display:flex; align-items:flex-start; gap:10px; min-width:0; }
+[data-mora-block-render] .mq-matching-select { min-width:0; max-width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; color:var(--text); background:var(--surface); }
+[data-mora-block-render] .mq-matching-select:focus-visible { outline:2px solid var(--accent-light); outline-offset:2px; }
 [data-mora-block-render] .mq-stimulus,[data-mora-block-render] .mq-explanation { padding:12px 14px; border-left:3px solid var(--accent-light); border-radius:8px; background:var(--surface2); }
 [data-mora-block-render] .mq-numeric-inputs,[data-mora-block-render] .mq-text-inputs { display:grid; gap:10px; }
 [data-mora-block-render] .mq-input-label { display:grid; gap:6px; }
 [data-mora-block-render] .mq-input-label input { max-width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; color:var(--text); background:var(--surface); }
+[data-mora-block-render] .mq-written-response { width:100%; min-height:140px; padding:10px; border:1px solid var(--border); border-radius:8px; color:var(--text); background:var(--surface); resize:vertical; }
 [data-mora-block-render] .mq-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
 [data-mora-block-render] .mq-actions button,[data-mora-block-render] .mq-self-mark-button { padding:8px 12px; border:1px solid var(--border); border-radius:8px; color:var(--text); background:var(--surface2); cursor:pointer; }
 [data-mora-block-render] .mq-result-host { margin-top:10px; }
@@ -8082,4 +8089,4 @@ html[data-theme="light"] .lp-start-practicing.secondary:hover {
 [data-mora-block-render] .mq-result-incorrect { color:var(--wrong); }
 [data-mora-block-render] .mq-code-block { border:1px solid var(--border); border-radius:10px; }
 [data-mora-block-render] .mq-code-pre { overflow-x:auto; }
-@media(max-width:600px) { [data-mora-block-render] .mq-option { grid-template-columns:auto 28px minmax(0,1fr); gap:7px; padding:9px; } }
+@media(max-width:600px) { [data-mora-block-render] .mq-option { grid-template-columns:auto 28px minmax(0,1fr); gap:7px; padding:9px; } [data-mora-block-render] .mq-matching-row { grid-template-columns:1fr; } }

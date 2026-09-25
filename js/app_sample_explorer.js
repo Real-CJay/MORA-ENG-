@@ -177,19 +177,36 @@
   function previewControls(session, question, pack, panel, answerPanel, breadcrumb) {
     const answer = question.answer || {}, mode = answer.mode;
     const manual = mode === 'manual' || mode === 'self_mark';
-    const supported = ['single','multiple','numeric','text','manual','self_mark'].includes(mode);
+    const supported = ['single','multiple','numeric','text','matching','manual','self_mark'].includes(mode);
     const notes = {
       matching:'Partial interaction: type one pair per field (for example a-1). Pair-selection/drag-and-drop is not established.',
       structured:'Partial interaction: free-text response and model comparison. Separate subpart marks are not established.',
       written:'Manual comparison only; no automatic grading.',
       code_output:'Type the expected output. Code is displayed, never executed.'
     };
-    node('p', notes[question.type] || 'Sample interaction available; live quiz support is not enabled.', panel);
+    node('p', mode === 'matching' ? 'Use the pair selectors; nothing is saved.' : notes[question.type] || 'Sample interaction available; live quiz support is not enabled.', panel);
     if (!supported) { node('p', 'Answer interaction is not established for this mode.', panel); return; }
     const form = node('fieldset', undefined, panel);
     node('legend', 'Try an answer — nothing is saved', form);
     const inputs = [];
-    if (mode === 'single' || mode === 'multiple') {
+    if (mode === 'matching') {
+      const matching=question.matching;
+      if (!matching?.left?.length || !matching?.right?.length) { node('p','Matching metadata is unavailable.',form); return; }
+      const reference=node('div',undefined,form);
+      matching.right.forEach((item,index)=>{const row=node('div',String(index+1)+'. ',reference);blocks(item.body,row,session,pack);});
+      matching.left.forEach((item,index)=>{
+        const label=node('label',undefined,form);
+        const title=node('span',String.fromCharCode(65+index)+'. ',label);blocks(item.body,title,session,pack);
+        const select=node('select',undefined,label);select.setAttribute('aria-label','Match item '+String.fromCharCode(65+index));
+        const empty=node('option','Choose a match',select);empty.value='';
+        matching.right.forEach((right,rightIndex)=>{const option=node('option','Item '+(rightIndex+1),select);option.value=right.id;});
+        select.dataset.leftId=item.id;inputs.push(select);
+      });
+      if(!matching.allowReuse)form.addEventListener('change',()=>{
+        const chosen=new Set(inputs.map(input=>input.value).filter(Boolean));
+        for(const input of inputs)for(const option of input.options)option.disabled=!!option.value&&option.value!==input.value&&chosen.has(option.value);
+      });
+    } else if (mode === 'single' || mode === 'multiple') {
       for (const option of question.options || []) {
         const label = node('label', undefined, form); label.className = 'sample-option';
         const input = node('input', undefined, label);
@@ -226,13 +243,18 @@
       if (!current(session)) { checkAccess(); return; }
       const choices = mode === 'single' || mode === 'multiple';
       const values = choices ? inputs.filter(i=>i.checked).map(i=>i.value) : inputs.map(i=>i.value.trim());
-      if (!values.length || values.every(v=>v==='')) { feedback.textContent='Enter or select an answer first.'; return; }
+      if (!values.length || (mode==='matching' ? values.some(v=>v==='') : values.every(v=>v===''))) { feedback.textContent='Enter or select an answer first.'; return; }
       if (manual) { answerPanel.open=true; feedback.textContent='Compare your response with the model below. Not automatically graded; nothing was saved.'; return; }
       let correct;
       if (mode === 'single') correct = values[0] === String(answer.value);
       else if (mode === 'multiple') {
         const expected = new Set((Array.isArray(answer.value) ? answer.value : [answer.value]).map(String));
         correct = values.length === expected.size && values.every(v=>expected.has(v));
+      } else if(mode==='matching'){
+        const pairs=inputs.map(input=>({leftId:input.dataset.leftId,rightId:input.value}));
+        correct=window.MoraQuestionRuntime
+          ? window.MoraQuestionRuntime.grade(question,pairs).correct
+          : pairs.length===answer.value.length&&pairs.every(pair=>answer.value.some(expected=>expected.leftId===pair.leftId&&expected.rightId===pair.rightId));
       } else correct = mode === 'numeric' ? session.renderer.checkNumericAnswer(answer, values) : session.renderer.checkTextAnswer(answer, values);
       feedback.textContent = correct ? 'Correct. Nothing was saved.' : 'Incorrect. Try again; nothing was saved.';
     });

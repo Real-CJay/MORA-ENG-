@@ -36,7 +36,12 @@ async function handle(req,res,pathname){
            options:[{label:'a',body:[{type:'text',value:'1'}]},{label:'b',body:[{type:'text',value:'2'}]}],
            answer:{mode:'single',value:'b'},explanation:[{type:'text',value:'Two is larger than one.'}]},
           {id:'studio_synthetic_exact',source:{order:2,qno:'2'},type:'numeric',unit:1,body:[{type:'text',value:'Enter both numbers whose square is four.'}],
-           answer:{mode:'numeric',value:[-2,2],matchMode:'all',tolerance:0},explanation:[]}
+           answer:{mode:'numeric',value:[-2,2],matchMode:'all',tolerance:0},explanation:[]},
+          {id:'studio_synthetic_pairs',source:{order:3,qno:'3'},type:'matching',unit:1,body:[{type:'text',value:'Match the synthetic counters.'}],
+           matching:{left:[{id:'left_a',body:[{type:'text',value:'One counter'}]},{id:'left_b',body:[{type:'text',value:'Two counters'}]}],right:[{id:'right_1',body:[{type:'text',value:'Single'}]},{id:'right_2',body:[{type:'text',value:'Pair'}]}]},
+           answer:{mode:'matching',value:[{leftId:'left_a',rightId:'right_1'},{leftId:'left_b',rightId:'right_2'}]},explanation:[]},
+          {id:'studio_synthetic_written',source:{order:4,qno:'4'},type:'written',unit:1,body:[{type:'text',value:'Explain your synthetic reasoning.'}],
+           answer:{mode:'self_mark',value:null},explanation:[{type:'text',value:'Compare your reasoning with this model response.'}]}
         ]};
         if(invalid)pack.questions[0].answer={};
         document.querySelector('textarea').value=JSON.stringify(pack);
@@ -46,7 +51,7 @@ async function handle(req,res,pathname){
       </script><script>window.MoraCurriculum={
         adminSnapshot:async()=>{const response=await fetch('/__content-curriculum',{headers:{Authorization:'Bearer '+getUserId()}});if(!response.ok)throw Error('CATALOG_UNAVAILABLE');return response.json();},
         write:async(entity,action,id,patch,revision)=>{const response=await fetch('/__content-curriculum',{method:'POST',headers:{Authorization:'Bearer '+getUserId(),'Content-Type':'application/json'},body:JSON.stringify({entity,action,id,patch,revision})});const result=await response.json();if(!response.ok)throw Error(result.error);return result.revision;}
-      };</script><script src="/js/curriculum_content_metadata.js"></script><script src="/js/content_schema.js"></script><script src="/js/app_content_upload.js"></script><script src="/js/app_content_studio.js"></script><script>MoraContentStudio.open({host:document.getElementById('host')});</script>`);
+      };</script><script src="/js/curriculum_content_metadata.js"></script><script src="/js/content_schema.js"></script><script src="/js/question_runtime.js"></script><script src="/js/app_content_upload.js"></script><script src="/js/app_content_studio.js"></script><script>MoraContentStudio.open({host:document.getElementById('host')});</script>`);
     }else if(pathname==='/__content-fixture'){
       res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({drafts:(await f.db.query('select count(*) from mora_private.content_drafts')).rows[0].count,objects:f.objects.size}));
     }else if(pathname==='/__content-curriculum'){

@@ -199,6 +199,7 @@
         "__dev_synthetic_preview_written",
         "__dev_synthetic_preview_code_output",
         "__dev_synthetic_preview_matching",
+        "__dev_synthetic_preview_matching_pairs",
         "__dev_synthetic_preview_image_based"
       ]
     },
@@ -255,6 +256,9 @@
     ],
     "preview-matching": [
       "__dev_synthetic_preview_matching"
+    ],
+    "preview-matching-pairs": [
+      "__dev_synthetic_preview_matching_pairs"
     ],
     "preview-image_based": [
       "__dev_synthetic_preview_image_based"

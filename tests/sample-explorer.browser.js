@@ -45,13 +45,14 @@
     click(tree,'rich'); await until(()=>panel().querySelector('img')?.complete);
     assert(panel().querySelector('img').naturalWidth>0 && panel().querySelector('strong'),'figure and safe formatting rendered');
     click(tree,'math'); assert(panel().querySelector('.katex'),'LaTeX rendered');
-    for(const name of ['mcq','multi_select','numeric','numeric_exact','short_answer','structured','written','code_output','matching','image_based']) {
+    for(const name of ['mcq','multi_select','numeric','numeric_exact','short_answer','structured','written','code_output','matching','matching_pairs','image_based']) {
       click(tree,name);
       assert(panel().scrollWidth<=panel().clientWidth+1,name+' fits narrow answer panel');
       const manual=['structured','written'].includes(name), action=manual?'Compare with model answer':'Check answer';
       click(panel(),action);assert(panel().textContent.includes('Enter or select an answer first.'),name+' empty response rejected');
-      let inputs=[...panel().querySelectorAll('input,textarea')];
+      let inputs=[...panel().querySelectorAll('input,textarea,select')];
       if(manual) inputs[0].value='One plus one is two counters.';
+      else if(name==='matching_pairs') inputs.forEach((i,n)=>{i.value=n===0?'right_1':'right_2';i.dispatchEvent(new Event('change',{bubbles:true}));});
       else if(['mcq','image_based','multi_select'].includes(name)) {
         inputs.forEach(i=>i.checked=name==='multi_select'?['a','b'].includes(i.value):i.value==='a');
       } else {
@@ -62,10 +63,10 @@
       assert(panel().textContent.includes(manual?'Not automatically graded':'Correct. Nothing was saved.'),name+' response can be tested');
       if(!manual) {
         if(inputs[0].type==='radio'||inputs[0].type==='checkbox') inputs.forEach(i=>i.checked=i.value===(name==='multi_select'?'a':'b'));
-        else inputs.forEach((i,n)=>i.value=name==='numeric_exact'?['2.005','-2'][n]:'999');
+        else inputs.forEach((i,n)=>i.value=name==='numeric_exact'?['2.005','-2'][n]:name==='matching_pairs'?(n===0?'right_2':'right_1'):'999');
         click(panel(),action);assert(panel().textContent.includes('Incorrect.'),name+' wrong response rejected');
       }
-      click(panel(),'Reset');assert([...panel().querySelectorAll('input,textarea')].every(i=>['radio','checkbox'].includes(i.type)?!i.checked:i.value===''),name+' reset clears response');
+      click(panel(),'Reset');assert([...panel().querySelectorAll('input,textarea,select')].every(i=>['radio','checkbox'].includes(i.type)?!i.checked:i.value===''),name+' reset clears response');
     }
     sampleAccount('admin-B',true); assert(!dialog(),'account change clears explorer');
     MoraSampleExplorer.open(); await until(loaded); sampleAdmin=false; MoraSampleExplorer.checkAccess(); assert(!dialog(),'admin revocation clears explorer');

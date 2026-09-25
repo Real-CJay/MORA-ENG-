@@ -3,7 +3,7 @@
 ## Boundary and catalog
 
 Entry point: `examples/synthetic/catalog.json`. Six live-compatible questions,
-ten preview-only questions across nine types, ten invalid mutations and one synthetic SVG replace
+eleven preview-only questions across nine types, ten invalid mutations and one synthetic SVG replace
 real content in routine AI maintenance context. The user reviews academic
 correctness. AI inspection of real banks, figures, exports, screenshots or
 historical question excerpts requires explicit permission.
@@ -44,7 +44,7 @@ on demand inside its admin sample workspace, never into student quizzes.
 | hybrid | Flat fallback/scoring plus existing optional aliases for all five block types |
 | nine preview types | mcq, multi_select, numeric, short_answer, structured, written, code_output, matching, image_based |
 | exact numeric sample | Separate numeric_exact example using existing numeric mode with tolerance 0; both exact roots required |
-| six preview modes | single, multiple, numeric, text, self_mark, manual |
+| seven preview modes | single, multiple, numeric, text, matching, self_mark, manual; old typed-pair matching retained for recovery |
 | generated variants | Numeric/text scalar/arrays, any/all, tolerance modes, ordered/extra matches |
 | shared references | Two preview questions share a stimulus; multiple placements share one module |
 | invalid cases | Wrong/string answer index, unit/module/options, image paths/placeholders, unsafe HTML, preview body |

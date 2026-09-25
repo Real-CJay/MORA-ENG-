@@ -41,12 +41,24 @@
   function refs(value,images) {
     assert(Array.isArray(value) && new Set(value).size===value.length && value.every(a=>id(a)&&Object.hasOwn(images,a)),'INVALID_IMAGE_REFERENCE');
   }
-  function answer(a, labels, type) {
+  function matchingItems(matching, images) {
+    assert(keys(matching,['left','right'],['allowReuse']) && Array.isArray(matching.left) && Array.isArray(matching.right)
+      && matching.left.length>0 && matching.right.length>0 && matching.left.length<=100 && matching.right.length<=100
+      && (matching.allowReuse===undefined || typeof matching.allowReuse==='boolean'),'INVALID_MATCHING');
+    const seen=new Set();
+    for(const item of [...matching.left,...matching.right]){
+      assert(keys(item,['id','body']) && id(item.id) && !seen.has(item.id),'INVALID_MATCHING_ITEM');
+      seen.add(item.id);blocks(item.body,images,true);
+    }
+  }
+  function answer(a, labels, type, matching) {
     assert(keys(a,['mode','value'],['matchMode','orderedMatch','extraAllowed','tolerance','toleranceType']),'INVALID_ANSWER');
-    assert(['single','multiple','numeric','text','self_mark','manual'].includes(a.mode),'INVALID_ANSWER_MODE');
+    assert(['single','multiple','numeric','text','self_mark','manual','matching'].includes(a.mode),'INVALID_ANSWER_MODE');
     if(type==='mcq')assert(a.mode==='single','INVALID_ANSWER_MODE');
     if(type==='multi_select')assert(a.mode==='multiple','INVALID_ANSWER_MODE');
     if(type==='numeric')assert(a.mode==='numeric','INVALID_ANSWER_MODE');
+    if(matching)assert(type==='matching'&&a.mode==='matching','INVALID_ANSWER_MODE');
+    if(a.mode==='matching')assert(type==='matching'&&matching,'INVALID_ANSWER_MODE');
     if(a.matchMode!==undefined)assert(['any','all'].includes(a.matchMode)&&['numeric','text','multiple'].includes(a.mode),'INVALID_MATCH_MODE');
     for(const k of ['orderedMatch','extraAllowed']) if(a[k]!==undefined)assert(typeof a[k]==='boolean','INVALID_ANSWER');
     if(a.orderedMatch!==undefined||a.extraAllowed!==undefined)assert(a.matchMode==='all','INVALID_MATCH_MODE');
@@ -60,6 +72,17 @@
       assert(values.length<2||a.matchMode!==undefined,'INVALID_MATCH_MODE');
     }
     if(['manual','self_mark'].includes(a.mode))assert(a.value===null,'INVALID_ANSWER_VALUE');
+    if(a.mode==='matching'){
+      const leftIds=new Set(matching.left.map(item=>item.id)),rightIds=new Set(matching.right.map(item=>item.id));
+      assert(Array.isArray(a.value)&&a.value.length===leftIds.size,'INVALID_MATCHING_ANSWER');
+      const pairedLeft=new Set(),pairedRight=new Set();
+      for(const pair of a.value){
+        assert(keys(pair,['leftId','rightId'])&&leftIds.has(pair.leftId)&&rightIds.has(pair.rightId)
+          &&!pairedLeft.has(pair.leftId),'INVALID_MATCHING_ANSWER');
+        pairedLeft.add(pair.leftId);pairedRight.add(pair.rightId);
+      }
+      assert(pairedLeft.size===leftIds.size&&(matching.allowReuse||pairedRight.size===a.value.length),'INVALID_MATCHING_ANSWER');
+    }
   }
   function validate(pack) {
     assert(keys(pack,['schemaVersion','subject','bucket','questions'],['stimuli','images'])&&pack.schemaVersion===2&&id(pack.subject)&&buckets.includes(pack.bucket)&&Array.isArray(pack.questions)&&pack.questions.length>0&&pack.questions.length<=500,'INVALID_PACK');
@@ -76,7 +99,7 @@
     }
     const seen=new Set();
     for(const q of pack.questions) {
-      assert(keys(q,['id','type','body','answer','unit'],['subject','year','hard','options','explanation','stimulusId','images','source','topic','status'])&&id(q.id)&&!seen.has(q.id),'INVALID_QUESTION_FIELDS');seen.add(q.id);
+      assert(keys(q,['id','type','body','answer','unit'],['subject','year','hard','options','matching','explanation','stimulusId','images','source','topic','status'])&&id(q.id)&&!seen.has(q.id),'INVALID_QUESTION_FIELDS');seen.add(q.id);
       assert(types.includes(q.type)&&Number.isInteger(q.unit)&&q.unit>0&&(q.subject===undefined||q.subject===pack.subject),'INVALID_QUESTION_METADATA');
       if(q.year!==undefined)assert(text(q.year)&&q.year.length<=120,'INVALID_PAPER');
       if(pack.bucket==='pastPaper')assert(text(q.year),'INVALID_PAPER');
@@ -86,10 +109,11 @@
       if(q.images!==undefined)refs(q.images,images);
       if(q.status!==undefined)assert(['draft','published'].includes(q.status),'INVALID_QUESTION_STATUS');
       if(q.options!==undefined)assert(Array.isArray(q.options),'INVALID_OPTIONS');
+      if(q.matching!==undefined)matchingItems(q.matching,images);
       const options=q.options||[],labels=[];
       if(['mcq','multi_select'].includes(q.type))assert(options.length>=2,'INVALID_OPTIONS');
       for(const o of options){assert(keys(o,['label','body'])&&text(o.label)&&!labels.includes(o.label),'INVALID_OPTIONS');labels.push(o.label);blocks(o.body,images,true);}
-      answer(q.answer,labels,q.type);
+      answer(q.answer,labels,q.type,q.matching);
     }
     return pack;
   }
@@ -97,7 +121,7 @@
     const found=new Set();
     const scan=b=>{for(const x of b||[])if(x.type==='image')found.add(x.assetId);};
     const scanStimulus=s=>{if(!s)return;scan(s.body);for(const a of s.images||[])found.add(a);};
-    for(const q of pack.questions){scanStimulus(pack.stimuli?.[q.stimulusId]);scan(q.body);for(const o of q.options||[])scan(o.body);for(const a of q.images||[])found.add(a);scan(q.explanation);}
+    for(const q of pack.questions){scanStimulus(pack.stimuli?.[q.stimulusId]);scan(q.body);for(const o of q.options||[])scan(o.body);for(const side of ['left','right'])for(const item of q.matching?.[side]||[])scan(item.body);for(const a of q.images||[])found.add(a);scan(q.explanation);}
     for(const s of Object.values(pack.stimuli||{}))scanStimulus(s);
     return [...found];
   }
@@ -132,15 +156,22 @@
       }
       for(const q of p.questions){assert(!seen.has(q.id),'DUPLICATE_QUESTION_ID');seen.add(q.id);out.questions.push(q);}
     }
-    assert(out.questions.length<=5000,'VERSION_LIMIT');return orderPack(out);
+    assert(out.questions.length<=5000,'VERSION_LIMIT');
+    // Each uploaded pack is validated above. The assembled version can be
+    // larger than the single-pack limit, so do not revalidate it as one pack.
+    out.questions.sort((a,b)=>questionOrder(a)-questionOrder(b));
+    const positions=new Set();
+    for(const q of out.questions){const position=questionOrder(q);assert(!positions.has(position),'DUPLICATE_SOURCE_ORDER');positions.add(position);}
+    return out;
   }
   // Includes scored figure bytes and shared stimulus, excludes explanation-only edits.
   function scoredIdentity(q,pack,assets) {
     const needed=new Set(q.images||[]),scan=bs=>{for(const b of bs||[])if(b.type==='image')needed.add(b.assetId);};
     scan(q.body);for(const o of q.options||[])scan(o.body);
+    for(const side of ['left','right'])for(const item of q.matching?.[side]||[])scan(item.body);
     const stimulus=q.stimulusId?pack.stimuli[q.stimulusId]:null;
     if(stimulus){scan(stimulus.body);for(const a of stimulus.images||[])needed.add(a);}
-    return [q.body,q.options||[],q.answer,stimulus,[...needed].sort().map(a=>[a,assets.get(a)?.sha256])];
+    return [q.body,q.options||[],q.matching||null,q.answer,stimulus,[...needed].sort().map(a=>[a,assets.get(a)?.sha256])];
   }
   const api={parse,validate,merge,orderPack,questionOrder,requiredAssets,scoredIdentity};
   root.MoraContentSchema=api;

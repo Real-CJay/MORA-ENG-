@@ -96,9 +96,15 @@ class ClaudePromptGeneratorTests(unittest.TestCase):
         self.assertIn('{"mode":"manual","value":null}', prompt)
         self.assertIn('{"mode":"self_mark","value":null}', prompt)
 
+    def test_matching_answer_mode_has_pair_guidance(self):
+        self.assertEqual(generator.parse_answer_modes("single,matching"), ("single", "matching"))
+        prompt = generator.build_prompt(generator.PromptConfig(answer_modes=("matching",)))
+        self.assertIn("matching.left and matching.right", prompt)
+        self.assertIn("one correct leftId/rightId pair", prompt)
+
     def test_unsupported_answer_modes_are_refused(self):
         with self.assertRaises(ValueError):
-            generator.parse_answer_modes("single,matching")
+            generator.parse_answer_modes("single,unknown_mode")
 
     def test_module_prefixed_id_requirements_are_included(self):
         prompt = generator.build_prompt(

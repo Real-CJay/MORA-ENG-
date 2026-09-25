@@ -313,7 +313,7 @@ function normalizeSelectedSet(values) {
   return new Set((Array.isArray(values) ? values : []).map(value => String(value)));
 }
 
-function renderOptions(question, parent, context, multiple) {
+function renderOptions(question, parent, context, multiple, initial, notify) {
   const options = Array.isArray(question.options) ? question.options : [];
   const groupName = `mq-${question.id || Math.random().toString(36).slice(2)}`;
   const fieldset = createEl('fieldset', 'mq-options');
@@ -327,8 +327,10 @@ function renderOptions(question, parent, context, multiple) {
     const input = document.createElement('input');
     input.type = multiple ? 'checkbox' : 'radio';
     input.name = groupName;
-    input.value = labelValue;
+    input.value = String(option?.id ?? labelValue);
     input.dataset.optionLabel = labelValue;
+    input.checked = multiple ? Array.isArray(initial) && initial.map(String).includes(input.value) : initial !== null && initial !== undefined && String(initial) === input.value;
+    if (notify) input.addEventListener('change',notify);
     inputs.push(input);
 
     const marker = createEl('span', 'mq-option-marker', labelValue.toUpperCase());
@@ -345,6 +347,49 @@ function renderOptions(question, parent, context, multiple) {
     const checked = inputs.find(input => input.checked);
     return checked ? checked.value : null;
   };
+}
+
+function renderMatching(question, parent, context, initial, notify) {
+  const matching=question.matching;
+  if(!matching || !Array.isArray(matching.left) || !Array.isArray(matching.right)) {
+    parent.appendChild(createEl('div','mq-render-warning','This matching question needs pair-selector metadata before release.'));
+    return () => null;
+  }
+  const references=createEl('section','mq-matching-references');
+  references.appendChild(createEl('h4',null,'Match to'));
+  matching.right.forEach((item,index)=>{
+    const row=createEl('div','mq-matching-reference');
+    row.appendChild(createEl('span','mq-option-marker',String(index+1)));
+    const body=createEl('span','mq-option-body');renderBlocks(item.body,body,context,{role:'option'});row.appendChild(body);
+    references.appendChild(row);
+  });
+  parent.appendChild(references);
+  const rows=createEl('div','mq-matching-rows'),selects=[];
+  matching.left.forEach((item,index)=>{
+    const row=createEl('div','mq-matching-row');
+    const label=createEl('div','mq-matching-left');label.id=`mq-match-${String(question.id)}-${index}`;
+    label.appendChild(createEl('span','mq-option-marker',LETTERS[index]?.toUpperCase()||String(index+1)));
+    const body=createEl('span','mq-option-body');renderBlocks(item.body,body,context,{role:'option'});label.appendChild(body);
+    const select=createEl('select','mq-matching-select');select.setAttribute('aria-labelledby',label.id);
+    const empty=createEl('option',null,'Choose a match');empty.value='';select.appendChild(empty);
+    matching.right.forEach((right,rightIndex)=>{
+      const option=createEl('option',null,`Item ${rightIndex+1}`);option.value=right.id;select.appendChild(option);
+    });
+    const saved=Array.isArray(initial)?initial.find(pair=>pair.leftId===item.id):null;
+    if(saved && matching.right.some(right=>right.id===saved.rightId))select.value=saved.rightId;
+    if(notify)select.addEventListener('change',notify);
+    selects.push({leftId:item.id,select});row.append(label,select);rows.appendChild(row);
+  });
+  const updateAvailability=()=>{
+    const chosen=new Set(selects.map(item=>item.select.value).filter(Boolean));
+    for(const item of selects)for(const option of item.select.options)option.disabled=!!option.value && option.value!==item.select.value && chosen.has(option.value);
+  };
+  if(!matching.allowReuse){
+    for(const {select} of selects)select.addEventListener('change',updateAvailability);
+    updateAvailability();
+  }
+  parent.appendChild(rows);
+  return () => selects.filter(item=>item.select.value).map(item=>({leftId:item.leftId,rightId:item.select.value}));
 }
 
 function parseNumberInput(value) {
@@ -449,7 +494,7 @@ export function checkTextAnswer(answer, studentValues) {
   return Boolean(first && required.some(expected => comparator(first, expected)));
 }
 
-function renderInputs(question, parent, kind) {
+function renderInputs(question, parent, kind, initial, notify) {
   const answer = question.answer || {};
   const values = normalizeAnswerArray(answer.value);
   const matchAll = answer.matchMode === 'all';
@@ -467,6 +512,8 @@ function renderInputs(question, parent, kind) {
     input.type = kind === 'numeric' ? 'number' : 'text';
     if (kind === 'numeric') input.step = 'any';
     input.autocomplete = 'off';
+    input.value=Array.isArray(initial)?String(initial[index]??''):index===0?String(initial??''):'';
+    if(notify)input.addEventListener('input',notify);
     inputs.push(input);
     label.append(span, input);
     wrapper.appendChild(label);
@@ -536,15 +583,24 @@ function renderStimulus(question, root, context) {
   root.appendChild(section);
 }
 
-function renderSelfMark(question, parent, explanationPanel, state) {
-  const revealButton = createCheckButton(parent, 'Show model answer');
+function renderSelfMark(question, parent, explanationPanel, state, options) {
+  const responseLabel=createEl('label','mq-input-label');
+  responseLabel.appendChild(createEl('span',null,'Your answer'));
+  const response=document.createElement('textarea');response.className='mq-written-response';
+  response.value=String(options.response??'');
+  if(options.onChange)response.addEventListener('input',options.onChange);
+  responseLabel.appendChild(response);parent.appendChild(responseLabel);
+  const revealButton = options.mode==='exam' ? null : createCheckButton(parent, 'Show model answer');
   const resultBox = createEl('div', 'mq-result-host');
   parent.appendChild(resultBox);
+  let revealed=false;
 
-  revealButton.addEventListener('click', () => {
-    if (state.answered) return;
+  function reveal() {
+    if (state.answered || revealed) return;
+    revealed=true;
     explanationPanel.hidden = false;
-    const actions = revealButton.parentElement;
+    const actions = revealButton?.parentElement || createEl('div','mq-actions');
+    if(!revealButton)parent.appendChild(actions);
     actions.replaceChildren();
     for (const value of ['Correct', 'Partially correct', 'Incorrect']) {
       const button = createEl('button', 'mq-self-mark-button', value);
@@ -558,30 +614,32 @@ function renderSelfMark(question, parent, explanationPanel, state) {
       });
       actions.appendChild(button);
     }
-  });
+  }
+  revealButton?.addEventListener('click',reveal);
 
   return {
-    getAnswer: () => state.selfMark,
-    checkAnswer: () => ({ answered: state.answered, isCorrect: null, value: state.selfMark })
+    getAnswer: () => response.value,
+    checkAnswer: () => {reveal();return {answered:state.answered,isCorrect:null,value:response.value,selfMark:state.selfMark};}
   };
 }
 
-function renderAutoGraded(question, parent, context, explanationPanel, state) {
+function renderAutoGraded(question, parent, context, explanationPanel, state, options) {
   const answer = question.answer || {};
   const mode = getAnswerMode(question);
   let getAnswer;
 
-  if (mode === 'single') getAnswer = renderOptions(question, parent, context, false);
-  else if (mode === 'multiple') getAnswer = renderOptions(question, parent, context, true);
-  else if (mode === 'numeric') getAnswer = renderInputs(question, parent, 'numeric');
-  else if (mode === 'text') getAnswer = renderInputs(question, parent, 'text');
+  if (mode === 'single') getAnswer = renderOptions(question, parent, context, false, options.response, options.onChange);
+  else if (mode === 'multiple') getAnswer = renderOptions(question, parent, context, true, options.response, options.onChange);
+  else if (mode === 'numeric') getAnswer = renderInputs(question, parent, 'numeric', options.response, options.onChange);
+  else if (mode === 'text') getAnswer = renderInputs(question, parent, 'text', options.response, options.onChange);
+  else if (mode === 'matching') getAnswer = renderMatching(question, parent, context, options.response, options.onChange);
   else {
     const note = createEl('div', 'mq-render-warning', `Unsupported answer mode: ${String(mode ?? 'missing')}`);
     parent.appendChild(note);
     getAnswer = () => null;
   }
 
-  const checkButton = createCheckButton(parent);
+  const checkButton = options.mode==='exam' ? null : createCheckButton(parent);
   const resultBox = createEl('div', 'mq-result-host');
   parent.appendChild(resultBox);
 
@@ -589,7 +647,9 @@ function renderAutoGraded(question, parent, context, explanationPanel, state) {
     const value = getAnswer();
     let isCorrect = false;
 
-    if (mode === 'single') {
+    if (typeof window !== 'undefined' && window.MoraQuestionRuntime) {
+      isCorrect = window.MoraQuestionRuntime.grade(question,value).correct;
+    } else if (mode === 'single') {
       isCorrect = value !== null && String(value) === String(answer.value);
     } else if (mode === 'multiple') {
       const selected = normalizeSelectedSet(value);
@@ -599,6 +659,9 @@ function renderAutoGraded(question, parent, context, explanationPanel, state) {
       isCorrect = checkNumericAnswer(answer, value);
     } else if (mode === 'text') {
       isCorrect = checkTextAnswer(answer, value);
+    } else if (mode === 'matching') {
+      const expected=new Map(answer.value.map(pair=>[pair.leftId,pair.rightId]));
+      isCorrect=Array.isArray(value)&&value.length===expected.size&&value.every(pair=>expected.get(pair.leftId)===pair.rightId);
     }
 
     state.answered = true;
@@ -608,7 +671,7 @@ function renderAutoGraded(question, parent, context, explanationPanel, state) {
     return state.result;
   }
 
-  checkButton.addEventListener('click', checkAnswer);
+  checkButton?.addEventListener('click', checkAnswer);
   return { getAnswer, checkAnswer };
 }
 
@@ -640,12 +703,13 @@ export function renderQuestion(container, question, context = {}, options = {}) 
   let api;
 
   if (mode === 'self_mark' || mode === 'manual') {
-    api = renderSelfMark(question, answerArea, explanationPanel, state);
+    api = renderSelfMark(question, answerArea, explanationPanel, state, options);
   } else {
-    api = renderAutoGraded(question, answerArea, localContext, explanationPanel, state);
+    api = renderAutoGraded(question, answerArea, localContext, explanationPanel, state, options);
   }
 
   container.replaceChildren(root);
+  if (options.locked) for(const input of root.querySelectorAll('input,select,textarea')) input.disabled = true;
   return {
     root,
     state,

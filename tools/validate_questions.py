@@ -29,7 +29,7 @@ VALID_QUESTION_TYPES = {
     "image_based",
 }
 VALID_BLOCK_TYPES = {"text", "math", "image", "code", "table"}
-VALID_ANSWER_MODES = {"single", "multiple", "numeric", "text", "self_mark", "manual"}
+VALID_ANSWER_MODES = {"single", "multiple", "numeric", "text", "matching", "self_mark", "manual"}
 VALID_MATCH_MODES = {"any", "all"}
 VALID_TOLERANCE_TYPES = {"relative", "absolute"}
 VALID_STATUS = {"draft", "published"}
@@ -306,7 +306,7 @@ def option_labels(options: Any, path: str, images: dict[str, Any], reporter: Rep
     return labels
 
 
-def validate_answer(answer: Any, labels: list[str], path: str, reporter: Reporter) -> None:
+def validate_answer(answer: Any, labels: list[str], path: str, reporter: Reporter, matching: Any = None) -> None:
     if not isinstance(answer, dict):
         reporter.error(path, "answer must be an object")
         return
@@ -361,6 +361,27 @@ def validate_answer(answer: Any, labels: list[str], path: str, reporter: Reporte
                 reporter.error(path, "text answer array with 2+ entries requires matchMode")
         elif not isinstance(value, str):
             reporter.error(path, "text answer value must be a string or array of strings")
+
+    elif mode == "matching":
+        if not isinstance(matching, dict) or not isinstance(value, list):
+            reporter.error(path, "matching answer requires pair-selector metadata and an array of pairs")
+        else:
+            left = matching.get("left", [])
+            right = matching.get("right", [])
+            left_ids = {item["id"] for item in left if isinstance(item, dict) and isinstance(item.get("id"), str)}
+            right_ids = {item["id"] for item in right if isinstance(item, dict) and isinstance(item.get("id"), str)}
+            paired_left: set[str] = set()
+            paired_right: set[str] = set()
+            if len(value) != len(left_ids):
+                reporter.error(path, "matching answer requires one pair for every left item")
+            for index, pair in enumerate(value):
+                if not isinstance(pair, dict) or set(pair) != {"leftId", "rightId"} or not isinstance(pair.get("leftId"), str) or not isinstance(pair.get("rightId"), str) or pair["leftId"] not in left_ids or pair["rightId"] not in right_ids or pair["leftId"] in paired_left:
+                    reporter.error(f"{path}.value[{index}]", "invalid or duplicate matching pair")
+                    continue
+                paired_left.add(pair["leftId"])
+                paired_right.add(pair["rightId"])
+            if len(paired_left) != len(left_ids) or (not matching.get("allowReuse", False) and len(paired_right) != len(value)):
+                reporter.error(path, "matching pairs are incomplete or reuse a right item")
 
     elif mode in {"self_mark", "manual"}:
         if value is not None:
@@ -444,7 +465,27 @@ def validate_question(
     elif options is not None:
         labels = option_labels(options, f"{path}.options", images, reporter)
 
-    validate_answer(answer, labels, f"{path}.answer", reporter)
+    matching = question.get("matching")
+    if matching is not None:
+        if question_type != "matching" or not isinstance(matching, dict) or set(matching) - {"left", "right", "allowReuse"} or not isinstance(matching.get("left"), list) or not isinstance(matching.get("right"), list):
+            reporter.error(f"{path}.matching", "invalid matching metadata")
+        else:
+            seen_matching_ids: set[str] = set()
+            for side in ("left", "right"):
+                if not matching[side]:
+                    reporter.error(f"{path}.matching.{side}", "matching side cannot be empty")
+                for item_index, item in enumerate(matching[side]):
+                    item_path = f"{path}.matching.{side}[{item_index}]"
+                    if not isinstance(item, dict) or set(item) != {"id", "body"} or not isinstance(item.get("id"), str) or not item["id"] or item["id"] in seen_matching_ids:
+                        reporter.error(item_path, "matching item requires a unique stable id and body")
+                        continue
+                    seen_matching_ids.add(item["id"])
+                    validate_blocks(item["body"], f"{item_path}.body", images, reporter)
+            if "allowReuse" in matching and not isinstance(matching["allowReuse"], bool):
+                reporter.error(f"{path}.matching.allowReuse", "must be boolean")
+    if isinstance(answer, dict) and answer.get("mode") == "matching" and question_type != "matching":
+        reporter.error(f"{path}.answer", "matching answer requires matching question type")
+    validate_answer(answer, labels, f"{path}.answer", reporter, matching)
 
     if answer and isinstance(answer, dict) and answer.get("mode") in {"self_mark", "manual"}:
         explanation = question.get("explanation")

@@ -27,6 +27,24 @@ class SampleBankTest(unittest.TestCase):
         self.preview = read('preview.json')
         self.meta = {'units': {1: 'one', 2: 'two'}}
 
+    def test_matching_pair_contract_in_python_validator(self):
+        pack = {
+            'schemaVersion': 2, 'subject': '__sample_shared', 'bucket': 'pastUnit',
+            'stimuli': {}, 'images': {}, 'questions': [{
+                'id': 'sample_matching_pairs', 'type': 'matching', 'unit': 1,
+                'body': [{'type': 'text', 'value': 'Match the synthetic items.'}],
+                'matching': {
+                    'left': [{'id': 'left_a', 'body': [{'type': 'text', 'value': 'A'}]}],
+                    'right': [{'id': 'right_1', 'body': [{'type': 'text', 'value': 'One'}]}],
+                },
+                'answer': {'mode': 'matching', 'value': [{'leftId': 'left_a', 'rightId': 'right_1'}]},
+                'explanation': [],
+            }],
+        }
+        self.assertFalse(schema.validate_pack(pack, None).errors)
+        pack['questions'][0]['answer']['value'][0]['rightId'] = 'missing'
+        self.assertTrue(schema.validate_pack(pack, None).errors)
+
     def test_valid_live_and_preview_have_distinct_compatibility(self):
         live = safe.validate_pack(self.live, live_meta=self.meta, subject='__sample_shared')
         self.assertEqual(live['errors'], 0, live)
@@ -38,6 +56,7 @@ class SampleBankTest(unittest.TestCase):
     def test_types_blocks_and_answer_modes_cover_schema_contract(self):
         questions = self.preview['questions']
         self.assertEqual({q['type'] for q in questions}, schema.VALID_QUESTION_TYPES)
+        # Both the legacy typed-pair recovery case and new selectors are covered.
         self.assertEqual({q['answer']['mode'] for q in questions}, schema.VALID_ANSWER_MODES)
         self.assertEqual({b['type'] for q in questions for b in q['body']}, schema.VALID_BLOCK_TYPES)
         self.assertEqual({q.get('stimulusId') for q in questions if q.get('stimulusId')}, {'sample_shared'})

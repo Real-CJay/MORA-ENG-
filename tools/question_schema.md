@@ -186,6 +186,26 @@ For short-answer questions. `value` may be one string or an array of strings.
 
 `orderedMatch` and `extraAllowed` are only valid with `matchMode: "all"`.
 
+### Matching pair selectors
+
+New matching questions use stable IDs for both sides and block-array labels.
+Each left item has one correct right item. Right-side reuse is disallowed by
+default; set `allowReuse: true` only when the source explicitly allows it.
+
+```json
+{
+  "type": "matching",
+  "matching": {
+    "left": [{ "id": "left_a", "body": [{ "type": "text", "value": "A" }] }],
+    "right": [{ "id": "right_1", "body": [{ "type": "text", "value": "One" }] }]
+  },
+  "answer": { "mode": "matching", "value": [{ "leftId": "left_a", "rightId": "right_1" }] }
+}
+```
+
+This is a question fragment, not a complete pack. Older typed-pair matching
+remains recovery-preview content and needs explicit conversion before release.
+
 ### Self Mark / Manual
 
 For structured, written, proof, or long working questions. The student answers on paper or in their own notes, reveals the model answer, then self-reports correctness in the app.

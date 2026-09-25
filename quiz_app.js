@@ -949,7 +949,7 @@ function selectAnswer(idx) {
   state.answered = true;
   state.selected = idx;
   const q = state.questions[state.current];
-  const correct = idx === q.ans;
+  const correct = window.MoraQuestionRuntime.grade(q, String(canonicalAnswer(q,idx))).correct;
   if (correct) state.score++;
   state.results.push({ id: q.id, correct, selected: idx, question: q });
   if (!state.devBlockFixture) {
@@ -1458,7 +1458,7 @@ function finishQuizAttempt(exam) {
   if (exam) {
     state.results = state.questions.map(q => ({
       id: q.id, question: q, selected: state.examAnswers[q.id] ?? -1,
-      correct: (state.examAnswers[q.id] ?? -1) === q.ans
+      correct: (state.examAnswers[q.id] ?? -1) >= 0 && window.MoraQuestionRuntime.grade(q,String(canonicalAnswer(q,state.examAnswers[q.id]))).correct
     }));
     state.score = state.results.filter(r => r.correct).length;
   }

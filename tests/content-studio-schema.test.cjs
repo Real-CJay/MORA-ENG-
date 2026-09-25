@@ -30,11 +30,33 @@ test('chunk arrival and internal order never change source order',()=>{
   for(const q of assets.questions){const key=`figure_${q.source.order}`;assets.images[key]={src:`${key}.png`};q.body=[{type:'image',assetId:key}];}
   assert.deepEqual(schema.requiredAssets(schema.orderPack(assets)),['figure_1','figure_3']);
 });
+test('merged version can exceed one pack without bypassing per-pack validation',()=>{
+  const chunks=[0,1].map(offset=>{
+    const p=pack();p.questions=Array.from({length:300},(_,index)=>({
+      ...structuredClone(p.questions[0]),id:`math_Q${String(offset*300+index+1).padStart(3,'0')}`,
+      source:{order:offset*300+index+1,qno:String(offset*300+index+1)}
+    }));return p;
+  });
+  assert.equal(schema.merge(chunks.reverse()).questions.length,600);
+});
 test('identity follows scored image and stimulus changes, but not explanation-only edits',()=>{
   const p=pack(),q=p.questions[0];p.images.x={src:'x.png'};p.stimuli.s={body:[{type:'image',assetId:'x'}]};q.stimulusId='s';
   const assets=new Map([['x',{sha256:'a'}]]),identity=()=>JSON.stringify(schema.scoredIdentity(q,p,assets)),before=identity();
   q.explanation=[{type:'text',value:'New explanation'}];assert.equal(identity(),before);
   assets.set('x',{sha256:'b'});assert.notEqual(identity(),before);
+});
+test('matching pairs require stable item IDs, complete mapping and declared image assets',()=>{
+  const p=pack(),q=p.questions[0];q.type='matching';delete q.options;
+  p.images.diagram={src:'diagram.png'};
+  q.matching={left:[{id:'left_a',body:[{type:'image',assetId:'diagram'}]},{id:'left_b',body:[{type:'text',value:'B'}]}],right:[{id:'right_1',body:[{type:'text',value:'One'}]},{id:'right_2',body:[{type:'text',value:'Two'}]}]};
+  q.answer={mode:'matching',value:[{leftId:'left_a',rightId:'right_2'},{leftId:'left_b',rightId:'right_1'}]};
+  schema.validate(p);assert.deepEqual(schema.requiredAssets(p),['diagram']);
+  const before=JSON.stringify(schema.scoredIdentity(q,p,new Map([['diagram',{sha256:'a'}]])));
+  q.matching.right[0].body[0].value='Changed';assert.notEqual(JSON.stringify(schema.scoredIdentity(q,p,new Map([['diagram',{sha256:'a'}]]))),before);
+  q.answer.value.pop();assert.throws(()=>schema.validate(p),/INVALID_MATCHING_ANSWER/);
+  q.answer.value.push({leftId:'left_b',rightId:'right_1'});schema.validate(p);
+  q.answer.value[1].rightId='right_2';assert.throws(()=>schema.validate(p),/INVALID_MATCHING_ANSWER/);
+  q.matching.allowReuse=true;schema.validate(p);
 });
 test('server accepts complete Studio envelope privately but never marks it publishable',async()=>{
   const {validateDraft}=await import('../supabase/functions/content-upload/validation.mjs'),{sha256}=await import('../supabase/functions/content-upload/core.mjs');

@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
+require('../js/question_runtime.js');
 const app=fs.readFileSync(path.join(__dirname,'../quiz_app.js'),'utf8');
 const auth=fs.readFileSync(path.join(__dirname,'../auth.js'),'utf8');
 function section(src,start,end){const a=src.indexOf(start),b=src.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);return src.slice(a,b);}
@@ -92,8 +93,8 @@ test('shuffled options retain canonical identity, including identical option tex
   }
 });
 test('exam completion renders immediately, saves once, and snapshots subject',async()=>{
-  const writes=[],state={screen:'examQuiz',examSubmitted:false,currentSubject:'math',appMode:'fullpaper',questions:[{id:'q',ans:0}],examAnswers:{q:0},timerSeconds:10,countdownLimit:60,attemptUserId:'A'};
-  const ctx={state,getUserId:()=> 'A',answerHistory:{},document:{getElementById:()=>null,body:{classList:{remove(){}}}},stopTimer(){},isActiveQuizScreen:()=>['quiz','examQuiz'].includes(state.screen),renderApp(){writes.push('render')},saveAttemptMetadata:()=>({userId:'A'}),canonicalAnswer:(_,i)=>i,saveExamAnswer:async(...args)=>{writes.push(args)},saveCompletedQuizSession:async(...args)=>{writes.push(args)},reportSaveFailure:error=>{throw error}};
+  const writes=[],state={screen:'examQuiz',examSubmitted:false,currentSubject:'math',appMode:'fullpaper',questions:[{id:'q',opts:['A','B'],ans:0}],examAnswers:{q:0},timerSeconds:10,countdownLimit:60,attemptUserId:'A'};
+  const ctx={state,window:{MoraQuestionRuntime:globalThis.MoraQuestionRuntime},getUserId:()=> 'A',answerHistory:{},document:{getElementById:()=>null,body:{classList:{remove(){}}}},stopTimer(){},isActiveQuizScreen:()=>['quiz','examQuiz'].includes(state.screen),renderApp(){writes.push('render')},saveAttemptMetadata:()=>({userId:'A'}),canonicalAnswer:(_,i)=>i,saveExamAnswer:async(...args)=>{writes.push(args)},saveCompletedQuizSession:async(...args)=>{writes.push(args)},reportSaveFailure:error=>{throw error}};
   vm.runInNewContext(section(app,'function finishQuizAttempt(', 'window.submitExamPaper ='),ctx);
   ctx.finishQuizAttempt(true); state.currentSubject='fluid';ctx.finishQuizAttempt(true);
   assert.equal(state.score,1);assert.equal(state.results.length,1);assert.equal(state.screen,'results');
@@ -139,9 +140,9 @@ test('offline answer history overlays pending work but preserves newer cloud ans
 });
 
 test('exam owned by A never changes B history after switching accounts',()=>{
-  const state={screen:'examQuiz',examSubmitted:false,currentSubject:'math',appMode:'fullpaper',questions:[{id:'q',ans:0}],examAnswers:{q:0},timerSeconds:10,countdownLimit:60};
+  const state={screen:'examQuiz',examSubmitted:false,currentSubject:'math',appMode:'fullpaper',questions:[{id:'q',opts:['A','B'],ans:0}],examAnswers:{q:0},timerSeconds:10,countdownLimit:60};
   const owners=[];
-  const ctx={state,getUserId:()=> 'B',answerHistory:{},document:{getElementById:()=>null,body:{classList:{remove(){}}}},stopTimer(){},isActiveQuizScreen:()=>true,renderApp(){},saveAttemptMetadata:()=>({userId:'A'}),canonicalAnswer:(_,i)=>i,saveExamAnswer:async(...args)=>owners.push(args.at(-1).userId),saveCompletedQuizSession:async(...args)=>owners.push(args.at(-1).userId),reportSaveFailure:error=>{throw error}};
+  const ctx={state,window:{MoraQuestionRuntime:globalThis.MoraQuestionRuntime},getUserId:()=> 'B',answerHistory:{},document:{getElementById:()=>null,body:{classList:{remove(){}}}},stopTimer(){},isActiveQuizScreen:()=>true,renderApp(){},saveAttemptMetadata:()=>({userId:'A'}),canonicalAnswer:(_,i)=>i,saveExamAnswer:async(...args)=>owners.push(args.at(-1).userId),saveCompletedQuizSession:async(...args)=>owners.push(args.at(-1).userId),reportSaveFailure:error=>{throw error}};
   vm.runInNewContext(section(app,'function finishQuizAttempt(', 'window.submitExamPaper ='),ctx);ctx.finishQuizAttempt(true);
   assert.equal(Object.keys(ctx.answerHistory).length,0);assert.deepEqual(owners,['A','A']);
 });

@@ -30,7 +30,7 @@ VALID_QUESTION_TYPES = (
     "image_based",
 )
 VALID_BLOCK_TYPES = ("text", "math", "image", "code", "table")
-VALID_ANSWER_MODES = ("single", "multiple", "numeric", "text", "self_mark", "manual")
+VALID_ANSWER_MODES = ("single", "multiple", "numeric", "text", "matching", "self_mark", "manual")
 VALID_MATCH_MODES = ("any", "all")
 
 COMMON_MODULE_LABELS = {
@@ -49,7 +49,7 @@ QUESTION_TYPE_GUIDANCE = {
     "structured": "Structured working question, usually self_mark or manual.",
     "written": "Written/proof/explanation question, usually self_mark or manual.",
     "code_output": "Code tracing/output question; use code blocks when source code appears.",
-    "matching": "Matching-style question type, but do not invent a matching answer mode.",
+    "matching": "Pair-selector question with stable left/right item IDs and answer mode matching. Do not infer pairs from prose.",
     "image_based": "Question that depends on one or more image blocks or shared image stimuli.",
 }
 
@@ -82,6 +82,7 @@ ANSWER_GUIDANCE = {
     "multiple": "{\"mode\":\"multiple\",\"value\":[\"a\",\"c\"],\"matchMode\":\"all\"}",
     "numeric": "{\"mode\":\"numeric\",\"value\":0.000001,\"tolerance\":0.02,\"toleranceType\":\"relative\"}",
     "text": "{\"mode\":\"text\",\"value\":[\"EU\",\"European Union\"],\"matchMode\":\"any\"}",
+    "matching": "{\"mode\":\"matching\",\"value\":[{\"leftId\":\"left_a\",\"rightId\":\"right_1\"}]}",
     "self_mark": "{\"mode\":\"self_mark\",\"value\":null}",
     "manual": "{\"mode\":\"manual\",\"value\":null}",
 }
@@ -281,8 +282,8 @@ Answer guidance:
 {answer_lines}
 - For self_mark and manual, value must be null exactly, for example {ANSWER_GUIDANCE["self_mark"]} and {ANSWER_GUIDANCE["manual"]}.
 - True/false questions should be modelled as mcq options, usually labels a and b, with answer mode single.
-- Matching may be used as a question type only. Do not create answer mode "matching"; it is not validator-supported.
-- Ordered matching or ordered short-answer checks, when needed, must use mode text or multiple with matchMode "all" plus orderedMatch true. orderedMatch and extraAllowed are valid only with matchMode "all".
+- Matching questions require matching.left and matching.right arrays of unique stable id and block-array body items, plus mode matching with one correct leftId/rightId pair for every left item. Right-item reuse is disallowed unless matching.allowReuse is explicitly true. Do not infer pairs from prose; use manual/self_mark if the exact mapping is unavailable.
+- Ordered short-answer checks, when needed, use mode text with matchMode "all" plus orderedMatch true. orderedMatch and extraAllowed are valid only with matchMode "all".
 - Exact numeric answers must use mode "numeric" with tolerance 0. Do not invent a numeric_exact question type or answer mode.
 - Use nonzero tolerance only when the question explicitly permits approximation or a justified numerical margin. Do not apply tolerance to exact integer/root answers automatically.
 - For approximate numeric answers near zero use toleranceType "absolute"; otherwise relative tolerance may be appropriate.

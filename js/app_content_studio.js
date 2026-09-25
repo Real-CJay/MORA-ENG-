@@ -180,7 +180,7 @@ TASK:
 
 Use only these exact question types: mcq, multi_select, numeric, short_answer, structured, written, code_output, matching, image_based.
 Use only these block types: text, math, image, code, table.
-Use only these answer modes: single, multiple, numeric, text, self_mark, manual.
+Use only these answer modes: single, multiple, numeric, text, matching, self_mark, manual.
 Do not invent other type or mode labels.
 
 IMPORTANT RULE:
@@ -351,7 +351,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
   // ── V2 Schema Constants (mirrored from tools/claude_prompt_generator.py) ──
   const V2_QUESTION_TYPES = ['mcq','multi_select','numeric','short_answer','structured','written','code_output','matching','image_based'];
   const V2_BLOCK_TYPES = ['text','math','image','code','table'];
-  const V2_ANSWER_MODES = ['single','multiple','numeric','text','self_mark','manual'];
+  const V2_ANSWER_MODES = ['single','multiple','numeric','text','matching','self_mark','manual'];
   const V2_BUCKETS = ['pastUnit','pastPaper','targetHard','targetNormal'];
 
   function registeredUnits(setup, catalog) {
@@ -444,13 +444,15 @@ ANSWER MODES:
   - For approximate values only, use toleranceType "absolute" or "relative" as justified by the source.
   - Arrays with 2+ values require matchMode ("any" or "all")
 - text (for short_answer): {"mode":"text","value":["EU","European Union"],"matchMode":"any"}
+- matching (for pair selectors): {"mode":"matching","value":[{"leftId":"left_a","rightId":"right_2"},{"leftId":"left_b","rightId":"right_1"}]}
+  - Include "matching":{"left":[{"id":"left_a","body":[{"type":"text","value":"A"}]}],"right":[{"id":"right_1","body":[{"type":"text","value":"One"}]}]} on the question. Use stable, unique item IDs and a complete pair for each left item. Do not infer pairs from prose. By default each right item may be selected once; add "allowReuse":true only if the source explicitly permits reuse.
 - self_mark: {"mode":"self_mark","value":null}  — value must be null exactly
 - manual: {"mode":"manual","value":null}  — value must be null exactly
 
 TYPE/ANSWER PAIRING:
 - mcq uses single with a matching option label; multi_select uses multiple; numeric uses numeric; short_answer uses text.
 - For code_output, choose single when the source provides labeled options, text for an exact output, or self_mark/manual when automatic grading is not reliable. Keep the source's question type; do not relabel it to fix metadata.
-- For structured, written, matching, or image_based, choose the answer mode that matches the actual response and marking evidence. For matching with typed pairs, use text with matchMode "all"; do not invent a matching answer mode.
+- For structured, written, or image_based, choose the answer mode that matches the actual response and marking evidence. Matching uses pair selectors and answer mode matching; if the source does not establish exact pairs, use manual/self_mark instead of guessing.
 
 CRITICAL RULES:
 1. I will NOT give you all chunks at once. I will supply chunks one at a time (or a few at a time).
@@ -461,7 +463,7 @@ CRITICAL RULES:
 5. Preserve source meaning, numbers, units, symbols, code indentation, option order exactly.
 6. If an answer is uncertain, set status to "draft" and add source.note explaining the uncertainty.
 7. True/false questions → model as mcq with labels a and b, answer mode single.
-8. Matching → use as question type only. Do NOT create answer mode "matching".
+8. Matching → provide stable left/right IDs with block-array labels and exact answer pairs. Never generate typed-pair text answers for new matching questions.
 9. Explanations must be block arrays, not plain strings.
 10. Every question needs its own numeric unit even when all questions share one past paper. The paper year is a separate string; it is not a unit number.
 11. If a unit cannot be established from the source and the allowed unit list, stop and ask me to map the affected question IDs. Do not generate placeholder metadata.

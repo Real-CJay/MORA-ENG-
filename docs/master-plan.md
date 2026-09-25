@@ -351,14 +351,16 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Current unit: **12.3.c–d Studio integration repair**, locally tested with
+Current unit: **12.4.a question runtime foundation**, locally tested with
 synthetic content. Database backup, scoped migration and matching Edge v6 are
 done on the existing hosted project; a small authenticated private-upload path
 passed. The additive private V2 draft-identity migration is also hosted; retry
 of the previously frozen real draft remains a manual acceptance check.
 Frontend deployment and hosted boundary/stress acceptance remain
-separate. **12.4** student delivery remains later. V2 authoring/private preview
-does not authorize block-format publication or new live scoring. A successful
+separate. The shared pure grading contract and private V2 practice/exam preview
+are local; restricted student delivery, structured saves and public V2 release
+remain 12.4.b–c. See `docs/stage-12-4-runtime.md`. V2 authoring/private preview
+does not itself authorize block-format publication. A successful
 small upload does not establish maximum-candidate CPU/memory acceptance.
 Stage 12.2's additive migration must precede its admin-client deployment;
 do not create another hosted project. Production SQL and deployment need separate

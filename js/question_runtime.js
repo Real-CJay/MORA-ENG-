@@ -1,0 +1,103 @@
+// Shared, side-effect-free answer identity and marking for bundled and V2 questions.
+// Persistence is deliberately outside this runtime.
+(function (root) {
+  'use strict';
+
+  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const values = value => Array.isArray(value) ? value : [value];
+  const cleanText = value => String(value ?? '').trim().toLowerCase();
+  const finite = value => {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    if (typeof value !== 'string' || !value.trim()) return null;
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
+  function adaptBundled(question) {
+    if (Array.isArray(question?.body) && question?.answer?.mode) return question;
+    if (!question || !Array.isArray(question.opts) || !Number.isInteger(question.ans)) throw Error('INVALID_BUNDLED_QUESTION');
+    const optionIds = question.opts.map((_, index) => String(question.optionOrder?.[index] ?? index));
+    const body = Array.isArray(question.body) ? [...question.body] : [{type:'text',value:String(question.text ?? '')}];
+    if (question.context) body.unshift({type:'text',value:String(question.context)});
+    if (question.img) body.push({type:'image',src:String(question.img),alt:String(question.imgAlt ?? '')});
+    return {
+      id: question.id,
+      type: 'mcq',
+      body,
+      options: question.opts.map((option,index) => ({
+        id: optionIds[index],
+        label: letters[index] || String(index+1),
+        body: [{type:'text',value:String(option)}]
+      })),
+      answer: {mode:'single',value:optionIds[question.ans]},
+      explanation: question.exp ? [{type:'text',value:String(question.exp)}] : []
+    };
+  }
+
+  function equalNumber(actual, expected, answer) {
+    const a=finite(actual), b=finite(expected), tolerance=answer.tolerance ?? 0;
+    if (a===null || b===null || typeof tolerance!=='number' || !Number.isFinite(tolerance) || tolerance<0) return false;
+    const delta=Math.abs(a-b);
+    if(tolerance===0) return delta===0;
+    if(answer.toleranceType==='absolute' || b===0) return delta<=tolerance;
+    return delta<=Math.abs(b)*tolerance;
+  }
+
+  function equalAll(required, selected, same, ordered, extraAllowed) {
+    if (!extraAllowed && required.length!==selected.length) return false;
+    if (selected.length<required.length) return false;
+    if (ordered) {
+      let next=0;
+      for(const item of required){
+        while(next<selected.length && !same(selected[next],item))next++;
+        if(next===selected.length)return false;
+        next++;
+      }
+      return true;
+    }
+    const used=new Set();
+    const visit=index=>{
+      if(index===required.length)return true;
+      for(let i=0;i<selected.length;i++){
+        if(used.has(i)||!same(selected[i],required[index]))continue;
+        used.add(i);if(visit(index+1))return true;used.delete(i);
+      }
+      return false;
+    };
+    return visit(0);
+  }
+
+  function grade(question, response) {
+    const q=adaptBundled(question), answer=q.answer || {}, mode=answer.mode;
+    if(mode==='manual'||mode==='self_mark')return {automatic:false,correct:null};
+    if(mode==='single')return {automatic:true,correct:response!==null && response!==undefined && String(response)===String(answer.value)};
+    if(mode==='multiple'){
+      const actual=Array.isArray(response)?response.map(String):[], expected=Array.isArray(answer.value)?answer.value.map(String):[];
+      const selected=new Set(actual), required=new Set(expected);
+      return {automatic:true,correct:actual.length===selected.size && selected.size===required.size && [...required].every(id=>selected.has(id))};
+    }
+    if(mode==='numeric'||mode==='text'){
+      const actual=values(response).filter(value=>value!==null && String(value).trim()!=='');
+      const required=values(answer.value);
+      const same=mode==='numeric'?(a,b)=>equalNumber(a,b,answer):(a,b)=>cleanText(a)===cleanText(b);
+      const correct=answer.matchMode==='all'
+        ? equalAll(required,actual,same,Boolean(answer.orderedMatch),Boolean(answer.extraAllowed))
+        : actual.length>0 && required.some(item=>same(actual[0],item));
+      return {automatic:true,correct};
+    }
+    if(mode==='matching'){
+      const required=Array.isArray(answer.value)?answer.value:[];
+      const actual=Array.isArray(response)?response:[];
+      const byLeft=new Map();
+      for(const pair of actual){
+        if(!pair || typeof pair.leftId!=='string' || typeof pair.rightId!=='string' || byLeft.has(pair.leftId))return {automatic:true,correct:false};
+        byLeft.set(pair.leftId,pair.rightId);
+      }
+      const expected=new Map(required.map(pair=>[pair.leftId,pair.rightId]));
+      return {automatic:true,correct:byLeft.size===expected.size && [...expected].every(([left,right])=>byLeft.get(left)===right)};
+    }
+    throw Error('UNSUPPORTED_ANSWER_MODE');
+  }
+
+  root.MoraQuestionRuntime=Object.freeze({adaptBundled,grade});
+})(typeof window!=='undefined'?window:globalThis);

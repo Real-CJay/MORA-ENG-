@@ -156,7 +156,7 @@
       const p = manifest.packs[packIndex], blob = await read(p.packId + '.json');
       const pack=JSON.parse(await blob.text());
       const renderer=pack.questions.some(q=>q.body)?await import('/js/question_renderer.js'):null;
-      assertCurrent(s); s.preview={manifest,pack,questions:pack.questions,renderer,images:{},packIndex,questionIndex:0,byName};
+      assertCurrent(s); s.preview={manifest,pack,questions:pack.questions,renderer,images:{},packIndex,questionIndex:0,byName,mode:'practice',answers:Object.create(null),submitted:false,responseApi:null};
       await previewImage(s);
     } catch (e) { if (current(s)) { release(s); s.preview=null; s.message = e.message; } }
     finally { if (current(s)) { s.busy = false; draw(s); } }
@@ -217,7 +217,10 @@
     }
   }
   async function selectQuestion(s,index,reloadImage=false) {
-    if(s.busy)return;s.busy=true;s.controller=new AbortController();s.preview.questionIndex=index;draw(s);
+    if(s.busy)return;
+    const p=s.preview,previous=p.questions[p.questionIndex];
+    if(previous?.body && p.responseApi)p.answers[previous.id]=p.responseApi.getAnswer();
+    s.busy=true;s.controller=new AbortController();p.questionIndex=index;draw(s);
     try{await previewImage(s,reloadImage);if(current(s)&&reloadImage)s.message='Image reloaded.';}catch(e){if(current(s))s.message=e.message;}
     finally{if(current(s)){s.busy=false;draw(s);}}
   }
@@ -255,6 +258,28 @@
     if (s.preview && s.view!=='release') {
       const p=s.preview,index=p.questionIndex,q=p.questions[index];
       const navigation=node('div');
+      if(p.renderer){
+        for(const mode of ['practice','exam']){
+          const label=mode==='practice'?'Practice preview':'Exam preview';
+          const control=button(label,()=>{
+            if(p.mode===mode)return;
+            p.mode=mode;p.answers=Object.create(null);p.submitted=false;p.responseApi=null;s.message='Preview reset. Nothing was saved.';draw(s);
+          });
+          control.disabled=s.busy || p.mode===mode;navigation.append(control);
+        }
+        if(p.mode==='exam'&&!p.submitted){
+          navigation.append(button('Submit preview exam',()=>{
+            if(p.responseApi)p.answers[q.id]=p.responseApi.getAnswer();
+            p.submitted=true;
+            const results=p.questions.map(item=>window.MoraQuestionRuntime.grade(item,p.answers[item.id]));
+            const automatic=results.filter(result=>result.automatic);
+            const correct=automatic.filter(result=>result.correct).length;
+            const manual=results.length-automatic.length;
+            s.message=`Preview exam: ${correct}/${automatic.length} automatic answers correct${manual?`; ${manual} manual response${manual===1?'':'s'} excluded`:''}. Nothing was saved.`;
+            draw(s);
+          }));
+        }
+      }
       navigation.append(node('p','Pack '+(p.packIndex+1)+' / '+p.manifest.packs.length+' · Question '+(index+1)+' / '+p.questions.length));
       for(const [label,action,disabled] of [
         ['Previous question',()=>selectQuestion(s,index-1),index===0],['Next question',()=>selectQuestion(s,index+1),index===p.questions.length-1],
@@ -267,8 +292,9 @@
         const host=node('div'), images=Object.create(null);
         host.setAttribute('data-mora-block-render','preview');
         for(const [id,url] of Object.entries(p.images))images[id]={src:url,alt:p.pack.images?.[id]?.alt||''};
-        section.append(node('p','Private preview — answers are never saved. Matching uses typed pairs; manual questions use self-assessment.'));
-        p.renderer.renderQuestion(host,q,{images,stimuli:p.pack.stimuli||{}},{questionNumber:index+1});
+        section.append(node('p','Private preview — answers are never saved. Matching uses pair selectors; manual questions use self-assessment.'));
+        p.responseApi=p.renderer.renderQuestion(host,q,{images,stimuli:p.pack.stimuli||{}},{questionNumber:index+1,mode:p.mode,response:p.answers[q.id],locked:p.submitted,onChange:()=>{p.answers[q.id]=p.responseApi.getAnswer();}});
+        if(p.submitted)p.responseApi.checkAnswer();
         for(const id of q.images||[])p.renderer.renderBlocks([{type:'image',assetId:id}],host,{images});
         section.append(host);
       } else {
