@@ -351,8 +351,11 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Current unit: **12.4.a question runtime foundation**, locally tested with
-synthetic content. Database backup, scoped migration and matching Edge v6 are
+Current unit: **12.4.b in progress**. The verified offline-cache foundation is
+local only; structured response saves, student download integration, and the
+restricted delivery endpoint remain unimplemented. The **12.4.a question
+runtime foundation** was locally tested with synthetic content. Database
+backup, scoped migration and matching Edge v6 are
 done on the existing hosted project; a small authenticated private-upload path
 passed. The additive private V2 draft-identity migration is also hosted; retry
 of the previously frozen real draft remains a manual acceptance check.

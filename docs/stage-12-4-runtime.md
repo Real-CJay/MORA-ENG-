@@ -33,3 +33,21 @@ real app separately before any future public rollout; this harness is local.
 
 The V2 upload remains preview-only and cannot be published. Hosted migration,
 deployment and live content acceptance are not part of this local unit.
+
+## Stage 12.4.b offline-cache slice (local)
+
+`MoraPublishedCache` now downloads a published free version through an injected
+restricted transport, verifies every referenced asset with the published loader,
+and marks that version ready in one IndexedDB transaction. An interrupted or
+invalid download leaves the previous ready version available. Older revisions
+cannot replace a newer ready revision. Offline opening revalidates the stored
+manifest and packs; referenced images are checked again when opened. Drafts are
+not accepted. This is not yet connected to a student download button or public
+delivery endpoint, so it must not be interpreted as a live offline feature.
+
+Run `node --test tests/published-content.test.cjs tests/published-cache.test.cjs`
+to check successful offline opening, an image failure, an update, an old-version
+retry, and draft denial using synthetic content. No hosted data or real papers
+are touched. Browser cross-origin delivery and storage-quota acceptance remain
+for the endpoint/UI integration; structured responses and public V2 are still
+gated.

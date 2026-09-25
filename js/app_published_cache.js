@@ -1,0 +1,85 @@
+// Stage 12.4.b: verified, version-pinned offline copies for published free content.
+// The caller supplies the restricted delivery transport; this module never accepts R2 keys.
+(function (root) {
+  'use strict';
+  const DB_NAME='mora-published-content';
+  const keyOf=scope=>[scope?.moduleKey,scope?.placementId,scope?.entryId,scope?.bucket].join('|');
+  const copy=value=>new Uint8Array(value instanceof Uint8Array?value:new Uint8Array(value));
+  function openDb(){
+    return new Promise((resolve,reject)=>{
+      if(!root.indexedDB)return reject(Error('OFFLINE_STORAGE_UNAVAILABLE'));
+      const request=root.indexedDB.open(DB_NAME,1);
+      request.onupgradeneeded=()=>{
+        request.result.createObjectStore('active',{keyPath:'key'});
+        request.result.createObjectStore('versions',{keyPath:'key'});
+      };
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error||Error('OFFLINE_STORAGE_UNAVAILABLE'));
+      request.onblocked=()=>reject(Error('OFFLINE_STORAGE_BLOCKED'));
+    });
+  }
+  function read(db,store,key){
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(store,'readonly'),request=tx.objectStore(store).get(key);
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error||Error('OFFLINE_READ_FAILED'));
+    });
+  }
+  function commit(db,key,version){
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(['active','versions'],'readwrite');
+      const active=tx.objectStore('active'),stored=tx.objectStore('versions');
+      const previous=active.get(key);
+      let stale=false;
+      previous.onsuccess=()=>{
+        if(previous.result && (previous.result.head.revision>version.head.revision ||
+          (previous.result.head.revision===version.head.revision && previous.result.head.versionId!==version.head.versionId))){
+          stale=true;tx.abort();return;
+        }
+        stored.put({...version,key:`${key}|${version.head.versionId}`});
+        active.put({key,head:version.head});
+      };
+      tx.oncomplete=()=>resolve();
+      tx.onabort=()=>reject(Error(stale?'OFFLINE_VERSION_STALE':'OFFLINE_WRITE_FAILED'));
+      tx.onerror=()=>reject(tx.error||Error('OFFLINE_WRITE_FAILED'));
+    });
+  }
+  async function download(scope,transport){
+    if(typeof transport!=='function')throw Error('CONTENT_TRANSPORT_REQUIRED');
+    const captured={head:null,manifest:null,packs:Object.create(null),assets:Object.create(null)};
+    const verified=await root.MoraPublishedContent.loadEntry(scope,async(action,request)=>{
+      const result=await transport(action,request);
+      if(action==='head')return captured.head=structuredClone(result);
+      if(action==='manifest')return captured.manifest=copy(result);
+      if(action==='pack')return captured.packs[request.packId]=copy(result);
+      if(action==='asset')return captured.assets[request.assetId]=copy(result);
+      throw Error('INVALID_CONTENT_ACTION');
+    });
+    try{
+      const required=new Set();
+      for(const question of verified.questions)for(const assetId of verified.questionAssets(question))required.add(assetId);
+      for(const assetId of required)await verified.image(assetId);
+      const db=await openDb();
+      try{await commit(db,keyOf(verified.scope),captured);}finally{db.close();}
+      return Object.freeze({versionId:verified.versionId,revision:verified.revision,assets:required.size});
+    }finally{verified.release();}
+  }
+  async function openCached(scope){
+    const db=await openDb();
+    try{
+      const key=keyOf(scope),active=await read(db,'active',key);
+      if(!active)throw Error('OFFLINE_CONTENT_UNAVAILABLE');
+      const version=await read(db,'versions',`${key}|${active.head.versionId}`);
+      if(!version)throw Error('OFFLINE_CONTENT_INCOMPLETE');
+      return await root.MoraPublishedContent.loadEntry(scope,async(action,request)=>{
+        if(action==='head')return version.head;
+        if(request.versionId!==version.head.versionId)throw Error('OFFLINE_VERSION_MISMATCH');
+        if(action==='manifest')return version.manifest;
+        if(action==='pack')return version.packs[request.packId];
+        if(action==='asset')return version.assets[request.assetId];
+        throw Error('INVALID_CONTENT_ACTION');
+      });
+    }finally{db.close();}
+  }
+  root.MoraPublishedCache=Object.freeze({download,openCached});
+})(typeof window!=='undefined'?window:globalThis);

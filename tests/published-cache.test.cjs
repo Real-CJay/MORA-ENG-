@@ -1,0 +1,54 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {createHash,webcrypto}=require('node:crypto');
+const {IDBFactory}=require('fake-indexeddb');
+globalThis.crypto ||= webcrypto;
+globalThis.indexedDB=new IDBFactory();
+require('../js/content_schema.js');
+require('../js/app_published_content.js');
+require('../js/app_published_cache.js');
+const {download,openCached}=globalThis.MoraPublishedCache;
+const encode=value=>new TextEncoder().encode(JSON.stringify(value));
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+function fixture(placementId,revision=1,withImage=true,variant=''){
+  const scope={moduleKey:'synthetic',placementId,entryId:'unit_one',bucket:'pastUnit'};
+  const asset=new Uint8Array([137,80,78,71,1]);
+  const question={id:'synthetic_Q001',source:{order:1,qno:'1'},type:'mcq',unit:1,
+    body:[{type:'text',value:`Version ${revision}`},...(withImage?[{type:'image',assetId:'figure_one'}]:[])],
+    options:[{label:'a',body:[{type:'text',value:'A'}]},{label:'b',body:[{type:'text',value:'B'}]}],answer:{mode:'single',value:'b'}};
+  const pack={schemaVersion:2,subject:'synthetic',bucket:'pastUnit',stimuli:{},images:withImage?{figure_one:{src:'figure_one.png',alt:'Figure'}}:{},questions:[question]};
+  const packRaw=encode(pack),versionId=`version_${revision}${variant}`;
+  const manifest={contentVersion:1,moduleKey:scope.moduleKey,placementId,entryId:scope.entryId,bucket:scope.bucket,versionId,
+    units:[{id:1,label:'Synthetic unit'}],papers:[],packs:[{packId:'pack_one',bucket:scope.bucket,sha256:hash(packRaw),bytes:packRaw.length,questionCount:1}],
+    assets:withImage?[{assetId:'figure_one',sha256:hash(asset),bytes:asset.length,mime:'image/png',width:2,height:2}]:[],questionImages:{}};
+  const manifestRaw=encode(manifest),head={visibility:'published',access:'free',versionId,revision,manifestHash:hash(manifestRaw)};
+  const transport=async(action)=>({head,manifest:manifestRaw,pack:packRaw,asset})[action];
+  return {scope,head,transport};
+}
+test('offline download verifies assets and opens the same pinned version without network',async()=>{
+  const f=fixture('place_cache_one');
+  const saved=await download(f.scope,f.transport);
+  assert.deepEqual(saved,{versionId:'version_1',revision:1,assets:1});
+  const cached=await openCached(f.scope);
+  assert.equal(cached.questions[0].body[0].value,'Version 1');
+  assert.match(await cached.image('figure_one'),/^blob:/);
+  cached.release();
+});
+test('failed update and stale version leave previous download ready',async()=>{
+  const first=fixture('place_cache_two',1),second=fixture('place_cache_two',2);
+  await download(first.scope,first.transport);
+  await assert.rejects(download(second.scope,async(action)=>action==='asset'?new Uint8Array([1]):second.transport(action)),/PUBLISHED_ASSET_INTEGRITY/);
+  let cached=await openCached(first.scope);
+  assert.equal(cached.versionId,'version_1');cached.release();
+  await download(second.scope,second.transport);
+  await assert.rejects(download(first.scope,first.transport),/OFFLINE_VERSION_STALE/);
+  const conflicting=fixture('place_cache_two',2,true,'_other');
+  await assert.rejects(download(conflicting.scope,conflicting.transport),/OFFLINE_VERSION_STALE/);
+  cached=await openCached(first.scope);
+  assert.equal(cached.versionId,'version_2');cached.release();
+});
+test('drafts cannot be cached and unknown scopes have no offline fallback',async()=>{
+  const f=fixture('place_cache_three');f.head.visibility='draft';
+  await assert.rejects(download(f.scope,f.transport),/CONTENT_NOT_AVAILABLE/);
+  await assert.rejects(openCached(f.scope),/OFFLINE_CONTENT_UNAVAILABLE/);
+});

@@ -39,6 +39,7 @@ TESTS = {
     'sync': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_sync_check.py'],
     'sample-runtime': ['node', '--test', 'tests/samples.test.cjs', 'tests/sample-explorer.test.cjs'],
     'offline': ['node', '--test', 'tests/offline.test.cjs'],
+    'published-content': ['node', '--test', 'tests/published-content.test.cjs', 'tests/published-cache.test.cjs'],
     'runtime': ['node', '--test', 'tests/runtime.test.cjs', 'tests/security.test.cjs'],
 }
 
