@@ -59,10 +59,15 @@
 
   function getModules(semesterId, departmentId, streamId) {
     if (catalog) {
-      const ids=new Set(catalog.placements.filter(p=>p.semester_id===semesterId
+      const selected=new Map();
+      for(const p of catalog.placements.filter(p=>p.semester_id===semesterId
         && (!p.department_id || p.department_id===departmentId)
-        && (!p.stream_id || p.stream_id===streamId)).map(p=>p.module_id));
-      return [...ids].map(id=>catalog.modules.find(m=>m.id===id)).map(moduleView);
+        && (!p.stream_id || p.stream_id===streamId))){
+        const previous=selected.get(p.module_id);
+        if(!previous||(p.department_id?1:0)+(p.stream_id?1:0)>
+          (previous.department_id?1:0)+(previous.stream_id?1:0))selected.set(p.module_id,p);
+      }
+      return [...selected.values()].map(p=>moduleView(catalog.modules.find(m=>m.id===p.module_id),p));
     }
     if (!SEMESTERS[semesterId]) return [];
     return Object.values(subjectRegistry()).filter(subject => {
@@ -189,28 +194,34 @@
     }
     return clean;
   }
-  function moduleView(m){
+  function moduleView(m,placement){
     const subject=subjectRegistry()[m.id];
     return Object.assign(Object.create(subject||null),{key:m.id,label:m.label,desc:m.description,color:m.color,
-      icon:subject?.icon||icons[m.icon],available:isModuleAvailable(m.id)});
+      icon:subject?.icon||icons[m.icon],placementId:placement?.id||null,
+      remoteCandidate:m.content_kind==='none'&&!!placement&&!!catalog?.contentMetadataVersion&&
+        (catalog.units.some(u=>u.placement_id===placement.id)||catalog.papers.some(p=>p.placement_id===placement.id)),
+      available:m.content_kind==='bundled'&&!!subject});
   }
   function isModuleAvailable(key){
       if(!catalog)return !!subjectRegistry()[key];
       const m = catalog.modules.find(x=>x.id===key);
       if(!m) return false;
-      if(m.content_kind==='hosted') return catalog.placements.some(p=>p.module_id===key);
-      return !!subjectRegistry()[key]&&catalog.placements.some(p=>p.module_id===key);
+      return m.content_kind==='bundled'&&!!subjectRegistry()[key]&&catalog.placements.some(p=>p.module_id===key);
     }
-    function getModuleEntries(key){
+    function getModuleEntries(key,placementId){
       if(!catalog||catalog.contentMetadataVersion!==2)return null;
-      const pIds=new Set(catalog.placements.filter(p=>p.module_id===key).map(p=>p.id));
+      const pIds=new Set(catalog.placements.filter(p=>p.module_id===key&&(!placementId||p.id===placementId)).map(p=>p.id));
       return {units:catalog.units.filter(u=>pIds.has(u.placement_id)),papers:catalog.papers.filter(p=>pIds.has(p.placement_id))};
     }
-    function getModuleInfo(key){
+    function getModuleInfo(key,placementId){
       if(!catalog)return subjectRegistry()[key]||null;
       const m=catalog.modules.find(x=>x.id===key);
       if(!m)return subjectRegistry()[key]||null;
-      return moduleView(m);
+      return moduleView(m,catalog.placements.find(p=>p.id===placementId&&p.module_id===key));
+    }
+    function getPlacement(semesterId,departmentId,streamId,key){
+      if(!catalog)return null;
+      return getModules(semesterId,departmentId,streamId).find(m=>m.key===key)||null;
     }
   function cacheKey(){return 'mora_curriculum_v1:'+config.project;}
   function changed(){config?.onChange?.();}
@@ -288,7 +299,7 @@
       return {semester,modules:[...ids].map(id=>moduleView(catalog.modules.find(m=>m.id===id)))};
     }).filter(group=>group.modules.length);
   }
-  window.MoraCurriculum={initialize,refresh,invalidate,applyPending,getStatus,adminSnapshot,write,isModuleAvailable,validateSnapshot,departmentModules,getModuleInfo,getModuleEntries};
+  window.MoraCurriculum={initialize,refresh,invalidate,applyPending,getStatus,adminSnapshot,write,isModuleAvailable,validateSnapshot,departmentModules,getModuleInfo,getModuleEntries,getPlacement};
   window.addEventListener?.('online',()=>refresh());
   window.addEventListener?.('mora-auth-ready',()=>{invalidate();if(config)refresh();});
   runCurriculumRegistryAssertions();

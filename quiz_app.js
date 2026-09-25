@@ -364,7 +364,11 @@ let chatState = {
 };
 
 function screenNeedsSubjectData(screen) {
-  return ['subjectHome', 'pastpaperHome', 'paperHome', 'home', 'targetHome', 'quiz', 'examQuiz', 'results', 'allDone'].includes(screen);
+  return !isRemoteModule() && ['subjectHome', 'pastpaperHome', 'paperHome', 'home', 'targetHome', 'quiz', 'examQuiz', 'results', 'allDone'].includes(screen);
+}
+
+function isRemoteModule() {
+  return !SUBJECTS[state.currentSubject] && !!state.curriculumRoute?.placementId;
 }
 
 function renderSubjectLoading() {
@@ -1879,7 +1883,8 @@ function resolveCurriculumRoute(parts) {
       error: resolveModuleSelection.lastError || 'Curriculum route could not be resolved.'
     };
   }
-  return { ok: true, semesterId, departmentId: departmentId || '', streamId:streamId || '', moduleKey, dataKey: resolved.dataKey };
+  return { ok: true, semesterId, departmentId: departmentId || '', streamId:streamId || '', moduleKey,
+    dataKey: resolved.dataKey, placementId:resolved.placementId, remoteCandidate:resolved.remoteCandidate };
 }
 
 function applyRoute(path, routeState) {
@@ -1900,16 +1905,17 @@ function applyRoute(path, routeState) {
 
   if (parts[0] === 'semester') {
     const curriculumRoute = resolveCurriculumRoute(parts);
-    if (curriculumRoute?.ok && SUBJECTS[curriculumRoute.dataKey]) {
+    if (curriculumRoute?.ok) {
       subjectKey = curriculumRoute.dataKey;
-      setupRouteDefaults(subjectKey);
+      if (SUBJECTS[subjectKey]) setupRouteDefaults(subjectKey);
       nextScreen = 'subjectHome';
       nextCurriculumRoute = {
         semesterId: curriculumRoute.semesterId,
         departmentId: curriculumRoute.departmentId || '',
         streamId: curriculumRoute.streamId || '',
         moduleKey: curriculumRoute.moduleKey,
-        dataKey: curriculumRoute.dataKey
+        dataKey: curriculumRoute.dataKey,
+        placementId: curriculumRoute.placementId
       };
     } else {
       console.warn('[Mora Quiz] Refused curriculum route:', curriculumRoute?.error || path);
@@ -1967,7 +1973,7 @@ function applyRoute(path, routeState) {
   }
 
   if (['subjectHome','home','paperHome','pastpaperHome','targetHome','quiz','examQuiz'].includes(nextScreen)
-      && window.MoraCurriculum?.isModuleAvailable(subjectKey) === false && !isSyntheticDevSubject(subjectKey)) {
+      && window.MoraCurriculum?.isModuleAvailable(subjectKey) === false && !nextCurriculumRoute?.placementId && !isSyntheticDevSubject(subjectKey)) {
     nextScreen = 'landing'; nextCurriculumRoute = null;
     state.curriculumError = 'This module is archived or its content is unavailable.';
   }
@@ -1996,6 +2002,10 @@ function applyRoute(path, routeState) {
   renderApp();
   _isApplyingRoute = false;
   _lastRoutePath = location.pathname;
+  if (nextScreen==='subjectHome' && isRemoteModule()) {
+    loadRemoteCatalog();
+    return;
+  }
   loadCurrentSubjectHistory().catch(reportSaveFailure);
   dbLoadFlags(subjectKey).catch(() => {});
   dbLoadPerformance(subjectKey).catch(() => {});
@@ -2229,8 +2239,8 @@ function _doRenderApp() {
     back.innerHTML = `<button class="btn-home" onclick="confirmLeaveActiveQuiz()">&larr; Leave Exam</button>`;
   } else if (state.screen === 'quiz' || state.screen === 'results' || state.screen === 'allDone') {
     const modeMeta = getQuizModeMeta();
-    const dest = modeMeta.setupScreen;
-    const label = modeMeta.backLabel;
+    const dest = isRemoteModule() ? 'subjectHome' : modeMeta.setupScreen;
+    const label = isRemoteModule() ? '&larr; Module' : modeMeta.backLabel;
     back.innerHTML = `<button class="btn-home" onclick="requestLeaveActiveQuizToScreen('${dest}')">${label}</button>`;
   }
 
@@ -2619,7 +2629,8 @@ function openCurriculumModule(semesterId, departmentId, moduleKey, streamId) {
     departmentId: selectedDepartment || '',
     streamId: streamId || '',
     moduleKey,
-    dataKey: resolved.dataKey
+    dataKey: resolved.dataKey,
+    placementId: resolved.placementId
   };
   const path = curriculumPathForSelection(semesterId, selectedDepartment, moduleKey, streamId);
   state.curriculumSemester = semesterId;
@@ -2639,7 +2650,13 @@ function openCurriculumModule(semesterId, departmentId, moduleKey, streamId) {
     _lastRoutePath = path;
   }
 
-  enterSubjectMode(resolved.dataKey, 'subjectHome', { curriculumRoute });
+  if (resolved.remoteCandidate && !SUBJECTS[resolved.dataKey]) {
+    state.currentSubject=resolved.dataKey;
+    state.screen='subjectHome';
+    state.remoteCatalog=null;
+    renderApp();
+    loadRemoteCatalog();
+  } else enterSubjectMode(resolved.dataKey, 'subjectHome', { curriculumRoute });
 }
 
 window.selectCurriculumSemester = selectCurriculumSemester;
@@ -2649,6 +2666,20 @@ window.backToCurriculumSemesters = backToCurriculumSemesters;
 window.backToCurriculumModules = backToCurriculumModules;
 
 document.addEventListener('click', event => {
+  const retryRemote=event.target.closest?.('[data-remote-retry]');
+  if(retryRemote){event.preventDefault();loadRemoteCatalog();return;}
+  const remoteEntry=event.target.closest?.('[data-remote-entry]');
+  if(remoteEntry){
+    event.preventDefault();
+    const entryId=remoteEntry.getAttribute('data-remote-entry');
+    const bucket=remoteEntry.getAttribute('data-remote-bucket');
+    const entry=state.remoteCatalog?.entries.find(item=>item.id===entryId&&item.bucket===bucket);
+    if(!entry)return;
+    state.appMode=bucket==='pastPaper'?'fullpaper':'pastpaper';
+    state.topics=[entry.id];
+    startV2Quiz();
+    return;
+  }
   const moduleCard = event.target.closest?.('[data-curriculum-module]');
   if (moduleCard) {
     event.preventDefault();
@@ -3924,8 +3955,9 @@ function renderCurriculumModules() {
 
   const moduleCards = moduleList.map(module => {
     const total = subjectTotalCount(module.key);
-    const empty = total === 0 || module.available === false;
-    const statusLabel = empty ? 'Unavailable' : total + ' questions';
+    const remoteCandidate=module.remoteCandidate && !SUBJECTS[module.key];
+    const empty = !remoteCandidate && (total === 0 || module.available === false);
+    const statusLabel = remoteCandidate ? 'Check published content' : empty ? 'Unavailable' : total + ' questions';
     const statusColor = empty ? 'var(--text-muted)' : '#4ade80';
     const statusClass = empty ? 'status-coming-soon' : 'status-available';
     const arrow = !empty ? ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:' + module.color + ';opacity:0.7;flex-shrink:0;"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>') : '';
@@ -4022,6 +4054,7 @@ function renderCategorySubjects() {
 }
 
 function renderSubjectHome() {
+  if (isRemoteModule()) return renderRemoteSubjectHome();
   const s = subj();
   const unitwiseCount = subjectCount(s.key, 'pastUnit') + subjectCount(s.key, 'allTarget');
   const paperCount = subjectCount(s.key, 'pastPaper');
@@ -4063,6 +4096,25 @@ function renderSubjectHome() {
   <div class="quiz-mode-grid subject-mode-grid">
     ${cards}
   </div>`;
+}
+
+function renderRemoteSubjectHome() {
+  const route=state.curriculumRoute;
+  const info=window.MoraCurriculum?.getModuleInfo(state.currentSubject,route?.placementId);
+  if(!info)return '<p role="alert">This module is unavailable.</p>';
+  const catalog=state.remoteCatalog;
+  const rows=catalog?.status==='ready' ? catalog.entries.map(item=>
+    '<button type="button" class="topic-card" data-remote-entry="'+escapeHTML(item.id)+
+    '" data-remote-bucket="'+escapeHTML(item.bucket)+'"><strong>'+escapeHTML(item.label)+
+    '</strong><span>'+ (item.bucket==='pastPaper'?'Full paper':'Unit practice') +'</span></button>').join('') : '';
+  const notice=catalog?.status==='error'
+    ? '<p role="alert">Could not check published content. <button type="button" data-remote-retry>Retry</button></p>'
+    : catalog?.status==='loading' || !catalog
+      ? '<p role="status">Checking published content…</p>'
+      : rows || '<p>No free published quizzes are available for this placement yet. <button type="button" data-remote-retry>Refresh</button></p>';
+  return '<div class="header"><h1>'+escapeHTML(info.label)+'</h1><p>'+escapeHTML(info.desc||'')+'</p></div>'+
+    (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
+    '<div class="topic-grid">'+notice+'</div>';
 }
 
 function renderPastpaperHome() {
@@ -5875,8 +5927,64 @@ bootAuth().then(async () => {
   renderChatMessages();
 });
 
+let _remoteCatalogRequest=0;
+let _remoteAttemptRequest=0;
+async function publishedContentTransport(action,req) {
+  if (typeof window._devV2Transport === 'function') return window._devV2Transport(action,req);
+  const url=new URL(SUPABASE_URL+'/functions/v1/content-delivery');
+  url.searchParams.set('action',action);
+  for(const [key,value] of Object.entries(req)){
+    if(key==='moduleKey'||value==null)continue;
+    url.searchParams.set(key==='packId'||key==='assetId'?'itemId':key,value);
+  }
+  const response=await fetch(url.toString());
+  if(!response.ok)throw Error('PUBLISHED_CONTENT_UNAVAILABLE');
+  return action==='head'||action==='list' ? response.json() : new Uint8Array(await response.arrayBuffer());
+}
+
+async function loadRemoteCatalog() {
+  const route=state.curriculumRoute,key=state.currentSubject;
+  if(!route?.placementId||SUBJECTS[key])return;
+  const serial=++_remoteCatalogRequest,generation=authGeneration,navigation=_navigationEpoch;
+  const current=()=>serial===_remoteCatalogRequest&&generation===authGeneration&&
+    navigation===_navigationEpoch&&state.currentSubject===key&&
+    state.curriculumRoute?.placementId===route.placementId&&state.screen==='subjectHome';
+  state.remoteCatalog={status:'loading',placementId:route.placementId,entries:[]};
+  renderApp();
+  try{
+    const authored=window.MoraCurriculum?.getModuleEntries(key,route.placementId);
+    if(!authored)throw Error('CATALOG_UNAVAILABLE');
+    const allowed={pastUnit:new Map(authored.units.map(row=>[row.id,row.label])),
+      pastPaper:new Map(authored.papers.map(row=>[row.id,row.label]))};
+    const groups=await Promise.all(['pastUnit','pastPaper'].map(bucket=>
+      publishedContentTransport('list',{placementId:route.placementId,bucket})));
+    if(!current())return;
+    const entries=[];
+    for(let i=0;i<groups.length;i++){
+      const bucket=i===0?'pastUnit':'pastPaper',group=groups[i];
+      if(group?.placementId!==route.placementId||group.moduleKey!==key||!Array.isArray(group.entries)||group.entries.length>100)
+        throw Error('INVALID_PUBLISHED_LIST');
+      for(const item of group.entries){
+        if(item.bucket!==bucket||!allowed[bucket].has(item.entryId)||
+          typeof item.versionId!=='string'||!Number.isSafeInteger(item.revision)||item.revision<1)
+          throw Error('INVALID_PUBLISHED_LIST');
+        entries.push({id:item.entryId,bucket,label:allowed[bucket].get(item.entryId),
+          placementId:route.placementId,versionId:item.versionId});
+      }
+    }
+    state.remoteCatalog={status:'ready',placementId:route.placementId,entries};
+    renderApp();
+  }catch(error){
+    if(current()){
+      state.remoteCatalog={status:'error',placementId:route.placementId,entries:[]};
+      renderApp();
+    }
+  }
+}
+
 async function startV2Quiz(onlyWrong = false) {
-  const s = subj();
+  state.v2LoadError='';
+  const s=isRemoteModule()?null:subj();
   const isPaper = state.appMode === 'fullpaper';
   const bucket = isPaper ? 'pastPaper' : 'pastUnit';
   
@@ -5884,15 +5992,17 @@ async function startV2Quiz(onlyWrong = false) {
   if (state.topics.length > 1) { alert('Only one V2 unit can be played at a time.'); return; }
   
   const selectedKey = state.topics[0];
-  const list = isPaper ? s.pastPaper : s.pastUnit;
-  const match = list.find(x => (isPaper ? x.year : x.unit) === selectedKey);
+  const list = isRemoteModule() ? (state.remoteCatalog?.entries||[]) : (isPaper ? s.pastPaper : s.pastUnit);
+  const match = isRemoteModule()
+    ? list.find(x=>x.id===selectedKey&&x.bucket===bucket&&x.placementId===state.curriculumRoute.placementId)
+    : list.find(x => (isPaper ? x.year : x.unit) === selectedKey);
   if (!match) { alert('Entry not found.'); return; }
   
   const scope = {
     moduleKey: state.currentSubject,
     placementId: match.placementId || 'unknown',
     bucket,
-    entryId: match.entryId
+    entryId: match.entryId || match.id
   };
 
   if (onlyWrong && state.v2Attempt && state.v2Entry) {
@@ -5936,32 +6046,21 @@ async function startV2Quiz(onlyWrong = false) {
   resetQuizAttemptState();
   state.screen = 'quizLoading';
   renderApp();
+  const request=++_remoteAttemptRequest,generation=authGeneration,navigation=_navigationEpoch;
+  const ownerAtStart=getUserId();
+  const current=()=>request===_remoteAttemptRequest&&generation===authGeneration&&
+    navigation===_navigationEpoch&&ownerAtStart===getUserId()&&state.screen==='quizLoading'&&
+    state.currentSubject===scope.moduleKey&&(!isRemoteModule()||state.curriculumRoute?.placementId===scope.placementId);
   
   try {
-    const transport = async (action, req) => {
-      if (typeof window._devV2Transport === 'function') return window._devV2Transport(action, req);
-      const url = new URL(SUPABASE_URL + '/functions/v1/content-delivery');
-      url.searchParams.set('action', action);
-      for (const [k, v] of Object.entries(req)) {
-        if (k === 'moduleKey' || v == null) continue;
-        url.searchParams.set(k === 'packId' || k === 'assetId' ? 'itemId' : k, v);
-      }
-      const headers = {};
-      // Add auth if we had _sb
-      const res = await fetch(url.toString(), { headers });
-      if (!res.ok) throw Error('Delivery fetch failed: ' + res.status);
-      if (action === 'head' || action === 'list') return res.json();
-      return new Uint8Array(await res.arrayBuffer());
-    };
+    const entry = await window.MoraPublishedContent.loadEntry(scope, publishedContentTransport);
+    if(!current()){entry.release();return;}
     
-    const entry = await window.MoraPublishedContent.loadEntry(scope, transport);
-    
-    const ownerId = getUserId();
     const mode = isPaper ? 'exam' : 'practice';
     state.v2Attempt = window.MoraV2Attempt.create({
       moduleKey: scope.moduleKey,
       contentVersionId: entry.versionId,
-      ownerId: ownerId === 'guest' ? null : ownerId,
+      ownerId: ownerAtStart === 'guest' ? null : ownerAtStart,
       questions: entry.questions,
       mode,
       saveAnswer: window.dbSaveV2Answer,
@@ -5985,8 +6084,9 @@ async function startV2Quiz(onlyWrong = false) {
     }
     renderApp();
   } catch (err) {
+    if(!current())return;
     console.error('V2 Attempt failed', err);
-    alert('Failed to load this quiz: ' + err.message);
+    state.v2LoadError='Could not load verified content. Select the quiz again to retry.';
     state.screen = 'subjectHome';
     renderApp();
   }

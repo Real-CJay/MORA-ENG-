@@ -48,6 +48,20 @@ test('published placements share original subject/answer identity; streams and u
   e.setReply(reordered);await e.api.refresh();
   assert.equal(e.c.getModules('sem1')[0].key,'math');
 });
+test('remote catalog candidate is placement-scoped and never inserted into bundled SUBJECTS',async()=>{
+  const e=environment(),data=fixture.contentSnapshot();
+  data.units=data.units.filter(row=>row.status==='published');
+  data.units.push({id:'empty_unit',placement_id:'empty_module',unit_key:1,label:'Remote synthetic unit',status:'published',sort_order:0});
+  e.setReply(data);await e.api.initialize(e.options);
+  const card=e.c.getModules('sem1').find(m=>m.key==='empty');
+  assert.equal(card.placementId,'empty_module');
+  assert.equal(card.remoteCandidate,true);
+  assert.equal(card.available,false); // Publication still requires a server list.
+  assert.equal(e.c.resolveModuleSelection({semesterId:'sem1',moduleKey:'empty'}).placementId,'empty_module');
+  assert.equal(e.c.SUBJECTS.empty,undefined);
+  assert.deepEqual(Array.from(e.api.getModuleEntries('empty','empty_module').units,u=>u.id),['empty_unit']);
+  assert.deepEqual(Array.from(e.api.getModuleEntries('math','shared_math').units,u=>u.id),['unit_math_sem2']);
+});
 test('public cache survives outage, corrupt cache falls back, empty snapshots remain empty',async()=>{
   const store=new Map(),e=environment(store);await e.api.initialize(e.options);
   const offline=environment(store);offline.setRpc(async()=>({error:{message:'offline'}}));await offline.api.initialize(offline.options);
@@ -99,6 +113,7 @@ test('old and new curriculum URLs resolve through actual placement adapter',asyn
   const loaded=[];
   Object.assign(e.c,{state:{currentSubject:'materials',questions:[]},location:{pathname:'/'},
     setupRouteDefaults:()=>{},renderApp:()=>{},isSyntheticDevSubject:()=>false,
+    isRemoteModule:()=>false,loadRemoteCatalog:()=>{},
     loadCurrentSubjectHistory:async()=>loaded.push(e.c.state.currentSubject),reportSaveFailure:()=>{},
     dbLoadFlags:async()=>{},dbLoadPerformance:async()=>{}});
   vm.runInContext(section('function applyRoute(','function confirmLeaveActiveQuiz()')

@@ -77,47 +77,9 @@
   }
 
     function ensureSubjectData(subjectKey) {
-    let s = SUBJECTS[subjectKey];
-    if (!s) {
-      if (window.MoraCurriculum?.isModuleAvailable(subjectKey) && window.MoraCurriculum?.getModuleInfo) {
-        const info = window.MoraCurriculum.getModuleInfo(subjectKey);
-        const entries = window.MoraCurriculum.getModuleEntries(subjectKey);
-        if (info && entries) {
-          const units = {};
-          const pastUnit = [];
-          for (const u of entries.units) {
-            units[u.unit_key] = u.label;
-            pastUnit.push({ unit: u.unit_key, entryId: u.id, placementId: u.placement_id });
-          }
-          const pastPaper = [];
-          for (const p of entries.papers) {
-            pastPaper.push({ year: p.paper_key, entryId: p.id, placementId: p.placement_id });
-          }
-          s = SUBJECTS[subjectKey] = {
-            key: subjectKey,
-            label: info.label,
-            desc: info.desc,
-            color: info.color,
-            icon: info.icon,
-            dynamic: true,
-            pastUnit,
-            pastPaper,
-            targetHard: [],
-            targetNormal: [],
-            allTarget: [],
-            units,
-            unitColors: Object.keys(units).map(k => 'unit' + k),
-            hideEmptyPastUnits: true,
-            progressKeyPastUnit: 'msq_progress_unit_' + subjectKey,
-            progressKeyPastPaper: 'msq_progress_paper_' + subjectKey,
-            progressKeyTarget: 'msq_target_progress_' + subjectKey,
-            _questionsLoaded: true
-          };
-        }
-      }
-    }
+    const s = SUBJECTS[subjectKey];
     if (!s) return Promise.reject(new Error('Unknown subject'));
-    if (s.dynamic || isSubjectLoaded(subjectKey)) return Promise.resolve(s);
+    if (isSubjectLoaded(subjectKey)) return Promise.resolve(s);
     if (_subjectLoadPromises[subjectKey]) return _subjectLoadPromises[subjectKey];
 
     _subjectLoadPromises[subjectKey] = new Promise((resolve, reject) => {

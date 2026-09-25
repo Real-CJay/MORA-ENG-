@@ -30,6 +30,14 @@ paper-to-save path; this is not hosted or browser acceptance. Placement-aware
 catalog selection, multiple selected units, structured history/retry, and
 offline opening still need repair. Public V2 publication remains disabled.
 
+The catalog repair keeps `content_kind` as `none|bundled`. A remote module with
+published unit/paper metadata is only a candidate in the curriculum; its page
+requests the placement-scoped free publication list before showing playable
+entries. It does not create a fake `SUBJECTS` record, and a shared module's
+other-semester entries are not merged into this placement. Direct curriculum
+links use the same placement lookup. This is local code only; hosted delivery
+and browser acceptance are still pending.
+
 ## Manual check
 
 Run `node tests/serve.cjs --content-upload` (set `MORA_TEST_PORT` first if

@@ -35,6 +35,7 @@ test('selected V2 paper loads binary objects, completes once and queues its froz
       return attempt;
     }},dbSaveV2Answer(){},dbSaveV2Session(){}},
     subj:()=>({dynamic:true,pastPaper:[{year:'2024',entryId:'paper_one',placementId:'place_one'}]}),
+    isRemoteModule:()=>false,
     getUserId:()=> 'student_one',SUPABASE_URL:'https://synthetic.invalid',
     fetch:async url=>{
       const u=new URL(url),action=u.searchParams.get('action');actions.push(u);
@@ -43,9 +44,10 @@ test('selected V2 paper loads binary objects, completes once and queues its froz
     },URL,Uint8Array,document:{getElementById:()=>null,body:{classList:{add(){},remove(){}}}},
     renderApp:()=>renders.push(state.screen),resetQuizAttemptState:()=>{},stopTimer(){},startTimer(){},
     isActiveQuizScreen:()=>['quiz','examQuiz'].includes(state.screen),reportSaveFailure:err=>{throw err},
-    alert:message=>{throw Error(message)},console,Date,Promise};
+    alert:message=>{throw Error(message)},console,Date,Promise,
+    authGeneration:0,_navigationEpoch:0};
   vm.createContext(ctx);
-  vm.runInContext(section('async function startV2Quiz','function renderV2Quiz'),ctx);
+  vm.runInContext(section('let _remoteCatalogRequest=0;','function renderV2Quiz'),ctx);
   vm.runInContext(section('function finishQuizAttempt','async function submitExamPaper'),ctx);
   await ctx.startV2Quiz();
   assert.equal(state.screen,'examQuiz');

@@ -64,11 +64,6 @@
     if (!semester) return fail(`Unknown semester: ${semesterId}.`);
     if (context.isArchived(semesterId)) return fail(`Semester is archived: ${semesterId}.`);
 
-    const subjectEntry = context.subjects[moduleKey];
-    if (!subjectEntry) return fail(`Unknown module: ${moduleKey}.`);
-    if (subjectEntry.key !== moduleKey) {
-      return fail(`Module key mismatch for ${moduleKey}.`);
-    }
     const departments = context.getDepartments(semesterId);
     let modulesForSelection;
 
@@ -90,17 +85,22 @@
       modulesForSelection = context.getModules(semesterId, departmentId, streamId || undefined);
     }
 
-    const moduleConfirmed = Array.isArray(modulesForSelection)
-      && modulesForSelection.some(module => module && module.key === moduleKey);
-    if (!moduleConfirmed) {
+    const moduleEntry = Array.isArray(modulesForSelection)
+      ? modulesForSelection.find(module => module && module.key === moduleKey) : null;
+    if (!moduleEntry) {
       return fail(`Registry helpers did not confirm module ${moduleKey} for the selected context.`);
     }
-    if(context.isModuleAvailable && !context.isModuleAvailable(moduleKey))return fail('Module content is unavailable.');
+    const subjectEntry=context.subjects[moduleKey]||moduleEntry;
+    if(subjectEntry.key!==moduleKey)return fail(`Module key mismatch for ${moduleKey}.`);
+    if(context.isModuleAvailable && !context.isModuleAvailable(moduleKey) && !moduleEntry.remoteCandidate)
+      return fail('Module content is unavailable.');
 
     return {
       result: {
         dataKey: moduleKey,
-        subjectEntry
+        subjectEntry,
+        placementId:moduleEntry.placementId||null,
+        remoteCandidate:!!moduleEntry.remoteCandidate
       },
       error: ''
     };
