@@ -66,3 +66,26 @@ Run `node --test tests/v2-responses.test.cjs tests/question-runtime.test.cjs`.
 Expected: all synthetic tests pass, including version mismatch, shuffled-set
 identity, exact numeric marking, matching and manual-score exclusion. There is
 no new student-facing control or hosted change in this slice.
+
+## Stage 12.4.b personal-progress slice (local)
+
+The additive `v2_personal_progress` migration creates account-owned V2 answer
+and session tables. Authenticated reads are restricted by owner RLS; writes use
+the existing receipt ledger through a new authenticated RPC. A repeated receipt
+has no second effect, older imported answers cannot overwrite newer ones, and
+failed writes retain their outbox entry. The server rejects client correctness
+fields. Session totals are explicitly `client_*` personal summaries and are not
+inserted into legacy performance or leaderboard tables. This is a temporary
+trust boundary: public V2 rankings require server verification later.
+
+Guest V2 operations retain stable IDs, can be retried after partial import,
+and are locked to the first account that claims them. V2 history combines
+cloud rows with account-owned pending operations; late responses from a prior
+account are rejected. No student quiz is wired to these APIs yet, and the
+hosted migration has not been applied.
+
+From the repository root run `node --test tests/v2-progress-database.test.cjs
+tests/v2-progress-client.test.cjs tests/database.test.cjs tests/outbox.test.cjs`.
+Expected: all synthetic checks pass, including cross-account denial, duplicate
+receipts, manual-only sessions, unchanged legacy totals, guest retry, and the
+pending overlay. No real question bank, hosted SQL, R2 asset or payment is used.

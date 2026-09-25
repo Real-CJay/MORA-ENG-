@@ -12,6 +12,8 @@ const GUEST_ACCEPTED_KEY = 'mora_guest_mode_accepted_v1';
 const GUEST_COMPLETED_KEY = 'mora_guest_completed_quizzes_v1';
 const GUEST_REMIND_AFTER_KEY = 'mora_guest_signin_remind_after_v1';
 const GUEST_IMPORTED_KEY = 'mora_guest_progress_imported_v1';
+const GUEST_V2_ANSWERS_PREFIX = 'mora_guest_v2_answers_v1_';
+const GUEST_V2_SESSIONS_PREFIX = 'mora_guest_v2_sessions_v1_';
 const authStorage = {
   getItem(key) {
     return sessionStorage.getItem(key) ?? localStorage.getItem(key);
@@ -246,6 +248,17 @@ function saveGuestSessions(sessions) {
   guestJsonWrite(GUEST_SESSIONS_KEY, sessions || []);
 }
 
+function getGuestV2Answers() {
+  const rows=guestJsonRead(GUEST_V2_ANSWERS_PREFIX + getGuestId(), {});
+  return rows&&typeof rows==='object'&&!Array.isArray(rows)?rows:{};
+}
+function saveGuestV2Answers(rows) { guestJsonWrite(GUEST_V2_ANSWERS_PREFIX + getGuestId(), rows); }
+function getGuestV2Sessions() {
+  const rows=guestJsonRead(GUEST_V2_SESSIONS_PREFIX + getGuestId(), []);
+  return Array.isArray(rows)?rows:[];
+}
+function saveGuestV2Sessions(rows) { guestJsonWrite(GUEST_V2_SESSIONS_PREFIX + getGuestId(), rows); }
+
 function guestModeAccepted() {
   try { return localStorage.getItem(GUEST_ACCEPTED_KEY) === '1'; } catch(e) { return false; }
 }
@@ -360,6 +373,21 @@ async function dbImportGuestProgress() {
   return manifest.operations.length > 0;
 }
 
+async function dbImportGuestV2Progress() {
+  if (isGuest()) return false;
+  const uid=getUserId(),generation=authGeneration,guestId=getGuestId();
+  const operations=[...Object.values(getGuestV2Answers()),...getGuestV2Sessions()];
+  if(!operations.length)return false;
+  // Lock this guest history to its first account. New guest operations may be
+  // added later; stable receipts make replay safe without a false final marker.
+  const ownership=await MoraProgressOutbox.getOrCreateImport('mora_guest_v2_owner_'+guestId,{userId:uid});
+  if(ownership.userId!==uid||generation!==authGeneration)return false;
+  for(const operation of operations)await MoraProgressOutbox.enqueue({...operation,userId:uid});
+  if(generation!==authGeneration)return false;
+  const synced=await MoraProgressOutbox.flush();
+  return !!synced&&generation===authGeneration;
+}
+
 // ── Sign up ───────────────────────────────────────────────────────────────────
 async function authSignUp(email, password, displayName) {
   const { data, error } = await _sb.auth.signUp({
@@ -432,7 +460,9 @@ async function dbLoadAnswerHistory(subject) {
 
 async function dbSendProgressOperation(operation) {
   if (getUserId() !== operation.userId) throw new Error('Progress belongs to another account');
-  const { data, error } = await _sb.rpc('save_progress_operation', { operation });
+  const rpc = ['v2_answer','v2_session'].includes(operation.type)
+    ? 'save_v2_progress_operation' : 'save_progress_operation';
+  const { data, error } = await _sb.rpc(rpc, { operation });
   if (error) throw error;
   return data;
 }
@@ -483,6 +513,94 @@ async function dbSaveSession(subject, appMode, score, total, timeTaken, countdow
     await queueProgress('session', { subject, appMode, score, total, timeTaken, countdownLimit }, { ...metadata, userId: owner });
   }
   window.dispatchEvent(new Event('mora-quiz-completed'));
+}
+
+// V2 personal progress is separate from legacy scores and public leaderboards.
+// The server records responses, not trusted correctness. A queued operation is
+// not a cloud acknowledgement; MoraProgressOutbox retains it until receipt.
+async function dbSaveV2Answer(moduleKey, response, selfAssessment = null, metadata = {}) {
+  const validId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(value);
+  if (!validId(moduleKey)||!validId(response?.contentVersionId)||!validId(response?.questionId)||
+      response?.formatVersion !== 2 || Object.keys(response).length !== 5 ||
+      !['single','multiple','numeric','text','matching','manual','self_mark'].includes(response.mode)||
+      !Object.prototype.hasOwnProperty.call(response,'value')||
+      (selfAssessment!==null&&(!['manual','self_mark'].includes(response.mode)||
+        !['correct','partial','incorrect'].includes(selfAssessment)||!String(response.value||'').trim()))||
+      new TextEncoder().encode(JSON.stringify(response)).byteLength>20000)
+    throw new Error('Invalid V2 response');
+  const payload = { moduleKey, contentVersionId:response.contentVersionId,
+    questionId:response.questionId, response, selfAssessment };
+  const owner = Object.prototype.hasOwnProperty.call(metadata,'userId') ? metadata.userId : getUserId();
+  if (owner) return queueProgress('v2_answer',payload,{...metadata,userId:owner});
+  const operation = { operationId:metadata.operationId||crypto.randomUUID(),type:'v2_answer',
+    occurredAt:metadata.occurredAt||new Date().toISOString(),payload };
+  const answers=getGuestV2Answers();
+  answers[[moduleKey,response.contentVersionId,response.questionId].join('|')]=operation;
+  saveGuestV2Answers(answers);
+  return operation.operationId;
+}
+
+async function dbSaveV2Session(moduleKey,contentVersionId,appMode,summary,timeTaken,metadata={}) {
+  const validId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(value);
+  const nonnegative=value=>Number.isSafeInteger(value)&&value>=0;
+  if(!validId(moduleKey)||!validId(contentVersionId)||typeof appMode!=='string'||
+     appMode.length<1||appMode.length>50||!summary||
+     !['automaticCorrect','automaticTotal','manualTotal','manualCompleted'].every(key=>nonnegative(summary[key]))||
+     summary.automaticCorrect>summary.automaticTotal||summary.manualCompleted>summary.manualTotal||
+     summary.automaticTotal+summary.manualTotal<1||summary.automaticTotal+summary.manualTotal>10000||
+     !nonnegative(timeTaken)||timeTaken>86400)throw new Error('Invalid V2 session');
+  const payload={moduleKey,contentVersionId,appMode,automaticCorrect:summary.automaticCorrect,
+    automaticTotal:summary.automaticTotal,manualTotal:summary.manualTotal,
+    manualCompleted:summary.manualCompleted,timeTaken};
+  const owner=Object.prototype.hasOwnProperty.call(metadata,'userId') ? metadata.userId : getUserId();
+  if(owner)return queueProgress('v2_session',payload,{...metadata,userId:owner});
+  const operation={operationId:metadata.operationId||crypto.randomUUID(),type:'v2_session',
+    occurredAt:metadata.occurredAt||new Date().toISOString(),payload};
+  const sessions=getGuestV2Sessions();sessions.push(operation);saveGuestV2Sessions(sessions);
+  return operation.operationId;
+}
+
+function v2AnswerRow(operation) {
+  const p=operation.payload;
+  return {module_key:p.moduleKey,content_version_id:p.contentVersionId,question_id:p.questionId,
+    answer_mode:p.response.mode,response:p.response,self_assessment:p.selfAssessment,answered_at:operation.occurredAt};
+}
+function v2SessionRow(operation) {
+  const p=operation.payload;
+  return {operation_id:operation.operationId,module_key:p.moduleKey,content_version_id:p.contentVersionId,
+    app_mode:p.appMode,client_automatic_correct:p.automaticCorrect,client_automatic_total:p.automaticTotal,
+    manual_total:p.manualTotal,manual_completed:p.manualCompleted,time_taken:p.timeTaken,completed_at:operation.occurredAt};
+}
+
+async function dbLoadV2History(moduleKey) {
+  const owner=getUserId(),generation=authGeneration;
+  if(!owner)return {answers:Object.values(getGuestV2Answers()).filter(op=>op.payload.moduleKey===moduleKey).map(v2AnswerRow)
+      .sort((a,b)=>Date.parse(b.answered_at)-Date.parse(a.answered_at)),
+    sessions:getGuestV2Sessions().filter(op=>op.payload.moduleKey===moduleKey).map(v2SessionRow)
+      .sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at))};
+  const [answersResult,sessionsResult]=await Promise.all([
+    dbRun('V2 answers',()=>_sb.from('v2_answer_history').select('module_key,content_version_id,question_id,answer_mode,response,self_assessment,answered_at')
+      .eq('user_id',owner).eq('module_key',moduleKey).order('answered_at',{ascending:false}).limit(5000)),
+    dbRun('V2 sessions',()=>_sb.from('v2_quiz_sessions').select('operation_id,module_key,content_version_id,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at')
+      .eq('user_id',owner).eq('module_key',moduleKey).order('completed_at',{ascending:false}).limit(100))
+  ]);
+  if(answersResult.error||sessionsResult.error)throw answersResult.error||sessionsResult.error;
+  if(generation!==authGeneration||owner!==getUserId())throw new Error('Account changed');
+  const answers=new Map((answersResult.data||[]).map(row=>[[row.content_version_id,row.question_id].join('|'),row]));
+  const sessions=sessionsResult.data||[];
+  for(const operation of await window.MoraProgressOutbox.pending(owner)){
+    if(operation.payload.moduleKey!==moduleKey)continue;
+    if(operation.type==='v2_answer'){
+      const p=operation.payload,key=[p.contentVersionId,p.questionId].join('|'),previous=answers.get(key);
+      if(!previous||Date.parse(operation.occurredAt)>Date.parse(previous.answered_at))
+        answers.set(key,v2AnswerRow(operation));
+    }else if(operation.type==='v2_session'&&!sessions.some(row=>row.operation_id===operation.operationId)){
+      sessions.push(v2SessionRow(operation));
+    }
+  }
+  if(generation!==authGeneration||owner!==getUserId())throw new Error('Account changed');
+  return {answers:[...answers.values()].sort((a,b)=>Date.parse(b.answered_at)-Date.parse(a.answered_at)),
+    sessions:sessions.sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at))};
 }
 
 // ── Load quiz history ─────────────────────────────────────────────────────────
@@ -1896,7 +2014,9 @@ const _learningBaseAuthSignIn = authSignIn;
 authSignIn = async function(email, password) {
   const data = await _learningBaseAuthSignIn(email, password);
   await dbEnsureUserProfile().catch(() => {});
-  const imported = await dbImportGuestProgress().catch(() => false);
+  const importedLegacy = await dbImportGuestProgress().catch(() => false);
+  const importedV2 = await dbImportGuestV2Progress().catch(() => false);
+  const imported = importedLegacy || importedV2;
   window._guestProgressImportedOnAuth = imported;
   _learningSnapshotCache = null;
   return data;
@@ -2064,7 +2184,9 @@ async function submitAuth() {
       if (signupData?.session?.user) {
         setAuthUser(signupData.session.user);
         await dbEnsureUserProfile().catch(() => {});
-        const imported = await dbImportGuestProgress().catch(() => false);
+        const importedLegacy = await dbImportGuestProgress().catch(() => false);
+        const importedV2 = await dbImportGuestV2Progress().catch(() => false);
+        const imported = importedLegacy || importedV2;
         await loadCurrentSubjectHistory();
         document.getElementById('authModal')?.remove();
         renderAuthPill();
