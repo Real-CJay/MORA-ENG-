@@ -605,15 +605,34 @@ async function dbLoadV2History(moduleKey) {
 
 // ── Load quiz history ─────────────────────────────────────────────────────────
 async function dbLoadHistory(limit = 30) {
-  if (isGuest()) return getGuestSessions().slice().sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at)).slice(0, limit);
-  const { data, error } = await dbRun('dbLoadHistory', () => _sb
-    .from('quiz_sessions')
-    .select('*')
-    .eq('user_id', getUserId())
-    .order('completed_at', { ascending: false })
-    .limit(limit));
-  if (error) return [];
-  return data || [];
+  let legacy = [];
+  let v2 = [];
+  if (isGuest()) {
+    legacy = getGuestSessions().slice().sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at)).slice(0, limit);
+    v2 = getGuestV2Sessions().map(v2SessionRow).sort((a, b) => Date.parse(b.completed_at) - Date.parse(a.completed_at)).slice(0, limit);
+  } else {
+    const owner = getUserId();
+    const [legacyRes, v2Res] = await Promise.all([
+      dbRun('dbLoadHistoryLegacy', () => _sb.from('quiz_sessions').select('*').eq('user_id', owner).order('completed_at', { ascending: false }).limit(limit)),
+      dbRun('dbLoadHistoryV2', () => _sb.from('v2_quiz_sessions').select('*').eq('user_id', owner).order('completed_at', { ascending: false }).limit(limit))
+    ]);
+    legacy = legacyRes.data || [];
+    v2 = v2Res.data || [];
+    
+    if (window.MoraProgressOutbox) {
+      const pending = await window.MoraProgressOutbox.pending(owner);
+      const pendingV2 = pending.filter(op => op.type === 'v2_session' && op.userId === owner).map(v2SessionRow);
+      for (const p of pendingV2) {
+        if (!v2.some(s => s.operation_id === p.operation_id)) v2.push(p);
+      }
+    }
+  }
+  
+  legacy.forEach(s => s._isV2 = false);
+  v2.forEach(s => s._isV2 = true);
+  
+  const combined = [...legacy, ...v2].sort((a, b) => Date.parse(b.completed_at) - Date.parse(a.completed_at)).slice(0, limit);
+  return combined;
 }
 
 // ── Load stats ────────────────────────────────────────────────────────────────
@@ -1051,6 +1070,34 @@ async function renderHistory() {
   }
 
   const rows = sessions.map(s => {
+    if (s._isV2) {
+       const hasAuto = s.client_automatic_total > 0;
+       const pct = hasAuto ? Math.round((s.client_automatic_correct / s.client_automatic_total) * 100) : null;
+       const color = pct === null ? 'var(--text-muted)' : (pct >= 75 ? 'var(--correct)' : pct >= 50 ? '#fbbf24' : 'var(--wrong)');
+       const modeStr = s.app_mode === 'target' ? 'Target' : s.app_mode === 'fullpaper' ? 'Full Paper' : 'Practice';
+       const dateStr = new Date(s.completed_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+       
+       let scoreText = '';
+       if (hasAuto) scoreText += `Auto: ` + s.client_automatic_correct + `/` + s.client_automatic_total;
+       if (s.manual_total > 0) scoreText += (scoreText ? ' &middot; ' : '') + `Manual: ` + s.manual_completed + `/` + s.manual_total;
+       if (!hasAuto && s.manual_total === 0) scoreText = 'No scorable items';
+       
+       return `
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;
+                    padding:1rem 1.2rem;display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <div style="font-size:1.6rem;font-weight:700;color:` + color + `;font-family:'DM Mono',monospace;
+                      min-width:52px;text-align:center;">` + (pct !== null ? pct + '%' : '-') + `</div>
+          <div style="flex:1;min-width:120px;">
+            <div style="font-weight:600;font-size:0.92rem;">` + (typeof SUBJECTS !== 'undefined' && SUBJECTS[s.module_key] ? SUBJECTS[s.module_key].label : s.module_key) + ` (V2)</div>
+            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
+              ` + modeStr + ` &nbsp;&middot;&nbsp; ` + scoreText + `
+            </div>
+          </div>
+          <div style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap;">` + dateStr + `</div>
+        </div>
+       `;
+    }
+
     const pct     = s.total > 0 ? Math.round((s.score / s.total) * 100) : 0;
     const color   = pct >= 75 ? 'var(--correct)' : pct >= 50 ? '#fbbf24' : 'var(--wrong)';
     const modeStr = s.app_mode === 'target' ? 'Target Target'

@@ -2303,6 +2303,7 @@ function _doRenderApp() {
     }
   }
     if (state.v2Attempt && (state.screen === 'quiz' || state.screen === 'examQuiz')) hydrateV2Question();
+  if (state.v2Attempt && state.screen === 'results' && state.showReview) hydrateV2Review();
   let blockRenderHydration = null;
   if (state.screen === 'quiz' && window.MoraQuestionRenderBridge?.hydrateActiveQuestion) {
     blockRenderHydration = window.MoraQuestionRenderBridge.hydrateActiveQuestion(app);
@@ -5847,7 +5848,6 @@ bootAuth().then(async () => {
 });
 
 async function startV2Quiz(onlyWrong = false) {
-  if (onlyWrong) { alert('Review mode not yet implemented for V2.'); return; }
   const s = subj();
   const isPaper = state.appMode === 'fullpaper';
   const bucket = isPaper ? 'pastPaper' : 'pastUnit';
@@ -5866,6 +5866,40 @@ async function startV2Quiz(onlyWrong = false) {
     bucket,
     entryId: match.entryId
   };
+
+  if (onlyWrong && state.v2Attempt && state.v2Entry) {
+    const wrongIds = [];
+    for (const q of state.v2Entry.questions) {
+      const fb = state.v2Attempt.feedback(q.id);
+      if (fb && !fb.correct) wrongIds.push(q.id);
+    }
+    if (wrongIds.length === 0) { alert('No wrong questions to retry!'); return; }
+    
+    const ownerId = getUserId();
+    const mode = isPaper ? 'exam' : 'practice';
+    const retryQuestions = state.v2Entry.questions.filter(q => wrongIds.includes(q.id));
+    state.v2Attempt = window.MoraV2Attempt.create({
+      moduleKey: scope.moduleKey,
+      contentVersionId: state.v2Entry.versionId,
+      ownerId: ownerId === 'guest' ? null : ownerId,
+      questions: retryQuestions,
+      mode,
+      saveAnswer: window.dbSaveV2Answer, 
+      saveSession: window.dbSaveV2Session
+    });
+    
+    state.questions = retryQuestions;
+    state.current = 0;
+    state.answered = false;
+    state.score = 0;
+    state.quizStartTime = Date.now();
+    state.quizPausedTotalMs = 0;
+    state.quizLastPausedAt = 0;
+    state.screen = isPaper ? 'examQuiz' : 'quiz';
+    if (isPaper) { document.body.classList.add('exam-active'); startTimer(); }
+    renderApp();
+    return;
+  }
   
   state.screen = 'quizLoading';
   renderApp();
@@ -5894,8 +5928,8 @@ async function startV2Quiz(onlyWrong = false) {
       ownerId: ownerId === 'guest' ? null : ownerId,
       questions: entry.questions,
       mode,
-      saveAnswer: () => Promise.resolve(), 
-      saveSession: () => Promise.resolve()
+      saveAnswer: window.dbSaveV2Answer,
+      saveSession: window.dbSaveV2Session
     });
     state.v2Scope = scope;
     state.v2Entry = entry;
@@ -6046,9 +6080,11 @@ function renderV2Results() {
     reviewHtml = `
       <div class="review-list">
         <h3>Review (` + state.questions.length + ` questions)</h3>
-        <div style="padding:1rem;color:var(--text-muted);">
-          <p>Review mode is not yet fully implemented for V2 in this prototype.</p>
-        </div>
+        ` + state.questions.map((q, i) => `
+          <div class="review-item" style="padding:1rem;margin-bottom:1rem;background:var(--surface);border:1px solid var(--border);border-radius:12px;">
+            <div id="v2-review-item-` + i + `">Loading...</div>
+          </div>
+        `).join('') + `
       </div>
     `;
   }
@@ -6066,4 +6102,35 @@ function renderV2Results() {
     </div>
     ` + reviewHtml + `
   `;
+}
+function hydrateV2Review() {
+  state.questions.forEach((q, i) => {
+    const host = document.getElementById('v2-review-item-' + i);
+    if (!host) return;
+    
+    const assetIds = state.v2Entry.questionAssets(q);
+    Promise.all(assetIds.map(async id => [id, await state.v2Entry.image(id)]))
+      .then(pairs => {
+        if (state.screen !== 'results') return;
+        host.innerHTML = '';
+        const images = Object.fromEntries(pairs);
+        const api = window.MoraQuestionRenderer.renderQuestion(host, q, {
+          images, stimuli: state.v2Entry.stimuli
+        }, {
+          questionNumber: i + 1,
+          mode: 'practice',
+          hideControls: true,
+          locked: true,
+          currentAnswer: state.v2Attempt.getAnswer(q.id)
+        });
+        
+        // For practice mode with locked=true, we still want to show correct/incorrect state.
+        // checkAnswer() will apply standard visual correct/wrong markers to options if auto-graded.
+        api.checkAnswer();
+        api.showExplanation();
+      })
+      .catch(err => {
+        host.innerHTML = '<div style="color:#f87171;">Failed to load assets.</div>';
+      });
+  });
 }
