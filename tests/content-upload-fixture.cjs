@@ -8,31 +8,32 @@ async function fixture({validateImage,scoped=false}={}) {
   const core = await import('../supabase/functions/content-upload/core.mjs');
   const db = new PGlite(), objects = new Map(), admin = randomUUID(), student = randomUUID(), other = randomUUID();
   await db.exec(`create role anon; create role authenticated; create role service_role;
-    create schema mora_private; create table public.user_profiles(id uuid primary key,is_admin boolean);
-    create table public.curriculum_modules(id text primary key,status text,content_kind text default 'hosted');
-    insert into public.curriculum_modules values('synthetic','draft','hosted'),('other','published','hosted'),('math','published','hosted');`);
+    create schema mora_private; create schema auth;
+    create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+    create table public.user_profiles(id uuid primary key,is_admin boolean);
+    ${scoped?'':`create table public.curriculum_modules(id text primary key,status text,content_kind text default 'none');
+    insert into public.curriculum_modules values('synthetic','draft','none'),('other','published','none'),('math','published','bundled');`}`);
   await db.query('insert into public.user_profiles values($1,true),($2,false),($3,true)', [admin,student,other]);
+  if(scoped){
+    const migrations=['20260913194332_dynamic_curriculum.sql','20260915163949_shared_curriculum_identities.sql',
+      '20260920164000_curriculum_units_and_papers.sql','20260920171209_curriculum_content_placement_ownership.sql',
+      '20260921040209_department_owned_modules.sql'];
+    for(const name of migrations)await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations',name),'utf8'));
+    await db.exec(`insert into public.curriculum_modules(id,label,status) values('synthetic','Synthetic draft','draft'),('other','Other','published');`);
+  }
   for (const name of ['20260916122337_content_upload_reservations.sql','20260919191600_content_validation.sql','20260920075557_content_validation_repair.sql','20260921091335_content_publication.sql'])
     await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations',name),'utf8'));
   const catalog=require('./curriculum-fixture.cjs').contentSnapshot();catalog.visibility='admin';
   if(scoped){
-    await db.exec(`create table public.curriculum_semesters(id text primary key,status text);
-      create table public.curriculum_departments(id text primary key,status text);
-      create table public.curriculum_streams(id text primary key,status text);
-      create table public.curriculum_placements(id text primary key,module_id text,semester_id text,department_id text,stream_id text,status text);
-      create table public.curriculum_units(id text primary key,placement_id text,unit_key integer,label text,status text);
-      create table public.curriculum_papers(id text primary key,placement_id text,paper_key text,label text,status text);`);
-    await db.exec(`create table public.curriculum_department_identities(id text primary key,status text);
-      create table public.curriculum_stream_identities(id text primary key,status text);
-      alter table public.curriculum_modules add column department_identity_id text;
-      alter table public.curriculum_departments add column identity_id text;
-      alter table public.curriculum_streams add column identity_id text;`);
-    for(const type of ['department_identities','stream_identities'])for(const r of catalog[type])await db.query(`insert into public.curriculum_${type} values($1,$2)`,[r.id,r.status]);
-    for(const type of ['semesters','departments','streams','modules'])for(const r of catalog[type])await db.query(`insert into public.curriculum_${type}(id,status) values($1,$2) on conflict do nothing`,[r.id,r.status]);
-    for(const p of catalog.placements)await db.query('insert into public.curriculum_placements values($1,$2,$3,$4,$5,$6)',[p.id,p.module_id,p.semester_id,p.department_id,p.stream_id,p.status]);
-    for(const type of ['departments','streams'])for(const r of catalog[type])await db.query(`update public.curriculum_${type} set identity_id=$1 where id=$2`,[r.identity_id,r.id]);
-    for(const u of catalog.units)await db.query('insert into public.curriculum_units values($1,$2,$3,$4,$5)',[u.id,u.placement_id,u.unit_key,u.label,u.status]);
-    for(const p of catalog.papers)await db.query('insert into public.curriculum_papers values($1,$2,$3,$4,$5)',[p.id,p.placement_id,p.paper_key,p.label,p.status]);
+    for(const r of catalog.department_identities)await db.query('insert into public.curriculum_department_identities(id,label,status) values($1,$2,$3)',[r.id,r.label,r.status]);
+    for(const r of catalog.stream_identities)await db.query('insert into public.curriculum_stream_identities(id,label,status,department_identity_id) values($1,$2,$3,$4)',[r.id,r.label,r.status,r.department_identity_id]);
+    for(const r of catalog.semesters)await db.query('insert into public.curriculum_semesters(id,label,status,kind) values($1,$2,$3,$4) on conflict do nothing',[r.id,r.label,r.status,r.kind]);
+    for(const r of catalog.departments)await db.query('insert into public.curriculum_departments(id,label,status,semester_id,identity_id) values($1,$2,$3,$4,$5)',[r.id,r.label,r.status,r.semester_id,r.identity_id]);
+    for(const r of catalog.streams)await db.query('insert into public.curriculum_streams(id,label,status,department_id,identity_id) values($1,$2,$3,$4,$5)',[r.id,r.label,r.status,r.department_id,r.identity_id]);
+    for(const r of catalog.modules)await db.query('insert into public.curriculum_modules(id,label,status) values($1,$2,$3) on conflict do nothing',[r.id,r.label,r.status]);
+    for(const p of catalog.placements)await db.query('insert into public.curriculum_placements(id,module_id,semester_id,department_id,stream_id,status) values($1,$2,$3,$4,$5,$6) on conflict do nothing',[p.id,p.module_id,p.semester_id,p.department_id,p.stream_id,p.status]);
+    for(const u of catalog.units)await db.query('insert into public.curriculum_units(id,placement_id,unit_key,label,status) values($1,$2,$3,$4,$5)',[u.id,u.placement_id,u.unit_key,u.label,u.status]);
+    for(const p of catalog.papers)await db.query('insert into public.curriculum_papers(id,placement_id,paper_key,label,status) values($1,$2,$3,$4,$5)',[p.id,p.placement_id,p.paper_key,p.label,p.status]);
     await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20260924061313_studio_scope_validation.sql'),'utf8'));
     await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20260925191800_content_delivery_foundation.sql'),'utf8'));
   }

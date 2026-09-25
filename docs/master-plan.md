@@ -351,20 +351,22 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Current unit: **12.4.b in progress**. The verified offline-cache foundation,
-versioned V2 response contract, and receipt-backed personal V2 progress
-foundation and account-pinned attempt controller are local only. The controller
-is not student-wired. The migration has not been applied to the hosted
-database; no student quiz calls these operations yet. Student download
-integration and the restricted delivery endpoint remain unimplemented. The **12.4.a question
-runtime foundation** was locally tested with synthetic content. Database
+Current unit: **12.4.b repair in progress**. The offline-cache foundation,
+versioned V2 response contract, receipt-backed personal progress and attempt
+controller exist locally. Antigravity's student wiring at `25e5d2f` is incomplete:
+catalog selection, delivery transport, completion saves, exam feedback, review,
+multi-unit attempts and offline actions do not yet pass end-to-end acceptance.
+The restricted delivery migration/function are local and under repair; neither
+is hosted. The V2 progress migration is also not confirmed hosted. Keep the
+V2 publication capability gate closed. The **12.4.a question runtime
+foundation** was locally tested with synthetic content. Database
 backup, scoped migration and matching Edge v6 are
 done on the existing hosted project; a small authenticated private-upload path
 passed. The additive private V2 draft-identity migration is also hosted; retry
 of the previously frozen real draft remains a manual acceptance check.
 Frontend deployment and hosted boundary/stress acceptance remain
 separate. The shared pure grading contract and private V2 practice/exam preview
-are local; restricted student delivery, structured saves and public V2 release
+are local; working restricted student delivery, structured saves and public V2 release
 remain 12.4.b–c. See `docs/stage-12-4-runtime.md`. V2 authoring/private preview
 does not itself authorize block-format publication. A successful
 small upload does not establish maximum-candidate CPU/memory acceptance.

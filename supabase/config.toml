@@ -2,3 +2,10 @@
 enabled = true
 verify_jwt = true
 entrypoint = "./functions/content-upload/index.js"
+
+[functions.content-delivery]
+enabled = true
+# Public free content only. The function uses a server-side service key to
+# resolve published scopes; browser callers never receive that key or R2 keys.
+verify_jwt = false
+entrypoint = "./functions/content-delivery/index.js"

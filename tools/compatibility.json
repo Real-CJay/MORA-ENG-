@@ -19,6 +19,8 @@
     "fix_manifest.js",
     "fix_upload.js",
     "run_test.js",
+    "test_attempt.js",
+    "test_grade.js",
     "test_rpc.js",
     "vendor/highlight/LICENSE",
     "vendor/highlight/github-dark.min.css",
@@ -34,7 +36,7 @@
     },
     "v2-delivery": {
       "revision": 1,
-      "paths": ["supabase/migrations/*_content_delivery_foundation.sql", "supabase/functions/content-delivery/*", "tests/content-delivery.test.cjs", "tests/content-upload-fixture.cjs"],
+      "paths": ["supabase/migrations/*_content_delivery_foundation.sql", "supabase/functions/content-delivery/*", "supabase/config.toml", "tests/content-delivery.test.cjs", "tests/content-upload-fixture.cjs"],
       "tests": ["content-delivery"],
       "manual": "Isolated edge delivery backend. Hosted Edge deployment and client wiring remain pending."
     },

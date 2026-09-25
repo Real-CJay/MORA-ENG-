@@ -1,0 +1,76 @@
+export class DeliveryError extends Error {
+  constructor(code, status = 400) { super(code); this.status = status; }
+}
+
+export function createHandler({ origins, resolve, storage }) {
+  return async function handler(req) {
+    const origin = req.headers.get('Origin') || '';
+    const isAllowed = origins.includes(origin) || origins.includes('*');
+    const corsHeaders = {
+      ...(isAllowed && origin ? { 'Access-Control-Allow-Origin': origin } : {}),
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+      'Access-Control-Max-Age': '86400',
+    };
+
+    if (req.method === 'OPTIONS') return new Response('ok', { status: isAllowed ? 200 : 403, headers: corsHeaders });
+
+    try {
+      if (!isAllowed && origin) throw new DeliveryError('DELIVERY_ORIGIN_DENIED', 403);
+      if (req.method !== 'GET') throw new DeliveryError('Method Not Allowed', 405);
+
+      const url = new URL(req.url);
+      if (url.search.length > 1024) throw new DeliveryError('DELIVERY_INVALID_INPUT', 400);
+      const action = url.searchParams.get('action');
+      const placementId = url.searchParams.get('placementId');
+      const bucket = url.searchParams.get('bucket');
+      const entryId = url.searchParams.get('entryId');
+      const versionId = url.searchParams.get('versionId');
+      const itemId = url.searchParams.get('itemId');
+
+      const id = /^[A-Za-z0-9_-]{1,120}$/;
+      if (!['list', 'head', 'manifest', 'pack', 'asset'].includes(action)
+          || !id.test(placementId || '') || !['pastUnit', 'pastPaper', 'targetNormal', 'targetHard'].includes(bucket)
+          || (action !== 'list' && !id.test(entryId || ''))
+          || (['manifest', 'pack', 'asset'].includes(action) && !/^[a-f0-9-]{36}$/i.test(versionId || ''))
+          || (['pack', 'asset'].includes(action) && !id.test(itemId || ''))) {
+        throw new DeliveryError('DELIVERY_INVALID_INPUT', 400);
+      }
+
+      const data = await resolve(placementId, bucket, entryId, action, versionId, itemId);
+
+      if (action === 'head' || action === 'list') {
+        return new Response(JSON.stringify(data), {
+          headers: {
+            ...corsHeaders,
+            'Content-Type': 'application/json',
+            'Cache-Control': 'public, max-age=60, stale-while-revalidate=300'
+          }
+        });
+      }
+
+      const maxBytes = action === 'manifest' ? 262144 : 2097152;
+      const expectedMime = action === 'asset'
+        ? ['image/png', 'image/jpeg', 'image/webp'] : ['application/json'];
+      if (!Number.isSafeInteger(data?.bytes) || data.bytes < 1 || data.bytes > maxBytes
+          || !expectedMime.includes(data.mime) || !/^[a-f0-9]{64}$/.test(data.sha256 || '')) {
+        throw new DeliveryError('DELIVERY_INVALID_OBJECT', 502);
+      }
+      const bytes = await storage.read({ objectKey: data.objectKey, mime: data.mime, bytes: data.bytes, sha256: data.sha256 });
+      return new Response(bytes, {
+        headers: {
+          ...corsHeaders,
+          'Content-Type': data.mime,
+          'Content-Length': String(data.bytes),
+          'ETag': `"${data.sha256}"`,
+          'Cache-Control': 'public, max-age=31536000, immutable'
+        }
+      });
+
+    } catch (err) {
+      const status = err.status || 500;
+      const error = err instanceof DeliveryError ? err.message : 'DELIVERY_UNAVAILABLE';
+      return new Response(JSON.stringify({ error }), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+  };
+}
