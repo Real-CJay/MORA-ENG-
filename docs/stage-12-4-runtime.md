@@ -51,3 +51,18 @@ retry, and draft denial using synthetic content. No hosted data or real papers
 are touched. Browser cross-origin delivery and storage-quota acceptance remain
 for the endpoint/UI integration; structured responses and public V2 are still
 gated.
+
+## Stage 12.4.b response-contract slice (local)
+
+`MoraV2Responses` captures option identities, selected sets, numeric/text
+values, matching IDs, and written responses with an explicit format and pinned
+content version. Capture stores no correctness. Marking uses the shared runtime;
+automatic totals and manual completion/self-assessment are reported separately.
+An all-manual attempt has no automatic percentage. No V2 responses are yet
+persisted or displayed in student history, and local marking is not a trusted
+server-side leaderboard result.
+
+Run `node --test tests/v2-responses.test.cjs tests/question-runtime.test.cjs`.
+Expected: all synthetic tests pass, including version mismatch, shuffled-set
+identity, exact numeric marking, matching and manual-score exclusion. There is
+no new student-facing control or hosted change in this slice.

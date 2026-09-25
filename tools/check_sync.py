@@ -40,6 +40,7 @@ TESTS = {
     'sample-runtime': ['node', '--test', 'tests/samples.test.cjs', 'tests/sample-explorer.test.cjs'],
     'offline': ['node', '--test', 'tests/offline.test.cjs'],
     'published-content': ['node', '--test', 'tests/published-content.test.cjs', 'tests/published-cache.test.cjs'],
+    'v2-responses': ['node', '--test', 'tests/v2-responses.test.cjs', 'tests/question-runtime.test.cjs'],
     'runtime': ['node', '--test', 'tests/runtime.test.cjs', 'tests/security.test.cjs'],
 }
 
