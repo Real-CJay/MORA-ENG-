@@ -84,8 +84,23 @@ cloud rows with account-owned pending operations; late responses from a prior
 account are rejected. No student quiz is wired to these APIs yet, and the
 hosted migration has not been applied.
 
+The local `MoraV2Attempt` controller now snapshots questions and their content
+version, keeps exam feedback hidden until completion, and excludes paused time.
+Completion freezes the automatic/manual summary before any async save. Persistence
+queues answer receipts before the one session receipt, pins the original account
+(or guest), and retries uncertain queue failures with the same operation IDs.
+Post-completion manual self-assessment gets a separate answer receipt. This
+controller is **not loaded by the student app yet**; it cannot make V2 public.
+
 From the repository root run `node --test tests/v2-progress-database.test.cjs
 tests/v2-progress-client.test.cjs tests/database.test.cjs tests/outbox.test.cjs`.
 Expected: all synthetic checks pass, including cross-account denial, duplicate
 receipts, manual-only sessions, unchanged legacy totals, guest retry, and the
 pending overlay. No real question bank, hosted SQL, R2 asset or payment is used.
+
+For the attempt controller, run `node --test tests/v2-attempt.test.cjs` from
+the repository root. Expected: exam feedback is refused before completion,
+pause time is excluded, repeated completion returns the same result, a failed
+or unconfirmed queue call retries the same operation ID, and a changed manual
+self-assessment queues only its answer again. This is a local synthetic check;
+there is no new student screen to navigate to yet.

@@ -27,10 +27,10 @@
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
     "v2-progress": {
-      "revision": 1,
-      "paths": ["auth.js", "js/app_progress_outbox.js", "js/app_v2_responses.js", "supabase/migrations/*_v2_personal_progress.sql", "tests/v2-progress-*.test.cjs", "tests/database.test.cjs", "tests/outbox.test.cjs", "docs/stage-12-4-runtime.md", "docs/master-plan.md"],
-      "tests": ["v2-progress", "v2-responses", "runtime", "sync"],
-      "manual": "Locally run synthetic V2 progress database/client tests. Confirm receipts, per-account reads, guest retry, offline pending overlay, legacy stats unchanged and no leaderboard inclusion. Apply the additive migration on an isolated/authorized database before deploying any client that calls the V2 RPC; public V2 remains disabled."
+      "revision": 2,
+      "paths": ["auth.js", "js/app_progress_outbox.js", "js/app_v2_responses.js", "js/app_v2_attempt.js", "supabase/migrations/*_v2_personal_progress.sql", "tests/v2-progress-*.test.cjs", "tests/v2-attempt.test.cjs", "tests/database.test.cjs", "tests/outbox.test.cjs", "docs/stage-12-4-runtime.md", "docs/master-plan.md"],
+      "tests": ["v2-progress", "v2-responses", "v2-attempt", "runtime", "sync"],
+      "manual": "Locally run synthetic V2 attempt and progress tests. Confirm exam feedback lock, paused timing, one-time completion, account-pinned receipt retry, guest import, legacy stats unchanged and no leaderboard inclusion. The attempt controller is not student-wired; apply the additive migration on an isolated/authorized database before deploying any client that calls the V2 RPC; public V2 remains disabled."
     },
     "content-studio": {
       "revision": 3,

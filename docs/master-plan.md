@@ -353,7 +353,8 @@ production SQL, deployment, R2 activation or spending is authorized by this plan
 
 Current unit: **12.4.b in progress**. The verified offline-cache foundation,
 versioned V2 response contract, and receipt-backed personal V2 progress
-foundation are local only. The migration has not been applied to the hosted
+foundation and account-pinned attempt controller are local only. The controller
+is not student-wired. The migration has not been applied to the hosted
 database; no student quiz calls these operations yet. Student download
 integration and the restricted delivery endpoint remain unimplemented. The **12.4.a question
 runtime foundation** was locally tested with synthetic content. Database

@@ -1,0 +1,92 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+require('../js/question_runtime.js');
+require('../js/app_v2_responses.js');
+require('../js/app_v2_attempt.js');
+const {create}=globalThis.MoraV2Attempt;
+const questions=[
+  {id:'one',body:[{type:'text',value:'Synthetic choice'}],answer:{mode:'single',value:'b'},options:[{label:'a'},{label:'b'}]},
+  {id:'two',body:[{type:'text',value:'Synthetic writing'}],answer:{mode:'self_mark',value:null}}
+];
+function fixture(mode='exam'){
+  let time=100000,serial=0;
+  const saved=[];
+  const attempt=create({moduleKey:'synthetic',contentVersionId:'version_one',ownerId:'user_a',questions,mode,
+    now:()=>time,operationId:()=>`op_${++serial}`,
+    saveAnswer:async(...args)=>{saved.push(['answer',...args]);return args.at(-1).operationId;},
+    saveSession:async(...args)=>{saved.push(['session',...args]);return args.at(-1).operationId;}});
+  return {attempt,saved,advance:ms=>{time+=ms;}};
+}
+test('exam hides feedback, freezes answers at completion, and preserves paused elapsed time',()=>{
+  const f=fixture(),a=f.attempt;
+  a.setAnswer('one','b');a.setAnswer('two','A written explanation');
+  assert.throws(()=>a.feedback('one'),/EXAM_FEEDBACK_LOCKED/);
+  f.advance(5000);a.pause();f.advance(60000);
+  assert.equal(a.elapsed(),5);assert.throws(()=>a.setAnswer('one','a'),/ATTEMPT_NOT_ACTIVE/);
+  a.resume();f.advance(3000);
+  const result=a.complete();
+  assert.equal(result.timeTaken,8);
+  assert.deepEqual(result.summary,{automaticCorrect:1,automaticTotal:1,automaticPercent:100,
+    manualTotal:1,manualCompleted:1,selfAssessedCorrect:0,selfAssessedPartial:0,selfAssessedIncorrect:0});
+  assert.equal(a.complete(),result);
+  assert.equal(a.feedback('one').correct,true);
+  assert.throws(()=>a.setAnswer('one','a'),/ATTEMPT_NOT_ACTIVE/);
+  assert.equal(a.selfAssess('two','partial').selfAssessment,'partial');
+  assert.equal(a.feedback('two').selfAssessment,'partial');
+  assert.equal(a.summary().selfAssessedPartial,1);
+  assert.equal(result.summary.selfAssessedPartial,0);
+});
+test('practice feedback is immediate; returned values cannot edit captured answers',()=>{
+  const f=fixture('practice'),a=f.attempt;
+  a.setAnswer('one','a');assert.equal(a.feedback('one').correct,false);
+  a.setAnswer('one','b');assert.equal(a.feedback('one').correct,true);
+  assert.equal(a.getAnswer('one'),'b');
+  assert.throws(()=>a.setAnswer('unknown','b'),/UNKNOWN_QUESTION/);
+  assert.throws(()=>a.selfAssess('two','correct'),/ATTEMPT_NOT_COMPLETE/);
+});
+test('failed queueing retries the same receipt, without a duplicate session',async()=>{
+  let time=0,serial=0,fail=true;
+  const calls=[];
+  const a=create({moduleKey:'synthetic',contentVersionId:'version_one',ownerId:null,questions,now:()=>time,
+    operationId:()=>`op_${++serial}`,
+    saveAnswer:async(_module,response,_assessment,meta)=>{
+      calls.push(['answer',response.questionId,meta.operationId]);
+      if(response.questionId==='two'&&fail)throw Error('storage unavailable');
+      return meta.operationId;
+    },
+    saveSession:async(_module,_version,_mode,_summary,_time,meta)=>{calls.push(['session',meta.operationId]);return meta.operationId;}});
+  a.setAnswer('one','b');time=2500;a.complete();
+  await assert.rejects(a.persist(),/storage unavailable/);
+  assert.deepEqual(calls,[['answer','one','op_2'],['answer','two','op_3']]);
+  fail=false;await a.persist();await a.persist();
+  assert.deepEqual(calls,[['answer','one','op_2'],['answer','two','op_3'],
+    ['answer','two','op_3'],['session','op_1']]);
+});
+test('self-assessment queues a new answer receipt after completion',async()=>{
+  const f=fixture(),a=f.attempt;
+  a.setAnswer('two','Work');a.complete();await a.persist();
+  a.selfAssess('two','correct');await a.persist();
+  assert.deepEqual(f.saved.map(call=>[call[0],call[2]?.questionId,call.at(-1).operationId]),[
+    ['answer','one','op_2'],['answer','two','op_3'],['session',undefined,'op_1'],['answer','two','op_4']]);
+  assert.ok(f.saved.every(call=>call.at(-1).userId==='user_a'));
+  assert.throws(()=>a.selfAssess('one','correct'),/INVALID_V2_RESPONSE/);
+});
+test('an unconfirmed queue result is retried with the same operation ID',async()=>{
+  const calls=[];let confirm=false,serial=0;
+  const a=create({moduleKey:'synthetic',contentVersionId:'version_one',ownerId:'user_a',questions,
+    operationId:()=>`op_${++serial}`,saveAnswer:async(_module,_response,_assessment,metadata)=>{
+      calls.push(metadata);return confirm?metadata.operationId:undefined;
+    },saveSession:async(_module,_version,_mode,_summary,_time,metadata)=>metadata.operationId});
+  a.complete();await assert.rejects(a.persist(),/V2_SAVE_NOT_QUEUED/);
+  confirm=true;await a.persist();
+  assert.equal(calls[0].operationId,calls[1].operationId);
+  assert.equal(calls[0].userId,'user_a');
+});
+test('duplicate question IDs and invalid response values are refused',()=>{
+  assert.throws(()=>create({moduleKey:'synthetic',contentVersionId:'version_one',ownerId:null,questions:[questions[0],questions[0]],
+    saveAnswer:async()=>{},saveSession:async()=>{}}),/INVALID_V2_ATTEMPT/);
+  assert.throws(()=>create({moduleKey:'synthetic',contentVersionId:'version_one',questions,
+    saveAnswer:async()=>{},saveSession:async()=>{}}),/INVALID_V2_ATTEMPT/);
+  const a=fixture().attempt;
+  assert.throws(()=>a.setAnswer('one','not-an-option'),/INVALID_V2_RESPONSE/);
+});
