@@ -590,7 +590,7 @@ function renderSelfMark(question, parent, explanationPanel, state, options) {
   response.value=String(options.response??'');
   if(options.onChange)response.addEventListener('input',options.onChange);
   responseLabel.appendChild(response);parent.appendChild(responseLabel);
-  const revealButton = options.mode==='exam' ? null : createCheckButton(parent, 'Show model answer');
+  const revealButton = (options.mode==='exam' || options.hideControls) ? null : createCheckButton(parent, 'Show model answer');
   const resultBox = createEl('div', 'mq-result-host');
   parent.appendChild(resultBox);
   let revealed=false;
@@ -646,7 +646,7 @@ function renderAutoGraded(question, parent, context, explanationPanel, state, op
     getAnswer = () => null;
   }
 
-  const checkButton = options.mode==='exam' ? null : createCheckButton(parent);
+  const checkButton = (options.mode==='exam' || options.hideControls) ? null : createCheckButton(parent);
   const resultBox = createEl('div', 'mq-result-host');
   parent.appendChild(resultBox);
 

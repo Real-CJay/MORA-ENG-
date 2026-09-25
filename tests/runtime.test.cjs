@@ -151,7 +151,7 @@ test('practice count applies to unit mode but never truncates a full paper',()=>
   const pool=Array.from({length:53},(_,id)=>({id,opts:['a','b'],ans:0}));
   for(const mode of ['pastpaper','fullpaper']) {
     const state={appMode:mode,count:20};
-    const ctx={state,getPracticeQuizPool:()=>({pool,fullScope:pool}),isSyntheticDevSubject:()=>false,isSyntheticDevQuestion:()=>false,getAnsweredQuestionIds:()=>[],clearBrowseState(){},resetQuizAttemptState(){},limitQuestionCount:p=>p.slice(0,state.count),ensureActiveQuizHistoryEntry(){},startTimer(){},renderApp(){},setTimeout(){},_maybeNudgeShortcuts(){}};
+    const ctx={state,getPracticeQuizPool:()=>({pool,fullScope:pool}),isSyntheticDevSubject:()=>false,isSyntheticDevQuestion:()=>false,getAnsweredQuestionIds:()=>[],clearBrowseState(){},resetQuizAttemptState(){},limitQuestionCount:p=>p.slice(0,state.count),subj:()=>({}),ensureActiveQuizHistoryEntry(){},startTimer(){},renderApp(){},setTimeout(){},_maybeNudgeShortcuts(){}};
     ctx.window={};
     vm.runInNewContext(section(app,'function startQuiz(', 'function startTargetQuiz('),ctx);ctx.startQuiz();
     assert.equal(state.questions.length,mode==='fullpaper'?53:20);

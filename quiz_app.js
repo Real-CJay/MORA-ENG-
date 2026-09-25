@@ -839,6 +839,11 @@ function startQuiz(onlyWrong = false) {
   if (window.MoraCurriculum?.isModuleAvailable(state.currentSubject) === false && !isSyntheticDevSubject()) {
     alert('This module is archived or its content is unavailable.'); return;
   }
+  
+  if (subj()?.dynamic) {
+    return startV2Quiz(onlyWrong);
+  }
+
   const resolved = getPracticeQuizPool(onlyWrong);
   const activeMode = resolved.activeMode;
   const pool = resolved.pool;
@@ -1303,6 +1308,11 @@ function startExamQuiz() {
   if (window.MoraCurriculum?.isModuleAvailable(state.currentSubject) === false && !isSyntheticDevSubject()) {
     alert('This module is archived or its content is unavailable.'); return;
   }
+  
+  if (subj()?.dynamic) {
+    return startV2Quiz(false); // V2 uses startV2Quiz for both, we determine exam from appMode
+  }
+
   const resolved = getExamPool();
   const pool = resolved.pool;
   if (resolved.error) { alert(resolved.error); return; }
@@ -1452,6 +1462,17 @@ window.submitExamConfirm = submitExamConfirm;
 function finishQuizAttempt(exam) {
   if (state.examSubmitted || !isActiveQuizScreen()) return;
   state.examSubmitted = true;
+  if (state.v2Attempt) {
+    stopTimer();
+    document.getElementById('examSubmitDlg')?.remove();
+    document.body.classList.remove('exam-active');
+    const summary = state.v2Attempt.complete();
+    state.score = summary.automaticCorrect;
+    state.showReview = exam;
+    state.screen = 'results';
+    renderApp();
+    return;
+  }
   stopTimer();
   document.getElementById('examSubmitDlg')?.remove();
   document.body.classList.remove('exam-active');
@@ -2015,7 +2036,7 @@ function initRouter() {
   _routerReady = true;
   if (location.hash.startsWith('#subject-')) {
     const subjectKey = location.hash.replace('#subject-', '');
-    if (SUBJECTS[subjectKey]) {
+    if (subjectKey) {
       history.replaceState({}, '', '/');
       enterSubject(subjectKey);
       return;
@@ -2281,6 +2302,7 @@ function _doRenderApp() {
       const notice=document.createElement('p');notice.setAttribute('role','alert');notice.textContent=state.curriculumError;app.prepend(notice);
     }
   }
+    if (state.v2Attempt && (state.screen === 'quiz' || state.screen === 'examQuiz')) hydrateV2Question();
   let blockRenderHydration = null;
   if (state.screen === 'quiz' && window.MoraQuestionRenderBridge?.hydrateActiveQuestion) {
     blockRenderHydration = window.MoraQuestionRenderBridge.hydrateActiveQuestion(app);
@@ -2372,14 +2394,23 @@ function enterSubject(subjectKey) {
 function enterSubjectMode(subjectKey, destination = 'subjectHome', options = {}) {
   window.MoraCurriculum?.applyPending();
   if (window.MoraCurriculum?.isModuleAvailable(subjectKey) === false && !isSyntheticDevSubject(subjectKey)) {
-    alert('This module is archived or its content is unavailable.'); return;
+    state.curriculumError = 'This module is archived or its content is unavailable.';
+    state.currentSubject = subjectKey;
+    state.screen = 'subjectHome';
+    renderApp();
+    return;
   }
-  const s = SUBJECTS[subjectKey];
-  if (!s || subjectTotalCount(subjectKey) === 0) return;
   const entryEpoch = ++_subjectEntryEpoch, navigationEpoch = _navigationEpoch, generation = authGeneration;
   const entryIsCurrent = () => entryEpoch === _subjectEntryEpoch && navigationEpoch === _navigationEpoch && generation === authGeneration;
   const finish = () => {
     if (!entryIsCurrent()) return;
+    if (!SUBJECTS[subjectKey] || subjectTotalCount(subjectKey) === 0) {
+      if (state.screen !== 'landing' && state.screen !== 'curriculumModules') {
+        state.curriculumError = 'This module has no available questions yet.';
+        renderApp();
+      }
+      return;
+    }
     state.currentSubject = subjectKey;
     state.curriculumRoute = options.curriculumRoute || null;
     state.topics = Object.keys(SUBJECTS[subjectKey].units).map(Number);
@@ -2395,6 +2426,7 @@ function enterSubjectMode(subjectKey, destination = 'subjectHome', options = {})
     } else {
       state.screen = 'subjectHome';
     }
+    state.curriculumError = '';
     renderApp();
   };
   if (isSyntheticDevSubject(subjectKey)) {
@@ -2402,11 +2434,10 @@ function enterSubjectMode(subjectKey, destination = 'subjectHome', options = {})
     finish();
     return;
   }
-  const loadData = ensureSubjectData(subjectKey);
+  const loadData = ensureSubjectData(subjectKey).catch(() => null);
   const loadHistory = dbLoadAnswerHistory(subjectKey)
     .then(h => { if (entryIsCurrent()) answerHistory = h; })
     .catch(() => { if (entryIsCurrent()) answerHistory = {}; });
-  // Load flags + performance data in background
   if (typeof dbLoadFlags === 'function')       dbLoadFlags(subjectKey).catch(() => {});
   if (typeof dbLoadPerformance === 'function') dbLoadPerformance(subjectKey).catch(() => {});
   const splash = SUBJECT_TRANSITIONS[subjectKey];
@@ -3422,6 +3453,7 @@ var escapeHTML = MoraAppHelpers.escapeHTML;
 var renderTextBlock = MoraAppHelpers.renderTextBlock;
 
 function renderQuiz() {
+  if (state.v2Attempt) return renderV2Quiz();
   const q = state.questions[state.current];
   const modeMeta = getQuizModeMeta();
   const isTargetMode = !!modeMeta.isTarget;
@@ -3505,6 +3537,7 @@ function renderQuiz() {
 }
 
 function renderResults() {
+  if (state.v2Attempt) return renderV2Results();
   const pct = Math.round((state.score/state.questions.length)*100) || 0;
   const grade = getGrade(pct);
   const wrong = state.results.filter(r=>!r.correct).length;
@@ -5812,3 +5845,225 @@ bootAuth().then(async () => {
   initRouter();
   renderChatMessages();
 });
+
+async function startV2Quiz(onlyWrong = false) {
+  if (onlyWrong) { alert('Review mode not yet implemented for V2.'); return; }
+  const s = subj();
+  const isPaper = state.appMode === 'fullpaper';
+  const bucket = isPaper ? 'pastPaper' : 'pastUnit';
+  
+  if (state.topics.length === 0) { alert('Please select at least one item.'); return; }
+  if (state.topics.length > 1) { alert('Only one V2 unit can be played at a time.'); return; }
+  
+  const selectedKey = state.topics[0];
+  const list = isPaper ? s.pastPaper : s.pastUnit;
+  const match = list.find(x => (isPaper ? x.year : x.unit) === selectedKey);
+  if (!match) { alert('Entry not found.'); return; }
+  
+  const scope = {
+    moduleKey: state.currentSubject,
+    placementId: match.placementId || 'unknown',
+    bucket,
+    entryId: match.entryId
+  };
+  
+  state.screen = 'quizLoading';
+  renderApp();
+  
+  try {
+    const transport = async (action, req) => {
+      if (typeof window._devV2Transport === 'function') return window._devV2Transport(action, req);
+      const url = new URL(SUPABASE_URL + '/functions/v1/content-delivery');
+      url.searchParams.set('action', action);
+      for (const [k, v] of Object.entries(req)) url.searchParams.set(k, v);
+      const headers = {};
+      // Add auth if we had _sb
+      const res = await fetch(url.toString(), { headers });
+      if (!res.ok) throw Error('Delivery fetch failed: ' + res.status);
+      if (action === 'head' || action === 'manifest') return res.json();
+      return new Uint8Array(await res.arrayBuffer());
+    };
+    
+    const entry = await window.MoraPublishedContent.loadEntry(scope, transport);
+    
+    const ownerId = getUserId();
+    const mode = isPaper ? 'exam' : 'practice';
+    state.v2Attempt = window.MoraV2Attempt.create({
+      moduleKey: scope.moduleKey,
+      contentVersionId: entry.versionId,
+      ownerId: ownerId === 'guest' ? null : ownerId,
+      questions: entry.questions,
+      mode,
+      saveAnswer: () => Promise.resolve(), 
+      saveSession: () => Promise.resolve()
+    });
+    state.v2Scope = scope;
+    state.v2Entry = entry;
+    
+    state.questions = entry.questions;
+    state.current = 0;
+    state.answered = false;
+    state.score = 0;
+    state.results = [];
+    state.quizStartTime = Date.now();
+    state.quizPausedTotalMs = 0;
+    state.quizLastPausedAt = 0;
+    state.screen = isPaper ? 'examQuiz' : 'quiz';
+    if (isPaper) {
+      document.body.classList.add('exam-active');
+      startTimer();
+    }
+    renderApp();
+  } catch (err) {
+    console.error('V2 Attempt failed', err);
+    alert('Failed to load this quiz: ' + err.message);
+    state.screen = 'subjectHome';
+    renderApp();
+  }
+}
+
+function renderV2Quiz() {
+  const q = state.questions[state.current];
+  const _qDisplayNum = state.current + 1;
+  const _qDisplayTot = state.questions.length;
+  const pct = (state.current) / (_qDisplayTot) * 100;
+  const isExam = state.appMode === 'fullpaper';
+
+  let navButtons = '';
+  if (state.current > 0) {
+    navButtons += '<button class="nav-btn prev" onclick="prevQuestion()">&larr; Previous</button>';
+  }
+  if (state.current < state.questions.length - 1) {
+    if (state.answered || isExam) {
+      navButtons += '<button class="nav-btn next" onclick="nextQuestion()">Next &rarr;</button>';
+    }
+  } else {
+    if (state.answered || isExam) {
+      navButtons += '<button class="btn-check" style="margin-left:auto;background:var(--accent);color:#fff;" onclick="finishQuizAttempt(true)">Finish Attempt</button>';
+    }
+  }
+
+  // We use a check button globally for practice mode
+  const checkBtn = (!isExam && !state.answered) ? '<button id="btnCheck" class="btn-check" onclick="checkV2Answer()">Check</button>' : '';
+
+  const html = `
+    <div class="q-header">
+      <div class="q-progress-bar"><div class="q-progress-fill" style="width: ` + pct + `%"></div></div>
+      <div class="q-meta">
+        <span class="q-count">Question ` + _qDisplayNum + ` of ` + _qDisplayTot + `</span>
+        ` + (isExam ? `<span class="q-timer" id="timerDisplay">--:--</span>` : `<span class="q-score"></span>`) + `
+      </div>
+    </div>
+    <div class="q-body" style="padding:0;">
+      <div id="v2-question-host" style="padding:1rem;"></div>
+      <div id="v2-feedback-host" style="padding:0 1rem 1rem;"></div>
+    </div>
+    <div class="q-nav">
+      ` + navButtons + `
+      ` + checkBtn + `
+    </div>
+  `;
+  
+  // Hydration will happen in renderApp
+  return html;
+}
+
+function checkV2Answer() {
+  if (state.answered || !state.v2ResponseApi) return;
+  const val = state.v2ResponseApi.checkAnswer();
+  state.answered = true;
+  state.v2Attempt.setAnswer(state.questions[state.current].id, val.value);
+  if (val.selfMark) {
+    // If it was self-assessed, sync it
+    const map = {'Correct':'correct','Partially correct':'partial','Incorrect':'incorrect'};
+    state.v2Attempt.selfAssess(state.questions[state.current].id, map[val.selfMark]);
+  }
+  renderApp();
+}
+
+// Intercept checkAnswer for legacy to not break
+const _legacyCheckAnswer = window.checkAnswer;
+window.checkAnswer = function() {
+  if (state.v2Attempt) return checkV2Answer();
+  if (_legacyCheckAnswer) return _legacyCheckAnswer();
+};
+
+function hydrateV2Question() {
+  const host = document.getElementById('v2-question-host');
+  if (!host) return;
+  const q = state.questions[state.current];
+  const mode = state.appMode === 'fullpaper' ? 'exam' : 'practice';
+  
+  // We use MoraQuestionRenderer
+  const assetIds = state.v2Entry.questionAssets(q);
+  host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">Loading images...</div>';
+  
+  Promise.all(assetIds.map(async id => [id, await state.v2Entry.image(id)]))
+    .then(pairs => {
+      if (state.questions[state.current] !== q) return; // Navigated away
+      host.innerHTML = '';
+      const images = Object.fromEntries(pairs);
+      state.v2ResponseApi = window.MoraQuestionRenderer.renderQuestion(host, q, {
+        images, stimuli: state.v2Entry.stimuli
+      }, {
+        questionNumber: state.current + 1,
+        mode,
+        hideControls: true,
+        currentAnswer: state.v2Attempt.getAnswer(q.id),
+        onChange: () => {
+           // For single/multiple/numeric/text
+           if (mode === 'practice' && !state.answered) {
+              // Nothing to auto-save yet, they must click Check
+           } else if (mode === 'exam') {
+              state.v2Attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
+           }
+        }
+      });
+      
+      if (state.answered) {
+         state.v2ResponseApi.checkAnswer();
+         const fb = state.v2Attempt.feedback(q.id);
+         // Render explanation?
+         // In practice mode, checkAnswer handles the UI partially?
+         // We'll let the renderer do it if we explicitly call checkAnswer
+      }
+    })
+    .catch(err => {
+      host.innerHTML = '<div style="color:#f87171;">Failed to load assets. <button onclick="renderApp()">Retry</button></div>';
+    });
+}
+function renderV2Results() {
+  const sum = state.v2Attempt.summary();
+  const pct = Math.round((sum.automaticCorrect / sum.automaticTotal) * 100) || 0;
+  const grade = getGrade(pct);
+  
+  const autoScore = `<p>Automatic Score: ` + sum.automaticCorrect + ` / ` + sum.automaticTotal + ` (` + pct + `%)</p>`;
+  const manualScore = sum.manualTotal > 0 ? `<p>Manual/Self-Assessed: ` + sum.manualCompleted + ` / ` + sum.manualTotal + ` completed</p>` : '';
+  const selfMarkScore = sum.selfAssessedTotal > 0 ? `<p>Self-Assessed Results: ` + sum.selfAssessedCorrect + ` correct, ` + sum.selfAssessedPartial + ` partial, ` + sum.selfAssessedIncorrect + ` incorrect</p>` : '';
+  
+  let reviewHtml = '';
+  if (state.showReview) {
+    reviewHtml = `
+      <div class="review-list">
+        <h3>Review (` + state.questions.length + ` questions)</h3>
+        <div style="padding:1rem;color:var(--text-muted);">
+          <p>Review mode is not yet fully implemented for V2 in this prototype.</p>
+        </div>
+      </div>
+    `;
+  }
+  
+  return `
+    <div class="res-card">
+      <div class="res-title">Quiz Complete</div>
+      <div class="res-grade" style="color: ` + grade.c + `">` + grade.l + `</div>
+      ` + autoScore + `
+      ` + manualScore + `
+      ` + selfMarkScore + `
+    </div>
+    <div style="display:flex;justify-content:center;gap:1rem;margin-bottom:2rem;">
+      <button class="btn-check" style="background:var(--accent);color:#fff;" onclick="state.screen='subjectHome';renderApp()">Continue</button>
+    </div>
+    ` + reviewHtml + `
+  `;
+}
