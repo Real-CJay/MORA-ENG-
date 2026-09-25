@@ -9,8 +9,8 @@ async function fixture({validateImage,scoped=false}={}) {
   const db = new PGlite(), objects = new Map(), admin = randomUUID(), student = randomUUID(), other = randomUUID();
   await db.exec(`create role anon; create role authenticated; create role service_role;
     create schema mora_private; create table public.user_profiles(id uuid primary key,is_admin boolean);
-    create table public.curriculum_modules(id text primary key,status text);
-    insert into public.curriculum_modules values('synthetic','draft'),('other','published');`);
+    create table public.curriculum_modules(id text primary key,status text,content_kind text default 'hosted');
+    insert into public.curriculum_modules values('synthetic','draft','hosted'),('other','published','hosted'),('math','published','hosted');`);
   await db.query('insert into public.user_profiles values($1,true),($2,false),($3,true)', [admin,student,other]);
   for (const name of ['20260916122337_content_upload_reservations.sql','20260919191600_content_validation.sql','20260920075557_content_validation_repair.sql','20260921091335_content_publication.sql'])
     await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations',name),'utf8'));
@@ -34,6 +34,7 @@ async function fixture({validateImage,scoped=false}={}) {
     for(const u of catalog.units)await db.query('insert into public.curriculum_units values($1,$2,$3,$4,$5)',[u.id,u.placement_id,u.unit_key,u.label,u.status]);
     for(const p of catalog.papers)await db.query('insert into public.curriculum_papers values($1,$2,$3,$4,$5)',[p.id,p.placement_id,p.paper_key,p.label,p.status]);
     await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20260924061313_studio_scope_validation.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20260925191800_content_delivery_foundation.sql'),'utf8'));
   }
   await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20260924163708_private_v2_draft_identity.sql'),'utf8'));
   const sql = async (name, args, casts) => {

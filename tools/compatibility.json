@@ -32,6 +32,18 @@
       "tests": ["v2-progress", "v2-responses", "v2-attempt", "runtime", "sync"],
       "manual": "Locally run synthetic V2 attempt and progress tests. Confirm exam feedback lock, paused timing, one-time completion, account-pinned receipt retry, guest import, legacy stats unchanged and no leaderboard inclusion. The attempt controller is not student-wired; apply the additive migration on an isolated/authorized database before deploying any client that calls the V2 RPC; public V2 remains disabled."
     },
+    "v2-delivery": {
+      "revision": 1,
+      "paths": ["supabase/migrations/*_content_delivery_foundation.sql", "supabase/functions/content-delivery/*", "tests/content-delivery.test.cjs", "tests/content-upload-fixture.cjs"],
+      "tests": ["content-delivery"],
+      "manual": "Isolated edge delivery backend. Hosted Edge deployment and client wiring remain pending."
+    },
+    "v2-catalog": {
+      "revision": 1,
+      "paths": ["js/curriculum_registry.js", "js/curriculum_module_adapter.js", "js/app_subject_loader.js", "quiz_app.js", "tests/curriculum*.cjs", "tests/runtime.test.cjs"],
+      "tests": ["curriculum-runtime", "runtime", "sync"],
+      "manual": "Client integration for dynamic V2 catalog discovery. Hosted browser verification pending."
+    },
     "content-studio": {
       "revision": 4,
       "paths": ["js/content_schema.js", "js/app_content_studio.js", "js/app_content_upload.js", "js/question_renderer.js", "js/question_runtime.js", "js/app_v2_responses.js", "js/app_v2_attempt.js", "js/app_published_content.js", "js/app_published_cache.js", "quiz_app.js", "quiz_style.css", "index.html", "service-worker.js", "supabase/functions/content-upload/*", "supabase/migrations/*_studio_scope_validation.sql", "supabase/migrations/*_private_v2_draft_identity.sql", "tests/content-studio*.cjs", "tests/content-upload*.cjs", "tests/question-runtime.test.cjs", "tests/v2-responses.test.cjs", "tests/v2-attempt.test.cjs", "tests/published-content.test.cjs", "tests/published-cache.test.cjs", "docs/content-studio-repair.md", "docs/stage-12-4-runtime.md", "docs/stage-12-4-v2-completion-plan.md"],

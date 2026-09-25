@@ -673,6 +673,7 @@ function renderAutoGraded(question, parent, context, explanationPanel, state, op
 
     state.answered = true;
     state.result = { answered: true, isCorrect, value };
+    for(const input of parent.querySelectorAll('input,select,textarea')) input.disabled = true;
     explanationPanel.hidden = false;
     renderResult(resultBox, state.result);
     return state.result;

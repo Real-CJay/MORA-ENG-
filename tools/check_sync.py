@@ -44,6 +44,7 @@ TESTS = {
     'v2-attempt': ['node', '--test', 'tests/v2-attempt.test.cjs'],
     'v2-progress': ['node', '--test', 'tests/v2-progress-database.test.cjs', 'tests/v2-progress-client.test.cjs', 'tests/database.test.cjs', 'tests/outbox.test.cjs'],
     'runtime': ['node', '--test', 'tests/runtime.test.cjs', 'tests/security.test.cjs'],
+    'content-delivery': ['node', '--test', 'tests/content-delivery.test.cjs'],
 }
 
 

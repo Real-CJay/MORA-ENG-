@@ -135,6 +135,7 @@
     const text=(value,max)=>{if(typeof value!=='string'||value.length>max)throw Error('INVALID_CATALOG');return value;};
     if(raw.identityVersion!==undefined&&raw.identityVersion!==1)throw Error('INVALID_CATALOG');
     const names=raw.identityVersion===1?[...collections,'department_identities','stream_identities']:collections;
+      if(raw.contentMetadataVersion===2)names.push('units','papers');
     if(raw.identityVersion===1)clean.identityVersion=1;
     for(const name of names){
       if(!Array.isArray(raw[name])||raw[name].length>10000)throw Error('INVALID_CATALOG');
@@ -149,6 +150,9 @@
         if(raw.identityVersion===1&&['departments','streams'].includes(name))item.identity_id=row.identity_id??null;
         if(name==='stream_identities')item.department_identity_id=row.department_identity_id;
         if(name==='placements'){item.module_id=row.module_id;item.stream_id=row.stream_id??null;}
+        if(name==='units'||name==='papers'){item.placement_id=row.placement_id;}
+        if(name==='units'){item.unit_key=row.unit_key;}
+        if(name==='papers'){item.paper_key=row.paper_key;}
         if(name==='modules'){
           item.description=text(row.description,2000);
           if(!/^#[0-9a-fA-F]{6}$/.test(row.color)||!Object.hasOwn(icons,row.icon)||!['none','bundled'].includes(row.content_kind)
@@ -171,6 +175,11 @@
     for(const d of clean.departments)if(maps.semesters.get(d.semester_id)?.kind!=='departmental')throw Error('INVALID_CATALOG');
     for(const s of clean.streams)if(!maps.departments.has(s.department_id))throw Error('INVALID_CATALOG');
     const placements=new Set();
+    if(raw.contentMetadataVersion===2) clean.contentMetadataVersion=2;
+    if(clean.contentMetadataVersion===2){
+      for(const u of clean.units) if(!maps.placements.has(u.placement_id)||!Number.isInteger(u.unit_key)) throw Error('INVALID_CATALOG');
+      for(const p of clean.papers) if(!maps.placements.has(p.placement_id)||typeof p.paper_key!=='string') throw Error('INVALID_CATALOG');
+    }
     for(const p of clean.placements){
       const key=JSON.stringify([p.module_id,p.semester_id,p.department_id,p.stream_id]);
       if(!maps.modules.has(p.module_id)||!maps.semesters.has(p.semester_id)||placements.has(key)
@@ -186,10 +195,23 @@
       icon:subject?.icon||icons[m.icon],available:isModuleAvailable(m.id)});
   }
   function isModuleAvailable(key){
-    if(!catalog)return !!subjectRegistry()[key];
-    return !!subjectRegistry()[key]&&catalog.modules.some(m=>m.id===key&&m.content_kind==='bundled')
-      &&catalog.placements.some(p=>p.module_id===key);
-  }
+      if(!catalog)return !!subjectRegistry()[key];
+      const m = catalog.modules.find(x=>x.id===key);
+      if(!m) return false;
+      if(m.content_kind==='hosted') return catalog.placements.some(p=>p.module_id===key);
+      return !!subjectRegistry()[key]&&catalog.placements.some(p=>p.module_id===key);
+    }
+    function getModuleEntries(key){
+      if(!catalog||catalog.contentMetadataVersion!==2)return null;
+      const pIds=new Set(catalog.placements.filter(p=>p.module_id===key).map(p=>p.id));
+      return {units:catalog.units.filter(u=>pIds.has(u.placement_id)),papers:catalog.papers.filter(p=>pIds.has(p.placement_id))};
+    }
+    function getModuleInfo(key){
+      if(!catalog)return subjectRegistry()[key]||null;
+      const m=catalog.modules.find(x=>x.id===key);
+      if(!m)return subjectRegistry()[key]||null;
+      return moduleView(m);
+    }
   function cacheKey(){return 'mora_curriculum_v1:'+config.project;}
   function changed(){config?.onChange?.();}
   function applySnapshot(next,nextSource){
@@ -266,7 +288,7 @@
       return {semester,modules:[...ids].map(id=>moduleView(catalog.modules.find(m=>m.id===id)))};
     }).filter(group=>group.modules.length);
   }
-  window.MoraCurriculum={initialize,refresh,invalidate,applyPending,getStatus,adminSnapshot,write,isModuleAvailable,validateSnapshot,departmentModules};
+  window.MoraCurriculum={initialize,refresh,invalidate,applyPending,getStatus,adminSnapshot,write,isModuleAvailable,validateSnapshot,departmentModules,getModuleInfo,getModuleEntries};
   window.addEventListener?.('online',()=>refresh());
   window.addEventListener?.('mora-auth-ready',()=>{invalidate();if(config)refresh();});
   runCurriculumRegistryAssertions();

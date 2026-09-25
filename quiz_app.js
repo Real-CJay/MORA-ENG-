@@ -2236,8 +2236,8 @@ function _doRenderApp() {
   else if (state.screen === 'paperHome') app.innerHTML = renderPaperHome();
   else if (state.screen === 'home') app.innerHTML = renderHome();
   else if (state.screen === 'targetHome') app.innerHTML = renderTargetHome();
-  else if (state.screen === 'quiz') app.innerHTML = renderQuiz();
-  else if (state.screen === 'results') app.innerHTML = renderResults();
+  else if (state.screen === 'quiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderQuiz();
+  else if (state.screen === 'results') app.innerHTML = state.v2Attempt ? renderV2Results() : renderResults();
   else if (state.screen === 'allDone') app.innerHTML = renderAllDone();
   else if (state.screen === 'history') {
     app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
@@ -2288,7 +2288,7 @@ function _doRenderApp() {
     app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading admin data...</div>';
     renderAsyncPage(renderAdminPage(), html => { app.innerHTML = html; window.MoraAdminTabs.mount(); applyScrollReveal(); });
   }
-  else if (state.screen === 'examQuiz') app.innerHTML = renderExamQuiz();
+  else if (state.screen === 'examQuiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderExamQuiz();
   else if (state.screen === 'viewAll') app.innerHTML = renderViewAll();
   if (['landing','curriculumModules'].includes(state.screen)) {
     const catalogStatus = window.MoraCurriculum?.getStatus();
@@ -6022,6 +6022,24 @@ window.checkAnswer = function() {
   if (_legacyCheckAnswer) return _legacyCheckAnswer();
 };
 
+window.nextQuestion = function() {
+  if (state.screen !== 'quiz' && state.screen !== 'examQuiz') return;
+  if (!state.answered && state.screen !== 'examQuiz') return;
+  if (state.current >= state.questions.length - 1) return finishQuizAttempt(true);
+  state.current++;
+  state.answered = state.v2Attempt.getAnswer(state.questions[state.current].id) !== null;
+  renderApp();
+};
+
+window.prevQuestion = function() {
+  if (state.screen !== 'quiz' && state.screen !== 'examQuiz') return;
+  if (state.current > 0) {
+    state.current--;
+    state.answered = state.v2Attempt.getAnswer(state.questions[state.current].id) !== null;
+    renderApp();
+  }
+};
+
 function hydrateV2Question() {
   const host = document.getElementById('v2-question-host');
   if (!host) return;
@@ -6032,22 +6050,24 @@ function hydrateV2Question() {
   const assetIds = state.v2Entry.questionAssets(q);
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">Loading images...</div>';
   
-  Promise.all(assetIds.map(async id => [id, await state.v2Entry.image(id)]))
-    .then(pairs => {
+  Promise.all([
+    import('/js/question_renderer.js'),
+    ...assetIds.map(async id => [id, await state.v2Entry.image(id)])
+  ])
+    .then(([renderer, ...pairs]) => {
       if (state.questions[state.current] !== q) return; // Navigated away
       host.innerHTML = '';
       const images = Object.fromEntries(pairs);
-      state.v2ResponseApi = window.MoraQuestionRenderer.renderQuestion(host, q, {
+      state.v2ResponseApi = renderer.renderQuestion(host, q, {
         images, stimuli: state.v2Entry.stimuli
       }, {
         questionNumber: state.current + 1,
         mode,
         hideControls: true,
+        locked: state.answered,
         currentAnswer: state.v2Attempt.getAnswer(q.id),
         onChange: () => {
-           // For single/multiple/numeric/text
            if (mode === 'practice' && !state.answered) {
-              // Nothing to auto-save yet, they must click Check
            } else if (mode === 'exam') {
               state.v2Attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
            }
@@ -6092,7 +6112,7 @@ function renderV2Results() {
   return `
     <div class="res-card">
       <div class="res-title">Quiz Complete</div>
-      <div class="res-grade" style="color: ` + grade.c + `">` + grade.l + `</div>
+      <div class="res-grade" style="color: ` + grade.color + `">` + grade.label + `</div>
       ` + autoScore + `
       ` + manualScore + `
       ` + selfMarkScore + `
