@@ -19,6 +19,17 @@ yet: the restricted delivery endpoint, structured response persistence,
 offline verification and publication capability gate remain Stage 12.4.b–c.
 The previous private-only V2 publication block stays in force.
 
+## Stage 12.4.b student attempt repair (local, incomplete)
+
+The student V2 path now requests published manifest/packs/assets as bytes,
+uses the server's `itemId` parameter, queues a completed attempt once, restores
+responses with the renderer's `response` option, keeps exam feedback hidden
+until submission, and offers an explicit retry if queueing fails. A manual-only
+result has no automatic percentage. Synthetic integration tests cover the
+paper-to-save path; this is not hosted or browser acceptance. Placement-aware
+catalog selection, multiple selected units, structured history/retry, and
+offline opening still need repair. Public V2 publication remains disabled.
+
 ## Manual check
 
 Run `node tests/serve.cjs --content-upload` (set `MORA_TEST_PORT` first if

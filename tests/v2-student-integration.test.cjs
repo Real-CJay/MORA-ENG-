@@ -1,0 +1,82 @@
+// Synthetic student-path regression; no real question banks or hosted calls.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const app=fs.readFileSync(path.join(__dirname,'../quiz_app.js'),'utf8');
+function section(start,end){
+  const a=app.indexOf(start),b=app.indexOf(end,a+start.length);
+  assert.ok(a>=0&&b>a,start);return app.slice(a,b);
+}
+
+test('selected V2 paper loads binary objects, completes once and queues its frozen result',async()=>{
+  const actions=[],renders=[],saves=[];
+  const q={id:'synthetic_q1',answer:{mode:'single'},options:[{label:'A'},{label:'B'}]};
+  const entry={versionId:'00000000-0000-0000-0000-000000000001',questions:[q],
+    questionAssets:()=>[],image:async()=>'',stimuli:{},release(){}};
+  let attempt;
+  const state={screen:'home',appMode:'fullpaper',currentSubject:'synthetic',topics:['2024'],
+    examSubmitted:false,questions:[],current:0,answered:false,score:0,results:[],showReview:false};
+  const ctx={state,window:{
+    MoraPublishedContent:{loadEntry:async(scope,transport)=>{
+      assert.equal(scope.entryId,'paper_one');
+      assert.deepEqual(await transport('head',scope),{versionId:entry.versionId});
+      assert.deepEqual([...await transport('manifest',{...scope,versionId:entry.versionId})],[1,2]);
+      assert.deepEqual([...await transport('pack',{...scope,versionId:entry.versionId,packId:'pack_one'})],[3]);
+      assert.deepEqual([...await transport('asset',{...scope,versionId:entry.versionId,assetId:'image_one'})],[4]);
+      return entry;
+    }},
+    MoraV2Attempt:{create:options=>{
+      assert.equal(options.contentVersionId,entry.versionId);
+      attempt={setAnswer:(id,value)=>saves.push(['answer',id,value]),
+        complete:()=>{saves.push(['complete']);return {summary:{automaticCorrect:1}};},
+        persist:async()=>{saves.push(['persist']);},getAnswer:()=>null};
+      return attempt;
+    }},dbSaveV2Answer(){},dbSaveV2Session(){}},
+    subj:()=>({dynamic:true,pastPaper:[{year:'2024',entryId:'paper_one',placementId:'place_one'}]}),
+    getUserId:()=> 'student_one',SUPABASE_URL:'https://synthetic.invalid',
+    fetch:async url=>{
+      const u=new URL(url),action=u.searchParams.get('action');actions.push(u);
+      return {ok:true,json:async()=>({versionId:entry.versionId}),
+        arrayBuffer:async()=>new Uint8Array(action==='manifest'?[1,2]:action==='pack'?[3]:[4]).buffer};
+    },URL,Uint8Array,document:{getElementById:()=>null,body:{classList:{add(){},remove(){}}}},
+    renderApp:()=>renders.push(state.screen),resetQuizAttemptState:()=>{},stopTimer(){},startTimer(){},
+    isActiveQuizScreen:()=>['quiz','examQuiz'].includes(state.screen),reportSaveFailure:err=>{throw err},
+    alert:message=>{throw Error(message)},console,Date,Promise};
+  vm.createContext(ctx);
+  vm.runInContext(section('async function startV2Quiz','function renderV2Quiz'),ctx);
+  vm.runInContext(section('function finishQuizAttempt','async function submitExamPaper'),ctx);
+  await ctx.startV2Quiz();
+  assert.equal(state.screen,'examQuiz');
+  assert.equal(actions.length,4);
+  assert.equal(actions[2].searchParams.get('itemId'),'pack_one');
+  assert.equal(actions[2].searchParams.has('packId'),false);
+  assert.equal(actions[3].searchParams.get('itemId'),'image_one');
+  assert.equal(actions[3].searchParams.has('assetId'),false);
+  state.v2ResponseApi={getAnswer:()=> 'B'};
+  state.v2RenderedQuestionId=q.id;
+  ctx.finishQuizAttempt(true);
+  ctx.finishQuizAttempt(true);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(state.screen,'results');
+  assert.equal(state.score,1);
+  assert.equal(state.v2SaveStatus,'queued');
+  assert.equal(saves.filter(x=>x[0]==='complete').length,1);
+  assert.equal(saves.filter(x=>x[0]==='persist').length,1);
+  assert.ok(renders.includes('results'));
+});
+
+test('manual-only V2 result has no invented automatic percentage',()=>{
+  const state={v2Attempt:{summary:()=>({automaticCorrect:0,automaticTotal:0,
+    automaticPercent:null,manualTotal:1,manualCompleted:1,
+    selfAssessedCorrect:1,selfAssessedPartial:0,selfAssessedIncorrect:0})},
+    showReview:false,v2SaveStatus:'queued',questions:[{id:'synthetic_written'}]};
+  const ctx={state,getGrade:()=>{throw Error('manual-only attempt must not be graded')}};
+  vm.createContext(ctx);
+  vm.runInContext(section('function renderV2Results()','function leaveV2Results()'),ctx);
+  const html=ctx.renderV2Results();
+  assert.match(html,/No automatic score/);
+  assert.doesNotMatch(html,/0%/);
+  assert.match(html,/1 \/ 1 completed/);
+});

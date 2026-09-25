@@ -30,9 +30,9 @@
   "contracts": {
     "v2-progress": {
       "revision": 3,
-      "paths": ["auth.js", "js/app_progress_outbox.js", "js/app_v2_responses.js", "js/app_v2_attempt.js", "supabase/migrations/*_v2_personal_progress.sql", "tests/v2-progress-*.test.cjs", "tests/v2-attempt.test.cjs", "tests/database.test.cjs", "tests/outbox.test.cjs", "docs/stage-12-4-runtime.md", "docs/stage-12-4-v2-completion-plan.md", "docs/master-plan.md"],
+      "paths": ["auth.js", "js/app_progress_outbox.js", "js/app_v2_responses.js", "js/app_v2_attempt.js", "supabase/migrations/*_v2_personal_progress.sql", "tests/v2-progress-*.test.cjs", "tests/v2-attempt.test.cjs", "tests/v2-student-integration.test.cjs", "tests/database.test.cjs", "tests/outbox.test.cjs", "docs/stage-12-4-runtime.md", "docs/stage-12-4-v2-completion-plan.md", "docs/master-plan.md"],
       "tests": ["v2-progress", "v2-responses", "v2-attempt", "runtime", "sync"],
-      "manual": "Locally run synthetic V2 attempt and progress tests. Confirm exam feedback lock, paused timing, one-time completion, account-pinned receipt retry, guest import, legacy stats unchanged and no leaderboard inclusion. The attempt controller is not student-wired; apply the additive migration on an isolated/authorized database before deploying any client that calls the V2 RPC; public V2 remains disabled."
+      "manual": "Locally run synthetic V2 attempt and student integration tests. Confirm exam feedback lock, paused timing, one-time completion, account-pinned receipt retry, guest import, legacy stats unchanged and no leaderboard inclusion. Student wiring remains incomplete until placement-aware catalog, history and offline acceptance pass; apply additive migrations on an isolated/authorized database before deploying any client that calls the V2 RPC; public V2 remains disabled."
     },
     "v2-delivery": {
       "revision": 1,
@@ -42,7 +42,7 @@
     },
     "v2-catalog": {
       "revision": 1,
-      "paths": ["js/curriculum_registry.js", "js/curriculum_module_adapter.js", "js/app_subject_loader.js", "quiz_app.js", "tests/curriculum*.cjs", "tests/runtime.test.cjs"],
+      "paths": ["js/curriculum_registry.js", "js/curriculum_module_adapter.js", "js/app_subject_loader.js", "quiz_app.js", "tests/curriculum*.cjs", "tests/runtime.test.cjs", "tests/v2-student-integration.test.cjs"],
       "tests": ["curriculum-runtime", "runtime", "sync"],
       "manual": "Client integration for dynamic V2 catalog discovery. Hosted browser verification pending."
     },

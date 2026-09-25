@@ -156,6 +156,14 @@ function isActiveQuizScreen(screen = state.screen) {
 }
 
 function resetQuizAttemptState() {
+  state.v2Entry?.release?.();
+  state.v2Entry = null;
+  state.v2Attempt = null;
+  state.v2Scope = null;
+  state.v2ResponseApi = null;
+  state.v2RenderedQuestionId = null;
+  state.v2SaveStatus = '';
+  state.timerPaused = false;
   state.questions = [];
   state.current = 0;
   state.answered = false;
@@ -443,6 +451,7 @@ function startTimer() {
 
 function pauseTimer() {
   if (state.timerPaused) return;
+  state.v2Attempt?.pause?.();
   updateElapsedTime();
   state.timerPauseStartedAt = Date.now();
   state.timerPaused = true;
@@ -450,10 +459,12 @@ function pauseTimer() {
   const timerEl = document.getElementById('quiz-timer');
   if (btn) { btn.textContent = 'Resume'; btn.title = 'Resume timer'; }
   if (timerEl) timerEl.style.opacity = '0.45';
+  if (state.v2Attempt) renderApp();
 }
 
 function resumeTimer() {
   if (!state.timerPaused) return;
+  state.v2Attempt?.resume?.();
   state.timerPausedMs += Date.now() - state.timerPauseStartedAt;
   state.timerPauseStartedAt = null;
   state.timerPaused = false;
@@ -461,6 +472,7 @@ function resumeTimer() {
   const timerEl = document.getElementById('quiz-timer');
   if (btn) { btn.textContent = 'Pause'; btn.title = 'Pause timer'; }
   if (timerEl) timerEl.style.opacity = '';
+  if (state.v2Attempt) renderApp();
 }
 
 function togglePauseTimer() {
@@ -1461,18 +1473,32 @@ window.submitExamConfirm = submitExamConfirm;
 
 function finishQuizAttempt(exam) {
   if (state.examSubmitted || !isActiveQuizScreen()) return;
-  state.examSubmitted = true;
   if (state.v2Attempt) {
+    const attempt = state.v2Attempt;
+    const currentQuestion = state.questions[state.current];
+    if (state.screen === 'examQuiz' && currentQuestion && state.v2ResponseApi &&
+        state.v2RenderedQuestionId === currentQuestion.id) {
+      attempt.setAnswer(currentQuestion.id, state.v2ResponseApi.getAnswer());
+    }
+    state.examSubmitted = true;
     stopTimer();
     document.getElementById('examSubmitDlg')?.remove();
     document.body.classList.remove('exam-active');
-    const summary = state.v2Attempt.complete();
-    state.score = summary.automaticCorrect;
+    const completed = attempt.complete();
+    state.score = completed.summary.automaticCorrect;
     state.showReview = exam;
     state.screen = 'results';
+    state.v2SaveStatus = 'pending';
     renderApp();
+    attempt.persist().then(() => {
+      if (state.v2Attempt === attempt) { state.v2SaveStatus = 'queued'; renderApp(); }
+    }).catch(error => {
+      if (state.v2Attempt === attempt) { state.v2SaveStatus = 'failed'; renderApp(); }
+      reportSaveFailure(error);
+    });
     return;
   }
+  state.examSubmitted = true;
   stopTimer();
   document.getElementById('examSubmitDlg')?.remove();
   document.body.classList.remove('exam-active');
@@ -1999,6 +2025,7 @@ function confirmRouteLeaveQuiz() {
   _pendingActiveQuizLeaveAction = null;
   document.body.classList.remove('exam-active');
   stopTimer();
+  if (state.v2Attempt) resetQuizAttemptState();
   if (pendingLeaveAction) {
     _allowQuizBackOnce = false;
     pendingLeaveAction();
@@ -2289,6 +2316,7 @@ function _doRenderApp() {
     renderAsyncPage(renderAdminPage(), html => { app.innerHTML = html; window.MoraAdminTabs.mount(); applyScrollReveal(); });
   }
   else if (state.screen === 'examQuiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderExamQuiz();
+  else if (state.screen === 'quizLoading') app.innerHTML = '<p role="status">Loading verified questions…</p>';
   else if (state.screen === 'viewAll') app.innerHTML = renderViewAll();
   if (['landing','curriculumModules'].includes(state.screen)) {
     const catalogStatus = window.MoraCurriculum?.getStatus();
@@ -5877,7 +5905,11 @@ async function startV2Quiz(onlyWrong = false) {
     
     const ownerId = getUserId();
     const mode = isPaper ? 'exam' : 'practice';
-    const retryQuestions = state.v2Entry.questions.filter(q => wrongIds.includes(q.id));
+    const retryEntry = state.v2Entry;
+    const retryQuestions = retryEntry.questions.filter(q => wrongIds.includes(q.id));
+    state.v2Entry = null; // Keep verified assets alive across the new attempt.
+    resetQuizAttemptState();
+    state.v2Entry = retryEntry;
     state.v2Attempt = window.MoraV2Attempt.create({
       moduleKey: scope.moduleKey,
       contentVersionId: state.v2Entry.versionId,
@@ -5901,6 +5933,7 @@ async function startV2Quiz(onlyWrong = false) {
     return;
   }
   
+  resetQuizAttemptState();
   state.screen = 'quizLoading';
   renderApp();
   
@@ -5909,12 +5942,15 @@ async function startV2Quiz(onlyWrong = false) {
       if (typeof window._devV2Transport === 'function') return window._devV2Transport(action, req);
       const url = new URL(SUPABASE_URL + '/functions/v1/content-delivery');
       url.searchParams.set('action', action);
-      for (const [k, v] of Object.entries(req)) url.searchParams.set(k, v);
+      for (const [k, v] of Object.entries(req)) {
+        if (k === 'moduleKey' || v == null) continue;
+        url.searchParams.set(k === 'packId' || k === 'assetId' ? 'itemId' : k, v);
+      }
       const headers = {};
       // Add auth if we had _sb
       const res = await fetch(url.toString(), { headers });
       if (!res.ok) throw Error('Delivery fetch failed: ' + res.status);
-      if (action === 'head' || action === 'manifest') return res.json();
+      if (action === 'head' || action === 'list') return res.json();
       return new Uint8Array(await res.arrayBuffer());
     };
     
@@ -6003,15 +6039,15 @@ function renderV2Quiz() {
 }
 
 function checkV2Answer() {
-  if (state.answered || !state.v2ResponseApi) return;
+  if (state.answered || state.timerPaused || !state.v2ResponseApi ||
+      state.v2RenderedQuestionId !== state.questions[state.current]?.id) return;
   const val = state.v2ResponseApi.checkAnswer();
+  const q = state.questions[state.current];
+  state.v2Attempt.setAnswer(q.id, val.value);
+  // Written questions reveal the model answer first; the respondent marks
+  // themself using the renderer's buttons before moving on.
+  if (['manual', 'self_mark'].includes(q.answer?.mode)) return;
   state.answered = true;
-  state.v2Attempt.setAnswer(state.questions[state.current].id, val.value);
-  if (val.selfMark) {
-    // If it was self-assessed, sync it
-    const map = {'Correct':'correct','Partially correct':'partial','Incorrect':'incorrect'};
-    state.v2Attempt.selfAssess(state.questions[state.current].id, map[val.selfMark]);
-  }
   renderApp();
 }
 
@@ -6026,6 +6062,11 @@ window.nextQuestion = function() {
   if (state.screen !== 'quiz' && state.screen !== 'examQuiz') return;
   if (!state.answered && state.screen !== 'examQuiz') return;
   if (state.current >= state.questions.length - 1) return finishQuizAttempt(true);
+  if (state.screen === 'examQuiz' && state.v2ResponseApi &&
+      state.v2RenderedQuestionId === state.questions[state.current].id)
+    state.v2Attempt.setAnswer(state.questions[state.current].id,state.v2ResponseApi.getAnswer());
+  state.v2ResponseApi = null;
+  state.v2RenderedQuestionId = null;
   state.current++;
   state.answered = state.v2Attempt.getAnswer(state.questions[state.current].id) !== null;
   renderApp();
@@ -6034,6 +6075,11 @@ window.nextQuestion = function() {
 window.prevQuestion = function() {
   if (state.screen !== 'quiz' && state.screen !== 'examQuiz') return;
   if (state.current > 0) {
+    if (state.screen === 'examQuiz' && state.v2ResponseApi &&
+        state.v2RenderedQuestionId === state.questions[state.current].id)
+      state.v2Attempt.setAnswer(state.questions[state.current].id,state.v2ResponseApi.getAnswer());
+    state.v2ResponseApi = null;
+    state.v2RenderedQuestionId = null;
     state.current--;
     state.answered = state.v2Attempt.getAnswer(state.questions[state.current].id) !== null;
     renderApp();
@@ -6044,54 +6090,63 @@ function hydrateV2Question() {
   const host = document.getElementById('v2-question-host');
   if (!host) return;
   const q = state.questions[state.current];
+  const attempt = state.v2Attempt;
+  const entry = state.v2Entry;
   const mode = state.appMode === 'fullpaper' ? 'exam' : 'practice';
   
-  // We use MoraQuestionRenderer
-  const assetIds = state.v2Entry.questionAssets(q);
+  const assetIds = entry.questionAssets(q);
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">Loading images...</div>';
   
   Promise.all([
     import('/js/question_renderer.js'),
-    ...assetIds.map(async id => [id, await state.v2Entry.image(id)])
+    ...assetIds.map(async id => [id, await entry.image(id)])
   ])
     .then(([renderer, ...pairs]) => {
-      if (state.questions[state.current] !== q) return; // Navigated away
+      if (state.v2Attempt !== attempt || state.v2Entry !== entry ||
+          state.questions[state.current] !== q || document.getElementById('v2-question-host') !== host) return;
       host.innerHTML = '';
       const images = Object.fromEntries(pairs);
       state.v2ResponseApi = renderer.renderQuestion(host, q, {
-        images, stimuli: state.v2Entry.stimuli
+        images, stimuli: entry.stimuli
       }, {
         questionNumber: state.current + 1,
         mode,
         hideControls: true,
-        locked: state.answered,
-        currentAnswer: state.v2Attempt.getAnswer(q.id),
+        locked: state.timerPaused || (mode === 'practice' && state.answered),
+        response: attempt.getAnswer(q.id),
         onChange: () => {
-           if (mode === 'practice' && !state.answered) {
-           } else if (mode === 'exam') {
-              state.v2Attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
-           }
+          if (!state.answered && attempt.state() === 'active' && state.v2Attempt === attempt)
+            attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
+        },
+        onSelfMark: assessment => {
+          if (state.v2Attempt !== attempt || state.screen !== 'quiz') return;
+          attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
+          attempt.selfAssess(q.id, assessment);
+          state.answered = true;
+          renderApp();
         }
       });
+      state.v2RenderedQuestionId = q.id;
       
-      if (state.answered) {
+      if (state.answered && mode === 'practice') {
          state.v2ResponseApi.checkAnswer();
-         const fb = state.v2Attempt.feedback(q.id);
-         // Render explanation?
-         // In practice mode, checkAnswer handles the UI partially?
-         // We'll let the renderer do it if we explicitly call checkAnswer
       }
     })
     .catch(err => {
-      host.innerHTML = '<div style="color:#f87171;">Failed to load assets. <button onclick="renderApp()">Retry</button></div>';
+      if (state.v2Attempt !== attempt || document.getElementById('v2-question-host') !== host) return;
+      host.replaceChildren();
+      const message=document.createElement('p');message.textContent='Could not load this question or its images.';
+      const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',hydrateV2Question);
+      host.append(message,retry);
     });
 }
 function renderV2Results() {
   const sum = state.v2Attempt.summary();
-  const pct = Math.round((sum.automaticCorrect / sum.automaticTotal) * 100) || 0;
-  const grade = getGrade(pct);
+  const pct = sum.automaticPercent;
+  const grade = pct === null ? null : getGrade(pct);
   
-  const autoScore = `<p>Automatic Score: ` + sum.automaticCorrect + ` / ` + sum.automaticTotal + ` (` + pct + `%)</p>`;
+  const autoScore = pct === null ? '<p>No automatic score for this attempt.</p>'
+    : `<p>Automatic Score: ` + sum.automaticCorrect + ` / ` + sum.automaticTotal + ` (` + pct + `%)</p>`;
   const manualScore = sum.manualTotal > 0 ? `<p>Manual/Self-Assessed: ` + sum.manualCompleted + ` / ` + sum.manualTotal + ` completed</p>` : '';
   const selfMarkScore = sum.selfAssessedTotal > 0 ? `<p>Self-Assessed Results: ` + sum.selfAssessedCorrect + ` correct, ` + sum.selfAssessedPartial + ` partial, ` + sum.selfAssessedIncorrect + ` incorrect</p>` : '';
   
@@ -6112,36 +6167,69 @@ function renderV2Results() {
   return `
     <div class="res-card">
       <div class="res-title">Quiz Complete</div>
-      <div class="res-grade" style="color: ` + grade.color + `">` + grade.label + `</div>
+      ` + (grade ? `<div class="res-grade" style="color: ${grade.color}">${grade.label}</div>` : '') + `
       ` + autoScore + `
       ` + manualScore + `
       ` + selfMarkScore + `
+      <p role="status">${state.v2SaveStatus==='failed'?'Save was not queued. Retry before leaving.':state.v2SaveStatus==='pending'?'Queuing progress…':state.v2SaveStatus==='queued'?'Progress queued for sync.':''}</p>
     </div>
     <div style="display:flex;justify-content:center;gap:1rem;margin-bottom:2rem;">
-      <button class="btn-check" style="background:var(--accent);color:#fff;" onclick="state.screen='subjectHome';renderApp()">Continue</button>
+      <button class="btn-check" onclick="state.showReview=!state.showReview;renderApp()">${state.showReview?'Hide review':'Review answers'}</button>
+      ${state.v2SaveStatus==='failed'?'<button class="btn-check" onclick="retryV2Save()">Retry save</button>':''}
+      <button class="btn-check" style="background:var(--accent);color:#fff;" onclick="leaveV2Results()">Continue</button>
     </div>
     ` + reviewHtml + `
   `;
 }
+function leaveV2Results() {
+  if (state.v2SaveStatus==='failed' || state.v2SaveStatus==='pending') {
+    alert('Progress has not been safely queued. Retry the save before leaving.');
+    return;
+  }
+  resetQuizAttemptState();
+  state.screen = 'subjectHome';
+  renderApp();
+}
+function retryV2Save() {
+  const attempt = state.v2Attempt;
+  if (!attempt || state.v2SaveStatus === 'pending') return;
+  state.v2SaveStatus = 'pending';
+  renderApp();
+  attempt.persist().then(() => {
+    if (state.v2Attempt === attempt) { state.v2SaveStatus = 'queued'; renderApp(); }
+  }).catch(error => {
+    if (state.v2Attempt === attempt) { state.v2SaveStatus = 'failed'; renderApp(); }
+    reportSaveFailure(error);
+  });
+}
 function hydrateV2Review() {
+  const attempt = state.v2Attempt;
+  const entry = state.v2Entry;
   state.questions.forEach((q, i) => {
     const host = document.getElementById('v2-review-item-' + i);
     if (!host) return;
     
-    const assetIds = state.v2Entry.questionAssets(q);
-    Promise.all(assetIds.map(async id => [id, await state.v2Entry.image(id)]))
-      .then(pairs => {
-        if (state.screen !== 'results') return;
+    const assetIds = entry.questionAssets(q);
+    Promise.all([import('/js/question_renderer.js'),
+      ...assetIds.map(async id => [id, await entry.image(id)])])
+      .then(([renderer, ...pairs]) => {
+        if (state.screen !== 'results' || state.v2Attempt !== attempt ||
+            document.getElementById('v2-review-item-' + i) !== host) return;
         host.innerHTML = '';
         const images = Object.fromEntries(pairs);
-        const api = window.MoraQuestionRenderer.renderQuestion(host, q, {
-          images, stimuli: state.v2Entry.stimuli
+        const api = renderer.renderQuestion(host, q, {
+          images, stimuli: entry.stimuli
         }, {
           questionNumber: i + 1,
           mode: 'practice',
           hideControls: true,
           locked: true,
-          currentAnswer: state.v2Attempt.getAnswer(q.id)
+          response: attempt.getAnswer(q.id),
+          onSelfMark: assessment => {
+            if (state.v2Attempt !== attempt) return;
+            attempt.selfAssess(q.id, assessment);
+            retryV2Save();
+          }
         });
         
         // For practice mode with locked=true, we still want to show correct/incorrect state.
@@ -6150,7 +6238,8 @@ function hydrateV2Review() {
         api.showExplanation();
       })
       .catch(err => {
-        host.innerHTML = '<div style="color:#f87171;">Failed to load assets.</div>';
+        if (state.screen === 'results' && document.getElementById('v2-review-item-' + i) === host)
+          host.textContent = 'Could not load this answer for review.';
       });
   });
 }
