@@ -117,6 +117,23 @@ test('V2 retry image eligibility includes question and shared-stimulus assets on
   assert.deepEqual([...context.questionImageIds(p,{id:'v2_2',body:[{type:'image',assetId:'own_figure'}]})],['own_figure']);
   assert.deepEqual([...context.questionImageIds(p,{id:'v2_3',body:[{type:'text',value:'No figure'}]})],[]);
 });
+test('private V2 preview uses a no-save, version-pinned attempt',async()=>{
+  require('../js/question_runtime.js');require('../js/app_v2_responses.js');require('../js/app_v2_attempt.js');
+  const context={MoraV2Attempt:globalThis.MoraV2Attempt};context.window=context;vm.createContext(context);
+  vm.runInContext(source.slice(source.indexOf('  function resetPreviewAttempt('),source.indexOf('  async function previewImage(')),context);
+  const question={id:'synthetic_choice',body:[{type:'text',value:'Synthetic choice'}],
+    options:[{label:'a'},{label:'b'}],answer:{mode:'single',value:'b'}};
+  const preview={manifest:{moduleKey:'synthetic',versionId:'draft_one'},questions:[question],mode:'exam'};
+  context.resetPreviewAttempt(preview,'admin_one');
+  preview.responseApi={getAnswer:()=> 'b'};
+  context.syncPreviewAnswer(preview,question);
+  assert.equal(preview.attempt.getAnswer(question.id),'b');
+  assert.throws(()=>preview.attempt.feedback(question.id),/EXAM_FEEDBACK_LOCKED/);
+  preview.attempt.complete();
+  assert.match(context.previewSummary(preview),/1\/1 automatic correct/);
+  assert.match(context.previewSummary(preview),/Nothing was saved/);
+  await assert.rejects(preview.attempt.persist(),/PREVIEW_SAVE_FORBIDDEN/);
+});
 test('publication is separate, confirmed and a lost response retries one receipt',async()=>{
   const first=ui();await first.submit();await settled(first.host,'Validated.');
   assert.ok(text(first.host).includes('This draft is still private.'));

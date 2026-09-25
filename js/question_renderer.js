@@ -607,6 +607,7 @@ function renderSelfMark(question, parent, explanationPanel, state, options) {
       button.type = 'button';
       button.addEventListener('click', () => {
         if (state.answered) return;
+        options.onSelfMark?.({'Correct':'correct','Partially correct':'partial','Incorrect':'incorrect'}[value]);
         state.answered = true;
         state.selfMark = value;
         for (const item of actions.querySelectorAll('button')) item.disabled = true;
@@ -614,6 +615,12 @@ function renderSelfMark(question, parent, explanationPanel, state, options) {
       });
       actions.appendChild(button);
     }
+    const updateAvailability=()=>{
+      if(state.answered)return;
+      for(const item of actions.querySelectorAll('button'))item.disabled=!response.value.trim();
+    };
+    response.addEventListener('input',updateAvailability);
+    updateAvailability();
   }
   revealButton?.addEventListener('click',reveal);
 

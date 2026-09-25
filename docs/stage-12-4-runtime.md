@@ -89,8 +89,15 @@ version, keeps exam feedback hidden until completion, and excludes paused time.
 Completion freezes the automatic/manual summary before any async save. Persistence
 queues answer receipts before the one session receipt, pins the original account
 (or guest), and retries uncertain queue failures with the same operation IDs.
-Post-completion manual self-assessment gets a separate answer receipt. This
-controller is **not loaded by the student app yet**; it cannot make V2 public.
+Post-completion manual self-assessment gets a separate answer receipt. The
+controller is loaded by the app shell for private preview, but **student quizzes
+do not invoke it yet**; it cannot make V2 public.
+
+Private V2 preview now uses that same controller for answer capture, exam
+completion and the automatic/manual summary. It passes callbacks that refuse
+all persistence, so preview cannot write progress. Practice self-assessment is
+captured before completion; unanswered written questions cannot be self-marked.
+The older live-MCQ preview remains unchanged.
 
 From the repository root run `node --test tests/v2-progress-database.test.cjs
 tests/v2-progress-client.test.cjs tests/database.test.cjs tests/outbox.test.cjs`.
@@ -104,3 +111,13 @@ pause time is excluded, repeated completion returns the same result, a failed
 or unconfirmed queue call retries the same operation ID, and a changed manual
 self-assessment queues only its answer again. This is a local synthetic check;
 there is no new student screen to navigate to yet.
+
+Browser check (local synthetic only): run `node tests/serve.cjs --content-upload`
+and open `/content-upload-test` on the printed port. Choose **Load synthetic V2**,
+**Upload Private Draft**, then **Load verified preview**. In Practice preview,
+answer Question 1 and check it; feedback appears immediately. Switch to Exam
+preview: feedback and explanations remain hidden until **Submit preview exam**.
+At Question 4, an empty response has disabled self-mark buttons after submit;
+with a response, choosing **Partially correct** updates the separate manual
+summary. The page must continue to say that nothing was saved. This check does
+not deploy or publish content.

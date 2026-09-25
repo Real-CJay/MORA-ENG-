@@ -27,16 +27,16 @@
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
     "v2-progress": {
-      "revision": 2,
+      "revision": 3,
       "paths": ["auth.js", "js/app_progress_outbox.js", "js/app_v2_responses.js", "js/app_v2_attempt.js", "supabase/migrations/*_v2_personal_progress.sql", "tests/v2-progress-*.test.cjs", "tests/v2-attempt.test.cjs", "tests/database.test.cjs", "tests/outbox.test.cjs", "docs/stage-12-4-runtime.md", "docs/master-plan.md"],
       "tests": ["v2-progress", "v2-responses", "v2-attempt", "runtime", "sync"],
       "manual": "Locally run synthetic V2 attempt and progress tests. Confirm exam feedback lock, paused timing, one-time completion, account-pinned receipt retry, guest import, legacy stats unchanged and no leaderboard inclusion. The attempt controller is not student-wired; apply the additive migration on an isolated/authorized database before deploying any client that calls the V2 RPC; public V2 remains disabled."
     },
     "content-studio": {
-      "revision": 3,
-      "paths": ["js/content_schema.js", "js/app_content_studio.js", "js/app_content_upload.js", "js/question_renderer.js", "js/question_runtime.js", "js/app_v2_responses.js", "js/app_published_content.js", "js/app_published_cache.js", "quiz_app.js", "quiz_style.css", "index.html", "service-worker.js", "supabase/functions/content-upload/*", "supabase/migrations/*_studio_scope_validation.sql", "supabase/migrations/*_private_v2_draft_identity.sql", "tests/content-studio*.cjs", "tests/content-upload*.cjs", "tests/question-runtime.test.cjs", "tests/v2-responses.test.cjs", "tests/published-content.test.cjs", "tests/published-cache.test.cjs", "docs/content-studio-repair.md", "docs/stage-12-4-runtime.md"],
-      "tests": ["content-studio", "content-validation", "content-uploads", "curriculum-content-ui", "offline", "published-content", "v2-responses", "sync"],
-      "manual": "Use --content-upload: in Studio Setup create draft unit/past paper, rename its label with key unchanged, then select a destination and paste complete V2 JSON. Validate chunks in reverse order, inspect source ranges and replace one corrected chunk; merged/exported/cropped questions remain in source order. Upload/retry, private code-panel and option-row preview, exact numeric marking, preview-only public refusal, role switch and narrow viewport. For hosted browser uploads, verify exact UPLOAD_ALLOWED_ORIGINS OPTIONS preflight. Apply reviewed scoped migration before Edge/client deployment; authenticated hosted R2 acceptance remains separate."
+      "revision": 4,
+      "paths": ["js/content_schema.js", "js/app_content_studio.js", "js/app_content_upload.js", "js/question_renderer.js", "js/question_runtime.js", "js/app_v2_responses.js", "js/app_v2_attempt.js", "js/app_published_content.js", "js/app_published_cache.js", "quiz_app.js", "quiz_style.css", "index.html", "service-worker.js", "supabase/functions/content-upload/*", "supabase/migrations/*_studio_scope_validation.sql", "supabase/migrations/*_private_v2_draft_identity.sql", "tests/content-studio*.cjs", "tests/content-upload*.cjs", "tests/question-runtime.test.cjs", "tests/v2-responses.test.cjs", "tests/v2-attempt.test.cjs", "tests/published-content.test.cjs", "tests/published-cache.test.cjs", "docs/content-studio-repair.md", "docs/stage-12-4-runtime.md"],
+      "tests": ["content-studio", "content-validation", "content-uploads", "curriculum-content-ui", "offline", "published-content", "v2-responses", "v2-attempt", "sync"],
+      "manual": "Use --content-upload: in Studio Setup create draft unit/past paper, rename its label with key unchanged, then select a destination and paste complete V2 JSON. Validate chunks in reverse order, inspect source ranges and replace one corrected chunk; merged/exported/cropped questions remain in source order. Upload/retry, private code-panel and option-row preview, exam feedback lock, written self-assessment exclusion, preview-only public refusal, role switch and narrow viewport. For hosted browser uploads, verify exact UPLOAD_ALLOWED_ORIGINS OPTIONS preflight. Apply reviewed scoped migration before Edge/client deployment; authenticated hosted R2 acceptance remains separate."
     },
     "department-modules": {
       "revision": 2,

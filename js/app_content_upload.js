@@ -154,9 +154,12 @@
       const manifestBlob = await read('manifest.json');
       const manifest = JSON.parse(await manifestBlob.text());
       const p = manifest.packs[packIndex], blob = await read(p.packId + '.json');
-      const pack=JSON.parse(await blob.text());
-      const renderer=pack.questions.some(q=>q.body)?await import('/js/question_renderer.js'):null;
-      assertCurrent(s); s.preview={manifest,pack,questions:pack.questions,renderer,images:{},packIndex,questionIndex:0,byName,mode:'practice',answers:Object.create(null),submitted:false,responseApi:null};
+      const received=JSON.parse(await blob.text());
+      const v2=received.questions.some(q=>q.body);
+      const pack=v2?window.MoraContentSchema.orderPack(received):received;
+      const renderer=v2?await import('/js/question_renderer.js'):null;
+      assertCurrent(s); s.preview={manifest,pack,questions:pack.questions,renderer,images:{},packIndex,questionIndex:0,byName,mode:'practice',responseApi:null};
+      if(v2)resetPreviewAttempt(s.preview,s.owner);
       await previewImage(s);
     } catch (e) { if (current(s)) { release(s); s.preview=null; s.message = e.message; } }
     finally { if (current(s)) { s.busy = false; draw(s); } }
@@ -202,6 +205,26 @@
     const ref=p.manifest.questionImages[q.id];
     return ref ? [ref.assetId] : [];
   }
+  function resetPreviewAttempt(p,owner) {
+    if(!window.MoraV2Attempt)throw Error('V2 preview runtime unavailable. Reload the app.');
+    p.attempt=window.MoraV2Attempt.create({moduleKey:p.manifest.moduleKey,
+      contentVersionId:p.manifest.versionId,ownerId:owner,questions:p.questions,mode:p.mode,
+      saveAnswer:()=>{throw Error('PREVIEW_SAVE_FORBIDDEN');},
+      saveSession:()=>{throw Error('PREVIEW_SAVE_FORBIDDEN');}});
+    p.responseApi=null;p.summaryStatus=null;
+  }
+  function syncPreviewAnswer(p,q) {
+    if(!p.attempt||p.attempt.state()==='complete'||!p.responseApi)return;
+    const value=p.responseApi.getAnswer();
+    if(JSON.stringify(value)!==JSON.stringify(p.attempt.getAnswer(q.id)))p.attempt.setAnswer(q.id,value);
+  }
+  function previewSummary(p) {
+    const s=p.attempt.summary();
+    return `${s.automaticCorrect}/${s.automaticTotal} automatic correct · ${s.manualCompleted}/${s.manualTotal} manual completed`+
+      (s.selfAssessedCorrect+s.selfAssessedPartial+s.selfAssessedIncorrect?
+        ` · Self-assessed: ${s.selfAssessedCorrect} correct, ${s.selfAssessedPartial} partial, ${s.selfAssessedIncorrect} incorrect`:'')+
+      '. Nothing was saved.';
+  }
   async function previewImage(s, reload = false) {
     const p=s.preview,q=p.questions[p.questionIndex],required=questionImageIds(p,q);
     for(const id of required) {
@@ -219,7 +242,7 @@
   async function selectQuestion(s,index,reloadImage=false) {
     if(s.busy)return;
     const p=s.preview,previous=p.questions[p.questionIndex];
-    if(previous?.body && p.responseApi)p.answers[previous.id]=p.responseApi.getAnswer();
+    if(previous?.body)syncPreviewAnswer(p,previous);
     s.busy=true;s.controller=new AbortController();p.questionIndex=index;draw(s);
     try{await previewImage(s,reloadImage);if(current(s)&&reloadImage)s.message='Image reloaded.';}catch(e){if(current(s))s.message=e.message;}
     finally{if(current(s)){s.busy=false;draw(s);}}
@@ -263,21 +286,16 @@
           const label=mode==='practice'?'Practice preview':'Exam preview';
           const control=button(label,()=>{
             if(p.mode===mode)return;
-            p.mode=mode;p.answers=Object.create(null);p.submitted=false;p.responseApi=null;s.message='Preview reset. Nothing was saved.';draw(s);
+            p.mode=mode;resetPreviewAttempt(p,s.owner);s.message='Preview reset. Nothing was saved.';draw(s);
           });
           control.disabled=s.busy || p.mode===mode;navigation.append(control);
         }
-        if(p.mode==='exam'&&!p.submitted){
-          navigation.append(button('Submit preview exam',()=>{
-            if(p.responseApi)p.answers[q.id]=p.responseApi.getAnswer();
-            p.submitted=true;
-            const results=p.questions.map(item=>window.MoraQuestionRuntime.grade(item,p.answers[item.id]));
-            const automatic=results.filter(result=>result.automatic);
-            const correct=automatic.filter(result=>result.correct).length;
-            const manual=results.length-automatic.length;
-            s.message=`Preview exam: ${correct}/${automatic.length} automatic answers correct${manual?`; ${manual} manual response${manual===1?'':'s'} excluded`:''}. Nothing was saved.`;
-            draw(s);
+        if(p.attempt.state()!=='complete'){
+          navigation.append(button(p.mode==='exam'?'Submit preview exam':'Finish practice preview',()=>{
+            syncPreviewAnswer(p,q);p.attempt.complete();s.message='Preview completed. Nothing was saved.';draw(s);
           }));
+        }else{
+          p.summaryStatus=node('p',previewSummary(p));p.summaryStatus.setAttribute('role','status');navigation.append(p.summaryStatus);
         }
       }
       navigation.append(node('p','Pack '+(p.packIndex+1)+' / '+p.manifest.packs.length+' · Question '+(index+1)+' / '+p.questions.length));
@@ -293,8 +311,11 @@
         host.setAttribute('data-mora-block-render','preview');
         for(const [id,url] of Object.entries(p.images))images[id]={src:url,alt:p.pack.images?.[id]?.alt||''};
         section.append(node('p','Private preview — answers are never saved. Matching uses pair selectors; manual questions use self-assessment.'));
-        p.responseApi=p.renderer.renderQuestion(host,q,{images,stimuli:p.pack.stimuli||{}},{questionNumber:index+1,mode:p.mode,response:p.answers[q.id],locked:p.submitted,onChange:()=>{p.answers[q.id]=p.responseApi.getAnswer();}});
-        if(p.submitted)p.responseApi.checkAnswer();
+        p.responseApi=p.renderer.renderQuestion(host,q,{images,stimuli:p.pack.stimuli||{}},{questionNumber:index+1,mode:p.mode,
+          response:p.attempt.getAnswer(q.id),locked:p.attempt.state()==='complete',
+          onChange:()=>syncPreviewAnswer(p,q),
+          onSelfMark:assessment=>{syncPreviewAnswer(p,q);p.attempt.selfAssess(q.id,assessment);if(p.summaryStatus)p.summaryStatus.textContent=previewSummary(p);}});
+        if(p.attempt.state()==='complete')p.responseApi.checkAnswer();
         for(const id of q.images||[])p.renderer.renderBlocks([{type:'image',assetId:id}],host,{images});
         section.append(host);
       } else {

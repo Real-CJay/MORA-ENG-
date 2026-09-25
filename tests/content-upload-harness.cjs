@@ -51,7 +51,7 @@ async function handle(req,res,pathname){
       </script><script>window.MoraCurriculum={
         adminSnapshot:async()=>{const response=await fetch('/__content-curriculum',{headers:{Authorization:'Bearer '+getUserId()}});if(!response.ok)throw Error('CATALOG_UNAVAILABLE');return response.json();},
         write:async(entity,action,id,patch,revision)=>{const response=await fetch('/__content-curriculum',{method:'POST',headers:{Authorization:'Bearer '+getUserId(),'Content-Type':'application/json'},body:JSON.stringify({entity,action,id,patch,revision})});const result=await response.json();if(!response.ok)throw Error(result.error);return result.revision;}
-      };</script><script src="/js/curriculum_content_metadata.js"></script><script src="/js/content_schema.js"></script><script src="/js/question_runtime.js"></script><script src="/js/app_content_upload.js"></script><script src="/js/app_content_studio.js"></script><script>MoraContentStudio.open({host:document.getElementById('host')});</script>`);
+      };</script><script src="/js/curriculum_content_metadata.js"></script><script src="/js/content_schema.js"></script><script src="/js/question_runtime.js"></script><script src="/js/app_v2_responses.js"></script><script src="/js/app_v2_attempt.js"></script><script src="/js/app_content_upload.js"></script><script src="/js/app_content_studio.js"></script><script>MoraContentStudio.open({host:document.getElementById('host')});</script>`);
     }else if(pathname==='/__content-fixture'){
       res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({drafts:(await f.db.query('select count(*) from mora_private.content_drafts')).rows[0].count,objects:f.objects.size}));
     }else if(pathname==='/__content-curriculum'){

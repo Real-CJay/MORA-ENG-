@@ -42,7 +42,9 @@ test('practice feedback is immediate; returned values cannot edit captured answe
   a.setAnswer('one','b');assert.equal(a.feedback('one').correct,true);
   assert.equal(a.getAnswer('one'),'b');
   assert.throws(()=>a.setAnswer('unknown','b'),/UNKNOWN_QUESTION/);
-  assert.throws(()=>a.selfAssess('two','correct'),/ATTEMPT_NOT_COMPLETE/);
+  a.setAnswer('two','A synthetic explanation');
+  assert.equal(a.selfAssess('two','correct').selfAssessment,'correct');
+  assert.equal(a.complete().summary.selfAssessedCorrect,1);
 });
 test('failed queueing retries the same receipt, without a duplicate session',async()=>{
   let time=0,serial=0,fail=true;
