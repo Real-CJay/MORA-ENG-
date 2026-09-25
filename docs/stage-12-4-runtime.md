@@ -121,3 +121,7 @@ At Question 4, an empty response has disabled self-mark buttons after submit;
 with a response, choosing **Partially correct** updates the separate manual
 summary. The page must continue to say that nothing was saved. This check does
 not deploy or publish content.
+
+The remaining student integration, restricted free delivery and public release
+checkpoints are specified in `docs/stage-12-4-v2-completion-plan.md`. These
+local runtime tests do not prove those checkpoints complete.

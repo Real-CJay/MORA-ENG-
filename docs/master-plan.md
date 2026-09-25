@@ -373,6 +373,15 @@ do not create another hosted project. Production SQL and deployment need separat
 authorization. Existing department mappings are explicit admin actions, not guessed
 by the migration.
 
+For the remaining V2 delivery work, follow the ordered, independently verified
+checkpoints in `docs/stage-12-4-v2-completion-plan.md`. This is an execution
+handoff for 12.4.b–c, not an extra stage or deployment authorization. In
+particular, scoped publication uses `content_entry_publication` by placement,
+bucket and entry; the older module-wide publication table is not the student
+delivery head. Keep public V2 gated until restricted delivery, student runtime,
+progress/offline behavior and private-ID reconciliation all pass. Have a human
+review each checkpoint before asking another coding agent to continue.
+
 Stage 12 acceptance: admin/student/guest permissions; unchanged existing admin
 tabs; hierarchy and shared IDs; draft confidentiality; revision conflicts;
 failed/retried uploads; incompatible imports rejected; existing and newly
