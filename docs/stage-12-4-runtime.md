@@ -166,3 +166,9 @@ error without replacing a prior copy. This frontend and restricted delivery
 backend are **not deployed** by the local commits. Multi-unit attempts,
 structured history/retry, hosted acceptance and public V2 publication remain
 unfinished. The public V2 publication gate stays closed.
+
+History now rejects account-switched responses, shows legacy sessions if both
+V2 tables are absent, and does not hide unrelated database errors as an empty
+list. It escapes V2 module labels before display. Run `node --test
+tests/v2-history-integration.test.cjs` for these synthetic checks. This is not
+yet structured per-attempt answer review or retry.

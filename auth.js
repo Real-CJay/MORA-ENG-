@@ -584,7 +584,10 @@ async function dbLoadV2History(moduleKey) {
     dbRun('V2 sessions',()=>_sb.from('v2_quiz_sessions').select('operation_id,module_key,content_version_id,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at')
       .eq('user_id',owner).eq('module_key',moduleKey).order('completed_at',{ascending:false}).limit(100))
   ]);
-  if(answersResult.error||sessionsResult.error)throw answersResult.error||sessionsResult.error;
+  const missingV2=error=>['42P01','PGRST205'].includes(error?.code);
+  if((answersResult.error||sessionsResult.error)&&
+    !(missingV2(answersResult.error)&&missingV2(sessionsResult.error)))
+    throw answersResult.error||sessionsResult.error;
   if(generation!==authGeneration||owner!==getUserId())throw new Error('Account changed');
   const answers=new Map((answersResult.data||[]).map(row=>[[row.content_version_id,row.question_id].join('|'),row]));
   const sessions=sessionsResult.data||[];
@@ -605,19 +608,23 @@ async function dbLoadV2History(moduleKey) {
 
 // ── Load quiz history ─────────────────────────────────────────────────────────
 async function dbLoadHistory(limit = 30) {
+  const ownerAtStart=getUserId(),generation=authGeneration;
   let legacy = [];
   let v2 = [];
   if (isGuest()) {
     legacy = getGuestSessions().slice().sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at)).slice(0, limit);
     v2 = getGuestV2Sessions().map(v2SessionRow).sort((a, b) => Date.parse(b.completed_at) - Date.parse(a.completed_at)).slice(0, limit);
   } else {
-    const owner = getUserId();
+    const owner = ownerAtStart;
     const [legacyRes, v2Res] = await Promise.all([
       dbRun('dbLoadHistoryLegacy', () => _sb.from('quiz_sessions').select('*').eq('user_id', owner).order('completed_at', { ascending: false }).limit(limit)),
       dbRun('dbLoadHistoryV2', () => _sb.from('v2_quiz_sessions').select('*').eq('user_id', owner).order('completed_at', { ascending: false }).limit(limit))
     ]);
+    if(legacyRes.error)throw legacyRes.error;
+    if(v2Res.error&&!['42P01','PGRST205'].includes(v2Res.error.code))throw v2Res.error;
+    if(generation!==authGeneration||owner!==getUserId())throw Error('Account changed');
     legacy = legacyRes.data || [];
-    v2 = v2Res.data || [];
+    v2 = v2Res.error?[]:(v2Res.data || []);
     
     if (window.MoraProgressOutbox) {
       const pending = await window.MoraProgressOutbox.pending(owner);
@@ -627,6 +634,7 @@ async function dbLoadHistory(limit = 30) {
       }
     }
   }
+  if(generation!==authGeneration||ownerAtStart!==getUserId())throw Error('Account changed');
   
   legacy.forEach(s => s._isV2 = false);
   v2.forEach(s => s._isV2 = true);
@@ -1088,7 +1096,7 @@ async function renderHistory() {
           <div style="font-size:1.6rem;font-weight:700;color:` + color + `;font-family:'DM Mono',monospace;
                       min-width:52px;text-align:center;">` + (pct !== null ? pct + '%' : '-') + `</div>
           <div style="flex:1;min-width:120px;">
-            <div style="font-weight:600;font-size:0.92rem;">` + (typeof SUBJECTS !== 'undefined' && SUBJECTS[s.module_key] ? SUBJECTS[s.module_key].label : s.module_key) + ` (V2)</div>
+            <div style="font-weight:600;font-size:0.92rem;">` + MoraAppHelpers.escapeHTML(typeof SUBJECTS !== 'undefined' && SUBJECTS[s.module_key] ? SUBJECTS[s.module_key].label : s.module_key) + ` (V2)</div>
             <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
               ` + modeStr + ` &nbsp;&middot;&nbsp; ` + scoreText + `
             </div>
