@@ -36,6 +36,32 @@ test('guest V2 answers and sessions stay separate from legacy scores and have ma
   assert.equal(Object.hasOwn(history.sessions[0],'score'),false);
   await assert.rejects(saveSession('synthetic','version_one','exam',{automaticCorrect:2,automaticTotal:1,manualTotal:0,manualCompleted:0},12),/Invalid V2 session/);
 });
+test('guest attempts preserve separate answers to the same question',async()=>{
+  let answers={};
+  const ctx={crypto:{randomUUID},TextEncoder,authGeneration:0,getUserId:()=>null,
+    getGuestV2Answers:()=>answers,saveGuestV2Answers:value=>{answers=value;},
+    getGuestV2Sessions:()=>[],window:{MoraProgressOutbox:{pending:async()=>[]}}};
+  vm.createContext(ctx);vm.runInContext(saving,ctx);
+  const response={formatVersion:2,contentVersionId:'version_one',questionId:'q_one',mode:'single',value:'A'};
+  await ctx.dbSaveV2Answer('synthetic',response,null,{sessionId:randomUUID(),position:1});
+  await ctx.dbSaveV2Answer('synthetic',{...response,value:'B'},null,{sessionId:randomUUID(),position:1});
+  assert.deepEqual(Object.values(answers).map(op=>op.payload.response.value),['A','B']);
+});
+test('signed-in saves include bounded attempt links and pinned sources',async()=>{
+  const queued=[],sessionId=randomUUID();
+  const ctx={TextEncoder,structuredClone,getUserId:()=> 'account_a',
+    queueProgress:async(type,payload)=>{queued.push({type,payload});return randomUUID();}};
+  vm.createContext(ctx);vm.runInContext(saving,ctx);
+  const response={formatVersion:2,contentVersionId:'version_one',questionId:'q_one',mode:'single',value:'a'};
+  await ctx.dbSaveV2Answer('synthetic',response,null,{sessionId,position:1});
+  await ctx.dbSaveV2Session('synthetic','version_one','exam',
+    {automaticCorrect:1,automaticTotal:1,manualTotal:0,manualCompleted:0},12,
+    {sources:[{placementId:'place_one',bucket:'pastPaper',entryId:'paper_one',versionId:'version_one'}]});
+  assert.equal(queued[0].payload.sessionId,sessionId);
+  assert.equal(queued[0].payload.position,1);
+  assert.equal(queued[1].payload.sources[0].entryId,'paper_one');
+  await assert.rejects(ctx.dbSaveV2Answer('synthetic',response,null,{sessionId,position:5001}),/Invalid V2 attempt link/);
+});
 test('account-scoped history overlays pending answers but rejects late account responses',async()=>{
   let owner='A',release;
   let reply=new Promise(resolve=>{release=resolve;});

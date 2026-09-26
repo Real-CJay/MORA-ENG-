@@ -63,10 +63,32 @@ test('V2 history renders database labels as text',async()=>{
     completed_at:'2026-01-01T00:00:00Z'}],
     SUBJECTS:{remote:{label:'<img src=x onerror=alert(1)>'}},
     MoraAppHelpers:{escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')},
-    Date};
+    Date,document:{addEventListener(){}}};
   vm.createContext(ctx);vm.runInContext(auth.slice(from,to),ctx);
   const html=await ctx.renderHistory();
   assert.match(html,/&lt;img/);
   assert.doesNotMatch(html,/<img/);
   assert.match(html,/Manual: 1\/1/);
+});
+test('saved responses are inserted as text, never interpreted as HTML',async()=>{
+  const from=auth.indexOf("document.addEventListener('click',async event=>{",auth.indexOf('async function renderHistory()'));
+  const to=auth.indexOf('// ── Stats Screen',from);
+  let handler;
+  const id='00000000-0000-0000-0000-000000000001';
+  const make=tag=>({tag,children:[],style:{},setAttribute(){},append(...items){
+    for(const item of items){item.parent=this;this.children.push(item);}
+  },remove(){if(this.parent)this.parent.children=this.parent.children.filter(item=>item!==this);}});
+  const host={...make('host'),isConnected:true,dataset:{},
+    getAttribute:()=>id,replaceChildren(){this.children=[];},querySelector:()=>null};
+  const button={getAttribute:()=>id,parentElement:{querySelector:()=>host},disabled:false};
+  const ctx={document:{addEventListener:(_name,fn)=>{handler=fn;},createElement:make},
+    state:{screen:'history'},authGeneration:0,getUserId:()=>null,
+    dbLoadV2AttemptReview:async()=>({answers:[{position:1,
+      response:{questionId:'q_one',value:'<img src=x onerror=alert(1)>'},selfAssessment:null}],total:1})};
+  vm.createContext(ctx);vm.runInContext(auth.slice(from,to),ctx);
+  await handler({target:{closest:selector=>selector==='[data-v2-history-review]'?button:null},preventDefault(){}});
+  const row=host.children.find(child=>child.tag==='article');
+  assert.equal(row.children[1].textContent,'<img src=x onerror=alert(1)>');
+  assert.equal(row.children[1].innerHTML,undefined);
+  assert.equal(button.disabled,false);
 });

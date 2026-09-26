@@ -6091,6 +6091,8 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null) {
     state.v2Attempt = window.MoraV2Attempt.create({
       moduleKey: scope.moduleKey,
       contentVersionId: state.v2Entry.versionId,
+      sources:scope.placementId==='unknown'?[]:[{placementId:scope.placementId,bucket:scope.bucket,
+        entryId:scope.entryId,versionId:state.v2Entry.versionId}],
       ownerId: ownerId === 'guest' ? null : ownerId,
       questions: retryQuestions,
       mode,
@@ -6130,6 +6132,8 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null) {
     state.v2Attempt = window.MoraV2Attempt.create({
       moduleKey: scope.moduleKey,
       contentVersionId: entry.versionId,
+      sources:scope.placementId==='unknown'?[]:[{placementId:scope.placementId,bucket:scope.bucket,
+        entryId:scope.entryId,versionId:entry.versionId}],
       ownerId: ownerAtStart === 'guest' ? null : ownerAtStart,
       questions: entry.questions,
       mode,

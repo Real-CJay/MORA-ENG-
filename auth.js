@@ -520,6 +520,10 @@ async function dbSaveSession(subject, appMode, score, total, timeTaken, countdow
 // not a cloud acknowledgement; MoraProgressOutbox retains it until receipt.
 async function dbSaveV2Answer(moduleKey, response, selfAssessment = null, metadata = {}) {
   const validId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(value);
+  const validUuid=value=>typeof value==='string'&&/^[a-f0-9-]{36}$/i.test(value);
+  const linked=Object.prototype.hasOwnProperty.call(metadata,'sessionId');
+  if(linked&&(!validUuid(metadata.sessionId)||!Number.isSafeInteger(metadata.position)||
+      metadata.position<1||metadata.position>5000))throw new Error('Invalid V2 attempt link');
   if (!validId(moduleKey)||!validId(response?.contentVersionId)||!validId(response?.questionId)||
       response?.formatVersion !== 2 || Object.keys(response).length !== 5 ||
       !['single','multiple','numeric','text','matching','manual','self_mark'].includes(response.mode)||
@@ -530,12 +534,13 @@ async function dbSaveV2Answer(moduleKey, response, selfAssessment = null, metada
     throw new Error('Invalid V2 response');
   const payload = { moduleKey, contentVersionId:response.contentVersionId,
     questionId:response.questionId, response, selfAssessment };
+  if(linked){payload.sessionId=metadata.sessionId;payload.position=metadata.position;}
   const owner = Object.prototype.hasOwnProperty.call(metadata,'userId') ? metadata.userId : getUserId();
   if (owner) return queueProgress('v2_answer',payload,{...metadata,userId:owner});
   const operation = { operationId:metadata.operationId||crypto.randomUUID(),type:'v2_answer',
     occurredAt:metadata.occurredAt||new Date().toISOString(),payload };
   const answers=getGuestV2Answers();
-  answers[[moduleKey,response.contentVersionId,response.questionId].join('|')]=operation;
+  answers[linked?operation.operationId:[moduleKey,response.contentVersionId,response.questionId].join('|')]=operation;
   saveGuestV2Answers(answers);
   return operation.operationId;
 }
@@ -552,6 +557,19 @@ async function dbSaveV2Session(moduleKey,contentVersionId,appMode,summary,timeTa
   const payload={moduleKey,contentVersionId,appMode,automaticCorrect:summary.automaticCorrect,
     automaticTotal:summary.automaticTotal,manualTotal:summary.manualTotal,
     manualCompleted:summary.manualCompleted,timeTaken};
+  if(Object.prototype.hasOwnProperty.call(metadata,'sources')){
+    if(!Array.isArray(metadata.sources)||metadata.sources.length>100)
+      throw new Error('Invalid V2 attempt sources');
+  }
+  if(metadata.sources?.length){
+    if(metadata.sources.some(source=>!source||Object.keys(source).length!==4||
+         !['placementId','bucket','entryId','versionId'].every(key=>typeof source[key]==='string')||
+         !['pastUnit','pastPaper','targetNormal','targetHard'].includes(source.bucket)||
+         ![source.placementId,source.entryId,source.versionId].every(validId))||
+       metadata.sources[0].versionId!==contentVersionId)
+      throw new Error('Invalid V2 attempt sources');
+    payload.sources=structuredClone(metadata.sources);
+  }
   const owner=Object.prototype.hasOwnProperty.call(metadata,'userId') ? metadata.userId : getUserId();
   if(owner)return queueProgress('v2_session',payload,{...metadata,userId:owner});
   const operation={operationId:metadata.operationId||crypto.randomUUID(),type:'v2_session',
@@ -569,7 +587,8 @@ function v2SessionRow(operation) {
   const p=operation.payload;
   return {operation_id:operation.operationId,module_key:p.moduleKey,content_version_id:p.contentVersionId,
     app_mode:p.appMode,client_automatic_correct:p.automaticCorrect,client_automatic_total:p.automaticTotal,
-    manual_total:p.manualTotal,manual_completed:p.manualCompleted,time_taken:p.timeTaken,completed_at:operation.occurredAt};
+    manual_total:p.manualTotal,manual_completed:p.manualCompleted,time_taken:p.timeTaken,
+    source_versions:p.sources||null,completed_at:operation.occurredAt};
 }
 
 async function dbLoadV2History(moduleKey) {
@@ -604,6 +623,45 @@ async function dbLoadV2History(moduleKey) {
   if(generation!==authGeneration||owner!==getUserId())throw new Error('Account changed');
   return {answers:[...answers.values()].sort((a,b)=>Date.parse(b.answered_at)-Date.parse(a.answered_at)),
     sessions:sessions.sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at))};
+}
+
+// Read one immutable attempt's responses. The cloud RPC joins owner-scoped
+// receipt links; pending/guest operations use the same stable session ID.
+async function dbLoadV2AttemptReview(sessionId,offset=0,limit=100){
+  if(typeof sessionId!=='string'||!/^[a-f0-9-]{36}$/i.test(sessionId)||
+     !Number.isSafeInteger(offset)||offset<0||offset>5000||
+     !Number.isSafeInteger(limit)||limit<1||limit>100)
+    throw new Error('Invalid V2 review request');
+  const owner=getUserId(),generation=authGeneration;
+  const operations=owner?await window.MoraProgressOutbox.pending(owner):
+    [...Object.values(getGuestV2Answers()),...getGuestV2Sessions()];
+  if(generation!==authGeneration||owner!==getUserId())throw new Error('Account changed');
+  const pendingSession=operations.find(op=>op.type==='v2_session'&&op.operationId===sessionId);
+  const pendingAnswers=operations.filter(op=>op.type==='v2_answer'&&
+    op.payload?.sessionId===sessionId&&op.payload.position>offset&&
+    op.payload.position<=offset+limit);
+  let cloud=null;
+  if(owner){
+    const result=await dbRun('V2 attempt review',()=>_sb.rpc('load_v2_attempt_review',{
+      p_session_id:sessionId,p_offset:offset,p_limit:limit}));
+    if(generation!==authGeneration||owner!==getUserId())throw new Error('Account changed');
+    if(result.error&&!pendingSession)throw result.error;
+    if(!result.error)cloud=result.data;
+  }
+  const session=cloud?.session||(pendingSession?v2SessionRow(pendingSession):null);
+  if(!session)throw new Error('V2 attempt is unavailable');
+  const byPosition=new Map((cloud?.answers||[]).map(row=>[row.position,row]));
+  for(const op of pendingAnswers){
+    const position=op.payload.position,prior=byPosition.get(position);
+    if(!prior||Date.parse(op.occurredAt)>=Date.parse(prior.answeredAt))
+      byPosition.set(position,{position,response:op.payload.response,
+        selfAssessment:op.payload.selfAssessment,answeredAt:op.occurredAt});
+  }
+  return {session,answers:[...byPosition.values()].sort((a,b)=>a.position-b.position),
+    total:Math.max(Number.isSafeInteger(cloud?.total)?cloud.total:0,
+      ...operations.filter(op=>op.type==='v2_answer'&&op.payload?.sessionId===sessionId&&
+        Number.isSafeInteger(op.payload.position)&&op.payload.position>=1&&op.payload.position<=5000)
+        .map(op=>op.payload.position),0)};
 }
 
 // ── Load quiz history ─────────────────────────────────────────────────────────
@@ -1089,6 +1147,8 @@ async function renderHistory() {
        if (hasAuto) scoreText += `Auto: ` + s.client_automatic_correct + `/` + s.client_automatic_total;
        if (s.manual_total > 0) scoreText += (scoreText ? ' &middot; ' : '') + `Manual: ` + s.manual_completed + `/` + s.manual_total;
        if (!hasAuto && s.manual_total === 0) scoreText = 'No scorable items';
+       const reviewId=typeof s.operation_id==='string'&&/^[a-f0-9-]{36}$/i.test(s.operation_id)
+         ? s.operation_id : null;
        
        return `
         <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;
@@ -1102,6 +1162,10 @@ async function renderHistory() {
             </div>
           </div>
           <div style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap;">` + dateStr + `</div>
+          ` + (reviewId?`<div style="width:100%;">
+            <button type="button" class="v2-history-review-btn" data-v2-history-review="`+reviewId+`">View saved responses</button>
+            <div class="v2-history-detail" data-v2-history-detail="`+reviewId+`" aria-live="polite"></div>
+          </div>`:'') + `
         </div>
        `;
     }
@@ -1143,6 +1207,69 @@ async function renderHistory() {
     ${rows}
   </div>`;
 }
+
+document.addEventListener('click',async event=>{
+  const first=event.target.closest?.('[data-v2-history-review]');
+  const more=event.target.closest?.('[data-v2-review-more]');
+  const button=first||more;
+  if(!button)return;
+  event.preventDefault();
+  const sessionId=button.getAttribute(first?'data-v2-history-review':'data-v2-review-more');
+  const host=first?button.parentElement?.querySelector('[data-v2-history-detail]'):
+    button.closest('[data-v2-history-detail]');
+  if(!host||host.getAttribute('data-v2-history-detail')!==sessionId)return;
+  const generation=authGeneration,owner=getUserId(),offset=first?0:Number(host.dataset.nextOffset||0);
+  const requestId=String(Number(host.dataset.requestId||0)+1);
+  host.dataset.requestId=requestId;
+  if(first)host.replaceChildren();
+  button.disabled=true;
+  const status=document.createElement('p');status.setAttribute('role','status');
+  status.textContent='Loading saved responses…';host.append(status);
+  const current=()=>host.isConnected&&host.dataset.requestId===requestId&&
+    generation===authGeneration&&owner===getUserId()&&state.screen==='history';
+  try{
+    const page=await dbLoadV2AttemptReview(sessionId,offset,100);
+    if(!current())return;
+    status.remove();
+    host.querySelector('[data-v2-review-more]')?.remove();
+    if(offset===0){
+      const note=document.createElement('p');
+      note.className='v2-history-review-note';
+      note.textContent='These are your saved responses. Full question review is not available yet.';
+      host.append(note);
+    }
+    if(!page.answers.length&&offset===0){
+      const empty=document.createElement('p');
+      empty.textContent='Detailed responses were not recorded for this older attempt.';
+      host.append(empty);
+    }
+    for(const item of page.answers){
+      const row=document.createElement('article');row.className='review-item';
+      const title=document.createElement('strong');
+      title.textContent=`Question ${item.position} · ${item.response?.questionId||'Unknown ID'}`;
+      const value=document.createElement('pre');value.style.whiteSpace='pre-wrap';
+      value.style.overflowWrap='anywhere';
+      value.textContent=typeof item.response?.value==='string'?item.response.value:
+        JSON.stringify(item.response?.value??null);
+      row.append(title,value);
+      if(item.selfAssessment){
+        const assessment=document.createElement('p');
+        assessment.textContent=`Self-assessed: ${item.selfAssessment}`;
+        row.append(assessment);
+      }
+      host.append(row);
+    }
+    host.dataset.nextOffset=String(offset+100);
+    if(offset+100<page.total){
+      const next=document.createElement('button');next.type='button';
+      next.className='v2-history-review-btn';
+      next.setAttribute('data-v2-review-more',sessionId);
+      next.textContent='Load more responses';host.append(next);
+    }
+  }catch(_){
+    if(current())status.textContent='Could not load saved responses. Try again.';
+  }finally{if(current())button.disabled=false;}
+});
 
 // ── Stats Screen ──────────────────────────────────────────────────────────────
 async function renderStats() {

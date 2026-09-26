@@ -71,7 +71,19 @@ test('self-assessment queues a new answer receipt after completion',async()=>{
   assert.deepEqual(f.saved.map(call=>[call[0],call[2]?.questionId,call.at(-1).operationId]),[
     ['answer','one','op_2'],['answer','two','op_3'],['session',undefined,'op_1'],['answer','two','op_4']]);
   assert.ok(f.saved.every(call=>call.at(-1).userId==='user_a'));
+  assert.deepEqual(f.saved.filter(call=>call[0]==='answer').map(call=>
+    [call.at(-1).sessionId,call.at(-1).position]),[['op_1',1],['op_1',2],['op_1',2]]);
   assert.throws(()=>a.selfAssess('one','correct'),/INVALID_V2_RESPONSE/);
+});
+test('source versions are pinned before an attempt and sent with its session',async()=>{
+  const sources=[{placementId:'place_one',bucket:'pastUnit',entryId:'unit_one',versionId:'version_one'}];
+  let captured;
+  const attempt=create({moduleKey:'synthetic',contentVersionId:'version_one',ownerId:'user_a',
+    questions:[questions[0]],sources,saveAnswer:async(_m,_r,_a,meta)=>meta.operationId,
+    saveSession:async(_m,_v,_mode,_sum,_time,meta)=>{captured=meta.sources;return meta.operationId;}});
+  sources[0].entryId='changed';
+  attempt.setAnswer('one','b');attempt.complete();await attempt.persist();
+  assert.equal(captured[0].entryId,'unit_one');
 });
 test('an unconfirmed queue result is retried with the same operation ID',async()=>{
   const calls=[];let confirm=false,serial=0;

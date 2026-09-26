@@ -8090,3 +8090,17 @@ html[data-theme="light"] .lp-start-practicing.secondary:hover {
 [data-mora-block-render] .mq-code-block { border:1px solid var(--border); border-radius:10px; }
 [data-mora-block-render] .mq-code-pre { overflow-x:auto; }
 @media(max-width:600px) { [data-mora-block-render] .mq-option { grid-template-columns:auto 28px minmax(0,1fr); gap:7px; padding:9px; } [data-mora-block-render] .mq-matching-row { grid-template-columns:1fr; } }
+.v2-history-review-btn {
+  margin-top: .45rem;
+  padding: .45rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.v2-history-review-btn:hover { border-color: var(--accent); }
+.v2-history-review-btn:disabled { opacity: .6; cursor: wait; }
+.v2-history-detail { margin-top: .6rem; }
+.v2-history-review-note { color: var(--text-muted); font-size: .82rem; }

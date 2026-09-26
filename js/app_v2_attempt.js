@@ -9,15 +9,17 @@
     for(const child of Object.values(value))freeze(child);Object.freeze(value);
   }return value;}
   function create(options) {
-    const {moduleKey,contentVersionId,ownerId,questions,mode='practice',now=()=>Date.now(),
+    const {moduleKey,contentVersionId,ownerId,questions,sources=[],mode='practice',now=()=>Date.now(),
       saveAnswer,saveSession,operationId=()=>crypto.randomUUID()}=options||{};
     if(!Object.hasOwn(options||{},'ownerId')||!validId(moduleKey)||!validId(contentVersionId)||
       (ownerId!==null&&!validId(ownerId))||
       !['practice','exam'].includes(mode)||
-      !Array.isArray(questions)||!questions.length||questions.length>10000||
+      !Array.isArray(questions)||!questions.length||questions.length>5000||
+      !Array.isArray(sources)||sources.length>100||
       typeof now!=='function'||typeof saveAnswer!=='function'||typeof saveSession!=='function')
       throw Error('INVALID_V2_ATTEMPT');
-    const items=freeze(copy(questions)),byId=new Map(),responses=new Map(),assessments=new Map(),records=new Map();
+    const items=freeze(copy(questions)),pinnedSources=freeze(copy(sources)),
+      byId=new Map(),responses=new Map(),assessments=new Map(),records=new Map();
     for(const question of items){
       if(!validId(question?.id)||byId.has(question.id))throw Error('INVALID_V2_ATTEMPT');
       root.MoraV2Responses.capture(question,null,contentVersionId);
@@ -58,13 +60,13 @@
       if(result)return result;
       completedAt=now();
       const marks=[];
-      for(const question of items){
+      for(const [index,question] of items.entries()){
         const response=responses.get(question.id)||freeze(root.MoraV2Responses.capture(question,null,contentVersionId));
         const assessment=assessments.get(question.id)||null;
         const mark=root.MoraV2Responses.mark(question,response,contentVersionId,assessment);
         const answerOperationId=operationId();
         if(!validId(answerOperationId))throw Error('INVALID_V2_ATTEMPT');
-        records.set(question.id,{response,assessment,operationId:answerOperationId,saved:false,
+        records.set(question.id,{response,assessment,operationId:answerOperationId,position:index+1,saved:false,
           occurredAt:new Date(completedAt).toISOString()});
         marks.push(mark);
       }
@@ -104,13 +106,15 @@
           if(record.saved)continue;
           const savedId=record.operationId;
           const acknowledged=await saveAnswer(moduleKey,copy(record.response),record.assessment,
-            {operationId:savedId,occurredAt:record.occurredAt,userId:ownerId});
+            {operationId:savedId,occurredAt:record.occurredAt,userId:ownerId,
+              sessionId:sessionOperationId,position:record.position});
           if(acknowledged!==savedId)throw Error('V2_SAVE_NOT_QUEUED');
           if(record.operationId===savedId)record.saved=true;
         }
         if(!sessionSaved){
           const acknowledged=await saveSession(moduleKey,contentVersionId,mode,result.summary,result.timeTaken,
-            {operationId:sessionOperationId,occurredAt:new Date(completedAt).toISOString(),userId:ownerId});
+            {operationId:sessionOperationId,occurredAt:new Date(completedAt).toISOString(),userId:ownerId,
+              sources:copy(pinnedSources)});
           if(acknowledged!==sessionOperationId)throw Error('V2_SAVE_NOT_QUEUED');
           sessionSaved=true;
         }

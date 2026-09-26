@@ -170,8 +170,9 @@ unfinished. The public V2 publication gate stays closed.
 History now rejects account-switched responses, shows legacy sessions if both
 V2 tables are absent, and does not hide unrelated database errors as an empty
 list. It escapes V2 module labels before display. Run `node --test
-tests/v2-history-integration.test.cjs` for these synthetic checks. This is not
-yet structured per-attempt answer review or retry.
+tests/v2-history-integration.test.cjs` for these synthetic checks. This
+checkpoint alone did not provide per-attempt details; the later slice below
+adds saved-response review, while full question review and retry remain open.
 
 A bundled module can now also list free published hosted entries within its
 selected placement. Those entries open a V2 attempt without mutating bundled
@@ -198,3 +199,17 @@ retain their different answers, later self-assessment must update only its
 attempt, and another user/anon must be refused. The migration is **not applied
 to the hosted project**. Database-first rollout is required before a client
 emits linked answer operations.
+
+The student attempt now queues each answer with its stable session ID and
+question position. Guest attempts retain separate operations when they answer
+the same question again. History offers **View saved responses**: it displays
+the recorded values and self-assessments as text, with pagination, but does
+not yet reconstruct original question content or grade an old response. Old
+sessions without links explicitly say details were not recorded. Run `node
+--test tests/v2-attempt.test.cjs tests/v2-progress-client.test.cjs
+tests/v2-attempt-review-client.test.cjs tests/v2-history-integration.test.cjs`.
+After the migration and compatible client are deployed, manually finish two
+V2 attempts with different answers to the same question, open **Account →
+History**, and choose **View saved responses** on each card. The answers must
+remain distinct and code-like text must display without executing. This
+client change is still local-only and must not be deployed before the migration.
