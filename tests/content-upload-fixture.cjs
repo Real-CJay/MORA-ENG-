@@ -4,13 +4,15 @@ const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const encode = x => new TextEncoder().encode(JSON.stringify(x));
-async function fixture({validateImage,scoped=false}={}) {
+async function fixture({validateImage,scoped=false,identityMigration=true}={}) {
   const core = await import('../supabase/functions/content-upload/core.mjs');
   const db = new PGlite(), objects = new Map(), admin = randomUUID(), student = randomUUID(), other = randomUUID();
   await db.exec(`create role anon; create role authenticated; create role service_role;
     create schema mora_private; create schema auth;
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
     create table public.user_profiles(id uuid primary key,is_admin boolean);
+    create table public.answer_history(question_id text not null);
+    create table public.question_performance(question_id text not null);
     ${scoped?'':`create table public.curriculum_modules(id text primary key,status text,content_kind text default 'none');
     insert into public.curriculum_modules values('synthetic','draft','none'),('other','published','none'),('math','published','bundled');`}`);
   await db.query('insert into public.user_profiles values($1,true),($2,false),($3,true)', [admin,student,other]);
@@ -40,6 +42,8 @@ async function fixture({validateImage,scoped=false}={}) {
   await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20260924163708_private_v2_draft_identity.sql'),'utf8'));
   if(scoped)await db.exec(fs.readFileSync(path.join(__dirname,
     '../supabase/migrations/20260926091144_content_delivery_historical_version_head.sql'),'utf8'));
+  if(identityMigration)await db.exec(fs.readFileSync(path.join(__dirname,
+    '../supabase/migrations/20260926132426_published_question_identity_registry.sql'),'utf8'));
   const sql = async (name, args, casts) => {
     try { return (await db.query(`select public.${name}(${casts.map((c,i)=>'$'+(i+1)+'::'+c).join(',')}) as result`,args)).rows[0].result; }
     catch (e) { throw new core.UploadError(/^(?:UPLOAD|PUBLICATION|CONTENT_PUBLICATION)_[A-Z_]+$/.test(e.message)?e.message:'TEST_SQL_ERROR',409); }

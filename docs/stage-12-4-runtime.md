@@ -19,6 +19,25 @@ yet: the restricted delivery endpoint, structured response persistence,
 offline verification and publication capability gate remain Stage 12.4.b–c.
 The previous private-only V2 publication block stays in force.
 
+## Stage 12.4.c publication identity foundation (local)
+
+`20260926132426_published_question_identity_registry.sql` is additive and has
+not been applied to the hosted project. It snapshots old registrations only
+when their IDs belong to validated private-only V2 drafts and have no known
+publishable draft, published version or legacy answer/performance history.
+The old `curriculum_question_ids` rows are not rewritten or deleted. Existing
+published versions are backfilled into a protected identity registry; a
+conflict aborts the entire migration. New immutable-version insertion claims
+each ID in the same transaction. A revised private-only ID can be claimed,
+but subsequent publication must keep its module and scored hash. The V2
+`publicationEligible: false` gate remains closed.
+
+Run `node --test tests/published-question-identities.test.cjs` for synthetic
+classification, backfill, conflict and permission checks. Before any separately
+authorized hosted migration, back up the existing database and recheck the
+private-only versus published/progress classification. This foundation alone
+does not make a private draft public or change the student app.
+
 ## Stage 12.4.b student attempt repair (local, incomplete)
 
 The student V2 path now requests published manifest/packs/assets as bytes,

@@ -351,7 +351,10 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Current unit: **12.4.b repair in progress**. The offline-cache foundation,
+Current unit: **12.4.c publication-identity foundation, local only**. A reviewed
+additive migration preserves historical private-only reservations, backfills
+already published identities, and claims new public identities transactionally.
+It does not enable V2 publication or change hosted data. The offline-cache foundation,
 versioned V2 response contract, receipt-backed personal progress and attempt
 controller exist locally. Antigravity's student wiring at `25e5d2f` is incomplete:
 catalog selection, delivery transport, completion saves, exam feedback, review,

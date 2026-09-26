@@ -76,6 +76,11 @@ complete, enable publication, or combine the two stage units into one commit.
 
 ### 7. 12.4.c V2 publication gate and ID reconciliation — last code checkpoint
 
+The local identity-registry foundation preserves legacy private reservations
+and claims public IDs transactionally. Treat it as unhosted and unverified on
+the live database; it is not authorization to enable the V2 gate. Recheck the
+classification and run isolated migration tests before the remaining work.
+
 **Do:** Review private-only question ID registrations separately from identities already published. Preserve published history; propose a safe, explicit reconciliation for private-only registrations. Revalidate older drafts against the final V2 contract, including complete assets, supported answer formats, response persistence and delivery. Only then replace the blanket `publicationEligible: false` with a versioned per-format capability gate. Keep explicit admin confirmation, revision conflict refusal, idempotent receipts and previous-version rollback. Test publication/rollback against the exact immutable version student delivery reads.
 
 **Don't:** Flip the gate solely because preview works, delete or rewrite historical IDs, infer ambiguous old shuffled answers, auto-publish an upload, publish partially supported formats, or expose premium content. If a scored identity was already public and changed, stop and present migration/history options; do not reuse it silently.
