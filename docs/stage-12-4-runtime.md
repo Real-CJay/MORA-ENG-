@@ -1,5 +1,9 @@
 # Stage 12.4.a — question runtime foundation (local)
 
+Status note: sections below record the state of each earlier slice when it
+landed. The current 12.4.c narrow capability and remaining rollout boundary
+are described under “publication identity foundation” below.
+
 The classic-script `MoraQuestionRuntime` now gives bundled MCQs and V2
 questions one side-effect-free grading interface. Bundled option IDs retain
 their canonical identity after shuffle. It never saves an answer.
@@ -17,7 +21,8 @@ and referenced assets from an injected transport. It accepts placement and
 unit/paper scope, never arbitrary object keys. It is not connected to students
 yet: the restricted delivery endpoint, structured response persistence,
 offline verification and publication capability gate remain Stage 12.4.b–c.
-The previous private-only V2 publication block stays in force.
+The historical private-only V2 publication block remained in force through
+the foundation slice below; the narrow local capability is described next.
 
 ## Stage 12.4.c publication identity foundation (local)
 
@@ -29,14 +34,31 @@ The old `curriculum_question_ids` rows are not rewritten or deleted. Existing
 published versions are backfilled into a protected identity registry; a
 conflict aborts the entire migration. New immutable-version insertion claims
 each ID in the same transaction. A revised private-only ID can be claimed,
-but subsequent publication must keep its module and scored hash. The V2
-`publicationEligible: false` gate remains closed.
+but subsequent publication must keep its module and scored hash. This migration
+alone did not change the V2 release gate.
 
 Run `node --test tests/published-question-identities.test.cjs` for synthetic
 classification, backfill, conflict and permission checks. Before any separately
 authorized hosted migration, back up the existing database and recheck the
 private-only versus published/progress classification. This foundation alone
 does not make a private draft public or change the student app.
+
+`20260926134411_v2_publication_capability.sql` and the matching Edge validator
+add one local-only release capability: a scoped past paper containing one pack
+of ordered, text-only, single-choice V2 questions with no figures, stimuli,
+code, draft questions or other answer modes. Corrected private drafts may
+reuse IDs; publication, not validation, claims their scored identities. A
+later scored change under a published ID is refused. All other V2 formats
+stay private preview-only. This is not full V2 support and has not been
+deployed. Apply the two migrations in order before matching Edge/client
+versions, only after backup and separate authorization.
+
+Run `node --test tests/v2-publication-flow.test.cjs`. The synthetic test
+uploads a two-question paper, publishes it, loads it through restricted
+delivery, completes an exam attempt, revises the explanation, rolls back and
+checks incompatible-format and changed-answer refusal. No real content or
+hosted project is touched. Desktop/mobile browser and hosted role, offline,
+asset and version checks remain before public rollout.
 
 ## Stage 12.4.b student attempt repair (local, incomplete)
 

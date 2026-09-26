@@ -60,9 +60,30 @@ function ui(receipts=new Map()){
 test('actual Studio packages placement context and resumes the same draft after a lost acknowledgement',async()=>{
  const u=ui();await u.assemble();u.click('Merge & Save to Studio');u.click('5. Private Testing');u.c.lose='complete';u.click('Upload Private Draft');
  await settle(u.host,'Lost acknowledgement');const begin=u.calls.find(c=>c.action==='begin').payload;assert.equal(begin.placementId,'sem1_math');assert.equal(begin.entryId,'unit_math_one');
- u.click('Retry same draft');await settle(u.host,'Preview-only V2 format');assert.equal(u.calls.filter(c=>c.action==='begin').at(-1).payload.operationId,begin.operationId);
+ u.click('Retry same draft');await settle(u.host,'This format is available for private testing');assert.equal(u.calls.filter(c=>c.action==='begin').at(-1).payload.operationId,begin.operationId);
  u.click('6. Public Release');assert.ok(!all(u.host).some(x=>x.textContent==='Publish publicly'));
  u.click('1. Setup');u.select('semesterId','sem2');u.click('5. Private Testing');assert.ok(!text(u.host).includes('Load verified preview'));
+ u.c.MoraContentStudio.close();
+});
+test('eligible paper uses scoped revision and requires verified preview before publication',async()=>{
+ const u=ui();await settle(u.host,'Choose a unit');
+ u.select('semesterId','sem1');u.select('moduleKey','math');u.select('bucket','pastPaper');u.select('entryId','paper_math_2024');
+ u.click('3. Validate & Merge');
+ const pack={schemaVersion:2,subject:'math',bucket:'pastPaper',stimuli:{},images:{},questions:[{
+  id:'studio_paper_Q001',source:{order:1,qno:'1'},type:'mcq',unit:1,year:'2024 Batch A',
+  body:[{type:'text',value:'Synthetic choice'}],
+  options:[{label:'a',body:[{type:'text',value:'One'}]},{label:'b',body:[{type:'text',value:'Two'}]}],
+  answer:{mode:'single',value:'b'}
+ }]};
+ all(u.host).find(x=>x.tag==='textarea').value=JSON.stringify(pack);
+ u.click('Validate & Add Chunk');u.click('Merge & Save to Studio');u.click('5. Private Testing');
+ u.click('Upload Private Draft');await settle(u.host,'Validated. Preview');
+ const status=u.calls.find(x=>x.action==='publishStatus');
+ assert.equal(status.payload.placementId,'sem1_math');
+ assert.equal(status.payload.entryId,'paper_math_2024');
+ u.click('6. Public Release');assert.ok(all(u.host).some(x=>x.textContent==='Publish publicly'));
+ u.click('Publish publicly');assert.match(text(u.host),/Load and test the verified preview first/);
+ assert.equal(u.calls.filter(x=>x.action==='publish').length,0);
  u.c.MoraContentStudio.close();
 });
 test('actual Studio rejects empty answers and invalid destination metadata before upload',async()=>{

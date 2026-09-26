@@ -137,11 +137,15 @@ test('private V2 preview uses a no-save, version-pinned attempt',async()=>{
 test('publication is separate, confirmed and a lost response retries one receipt',async()=>{
   const first=ui();await first.submit();await settled(first.host,'Validated.');
   assert.ok(text(first.host).includes('This draft is still private.'));
+  first.click('Publish publicly');assert.match(text(first.host),/Load and test the verified preview first/);
+  assert.equal(first.calls.filter(c=>c.action==='publish').length,0);
+  first.click('Load verified preview');await settled(first.host,'Check answer');
   first.click('Publish publicly');await settled(first.host,'Published revision 1.');
   assert.ok(text(first.host).includes('This validated version is public at revision 1.'));
   assert.equal(first.calls.filter(c=>c.action==='publish').length,1);
 
   const second=ui();await second.submit();await settled(second.host,'Validated.');
+  second.click('Load verified preview');await settled(second.host,'Check answer');
   second.context.loseAction='publish';second.click('Publish publicly');await settled(second.host,'Lost acknowledgement');
   const operation=second.calls.find(c=>c.action==='publish').payload.operationId;
   second.click('Publish publicly');await settled(second.host,'Published revision 2.');

@@ -60,13 +60,39 @@ export async function validateDraft(draft, storage, options = {}) {
       assets.set(a.assetId, a);
     }
     const seen = new Set();
+    let contentFormat = null, v2TextMcq = true;
     for (const p of m.packs) {
       if (!exact(p,['packId','bucket','sha256','bytes','questionCount']) || typeof p.packId !== 'string' || !ID.test(p.packId) || packIds.has(p.packId) || !buckets.includes(p.bucket) || typeof p.sha256 !== 'string' || !HASH.test(p.sha256) || !Number.isInteger(p.bytes) || p.bytes < 1 || p.bytes > 2097152 || !Number.isInteger(p.questionCount) || p.questionCount < 1 || p.questionCount > 500) fail('INVALID_PACK_REFERENCE');
       packIds.add(p.packId); const name = p.packId + '.json', u = names.get(name); expectedFiles.add(name);
       if (!u || u.kind !== 'pack' || u.sha256 !== p.sha256 || u.bytes !== p.bytes) fail('PACK_MISMATCH');
       const bytes = await read(name), pack = decode(bytes);
       const v2 = Array.isArray(pack?.questions) && pack.questions.some(q => q?.body !== undefined);
-      if (v2) { schema.validate(pack); diagnostics.publicationEligible = false; }
+      const format = v2 ? 'v2' : 'legacy';
+      if (contentFormat && contentFormat !== format) fail('MIXED_PACK_FORMATS');
+      contentFormat = format;
+      if (v2) {
+        schema.validate(pack);
+        const positions = new Set();
+        v2TextMcq &&= Boolean(draft.placementId) && p.bucket === 'pastPaper'
+          && m.packs.length === 1 && m.papers.length === 1
+          && m.papers[0].year === draft.entryKey
+          && m.assets.length === 0 && Object.keys(m.questionImages).length === 0
+          && Object.keys(pack.images || {}).length === 0
+          && Object.keys(pack.stimuli || {}).length === 0
+          && pack.questions.every(q => {
+            const order = q.source?.order;
+            if (!Number.isSafeInteger(order) || order < 1 || positions.has(order)) return false;
+            positions.add(order);
+            return q.type === 'mcq' && q.answer.mode === 'single'
+              && (q.status === undefined || q.status === 'published')
+              && typeof q.source.qno === 'string' && /^[0-9]{1,4}$/.test(q.source.qno)
+              && q.stimulusId === undefined && q.matching === undefined
+              && (q.images === undefined || q.images.length === 0)
+              && q.body.every(b => b.type === 'text')
+              && q.options.every(o => o.body.every(b => b.type === 'text'))
+              && (q.explanation || []).every(b => b.type === 'text');
+          });
+      }
       else if (!exact(pack,['schemaVersion','subject','bucket','questions']) || pack.schemaVersion !== 2 || !Array.isArray(pack.questions)) fail('INVALID_PACK');
       if (pack.subject !== m.moduleKey || pack.bucket !== p.bucket || pack.questions.length !== p.questionCount) fail('INVALID_PACK');
       if (draft.placementId && p.bucket !== draft.bucket) fail('UPLOAD_DESTINATION_MISMATCH');
@@ -99,6 +125,11 @@ export async function validateDraft(draft, storage, options = {}) {
         if (previous && (previous.length !== 1 || previous[0].moduleKey !== m.moduleKey || previous[0].scoredHash !== scoredHash)) fail('BUNDLED_QUESTION_ID_CONFLICT');
         diagnostics.identities.push({ id: q.id, scoredHash }); questions.push(q);
       }
+    }
+    diagnostics.contentFormat = contentFormat;
+    if (contentFormat === 'v2') {
+      diagnostics.publicationEligible = v2TextMcq;
+      if (v2TextMcq) diagnostics.publicationCapability = 'v2-text-mcq-v1';
     }
     if (!questions.length || questions.length > 5000 || Object.keys(m.questionImages).some(id => !seen.has(id)) || uploads.length !== expectedFiles.size || uploads.some(u => !expectedFiles.has(u.filename))) fail('VERSION_CONTENT_MISMATCH');
     return { state: 'validated', manifestHash, diagnostics, manifest: m, questions };

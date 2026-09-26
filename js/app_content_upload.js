@@ -137,8 +137,8 @@
       const result = await rpc(s, 'validate', { draftId: s.draftId });
       if (result.state !== 'validated') throw new Error('Validation refused: ' + (result.diagnostics?.errors || ['INVALID_CONTENT']).join(', ') + '. Correct the export and choose a new draft.');
       s.validated = true;
-      s.publicationEligible = result.diagnostics?.publicationEligible !== false;
-      try { s.publication = await rpc(s, 'publishStatus', { moduleKey: p.template.moduleKey }); }
+      s.publicationEligible = result.diagnostics?.publicationEligible === true;
+      try { s.publication = await rpc(s, 'publishStatus', destination(s)); }
       catch (_) { s.publication = null; }
       notify(s, s.publication ? 'Validated. Preview and test it, then publish explicitly when ready.' : 'Validated. Preview is ready; publication status is temporarily unavailable.');
     } catch (error) {
@@ -175,8 +175,8 @@
   }
   async function publishValidated(s) {
     if (s.busy || !s.validated || !s.publication || s.publicationEligible === false) return;
-    if (s.embedded && !s.preview) { s.message='Load and test the verified preview first.'; draw(s); return; }
-    if (!window.confirm('Publish this exact validated version publicly? Existing students will not load it until Stage 12.4 delivery is enabled.')) return;
+    if (!s.preview) { s.message='Load and test the verified preview first.'; draw(s); return; }
+    if (!window.confirm('Publish this exact validated version publicly? Once deployed, students can access this free paper immediately.')) return;
     const receipt = s.plan.receipt;
     if (!receipt.publication) {
       receipt.publication = { operationId: crypto.randomUUID(), draftId: s.draftId, expectedRevision: s.publication.revision };
@@ -272,7 +272,7 @@
         if (!active && s.publicationEligible !== false) section.append(button('Publish publicly', () => publishValidated(s)));
       }
     }
-    if(s.validated && s.publicationEligible===false) section.append(node('p','Preview-only V2 format. Private testing is available; public release requires the supported live MCQ format. No automatic conversion.'));
+    if(s.validated && s.publicationEligible===false) section.append(node('p','This format is available for private testing but not public release yet. No automatic conversion.'));
     if (s.busy) section.append(button('Cancel request', () => { s.controller.abort(); s.error = true; s.message = 'Stopping. Retry will reconcile completed server work.'; draw(s); }));
     if (s.plan && !s.busy && !s.embedded) section.append(button('New draft', () => {
       if (!window.confirm('Leave this draft? Uploaded files remain private and continue counting toward storage limits.')) return;

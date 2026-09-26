@@ -4,10 +4,10 @@ This is an execution checklist under the existing **12.4.b** and **12.4.c** road
 
 ## Starting point (verify again before each checkpoint)
 
-- Local foundations exist: `js/question_runtime.js`, `js/app_published_content.js`, `js/app_published_cache.js`, `js/app_v2_responses.js`, `js/app_v2_attempt.js`, private V2 preview, and receipt-backed personal progress. The student quiz is **not** wired to them. The V2 progress migration is local, not confirmed hosted.
-- V2 validation deliberately sets `publicationEligible: false` in `supabase/functions/content-upload/validation.mjs`. **Keep this gate closed** until the final release checkpoint passes.
+- The student path and restricted delivery have local synthetic coverage, but hosted end-to-end, desktop/mobile, and offline acceptance remain open. The V2 progress migration is local, not confirmed hosted.
+- A narrow text-only single-choice V2 past-paper capability has local synthetic publication coverage. All other V2 formats remain preview-only; do not broaden the gate without per-format acceptance.
 - Private upload, private preview and the scoped publication metadata already exist. Use `mora_private.content_entry_publication` keyed by `(placement_id, bucket, entry_id)` from `20260924061313_studio_scope_validation.sql`. The older `content_module_publication` is legacy; do not build student delivery around it.
-- Catalog modules presently allow `content_kind: none|bundled`; the app treats only bundled modules as playable and the old module adapter requires `SUBJECTS[moduleKey]`. New R2 modules therefore need an explicit, reviewed availability/routing contract.
+- Catalog modules still use `content_kind: none|bundled`. Remote availability is derived from the scoped published entry, not a new module kind or a fabricated `SUBJECTS` record.
 - Keep bundled MCQs, old IDs/progress, private drafts and the previous published version intact. No real bank/export inspection by AI; use `examples/synthetic/catalog.json` and synthetic fixtures.
 
 ## Mandatory instructions for every Antigravity prompt
@@ -80,8 +80,12 @@ The local identity-registry foundation preserves legacy private reservations
 and claims public IDs transactionally. Treat it as unhosted and unverified on
 the live database; it is not authorization to enable the V2 gate. Recheck the
 classification and run isolated migration tests before the remaining work.
+One text-only, single-choice, scoped past-paper capability now passes a local
+synthetic upload-to-rollback flow. Other V2 formats remain preview-only. This
+does not replace desktop/mobile, offline, asset, role or hosted acceptance;
+do not describe the full V2 gate as open or deploy the narrow gate alone.
 
-**Do:** Review private-only question ID registrations separately from identities already published. Preserve published history; propose a safe, explicit reconciliation for private-only registrations. Revalidate older drafts against the final V2 contract, including complete assets, supported answer formats, response persistence and delivery. Only then replace the blanket `publicationEligible: false` with a versioned per-format capability gate. Keep explicit admin confirmation, revision conflict refusal, idempotent receipts and previous-version rollback. Test publication/rollback against the exact immutable version student delivery reads.
+**Do:** Review private-only question ID registrations separately from identities already published. Preserve published history and verify the local registry migration against the hosted preflight. Revalidate older drafts against the final V2 contract, including complete assets, supported answer formats, response persistence and delivery. Broaden the existing narrow capability only after each additional format passes acceptance. Keep explicit admin confirmation, revision conflict refusal, idempotent receipts and previous-version rollback. Test publication/rollback against the exact immutable version student delivery reads.
 
 **Don't:** Flip the gate solely because preview works, delete or rewrite historical IDs, infer ambiguous old shuffled answers, auto-publish an upload, publish partially supported formats, or expose premium content. If a scored identity was already public and changed, stop and present migration/history options; do not reuse it silently.
 

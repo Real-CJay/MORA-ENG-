@@ -1,0 +1,172 @@
+// Local synthetic paper only: upload -> validation -> explicit publication ->
+// restricted delivery -> student attempt -> revision and rollback.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {randomUUID,webcrypto}=require('node:crypto');
+const {fixture,packageFiles,encode}=require('./content-upload-fixture.cjs');
+globalThis.crypto ||= webcrypto;
+require('../js/content_schema.js');
+require('../js/question_runtime.js');
+require('../js/app_v2_responses.js');
+require('../js/app_v2_attempt.js');
+require('../js/app_published_content.js');
+const scope={moduleKey:'math',placementId:'sem1_math',entryId:'paper_math_2024',bucket:'pastPaper'};
+const question=(n,answer='b',explanation='Synthetic explanation')=>({
+  id:`safe_paper_Q${String(n).padStart(3,'0')}`,source:{order:n,qno:String(n)},
+  type:'mcq',unit:1,year:'2024 Batch A',
+  body:[{type:'text',value:`Synthetic question ${n}`}],
+  options:[{label:'a',body:[{type:'text',value:'One'}]},{label:'b',body:[{type:'text',value:'Two'}]}],
+  answer:{mode:'single',value:answer},explanation:[{type:'text',value:explanation}]
+});
+async function draft(f,{answer='b',explanation='Synthetic explanation',mutate=()=>{}}={}){
+  await f.resetRate();
+  const d=await f.manage(f.admin,'begin',{operationId:randomUUID(),...scope});
+  const pack={schemaVersion:2,subject:'math',bucket:'pastPaper',stimuli:{},images:{},
+    questions:[question(2,answer,explanation),question(1,answer,explanation)]};
+  mutate(pack);
+  const packBytes=encode(pack),packHash=await f.core.sha256(packBytes);
+  const manifest={contentVersion:1,moduleKey:'math',versionId:d.draftId,...scope,
+    units:[{id:1,label:'Synthetic unit one'}],
+    papers:[{year:'2024 Batch A',label:'Synthetic 2024 paper'}],
+    packs:[{packId:'sample',bucket:'pastPaper',bytes:packBytes.length,sha256:packHash,questionCount:pack.questions.length}],
+    assets:[],questionImages:{}};
+  await f.put(d,'manifest.json',encode(manifest),'manifest');
+  await f.put(d,'sample.json',packBytes);
+  const response=await f.call('validate',{draftId:d.draftId});
+  assert.equal(response.status,200);
+  return {draft:d,result:await response.json()};
+}
+async function publish(f,draftId,revision,operationId=randomUUID()){
+  const response=await f.call('publish',{draftId,operationId,expectedRevision:revision});
+  return {status:response.status,data:await response.json()};
+}
+async function delivery(f){
+  const {createHandler,DeliveryError}=await import('../supabase/functions/content-delivery/core.mjs');
+  const handler=createHandler({origins:['https://synthetic.test'],
+    resolve:async(placementId,bucket,entryId,action,versionId,itemId)=>{
+      try {return (await f.db.query('select public.content_delivery_resolve($1,$2,$3,$4,$5::uuid,$6) as result',
+        [placementId,bucket,entryId,action,versionId||null,itemId||null])).rows[0].result;}
+      catch(error){throw new DeliveryError(error.message,error.message.includes('NOT_FOUND')?404:403);}
+    },
+    storage:{read:async slot=>f.objects.get(slot.objectKey)}});
+  async function transport(action,input){
+    const url=new URL('https://synthetic.test/delivery');
+    for(const [key,value] of Object.entries({action,placementId:input.placementId,bucket:input.bucket,
+      entryId:input.entryId,versionId:input.versionId,itemId:input.packId||input.assetId}))
+      if(value!==undefined)url.searchParams.set(key,value);
+    const response=await handler(new Request(url,{headers:{Origin:'https://synthetic.test'}}));
+    if(!response.ok)throw Error((await response.json()).error);
+    return ['head','version','list'].includes(action)?response.json():new Uint8Array(await response.arrayBuffer());
+  }
+  return {handler,transport};
+}
+
+test('one text-choice V2 paper validates, publishes, runs, revises and rolls back locally',async()=>{
+  const f=await fixture({scoped:true});
+  try {
+    const {transport}=await delivery(f);
+    const first=await draft(f);
+    assert.equal(first.result.state,'validated');
+    assert.equal(first.result.diagnostics.publicationEligible,true);
+    assert.equal(first.result.diagnostics.publicationCapability,'v2-text-mcq-v1');
+    await assert.rejects(globalThis.MoraPublishedContent.loadEntry(scope,transport),/DELIVERY_NOT_FOUND/);
+    const op=randomUUID(),release=await publish(f,first.draft.draftId,0,op);
+    assert.equal(release.status,200,JSON.stringify(release.data));
+    assert.equal((await publish(f,first.draft.draftId,0,op)).data.revision,1);
+    const entry=await globalThis.MoraPublishedContent.loadEntry(scope,transport);
+    assert.deepEqual(entry.questions.map(q=>q.id),['safe_paper_Q001','safe_paper_Q002']);
+    const saved=[];
+    const attempt=globalThis.MoraV2Attempt.create({moduleKey:'math',contentVersionId:entry.versionId,
+      ownerId:null,questions:entry.attemptQuestions(),mode:'exam',
+      saveAnswer:async(_module,response,_assessment,meta)=>{saved.push(response.questionId);return meta.operationId;},
+      saveSession:async(_module,version,_mode,summary,_time,meta)=>{
+        assert.equal(version,entry.versionId);assert.equal(summary.automaticCorrect,2);
+        return meta.operationId;
+      }});
+    for(const q of entry.questions)attempt.setAnswer(q.id,'b');
+    assert.throws(()=>attempt.feedback(entry.questions[0].id),/EXAM_FEEDBACK_LOCKED/);
+    assert.equal(attempt.complete().summary.automaticCorrect,2);
+    await attempt.persist();assert.equal(saved.length,2);
+    const second=await draft(f,{explanation:'Revised synthetic explanation'});
+    assert.equal(second.result.diagnostics.publicationEligible,true);
+    assert.equal((await publish(f,second.draft.draftId,1)).status,200);
+    assert.equal((await globalThis.MoraPublishedContent.loadEntry(scope,transport)).versionId,second.draft.draftId);
+    assert.equal((await publish(f,first.draft.draftId,2)).status,200);
+    assert.equal((await globalThis.MoraPublishedContent.loadEntry(scope,transport)).versionId,first.draft.draftId);
+    assert.equal((await globalThis.MoraPublishedContent.loadVersion(scope,second.draft.draftId,transport)).versionId,second.draft.draftId);
+    entry.release();
+  } finally {await f.db.close();}
+});
+
+test('private corrections stay possible, but changed public answers cannot publish',async()=>{
+  const f=await fixture({scoped:true});
+  try {
+    const first=await draft(f),corrected=await draft(f,{answer:'a'});
+    assert.equal(first.result.diagnostics.publicationEligible,true);
+    assert.equal(corrected.result.diagnostics.publicationEligible,true);
+    assert.equal((await f.db.query("select count(*)::int n from public.curriculum_question_ids where id like 'safe_paper_%'")).rows[0].n,0);
+    assert.equal((await publish(f,first.draft.draftId,0)).status,200);
+    const rejected=await publish(f,corrected.draft.draftId,1);
+    assert.equal(rejected.status,409);
+    assert.equal(rejected.data.error,'UPLOAD_QUESTION_ID_CONFLICT');
+    assert.equal((await f.scopeStatus(f.admin,scope)).revision,1);
+    await f.resetRate();
+    const legacy=await f.manage(f.admin,'begin',{operationId:randomUUID(),...scope});
+    const files=await packageFiles(legacy.draftId,p=>{
+      p.bucket='pastPaper';p.questions[0].id='safe_paper_Q001';
+      p.questions[0].year='2024 Batch A';
+    },'math');
+    const manifest=JSON.parse(new TextDecoder().decode(files['manifest.json']));
+    Object.assign(manifest,scope,{units:[{id:1,label:'Synthetic unit one'}],
+      papers:[{year:'2024 Batch A',label:'Synthetic 2024 paper'}]});
+    files['manifest.json']=encode(manifest);
+    await f.put(legacy,'manifest.json',files['manifest.json'],'manifest');
+    await f.put(legacy,'sample.json',files['sample.json']);
+    const legacyResult=await f.call('validate',{draftId:legacy.draftId});
+    assert.equal((await legacyResult.json()).error,'UPLOAD_QUESTION_ID_CONFLICT');
+    assert.equal((await f.db.query("select count(*)::int n from public.curriculum_question_ids where id='safe_paper_Q001'")).rows[0].n,0);
+  } finally {await f.db.close();}
+});
+
+test('unsupported V2 formats remain valid private previews but cannot publish',async()=>{
+  const f=await fixture({scoped:true});
+  try {
+    const numeric=await draft(f,{mutate:p=>{
+      p.questions[0].type='numeric';delete p.questions[0].options;
+      p.questions[0].answer={mode:'numeric',value:2};
+    }});
+    assert.equal(numeric.result.state,'validated');
+    assert.equal(numeric.result.diagnostics.publicationEligible,false);
+    assert.equal((await publish(f,numeric.draft.draftId,0)).data.error,'PUBLICATION_PREVIEW_ONLY');
+    for(const mutate of [
+      p=>{p.questions[0].status='draft';},
+      p=>{p.questions[0].body=[{type:'code',value:'print(1)'}];},
+      p=>{p.questions[0].source.order=1;},
+      p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b']};}
+    ]) {
+      const candidate=await draft(f,{mutate});
+      assert.equal(candidate.result.state,'validated');
+      assert.equal(candidate.result.diagnostics.publicationEligible,false);
+      assert.equal((await publish(f,candidate.draft.draftId,0)).data.error,'PUBLICATION_PREVIEW_ONLY');
+    }
+    const image=await draft(f,{mutate:p=>{p.images.figure={src:'figure.png'};p.questions[0].body=[{type:'image',assetId:'figure'}];}});
+    assert.equal(image.result.state,'invalid'); // Missing asset cannot even validate.
+  } finally {await f.db.close();}
+});
+
+test('a module-only V2 upload cannot acquire the scoped paper capability',async()=>{
+  const f=await fixture();
+  try {
+    const d=await f.manage(f.admin,'begin',{operationId:randomUUID(),moduleKey:'synthetic'});
+    const pack={schemaVersion:2,subject:'synthetic',bucket:'pastPaper',stimuli:{},images:{},
+      questions:[{...question(1),id:'module_only_Q001',year:'2024 Batch A'}]};
+    const bytes=encode(pack),sha256=await f.core.sha256(bytes);
+    const manifest={contentVersion:1,moduleKey:'synthetic',versionId:d.draftId,
+      units:[{id:1,label:'Synthetic unit'}],papers:[{year:'2024 Batch A',label:'Synthetic paper'}],
+      packs:[{packId:'sample',bucket:'pastPaper',bytes:bytes.length,sha256,questionCount:1}],
+      assets:[],questionImages:{}};
+    await f.put(d,'manifest.json',encode(manifest),'manifest');await f.put(d,'sample.json',bytes);
+    const result=await(await f.call('validate',{draftId:d.draftId})).json();
+    assert.equal(result.state,'validated');assert.equal(result.diagnostics.publicationEligible,false);
+  } finally {await f.db.close();}
+});

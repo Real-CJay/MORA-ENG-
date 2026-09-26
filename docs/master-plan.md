@@ -351,10 +351,13 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Current unit: **12.4.c publication-identity foundation, local only**. A reviewed
-additive migration preserves historical private-only reservations, backfills
-already published identities, and claims new public identities transactionally.
-It does not enable V2 publication or change hosted data. The offline-cache foundation,
+Current unit: **12.4.c narrow publication proof, local only**. The identity
+migration preserves old private reservations and protects public scored IDs.
+A second additive migration leaves even eligible V2 IDs unreserved until
+publication. A text-only, single-choice past-paper capability passes synthetic
+validation, explicit publication, delivery, attempt, revision and rollback.
+Other V2 formats remain preview-only; nothing is hosted or generally V2-ready.
+The offline-cache foundation,
 versioned V2 response contract, receipt-backed personal progress and attempt
 controller exist locally. Antigravity's student wiring at `25e5d2f` is incomplete:
 catalog selection, delivery transport, completion saves, exam feedback, review,
@@ -369,7 +372,8 @@ failed update. Synthetic tests and a cold browser reload passed locally;
 published-content network-off and hosted acceptance remain outstanding.
 The restricted delivery migration/function are local and under repair; neither
 is hosted. The V2 progress migration is also not confirmed hosted. Keep the
-V2 publication capability gate closed. The **12.4.a question runtime
+broad V2 publication gate closed; only the narrow local capability above has
+synthetic proof. The **12.4.a question runtime
 foundation** was locally tested with synthetic content. Database
 backup, scoped migration and matching Edge v6 are
 done on the existing hosted project; a small authenticated private-upload path
