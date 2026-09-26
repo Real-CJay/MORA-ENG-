@@ -114,6 +114,29 @@ test('hosted paper under a bundled module opens its selected version without rep
   assert.deepEqual(state.topics,[2015]);
 });
 
+test('online catalog can open its earlier saved version without fetching the newer head',async()=>{
+  const selected={id:'unit_one',bucket:'pastUnit',placementId:'place_one',
+    versionId:'newer',savedVersionId:'older'};
+  const entry={versionId:'older',questions:[{id:'old_q1'}],release(){}};
+  const state={screen:'subjectHome',appMode:'pastpaper',currentSubject:'remote',topics:[],
+    curriculumRoute:{placementId:'place_one'},remoteCatalog:{status:'ready',entries:[selected]}};
+  let opened=0;
+  const ctx={state,window:{MoraPublishedCache:{openCached:async scope=>{
+      assert.equal(scope.entryId,'unit_one');opened++;return entry;}},
+    MoraPublishedContent:{loadEntry:()=>{throw Error('unexpected network read');}},
+    MoraV2Attempt:{create:()=>({})},dbSaveV2Answer(){},dbSaveV2Session(){}},
+    isRemoteModule:()=>true,getUserId:()=> 'student_one',SUPABASE_URL:'https://synthetic.invalid',
+    authGeneration:0,_navigationEpoch:0,renderApp(){},resetQuizAttemptState(){},
+    document:{addEventListener(){},body:{classList:{add(){}}}},
+    alert:message=>{throw Error(message)},console,Date};
+  vm.createContext(ctx);
+  vm.runInContext(section('let _remoteCatalogRequest=0;','function renderV2Quiz'),ctx);
+  await ctx.startV2Quiz(false,selected,true);
+  assert.equal(opened,1);
+  assert.equal(state.v2Entry.versionId,'older');
+  assert.equal(state.screen,'quiz');
+});
+
 test('retry wrong answers excludes ungraded written work',async()=>{
   const questions=[{id:'written'},{id:'auto_wrong'}];
   const pinned={moduleKey:'shared',placementId:'place_one',bucket:'pastUnit',entryId:'unit_one'};

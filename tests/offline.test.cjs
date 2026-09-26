@@ -34,6 +34,20 @@ test('download acknowledgement uses the transferred port and reflects failures',
     await pending;assert.equal(message.ok,status===200);
   }
 });
+test('app shell readiness checks every required cached dependency',async()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../service-worker.js'),'utf8');
+  for(const missing of [null,'/js/question_renderer.js']){
+    const handlers={};let result,pending;
+    vm.runInNewContext(source,{URL,Response,location:{origin:'https://mora.test'},
+      self:{addEventListener:(kind,cb)=>handlers[kind]=cb},
+      caches:{open:async()=>({match:async path=>path===missing?undefined:new Response('ready')})}});
+    handlers.message({data:{type:'CHECK_APP_SHELL'},ports:[{postMessage:value=>{result=value}}],
+      waitUntil:value=>{pending=value}});
+    await pending;
+    assert.equal(result.type,'APP_SHELL_STATUS');
+    assert.equal(result.ok,missing===null);
+  }
+});
 test('exams are protected from PWA update reloads',()=>{
   const src=fs.readFileSync(path.join(__dirname,'../pwa.js'),'utf8');
   const a=src.indexOf('  function isActiveQuiz()'),b=src.indexOf('  function show(',a);

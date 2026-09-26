@@ -2694,7 +2694,7 @@ document.addEventListener('click', event => {
     const entry=state.remoteCatalog?.entries.find(item=>item.id===entryId&&item.bucket===bucket);
     if(!entry)return;
     state.appMode=bucket==='pastPaper'?'fullpaper':'pastpaper';
-    startV2Quiz(false,entry);
+    startV2Quiz(false,entry,remoteEntry.hasAttribute('data-remote-saved'));
     return;
   }
   const moduleCard = event.target.closest?.('[data-curriculum-module]');
@@ -4136,7 +4136,10 @@ function renderRemoteCatalogCards(){
       '<button type="button" data-remote-download="'+escapeHTML(item.id)+
       '" data-remote-bucket="'+escapeHTML(item.bucket)+'"'+
       (item.downloading?' disabled':'')+'>'+
-      (item.downloading?'Saving…':item.cached?'Saved offline':'Save offline')+'</button>')+
+      (item.downloading?'Saving…':item.cached?'Saved offline':item.savedVersionId?'Update offline':'Save offline')+'</button>'+
+      (item.savedVersionId?' <button type="button" data-remote-entry="'+escapeHTML(item.id)+
+        '" data-remote-bucket="'+escapeHTML(item.bucket)+
+        '" data-remote-saved>Open saved '+(item.cached?'copy':'version')+'</button>':'') )+
     '</div></div>').join('') : '';
   const notice=catalog?.status==='error'
     ? '<p role="alert">Could not check published content. <button type="button" data-remote-retry>Retry</button></p>'
@@ -6010,8 +6013,11 @@ async function loadRemoteCatalog() {
         const saved=await window.MoraPublishedCache.listReady({project:SUPABASE_URL,
           placementId:route.placementId,moduleKey:key});
         if(!current())return;
-        for(const item of entries)item.cached=saved.some(row=>row.bucket===item.bucket&&
-          row.entryId===item.id&&row.versionId===item.versionId);
+        for(const item of entries){
+          const copy=saved.find(row=>row.bucket===item.bucket&&row.entryId===item.id);
+          item.savedVersionId=copy?.versionId||null;
+          item.cached=item.savedVersionId===item.versionId;
+        }
       }catch(_){/* Online catalog still works when offline storage is unavailable. */}
     }
     state.remoteCatalog={status:'ready',placementId:route.placementId,entries};
@@ -6028,7 +6034,7 @@ async function loadRemoteCatalog() {
           const source=row.bucket==='pastUnit'?authored?.units:row.bucket==='pastPaper'?authored?.papers:[];
           const match=source?.find(item=>item.id===row.entryId);
           if(match)entries.push({id:row.entryId,bucket:row.bucket,label:match.label,
-            placementId:route.placementId,versionId:row.versionId,cached:true});
+            placementId:route.placementId,versionId:row.versionId,savedVersionId:row.versionId,cached:true});
         }
       }catch(_){/* Keep the explicit retry state. */}
       if(!current())return;
@@ -6048,8 +6054,12 @@ async function downloadRemoteEntry(entryId,bucket){
   item.downloading=true;catalog.downloadError='';renderApp();
   try{
     const saved=await window.MoraPublishedCache.download({project:SUPABASE_URL,moduleKey:key,
-      placementId:route.placementId,bucket,entryId},publishedContentTransport);
-    if(current())item.cached=saved.versionId===item.versionId;
+      placementId:route.placementId,bucket,entryId},publishedContentTransport,
+      ()=>window.MoraOfflineCache?.verifyAppShell?.()||Promise.reject(Error('OFFLINE_RUNTIME_UNAVAILABLE')));
+    if(current()){
+      item.savedVersionId=saved.versionId;
+      item.cached=saved.versionId===item.versionId;
+    }
   }catch(error){
     if(current())catalog.downloadError='Offline copy failed verification or storage. Your previous copy was kept.';
   }finally{
@@ -6057,13 +6067,14 @@ async function downloadRemoteEntry(entryId,bucket){
   }
 }
 
-async function startV2Quiz(onlyWrong = false,remoteSelection = null) {
+async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = false) {
   state.v2LoadError='';
   const s=isRemoteModule()?null:subj();
   const isPaper = state.appMode === 'fullpaper';
   const bucket = isPaper ? 'pastPaper' : 'pastUnit';
   const selectedRemote=onlyWrong&&state.v2Attempt?state.v2Scope:remoteSelection;
   if(remoteSelection&&!state.remoteCatalog?.entries.includes(remoteSelection))return;
+  if(useSaved&&!remoteSelection?.savedVersionId)return;
   
   if (!selectedRemote&&state.topics.length === 0) { alert('Please select at least one item.'); return; }
   if (!selectedRemote&&state.topics.length > 1) { alert('Only one V2 unit can be played at a time.'); return; }
@@ -6132,10 +6143,11 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null) {
     state.currentSubject===scope.moduleKey&&(!isRemoteModule()||state.curriculumRoute?.placementId===scope.placementId);
   
   try {
-    const entry = state.remoteCatalog?.status==='offline'&&window.MoraPublishedCache
+    const entry = (useSaved||state.remoteCatalog?.status==='offline')&&window.MoraPublishedCache
       ? await window.MoraPublishedCache.openCached({...scope,project:SUPABASE_URL})
       : await window.MoraPublishedContent.loadEntry(scope, publishedContentTransport);
     if(!current()){entry.release();return;}
+    if(useSaved&&entry.versionId!==remoteSelection.savedVersionId){entry.release();throw Error('OFFLINE_VERSION_CHANGED');}
     
     const mode = isPaper ? 'exam' : 'practice';
     state.v2Attempt = window.MoraV2Attempt.create({

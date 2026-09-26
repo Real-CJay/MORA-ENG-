@@ -66,5 +66,6 @@ test('failed download keeps the online catalog and old offline copy',async()=>{
   await ctx.downloadRemoteEntry('unit_one','pastUnit');
   assert.equal(ctx.state.remoteCatalog.status,'ready');
   assert.equal(ctx.state.remoteCatalog.entries[0].cached,false);
+  assert.equal(ctx.state.remoteCatalog.entries[0].savedVersionId,'v1');
   assert.match(ctx.state.remoteCatalog.downloadError,/previous copy was kept/);
 });

@@ -52,8 +52,9 @@
       tx.onerror=()=>reject(tx.error||Error('OFFLINE_WRITE_FAILED'));
     });
   }
-  async function download(scope,transport){
+  async function download(scope,transport,verifyRuntime){
     if(typeof transport!=='function')throw Error('CONTENT_TRANSPORT_REQUIRED');
+    if(typeof verifyRuntime!=='function')throw Error('OFFLINE_RUNTIME_CHECK_REQUIRED');
     const captured={head:null,manifest:null,packs:Object.create(null),assets:Object.create(null)};
     const verified=await root.MoraPublishedContent.loadEntry(scope,async(action,request)=>{
       const result=await transport(action,request);
@@ -67,6 +68,7 @@
       const required=new Set();
       for(const question of verified.questions)for(const assetId of verified.questionAssets(question))required.add(assetId);
       for(const assetId of required)await verified.image(assetId);
+      if((await verifyRuntime())?.ok!==true)throw Error('OFFLINE_RUNTIME_UNAVAILABLE');
       const db=await openDb();
       try{await commit(db,keyOf(scope),captured);}finally{db.close();}
       return Object.freeze({versionId:verified.versionId,revision:verified.revision,assets:required.size});

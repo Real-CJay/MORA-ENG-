@@ -204,7 +204,7 @@ The student attempt now queues each answer with its stable session ID and
 question position. Guest attempts retain separate operations when they answer
 the same question again. History offers **View saved responses**: it displays
 the recorded values and self-assessments as text, with pagination, but does
-did not initially reconstruct original question content or grade an old response. Old
+not initially reconstruct original question content or grade an old response. Old
 sessions without links explicitly say details were not recorded. Run `node
 --test tests/v2-attempt.test.cjs tests/v2-progress-client.test.cjs
 tests/v2-attempt-review-client.test.cjs tests/v2-history-integration.test.cjs`.
@@ -241,3 +241,23 @@ show its original questions and answers; **Retry wrong questions on this page**
 must open only its wrong automatically marked questions. Archive the source or
 remove free access: History must keep answers but not expose the question or
 start a retry. These changes are currently local only.
+
+## Offline runtime and retained-version control (local only)
+
+Before marking a free V2 entry **Saved offline**, the controlling service worker
+now confirms that every required app-shell asset is cached. The content cache
+still verifies the manifest, packs and required images before its atomic ready
+record. A failed or incomplete update keeps the previous copy. When the online
+catalog shows a newer version, **Open saved version** starts the retained copy;
+**Update offline** retries the newer download. An entry removed from the
+published free listing is not offered online through this control.
+
+Run `node --test tests/offline.test.cjs tests/published-cache.test.cjs
+tests/remote-catalog.test.cjs tests/v2-student-integration.test.cjs`. Local
+browser check: load `/` once online until the service worker controls it, then
+go offline and reload. The app shell and cached curriculum should open, and
+`MoraOfflineCache.verifyAppShell()` should have succeeded before going offline.
+With an authorized free published V2 entry, save it, publish an update, and
+fail the update download: the old version must remain available through
+**Open saved version**. Full network-off entry opening and hosted cross-origin
+acceptance are still pending; V2 publication remains disabled.

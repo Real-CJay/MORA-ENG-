@@ -360,6 +360,10 @@ The local history repair now reconstructs questions from a pinned, previously
 published version and offers single-source, page-scoped wrong-answer retry;
 older sessions without source metadata remain answer-only. The historical
 delivery migration/function and updated client are local, not hosted.
+The offline checkpoint now requires a complete app-shell acknowledgement before
+marking V2 content saved and lets students open a retained older copy after a
+failed update. Synthetic tests and a cold browser reload passed locally;
+published-content network-off and hosted acceptance remain outstanding.
 The restricted delivery migration/function are local and under repair; neither
 is hosted. The V2 progress migration is also not confirmed hosted. Keep the
 V2 publication capability gate closed. The **12.4.a question runtime

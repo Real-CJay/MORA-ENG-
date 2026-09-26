@@ -8,6 +8,7 @@ require('../js/content_schema.js');
 require('../js/app_published_content.js');
 require('../js/app_published_cache.js');
 const {download,openCached,listReady}=globalThis.MoraPublishedCache;
+const runtimeReady=async()=>({ok:true});
 const encode=value=>new TextEncoder().encode(JSON.stringify(value));
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 function fixture(placementId,revision=1,withImage=true,variant=''){
@@ -27,7 +28,7 @@ function fixture(placementId,revision=1,withImage=true,variant=''){
 }
 test('offline download verifies assets and opens the same pinned version without network',async()=>{
   const f=fixture('place_cache_one');
-  const saved=await download(f.scope,f.transport);
+  const saved=await download(f.scope,f.transport,runtimeReady);
   assert.deepEqual(saved,{versionId:'version_1',revision:1,assets:1});
   const cached=await openCached(f.scope);
   assert.equal(cached.questions[0].body[0].value,'Version 1');
@@ -36,7 +37,7 @@ test('offline download verifies assets and opens the same pinned version without
 });
 test('offline copies and listings are isolated by backend project',async()=>{
   const first=fixture('place_project');
-  await download(first.scope,first.transport);
+  await download(first.scope,first.transport,runtimeReady);
   assert.equal((await listReady(first.scope)).length,1);
   const other={...first.scope,project:'https://two.supabase.co'};
   assert.equal((await listReady(other)).length,0);
@@ -44,19 +45,27 @@ test('offline copies and listings are isolated by backend project',async()=>{
 });
 test('failed update and stale version leave previous download ready',async()=>{
   const first=fixture('place_cache_two',1),second=fixture('place_cache_two',2);
-  await download(first.scope,first.transport);
-  await assert.rejects(download(second.scope,async(action)=>action==='asset'?new Uint8Array([1]):second.transport(action)),/PUBLISHED_ASSET_INTEGRITY/);
+  await download(first.scope,first.transport,runtimeReady);
+  await assert.rejects(download(second.scope,async(action)=>action==='asset'?new Uint8Array([1]):second.transport(action),runtimeReady),/PUBLISHED_ASSET_INTEGRITY/);
   let cached=await openCached(first.scope);
   assert.equal(cached.versionId,'version_1');cached.release();
-  await download(second.scope,second.transport);
-  await assert.rejects(download(first.scope,first.transport),/OFFLINE_VERSION_STALE/);
+  await assert.rejects(download(second.scope,second.transport,async()=>{throw Error('OFFLINE_SHELL_MISSING');}),/OFFLINE_SHELL_MISSING/);
+  cached=await openCached(first.scope);
+  assert.equal(cached.versionId,'version_1');cached.release();
+  await download(second.scope,second.transport,runtimeReady);
+  await assert.rejects(download(first.scope,first.transport,runtimeReady),/OFFLINE_VERSION_STALE/);
   const conflicting=fixture('place_cache_two',2,true,'_other');
-  await assert.rejects(download(conflicting.scope,conflicting.transport),/OFFLINE_VERSION_STALE/);
+  await assert.rejects(download(conflicting.scope,conflicting.transport,runtimeReady),/OFFLINE_VERSION_STALE/);
   cached=await openCached(first.scope);
   assert.equal(cached.versionId,'version_2');cached.release();
 });
 test('drafts cannot be cached and unknown scopes have no offline fallback',async()=>{
   const f=fixture('place_cache_three');f.head.visibility='draft';
-  await assert.rejects(download(f.scope,f.transport),/CONTENT_NOT_AVAILABLE/);
+  await assert.rejects(download(f.scope,f.transport,runtimeReady),/CONTENT_NOT_AVAILABLE/);
+  await assert.rejects(openCached(f.scope),/OFFLINE_CONTENT_UNAVAILABLE/);
+});
+test('an unconfirmed runtime cannot mark content ready',async()=>{
+  const f=fixture('place_runtime_missing');
+  await assert.rejects(download(f.scope,f.transport,async()=>({ok:false})),/OFFLINE_RUNTIME_UNAVAILABLE/);
   await assert.rejects(openCached(f.scope),/OFFLINE_CONTENT_UNAVAILABLE/);
 });

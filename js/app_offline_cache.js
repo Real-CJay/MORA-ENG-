@@ -28,7 +28,10 @@
   function cacheImages(urls) {
     return urls.length ? requestCache({ type: 'CACHE_IMAGES', urls }) : Promise.resolve();
   }
-  window.MoraOfflineCache = { cacheSubjectData, cacheImages };
+  function verifyAppShell() {
+    return requestCache({ type: 'CHECK_APP_SHELL' });
+  }
+  window.MoraOfflineCache = { cacheSubjectData, cacheImages, verifyAppShell };
   window._cacheSubjectData = cacheSubjectData;
   window._cacheImages = cacheImages;
 })();
