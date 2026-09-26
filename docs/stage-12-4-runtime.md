@@ -183,3 +183,18 @@ synthetic hosted paper placed under an existing bundled module, open that module
 through Curriculum: both its original quiz modes and a **Published quizzes**
 section should appear; starting either must use its own questions. Hosted
 publication and browser acceptance are still pending.
+
+## Per-attempt answer history foundation (local database migration)
+
+`20260926081440_v2_attempt_answer_links.sql` links existing immutable answer
+receipts to a completed quiz by session ID and question position. It does not
+copy answer bodies into a second table. A bounded, owner-checked review RPC
+returns at most 100 positions per page. Session rows may record up to 100
+ordered source versions; old sessions remain readable, but cannot acquire a
+guessed source mapping. This is personal history, not trusted grading or a
+leaderboard input. Run `node --test tests/v2-attempt-links-database.test.cjs`
+against the isolated PGlite fixture: two attempts of the same question must
+retain their different answers, later self-assessment must update only its
+attempt, and another user/anon must be refused. The migration is **not applied
+to the hosted project**. Database-first rollout is required before a client
+emits linked answer operations.
