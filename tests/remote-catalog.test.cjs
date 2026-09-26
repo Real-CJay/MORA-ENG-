@@ -24,6 +24,15 @@ test('remote listing admits only published free entries belonging to this placem
   assert.deepEqual(Array.from(ctx.state.remoteCatalog.entries,x=>x.id),['unit_one','paper_one']);
   assert.equal(ctx.SUBJECTS.remote,undefined);
 });
+test('bundled modules can list a separate hosted entry under the same identity',async()=>{
+  const ctx=harness(async(action,request)=>({placementId:'place_one',moduleKey:'remote',entries:
+    request.bucket==='pastPaper'?[{entryId:'paper_one',bucket:'pastPaper',versionId:'v1',revision:1}]:[]}));
+  const bundled={key:'remote',pastPaper:[{year:'2015'}]};
+  ctx.SUBJECTS.remote=bundled;
+  await ctx.loadRemoteCatalog();
+  assert.equal(ctx.SUBJECTS.remote,bundled);
+  assert.deepEqual(Array.from(ctx.state.remoteCatalog.entries,row=>row.id),['paper_one']);
+});
 test('unknown entry and late account response never reach the current catalog',async()=>{
   const invalid=harness(async(action,request)=>({placementId:'place_one',moduleKey:'remote',entries:
     request.bucket==='pastUnit'?[{entryId:'unknown',bucket:'pastUnit',versionId:'v1',revision:1}]:[]}));

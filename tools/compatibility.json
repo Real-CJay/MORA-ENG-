@@ -41,7 +41,7 @@
       "manual": "Isolated edge delivery backend. Hosted Edge deployment and client wiring remain pending."
     },
     "v2-catalog": {
-      "revision": 1,
+      "revision": 2,
       "paths": ["js/curriculum_registry.js", "js/curriculum_module_adapter.js", "js/app_subject_loader.js", "quiz_app.js", "tests/curriculum*.cjs", "tests/remote-catalog.test.cjs", "tests/runtime.test.cjs", "tests/v2-student-integration.test.cjs"],
       "tests": ["curriculum-runtime", "runtime", "sync"],
       "manual": "Client integration for dynamic V2 catalog discovery. Hosted browser verification pending."

@@ -851,12 +851,13 @@ function startDevBlockRendererFixture() {
 }
 
 function startQuiz(onlyWrong = false) {
+  if(onlyWrong&&state.v2Attempt)return startV2Quiz(true);
   window.MoraCurriculum?.applyPending();
   if (window.MoraCurriculum?.isModuleAvailable(state.currentSubject) === false && !isSyntheticDevSubject()) {
     alert('This module is archived or its content is unavailable.'); return;
   }
   
-  if (subj()?.dynamic) {
+  if ((onlyWrong&&state.v2Attempt)||subj()?.dynamic) {
     return startV2Quiz(onlyWrong);
   }
 
@@ -2002,9 +2003,9 @@ function applyRoute(path, routeState) {
   renderApp();
   _isApplyingRoute = false;
   _lastRoutePath = location.pathname;
-  if (nextScreen==='subjectHome' && isRemoteModule()) {
+  if (nextScreen==='subjectHome' && nextCurriculumRoute?.placementId) {
     loadRemoteCatalog();
-    return;
+    if(isRemoteModule())return;
   }
   loadCurrentSubjectHistory().catch(reportSaveFailure);
   dbLoadFlags(subjectKey).catch(() => {});
@@ -2452,6 +2453,7 @@ function enterSubjectMode(subjectKey, destination = 'subjectHome', options = {})
     }
     state.currentSubject = subjectKey;
     state.curriculumRoute = options.curriculumRoute || null;
+    state.remoteCatalog = null;
     state.topics = Object.keys(SUBJECTS[subjectKey].units).map(Number);
     state.categoryEntry = destination === 'pastpaper' || destination === 'target' ? destination : '';
     if (destination === 'pastpaper') {
@@ -2467,6 +2469,7 @@ function enterSubjectMode(subjectKey, destination = 'subjectHome', options = {})
     }
     state.curriculumError = '';
     renderApp();
+    if(destination==='subjectHome'&&state.curriculumRoute?.placementId)loadRemoteCatalog();
   };
   if (isSyntheticDevSubject(subjectKey)) {
     answerHistory = {};
@@ -2683,8 +2686,7 @@ document.addEventListener('click', event => {
     const entry=state.remoteCatalog?.entries.find(item=>item.id===entryId&&item.bucket===bucket);
     if(!entry)return;
     state.appMode=bucket==='pastPaper'?'fullpaper':'pastpaper';
-    state.topics=[entry.id];
-    startV2Quiz();
+    startV2Quiz(false,entry);
     return;
   }
   const moduleCard = event.target.closest?.('[data-curriculum-module]');
@@ -4102,13 +4104,20 @@ function renderSubjectHome() {
   </div>
   <div class="quiz-mode-grid subject-mode-grid">
     ${cards}
-  </div>`;
+  </div>${state.curriculumRoute?.placementId===state.remoteCatalog?.placementId&&
+    (state.remoteCatalog?.entries?.length||['loading','error'].includes(state.remoteCatalog?.status))
+    ? '<section><h2>Published quizzes</h2>'+renderRemoteCatalogCards()+'</section>' : ''}`;
 }
 
 function renderRemoteSubjectHome() {
   const route=state.curriculumRoute;
   const info=window.MoraCurriculum?.getModuleInfo(state.currentSubject,route?.placementId);
   if(!info)return '<p role="alert">This module is unavailable.</p>';
+  return '<div class="header"><h1>'+escapeHTML(info.label)+'</h1><p>'+escapeHTML(info.desc||'')+'</p></div>'+
+    renderRemoteCatalogCards();
+}
+
+function renderRemoteCatalogCards(){
   const catalog=state.remoteCatalog;
   const rows=['ready','offline'].includes(catalog?.status) ? catalog.entries.map(item=>
     '<div class="topic-card"><strong>'+escapeHTML(item.label)+'</strong><span>'+
@@ -4127,8 +4136,7 @@ function renderRemoteSubjectHome() {
       ? '<p role="status">Checking published content…</p>'
       : (catalog?.status==='offline'?'<p role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
         (rows || '<p>No free published quizzes are available for this placement yet. <button type="button" data-remote-retry>Refresh</button></p>');
-  return '<div class="header"><h1>'+escapeHTML(info.label)+'</h1><p>'+escapeHTML(info.desc||'')+'</p></div>'+
-    (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
+  return (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
     (catalog?.downloadError?'<p role="alert">'+escapeHTML(catalog.downloadError)+'</p>':'')+
     '<div class="topic-grid">'+notice+'</div>';
 }
@@ -5960,7 +5968,7 @@ async function publishedContentTransport(action,req) {
 
 async function loadRemoteCatalog() {
   const route=state.curriculumRoute,key=state.currentSubject;
-  if(!route?.placementId||SUBJECTS[key])return;
+  if(!route?.placementId)return;
   const serial=++_remoteCatalogRequest,generation=authGeneration,navigation=_navigationEpoch;
   const current=()=>serial===_remoteCatalogRequest&&generation===authGeneration&&
     navigation===_navigationEpoch&&state.currentSubject===key&&
@@ -6040,20 +6048,22 @@ async function downloadRemoteEntry(entryId,bucket){
   }
 }
 
-async function startV2Quiz(onlyWrong = false) {
+async function startV2Quiz(onlyWrong = false,remoteSelection = null) {
   state.v2LoadError='';
   const s=isRemoteModule()?null:subj();
   const isPaper = state.appMode === 'fullpaper';
   const bucket = isPaper ? 'pastPaper' : 'pastUnit';
+  const selectedRemote=onlyWrong&&state.v2Attempt?state.v2Scope:remoteSelection;
+  if(remoteSelection&&!state.remoteCatalog?.entries.includes(remoteSelection))return;
   
-  if (state.topics.length === 0) { alert('Please select at least one item.'); return; }
-  if (state.topics.length > 1) { alert('Only one V2 unit can be played at a time.'); return; }
+  if (!selectedRemote&&state.topics.length === 0) { alert('Please select at least one item.'); return; }
+  if (!selectedRemote&&state.topics.length > 1) { alert('Only one V2 unit can be played at a time.'); return; }
   
-  const selectedKey = state.topics[0];
+  const selectedKey = selectedRemote?.entryId||selectedRemote?.id||state.topics[0];
   const list = isRemoteModule() ? (state.remoteCatalog?.entries||[]) : (isPaper ? s.pastPaper : s.pastUnit);
-  const match = isRemoteModule()
+  const match = selectedRemote || (isRemoteModule()
     ? list.find(x=>x.id===selectedKey&&x.bucket===bucket&&x.placementId===state.curriculumRoute.placementId)
-    : list.find(x => (isPaper ? x.year : x.unit) === selectedKey);
+    : list.find(x => (isPaper ? x.year : x.unit) === selectedKey));
   if (!match) { alert('Entry not found.'); return; }
   
   const scope = {
@@ -6067,7 +6077,7 @@ async function startV2Quiz(onlyWrong = false) {
     const wrongIds = [];
     for (const q of state.v2Entry.questions) {
       const fb = state.v2Attempt.feedback(q.id);
-      if (fb && !fb.correct) wrongIds.push(q.id);
+      if (fb?.automatic && !fb.correct) wrongIds.push(q.id);
     }
     if (wrongIds.length === 0) { alert('No wrong questions to retry!'); return; }
     

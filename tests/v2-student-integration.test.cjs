@@ -82,3 +82,40 @@ test('manual-only V2 result has no invented automatic percentage',()=>{
   assert.doesNotMatch(html,/0%/);
   assert.match(html,/1 \/ 1 completed/);
 });
+
+test('hosted paper under a bundled module opens its selected version without replacing bundled data',async()=>{
+  const selected={id:'hosted_paper',bucket:'pastPaper',placementId:'place_one',versionId:'v1'};
+  const entry={versionId:'v1',questions:[{id:'q1'}],release(){}};
+  const bundled={key:'shared',pastPaper:[{year:'2015',entryId:'bundled_paper'}]};
+  const state={screen:'subjectHome',appMode:'fullpaper',currentSubject:'shared',topics:[2015],
+    curriculumRoute:{placementId:'place_one'},remoteCatalog:{status:'ready',entries:[selected]}};
+  const ctx={state,SUBJECTS:{shared:bundled},window:{
+    MoraPublishedContent:{loadEntry:async scope=>{assert.equal(scope.entryId,'hosted_paper');return entry;}},
+    MoraV2Attempt:{create:()=>({})},dbSaveV2Answer(){},dbSaveV2Session(){}},
+    isRemoteModule:()=>false,subj:()=>bundled,getUserId:()=> 'student_one',
+    authGeneration:0,_navigationEpoch:0,renderApp(){},resetQuizAttemptState(){},startTimer(){},
+    document:{body:{classList:{add(){}}}},alert:message=>{throw Error(message)},console,Date};
+  vm.createContext(ctx);
+  vm.runInContext(section('let _remoteCatalogRequest=0;','function renderV2Quiz'),ctx);
+  await ctx.startV2Quiz(false,selected);
+  assert.equal(state.screen,'examQuiz');
+  assert.equal(ctx.SUBJECTS.shared,bundled);
+  assert.deepEqual(state.topics,[2015]);
+});
+
+test('retry wrong answers excludes ungraded written work',async()=>{
+  const questions=[{id:'written'},{id:'auto_wrong'}];
+  const pinned={moduleKey:'shared',placementId:'place_one',bucket:'pastUnit',entryId:'unit_one'};
+  const state={screen:'results',appMode:'pastpaper',currentSubject:'shared',topics:[],
+    curriculumRoute:{placementId:'place_one'},v2Scope:pinned,
+    v2Entry:{versionId:'v1',questions},v2Attempt:{feedback:id=>id==='written'
+      ? {automatic:false,correct:null}:{automatic:true,correct:false}}};
+  const ctx={state,SUBJECTS:{shared:{key:'shared'}},window:{MoraV2Attempt:{create:()=>({})},
+    dbSaveV2Answer(){},dbSaveV2Session(){}},isRemoteModule:()=>false,subj:()=>({key:'shared'}),
+    getUserId:()=> 'student_one',resetQuizAttemptState(){},renderApp(){},
+    document:{body:{classList:{add(){}}}},alert:message=>{throw Error(message)},Date};
+  vm.createContext(ctx);
+  vm.runInContext(section('let _remoteCatalogRequest=0;','function renderV2Quiz'),ctx);
+  await ctx.startV2Quiz(true);
+  assert.deepEqual(Array.from(state.questions,q=>q.id),['auto_wrong']);
+});

@@ -172,3 +172,14 @@ V2 tables are absent, and does not hide unrelated database errors as an empty
 list. It escapes V2 module labels before display. Run `node --test
 tests/v2-history-integration.test.cjs` for these synthetic checks. This is not
 yet structured per-attempt answer review or retry.
+
+A bundled module can now also list free published hosted entries within its
+selected placement. Those entries open a V2 attempt without mutating bundled
+question arrays or selection state; legacy quizzes remain on their existing
+route. Direct links still load bundled answer history. Retry-wrong excludes
+manual/self-marked responses. Run `node --test tests/remote-catalog.test.cjs
+tests/v2-student-integration.test.cjs`. In a local environment with a published
+synthetic hosted paper placed under an existing bundled module, open that module
+through Curriculum: both its original quiz modes and a **Published quizzes**
+section should appear; starting either must use its own questions. Hosted
+publication and browser acceptance are still pending.
