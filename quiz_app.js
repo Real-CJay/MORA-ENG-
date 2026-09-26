@@ -2668,6 +2668,13 @@ window.backToCurriculumModules = backToCurriculumModules;
 document.addEventListener('click', event => {
   const retryRemote=event.target.closest?.('[data-remote-retry]');
   if(retryRemote){event.preventDefault();loadRemoteCatalog();return;}
+  const remoteDownload=event.target.closest?.('[data-remote-download]');
+  if(remoteDownload){
+    event.preventDefault();
+    downloadRemoteEntry(remoteDownload.getAttribute('data-remote-download'),
+      remoteDownload.getAttribute('data-remote-bucket'));
+    return;
+  }
   const remoteEntry=event.target.closest?.('[data-remote-entry]');
   if(remoteEntry){
     event.preventDefault();
@@ -4103,17 +4110,26 @@ function renderRemoteSubjectHome() {
   const info=window.MoraCurriculum?.getModuleInfo(state.currentSubject,route?.placementId);
   if(!info)return '<p role="alert">This module is unavailable.</p>';
   const catalog=state.remoteCatalog;
-  const rows=catalog?.status==='ready' ? catalog.entries.map(item=>
-    '<button type="button" class="topic-card" data-remote-entry="'+escapeHTML(item.id)+
-    '" data-remote-bucket="'+escapeHTML(item.bucket)+'"><strong>'+escapeHTML(item.label)+
-    '</strong><span>'+ (item.bucket==='pastPaper'?'Full paper':'Unit practice') +'</span></button>').join('') : '';
+  const rows=['ready','offline'].includes(catalog?.status) ? catalog.entries.map(item=>
+    '<div class="topic-card"><strong>'+escapeHTML(item.label)+'</strong><span>'+
+    (item.bucket==='pastPaper'?'Full paper':'Unit practice')+'</span><div>'+
+    '<button type="button" data-remote-entry="'+escapeHTML(item.id)+
+    '" data-remote-bucket="'+escapeHTML(item.bucket)+'">Start</button> '+
+    (catalog?.status==='offline' ? '<span>Saved offline</span>' :
+      '<button type="button" data-remote-download="'+escapeHTML(item.id)+
+      '" data-remote-bucket="'+escapeHTML(item.bucket)+'"'+
+      (item.downloading?' disabled':'')+'>'+
+      (item.downloading?'Saving…':item.cached?'Saved offline':'Save offline')+'</button>')+
+    '</div></div>').join('') : '';
   const notice=catalog?.status==='error'
     ? '<p role="alert">Could not check published content. <button type="button" data-remote-retry>Retry</button></p>'
     : catalog?.status==='loading' || !catalog
       ? '<p role="status">Checking published content…</p>'
-      : rows || '<p>No free published quizzes are available for this placement yet. <button type="button" data-remote-retry>Refresh</button></p>';
+      : (catalog?.status==='offline'?'<p role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
+        (rows || '<p>No free published quizzes are available for this placement yet. <button type="button" data-remote-retry>Refresh</button></p>');
   return '<div class="header"><h1>'+escapeHTML(info.label)+'</h1><p>'+escapeHTML(info.desc||'')+'</p></div>'+
     (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
+    (catalog?.downloadError?'<p role="alert">'+escapeHTML(catalog.downloadError)+'</p>':'')+
     '<div class="topic-grid">'+notice+'</div>';
 }
 
@@ -5972,13 +5988,55 @@ async function loadRemoteCatalog() {
           placementId:route.placementId,versionId:item.versionId});
       }
     }
+    if(window.MoraPublishedCache){
+      try{
+        const saved=await window.MoraPublishedCache.listReady({project:SUPABASE_URL,
+          placementId:route.placementId,moduleKey:key});
+        if(!current())return;
+        for(const item of entries)item.cached=saved.some(row=>row.bucket===item.bucket&&
+          row.entryId===item.id&&row.versionId===item.versionId);
+      }catch(_){/* Online catalog still works when offline storage is unavailable. */}
+    }
     state.remoteCatalog={status:'ready',placementId:route.placementId,entries};
     renderApp();
   }catch(error){
     if(current()){
-      state.remoteCatalog={status:'error',placementId:route.placementId,entries:[]};
+      let entries=[];
+      try{
+        const authored=window.MoraCurriculum?.getModuleEntries(key,route.placementId);
+        const saved=await window.MoraPublishedCache?.listReady({project:SUPABASE_URL,
+          placementId:route.placementId,moduleKey:key})||[];
+        if(!current())return;
+        for(const row of saved){
+          const source=row.bucket==='pastUnit'?authored?.units:row.bucket==='pastPaper'?authored?.papers:[];
+          const match=source?.find(item=>item.id===row.entryId);
+          if(match)entries.push({id:row.entryId,bucket:row.bucket,label:match.label,
+            placementId:route.placementId,versionId:row.versionId,cached:true});
+        }
+      }catch(_){/* Keep the explicit retry state. */}
+      if(!current())return;
+      state.remoteCatalog={status:entries.length?'offline':'error',placementId:route.placementId,entries};
       renderApp();
     }
+  }
+}
+
+async function downloadRemoteEntry(entryId,bucket){
+  const catalog=state.remoteCatalog,route=state.curriculumRoute,key=state.currentSubject;
+  const item=catalog?.status==='ready'&&catalog.entries.find(row=>row.id===entryId&&row.bucket===bucket);
+  if(!item||item.downloading||!window.MoraPublishedCache)return;
+  const generation=authGeneration,navigation=_navigationEpoch;
+  const current=()=>generation===authGeneration&&navigation===_navigationEpoch&&
+    state.remoteCatalog===catalog&&state.curriculumRoute?.placementId===route?.placementId;
+  item.downloading=true;catalog.downloadError='';renderApp();
+  try{
+    const saved=await window.MoraPublishedCache.download({project:SUPABASE_URL,moduleKey:key,
+      placementId:route.placementId,bucket,entryId},publishedContentTransport);
+    if(current())item.cached=saved.versionId===item.versionId;
+  }catch(error){
+    if(current())catalog.downloadError='Offline copy failed verification or storage. Your previous copy was kept.';
+  }finally{
+    if(current()){item.downloading=false;renderApp();}
   }
 }
 
@@ -6053,7 +6111,9 @@ async function startV2Quiz(onlyWrong = false) {
     state.currentSubject===scope.moduleKey&&(!isRemoteModule()||state.curriculumRoute?.placementId===scope.placementId);
   
   try {
-    const entry = await window.MoraPublishedContent.loadEntry(scope, publishedContentTransport);
+    const entry = state.remoteCatalog?.status==='offline'&&window.MoraPublishedCache
+      ? await window.MoraPublishedCache.openCached({...scope,project:SUPABASE_URL})
+      : await window.MoraPublishedContent.loadEntry(scope, publishedContentTransport);
     if(!current()){entry.release();return;}
     
     const mode = isPaper ? 'exam' : 'practice';

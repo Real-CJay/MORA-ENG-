@@ -144,3 +144,25 @@ not deploy or publish content.
 The remaining student integration, restricted free delivery and public release
 checkpoints are specified in `docs/stage-12-4-v2-completion-plan.md`. These
 local runtime tests do not prove those checkpoints complete.
+
+## Student repair slices after Checkpoint 5 (local only)
+
+The restricted catalog client now lists free published entries by placement;
+it does not insert remote modules into the bundled question table. Student V2
+completion queues its frozen attempt once, and the offline control downloads
+and verifies the manifest, packs and required images before marking an entry
+saved. Offline cache keys include the Supabase project, placement and entry.
+A failed update retains the previous complete version. When catalog delivery is
+unavailable, the page lists only saved entries still present in the cached
+published curriculum metadata; opening them re-verifies the stored version.
+
+Run `node --test tests/published-cache.test.cjs tests/remote-catalog.test.cjs
+tests/v2-student-integration.test.cjs`. Expected: project isolation, failed
+update retention, cold-offline listing and guarded completion pass. In an
+authorized environment with published free content, open its curriculum
+placement, click **Save offline**, then go offline and reload. The entry should
+say **Saved offline** and open without network; a failed download must show an
+error without replacing a prior copy. This frontend and restricted delivery
+backend are **not deployed** by the local commits. Multi-unit attempts,
+structured history/retry, hosted acceptance and public V2 publication remain
+unfinished. The public V2 publication gate stays closed.

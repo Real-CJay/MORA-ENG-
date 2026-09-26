@@ -7,11 +7,11 @@ globalThis.indexedDB=new IDBFactory();
 require('../js/content_schema.js');
 require('../js/app_published_content.js');
 require('../js/app_published_cache.js');
-const {download,openCached}=globalThis.MoraPublishedCache;
+const {download,openCached,listReady}=globalThis.MoraPublishedCache;
 const encode=value=>new TextEncoder().encode(JSON.stringify(value));
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 function fixture(placementId,revision=1,withImage=true,variant=''){
-  const scope={moduleKey:'synthetic',placementId,entryId:'unit_one',bucket:'pastUnit'};
+  const scope={project:'https://one.supabase.co',moduleKey:'synthetic',placementId,entryId:'unit_one',bucket:'pastUnit'};
   const asset=new Uint8Array([137,80,78,71,1]);
   const question={id:'synthetic_Q001',source:{order:1,qno:'1'},type:'mcq',unit:1,
     body:[{type:'text',value:`Version ${revision}`},...(withImage?[{type:'image',assetId:'figure_one'}]:[])],
@@ -33,6 +33,14 @@ test('offline download verifies assets and opens the same pinned version without
   assert.equal(cached.questions[0].body[0].value,'Version 1');
   assert.match(await cached.image('figure_one'),/^blob:/);
   cached.release();
+});
+test('offline copies and listings are isolated by backend project',async()=>{
+  const first=fixture('place_project');
+  await download(first.scope,first.transport);
+  assert.equal((await listReady(first.scope)).length,1);
+  const other={...first.scope,project:'https://two.supabase.co'};
+  assert.equal((await listReady(other)).length,0);
+  await assert.rejects(openCached(other),/OFFLINE_CONTENT_UNAVAILABLE/);
 });
 test('failed update and stale version leave previous download ready',async()=>{
   const first=fixture('place_cache_two',1),second=fixture('place_cache_two',2);

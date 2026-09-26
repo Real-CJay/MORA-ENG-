@@ -2,8 +2,16 @@
 // The caller supplies the restricted delivery transport; this module never accepts R2 keys.
 (function (root) {
   'use strict';
-  const DB_NAME='mora-published-content';
-  const keyOf=scope=>[scope?.moduleKey,scope?.placementId,scope?.entryId,scope?.bucket].join('|');
+  // v2 keys include the backend origin. Old unscoped cache rows are never read.
+  const DB_NAME='mora-published-content-v2';
+  function projectOf(scope){
+    try{
+      const url=new URL(scope?.project);
+      if(url.protocol!=='https:' && url.hostname!=='localhost' && url.hostname!=='127.0.0.1')throw Error();
+      return url.origin;
+    }catch(_){throw Error('INVALID_CONTENT_PROJECT');}
+  }
+  const keyOf=scope=>[projectOf(scope),scope?.placementId,scope?.moduleKey,scope?.bucket,scope?.entryId].join('|');
   const copy=value=>new Uint8Array(value instanceof Uint8Array?value:new Uint8Array(value));
   function openDb(){
     return new Promise((resolve,reject)=>{
@@ -60,7 +68,7 @@
       for(const question of verified.questions)for(const assetId of verified.questionAssets(question))required.add(assetId);
       for(const assetId of required)await verified.image(assetId);
       const db=await openDb();
-      try{await commit(db,keyOf(verified.scope),captured);}finally{db.close();}
+      try{await commit(db,keyOf(scope),captured);}finally{db.close();}
       return Object.freeze({versionId:verified.versionId,revision:verified.revision,assets:required.size});
     }finally{verified.release();}
   }
@@ -81,5 +89,21 @@
       });
     }finally{db.close();}
   }
-  root.MoraPublishedCache=Object.freeze({download,openCached});
+  async function listReady(scope){
+    const prefix=[projectOf(scope),scope?.placementId,scope?.moduleKey].join('|')+'|';
+    const db=await openDb();
+    try{
+      const rows=await new Promise((resolve,reject)=>{
+        const tx=db.transaction('active','readonly'),request=tx.objectStore('active').getAll();
+        request.onsuccess=()=>resolve(request.result);
+        request.onerror=()=>reject(request.error||Error('OFFLINE_READ_FAILED'));
+      });
+      if(rows.length>10000)throw Error('OFFLINE_CATALOG_TOO_LARGE');
+      return rows.filter(row=>row.key.startsWith(prefix)).slice(0,100).map(row=>{
+        const parts=row.key.slice(prefix.length).split('|');
+        return {bucket:parts[0],entryId:parts[1],versionId:row.head.versionId,revision:row.head.revision};
+      });
+    }finally{db.close();}
+  }
+  root.MoraPublishedCache=Object.freeze({download,openCached,listReady});
 })(typeof window!=='undefined'?window:globalThis);
