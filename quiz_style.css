@@ -8089,6 +8089,9 @@ html[data-theme="light"] .lp-start-practicing.secondary:hover {
 [data-mora-block-render] .mq-result-incorrect { color:var(--wrong); }
 [data-mora-block-render] .mq-code-block { border:1px solid var(--border); border-radius:10px; }
 [data-mora-block-render] .mq-code-pre { overflow-x:auto; }
+.v2-question-nav,.v2-result-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+.v2-question-nav button,.v2-result-actions button { padding:10px 16px; border:1px solid var(--border); border-radius:10px; background:var(--surface2); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
+.v2-question-nav button:hover,.v2-result-actions button:hover { border-color:var(--accent-light); }
 @media(max-width:600px) { [data-mora-block-render] .mq-option { grid-template-columns:auto 28px minmax(0,1fr); gap:7px; padding:9px; } [data-mora-block-render] .mq-matching-row { grid-template-columns:1fr; } }
 .v2-history-review-btn {
   margin-top: .45rem;

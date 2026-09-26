@@ -163,6 +163,7 @@ function resetQuizAttemptState() {
   state.v2ResponseApi = null;
   state.v2RenderedQuestionId = null;
   state.v2SaveStatus = '';
+  state.v2ReturnScreen = null;
   state.timerPaused = false;
   state.questions = [];
   state.current = 0;
@@ -2189,7 +2190,13 @@ function hydrateBlockRenderSurface(methodName, root = document.getElementById('a
   return hydration;
 }
 
+function needsBundledSubjectData(screen,v2Attempt){
+  return screenNeedsSubjectData(screen) &&
+    !(v2Attempt && ['quiz','examQuiz','results'].includes(screen));
+}
+
 function renderApp() {
+  if(state.screen!=='history'&&typeof releaseV2HistoryEntries==='function')releaseV2HistoryEntries();
   if(window.MoraCurriculumAdmin?.canLeave()===false || window.MoraContentUploadAdmin?.canLeave()===false){state.screen='admin';return;}
   if (typeof _appTutorialActive !== 'undefined' && _appTutorialActive &&
       _appTutorialPrevState?.owner !== appTutorialStorageKey()) finishAppTutorial(false, false);
@@ -2240,12 +2247,13 @@ function _doRenderApp() {
     back.innerHTML = `<button class="btn-home" onclick="confirmLeaveActiveQuiz()">&larr; Leave Exam</button>`;
   } else if (state.screen === 'quiz' || state.screen === 'results' || state.screen === 'allDone') {
     const modeMeta = getQuizModeMeta();
-    const dest = isRemoteModule() ? 'subjectHome' : modeMeta.setupScreen;
-    const label = isRemoteModule() ? '&larr; Module' : modeMeta.backLabel;
+    const dest = state.v2ReturnScreen==='history'?'history':isRemoteModule()?'subjectHome':modeMeta.setupScreen;
+    const label = state.v2ReturnScreen==='history'?'&larr; History':isRemoteModule()?'&larr; Module':modeMeta.backLabel;
     back.innerHTML = `<button class="btn-home" onclick="requestLeaveActiveQuizToScreen('${dest}')">${label}</button>`;
   }
 
-  if (app && screenNeedsSubjectData(state.screen) && !isSubjectLoaded(state.currentSubject)) {
+  if (app && needsBundledSubjectData(state.screen,state.v2Attempt) &&
+      !isSubjectLoaded(state.currentSubject)) {
     app.innerHTML = renderSubjectLoading();
     if (getSubjectLoadError(state.currentSubject)) return;
     ensureSubjectData(state.currentSubject)
@@ -5963,8 +5971,9 @@ async function publishedContentTransport(action,req) {
   }
   const response=await fetch(url.toString());
   if(!response.ok)throw Error('PUBLISHED_CONTENT_UNAVAILABLE');
-  return action==='head'||action==='list' ? response.json() : new Uint8Array(await response.arrayBuffer());
+  return action==='head'||action==='list'||action==='version' ? response.json() : new Uint8Array(await response.arrayBuffer());
 }
+window.MoraPublishedContentTransport=publishedContentTransport;
 
 async function loadRemoteCatalog() {
   const route=state.curriculumRoute,key=state.currentSubject;
@@ -6166,6 +6175,59 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null) {
   }
 }
 
+async function startV2HistoryRetry(detail){
+  if(state.screen!=='history'||!detail||typeof detail.moduleKey!=='string'||
+    !Array.isArray(detail.answers)||!detail.answers.length||detail.answers.length>100||
+    !detail.source||typeof detail.source.versionId!=='string')return;
+  const source=detail.source,scope={moduleKey:detail.moduleKey,
+    placementId:source.placementId,bucket:source.bucket,entryId:source.entryId};
+  const ownerAtStart=getUserId(),generation=authGeneration;
+  state.screen='quizLoading';renderApp();
+  const request=++_remoteAttemptRequest,navigation=_navigationEpoch;
+  const current=()=>request===_remoteAttemptRequest&&generation===authGeneration&&
+    ownerAtStart===getUserId()&&navigation===_navigationEpoch&&state.screen==='quizLoading';
+  let entry=null;
+  try{
+    entry=await window.MoraPublishedContent.loadVersion(scope,source.versionId,
+      publishedContentTransport);
+    if(!current()){entry.release();return;}
+    const byId=new Map(entry.questions.map(q=>[q.id,q]));
+    const wrong=new Set();
+    for(const item of detail.answers){
+      const question=byId.get(item.response?.questionId);
+      if(!question||item.response.contentVersionId!==entry.versionId)throw Error('RETRY_SOURCE_MISMATCH');
+      const mark=window.MoraV2Responses.mark(question,item.response,entry.versionId,
+        item.selfAssessment||null);
+      if(mark.automatic&&!mark.correct)wrong.add(question.id);
+    }
+    const questions=entry.questions.filter(q=>wrong.has(q.id));
+    if(!questions.length)throw Error('RETRY_NOT_AVAILABLE');
+    resetQuizAttemptState();
+    state.currentSubject=scope.moduleKey;
+    state.appMode='pastpaper';
+    state.v2Scope=scope;
+    state.v2Entry=entry;
+    state.v2Attempt=window.MoraV2Attempt.create({moduleKey:scope.moduleKey,
+      contentVersionId:entry.versionId,sources:[{placementId:scope.placementId,
+        bucket:scope.bucket,entryId:scope.entryId,versionId:entry.versionId}],
+      ownerId:ownerAtStart==='guest'?null:ownerAtStart,questions,mode:'practice',
+      saveAnswer:window.dbSaveV2Answer,saveSession:window.dbSaveV2Session});
+    state.v2ReturnScreen='history';
+    state.questions=questions;
+    state.quizStartTime=Date.now();
+    state.quizPausedTotalMs=0;
+    state.quizLastPausedAt=0;
+    state.screen='quiz';renderApp();
+  }catch(error){
+    if(state.v2Entry===entry)resetQuizAttemptState();
+    else entry?.release?.();
+    if(!current())return;
+    state.screen='history';renderApp();
+    alert('Could not load the original published questions for retry. Your saved attempt is unchanged.');
+  }
+}
+document.addEventListener('mora-v2-history-retry',event=>startV2HistoryRetry(event.detail));
+
 function renderV2Quiz() {
   const q = state.questions[state.current];
   const _qDisplayNum = state.current + 1;
@@ -6199,10 +6261,10 @@ function renderV2Quiz() {
       </div>
     </div>
     <div class="q-body" style="padding:0;">
-      <div id="v2-question-host" style="padding:1rem;"></div>
+      <div id="v2-question-host" data-mora-block-render style="padding:1rem;"></div>
       <div id="v2-feedback-host" style="padding:0 1rem 1rem;"></div>
     </div>
-    <div class="q-nav">
+    <div class="q-nav v2-question-nav">
       ` + navButtons + `
       ` + checkBtn + `
     </div>
@@ -6331,7 +6393,7 @@ function renderV2Results() {
         <h3>Review (` + state.questions.length + ` questions)</h3>
         ` + state.questions.map((q, i) => `
           <div class="review-item" style="padding:1rem;margin-bottom:1rem;background:var(--surface);border:1px solid var(--border);border-radius:12px;">
-            <div id="v2-review-item-` + i + `">Loading...</div>
+            <div id="v2-review-item-` + i + `" data-mora-block-render>Loading...</div>
           </div>
         `).join('') + `
       </div>
@@ -6347,7 +6409,7 @@ function renderV2Results() {
       ` + selfMarkScore + `
       <p role="status">${state.v2SaveStatus==='failed'?'Save was not queued. Retry before leaving.':state.v2SaveStatus==='pending'?'Queuing progress…':state.v2SaveStatus==='queued'?'Progress queued for sync.':''}</p>
     </div>
-    <div style="display:flex;justify-content:center;gap:1rem;margin-bottom:2rem;">
+    <div class="v2-result-actions" style="display:flex;justify-content:center;gap:1rem;margin-bottom:2rem;">
       <button class="btn-check" onclick="state.showReview=!state.showReview;renderApp()">${state.showReview?'Hide review':'Review answers'}</button>
       ${state.v2SaveStatus==='failed'?'<button class="btn-check" onclick="retryV2Save()">Retry save</button>':''}
       <button class="btn-check" style="background:var(--accent);color:#fff;" onclick="leaveV2Results()">Continue</button>
@@ -6360,8 +6422,9 @@ function leaveV2Results() {
     alert('Progress has not been safely queued. Retry the save before leaving.');
     return;
   }
+  const returnScreen=state.v2ReturnScreen;
   resetQuizAttemptState();
-  state.screen = 'subjectHome';
+  state.screen = returnScreen==='history'?'history':'subjectHome';
   renderApp();
 }
 function retryV2Save() {

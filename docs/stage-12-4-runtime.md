@@ -204,7 +204,7 @@ The student attempt now queues each answer with its stable session ID and
 question position. Guest attempts retain separate operations when they answer
 the same question again. History offers **View saved responses**: it displays
 the recorded values and self-assessments as text, with pagination, but does
-not yet reconstruct original question content or grade an old response. Old
+did not initially reconstruct original question content or grade an old response. Old
 sessions without links explicitly say details were not recorded. Run `node
 --test tests/v2-attempt.test.cjs tests/v2-progress-client.test.cjs
 tests/v2-attempt-review-client.test.cjs tests/v2-history-integration.test.cjs`.
@@ -213,3 +213,31 @@ V2 attempts with different answers to the same question, open **Account →
 History**, and choose **View saved responses** on each card. The answers must
 remain distinct and code-like text must display without executing. This
 client change is still local-only and must not be deployed before the migration.
+
+## Historical question review and bounded retry (local only)
+
+`20260926091144_content_delivery_historical_version_head.sql` adds a
+service-only exact-version head. It delegates authorization to the existing
+restricted resolver: the version must have been published for that placement
+and entry, with its complete parent chain still published and access still
+free. The Edge function returns its trusted manifest hash; the client verifies
+manifest and pack bytes before showing the old question. It never substitutes
+the current version. Missing, archived, premium or legacy source metadata
+leaves an explicit saved-response-only view.
+
+History uses the shared locked question renderer. A single-source attempt may
+retry automatically wrong questions **on the loaded page**; manual/self-marked
+work is excluded. Retry starts a new practice attempt pinned to that older
+published version and returns to History afterward. Multi-source retry and
+hosted/browser acceptance remain open. This does not enable public V2
+publication or inspect real question banks.
+
+Run `node --test tests/content-delivery.test.cjs tests/published-content.test.cjs
+tests/v2-history-review.test.cjs tests/v2-history-retry.test.cjs
+tests/v2-history-integration.test.cjs`. After a separately authorized DB-first
+rollout and deployment, complete a free V2 attempt, publish a newer version,
+then open **Account → History → View saved responses**. The older attempt must
+show its original questions and answers; **Retry wrong questions on this page**
+must open only its wrong automatically marked questions. Archive the source or
+remove free access: History must keep answers but not expose the question or
+start a retry. These changes are currently local only.

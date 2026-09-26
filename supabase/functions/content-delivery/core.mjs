@@ -29,22 +29,22 @@ export function createHandler({ origins, resolve, storage }) {
       const itemId = url.searchParams.get('itemId');
 
       const id = /^[A-Za-z0-9_-]{1,120}$/;
-      if (!['list', 'head', 'manifest', 'pack', 'asset'].includes(action)
+      if (!['list', 'head', 'version', 'manifest', 'pack', 'asset'].includes(action)
           || !id.test(placementId || '') || !['pastUnit', 'pastPaper', 'targetNormal', 'targetHard'].includes(bucket)
           || (action !== 'list' && !id.test(entryId || ''))
-          || (['manifest', 'pack', 'asset'].includes(action) && !/^[a-f0-9-]{36}$/i.test(versionId || ''))
+          || (['version', 'manifest', 'pack', 'asset'].includes(action) && !/^[a-f0-9-]{36}$/i.test(versionId || ''))
           || (['pack', 'asset'].includes(action) && !id.test(itemId || ''))) {
         throw new DeliveryError('DELIVERY_INVALID_INPUT', 400);
       }
 
       const data = await resolve(placementId, bucket, entryId, action, versionId, itemId);
 
-      if (action === 'head' || action === 'list') {
+      if (action === 'head' || action === 'list' || action === 'version') {
         return new Response(JSON.stringify(data), {
           headers: {
             ...corsHeaders,
             'Content-Type': 'application/json',
-            'Cache-Control': 'public, max-age=60, stale-while-revalidate=300'
+            'Cache-Control': action === 'version' ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300'
           }
         });
       }

@@ -59,6 +59,7 @@ function setAuthUser(user) {
     window.MoraCurriculum?.invalidate();
     window.MoraSampleExplorer?.close();
     window.MoraAdminTabs?.close();
+    releaseV2HistoryEntries();
     authGeneration++;
     _passwordRecoveryActive = false;
     userProfile = null;
@@ -1119,6 +1120,7 @@ async function submitAuthReset() {
 
 // ── History Screen ────────────────────────────────────────────────────────────
 async function renderHistory() {
+  releaseV2HistoryEntries();
   const sessions = await dbLoadHistory(50);
 
   if (sessions.length === 0) {
@@ -1208,6 +1210,12 @@ async function renderHistory() {
   </div>`;
 }
 
+const _v2HistoryEntries=new Map();
+function releaseV2HistoryEntries(){
+  for(const review of _v2HistoryEntries.values())review.release();
+  _v2HistoryEntries.clear();
+}
+
 document.addEventListener('click',async event=>{
   const first=event.target.closest?.('[data-v2-history-review]');
   const more=event.target.closest?.('[data-v2-review-more]');
@@ -1221,7 +1229,7 @@ document.addEventListener('click',async event=>{
   const generation=authGeneration,owner=getUserId(),offset=first?0:Number(host.dataset.nextOffset||0);
   const requestId=String(Number(host.dataset.requestId||0)+1);
   host.dataset.requestId=requestId;
-  if(first)host.replaceChildren();
+  if(first){_v2HistoryEntries.get(sessionId)?.release();_v2HistoryEntries.delete(sessionId);host.replaceChildren();}
   button.disabled=true;
   const status=document.createElement('p');status.setAttribute('role','status');
   status.textContent='Loading saved responses…';host.append(status);
@@ -1235,7 +1243,7 @@ document.addEventListener('click',async event=>{
     if(offset===0){
       const note=document.createElement('p');
       note.className='v2-history-review-note';
-      note.textContent='These are your saved responses. Full question review is not available yet.';
+      note.textContent='Loading the original published questions for this attempt…';
       host.append(note);
     }
     if(!page.answers.length&&offset===0){
@@ -1243,21 +1251,79 @@ document.addEventListener('click',async event=>{
       empty.textContent='Detailed responses were not recorded for this older attempt.';
       host.append(empty);
     }
+    let review=_v2HistoryEntries.get(sessionId)||null,renderer=null;
+    if(!review&&page.session?.source_versions?.length&&window.MoraV2HistoryReview&&window.MoraPublishedContentTransport){
+      try{
+        review=await window.MoraV2HistoryReview.open(page.session,window.MoraPublishedContentTransport);
+        if(!current()){review.release();return;}
+        _v2HistoryEntries.set(sessionId,review);
+      }catch(_){review=null;}
+    }
+    if(review){try{renderer=await import('/js/question_renderer.js');}catch(_){renderer=null;}}
+    if(!current())return;
+    const note=host.querySelector('.v2-history-review-note');
+    if(note)note.textContent=review&&renderer
+      ?'Original published questions and your saved responses. Nothing is saved from this review.'
+      :'Original question content is unavailable; showing saved responses only. No newer version was substituted.';
+    const retryAnswers=[];
     for(const item of page.answers){
       const row=document.createElement('article');row.className='review-item';
       const title=document.createElement('strong');
       title.textContent=`Question ${item.position} · ${item.response?.questionId||'Unknown ID'}`;
-      const value=document.createElement('pre');value.style.whiteSpace='pre-wrap';
-      value.style.overflowWrap='anywhere';
-      value.textContent=typeof item.response?.value==='string'?item.response.value:
-        JSON.stringify(item.response?.value??null);
-      row.append(title,value);
+      row.append(title);
+      const found=renderer&&review?.resolve(item.response);
+      if(page.session?.source_versions?.length===1&&found&&window.MoraV2Responses){
+        try{
+          const mark=window.MoraV2Responses.mark(found.question,item.response,
+            found.entry.versionId,item.selfAssessment||null);
+          if(mark.automatic&&!mark.correct)retryAnswers.push({response:item.response,
+            selfAssessment:item.selfAssessment||null});
+        }catch(_){/* A malformed historical response is not retryable. */}
+      }
+      let hydrated=false;
+      if(found&&Array.isArray(found.question.body)){
+        try{
+          const images={};
+          for(const assetId of found.entry.questionAssets(found.question))
+            images[assetId]=await found.entry.image(assetId);
+          if(!current())return;
+          const questionHost=document.createElement('div');
+          questionHost.setAttribute('data-mora-block-render','');
+          const api=renderer.renderQuestion(questionHost,found.question,
+            {images,stimuli:found.entry.stimuli},{questionNumber:item.position,
+              mode:'practice',hideControls:true,locked:true,response:item.response.value});
+          if(!['manual','self_mark'].includes(item.response.mode))api.checkAnswer();
+          api.showExplanation();
+          row.append(questionHost);hydrated=true;
+        }catch(_){hydrated=false;}
+      }
+      if(!hydrated){
+        const value=document.createElement('pre');value.style.whiteSpace='pre-wrap';
+        value.style.overflowWrap='anywhere';
+        value.textContent=typeof item.response?.value==='string'?item.response.value:
+          JSON.stringify(item.response?.value??null);
+        row.append(value);
+      }
       if(item.selfAssessment){
         const assessment=document.createElement('p');
         assessment.textContent=`Self-assessed: ${item.selfAssessment}`;
         row.append(assessment);
       }
+      if(!current())return;
       host.append(row);
+    }
+    if(retryAnswers.length&&current()){
+      const retry=document.createElement('button');retry.type='button';
+      retry.className='v2-history-review-btn';
+      retry.textContent='Retry wrong questions on this page';
+      retry.addEventListener('click',()=>{
+        if(!current())return;
+        document.dispatchEvent(new CustomEvent('mora-v2-history-retry',{detail:{
+          moduleKey:page.session.module_key,
+          source:page.session.source_versions[0],answers:retryAnswers
+        }}));
+      });
+      host.append(retry);
     }
     host.dataset.nextOffset=String(offset+100);
     if(offset+100<page.total){

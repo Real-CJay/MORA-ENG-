@@ -195,3 +195,47 @@ test('OPTIONS request returns CORS headers', async () => {
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('access-control-allow-methods'), 'GET, OPTIONS');
 });
+
+test('historical head verifies the exact earlier published version after a newer release', async () => {
+  const firstVersion=publishedVersionId;
+  const firstHead=await get('version',{versionId:firstVersion});
+  assert.equal(firstHead.status,200);
+  assert.equal(firstHead.data.versionId,firstVersion);
+  assert.match(firstHead.data.manifestHash,/^[a-f0-9]{64}$/);
+  assert.equal(firstHead.headers.get('cache-control'),'no-store');
+
+  const target={moduleKey:'math',...scope};
+  const draft=await f.manage(f.admin,'begin',{operationId:randomUUID(),...target});
+  const files=await packageFiles(draft.draftId,pack=>{
+    pack.questions[0].id='replacement_'+randomUUID();
+    pack.questions[0].text='Different synthetic revision';
+  },target.moduleKey);
+  const manifest=JSON.parse(new TextDecoder().decode(files['manifest.json']));
+  Object.assign(manifest,target,{units:[{id:1,label:'Synthetic unit one'}]});
+  files['manifest.json']=encode(manifest);
+  for(const [name,bytes] of Object.entries(files))await f.put(draft,name,bytes);
+  assert.equal((await f.call('validate',{draftId:draft.draftId})).status,200);
+  const released=await f.publish(f.admin,randomUUID(),draft.draftId,1);
+  assert.equal((await get('head')).data.versionId,released.draftId);
+  const older=await get('version',{versionId:firstVersion});
+  assert.equal(older.status,200);
+  assert.equal(older.data.versionId,firstVersion);
+  assert.equal(older.data.manifestHash,firstHead.data.manifestHash);
+  assert.equal((await get('manifest',{versionId:firstVersion})).status,200);
+
+  const unknown=await get('version',{versionId:randomUUID()});
+  assert.equal(unknown.status,403);
+  assert.match(unknown.data.error,/DELIVERY_UNAUTHORIZED_VERSION/);
+  assert.equal((await get('version',{versionId:'bad'})).status,400);
+  await f.db.exec("update mora_private.content_entry_publication set delivery_access='premium' where entry_id='unit_math_one'");
+  assert.equal((await get('version',{versionId:firstVersion})).status,404);
+  await f.db.exec("update mora_private.content_entry_publication set delivery_access='free' where entry_id='unit_math_one'");
+  await f.db.exec("update public.curriculum_semesters set status='archived' where id='sem1'");
+  assert.equal((await get('version',{versionId:firstVersion})).status,404);
+  await f.db.exec("update public.curriculum_semesters set status='published' where id='sem1'");
+  assert.equal((await get('version',{versionId:firstVersion,placementId:'shared_math',entryId:'shared_unit'})).status,403);
+  await f.db.exec("update public.curriculum_placements set module_id='other' where id='sem1_math'");
+  assert.equal((await get('version',{versionId:firstVersion})).status,404);
+  assert.equal((await get('manifest',{versionId:firstVersion})).status,404);
+  await f.db.exec("update public.curriculum_placements set module_id='math' where id='sem1_math'");
+});

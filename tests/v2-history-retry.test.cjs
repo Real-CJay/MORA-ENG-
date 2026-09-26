@@ -1,0 +1,52 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const app=fs.readFileSync(path.join(__dirname,'../quiz_app.js'),'utf8');
+const start=app.indexOf('async function startV2HistoryRetry(');
+const end=app.indexOf('function renderV2Quiz()',start);
+assert.ok(start>=0&&end>start);
+const version='version_old';
+const source={placementId:'place_one',bucket:'pastUnit',entryId:'unit_one',versionId:version};
+const questions=[{id:'q_one',answer:{mode:'single',value:'b'}},
+  {id:'q_two',answer:{mode:'single',value:'a'}},
+  {id:'q_three',answer:{mode:'manual',value:null}}];
+const response=(id,mode,value)=>({formatVersion:2,contentVersionId:version,questionId:id,mode,value});
+function harness(loadVersion=async()=>({versionId:version,questions,release(){}})){
+  const state={screen:'history'},calls={created:null,alerts:[],released:0};
+  let owner='guest',generation=0;
+  const ctx={state,window:{MoraPublishedContent:{loadVersion},MoraV2Responses:{mark:(q,r)=>({
+    automatic:q.answer.mode!=='manual',correct:q.answer.value===r.value})},
+    MoraV2Attempt:{create:options=>(calls.created=options,{})},dbSaveV2Answer(){},dbSaveV2Session(){}},
+    document:{addEventListener(){}},getUserId:()=>owner,resetQuizAttemptState(){},
+    renderApp(){},publishedContentTransport(){},alert:message=>calls.alerts.push(message),
+    _remoteAttemptRequest:0,_navigationEpoch:0,Date,Map,Set,Error};
+  Object.defineProperty(ctx,'authGeneration',{get:()=>generation});
+  vm.createContext(ctx);vm.runInContext(app.slice(start,end),ctx);
+  return {ctx,state,calls,setOwner:value=>{owner=value;generation++;}};
+}
+test('history retry uses the pinned source and only wrong automatically graded answers',async()=>{
+  const h=harness();
+  await h.ctx.startV2HistoryRetry({moduleKey:'synthetic',source,answers:[
+    {response:response('q_one','single','a')},
+    {response:response('q_two','single','a')},
+    {response:response('q_three','manual','essay')}]});
+  assert.equal(h.state.screen,'quiz');
+  assert.deepEqual(h.calls.created.questions.map(q=>q.id),['q_one']);
+  assert.equal(h.calls.created.contentVersionId,version);
+  assert.deepEqual(Object.keys(h.calls.created.sources[0]).sort(),['bucket','entryId','placementId','versionId']);
+  assert.equal(h.state.v2ReturnScreen,'history');
+});
+test('a late historical version cannot start a quiz after account change',async()=>{
+  let releaseLoad,released=0;
+  const waiting=new Promise(resolve=>{releaseLoad=resolve;});
+  const h=harness(()=>waiting);
+  const pending=h.ctx.startV2HistoryRetry({moduleKey:'synthetic',source,
+    answers:[{response:response('q_one','single','a')}]});
+  h.setOwner('another_account');
+  releaseLoad({versionId:version,questions,release(){released++;}});
+  await pending;
+  assert.equal(h.calls.created,null);
+  assert.equal(released,1);
+});

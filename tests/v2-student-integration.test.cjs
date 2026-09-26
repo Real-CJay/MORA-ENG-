@@ -10,6 +10,17 @@ function section(start,end){
   assert.ok(a>=0&&b>a,start);return app.slice(a,b);
 }
 
+test('remote V2 attempt does not wait for a nonexistent bundled subject bank',()=>{
+  const ctx={screenNeedsSubjectData:screen=>['quiz','examQuiz','results','home'].includes(screen)};
+  vm.createContext(ctx);
+  vm.runInContext(section('function needsBundledSubjectData','function renderApp()'),ctx);
+  assert.equal(ctx.needsBundledSubjectData('quiz',{}),false);
+  assert.equal(ctx.needsBundledSubjectData('examQuiz',{}),false);
+  assert.equal(ctx.needsBundledSubjectData('results',{}),false);
+  assert.equal(ctx.needsBundledSubjectData('quiz',null),true);
+  assert.equal(ctx.needsBundledSubjectData('home',{}),true);
+});
+
 test('selected V2 paper loads binary objects, completes once and queues its frozen result',async()=>{
   const actions=[],renders=[],saves=[];
   const q={id:'synthetic_q1',answer:{mode:'single'},options:[{label:'A'},{label:'B'}]};
@@ -41,7 +52,7 @@ test('selected V2 paper loads binary objects, completes once and queues its froz
       const u=new URL(url),action=u.searchParams.get('action');actions.push(u);
       return {ok:true,json:async()=>({versionId:entry.versionId}),
         arrayBuffer:async()=>new Uint8Array(action==='manifest'?[1,2]:action==='pack'?[3]:[4]).buffer};
-    },URL,Uint8Array,document:{getElementById:()=>null,body:{classList:{add(){},remove(){}}}},
+    },URL,Uint8Array,document:{addEventListener(){},getElementById:()=>null,body:{classList:{add(){},remove(){}}}},
     renderApp:()=>renders.push(state.screen),resetQuizAttemptState:()=>{},stopTimer(){},startTimer(){},
     isActiveQuizScreen:()=>['quiz','examQuiz'].includes(state.screen),reportSaveFailure:err=>{throw err},
     alert:message=>{throw Error(message)},console,Date,Promise,
@@ -94,7 +105,7 @@ test('hosted paper under a bundled module opens its selected version without rep
     MoraV2Attempt:{create:()=>({})},dbSaveV2Answer(){},dbSaveV2Session(){}},
     isRemoteModule:()=>false,subj:()=>bundled,getUserId:()=> 'student_one',
     authGeneration:0,_navigationEpoch:0,renderApp(){},resetQuizAttemptState(){},startTimer(){},
-    document:{body:{classList:{add(){}}}},alert:message=>{throw Error(message)},console,Date};
+    document:{addEventListener(){},body:{classList:{add(){}}}},alert:message=>{throw Error(message)},console,Date};
   vm.createContext(ctx);
   vm.runInContext(section('let _remoteCatalogRequest=0;','function renderV2Quiz'),ctx);
   await ctx.startV2Quiz(false,selected);
@@ -113,7 +124,7 @@ test('retry wrong answers excludes ungraded written work',async()=>{
   const ctx={state,SUBJECTS:{shared:{key:'shared'}},window:{MoraV2Attempt:{create:()=>({})},
     dbSaveV2Answer(){},dbSaveV2Session(){}},isRemoteModule:()=>false,subj:()=>({key:'shared'}),
     getUserId:()=> 'student_one',resetQuizAttemptState(){},renderApp(){},
-    document:{body:{classList:{add(){}}}},alert:message=>{throw Error(message)},Date};
+    document:{addEventListener(){},body:{classList:{add(){}}}},alert:message=>{throw Error(message)},Date};
   vm.createContext(ctx);
   vm.runInContext(section('let _remoteCatalogRequest=0;','function renderV2Quiz'),ctx);
   await ctx.startV2Quiz(true);

@@ -29,14 +29,14 @@
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
     "v2-progress": {
-      "revision": 5,
-      "paths": ["auth.js", "quiz_app.js", "quiz_style.css", "index.html", "service-worker.js", "js/app_progress_outbox.js", "js/app_v2_responses.js", "js/app_v2_attempt.js", "supabase/migrations/*_v2_personal_progress.sql", "supabase/migrations/*_v2_attempt_answer_links.sql", "tests/v2-progress-*.test.cjs", "tests/v2-attempt.test.cjs", "tests/v2-attempt-links-database.test.cjs", "tests/v2-attempt-review-client.test.cjs", "tests/v2-student-integration.test.cjs", "tests/v2-history-integration.test.cjs", "tests/database.test.cjs", "tests/outbox.test.cjs", "docs/stage-12-4-runtime.md", "docs/stage-12-4-v2-completion-plan.md", "docs/master-plan.md"],
+      "revision": 6,
+      "paths": ["auth.js", "quiz_app.js", "quiz_style.css", "index.html", "service-worker.js", "js/app_progress_outbox.js", "js/app_v2_responses.js", "js/app_v2_attempt.js", "js/app_v2_history_review.js", "supabase/migrations/*_v2_personal_progress.sql", "supabase/migrations/*_v2_attempt_answer_links.sql", "tests/v2-progress-*.test.cjs", "tests/v2-attempt.test.cjs", "tests/v2-attempt-links-database.test.cjs", "tests/v2-attempt-review-client.test.cjs", "tests/v2-history-review.test.cjs", "tests/v2-history-retry.test.cjs", "tests/v2-student-integration.test.cjs", "tests/v2-history-integration.test.cjs", "tests/database.test.cjs", "tests/outbox.test.cjs", "docs/stage-12-4-runtime.md", "docs/stage-12-4-v2-completion-plan.md", "docs/master-plan.md"],
       "tests": ["v2-progress", "v2-responses", "v2-attempt", "runtime", "sync"],
       "manual": "Locally run synthetic V2 attempt and student integration tests. Confirm exam feedback lock, paused timing, one-time completion, account-pinned receipt retry, guest import, legacy stats unchanged and no leaderboard inclusion. Student wiring remains incomplete until placement-aware catalog, history and offline acceptance pass; apply additive migrations on an isolated/authorized database before deploying any client that calls the V2 RPC; public V2 remains disabled."
     },
     "v2-delivery": {
-      "revision": 1,
-      "paths": ["supabase/migrations/*_content_delivery_foundation.sql", "supabase/functions/content-delivery/*", "supabase/config.toml", "tests/content-delivery.test.cjs", "tests/content-upload-fixture.cjs"],
+      "revision": 2,
+      "paths": ["supabase/migrations/*_content_delivery_foundation.sql", "supabase/migrations/*_content_delivery_historical_version_head.sql", "supabase/functions/content-delivery/*", "supabase/config.toml", "tests/content-delivery.test.cjs", "tests/content-upload-fixture.cjs", "js/app_published_content.js", "tests/published-content.test.cjs"],
       "tests": ["content-delivery"],
       "manual": "Isolated edge delivery backend. Hosted Edge deployment and client wiring remain pending."
     },

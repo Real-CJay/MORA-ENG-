@@ -355,7 +355,11 @@ Current unit: **12.4.b repair in progress**. The offline-cache foundation,
 versioned V2 response contract, receipt-backed personal progress and attempt
 controller exist locally. Antigravity's student wiring at `25e5d2f` is incomplete:
 catalog selection, delivery transport, completion saves, exam feedback, review,
-multi-unit attempts and offline actions do not yet pass end-to-end acceptance.
+multi-unit attempts and offline actions do not yet pass hosted end-to-end acceptance.
+The local history repair now reconstructs questions from a pinned, previously
+published version and offers single-source, page-scoped wrong-answer retry;
+older sessions without source metadata remain answer-only. The historical
+delivery migration/function and updated client are local, not hosted.
 The restricted delivery migration/function are local and under repair; neither
 is hosted. The V2 progress migration is also not confirmed hosted. Keep the
 V2 publication capability gate closed. The **12.4.a question runtime

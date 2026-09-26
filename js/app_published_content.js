@@ -28,12 +28,15 @@
     const stimuli=question.stimulusId?{[question.stimulusId]:pack.stimuli?.[question.stimulusId]}:{};
     return root.MoraContentSchema.requiredAssets({...pack,questions:[question],stimuli});
   }
-  async function loadEntry(input,transport){
+  async function loadVerified(input,transport,expectedVersionId=null){
     const scope=scopeOf(input);
     assert(typeof transport==='function','CONTENT_TRANSPORT_REQUIRED');
-    const head=await transport('head',scope);
+    if(expectedVersionId!==null)assert(typeof expectedVersionId==='string'&&id.test(expectedVersionId),'INVALID_CONTENT_VERSION');
+    const head=await transport(expectedVersionId===null?'head':'version',
+      expectedVersionId===null?scope:{...scope,versionId:expectedVersionId});
     assert(head?.visibility==='published'&&head?.access==='free'&&typeof head.versionId==='string'&&id.test(head.versionId)
       &&Number.isSafeInteger(head.revision)&&head.revision>0,'CONTENT_NOT_AVAILABLE');
+    assert(expectedVersionId===null||head.versionId===expectedVersionId,'PUBLISHED_VERSION_MISMATCH');
     assert(sha.test(head.manifestHash),'INVALID_PUBLISHED_HEAD');
     const manifestRaw=bytes(await transport('manifest',{...scope,versionId:head.versionId}));
     assert(manifestRaw.length>0&&manifestRaw.length<=262144&&await digest(manifestRaw)===head.manifestHash,'PUBLISHED_MANIFEST_INTEGRITY');
@@ -95,6 +98,8 @@
       release(){for(const url of urls.values())URL.revokeObjectURL(url);urls.clear();}
     });
   }
+  const loadEntry=(input,transport)=>loadVerified(input,transport);
+  const loadVersion=(input,versionId,transport)=>loadVerified(input,transport,versionId);
   async function loadEntries(inputs,transport){
     assert(Array.isArray(inputs)&&inputs.length>0&&inputs.length<=20,'INVALID_CONTENT_SCOPE');
     const entries=await Promise.all(inputs.map(input=>loadEntry(input,transport)));
@@ -106,5 +111,5 @@
     }
     return Object.freeze({entries:Object.freeze(entries),questions:Object.freeze(questions),attemptQuestions:()=>structuredClone(questions),release(){for(const entry of entries)entry.release();}});
   }
-  root.MoraPublishedContent=Object.freeze({loadEntry,loadEntries});
+  root.MoraPublishedContent=Object.freeze({loadEntry,loadVersion,loadEntries});
 })(typeof window!=='undefined'?window:globalThis);

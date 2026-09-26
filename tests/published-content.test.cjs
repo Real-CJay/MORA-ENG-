@@ -33,6 +33,17 @@ test('published V2 loading sorts source positions and pins the immutable version
   assert.equal(Object.isFrozen(entry.questions[0].body[0]),true);
   entry.release();
 });
+test('history loader refuses a newer head and uses the requested earlier version',async()=>{
+  const old=fixture(),newer=fixture();
+  newer.head.versionId='draft_b';
+  const entry=await globalThis.MoraPublishedContent.loadVersion(scope,'draft_a',
+    (action,request)=>action==='version'?old.head:old.transport(action,request));
+  assert.equal(entry.versionId,'draft_a');entry.release();
+  await assert.rejects(globalThis.MoraPublishedContent.loadVersion(scope,'draft_a',
+    (action,request)=>action==='version'?newer.head:old.transport(action,request)),/PUBLISHED_VERSION_MISMATCH/);
+  await assert.rejects(globalThis.MoraPublishedContent.loadVersion(scope,'draft_a',
+    (action,request)=>action==='version'?{...old.head,manifestHash:'0'.repeat(64)}:old.transport(action,request)),/PUBLISHED_MANIFEST_INTEGRITY/);
+});
 test('published loader refuses altered bytes, drafts, and wrong scope',async()=>{
   const bad=fixture();bad.packBytes[0]^=1;
   await assert.rejects(loadEntry(scope,bad.transport),/PUBLISHED_PACK_INTEGRITY/);

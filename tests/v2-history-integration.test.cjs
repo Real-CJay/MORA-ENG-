@@ -71,7 +71,7 @@ test('V2 history renders database labels as text',async()=>{
   assert.match(html,/Manual: 1\/1/);
 });
 test('saved responses are inserted as text, never interpreted as HTML',async()=>{
-  const from=auth.indexOf("document.addEventListener('click',async event=>{",auth.indexOf('async function renderHistory()'));
+  const from=auth.indexOf('const _v2HistoryEntries=new Map();',auth.indexOf('async function renderHistory()'));
   const to=auth.indexOf('// ── Stats Screen',from);
   let handler;
   const id='00000000-0000-0000-0000-000000000001';
