@@ -6396,7 +6396,8 @@ function renderV2Results() {
   const autoScore = pct === null ? '<p>No automatic score for this attempt.</p>'
     : `<p>Automatic Score: ` + sum.automaticCorrect + ` / ` + sum.automaticTotal + ` (` + pct + `%)</p>`;
   const manualScore = sum.manualTotal > 0 ? `<p>Manual/Self-Assessed: ` + sum.manualCompleted + ` / ` + sum.manualTotal + ` completed</p>` : '';
-  const selfMarkScore = sum.selfAssessedTotal > 0 ? `<p>Self-Assessed Results: ` + sum.selfAssessedCorrect + ` correct, ` + sum.selfAssessedPartial + ` partial, ` + sum.selfAssessedIncorrect + ` incorrect</p>` : '';
+  const selfAssessedTotal = sum.selfAssessedCorrect + sum.selfAssessedPartial + sum.selfAssessedIncorrect;
+  const selfMarkScore = selfAssessedTotal > 0 ? `<p>Self-Assessed Results: ` + sum.selfAssessedCorrect + ` correct, ` + sum.selfAssessedPartial + ` partial, ` + sum.selfAssessedIncorrect + ` incorrect</p>` : '';
   
   let reviewHtml = '';
   if (state.showReview) {

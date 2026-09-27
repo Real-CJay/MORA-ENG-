@@ -92,6 +92,7 @@ test('manual-only V2 result has no invented automatic percentage',()=>{
   assert.match(html,/No automatic score/);
   assert.doesNotMatch(html,/0%/);
   assert.match(html,/1 \/ 1 completed/);
+  assert.match(html,/Self-Assessed Results: 1 correct, 0 partial, 0 incorrect/);
 });
 
 test('hosted paper under a bundled module opens its selected version without replacing bundled data',async()=>{
