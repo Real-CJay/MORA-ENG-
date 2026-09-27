@@ -4,6 +4,20 @@ Status note: sections below record the state of each earlier slice when it
 landed. The current 12.4.c narrow capability and remaining rollout boundary
 are described under “publication identity foundation” below.
 
+Hosted SQL checkpoint (2026-09-27): the existing Supabase project now has
+`20260925033628`, `20260925191800`, `20260926081440`, `20260926091144`,
+`20260926132426` and `20260926134411` recorded as applied. The first already
+existed and was verified against its local definition; the other five were
+applied individually after a scoped `public`, `mora_private` and migration-ledger
+backup at `.local-reports/supabase-backup-20260927-pre-v2.custom`. That archive
+does not include Auth, Storage or R2 and has not been test-restored. Live checks
+found 81 private-only IDs classified, 81 old registrations preserved, zero
+published versions, no anonymous delivery-RPC grant and no security-advisor
+errors. Earlier unrelated migration-history drift remains; do not bulk `db push`
+or mark older migrations applied without individual review. Matching Edge and
+frontend code have not been deployed. Hosted end-to-end, offline and browser
+acceptance remain open; this SQL checkpoint does not enable V2 publication.
+
 The classic-script `MoraQuestionRuntime` now gives bundled MCQs and V2
 questions one side-effect-free grading interface. Bundled option IDs retain
 their canonical identity after shuffle. It never saves an answer.
@@ -26,8 +40,8 @@ the foundation slice below; the narrow local capability is described next.
 
 ## Stage 12.4.c publication identity foundation (local)
 
-`20260926132426_published_question_identity_registry.sql` is additive and has
-not been applied to the hosted project. It snapshots old registrations only
+`20260926132426_published_question_identity_registry.sql` is additive and is
+now applied to the hosted project. It snapshots old registrations only
 when their IDs belong to validated private-only V2 drafts and have no known
 publishable draft, published version or legacy answer/performance history.
 The old `curriculum_question_ids` rows are not rewritten or deleted. Existing
@@ -38,9 +52,9 @@ but subsequent publication must keep its module and scored hash. This migration
 alone did not change the V2 release gate.
 
 Run `node --test tests/published-question-identities.test.cjs` for synthetic
-classification, backfill, conflict and permission checks. Before any separately
-authorized hosted migration, back up the existing database and recheck the
-private-only versus published/progress classification. This foundation alone
+classification, backfill, conflict and permission checks. The hosted rollout
+used the scoped backup and rechecked private-only versus published/progress
+classification before applying SQL. This foundation alone
 does not make a private draft public or change the student app.
 
 `20260926134411_v2_publication_capability.sql` and the matching Edge validator
@@ -49,9 +63,8 @@ of ordered, text-only, single-choice V2 questions with no figures, stimuli,
 code, draft questions or other answer modes. Corrected private drafts may
 reuse IDs; publication, not validation, claims their scored identities. A
 later scored change under a published ID is refused. All other V2 formats
-stay private preview-only. This is not full V2 support and has not been
-deployed. Apply the two migrations in order before matching Edge/client
-versions, only after backup and separate authorization.
+stay private preview-only. This is not full V2 support. Both migrations are
+hosted, but the matching Edge/client versions are not deployed.
 
 Run `node --test tests/v2-publication-flow.test.cjs`. The synthetic test
 uploads a two-question paper, publishes it, loads it through restricted
@@ -141,8 +154,8 @@ trust boundary: public V2 rankings require server verification later.
 Guest V2 operations retain stable IDs, can be retried after partial import,
 and are locked to the first account that claims them. V2 history combines
 cloud rows with account-owned pending operations; late responses from a prior
-account are rejected. No student quiz is wired to these APIs yet, and the
-hosted migration has not been applied.
+account are rejected. This section describes its earlier local slice; the
+progress migration is now confirmed hosted, while frontend rollout is pending.
 
 The local `MoraV2Attempt` controller now snapshots questions and their content
 version, keeps exam feedback hidden until completion, and excludes paused time.
@@ -204,7 +217,8 @@ authorized environment with published free content, open its curriculum
 placement, click **Save offline**, then go offline and reload. The entry should
 say **Saved offline** and open without network; a failed download must show an
 error without replacing a prior copy. This frontend and restricted delivery
-backend are **not deployed** by the local commits. Multi-unit attempts,
+Edge function are **not deployed** by the local commits; the SQL foundation
+is hosted. Multi-unit attempts,
 structured history/retry, hosted acceptance and public V2 publication remain
 unfinished. The public V2 publication gate stays closed.
 
@@ -237,9 +251,8 @@ guessed source mapping. This is personal history, not trusted grading or a
 leaderboard input. Run `node --test tests/v2-attempt-links-database.test.cjs`
 against the isolated PGlite fixture: two attempts of the same question must
 retain their different answers, later self-assessment must update only its
-attempt, and another user/anon must be refused. The migration is **not applied
-to the hosted project**. Database-first rollout is required before a client
-emits linked answer operations.
+attempt, and another user/anon must be refused. The migration is now applied
+to the hosted project; matching client/Edge rollout remains separate.
 
 The student attempt now queues each answer with its stable session ID and
 question position. Guest attempts retain separate operations when they answer
@@ -253,7 +266,7 @@ After the migration and compatible client are deployed, manually finish two
 V2 attempts with different answers to the same question, open **Account →
 History**, and choose **View saved responses** on each card. The answers must
 remain distinct and code-like text must display without executing. This
-client change is still local-only and must not be deployed before the migration.
+client change is still local-only; the prerequisite migration is now hosted.
 
 ## Historical question review and bounded retry (local only)
 

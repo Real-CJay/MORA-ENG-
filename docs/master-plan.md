@@ -351,12 +351,13 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Current unit: **12.4.c narrow publication proof, local only**. The identity
+Current unit: **12.4.c narrow publication proof and database-first rollout**. The identity
 migration preserves old private reservations and protects public scored IDs.
 A second additive migration leaves even eligible V2 IDs unreserved until
 publication. A text-only, single-choice past-paper capability passes synthetic
 validation, explicit publication, delivery, attempt, revision and rollback.
-Other V2 formats remain preview-only; nothing is hosted or generally V2-ready.
+Other V2 formats remain preview-only; the required SQL is hosted, but the
+matching Edge/client code is not deployed and V2 is not generally ready.
 The offline-cache foundation,
 versioned V2 response contract, receipt-backed personal progress and attempt
 controller exist locally. Antigravity's student wiring at `25e5d2f` is incomplete:
@@ -365,13 +366,13 @@ multi-unit attempts and offline actions do not yet pass hosted end-to-end accept
 The local history repair now reconstructs questions from a pinned, previously
 published version and offers single-source, page-scoped wrong-answer retry;
 older sessions without source metadata remain answer-only. The historical
-delivery migration/function and updated client are local, not hosted.
+delivery SQL is hosted; its matching Edge/client code remains local.
 The offline checkpoint now requires a complete app-shell acknowledgement before
 marking V2 content saved and lets students open a retained older copy after a
 failed update. Synthetic tests and a cold browser reload passed locally;
 published-content network-off and hosted acceptance remain outstanding.
-The restricted delivery migration/function are local and under repair; neither
-is hosted. The V2 progress migration is also not confirmed hosted. Keep the
+The restricted delivery and V2 progress SQL are hosted on the existing project.
+The Edge/frontend rollout and hosted end-to-end acceptance remain open. Keep the
 broad V2 publication gate closed; only the narrow local capability above has
 synthetic proof. The **12.4.a question runtime
 foundation** was locally tested with synthetic content. Database
