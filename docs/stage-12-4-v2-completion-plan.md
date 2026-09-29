@@ -5,7 +5,7 @@ This is an execution checklist under the existing **12.4.b** and **12.4.c** road
 ## Starting point (verify again before each checkpoint)
 
 - The student path and restricted delivery have local synthetic coverage, but hosted end-to-end, desktop/mobile, and offline acceptance remain open. The V2 progress, delivery, attempt-link, historical-head, identity and narrow-capability SQL are recorded on the existing hosted project; matching Edge/frontend code is not deployed.
-- A narrow text-only single-choice V2 past-paper capability has local synthetic publication coverage. All other V2 formats remain preview-only; do not broaden the gate without per-format acceptance.
+- A narrow text-only single-choice V2 past-paper and unit capability has local synthetic publication coverage. Other V2 formats remain preview-only; do not broaden the gate without per-format acceptance.
 - Private upload, private preview and the scoped publication metadata already exist. Use `mora_private.content_entry_publication` keyed by `(placement_id, bucket, entry_id)` from `20260924061313_studio_scope_validation.sql`. The older `content_module_publication` is legacy; do not build student delivery around it.
 - Catalog modules still use `content_kind: none|bundled`. Remote availability is derived from the scoped published entry, not a new module kind or a fabricated `SUBJECTS` record.
 - Keep bundled MCQs, old IDs/progress, private drafts and the previous published version intact. No real bank/export inspection by AI; use `examples/synthetic/catalog.json` and synthetic fixtures.
@@ -81,8 +81,8 @@ claims public IDs transactionally. Its SQL is hosted and 81 private-only IDs
 were classified without deleting the old registrations; zero versions are
 published. This does not authorize enabling the V2 gate. Recheck classification
 and isolated migration tests before any further publication rollout.
-One text-only, single-choice, scoped past-paper capability now passes a local
-synthetic upload-to-rollback flow. Other V2 formats remain preview-only. This
+Text-only, single-choice, scoped past-paper and unit capabilities now pass local
+synthetic publication flows. Other V2 formats remain preview-only. This
 does not replace desktop/mobile, offline, asset, role or hosted acceptance;
 do not describe the full V2 gate as open or deploy the narrow gate alone.
 

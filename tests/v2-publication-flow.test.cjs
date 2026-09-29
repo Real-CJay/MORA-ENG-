@@ -18,17 +18,21 @@ const question=(n,answer='b',explanation='Synthetic explanation')=>({
   options:[{label:'a',body:[{type:'text',value:'One'}]},{label:'b',body:[{type:'text',value:'Two'}]}],
   answer:{mode:'single',value:answer},explanation:[{type:'text',value:explanation}]
 });
-async function draft(f,{answer='b',explanation='Synthetic explanation',mutate=()=>{}}={}){
+async function draft(f,{answer='b',explanation='Synthetic explanation',mutate=()=>{},
+  destination=scope,unitKey=1,unitLabel='Synthetic unit one',idPrefix='safe_paper'}={}){
   await f.resetRate();
-  const d=await f.manage(f.admin,'begin',{operationId:randomUUID(),...scope});
-  const pack={schemaVersion:2,subject:'math',bucket:'pastPaper',stimuli:{},images:{},
+  const d=await f.manage(f.admin,'begin',{operationId:randomUUID(),...destination});
+  const pack={schemaVersion:2,subject:'math',bucket:destination.bucket,stimuli:{},images:{},
     questions:[question(2,answer,explanation),question(1,answer,explanation)]};
+  if(destination.bucket==='pastUnit')for(const q of pack.questions){
+    q.id=q.id.replace('safe_paper',idPrefix);q.unit=unitKey;delete q.year;
+  }
   mutate(pack);
   const packBytes=encode(pack),packHash=await f.core.sha256(packBytes);
-  const manifest={contentVersion:1,moduleKey:'math',versionId:d.draftId,...scope,
-    units:[{id:1,label:'Synthetic unit one'}],
-    papers:[{year:'2024 Batch A',label:'Synthetic 2024 paper'}],
-    packs:[{packId:'sample',bucket:'pastPaper',bytes:packBytes.length,sha256:packHash,questionCount:pack.questions.length}],
+  const manifest={contentVersion:1,moduleKey:'math',versionId:d.draftId,...destination,
+    units:[{id:unitKey,label:unitLabel}],
+    papers:destination.bucket==='pastPaper'?[{year:'2024 Batch A',label:'Synthetic 2024 paper'}]:[],
+    packs:[{packId:'sample',bucket:destination.bucket,bytes:packBytes.length,sha256:packHash,questionCount:pack.questions.length}],
     assets:[],questionImages:{}};
   await f.put(d,'manifest.json',encode(manifest),'manifest');
   await f.put(d,'sample.json',packBytes);
@@ -98,6 +102,52 @@ test('one text-choice V2 paper validates, publishes, runs, revises and rolls bac
   } finally {await f.db.close();}
 });
 
+test('two text-choice V2 units publish separately and run as one pinned mixed practice',async()=>{
+  const f=await fixture({scoped:true});
+  try{
+    await f.db.exec("insert into public.curriculum_units(id,placement_id,unit_key,label,status) values('unit_math_three','sem1_math',3,'Synthetic unit three','published')");
+    const firstScope={...scope,bucket:'pastUnit',entryId:'unit_math_one'};
+    const secondScope={...scope,bucket:'pastUnit',entryId:'unit_math_three'};
+    const first=await draft(f,{destination:firstScope,idPrefix:'safe_unit_one'});
+    const second=await draft(f,{destination:secondScope,unitKey:3,
+      unitLabel:'Synthetic unit three',idPrefix:'safe_unit_three'});
+    for(const item of [first,second]){
+      assert.equal(item.result.state,'validated');
+      assert.equal(item.result.diagnostics.publicationEligible,true);
+      assert.equal(item.result.diagnostics.publicationCapability,'v2-text-mcq-v1');
+    }
+    const {transport}=await delivery(f);
+    await assert.rejects(globalThis.MoraPublishedContent.loadEntry(firstScope,transport),/DELIVERY_NOT_FOUND/);
+    const denied=await f.call('publish',{draftId:first.draft.draftId,
+      operationId:randomUUID(),expectedRevision:0},f.student);
+    assert.equal(denied.status,409);
+    assert.equal((await denied.json()).error,'UPLOAD_ADMIN_REQUIRED');
+    assert.equal((await publish(f,first.draft.draftId,0)).status,200);
+    await assert.rejects(globalThis.MoraPublishedContent.loadEntry(secondScope,transport),/DELIVERY_NOT_FOUND/);
+    assert.equal((await publish(f,second.draft.draftId,0)).status,200);
+    const combined=await globalThis.MoraPublishedContent.loadEntries([firstScope,secondScope],transport);
+    try{
+      assert.deepEqual(combined.questions.map(q=>q.id),[
+        'safe_unit_one_Q001','safe_unit_one_Q002','safe_unit_three_Q001','safe_unit_three_Q002']);
+      const sources=combined.entries.map(entry=>({placementId:entry.scope.placementId,
+        bucket:entry.scope.bucket,entryId:entry.scope.entryId,versionId:entry.versionId}));
+      const questionVersions=Object.fromEntries(combined.questions.map(q=>[q.id,combined.entryFor(q).versionId]));
+      const answers=[];
+      const attempt=globalThis.MoraV2Attempt.create({moduleKey:'math',contentVersionId:combined.versionId,
+        sources,questionVersions,ownerId:null,questions:combined.attemptQuestions(),
+        saveAnswer:async(_module,response,_assessment,meta)=>{answers.push(response);return meta.operationId;},
+        saveSession:async(_module,version,_mode,summary,_time,meta)=>{
+          assert.equal(version,first.draft.draftId);assert.equal(meta.sources.length,2);
+          assert.equal(summary.automaticCorrect,4);return meta.operationId;}});
+      for(const q of combined.questions)attempt.setAnswer(q.id,'b');
+      assert.equal(attempt.complete().summary.automaticCorrect,4);
+      await attempt.persist();
+      assert.deepEqual(answers.map(item=>item.contentVersionId),[
+        first.draft.draftId,first.draft.draftId,second.draft.draftId,second.draft.draftId]);
+    }finally{combined.release();}
+  }finally{await f.db.close();}
+});
+
 test('private corrections stay possible, but changed public answers cannot publish',async()=>{
   const f=await fixture({scoped:true});
   try {
@@ -152,6 +202,24 @@ test('unsupported V2 formats remain valid private previews but cannot publish',a
     const image=await draft(f,{mutate:p=>{p.images.figure={src:'figure.png'};p.questions[0].body=[{type:'image',assetId:'figure'}];}});
     assert.equal(image.result.state,'invalid'); // Missing asset cannot even validate.
   } finally {await f.db.close();}
+});
+
+test('unit publication keeps code, multiple-choice and draft questions private',async()=>{
+  const f=await fixture({scoped:true});
+  try{
+    const destination={...scope,bucket:'pastUnit',entryId:'unit_math_one'};
+    for(const mutate of [
+      p=>{p.questions[0].body=[{type:'code',value:'print(1)'}];},
+      p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b']};},
+      p=>{p.questions[0].status='draft';}
+    ]){
+      const candidate=await draft(f,{destination,idPrefix:'private_unit',mutate});
+      assert.equal(candidate.result.state,'validated');
+      assert.equal(candidate.result.diagnostics.publicationEligible,false);
+      assert.equal((await publish(f,candidate.draft.draftId,0)).data.error,'PUBLICATION_PREVIEW_ONLY');
+    }
+    assert.equal((await f.scopeStatus(f.admin,destination)).revision,0);
+  }finally{await f.db.close();}
 });
 
 test('a module-only V2 upload cannot acquire the scoped paper capability',async()=>{

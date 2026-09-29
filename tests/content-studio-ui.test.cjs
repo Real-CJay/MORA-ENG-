@@ -57,11 +57,13 @@ function ui(receipts=new Map()){
  }
  return {c,host,calls,copied,writes,catalog,click,select,input,assemble,receipts};
 }
-test('actual Studio packages placement context and resumes the same draft after a lost acknowledgement',async()=>{
+test('actual Studio resumes the same unit draft after a lost acknowledgement without auto-publishing',async()=>{
  const u=ui();await u.assemble();u.click('Merge & Save to Studio');u.click('5. Private Testing');u.c.lose='complete';u.click('Upload Private Draft');
  await settle(u.host,'Lost acknowledgement');const begin=u.calls.find(c=>c.action==='begin').payload;assert.equal(begin.placementId,'sem1_math');assert.equal(begin.entryId,'unit_math_one');
- u.click('Retry same draft');await settle(u.host,'This format is available for private testing');assert.equal(u.calls.filter(c=>c.action==='begin').at(-1).payload.operationId,begin.operationId);
- u.click('6. Public Release');assert.ok(!all(u.host).some(x=>x.textContent==='Publish publicly'));
+ u.click('Retry same draft');await settle(u.host,'Validated. Preview');assert.equal(u.calls.filter(c=>c.action==='begin').at(-1).payload.operationId,begin.operationId);
+ u.click('6. Public Release');assert.ok(all(u.host).some(x=>x.textContent==='Publish publicly'));
+ u.click('Publish publicly');assert.match(text(u.host),/Load and test the verified preview first/);
+ assert.equal(u.calls.filter(c=>c.action==='publish').length,0);
  u.click('1. Setup');u.select('semesterId','sem2');u.click('5. Private Testing');assert.ok(!text(u.host).includes('Load verified preview'));
  u.c.MoraContentStudio.close();
 });

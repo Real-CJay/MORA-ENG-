@@ -73,9 +73,12 @@ export async function validateDraft(draft, storage, options = {}) {
       if (v2) {
         schema.validate(pack);
         const positions = new Set();
-        v2TextMcq &&= Boolean(draft.placementId) && p.bucket === 'pastPaper'
-          && m.packs.length === 1 && m.papers.length === 1
-          && m.papers[0].year === draft.entryKey
+        v2TextMcq &&= Boolean(draft.placementId)
+          && ((p.bucket === 'pastPaper' && m.papers.length === 1
+            && m.papers[0].year === draft.entryKey)
+            || (p.bucket === 'pastUnit' && m.units.length === 1
+              && m.units[0].id === draft.entryKey && m.papers.length === 0))
+          && m.packs.length === 1
           && m.assets.length === 0 && Object.keys(m.questionImages).length === 0
           && Object.keys(pack.images || {}).length === 0
           && Object.keys(pack.stimuli || {}).length === 0

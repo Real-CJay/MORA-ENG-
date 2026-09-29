@@ -351,12 +351,13 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Current local unit: **12.4.b mixed published-unit practice**, following the
-**12.4.c narrow publication proof and database-first rollout**. The identity
-migration preserves old private reservations and protects public scored IDs.
+Current local unit: **12.4.c text-only single-choice unit publication**, following
+the **12.4.b mixed published-unit practice** and narrow paper publication proof.
+The identity migration preserves old private reservations and protects public scored IDs.
 A second additive migration leaves even eligible V2 IDs unreserved until
-publication. A text-only, single-choice past-paper capability passes synthetic
-validation, explicit publication, delivery, attempt, revision and rollback.
+publication. Text-only, single-choice papers pass synthetic validation,
+publication, delivery, attempt, revision and rollback; units pass synthetic
+publication, delivery and mixed-attempt tests under the same narrow capability.
 Other V2 formats remain preview-only; the required SQL is hosted, but the
 matching Edge/client code is not deployed and V2 is not generally ready.
 The offline-cache foundation,
@@ -366,7 +367,7 @@ catalog selection, delivery transport, completion saves, exam feedback, review,
 mixed-unit attempts and offline actions do not yet pass hosted end-to-end acceptance.
 The local mixed-unit path now pins ordered sources, attributes each deduplicated
 question to its first selected version, and supports mixed-source history retry.
-The local history repair now reconstructs questions from a pinned, previously
+The local history repair now reconstructs questions from pinned, previously
 published versions and offers page-scoped wrong-answer retry, including mixed sources;
 older sessions without source metadata remain answer-only. The historical
 delivery SQL is hosted; its matching Edge/client code remains local.

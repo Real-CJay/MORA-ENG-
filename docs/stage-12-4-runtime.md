@@ -58,7 +58,7 @@ classification before applying SQL. This foundation alone
 does not make a private draft public or change the student app.
 
 `20260926134411_v2_publication_capability.sql` and the matching Edge validator
-add one local-only release capability: a scoped past paper containing one pack
+add one local-only release capability: a scoped past paper or unit containing one pack
 of ordered, text-only, single-choice V2 questions with no figures, stimuli,
 code, draft questions or other answer modes. Corrected private drafts may
 reuse IDs; publication, not validation, claims their scored identities. A
@@ -69,8 +69,10 @@ hosted, but the matching Edge/client versions are not deployed.
 Run `node --test tests/v2-publication-flow.test.cjs`. The synthetic test
 uploads a two-question paper, publishes it, loads it through restricted
 delivery, completes an exam attempt, revises the explanation, rolls back and
-checks incompatible-format and changed-answer refusal. No real content or
-hosted project is touched. Desktop/mobile browser and hosted role, offline,
+checks incompatible-format and changed-answer refusal. A separate synthetic
+test publishes two units, runs a mixed practice using their pinned versions,
+and confirms code, multiple-choice and draft unit questions remain private.
+No real content or hosted project is touched. Desktop/mobile browser and hosted role, offline,
 asset and version checks remain before public rollout.
 
 ## Stage 12.4.b student attempt repair (local, incomplete)
