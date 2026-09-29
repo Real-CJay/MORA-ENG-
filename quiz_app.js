@@ -2697,6 +2697,24 @@ document.addEventListener('click', event => {
     startV2Quiz(false,entry,remoteEntry.hasAttribute('data-remote-saved'));
     return;
   }
+  const remoteSelect=event.target.closest?.('[data-remote-select]');
+  if(remoteSelect){
+    const catalog=state.remoteCatalog,id=remoteSelect.getAttribute('data-remote-select');
+    if(!catalog?.entries.some(item=>item.id===id&&item.bucket==='pastUnit'))return;
+    catalog.selectedUnitIds ||= [];
+    catalog.selectedUnitIds=catalog.selectedUnitIds.filter(value=>value!==id);
+    if(remoteSelect.checked)catalog.selectedUnitIds.push(id);
+    renderApp();return;
+  }
+  if(event.target.closest?.('[data-remote-start-selected]')){
+    const catalog=state.remoteCatalog;
+    const selected=catalog?.selectedUnitIds?.map(id=>catalog.entries.find(item=>
+      item.id===id&&item.bucket==='pastUnit'))||[];
+    if(selected.length<2||selected.some(item=>!item))return;
+    state.appMode='pastpaper';
+    startV2Quiz(false,selected);
+    return;
+  }
   const moduleCard = event.target.closest?.('[data-curriculum-module]');
   if (moduleCard) {
     event.preventDefault();
@@ -4130,6 +4148,8 @@ function renderRemoteCatalogCards(){
   const rows=['ready','offline'].includes(catalog?.status) ? catalog.entries.map(item=>
     '<div class="topic-card"><strong>'+escapeHTML(item.label)+'</strong><span>'+
     (item.bucket==='pastPaper'?'Full paper':'Unit practice')+'</span><div>'+
+    (item.bucket==='pastUnit'?'<label><input type="checkbox" data-remote-select="'+escapeHTML(item.id)+
+      '"'+(catalog.selectedUnitIds?.includes(item.id)?' checked':'')+'> Select for mixed practice</label> ':'')+
     '<button type="button" data-remote-entry="'+escapeHTML(item.id)+
     '" data-remote-bucket="'+escapeHTML(item.bucket)+'">Start</button> '+
     (catalog?.status==='offline' ? '<span>Saved offline</span>' :
@@ -4149,7 +4169,9 @@ function renderRemoteCatalogCards(){
         (rows || '<p>No free published quizzes are available for this placement yet. <button type="button" data-remote-retry>Refresh</button></p>');
   return (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
     (catalog?.downloadError?'<p role="alert">'+escapeHTML(catalog.downloadError)+'</p>':'')+
-    '<div class="topic-grid">'+notice+'</div>';
+    '<div class="topic-grid">'+notice+'</div>'+
+    (catalog?.selectedUnitIds?.length>1?'<button type="button" data-remote-start-selected>Start selected units ('+
+      catalog.selectedUnitIds.length+')</button>':'');
 }
 
 function renderPastpaperHome() {
@@ -6067,21 +6089,39 @@ async function downloadRemoteEntry(entryId,bucket){
   }
 }
 
+function v2AttemptSources(entry,scope){
+  return (entry.entries||[entry]).map(item=>({placementId:item.scope?.placementId||scope.placementId,
+    bucket:item.scope?.bucket||scope.bucket,entryId:item.scope?.entryId||scope.entryId,
+    versionId:item.versionId}));
+}
+function v2QuestionVersions(entry,questions){
+  if(!entry.entryFor)return null;
+  return Object.fromEntries(questions.map(question=>{
+    const owner=entry.entryFor(question);
+    if(!owner)throw Error('PUBLISHED_QUESTION_SOURCE_MISSING');
+    return [question.id,owner.versionId];
+  }));
+}
 async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = false) {
   state.v2LoadError='';
   const s=isRemoteModule()?null:subj();
   const isPaper = state.appMode === 'fullpaper';
   const bucket = isPaper ? 'pastPaper' : 'pastUnit';
   const selectedRemote=onlyWrong&&state.v2Attempt?state.v2Scope:remoteSelection;
-  if(remoteSelection&&!state.remoteCatalog?.entries.includes(remoteSelection))return;
+  const selectedRows=Array.isArray(selectedRemote)?selectedRemote:[selectedRemote].filter(Boolean);
+  if(remoteSelection&&(selectedRows.length>20||selectedRows.some(row=>
+    !state.remoteCatalog?.entries.includes(row))))return;
+  if(selectedRows.length>1&&(isPaper||selectedRows.some(row=>row.bucket!=='pastUnit'||
+    row.placementId!==selectedRows[0].placementId)||
+    new Set(selectedRows.map(row=>row.id)).size!==selectedRows.length))return;
   if(useSaved&&!remoteSelection?.savedVersionId)return;
   
-  if (!selectedRemote&&state.topics.length === 0) { alert('Please select at least one item.'); return; }
-  if (!selectedRemote&&state.topics.length > 1) { alert('Only one V2 unit can be played at a time.'); return; }
+  if (!selectedRows.length&&state.topics.length === 0) { alert('Please select at least one item.'); return; }
+  if (!selectedRows.length&&state.topics.length > 1) { alert('Choose published units from their cards to start mixed practice.'); return; }
   
-  const selectedKey = selectedRemote?.entryId||selectedRemote?.id||state.topics[0];
+  const selectedKey = selectedRows[0]?.entryId||selectedRows[0]?.id||state.topics[0];
   const list = isRemoteModule() ? (state.remoteCatalog?.entries||[]) : (isPaper ? s.pastPaper : s.pastUnit);
-  const match = selectedRemote || (isRemoteModule()
+  const match = selectedRows[0] || (isRemoteModule()
     ? list.find(x=>x.id===selectedKey&&x.bucket===bucket&&x.placementId===state.curriculumRoute.placementId)
     : list.find(x => (isPaper ? x.year : x.unit) === selectedKey));
   if (!match) { alert('Entry not found.'); return; }
@@ -6092,6 +6132,8 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     bucket,
     entryId: match.entryId || match.id
   };
+  const scopes=selectedRows.length>1?selectedRows.map(row=>({moduleKey:scope.moduleKey,
+    placementId:row.placementId,bucket:row.bucket,entryId:row.entryId||row.id})):[scope];
 
   if (onlyWrong && state.v2Attempt && state.v2Entry) {
     const wrongIds = [];
@@ -6111,8 +6153,8 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     state.v2Attempt = window.MoraV2Attempt.create({
       moduleKey: scope.moduleKey,
       contentVersionId: state.v2Entry.versionId,
-      sources:scope.placementId==='unknown'?[]:[{placementId:scope.placementId,bucket:scope.bucket,
-        entryId:scope.entryId,versionId:state.v2Entry.versionId}],
+      sources:scope.placementId==='unknown'?[]:v2AttemptSources(retryEntry,scope),
+      questionVersions:v2QuestionVersions(retryEntry,retryQuestions),
       ownerId: ownerId === 'guest' ? null : ownerId,
       questions: retryQuestions,
       mode,
@@ -6142,8 +6184,18 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     navigation===_navigationEpoch&&ownerAtStart===getUserId()&&state.screen==='quizLoading'&&
     state.currentSubject===scope.moduleKey&&(!isRemoteModule()||state.curriculumRoute?.placementId===scope.placementId);
   
+  let entry=null;
   try {
-    const entry = (useSaved||state.remoteCatalog?.status==='offline')&&window.MoraPublishedCache
+    const offline=(useSaved||state.remoteCatalog?.status==='offline')&&window.MoraPublishedCache;
+    if(scopes.length>1){
+      if(offline){
+        const loaded=[];
+        try{
+          for(const item of scopes)loaded.push(await window.MoraPublishedCache.openCached({...item,project:SUPABASE_URL}));
+          entry=window.MoraPublishedContent.combineEntries(loaded);
+        }catch(error){for(const item of loaded)item.release();throw error;}
+      }else entry=await window.MoraPublishedContent.loadEntries(scopes,publishedContentTransport);
+    }else entry = offline
       ? await window.MoraPublishedCache.openCached({...scope,project:SUPABASE_URL})
       : await window.MoraPublishedContent.loadEntry(scope, publishedContentTransport);
     if(!current()){entry.release();return;}
@@ -6153,8 +6205,8 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     state.v2Attempt = window.MoraV2Attempt.create({
       moduleKey: scope.moduleKey,
       contentVersionId: entry.versionId,
-      sources:scope.placementId==='unknown'?[]:[{placementId:scope.placementId,bucket:scope.bucket,
-        entryId:scope.entryId,versionId:entry.versionId}],
+      sources:scope.placementId==='unknown'?[]:v2AttemptSources(entry,scope),
+      questionVersions:v2QuestionVersions(entry,entry.questions),
       ownerId: ownerAtStart === 'guest' ? null : ownerAtStart,
       questions: entry.questions,
       mode,
@@ -6179,6 +6231,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     }
     renderApp();
   } catch (err) {
+    if(state.v2Entry!==entry)entry?.release?.();
     if(!current())return;
     console.error('V2 Attempt failed', err);
     state.v2LoadError='Could not load verified content. Select the quiz again to retry.';
@@ -6190,8 +6243,9 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
 async function startV2HistoryRetry(detail){
   if(state.screen!=='history'||!detail||typeof detail.moduleKey!=='string'||
     !Array.isArray(detail.answers)||!detail.answers.length||detail.answers.length>100||
-    !detail.source||typeof detail.source.versionId!=='string')return;
-  const source=detail.source,scope={moduleKey:detail.moduleKey,
+    !Array.isArray(detail.sources)||!detail.sources.length||detail.sources.length>20||
+    detail.sources.some(source=>typeof source.versionId!=='string'))return;
+  const source=detail.sources[0],scope={moduleKey:detail.moduleKey,
     placementId:source.placementId,bucket:source.bucket,entryId:source.entryId};
   const ownerAtStart=getUserId(),generation=authGeneration;
   state.screen='quizLoading';renderApp();
@@ -6200,15 +6254,21 @@ async function startV2HistoryRetry(detail){
     ownerAtStart===getUserId()&&navigation===_navigationEpoch&&state.screen==='quizLoading';
   let entry=null;
   try{
-    entry=await window.MoraPublishedContent.loadVersion(scope,source.versionId,
-      publishedContentTransport);
+    const loaded=[];
+    try{
+      for(const item of detail.sources)loaded.push(await window.MoraPublishedContent.loadVersion({
+        moduleKey:detail.moduleKey,placementId:item.placementId,bucket:item.bucket,
+        entryId:item.entryId},item.versionId,publishedContentTransport));
+      entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
+    }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();return;}
     const byId=new Map(entry.questions.map(q=>[q.id,q]));
     const wrong=new Set();
     for(const item of detail.answers){
       const question=byId.get(item.response?.questionId);
-      if(!question||item.response.contentVersionId!==entry.versionId)throw Error('RETRY_SOURCE_MISMATCH');
-      const mark=window.MoraV2Responses.mark(question,item.response,entry.versionId,
+      const owner=entry.entryFor?.(question)||entry;
+      if(!question||item.response.contentVersionId!==owner.versionId)throw Error('RETRY_SOURCE_MISMATCH');
+      const mark=window.MoraV2Responses.mark(question,item.response,owner.versionId,
         item.selfAssessment||null);
       if(mark.automatic&&!mark.correct)wrong.add(question.id);
     }
@@ -6220,8 +6280,8 @@ async function startV2HistoryRetry(detail){
     state.v2Scope=scope;
     state.v2Entry=entry;
     state.v2Attempt=window.MoraV2Attempt.create({moduleKey:scope.moduleKey,
-      contentVersionId:entry.versionId,sources:[{placementId:scope.placementId,
-        bucket:scope.bucket,entryId:scope.entryId,versionId:entry.versionId}],
+      contentVersionId:entry.versionId,sources:v2AttemptSources(entry,scope),
+      questionVersions:v2QuestionVersions(entry,questions),
       ownerId:ownerAtStart==='guest'?null:ownerAtStart,questions,mode:'practice',
       saveAnswer:window.dbSaveV2Answer,saveSession:window.dbSaveV2Session});
     state.v2ReturnScreen='history';
@@ -6340,14 +6400,15 @@ function hydrateV2Question() {
   const q = state.questions[state.current];
   const attempt = state.v2Attempt;
   const entry = state.v2Entry;
+  const questionEntry=entry.entryFor?.(q)||entry;
   const mode = state.appMode === 'fullpaper' ? 'exam' : 'practice';
   
-  const assetIds = entry.questionAssets(q);
+  const assetIds = questionEntry.questionAssets(q);
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">Loading images...</div>';
   
   Promise.all([
     import('/js/question_renderer.js'),
-    ...assetIds.map(async id => [id, await entry.image(id)])
+    ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => {
       if (state.v2Attempt !== attempt || state.v2Entry !== entry ||
@@ -6355,7 +6416,7 @@ function hydrateV2Question() {
       host.innerHTML = '';
       const images = Object.fromEntries(pairs);
       state.v2ResponseApi = renderer.renderQuestion(host, q, {
-        images, stimuli: entry.stimuli
+        images, stimuli: questionEntry.stimuli
       }, {
         questionNumber: state.current + 1,
         mode,
@@ -6459,16 +6520,17 @@ function hydrateV2Review() {
     const host = document.getElementById('v2-review-item-' + i);
     if (!host) return;
     
-    const assetIds = entry.questionAssets(q);
+    const questionEntry=entry.entryFor?.(q)||entry;
+    const assetIds = questionEntry.questionAssets(q);
     Promise.all([import('/js/question_renderer.js'),
-      ...assetIds.map(async id => [id, await entry.image(id)])])
+      ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||
             document.getElementById('v2-review-item-' + i) !== host) return;
         host.innerHTML = '';
         const images = Object.fromEntries(pairs);
         const api = renderer.renderQuestion(host, q, {
-          images, stimuli: entry.stimuli
+          images, stimuli: questionEntry.stimuli
         }, {
           questionNumber: i + 1,
           mode: 'practice',

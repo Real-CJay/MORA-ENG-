@@ -9,22 +9,30 @@
     for(const child of Object.values(value))freeze(child);Object.freeze(value);
   }return value;}
   function create(options) {
-    const {moduleKey,contentVersionId,ownerId,questions,sources=[],mode='practice',now=()=>Date.now(),
+    const {moduleKey,contentVersionId,ownerId,questions,sources=[],questionVersions=null,mode='practice',now=()=>Date.now(),
       saveAnswer,saveSession,operationId=()=>crypto.randomUUID()}=options||{};
     if(!Object.hasOwn(options||{},'ownerId')||!validId(moduleKey)||!validId(contentVersionId)||
       (ownerId!==null&&!validId(ownerId))||
       !['practice','exam'].includes(mode)||
       !Array.isArray(questions)||!questions.length||questions.length>5000||
       !Array.isArray(sources)||sources.length>100||
+      (questionVersions!==null&&(typeof questionVersions!=='object'||Array.isArray(questionVersions)))||
       typeof now!=='function'||typeof saveAnswer!=='function'||typeof saveSession!=='function')
       throw Error('INVALID_V2_ATTEMPT');
     const items=freeze(copy(questions)),pinnedSources=freeze(copy(sources)),
+      pinnedVersions=questionVersions===null?null:freeze(copy(questionVersions)),
       byId=new Map(),responses=new Map(),assessments=new Map(),records=new Map();
+    const allowedVersions=new Set(pinnedSources.map(source=>source.versionId));
     for(const question of items){
       if(!validId(question?.id)||byId.has(question.id))throw Error('INVALID_V2_ATTEMPT');
-      root.MoraV2Responses.capture(question,null,contentVersionId);
+      const version=pinnedVersions?.[question.id]||contentVersionId;
+      if(!validId(version)||(pinnedVersions&&(!Object.hasOwn(pinnedVersions,question.id)||
+        !allowedVersions.has(version))))throw Error('INVALID_V2_ATTEMPT');
+      root.MoraV2Responses.capture(question,null,version);
       byId.set(question.id,question);
     }
+    if(pinnedVersions&&Object.keys(pinnedVersions).length!==items.length)throw Error('INVALID_V2_ATTEMPT');
+    const versionFor=questionId=>pinnedVersions?.[questionId]||contentVersionId;
     const startedAt=now();
     if(!Number.isFinite(startedAt))throw Error('INVALID_V2_ATTEMPT');
     let pausedAt=null,pausedMs=0,completedAt=null,result=null,inFlight=null,sessionSaved=false;
@@ -36,7 +44,7 @@
       if(result||pausedAt!==null)throw Error('ATTEMPT_NOT_ACTIVE');
       const question=byId.get(questionId);
       if(!question)throw Error('UNKNOWN_QUESTION');
-      const response=freeze(root.MoraV2Responses.capture(question,raw,contentVersionId));
+      const response=freeze(root.MoraV2Responses.capture(question,raw,versionFor(questionId)));
       responses.set(questionId,response);
       assessments.delete(questionId);
       return copy(response.value);
@@ -50,7 +58,7 @@
       if(mode==='exam'&&!result)throw Error('EXAM_FEEDBACK_LOCKED');
       const question=byId.get(questionId);
       return root.MoraV2Responses.mark(question,responses.get(questionId)||
-        root.MoraV2Responses.capture(question,null,contentVersionId),contentVersionId,
+        root.MoraV2Responses.capture(question,null,versionFor(questionId)),versionFor(questionId),
         records.get(questionId)?.assessment||assessments.get(questionId)||null);
     }
     function pause(){if(result||pausedAt!==null)return false;pausedAt=now();return true;}
@@ -61,9 +69,10 @@
       completedAt=now();
       const marks=[];
       for(const [index,question] of items.entries()){
-        const response=responses.get(question.id)||freeze(root.MoraV2Responses.capture(question,null,contentVersionId));
+        const version=versionFor(question.id);
+        const response=responses.get(question.id)||freeze(root.MoraV2Responses.capture(question,null,version));
         const assessment=assessments.get(question.id)||null;
-        const mark=root.MoraV2Responses.mark(question,response,contentVersionId,assessment);
+        const mark=root.MoraV2Responses.mark(question,response,version,assessment);
         const answerOperationId=operationId();
         if(!validId(answerOperationId))throw Error('INVALID_V2_ATTEMPT');
         records.set(question.id,{response,assessment,operationId:answerOperationId,position:index+1,saved:false,
@@ -80,8 +89,9 @@
       if(!result&&pausedAt!==null)throw Error('ATTEMPT_NOT_ACTIVE');
       const question=byId.get(questionId),record=records.get(questionId);
       if(!question)throw Error('UNKNOWN_QUESTION');
-      const response=record?.response||responses.get(questionId)||root.MoraV2Responses.capture(question,null,contentVersionId);
-      const marked=root.MoraV2Responses.mark(question,response,contentVersionId,assessment);
+      const version=versionFor(questionId);
+      const response=record?.response||responses.get(questionId)||root.MoraV2Responses.capture(question,null,version);
+      const marked=root.MoraV2Responses.mark(question,response,version,assessment);
       if(marked.automatic)throw Error('INVALID_SELF_ASSESSMENT');
       if(!result){assessments.set(questionId,assessment);return marked;}
       if(record.assessment===assessment)return marked;
@@ -94,7 +104,7 @@
       if(!result)throw Error('ATTEMPT_NOT_COMPLETE');
       return root.MoraV2Responses.summarize(items.map(question=>{
         const record=records.get(question.id);
-        return root.MoraV2Responses.mark(question,record.response,contentVersionId,record.assessment);
+        return root.MoraV2Responses.mark(question,record.response,versionFor(question.id),record.assessment);
       }));
     }
     async function persist(){

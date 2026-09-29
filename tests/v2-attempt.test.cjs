@@ -85,6 +85,25 @@ test('source versions are pinned before an attempt and sent with its session',as
   attempt.setAnswer('one','b');attempt.complete();await attempt.persist();
   assert.equal(captured[0].entryId,'unit_one');
 });
+test('mixed-unit answers use their owning version while the session retains every source',async()=>{
+  const sources=[{placementId:'place_one',bucket:'pastUnit',entryId:'unit_one',versionId:'version_one'},
+    {placementId:'place_one',bucket:'pastUnit',entryId:'unit_two',versionId:'version_two'}];
+  const versions={one:'version_one',two:'version_two'},saved=[];
+  const attempt=create({moduleKey:'synthetic',contentVersionId:'version_one',ownerId:'user_a',
+    questions,sources,questionVersions:versions,
+    saveAnswer:async(_module,response,_assessment,meta)=>{saved.push(response);return meta.operationId;},
+    saveSession:async(_module,version,_mode,_summary,_time,meta)=>{
+      assert.equal(version,'version_one');assert.equal(meta.sources.length,2);return meta.operationId;}});
+  versions.two='changed';sources[1].versionId='changed';
+  attempt.setAnswer('one','b');attempt.setAnswer('two','Work');
+  assert.equal(attempt.feedback('one').correct,true);
+  assert.deepEqual(attempt.complete().answers.map(answer=>answer.contentVersionId),['version_one','version_two']);
+  await attempt.persist();
+  assert.deepEqual(saved.map(answer=>answer.contentVersionId),['version_one','version_two']);
+  assert.throws(()=>create({moduleKey:'synthetic',contentVersionId:'version_one',ownerId:null,
+    questions,sources:[],questionVersions:{one:'version_one',two:'version_two'},
+    saveAnswer:async()=>{},saveSession:async()=>{}}),/INVALID_V2_ATTEMPT/);
+});
 test('an unconfirmed queue result is retried with the same operation ID',async()=>{
   const calls=[];let confirm=false,serial=0;
   const a=create({moduleKey:'synthetic',contentVersionId:'version_one',ownerId:'user_a',questions,

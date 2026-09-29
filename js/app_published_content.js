@@ -100,16 +100,35 @@
   }
   const loadEntry=(input,transport)=>loadVerified(input,transport);
   const loadVersion=(input,versionId,transport)=>loadVerified(input,transport,versionId);
+  function questionIdentity(entry,question){
+    const stimulus=question.stimulusId?entry.stimuli?.[question.stimulusId]||null:null;
+    const assets=[...entry.questionAssets(question)].sort().map(assetId=>{
+      const asset=entry.manifest?.assets?.find(item=>item.assetId===assetId);
+      return [assetId,asset?.sha256||null,asset?.mime||null];
+    });
+    return JSON.stringify([question,stimulus,assets]);
+  }
+  function combineEntries(entries){
+    assert(Array.isArray(entries)&&entries.length>0&&entries.length<=20,'INVALID_CONTENT_SCOPE');
+    const questions=[],seen=new Map(),owners=new Map();
+    for(const entry of entries)for(const question of entry.questions){
+      const identity=questionIdentity(entry,question),previous=seen.get(question.id);
+      if(previous){assert(previous===identity,'PUBLISHED_QUESTION_CONFLICT');continue;}
+      seen.set(question.id,identity);owners.set(question.id,entry);questions.push(question);
+    }
+    return Object.freeze({entries:Object.freeze([...entries]),questions:Object.freeze(questions),
+      versionId:entries[0].versionId,scope:entries[0].scope,
+      entryFor:question=>owners.get(question?.id)||null,
+      attemptQuestions:()=>structuredClone(questions),
+      release(){for(const entry of entries)entry.release();}});
+  }
   async function loadEntries(inputs,transport){
     assert(Array.isArray(inputs)&&inputs.length>0&&inputs.length<=20,'INVALID_CONTENT_SCOPE');
-    const entries=await Promise.all(inputs.map(input=>loadEntry(input,transport)));
-    const questions=[],seen=new Map();
-    for(const entry of entries)for(const question of entry.questions){
-      const previous=seen.get(question.id);
-      if(previous){assert(JSON.stringify(previous)===JSON.stringify(question),'PUBLISHED_QUESTION_CONFLICT');continue;}
-      seen.set(question.id,question);questions.push(question);
-    }
-    return Object.freeze({entries:Object.freeze(entries),questions:Object.freeze(questions),attemptQuestions:()=>structuredClone(questions),release(){for(const entry of entries)entry.release();}});
+    const entries=[];
+    try{
+      for(const input of inputs)entries.push(await loadEntry(input,transport));
+      return combineEntries(entries);
+    }catch(error){for(const entry of entries)entry.release();throw error;}
   }
-  root.MoraPublishedContent=Object.freeze({loadEntry,loadVersion,loadEntries});
+  root.MoraPublishedContent=Object.freeze({loadEntry,loadVersion,loadEntries,combineEntries});
 })(typeof window!=='undefined'?window:globalThis);

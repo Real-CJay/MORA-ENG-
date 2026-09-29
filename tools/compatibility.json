@@ -29,22 +29,22 @@
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
     "v2-progress": {
-      "revision": 6,
+      "revision": 7,
       "paths": ["auth.js", "quiz_app.js", "quiz_style.css", "index.html", "service-worker.js", "js/app_progress_outbox.js", "js/app_v2_responses.js", "js/app_v2_attempt.js", "js/app_v2_history_review.js", "supabase/migrations/*_v2_personal_progress.sql", "supabase/migrations/*_v2_attempt_answer_links.sql", "tests/v2-progress-*.test.cjs", "tests/v2-attempt.test.cjs", "tests/v2-attempt-links-database.test.cjs", "tests/v2-attempt-review-client.test.cjs", "tests/v2-history-review.test.cjs", "tests/v2-history-retry.test.cjs", "tests/v2-student-integration.test.cjs", "tests/v2-history-integration.test.cjs", "tests/database.test.cjs", "tests/outbox.test.cjs", "docs/stage-12-4-runtime.md", "docs/stage-12-4-v2-completion-plan.md", "docs/master-plan.md"],
       "tests": ["v2-progress", "v2-responses", "v2-attempt", "runtime", "sync"],
-      "manual": "Locally run synthetic V2 attempt and student integration tests. Confirm exam feedback lock, paused timing, one-time completion, account-pinned receipt retry, guest import, legacy stats unchanged and no leaderboard inclusion. Student wiring remains incomplete until placement-aware catalog, history and offline acceptance pass; apply additive migrations on an isolated/authorized database before deploying any client that calls the V2 RPC; public V2 remains disabled."
+      "manual": "Locally run synthetic V2 attempt, student integration and history retry tests. Confirm per-question owning versions and ordered source list for mixed units, exam feedback lock, paused timing, one-time completion, account-pinned receipt retry, guest import, legacy stats unchanged and no leaderboard inclusion. Hosted/browser acceptance remains open; public V2 remains narrowly gated."
     },
     "v2-delivery": {
-      "revision": 3,
+      "revision": 4,
       "paths": ["supabase/migrations/*_content_delivery_foundation.sql", "supabase/migrations/*_content_delivery_historical_version_head.sql", "supabase/migrations/*_v2_publication_capability.sql", "supabase/functions/content-delivery/*", "supabase/config.toml", "tests/content-delivery.test.cjs", "tests/content-upload-fixture.cjs", "tests/v2-publication-flow.test.cjs", "js/app_published_content.js", "tests/published-content.test.cjs"],
       "tests": ["content-delivery", "content-validation"],
       "manual": "Isolated edge delivery backend. Hosted Edge deployment and client wiring remain pending."
     },
     "v2-catalog": {
-      "revision": 3,
+      "revision": 4,
       "paths": ["js/curriculum_registry.js", "js/curriculum_module_adapter.js", "js/app_subject_loader.js", "js/app_published_cache.js", "js/app_offline_cache.js", "quiz_app.js", "service-worker.js", "tests/curriculum*.cjs", "tests/remote-catalog.test.cjs", "tests/published-cache.test.cjs", "tests/offline.test.cjs", "tests/runtime.test.cjs", "tests/v2-student-integration.test.cjs"],
       "tests": ["curriculum-runtime", "v2-catalog", "runtime", "offline", "published-content", "sync"],
-      "manual": "Dynamic V2 catalog and offline version control. Confirm app-shell readiness, cold reload and old-copy retention locally; hosted published-content network-off verification remains pending."
+      "manual": "Dynamic V2 catalog, selected-unit mixed practice and offline version control. Confirm first-selected question ownership, app-shell readiness, cold reload and old-copy retention locally; hosted published-content network-off verification remains pending."
     },
     "content-studio": {
       "revision": 7,

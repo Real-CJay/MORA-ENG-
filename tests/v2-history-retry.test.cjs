@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const app=fs.readFileSync(path.join(__dirname,'../quiz_app.js'),'utf8');
-const start=app.indexOf('async function startV2HistoryRetry(');
+const start=app.indexOf('function v2AttemptSources(');
 const end=app.indexOf('function renderV2Quiz()',start);
 assert.ok(start>=0&&end>start);
 const version='version_old';
@@ -28,7 +28,7 @@ function harness(loadVersion=async()=>({versionId:version,questions,release(){}}
 }
 test('history retry uses the pinned source and only wrong automatically graded answers',async()=>{
   const h=harness();
-  await h.ctx.startV2HistoryRetry({moduleKey:'synthetic',source,answers:[
+  await h.ctx.startV2HistoryRetry({moduleKey:'synthetic',sources:[source],answers:[
     {response:response('q_one','single','a')},
     {response:response('q_two','single','a')},
     {response:response('q_three','manual','essay')}]});
@@ -42,11 +42,27 @@ test('a late historical version cannot start a quiz after account change',async(
   let releaseLoad,released=0;
   const waiting=new Promise(resolve=>{releaseLoad=resolve;});
   const h=harness(()=>waiting);
-  const pending=h.ctx.startV2HistoryRetry({moduleKey:'synthetic',source,
+  const pending=h.ctx.startV2HistoryRetry({moduleKey:'synthetic',sources:[source],
     answers:[{response:response('q_one','single','a')}]});
   h.setOwner('another_account');
   releaseLoad({versionId:version,questions,release(){released++;}});
   await pending;
   assert.equal(h.calls.created,null);
   assert.equal(released,1);
+});
+test('mixed history retries wrong answers against their original per-question versions',async()=>{
+  const other={placementId:'place_one',bucket:'pastUnit',entryId:'unit_two',versionId:'version_two'};
+  const second={id:'q_four',answer:{mode:'single',value:'b'}};
+  const h=harness(async(_scope,versionId)=>({versionId,questions:versionId===version?questions:[second],
+    scope:{placementId:'place_one',bucket:'pastUnit',entryId:versionId===version?'unit_one':'unit_two'},release(){}}));
+  h.ctx.window.MoraPublishedContent.combineEntries=entries=>({versionId:entries[0].versionId,entries,
+    questions:[...entries[0].questions,...entries[1].questions],
+    entryFor:q=>q.id==='q_four'?entries[1]:entries[0],release(){entries.forEach(entry=>entry.release());}});
+  await h.ctx.startV2HistoryRetry({moduleKey:'synthetic',sources:[source,other],answers:[
+    {response:response('q_one','single','a')},
+    {response:{...response('q_four','single','a'),contentVersionId:'version_two'}}]});
+  assert.deepEqual(Array.from(h.calls.created.questions,q=>q.id),['q_one','q_four']);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls.created.questionVersions)),
+    {q_one:version,q_four:'version_two'});
+  assert.equal(h.calls.created.sources.length,2);
 });

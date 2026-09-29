@@ -1272,7 +1272,7 @@ document.addEventListener('click',async event=>{
       title.textContent=`Question ${item.position} · ${item.response?.questionId||'Unknown ID'}`;
       row.append(title);
       const found=renderer&&review?.resolve(item.response);
-      if(page.session?.source_versions?.length===1&&found&&window.MoraV2Responses){
+      if(found&&window.MoraV2Responses){
         try{
           const mark=window.MoraV2Responses.mark(found.question,item.response,
             found.entry.versionId,item.selfAssessment||null);
@@ -1312,7 +1312,7 @@ document.addEventListener('click',async event=>{
       if(!current())return;
       host.append(row);
     }
-    if(retryAnswers.length&&current()){
+    if(retryAnswers.length&&page.session?.source_versions?.length<=20&&current()){
       const retry=document.createElement('button');retry.type='button';
       retry.className='v2-history-review-btn';
       retry.textContent='Retry wrong questions on this page';
@@ -1320,7 +1320,7 @@ document.addEventListener('click',async event=>{
         if(!current())return;
         document.dispatchEvent(new CustomEvent('mora-v2-history-retry',{detail:{
           moduleKey:page.session.module_key,
-          source:page.session.source_versions[0],answers:retryAnswers
+          sources:page.session.source_versions,answers:retryAnswers
         }}));
       });
       host.append(retry);

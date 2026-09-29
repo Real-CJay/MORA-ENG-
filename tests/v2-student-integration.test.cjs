@@ -21,6 +21,20 @@ test('remote V2 attempt does not wait for a nonexistent bundled subject bank',()
   assert.equal(ctx.needsBundledSubjectData('home',{}),true);
 });
 
+test('published unit cards offer mixed selection without selecting full papers',()=>{
+  const state={remoteCatalog:{status:'ready',selectedUnitIds:['unit_one','unit_two'],entries:[
+    {id:'unit_one',bucket:'pastUnit',label:'Unit One'},
+    {id:'unit_two',bucket:'pastUnit',label:'Unit Two'},
+    {id:'paper_one',bucket:'pastPaper',label:'Paper One'}]}};
+  const ctx={state,escapeHTML:value=>String(value)};
+  vm.createContext(ctx);
+  vm.runInContext(section('function renderRemoteCatalogCards()','function renderPastpaperHome()'),ctx);
+  const html=ctx.renderRemoteCatalogCards();
+  assert.equal((html.match(/data-remote-select=/g)||[]).length,2);
+  assert.match(html,/Start selected units \(2\)/);
+  assert.doesNotMatch(html,/data-remote-select="paper_one"/);
+});
+
 test('selected V2 paper loads binary objects, completes once and queues its frozen result',async()=>{
   const actions=[],renders=[],saves=[];
   const q={id:'synthetic_q1',answer:{mode:'single'},options:[{label:'A'},{label:'B'}]};
@@ -135,6 +149,54 @@ test('online catalog can open its earlier saved version without fetching the new
   await ctx.startV2Quiz(false,selected,true);
   assert.equal(opened,1);
   assert.equal(state.v2Entry.versionId,'older');
+  assert.equal(state.screen,'quiz');
+});
+
+test('mixed published units retain first-selected ownership and every pinned source',async()=>{
+  const first={id:'unit_two',bucket:'pastUnit',placementId:'place_one',versionId:'v2'};
+  const second={id:'unit_one',bucket:'pastUnit',placementId:'place_one',versionId:'v1'};
+  const shared={id:'shared'},unique={id:'unique'};
+  const entries=[{scope:{placementId:'place_one',bucket:'pastUnit',entryId:'unit_two'},versionId:'v2'},
+    {scope:{placementId:'place_one',bucket:'pastUnit',entryId:'unit_one'},versionId:'v1'}];
+  const combined={versionId:'v2',entries,questions:[shared,unique],
+    entryFor:q=>q.id==='shared'?entries[0]:entries[1],release(){}};
+  const state={screen:'subjectHome',appMode:'pastpaper',currentSubject:'remote',topics:[],
+    curriculumRoute:{placementId:'place_one'},remoteCatalog:{status:'ready',entries:[second,first]}};
+  let received;
+  const ctx={state,window:{MoraPublishedContent:{loadEntries:async scopes=>{
+    assert.deepEqual(Array.from(scopes,s=>s.entryId),['unit_two','unit_one']);return combined;}},
+    MoraV2Attempt:{create:options=>{received=options;return {};}},dbSaveV2Answer(){},dbSaveV2Session(){}},
+    isRemoteModule:()=>true,getUserId:()=> 'student_one',SUPABASE_URL:'https://synthetic.invalid',
+    authGeneration:0,_navigationEpoch:0,renderApp(){},resetQuizAttemptState(){},
+    document:{addEventListener(){},body:{classList:{add(){}}}},alert:message=>{throw Error(message)},console,Date};
+  vm.createContext(ctx);
+  vm.runInContext(section('let _remoteCatalogRequest=0;','function renderV2Quiz'),ctx);
+  await ctx.startV2Quiz(false,[first,second]);
+  assert.equal(state.screen,'quiz');
+  assert.equal(received.contentVersionId,'v2');
+  assert.deepEqual(JSON.parse(JSON.stringify(received.questionVersions)),{shared:'v2',unique:'v1'});
+  assert.deepEqual(Array.from(received.sources,s=>s.entryId),['unit_two','unit_one']);
+});
+test('offline mixed practice opens only verified saved copies and never fetches a head',async()=>{
+  const rows=['unit_one','unit_two'].map(id=>({id,bucket:'pastUnit',placementId:'place_one',
+    versionId:id+'_version',savedVersionId:id+'_version'}));
+  const state={screen:'subjectHome',appMode:'pastpaper',currentSubject:'remote',topics:[],
+    curriculumRoute:{placementId:'place_one'},remoteCatalog:{status:'offline',entries:rows}};
+  const opened=[];
+  const ctx={state,window:{MoraPublishedCache:{openCached:async scope=>{
+    opened.push(scope.entryId);return {versionId:scope.entryId+'_version',scope,
+      questions:[{id:scope.entryId}],questionAssets:()=>[],release(){}};}},
+    MoraPublishedContent:{loadEntries:()=>{throw Error('unexpected online read');},
+      combineEntries:entries=>({versionId:entries[0].versionId,entries,
+        questions:entries.flatMap(item=>item.questions),entryFor:q=>entries.find(item=>item.questions[0].id===q.id),release(){}})},
+    MoraV2Attempt:{create:()=>({})},dbSaveV2Answer(){},dbSaveV2Session(){}},
+    isRemoteModule:()=>true,getUserId:()=> 'student_one',SUPABASE_URL:'https://synthetic.invalid',
+    authGeneration:0,_navigationEpoch:0,renderApp(){},resetQuizAttemptState(){},
+    document:{addEventListener(){},body:{classList:{add(){}}}},alert:message=>{throw Error(message)},console,Date};
+  vm.createContext(ctx);
+  vm.runInContext(section('let _remoteCatalogRequest=0;','function renderV2Quiz'),ctx);
+  await ctx.startV2Quiz(false,rows);
+  assert.deepEqual(opened,['unit_one','unit_two']);
   assert.equal(state.screen,'quiz');
 });
 

@@ -62,6 +62,29 @@ test('combining shared appearances deduplicates identical IDs and rejects change
   const alternate=(action,request)=>action==='head'?second.head:action==='manifest'?second.manifestBytes:action==='pack'?second.packBytes:first.transport(action,request);
   await assert.rejects(loadEntries([scope,secondScope],(action,request)=>request.placementId===secondScope.placementId?alternate(action,request):first.transport(action,request)),/PUBLISHED_QUESTION_CONFLICT/);
 });
+test('first selected published source owns identical shared questions and keeps assets scoped',()=>{
+  const shared=question(1),other=question(2),released=[];
+  const first={versionId:'version_first',scope:{...scope,entryId:'unit_first'},questions:[shared],
+    questionAssets:()=>['figure'],image:async()=> 'first-image',stimuli:{shared:'first'},release(){released.push('first');}};
+  const second={versionId:'version_second',scope:{...scope,entryId:'unit_second'},questions:[shared,other],
+    questionAssets:()=>['figure'],image:async()=> 'second-image',stimuli:{shared:'second'},release(){released.push('second');}};
+  const combined=globalThis.MoraPublishedContent.combineEntries([first,second]);
+  assert.deepEqual(combined.questions.map(q=>q.id),[shared.id,other.id]);
+  assert.equal(combined.entryFor(shared),first);
+  assert.equal(combined.entryFor(other),second);
+  combined.release();assert.deepEqual(released,['first','second']);
+});
+test('same question ID with changed shared stimulus or image bytes is not deduplicated',()=>{
+  const q={...question(1),stimulusId:'stimulus_one'};
+  const make=(stimulus,hashValue)=>({versionId:'version_one',questions:[q],
+    stimuli:{stimulus_one:stimulus},manifest:{assets:[{assetId:'figure',sha256:hashValue,mime:'image/png'}]},
+    questionAssets:()=>['figure'],release(){}});
+  const first=make({title:'Synthetic prompt'},'a'.repeat(64));
+  assert.throws(()=>globalThis.MoraPublishedContent.combineEntries([
+    first,make({title:'Changed prompt'},'a'.repeat(64))]),/PUBLISHED_QUESTION_CONFLICT/);
+  assert.throws(()=>globalThis.MoraPublishedContent.combineEntries([
+    first,make({title:'Synthetic prompt'},'b'.repeat(64))]),/PUBLISHED_QUESTION_CONFLICT/);
+});
 test('only referenced verified assets can be loaded',async()=>{
   const {png}=await import('./image-fixtures.mjs');
   const f=fixture((pack,assets)=>{assets.set('figure_one',png());pack.images.figure_one={src:'figure_one.png',alt:'Synthetic figure'};pack.questions[0].body.push({type:'image',assetId:'figure_one'});});

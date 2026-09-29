@@ -279,12 +279,30 @@ manifest and pack bytes before showing the old question. It never substitutes
 the current version. Missing, archived, premium or legacy source metadata
 leaves an explicit saved-response-only view.
 
-History uses the shared locked question renderer. A single-source attempt may
+History uses the shared locked question renderer. An attempt may
 retry automatically wrong questions **on the loaded page**; manual/self-marked
 work is excluded. Retry starts a new practice attempt pinned to that older
-published version and returns to History afterward. Multi-source retry and
-hosted/browser acceptance remain open. This does not enable public V2
+published version or ordered source versions and returns to History afterward.
+Hosted/browser acceptance remains open. This does not enable public V2
 publication or inspect real question banks.
+
+## Mixed published-unit practice (local only)
+
+Select two or more published unit cards under one module placement, then choose
+**Start selected units**. The selected order pins the source list. An identical
+question ID appears once and belongs to its first selected source; conflicting
+copies fail closed. Every answer uses its owning version, while the session
+records all selected versions. Images and stimuli are loaded from the owning
+source. Existing single-unit and full-paper actions remain unchanged. Saved
+mixed-source history reconstructs and retries from those pinned versions.
+Offline mixed practice requires each selected unit to have a verified saved copy.
+
+Run `node --test tests/published-content.test.cjs tests/v2-attempt.test.cjs
+tests/v2-student-integration.test.cjs tests/v2-history-retry.test.cjs`.
+After compatible client/server deployment, manually select two free units,
+answer one question from each, submit, then open **Account → History → View saved
+responses** and retry wrong answers. Check that a shared identical question
+appears once. This local change does not enable broad V2 publication.
 
 Run `node --test tests/content-delivery.test.cjs tests/published-content.test.cjs
 tests/v2-history-review.test.cjs tests/v2-history-retry.test.cjs
