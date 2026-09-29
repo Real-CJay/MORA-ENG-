@@ -4,7 +4,7 @@ const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const encode = x => new TextEncoder().encode(JSON.stringify(x));
-async function fixture({validateImage,scoped=false,identityMigration=true}={}) {
+async function fixture({validateImage,scoped=false,identityMigration=true,allowV2Publication=false}={}) {
   const core = await import('../supabase/functions/content-upload/core.mjs');
   const db = new PGlite(), objects = new Map(), admin = randomUUID(), student = randomUUID(), other = randomUUID();
   await db.exec(`create role anon; create role authenticated; create role service_role;
@@ -59,7 +59,7 @@ async function fixture({validateImage,scoped=false,identityMigration=true}={}) {
   const storage = {ticket:async s=>({putUrl:'http://127.0.0.1/__content-put/'+s.uploadId,putHeaders:{'Content-Type':s.mime,'If-None-Match':'*'}}),
     read:async s=>{ if(!objects.has(s.objectKey))throw new core.UploadError('UPLOAD_NOT_STORED',409);return objects.get(s.objectKey); },
     exists:async s=>{ const b=objects.get(s.objectKey);if(!b)throw new core.UploadError('UPLOAD_NOT_STORED',409);if(b.length!==s.bytes)throw new core.UploadError('UPLOAD_INTEGRITY',409);return true; }};
-  const handler=core.createHandler({origins:[],authenticate:async token=>{
+  const handler=core.createHandler({origins:[],allowV2Publication,authenticate:async token=>{
     if(![admin,student,other].includes(token.slice(7)))throw new core.UploadError('SIGN_IN_REQUIRED',401);return token.slice(7);
   },manage,freeze,setDiagnostics:finish,publicationStatus,scopeStatus,publish,storage,inventory:{version:1,ids:{}},validateImage});
   const call=async(action,payload,who=admin)=>handler(new Request('http://synthetic.test/upload',{method:'POST',headers:{authorization:'Bearer '+who,'content-type':'application/json'},body:JSON.stringify({action,payload})}));

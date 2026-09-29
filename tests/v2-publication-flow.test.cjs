@@ -65,8 +65,21 @@ async function delivery(f){
   return {handler,transport};
 }
 
-test('one text-choice V2 paper validates, publishes, runs, revises and rolls back locally',async()=>{
+test('rollout default keeps an eligible V2 draft private at the server',async()=>{
   const f=await fixture({scoped:true});
+  try{
+    const candidate=await draft(f);
+    assert.equal(candidate.result.diagnostics.publicationEligible,true);
+    const result=await publish(f,candidate.draft.draftId,0);
+    assert.equal(result.status,409);
+    assert.equal(result.data.error,'V2_PUBLICATION_DISABLED');
+    assert.equal((await f.scopeStatus(f.admin,scope)).revision,0);
+    await assert.rejects(globalThis.MoraPublishedContent.loadEntry(scope,(await delivery(f)).transport),/DELIVERY_NOT_FOUND/);
+  }finally{await f.db.close();}
+});
+
+test('one text-choice V2 paper validates, publishes, runs, revises and rolls back locally',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true});
   try {
     const {transport}=await delivery(f);
     const first=await draft(f);
@@ -103,7 +116,7 @@ test('one text-choice V2 paper validates, publishes, runs, revises and rolls bac
 });
 
 test('two text-choice V2 units publish separately and run as one pinned mixed practice',async()=>{
-  const f=await fixture({scoped:true});
+  const f=await fixture({scoped:true,allowV2Publication:true});
   try{
     await f.db.exec("insert into public.curriculum_units(id,placement_id,unit_key,label,status) values('unit_math_three','sem1_math',3,'Synthetic unit three','published')");
     const firstScope={...scope,bucket:'pastUnit',entryId:'unit_math_one'};
@@ -149,7 +162,7 @@ test('two text-choice V2 units publish separately and run as one pinned mixed pr
 });
 
 test('private corrections stay possible, but changed public answers cannot publish',async()=>{
-  const f=await fixture({scoped:true});
+  const f=await fixture({scoped:true,allowV2Publication:true});
   try {
     const first=await draft(f),corrected=await draft(f,{answer:'a'});
     assert.equal(first.result.diagnostics.publicationEligible,true);

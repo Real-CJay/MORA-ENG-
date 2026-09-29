@@ -1,5 +1,7 @@
 (function () {
   'use strict';
+  // The server independently refuses V2 publication until hosted acceptance.
+  const publicV2Enabled = false;
   let active = null;
   const allowed = () => typeof isAdmin === 'function' && isAdmin() && !!getUserId();
   const generation = () => typeof authGeneration === 'number' ? authGeneration : 0;
@@ -111,7 +113,7 @@
   }
   async function run(s, manifestFile, companions) {
     if (s.busy || !current(s)) return;
-    s.busy = true; s.error = false; s.validated = false; s.publication = null; s.controller = new AbortController(); release(s); s.preview = null;
+    s.busy = true; s.error = false; s.validated = false; s.publicationRolloutDisabled = false; s.publication = null; s.controller = new AbortController(); release(s); s.preview = null;
     notify(s, 'Preparing upload…');
     try {
       if (!s.plan) await prepare(s, manifestFile, companions);
@@ -137,10 +139,13 @@
       const result = await rpc(s, 'validate', { draftId: s.draftId });
       if (result.state !== 'validated') throw new Error('Validation refused: ' + (result.diagnostics?.errors || ['INVALID_CONTENT']).join(', ') + '. Correct the export and choose a new draft.');
       s.validated = true;
-      s.publicationEligible = result.diagnostics?.publicationEligible === true;
+      s.publicationRolloutDisabled = result.diagnostics?.publicationEligible === true
+        && result.diagnostics?.contentFormat === 'v2' && !publicV2Enabled;
+      s.publicationEligible = result.diagnostics?.publicationEligible === true
+        && !s.publicationRolloutDisabled;
       try { s.publication = await rpc(s, 'publishStatus', destination(s)); }
       catch (_) { s.publication = null; }
-      notify(s, s.publication ? 'Validated. Preview and test it, then publish explicitly when ready.' : 'Validated. Preview is ready; publication status is temporarily unavailable.');
+      notify(s, s.publication ? (s.publicationEligible ? 'Validated. Preview and test it, then publish explicitly when ready.' : 'Validated for private preview. Public V2 release is disabled during rollout.') : 'Validated. Preview is ready; publication status is temporarily unavailable.');
     } catch (error) {
       if (error.name !== 'AbortError' && current(s)) { s.error = true; notify(s, error.message); }
     } finally { if (current(s)) { s.busy = false; draw(s); } }
@@ -272,7 +277,8 @@
         if (!active && s.publicationEligible !== false) section.append(button('Publish publicly', () => publishValidated(s)));
       }
     }
-    if(s.validated && s.publicationEligible===false) section.append(node('p','This format is available for private testing but not public release yet. No automatic conversion.'));
+    if(s.validated && s.publicationRolloutDisabled) section.append(node('p','V2 public release is paused during rollout. Private testing remains available.'));
+    else if(s.validated && s.publicationEligible===false) section.append(node('p','This format is available for private testing but not public release yet. No automatic conversion.'));
     if (s.busy) section.append(button('Cancel request', () => { s.controller.abort(); s.error = true; s.message = 'Stopping. Retry will reconcile completed server work.'; draw(s); }));
     if (s.plan && !s.busy && !s.embedded) section.append(button('New draft', () => {
       if (!window.confirm('Leave this draft? Uploaded files remain private and continue counting toward storage limits.')) return;

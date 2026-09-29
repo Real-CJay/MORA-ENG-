@@ -18,6 +18,15 @@ or mark older migrations applied without individual review. Matching Edge and
 frontend code have not been deployed. Hosted end-to-end, offline and browser
 acceptance remain open; this SQL checkpoint does not enable V2 publication.
 
+Rollout safety switch (local, 2026-09-29): `content-upload` refuses V2
+publication unconditionally in its deployed handler configuration; the admin client
+also hides the V2 publish action and explains the pause. The default-off server
+guard is authoritative, including direct API calls. Isolated tests opt in only
+to prove the narrow publication/rollback contract. Legacy-format publication
+and private V2 validation/preview remain unchanged. Neither this switch nor
+the new `content-delivery` function is deployed; hosted browser/offline
+acceptance and a current backup are still required before a rollout.
+
 The classic-script `MoraQuestionRuntime` now gives bundled MCQs and V2
 questions one side-effect-free grading interface. Bundled option IDs retain
 their canonical identity after shuffle. It never saves an answer.

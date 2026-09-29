@@ -353,6 +353,10 @@ production SQL, deployment, R2 activation or spending is authorized by this plan
 
 Current local unit: **12.4.c text-only single-choice unit publication**, following
 the **12.4.b mixed published-unit practice** and narrow paper publication proof.
+For the staged rollout, the client hides V2 publication and the upload Edge
+handler refuses it unconditionally until a separately reviewed code change;
+only an explicitly enabled server setting can then
+run the narrow local publication proof. Private V2 upload/preview remains available.
 The identity migration preserves old private reservations and protects public scored IDs.
 A second additive migration leaves even eligible V2 IDs unreserved until
 publication. Text-only, single-choice papers pass synthetic validation,

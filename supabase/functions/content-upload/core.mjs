@@ -56,7 +56,7 @@ export function controlJSON(text) {
   return result;
 }
 
-export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, publicationStatus, scopeStatus, publish, storage, inventory, validateImage }) {
+export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, publicationStatus, scopeStatus, publish, storage, inventory, validateImage, allowV2Publication = false }) {
   return async request => {
     const origin = request.headers.get('origin');
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' };
@@ -123,6 +123,7 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
         const checked = await validateDraft(draft, storage, { inventory, validateImage });
         if (checked.state !== 'validated') throw new UploadError('PUBLICATION_NOT_VALIDATED',409);
         if (!checked.diagnostics.publicationEligible) throw new UploadError('PUBLICATION_PREVIEW_ONLY',409);
+        if (checked.diagnostics.contentFormat === 'v2' && !allowV2Publication) throw new UploadError('V2_PUBLICATION_DISABLED',409);
         result = await publish(actor, input.payload.operationId, input.payload.draftId, input.payload.expectedRevision);
       } else {
         result = await rpc(input.action, input.payload);

@@ -60,9 +60,9 @@ function ui(receipts=new Map()){
 test('actual Studio resumes the same unit draft after a lost acknowledgement without auto-publishing',async()=>{
  const u=ui();await u.assemble();u.click('Merge & Save to Studio');u.click('5. Private Testing');u.c.lose='complete';u.click('Upload Private Draft');
  await settle(u.host,'Lost acknowledgement');const begin=u.calls.find(c=>c.action==='begin').payload;assert.equal(begin.placementId,'sem1_math');assert.equal(begin.entryId,'unit_math_one');
- u.click('Retry same draft');await settle(u.host,'Validated. Preview');assert.equal(u.calls.filter(c=>c.action==='begin').at(-1).payload.operationId,begin.operationId);
- u.click('6. Public Release');assert.ok(all(u.host).some(x=>x.textContent==='Publish publicly'));
- u.click('Publish publicly');assert.match(text(u.host),/Load and test the verified preview first/);
+ u.click('Retry same draft');await settle(u.host,'Validated for private preview');assert.equal(u.calls.filter(c=>c.action==='begin').at(-1).payload.operationId,begin.operationId);
+ u.click('6. Public Release');assert.ok(!all(u.host).some(x=>x.textContent==='Publish publicly'));
+ assert.match(text(u.host),/V2 public release is paused during rollout/);
  assert.equal(u.calls.filter(c=>c.action==='publish').length,0);
  u.click('1. Setup');u.select('semesterId','sem2');u.click('5. Private Testing');assert.ok(!text(u.host).includes('Load verified preview'));
  u.c.MoraContentStudio.close();
@@ -79,12 +79,12 @@ test('eligible paper uses scoped revision and requires verified preview before p
  }]};
  all(u.host).find(x=>x.tag==='textarea').value=JSON.stringify(pack);
  u.click('Validate & Add Chunk');u.click('Merge & Save to Studio');u.click('5. Private Testing');
- u.click('Upload Private Draft');await settle(u.host,'Validated. Preview');
+ u.click('Upload Private Draft');await settle(u.host,'Validated for private preview');
  const status=u.calls.find(x=>x.action==='publishStatus');
  assert.equal(status.payload.placementId,'sem1_math');
  assert.equal(status.payload.entryId,'paper_math_2024');
- u.click('6. Public Release');assert.ok(all(u.host).some(x=>x.textContent==='Publish publicly'));
- u.click('Publish publicly');assert.match(text(u.host),/Load and test the verified preview first/);
+ u.click('6. Public Release');assert.ok(!all(u.host).some(x=>x.textContent==='Publish publicly'));
+ assert.match(text(u.host),/V2 public release is paused during rollout/);
  assert.equal(u.calls.filter(x=>x.action==='publish').length,0);
  u.c.MoraContentStudio.close();
 });
