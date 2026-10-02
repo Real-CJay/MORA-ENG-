@@ -260,6 +260,67 @@ test('undeclared, unused and unrendered images cannot acquire publication capabi
   }finally{await f.db.close();}
 });
 
+test('shared image/code stimulus publishes once and pins both question identities',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true,validateImage:async bytes=>{
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    return {width:view.getUint32(16),height:view.getUint32(20)};
+  }});
+  try{
+    const withStimulus=pack=>{
+      pack.images.figure={src:'figure.png',alt:'Synthetic shared figure'};
+      pack.stimuli.shared={title:'Shared synthetic prompt',
+        body:[{type:'text',value:'Use this prompt for both questions.'},
+          {type:'code',language:'python',value:'print(2)'}],images:['figure']};
+      for(const q of pack.questions)q.stimulusId='shared';
+      pack.questions[0].type='image_based';
+      pack.questions[1].type='code_output';
+    };
+    const {transport}=await delivery(f);
+    const candidate=await draft(f,{imageSize:2,mutate:withStimulus});
+    assert.equal(candidate.result.state,'validated');
+    assert.equal(candidate.result.diagnostics.publicationEligible,true);
+    assert.equal(candidate.result.diagnostics.publicationCapability,'v2-stimulus-mcq-v1');
+    assert.equal((await publish(f,candidate.draft.draftId,0)).status,200);
+    const entry=await globalThis.MoraPublishedContent.loadEntry(scope,transport);
+    try{
+      assert.deepEqual(entry.questions.map(q=>q.id),['safe_paper_Q001','safe_paper_Q002']);
+      assert.equal(entry.stimuli.shared.title,'Shared synthetic prompt');
+      for(const q of entry.questions)assert.deepEqual(entry.questionAssets(q),['figure']);
+      assert.match(await entry.image('figure'),/^blob:/);
+      const attempt=globalThis.MoraV2Attempt.create({moduleKey:'math',
+        contentVersionId:entry.versionId,ownerId:null,questions:entry.attemptQuestions(),
+        saveAnswer:async()=>{},saveSession:async()=>{}});
+      for(const q of entry.questions)attempt.setAnswer(q.id,'b');
+      assert.equal(attempt.complete().summary.automaticCorrect,2);
+    }finally{entry.release();}
+    const changed=await draft(f,{imageSize:2,mutate:p=>{
+      withStimulus(p);p.stimuli.shared.body[0].value='Changed shared prompt';
+    }});
+    assert.equal(changed.result.diagnostics.publicationEligible,true);
+    assert.equal((await publish(f,changed.draft.draftId,1)).data.error,'UPLOAD_QUESTION_ID_CONFLICT');
+    const changedFigure=await draft(f,{imageSize:3,mutate:withStimulus});
+    assert.equal(changedFigure.result.diagnostics.publicationEligible,true);
+    assert.equal((await publish(f,changedFigure.draft.draftId,1)).data.error,'UPLOAD_QUESTION_ID_CONFLICT');
+    assert.equal((await f.scopeStatus(f.admin,scope)).revision,1);
+  }finally{await f.db.close();}
+});
+
+test('orphan or unsupported shared stimuli stay private preview-only',async()=>{
+  const f=await fixture({scoped:true});
+  try{
+    for(const mutate of [
+      p=>{p.stimuli.orphan={body:[{type:'text',value:'Unused context'}]};},
+      p=>{p.stimuli.shared={body:[{type:'math',latex:'x^2'}]};
+        p.questions[0].stimulusId='shared';}
+    ]){
+      const candidate=await draft(f,{mutate});
+      assert.equal(candidate.result.state,'validated');
+      assert.equal(candidate.result.diagnostics.publicationEligible,false);
+      assert.equal((await publish(f,candidate.draft.draftId,0)).data.error,'PUBLICATION_PREVIEW_ONLY');
+    }
+  }finally{await f.db.close();}
+});
+
 test('private corrections stay possible, but changed public answers cannot publish',async()=>{
   const f=await fixture({scoped:true,allowV2Publication:true});
   try {

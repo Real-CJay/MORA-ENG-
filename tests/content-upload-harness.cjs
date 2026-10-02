@@ -12,6 +12,7 @@ async function handle(req,res,pathname){
       <h1>Local synthetic upload test</h1><p>No live backend, real question banks, progress saves or charges. Full SQL + handler; storage is in memory.</p>
       <button onclick="sample()">Load synthetic V2</button><button onclick="sample(true)">Select invalid answer</button>
       <button onclick="sample(false,true)">Load code-choice candidate</button>
+      <button onclick="sample(false,false,true)">Load shared-stimulus candidate</button>
       <button onclick="switchRole(true)">Admin</button><button onclick="switchRole(false)">Student</button>
       <button onclick="loseNext=true">Lose next completion response</button><button onclick="delayNext=true">Delay next request</button>
       <div id="host"></div><script>
@@ -24,7 +25,7 @@ async function handle(req,res,pathname){
         if(delayNext){delayNext=false;await new Promise(r=>setTimeout(r,2500));}
         const result=await nativeFetch(url,options);if(loseNext&&a==='complete'){loseNext=false;throw Error('Simulated lost acknowledgement. Retry safely.');}return result;};
       function switchRole(value){admin=value;authGeneration++;dispatchEvent(new Event('mora-auth-ready'));if(admin)MoraContentStudio.open({host:document.getElementById('host')});}
-      async function sample(invalid=false,codeOnly=false){
+      async function sample(invalid=false,codeOnly=false,sharedOnly=false){
         if(!admin)return;
         MoraContentStudio.open({host:document.getElementById('host')});
         for(let i=0;i<100&&!document.querySelector('#studio-semesterId');i++)await new Promise(r=>setTimeout(r,20));
@@ -45,6 +46,14 @@ async function handle(req,res,pathname){
            answer:{mode:'self_mark',value:null},explanation:[{type:'text',value:'Compare your reasoning with this model response.'}]}
         ]};
         if(codeOnly)pack.questions=[pack.questions[0]];
+        if(sharedOnly){
+          const first=pack.questions[0];
+          first.type='code_output';first.body=[{type:'text',value:'What does the shared code print?'}];first.stimulusId='shared';
+          pack.questions=[first,{...first,id:'studio_synthetic_shared_2',source:{order:2,qno:'2'},
+            type:'mcq',body:[{type:'text',value:'Select the same result again.'}]}];
+          pack.stimuli.shared={title:'Shared code for both questions',
+            body:[{type:'code',language:'python',value:'print(2)'}]};
+        }
         if(invalid)pack.questions[0].answer={};
         document.querySelector('textarea').value=JSON.stringify(pack);
         click('Validate & Add Chunk');

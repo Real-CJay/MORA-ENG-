@@ -60,7 +60,7 @@ export async function validateDraft(draft, storage, options = {}) {
       assets.set(a.assetId, a);
     }
     const seen = new Set();
-    let contentFormat = null, v2SingleChoice = true, v2HasCode = false, v2HasImage = false;
+    let contentFormat = null, v2SingleChoice = true, v2HasCode = false, v2HasImage = false, v2HasStimulus = false;
     for (const p of m.packs) {
       if (!exact(p,['packId','bucket','sha256','bytes','questionCount']) || typeof p.packId !== 'string' || !ID.test(p.packId) || packIds.has(p.packId) || !buckets.includes(p.bucket) || typeof p.sha256 !== 'string' || !HASH.test(p.sha256) || !Number.isInteger(p.bytes) || p.bytes < 1 || p.bytes > 2097152 || !Number.isInteger(p.questionCount) || p.questionCount < 1 || p.questionCount > 500) fail('INVALID_PACK_REFERENCE');
       packIds.add(p.packId); const name = p.packId + '.json', u = names.get(name); expectedFiles.add(name);
@@ -80,33 +80,39 @@ export async function validateDraft(draft, storage, options = {}) {
               && m.units[0].id === draft.entryKey && m.papers.length === 0))
           && m.packs.length === 1
           && Object.keys(m.questionImages).length === 0
-          && Object.keys(pack.stimuli || {}).length === 0
           && pack.questions.every(q => {
             const order = q.source?.order;
             if (!Number.isSafeInteger(order) || order < 1 || positions.has(order)) return false;
             positions.add(order);
             const promptBlocks = [q.body, ...(q.options || []).map(o => o.body)];
             const blocks = [...promptBlocks, q.explanation || []];
-            const hasCode = blocks.some(group => group.some(b => b.type === 'code'));
-            const hasImage = blocks.some(group => group.some(b => b.type === 'image'));
-            const promptHasImage = promptBlocks.some(group => group.some(b => b.type === 'image'));
-            if (q.type === 'code_output' && !promptBlocks.some(group => group.some(b => b.type === 'code'))) return false;
+            const stimulus = q.stimulusId ? pack.stimuli?.[q.stimulusId] : null;
+            const stimulusBlocks = stimulus?.body || [];
+            const hasCode = [...blocks,stimulusBlocks].some(group => group.some(b => b.type === 'code'));
+            const hasImage = Boolean(stimulus?.images?.length)
+              || [...blocks,stimulusBlocks].some(group => group.some(b => b.type === 'image'));
+            const promptHasImage = Boolean(stimulus?.images?.length)
+              || [...promptBlocks,stimulusBlocks].some(group => group.some(b => b.type === 'image'));
+            if (q.type === 'code_output' && ![...promptBlocks,stimulusBlocks].some(group => group.some(b => b.type === 'code'))) return false;
             if (q.type === 'image_based' && !promptHasImage) return false;
             v2HasCode ||= hasCode;
             v2HasImage ||= hasImage;
+            v2HasStimulus ||= Boolean(stimulus);
             return (q.type === 'mcq' || q.type === 'code_output' || q.type === 'image_based') && q.answer.mode === 'single'
               && Array.isArray(q.options) && q.options.length >= 2
               && (q.status === undefined || q.status === 'published')
               && typeof q.source.qno === 'string' && /^[0-9]{1,4}$/.test(q.source.qno)
-              && q.stimulusId === undefined && q.matching === undefined
+              && q.matching === undefined
               && (q.images === undefined || q.images.length === 0)
-              && blocks.every(group => group.every(b => ['text','code','image'].includes(b.type)));
+              && [...blocks,stimulusBlocks].every(group => group.every(b => ['text','code','image'].includes(b.type)));
           });
         if (v2SingleChoice) {
           const referenced = new Set(schema.requiredAssets(pack));
+          const usedStimuli = new Set(pack.questions.map(q=>q.stimulusId).filter(Boolean));
           v2SingleChoice = referenced.size === m.assets.length
             && Object.keys(pack.images || {}).length === referenced.size
-            && [...referenced].every(id => assets.has(id) && Object.hasOwn(pack.images || {}, id));
+            && [...referenced].every(id => assets.has(id) && Object.hasOwn(pack.images || {}, id))
+            && usedStimuli.size === Object.keys(pack.stimuli || {}).length;
         }
       }
       else if (!exact(pack,['schemaVersion','subject','bucket','questions']) || pack.schemaVersion !== 2 || !Array.isArray(pack.questions)) fail('INVALID_PACK');
@@ -145,7 +151,8 @@ export async function validateDraft(draft, storage, options = {}) {
     diagnostics.contentFormat = contentFormat;
     if (contentFormat === 'v2') {
       diagnostics.publicationEligible = v2SingleChoice;
-      if (v2SingleChoice) diagnostics.publicationCapability = v2HasImage ? 'v2-image-mcq-v1'
+      if (v2SingleChoice) diagnostics.publicationCapability = v2HasStimulus ? 'v2-stimulus-mcq-v1'
+        : v2HasImage ? 'v2-image-mcq-v1'
         : v2HasCode ? 'v2-code-mcq-v1' : 'v2-text-mcq-v1';
     }
     if (!questions.length || questions.length > 5000 || Object.keys(m.questionImages).some(id => !seen.has(id)) || uploads.length !== expectedFiles.size || uploads.some(u => !expectedFiles.has(u.filename))) fail('VERSION_CONTENT_MISMATCH');

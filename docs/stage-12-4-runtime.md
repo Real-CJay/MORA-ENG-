@@ -150,6 +150,28 @@ The public V2 switch remains off. This migration, validator and student fix
 are local only. Hosted student/offline browser acceptance and aggregate image
 decode CPU/memory checks are still required before any public release.
 
+## Stage 12.4.c shared-stimulus single-choice proof (local)
+
+`20261002201308_v2_stimulus_mcq_publication_capability.sql` adds the
+`v2-stimulus-mcq-v1` diagnostics tag to the service-only validation RPC.
+Single-choice paper/unit questions can reference one shared stimulus containing
+text, code and declared images. Every stimulus must be used; all assets must be
+declared and verified. Standalone `q.images`, math/table blocks and other answer
+modes remain preview-only. Shared prompt text and scored image hashes are part of
+each question identity, so changing them under a published ID is refused.
+
+`node --test tests/v2-publication-flow.test.cjs tests/published-cache.test.cjs`
+checks synthetic publication, scoring, delivery, changed-prompt refusal and an
+offline copy containing an image referenced only through the shared stimulus.
+For a visual private-preview check, run `node tests/serve.cjs --content-upload`
+on a free `MORA_TEST_PORT`, open `/content-upload-test`, click **Load
+shared-stimulus candidate**, then **Upload Private Draft** and **Load verified
+preview**. Both questions should display the same shared code panel; choosing
+**2** should mark each correct without saving progress. The local harness does
+not publish or visually test the image-bearing student route.
+The public V2 switch stays off. The migration and validator are local only;
+hosted browser, image-decode CPU/memory, role and rollback acceptance remain.
+
 ## Stage 12.4.b student attempt repair (local, incomplete)
 
 The student V2 path now requests published manifest/packs/assets as bytes,

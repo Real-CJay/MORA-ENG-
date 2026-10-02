@@ -11,13 +11,16 @@ const {download,openCached,listReady}=globalThis.MoraPublishedCache;
 const runtimeReady=async()=>({ok:true});
 const encode=value=>new TextEncoder().encode(JSON.stringify(value));
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-function fixture(placementId,revision=1,withImage=true,variant=''){
+function fixture(placementId,revision=1,withImage=true,variant='',withStimulus=false){
   const scope={project:'https://one.supabase.co',moduleKey:'synthetic',placementId,entryId:'unit_one',bucket:'pastUnit'};
   const asset=new Uint8Array([137,80,78,71,1]);
   const question={id:'synthetic_Q001',source:{order:1,qno:'1'},type:'mcq',unit:1,
-    body:[{type:'text',value:`Version ${revision}`},...(withImage?[{type:'image',assetId:'figure_one'}]:[])],
+    body:[{type:'text',value:`Version ${revision}`},...(withImage&&!withStimulus?[{type:'image',assetId:'figure_one'}]:[])],
     options:[{label:'a',body:[{type:'text',value:'A'}]},{label:'b',body:[{type:'text',value:'B'}]}],answer:{mode:'single',value:'b'}};
-  const pack={schemaVersion:2,subject:'synthetic',bucket:'pastUnit',stimuli:{},images:withImage?{figure_one:{src:'figure_one.png',alt:'Figure'}}:{},questions:[question]};
+  if(withStimulus)question.stimulusId='shared';
+  const pack={schemaVersion:2,subject:'synthetic',bucket:'pastUnit',
+    stimuli:withStimulus?{shared:{body:[{type:'text',value:'Shared prompt'}],images:['figure_one']}}:{},
+    images:withImage?{figure_one:{src:'figure_one.png',alt:'Figure'}}:{},questions:[question]};
   const packRaw=encode(pack),versionId=`version_${revision}${variant}`;
   const manifest={contentVersion:1,moduleKey:scope.moduleKey,placementId,entryId:scope.entryId,bucket:scope.bucket,versionId,
     units:[{id:1,label:'Synthetic unit'}],papers:[],packs:[{packId:'pack_one',bucket:scope.bucket,sha256:hash(packRaw),bytes:packRaw.length,questionCount:1}],
@@ -34,6 +37,15 @@ test('offline download verifies assets and opens the same pinned version without
   assert.equal(cached.questions[0].body[0].value,'Version 1');
   assert.match(await cached.image('figure_one'),/^blob:/);
   cached.release();
+});
+test('offline download includes figures referenced only by a shared stimulus',async()=>{
+  const f=fixture('place_shared_figure',1,true,'',true);
+  assert.equal((await download(f.scope,f.transport,runtimeReady)).assets,1);
+  const cached=await openCached(f.scope);
+  try{
+    assert.deepEqual(cached.questionAssets(cached.questions[0]),['figure_one']);
+    assert.match(await cached.image('figure_one'),/^blob:/);
+  }finally{cached.release();}
 });
 test('offline copies and listings are isolated by backend project',async()=>{
   const first=fixture('place_project');
