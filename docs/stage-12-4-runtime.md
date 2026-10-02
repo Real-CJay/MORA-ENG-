@@ -32,6 +32,11 @@ preview origin from `DELIVERY_ALLOWED_ORIGINS`, leaving the uploader's
 `UPLOAD_ALLOWED_ORIGINS` unchanged. Hosted browser/offline acceptance remains
 open; no public V2 version has been enabled by this rollout.
 
+Preview-upload preparation (local only): the uploader can add one exact HTTPS
+origin from `UPLOAD_PREVIEW_ORIGIN` to its existing allowlist. Invalid values
+are ignored. This has not been deployed or set on the hosted uploader; its
+current v6 code still differs from local validation and publication code.
+
 The classic-script `MoraQuestionRuntime` now gives bundled MCQs and V2
 questions one side-effect-free grading interface. Bundled option IDs retain
 their canonical identity after shuffle. It never saves an answer.

@@ -1,5 +1,5 @@
 import { AwsClient } from 'aws4fetch';
-import { createHandler, UploadError } from './core.mjs';
+import { createHandler, configuredUploadOrigins, UploadError } from './core.mjs';
 import { createStorage } from './r2.mjs';
 import inventory from './bundled-ids.json' with { type: 'json' };
 
@@ -16,7 +16,7 @@ const handler = createHandler({
   // Public V2 stays off during rollout, regardless of existing environment
   // secrets. A separate reviewed code change must enable it after acceptance.
   allowV2Publication: false,
-  origins: (env('UPLOAD_ALLOWED_ORIGINS') || '').split(',').map(x => x.trim()).filter(Boolean),
+  origins: configuredUploadOrigins(env('UPLOAD_ALLOWED_ORIGINS'), env('UPLOAD_PREVIEW_ORIGIN')),
   storage: createStorage({ AwsClient, account: env('R2_ACCOUNT_ID'), bucket: env('R2_PRIVATE_BUCKET'), accessKeyId: env('R2_ACCESS_KEY_ID'), secretAccessKey: env('R2_SECRET_ACCESS_KEY') }),
   async authenticate(token) {
     const { response, data } = await jsonFetch('/auth/v1/user', { headers: { Authorization: token, apikey: env('SUPABASE_ANON_KEY') } });

@@ -56,6 +56,18 @@ export function controlJSON(text) {
   return result;
 }
 
+export function configuredUploadOrigins(primary, preview) {
+  const origins = (primary || '').split(',').map(x => x.trim()).filter(Boolean);
+  const exact = preview?.trim();
+  if (exact) {
+    try {
+      const url = new URL(exact);
+      if (url.protocol === 'https:' && url.origin === exact) origins.push(exact);
+    } catch { /* Invalid optional preview origin stays denied. */ }
+  }
+  return [...new Set(origins)];
+}
+
 export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, publicationStatus, scopeStatus, publish, storage, inventory, validateImage, allowV2Publication = false }) {
   return async request => {
     const origin = request.headers.get('origin');
