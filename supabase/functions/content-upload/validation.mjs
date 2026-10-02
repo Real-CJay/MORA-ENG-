@@ -60,7 +60,7 @@ export async function validateDraft(draft, storage, options = {}) {
       assets.set(a.assetId, a);
     }
     const seen = new Set();
-    let contentFormat = null, v2TextMcq = true;
+    let contentFormat = null, v2SingleChoice = true, v2HasCode = false;
     for (const p of m.packs) {
       if (!exact(p,['packId','bucket','sha256','bytes','questionCount']) || typeof p.packId !== 'string' || !ID.test(p.packId) || packIds.has(p.packId) || !buckets.includes(p.bucket) || typeof p.sha256 !== 'string' || !HASH.test(p.sha256) || !Number.isInteger(p.bytes) || p.bytes < 1 || p.bytes > 2097152 || !Number.isInteger(p.questionCount) || p.questionCount < 1 || p.questionCount > 500) fail('INVALID_PACK_REFERENCE');
       packIds.add(p.packId); const name = p.packId + '.json', u = names.get(name); expectedFiles.add(name);
@@ -73,7 +73,7 @@ export async function validateDraft(draft, storage, options = {}) {
       if (v2) {
         schema.validate(pack);
         const positions = new Set();
-        v2TextMcq &&= Boolean(draft.placementId)
+        v2SingleChoice &&= Boolean(draft.placementId)
           && ((p.bucket === 'pastPaper' && m.papers.length === 1
             && m.papers[0].year === draft.entryKey)
             || (p.bucket === 'pastUnit' && m.units.length === 1
@@ -86,14 +86,18 @@ export async function validateDraft(draft, storage, options = {}) {
             const order = q.source?.order;
             if (!Number.isSafeInteger(order) || order < 1 || positions.has(order)) return false;
             positions.add(order);
-            return q.type === 'mcq' && q.answer.mode === 'single'
+            const promptBlocks = [q.body, ...(q.options || []).map(o => o.body)];
+            const blocks = [...promptBlocks, q.explanation || []];
+            const hasCode = blocks.some(group => group.some(b => b.type === 'code'));
+            if (q.type === 'code_output' && !promptBlocks.some(group => group.some(b => b.type === 'code'))) return false;
+            v2HasCode ||= hasCode;
+            return (q.type === 'mcq' || q.type === 'code_output') && q.answer.mode === 'single'
+              && Array.isArray(q.options) && q.options.length >= 2
               && (q.status === undefined || q.status === 'published')
               && typeof q.source.qno === 'string' && /^[0-9]{1,4}$/.test(q.source.qno)
               && q.stimulusId === undefined && q.matching === undefined
               && (q.images === undefined || q.images.length === 0)
-              && q.body.every(b => b.type === 'text')
-              && q.options.every(o => o.body.every(b => b.type === 'text'))
-              && (q.explanation || []).every(b => b.type === 'text');
+              && blocks.every(group => group.every(b => b.type === 'text' || b.type === 'code'));
           });
       }
       else if (!exact(pack,['schemaVersion','subject','bucket','questions']) || pack.schemaVersion !== 2 || !Array.isArray(pack.questions)) fail('INVALID_PACK');
@@ -131,8 +135,8 @@ export async function validateDraft(draft, storage, options = {}) {
     }
     diagnostics.contentFormat = contentFormat;
     if (contentFormat === 'v2') {
-      diagnostics.publicationEligible = v2TextMcq;
-      if (v2TextMcq) diagnostics.publicationCapability = 'v2-text-mcq-v1';
+      diagnostics.publicationEligible = v2SingleChoice;
+      if (v2SingleChoice) diagnostics.publicationCapability = v2HasCode ? 'v2-code-mcq-v1' : 'v2-text-mcq-v1';
     }
     if (!questions.length || questions.length > 5000 || Object.keys(m.questionImages).some(id => !seen.has(id)) || uploads.length !== expectedFiles.size || uploads.some(u => !expectedFiles.has(u.filename))) fail('VERSION_CONTENT_MISMATCH');
     return { state: 'validated', manifestHash, diagnostics, manifest: m, questions };

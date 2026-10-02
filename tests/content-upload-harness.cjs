@@ -11,6 +11,7 @@ async function handle(req,res,pathname){
       <link rel="stylesheet" href="/quiz_style.css"><link rel="stylesheet" href="/vendor/katex/katex.min.css"><script src="/vendor/katex/katex.min.js"></script><script src="/vendor/katex/contrib/auto-render.min.js"></script><style>body{padding:24px}#host{max-width:960px;margin:auto}button{margin:6px}input{display:block;margin:8px}fieldset{padding:20px}h1{font-size:28px}</style>
       <h1>Local synthetic upload test</h1><p>No live backend, real question banks, progress saves or charges. Full SQL + handler; storage is in memory.</p>
       <button onclick="sample()">Load synthetic V2</button><button onclick="sample(true)">Select invalid answer</button>
+      <button onclick="sample(false,true)">Load code-choice candidate</button>
       <button onclick="switchRole(true)">Admin</button><button onclick="switchRole(false)">Student</button>
       <button onclick="loseNext=true">Lose next completion response</button><button onclick="delayNext=true">Delay next request</button>
       <div id="host"></div><script>
@@ -23,7 +24,7 @@ async function handle(req,res,pathname){
         if(delayNext){delayNext=false;await new Promise(r=>setTimeout(r,2500));}
         const result=await nativeFetch(url,options);if(loseNext&&a==='complete'){loseNext=false;throw Error('Simulated lost acknowledgement. Retry safely.');}return result;};
       function switchRole(value){admin=value;authGeneration++;dispatchEvent(new Event('mora-auth-ready'));if(admin)MoraContentStudio.open({host:document.getElementById('host')});}
-      async function sample(invalid=false){
+      async function sample(invalid=false,codeOnly=false){
         if(!admin)return;
         MoraContentStudio.open({host:document.getElementById('host')});
         for(let i=0;i<100&&!document.querySelector('#studio-semesterId');i++)await new Promise(r=>setTimeout(r,20));
@@ -43,6 +44,7 @@ async function handle(req,res,pathname){
           {id:'studio_synthetic_written',source:{order:4,qno:'4'},type:'written',unit:1,body:[{type:'text',value:'Explain your synthetic reasoning.'}],
            answer:{mode:'self_mark',value:null},explanation:[{type:'text',value:'Compare your reasoning with this model response.'}]}
         ]};
+        if(codeOnly)pack.questions=[pack.questions[0]];
         if(invalid)pack.questions[0].answer={};
         document.querySelector('textarea').value=JSON.stringify(pack);
         click('Validate & Add Chunk');

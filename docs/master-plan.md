@@ -9,6 +9,14 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-02 Stage 12.4 rollout:** the existing project has the restricted
+  delivery function and uploader revision 9, and the frontend is deployed to a
+  Vercel preview. The user confirmed a private upload worked there. No V2 entry
+  is public, the server/client public V2 switches remain off, and hosted student,
+  offline, role and rollback acceptance remain open. The next code-display
+  single-choice capability is local only; its SQL and Edge code are not hosted.
+  See [runtime and rollout](stage-12-4-runtime.md).
+
 - **2026-09-24 Studio integration repair:** local 12.3.c–d repair reconciles
   strict private V2 validation, semester/entry ownership, receipt-based retries,
   verified private preview, Setup creation/renaming of units and past papers,
@@ -351,19 +359,20 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Current local unit: **12.4.c text-only single-choice unit publication**, following
+Current local unit: **12.4.c code-display single-choice publication**, following
 the **12.4.b mixed published-unit practice** and narrow paper publication proof.
 For the staged rollout, the client hides V2 publication and the upload Edge
-handler refuses it unconditionally until a separately reviewed code change;
-only an explicitly enabled server setting can then
-run the narrow local publication proof. Private V2 upload/preview remains available.
+handler refuses it unconditionally until a separately reviewed code change.
+Isolated tests explicitly opt in to prove the narrow publication contract.
+Private V2 upload/preview remains available.
 The identity migration preserves old private reservations and protects public scored IDs.
 A second additive migration leaves even eligible V2 IDs unreserved until
 publication. Text-only, single-choice papers pass synthetic validation,
 publication, delivery, attempt, revision and rollback; units pass synthetic
 publication, delivery and mixed-attempt tests under the same narrow capability.
-Other V2 formats remain preview-only; the required SQL is hosted, but the
-matching Edge/client code is not deployed and V2 is not generally ready.
+Other V2 formats remain preview-only. The text-only capability SQL and Edge
+validator are hosted, but its public switch is off. Code-display capability
+SQL and validator changes remain local. V2 is not generally public-ready.
 The offline-cache foundation,
 versioned V2 response contract, receipt-backed personal progress and attempt
 controller exist locally. Antigravity's student wiring at `25e5d2f` is incomplete:
@@ -380,15 +389,16 @@ marking V2 content saved and lets students open a retained older copy after a
 failed update. Synthetic tests and a cold browser reload passed locally;
 published-content network-off and hosted acceptance remain outstanding.
 The restricted delivery and V2 progress SQL are hosted on the existing project.
-The Edge/frontend rollout and hosted end-to-end acceptance remain open. Keep the
+The delivery/uploader functions and a frontend preview are deployed; production
+frontend and hosted end-to-end acceptance remain open. Keep the
 broad V2 publication gate closed; only the narrow local capability above has
 synthetic proof. The **12.4.a question runtime
 foundation** was locally tested with synthetic content. Database
-backup, scoped migration and matching Edge v6 are
+backup, scoped migration and matching Edge revision 9 are
 done on the existing hosted project; a small authenticated private-upload path
 passed. The additive private V2 draft-identity migration is also hosted; retry
 of the previously frozen real draft remains a manual acceptance check.
-Frontend deployment and hosted boundary/stress acceptance remain
+Production frontend deployment and hosted boundary/stress acceptance remain
 separate. The shared pure grading contract and private V2 practice/exam preview
 are local; working restricted student delivery, structured saves and public V2 release
 remain 12.4.b–c. See `docs/stage-12-4-runtime.md`. V2 authoring/private preview

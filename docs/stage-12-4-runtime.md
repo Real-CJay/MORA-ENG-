@@ -11,9 +11,14 @@ frontend preview of `ed9b1bc` is ready. The existing Supabase project's
 the unchanged `UPLOAD_ALLOWED_ORIGINS`. Hosted OPTIONS returned 204 for that
 preview and 403 for an unrelated origin; an unsigned POST returned 401.
 The deployed uploader still sets `allowV2Publication: false`, and the hosted
-public-entry count remains zero. An authenticated private upload and complete
-student/browser/offline flow still need acceptance. No Git push or production
-frontend promotion occurred in this checkpoint.
+public-entry count remains zero. At deployment time, an authenticated private
+upload and complete student/browser/offline flow still needed acceptance. No
+Git push or production frontend promotion occurred in this checkpoint.
+
+The user then confirmed that the private upload worked in the Vercel preview.
+This confirms that path, not public delivery or all role/offline cases. The
+next code-display single-choice capability below is local only; its migration
+has not been applied to the hosted database or deployed Edge function.
 
 Hosted SQL checkpoint (2026-09-27): the existing Supabase project now has
 `20260925033628`, `20260925191800`, `20260926081440`, `20260926091144`,
@@ -104,6 +109,28 @@ test publishes two units, runs a mixed practice using their pinned versions,
 and confirms code, multiple-choice and draft unit questions remain private.
 No real content or hosted project is touched. Desktop/mobile browser and hosted role, offline,
 asset and version checks remain before public rollout.
+
+## Stage 12.4.c code-display single-choice capability (local)
+
+The additive `20261002165356_v2_code_mcq_publication_capability.sql` allows
+the new `v2-code-mcq-v1` diagnostics tag in the service-only validation RPC.
+The validator assigns it only to one-pack, placement-scoped unit/paper V2
+content with single-choice answers and text/code blocks. `mcq` and
+`code_output` question types are supported when code-output questions show
+code in the prompt or options. Figures, stimuli, math/table blocks, other
+answer modes and draft questions remain preview-only. The existing
+`v2-text-mcq-v1` capability is unchanged. Code is displayed, never executed.
+
+`node --test tests/v2-publication-flow.test.cjs` uses an isolated synthetic
+database to publish and score code-display papers and units, refuse an unknown
+capability, and retain the default-off server guard. For a visual local check,
+run `node tests/serve.cjs --content-upload` and open `/content-upload-test` on
+the shown port. Click **Load code-choice candidate**, **Upload Private Draft**,
+and **Load verified preview**. The Python code should appear as a code panel;
+select **2** and check the answer. The test backend is in memory, and public
+V2 publishing remains unavailable. Neither this migration nor the matching
+validator has been deployed; desktop/mobile and hosted student/offline
+acceptance remain open.
 
 ## Stage 12.4.b student attempt repair (local, incomplete)
 

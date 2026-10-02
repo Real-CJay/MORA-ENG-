@@ -161,6 +161,41 @@ test('two text-choice V2 units publish separately and run as one pinned mixed pr
   }finally{await f.db.close();}
 });
 
+test('code-display single-choice papers and units publish with pinned scoring',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true});
+  try{
+    const withCode=pack=>{
+      if(pack.bucket==='pastPaper')pack.questions[0].type='code_output';
+      pack.questions[0].body=[{type:'code',language:'python',value:'print(1 + 1)'},
+        {type:'text',value:'What does this print?'}];
+    };
+    const unitScope={...scope,bucket:'pastUnit',entryId:'unit_math_one'};
+    const {transport}=await delivery(f);
+    for(const [destination,idPrefix] of [[scope,'safe_paper'],[unitScope,'safe_code_unit']]){
+      const candidate=await draft(f,{destination,idPrefix,mutate:withCode});
+      assert.equal(candidate.result.state,'validated');
+      assert.equal(candidate.result.diagnostics.publicationEligible,true);
+      assert.equal(candidate.result.diagnostics.publicationCapability,'v2-code-mcq-v1');
+      const saved=(await f.db.query('select validation_token,manifest_hash from mora_private.content_drafts where id=$1',
+        [candidate.draft.draftId])).rows[0];
+      await assert.rejects(f.finish(f.admin,candidate.draft.draftId,saved.validation_token,
+        'validated',saved.manifest_hash,{...candidate.result.diagnostics,publicationCapability:'v2-unknown'}),
+      /UPLOAD_INVALID_INPUT/);
+      assert.equal((await publish(f,candidate.draft.draftId,0)).status,200);
+      const entry=await globalThis.MoraPublishedContent.loadEntry(destination,transport);
+      try{
+        assert.equal(entry.questions[1].type,destination.bucket==='pastPaper'?'code_output':'mcq');
+        assert.equal(entry.questions[1].body[0].value,'print(1 + 1)');
+        const attempt=globalThis.MoraV2Attempt.create({moduleKey:'math',
+          contentVersionId:entry.versionId,ownerId:null,questions:entry.attemptQuestions(),
+          saveAnswer:async()=>{},saveSession:async()=>{}});
+        for(const q of entry.questions)attempt.setAnswer(q.id,'b');
+        assert.equal(attempt.complete().summary.automaticCorrect,2);
+      }finally{entry.release();}
+    }
+  }finally{await f.db.close();}
+});
+
 test('private corrections stay possible, but changed public answers cannot publish',async()=>{
   const f=await fixture({scoped:true,allowV2Publication:true});
   try {
@@ -203,7 +238,9 @@ test('unsupported V2 formats remain valid private previews but cannot publish',a
     assert.equal((await publish(f,numeric.draft.draftId,0)).data.error,'PUBLICATION_PREVIEW_ONLY');
     for(const mutate of [
       p=>{p.questions[0].status='draft';},
-      p=>{p.questions[0].body=[{type:'code',value:'print(1)'}];},
+      p=>{p.questions[0].type='code_output';p.questions[0].explanation=[{type:'code',value:'print(1)'}];},
+      p=>{p.questions[0].type='code_output';p.questions[0].body=[{type:'code',value:'print(1)'}];
+        delete p.questions[0].options;p.questions[0].answer={mode:'text',value:'1'};},
       p=>{p.questions[0].source.order=1;},
       p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b']};}
     ]) {
@@ -217,12 +254,12 @@ test('unsupported V2 formats remain valid private previews but cannot publish',a
   } finally {await f.db.close();}
 });
 
-test('unit publication keeps code, multiple-choice and draft questions private',async()=>{
+test('unit publication keeps unsupported modes and draft questions private',async()=>{
   const f=await fixture({scoped:true});
   try{
     const destination={...scope,bucket:'pastUnit',entryId:'unit_math_one'};
     for(const mutate of [
-      p=>{p.questions[0].body=[{type:'code',value:'print(1)'}];},
+      p=>{p.questions[0].type='code_output';p.questions[0].explanation=[{type:'code',value:'print(1)'}];},
       p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b']};},
       p=>{p.questions[0].status='draft';}
     ]){
