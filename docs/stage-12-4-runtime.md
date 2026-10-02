@@ -4,6 +4,17 @@ Status note: sections below record the state of each earlier slice when it
 landed. The current 12.4.c narrow capability and remaining rollout boundary
 are described under “publication identity foundation” below.
 
+Current hosted checkpoint (2026-10-02): `content-delivery` is active and a
+frontend preview of `ed9b1bc` is ready. The existing Supabase project's
+`content-upload` is now revision 9 with the committed `a902583` uploader code.
+`UPLOAD_PREVIEW_ORIGIN` is set to the exact Vercel preview origin, alongside
+the unchanged `UPLOAD_ALLOWED_ORIGINS`. Hosted OPTIONS returned 204 for that
+preview and 403 for an unrelated origin; an unsigned POST returned 401.
+The deployed uploader still sets `allowV2Publication: false`, and the hosted
+public-entry count remains zero. An authenticated private upload and complete
+student/browser/offline flow still need acceptance. No Git push or production
+frontend promotion occurred in this checkpoint.
+
 Hosted SQL checkpoint (2026-09-27): the existing Supabase project now has
 `20260925033628`, `20260925191800`, `20260926081440`, `20260926091144`,
 `20260926132426` and `20260926134411` recorded as applied. The first already
@@ -32,10 +43,10 @@ preview origin from `DELIVERY_ALLOWED_ORIGINS`, leaving the uploader's
 `UPLOAD_ALLOWED_ORIGINS` unchanged. Hosted browser/offline acceptance remains
 open; no public V2 version has been enabled by this rollout.
 
-Preview-upload preparation (local only): the uploader can add one exact HTTPS
+Preview-upload origin (deployed 2026-10-02): the uploader adds one exact HTTPS
 origin from `UPLOAD_PREVIEW_ORIGIN` to its existing allowlist. Invalid values
-are ignored. This has not been deployed or set on the hosted uploader; its
-current v6 code still differs from local validation and publication code.
+are ignored. Its local validation code is deployed, but the public V2 gate
+remains hard off. The former v6 note described an earlier hosted revision.
 
 The classic-script `MoraQuestionRuntime` now gives bundled MCQs and V2
 questions one side-effect-free grading interface. Bundled option IDs retain
