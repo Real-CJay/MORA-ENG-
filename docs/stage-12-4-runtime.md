@@ -19,13 +19,18 @@ frontend code have not been deployed. Hosted end-to-end, offline and browser
 acceptance remain open; this SQL checkpoint does not enable V2 publication.
 
 Rollout safety switch (local, 2026-09-29): `content-upload` refuses V2
-publication unconditionally in its deployed handler configuration; the admin client
+publication unconditionally in its local handler configuration; the admin client
 also hides the V2 publish action and explains the pause. The default-off server
 guard is authoritative, including direct API calls. Isolated tests opt in only
 to prove the narrow publication/rollback contract. Legacy-format publication
-and private V2 validation/preview remain unchanged. Neither this switch nor
-the new `content-delivery` function is deployed; hosted browser/offline
-acceptance and a current backup are still required before a rollout.
+and private V2 validation/preview remain unchanged. The publication switch
+remains local. On 2026-09-30 a full database backup was saved under
+`.local-reports/` and the read-only `content-delivery` function was deployed to
+the existing project. A Vercel preview of `ed9b1bc` was deployed without a push
+or production promotion. The delivery function accepts an additional exact
+preview origin from `DELIVERY_ALLOWED_ORIGINS`, leaving the uploader's
+`UPLOAD_ALLOWED_ORIGINS` unchanged. Hosted browser/offline acceptance remains
+open; no public V2 version has been enabled by this rollout.
 
 The classic-script `MoraQuestionRuntime` now gives bundled MCQs and V2
 questions one side-effect-free grading interface. Bundled option IDs retain

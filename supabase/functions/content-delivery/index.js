@@ -12,7 +12,8 @@ async function jsonFetch(path, options) {
 }
 
 const handler = createHandler({
-  origins: (env('UPLOAD_ALLOWED_ORIGINS') || '').split(',').map(x => x.trim()).filter(Boolean),
+  origins: [env('UPLOAD_ALLOWED_ORIGINS'), env('DELIVERY_ALLOWED_ORIGINS')]
+    .filter(Boolean).join(',').split(',').map(x => x.trim()).filter(Boolean),
   resolve: async (placementId, bucket, entryId, action, versionId, itemId) => {
     const key = env('SUPABASE_SERVICE_ROLE_KEY');
     const { response, data } = await jsonFetch('/rest/v1/rpc/content_delivery_resolve', {
