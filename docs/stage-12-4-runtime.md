@@ -132,6 +132,24 @@ V2 publishing remains unavailable. Neither this migration nor the matching
 validator has been deployed; desktop/mobile and hosted student/offline
 acceptance remain open.
 
+## Stage 12.4.c image single-choice proof (local)
+
+`20261002171330_v2_image_mcq_publication_capability.sql` adds the
+`v2-image-mcq-v1` tag to the service-only validation RPC. The validator
+requires one placement-scoped pack, single-choice answers, published questions,
+declared and verified image assets, and only text/code/image blocks. Image-based
+questions must show their figure in the prompt or options. Unused assets,
+unrendered `q.images`, stimuli, math/table blocks and other answer modes do not
+receive this capability. The student renderer now receives verified blob URLs
+as image records, retaining alt/caption metadata; the authored source path is
+never fetched. A changed scored figure under a published question ID is refused.
+
+Run `node --test tests/v2-publication-flow.test.cjs` for the isolated synthetic
+upload, publication, delivery, scoring, figure-change and refusal checks.
+The public V2 switch remains off. This migration, validator and student fix
+are local only. Hosted student/offline browser acceptance and aggregate image
+decode CPU/memory checks are still required before any public release.
+
 ## Stage 12.4.b student attempt repair (local, incomplete)
 
 The student V2 path now requests published manifest/packs/assets as bytes,

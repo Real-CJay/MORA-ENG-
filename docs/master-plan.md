@@ -359,7 +359,7 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Current local unit: **12.4.c code-display single-choice publication**, following
+Current local unit: **12.4.c image single-choice publication proof**, following
 the **12.4.b mixed published-unit practice** and narrow paper publication proof.
 For the staged rollout, the client hides V2 publication and the upload Edge
 handler refuses it unconditionally until a separately reviewed code change.
@@ -370,9 +370,12 @@ A second additive migration leaves even eligible V2 IDs unreserved until
 publication. Text-only, single-choice papers pass synthetic validation,
 publication, delivery, attempt, revision and rollback; units pass synthetic
 publication, delivery and mixed-attempt tests under the same narrow capability.
-Other V2 formats remain preview-only. The text-only capability SQL and Edge
-validator are hosted, but its public switch is off. Code-display capability
-SQL and validator changes remain local. V2 is not generally public-ready.
+Code-display and image single-choice papers/units also have isolated synthetic
+publication tests. Image support is limited to declared image blocks in the
+question, options or explanation; unrendered `q.images`, shared stimuli and
+other answer modes remain preview-only. The text-only capability SQL and Edge
+validator are hosted, but its public switch is off. Code/image capability SQL
+and matching validator changes remain local. V2 is not generally public-ready.
 The offline-cache foundation,
 versioned V2 response contract, receipt-backed personal progress and attempt
 controller exist locally. Antigravity's student wiring at `25e5d2f` is incomplete:

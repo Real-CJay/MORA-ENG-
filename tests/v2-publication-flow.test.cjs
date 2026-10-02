@@ -19,7 +19,7 @@ const question=(n,answer='b',explanation='Synthetic explanation')=>({
   answer:{mode:'single',value:answer},explanation:[{type:'text',value:explanation}]
 });
 async function draft(f,{answer='b',explanation='Synthetic explanation',mutate=()=>{},
-  destination=scope,unitKey=1,unitLabel='Synthetic unit one',idPrefix='safe_paper'}={}){
+  destination=scope,unitKey=1,unitLabel='Synthetic unit one',idPrefix='safe_paper',imageSize=0}={}){
   await f.resetRate();
   const d=await f.manage(f.admin,'begin',{operationId:randomUUID(),...destination});
   const pack={schemaVersion:2,subject:'math',bucket:destination.bucket,stimuli:{},images:{},
@@ -28,14 +28,17 @@ async function draft(f,{answer='b',explanation='Synthetic explanation',mutate=()
     q.id=q.id.replace('safe_paper',idPrefix);q.unit=unitKey;delete q.year;
   }
   mutate(pack);
+  const imageBytes=imageSize?(await import('./image-fixtures.mjs')).png(imageSize,imageSize):null;
   const packBytes=encode(pack),packHash=await f.core.sha256(packBytes);
   const manifest={contentVersion:1,moduleKey:'math',versionId:d.draftId,...destination,
     units:[{id:unitKey,label:unitLabel}],
     papers:destination.bucket==='pastPaper'?[{year:'2024 Batch A',label:'Synthetic 2024 paper'}]:[],
     packs:[{packId:'sample',bucket:destination.bucket,bytes:packBytes.length,sha256:packHash,questionCount:pack.questions.length}],
-    assets:[],questionImages:{}};
+    assets:imageBytes?[{assetId:'figure',sha256:await f.core.sha256(imageBytes),bytes:imageBytes.length,
+      mime:'image/png',width:imageSize,height:imageSize}]:[],questionImages:{}};
   await f.put(d,'manifest.json',encode(manifest),'manifest');
   await f.put(d,'sample.json',packBytes);
+  if(imageBytes)await f.put(d,'figure.png',imageBytes,'image','image/png');
   const response=await f.call('validate',{draftId:d.draftId});
   assert.equal(response.status,200);
   return {draft:d,result:await response.json()};
@@ -193,6 +196,67 @@ test('code-display single-choice papers and units publish with pinned scoring',a
         assert.equal(attempt.complete().summary.automaticCorrect,2);
       }finally{entry.release();}
     }
+  }finally{await f.db.close();}
+});
+
+test('image-choice papers and units publish verified assets and pin scored figures',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true,
+    validateImage:async bytes=>{
+      const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+      return {width:view.getUint32(16),height:view.getUint32(20)};
+    }});
+  try{
+    const withFigure=pack=>{
+      pack.images.figure={src:'figure.png',alt:'Synthetic square'};
+      pack.questions[0].type='image_based';
+      pack.questions[0].body.push({type:'image',assetId:'figure'});
+    };
+    const unitScope={...scope,bucket:'pastUnit',entryId:'unit_math_one'};
+    const {transport}=await delivery(f);
+    for(const [destination,idPrefix] of [[scope,'safe_paper'],[unitScope,'safe_image_unit']]){
+      const candidate=await draft(f,{destination,idPrefix,imageSize:2,mutate:withFigure});
+      assert.equal(candidate.result.state,'validated');
+      assert.equal(candidate.result.diagnostics.publicationEligible,true);
+      assert.equal(candidate.result.diagnostics.publicationCapability,'v2-image-mcq-v1');
+      assert.equal((await publish(f,candidate.draft.draftId,0)).status,200);
+      const entry=await globalThis.MoraPublishedContent.loadEntry(destination,transport);
+      try{
+        const imageQuestion=entry.questions[1];
+        assert.deepEqual(entry.questionAssets(imageQuestion),['figure']);
+        assert.match(await entry.image('figure'),/^blob:/);
+        const attempt=globalThis.MoraV2Attempt.create({moduleKey:'math',
+          contentVersionId:entry.versionId,ownerId:null,questions:entry.attemptQuestions(),
+          saveAnswer:async()=>{},saveSession:async()=>{}});
+        for(const q of entry.questions)attempt.setAnswer(q.id,'b');
+        assert.equal(attempt.complete().summary.automaticCorrect,2);
+      }finally{entry.release();}
+      const changed=await draft(f,{destination,idPrefix,imageSize:3,mutate:withFigure});
+      assert.equal(changed.result.diagnostics.publicationEligible,true);
+      const rejected=await publish(f,changed.draft.draftId,1);
+      assert.equal(rejected.data.error,'UPLOAD_QUESTION_ID_CONFLICT');
+      assert.equal((await f.scopeStatus(f.admin,destination)).revision,1);
+    }
+  }finally{await f.db.close();}
+});
+
+test('undeclared, unused and unrendered images cannot acquire publication capability',async()=>{
+  const f=await fixture({scoped:true,validateImage:async()=>({width:2,height:2})});
+  try{
+    const unused=await draft(f,{imageSize:2});
+    assert.equal(unused.result.state,'validated');
+    assert.equal(unused.result.diagnostics.publicationEligible,false);
+    const unrendered=await draft(f,{imageSize:2,mutate:p=>{
+      p.images.figure={src:'figure.png'};p.questions[0].images=['figure'];
+    }});
+    assert.equal(unrendered.result.state,'validated');
+    assert.equal(unrendered.result.diagnostics.publicationEligible,false);
+    const imageTypeWithoutFigure=await draft(f,{mutate:p=>{p.questions[0].type='image_based';}});
+    assert.equal(imageTypeWithoutFigure.result.state,'validated');
+    assert.equal(imageTypeWithoutFigure.result.diagnostics.publicationEligible,false);
+    const missing=await draft(f,{mutate:p=>{
+      p.images.figure={src:'figure.png'};p.questions[0].body.push({type:'image',assetId:'figure'});
+    }});
+    assert.equal(missing.result.state,'invalid');
   }finally{await f.db.close();}
 });
 

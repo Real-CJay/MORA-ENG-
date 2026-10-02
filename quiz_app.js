@@ -6414,7 +6414,8 @@ function hydrateV2Question() {
       if (state.v2Attempt !== attempt || state.v2Entry !== entry ||
           state.questions[state.current] !== q || document.getElementById('v2-question-host') !== host) return;
       host.innerHTML = '';
-      const images = Object.fromEntries(pairs);
+      const images = Object.fromEntries(pairs.map(([id,src])=>
+        [id,{...questionEntry.images[id],src}]));
       state.v2ResponseApi = renderer.renderQuestion(host, q, {
         images, stimuli: questionEntry.stimuli
       }, {
@@ -6528,7 +6529,8 @@ function hydrateV2Review() {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||
             document.getElementById('v2-review-item-' + i) !== host) return;
         host.innerHTML = '';
-        const images = Object.fromEntries(pairs);
+        const images = Object.fromEntries(pairs.map(([id,src])=>
+          [id,{...questionEntry.images[id],src}]));
         const api = renderer.renderQuestion(host, q, {
           images, stimuli: questionEntry.stimuli
         }, {
