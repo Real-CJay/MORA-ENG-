@@ -357,17 +357,21 @@
     white-space: pre;
   }
 
-  [data-mora-block-render] .mq-table {
+  [data-mora-block-render] .mq-table-scroll {
     display: block;
-    width: 100%;
+    width: max-content;
     max-width: 100%;
     margin: 0.95rem 0;
+    overflow-x: auto;
+    border-radius: 12px;
+  }
+
+  [data-mora-block-render] .mq-table {
+    width: max-content;
     border: 1px solid rgba(143,166,245,0.18);
     border-collapse: separate;
     border-spacing: 0;
     border-radius: 12px;
-    overflow-x: auto;
-    overflow-y: hidden;
     background: rgba(255,255,255,0.03);
   }
 

@@ -231,6 +231,7 @@ export function renderCodeBlock(block, options = {}) {
 
 function renderTableBlock(block, parent) {
   const rows = Array.isArray(block?.rows) ? block.rows : [];
+  const scroll = createEl('div', 'mq-table-scroll');
   const table = createEl('table', 'mq-table');
   const useHeader = Boolean(block?.header) && rows.length > 0;
   const bodyRows = useHeader ? rows.slice(1) : rows;
@@ -259,7 +260,8 @@ function renderTableBlock(block, parent) {
     tbody.appendChild(tr);
   }
   table.appendChild(tbody);
-  parent.appendChild(table);
+  scroll.appendChild(table);
+  parent.appendChild(scroll);
 }
 
 export function renderBlock(block, parent, context = {}, options = {}) {

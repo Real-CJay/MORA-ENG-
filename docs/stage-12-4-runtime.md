@@ -190,6 +190,8 @@ For one visual local check, run `node tests/serve.cjs --content-upload` on a fre
 show math/table blocks; choosing **2** should mark the first correct. No answers
 are saved. The public switch is still off; SQL and validator remain local only.
 Hosted/browser student, offline, role and rollback acceptance remains open.
+The table preview uses content-width columns inside a bounded horizontal scroll
+region, so a two-column table no longer looks like a full-width empty panel.
 
 ## Stage 12.4.b student attempt repair (local, incomplete)
 

@@ -91,6 +91,9 @@ test('math and table blocks render as untrusted math and text-only cells',async(
     const cells=[];const walk=node=>{if(node.tag==='td'||node.tag==='th')cells.push(node);for(const child of node.children)walk(child);};
     walk(host);
     assert.equal(cells.at(-1).textContent,'<img src=x onerror=alert(1)>');
+    const scroll=host.children.at(-1);
+    assert.equal(scroll.tag,'div');
+    assert.equal(scroll.children[0].tag,'table');
   }finally{
     if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
     if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;
