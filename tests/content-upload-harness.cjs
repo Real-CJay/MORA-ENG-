@@ -15,6 +15,7 @@ async function handle(req,res,pathname){
       <button onclick="sample(false,false,true)">Load shared-stimulus candidate</button>
       <button onclick="sample(false,false,false,true)">Load math/table candidate</button>
       <button onclick="sample(false,false,false,false,true)">Load multi-select candidate</button>
+      <button onclick="sample(false,false,false,false,false,true)">Load exact numeric candidate</button>
       <button onclick="switchRole(true)">Admin</button><button onclick="switchRole(false)">Student</button>
       <button onclick="loseNext=true">Lose next completion response</button><button onclick="delayNext=true">Delay next request</button>
       <div id="host"></div><script>
@@ -27,7 +28,7 @@ async function handle(req,res,pathname){
         if(delayNext){delayNext=false;await new Promise(r=>setTimeout(r,2500));}
         const result=await nativeFetch(url,options);if(loseNext&&a==='complete'){loseNext=false;throw Error('Simulated lost acknowledgement. Retry safely.');}return result;};
       function switchRole(value){admin=value;authGeneration++;dispatchEvent(new Event('mora-auth-ready'));if(admin)MoraContentStudio.open({host:document.getElementById('host')});}
-      async function sample(invalid=false,codeOnly=false,sharedOnly=false,richOnly=false,multiOnly=false){
+      async function sample(invalid=false,codeOnly=false,sharedOnly=false,richOnly=false,multiOnly=false,numericOnly=false){
         if(!admin)return;
         MoraContentStudio.open({host:document.getElementById('host')});
         for(let i=0;i<100&&!document.querySelector('#studio-semesterId');i++)await new Promise(r=>setTimeout(r,20));
@@ -80,6 +81,12 @@ async function handle(req,res,pathname){
             type:'mcq',unit:1,body:[{type:'text',value:'Which number is odd?'}],
             options:[{label:'a',body:[{type:'text',value:'2'}]},
               {label:'b',body:[{type:'text',value:'3'}]}],answer:{mode:'single',value:'b'}}];
+        }
+        if(numericOnly){
+          const first=pack.questions[1];
+          first.id='studio_synthetic_exact_Q001';first.source={order:1,qno:'1'};
+          first.explanation=[{type:'text',value:'Both -2 and 2 are exact roots.'}];
+          pack.questions=[first];
         }
         if(invalid)pack.questions[0].answer={};
         document.querySelector('textarea').value=JSON.stringify(pack);

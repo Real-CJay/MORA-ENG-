@@ -474,3 +474,22 @@ With an authorized free published V2 entry, save it, publish an update, and
 fail the update download: the old version must remain available through
 **Open saved version**. Full network-off entry opening and hosted cross-origin
 acceptance are still pending; V2 publication remains disabled.
+
+## Exact numeric publication proof (local only)
+
+The isolated Stage 12.4.c proof admits text-only numeric V2 questions with
+`answer.tolerance` absent or zero. Single-value `any` and multi-field `all`
+answers use the existing numeric renderer, exact grading, versioned responses,
+exam feedback lock and receipt-backed attempt saves. Papers and units retain
+the existing placement and published-question identity checks. Nonzero
+tolerance, rich blocks, shared stimuli, ordered/extra-field matching and mixed
+answer-mode packs remain private preview-only. A service-only additive migration
+recognizes `v2-numeric-exact-text-v1`; it has not been applied to the hosted
+database. The Edge public-publication switch remains off.
+
+Run `node --test tests/v2-publication-flow.test.cjs` for the complete synthetic
+upload-to-attempt proof. For a local visual check, run
+`$env:MORA_TEST_PORT='4213'; node tests/serve.cjs --content-upload`, open
+`http://127.0.0.1:4213/content-upload-test`, and choose **Load exact numeric
+candidate**. In private preview, enter `2` and `-2` to pass; replace either
+with a non-exact value such as `2.001` to fail. No answer is saved or published.

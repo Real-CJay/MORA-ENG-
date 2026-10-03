@@ -454,6 +454,90 @@ test('multi-select capability validation stays service-only',async()=>{
   }finally{await f.db.close();}
 });
 
+test('text-only exact numeric papers and units publish, grade, and save both fields',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true});
+  try{
+    const {transport}=await delivery(f);
+    const numeric=pack=>{
+      for(const q of pack.questions){
+        q.type='numeric';delete q.options;
+        q.body=[{type:'text',value:q.source.order===1?'Enter both roots of four.':'Enter the positive root of four.'}];
+        q.answer=q.source.order===1?{mode:'numeric',value:[-2,2],matchMode:'all',tolerance:0}
+          :{mode:'numeric',value:2};
+      }
+    };
+    for(const [destination,idPrefix] of [
+      [scope,'safe_paper'],[{...scope,bucket:'pastUnit',entryId:'unit_math_one'},'safe_numeric_unit']]){
+      const first=await draft(f,{destination,idPrefix,mutate:numeric});
+      assert.equal(first.result.state,'validated');
+      assert.equal(first.result.diagnostics.publicationCapability,'v2-numeric-exact-text-v1');
+      assert.equal((await publish(f,first.draft.draftId,0)).status,200);
+      const entry=await globalThis.MoraPublishedContent.loadEntry(destination,transport);
+      try{
+        const q=entry.questions[0];
+        for(const [values,correct] of [
+          [['2','-2'],true],[['-2','2.0'],true],[['-2','2.001'],false],
+          [['2','2'],false],[['2',''],false]])
+          assert.equal(globalThis.MoraQuestionRuntime.grade(q,values).correct,correct);
+        const saved=[];
+        const attempt=globalThis.MoraV2Attempt.create({moduleKey:'math',contentVersionId:entry.versionId,
+          ownerId:null,questions:entry.attemptQuestions(),mode:'exam',
+          saveAnswer:async(_module,response,_assessment,meta)=>{saved.push(response);return meta.operationId;},
+          saveSession:async(_module,_version,_mode,summary,_time,meta)=>{
+            assert.equal(summary.automaticCorrect,2);return meta.operationId;}});
+        for(const item of entry.questions)attempt.setAnswer(item.id,
+          item.source.order===1?['2','-2']:['2']);
+        assert.throws(()=>attempt.feedback(q.id),/EXAM_FEEDBACK_LOCKED/);
+        assert.equal(attempt.complete().summary.automaticCorrect,2);
+        await attempt.persist();
+        assert.deepEqual(saved[0].value,['2','-2']);
+      }finally{entry.release();}
+      const changed=await draft(f,{destination,idPrefix,mutate:pack=>{
+        numeric(pack);pack.questions.find(q=>q.source.order===1).answer.value=[-2,3];}});
+      assert.equal(changed.result.diagnostics.publicationEligible,true);
+      assert.equal((await publish(f,changed.draft.draftId,1)).data.error,'UPLOAD_QUESTION_ID_CONFLICT');
+      assert.equal((await f.scopeStatus(f.admin,destination)).revision,1);
+    }
+  }finally{await f.db.close();}
+});
+
+test('numeric tolerance, rich blocks and mixed multi-select stay private',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true});
+  try{
+    const numeric=pack=>{pack.questions[0].type='numeric';delete pack.questions[0].options;
+      pack.questions[0].answer={mode:'numeric',value:2,tolerance:0};};
+    for(const mutate of [
+      pack=>{numeric(pack);pack.questions[0].answer.tolerance=0.01;},
+      pack=>{numeric(pack);pack.questions[0].body.push({type:'math',latex:'x=2'});},
+      pack=>{numeric(pack);pack.questions[0].answer={mode:'numeric',value:[-2,2],matchMode:'all',orderedMatch:true};},
+      pack=>{numeric(pack);pack.questions[0].options=[{label:'a',body:[{type:'text',value:'2'}]}];},
+      pack=>{numeric(pack);},
+      pack=>{numeric(pack);pack.questions[1].type='multi_select';
+        pack.questions[1].answer={mode:'multiple',value:['b']};}
+    ]){
+      const candidate=await draft(f,{mutate});
+      assert.equal(candidate.result.state,'validated');
+      assert.equal(candidate.result.diagnostics.publicationEligible,false);
+      assert.equal((await publish(f,candidate.draft.draftId,0)).data.error,'PUBLICATION_PREVIEW_ONLY');
+    }
+  }finally{await f.db.close();}
+});
+
+test('exact numeric capability stays service-only and public rollout defaults off',async()=>{
+  const f=await fixture({scoped:true});
+  try{
+    const access=await f.db.query(`select
+      has_function_privilege('anon','mora_private.content_upload_validate_result(uuid,uuid,uuid,text,text,jsonb)','EXECUTE') anon,
+      has_function_privilege('authenticated','mora_private.content_upload_validate_result(uuid,uuid,uuid,text,text,jsonb)','EXECUTE') student,
+      has_function_privilege('service_role','mora_private.content_upload_validate_result(uuid,uuid,uuid,text,text,jsonb)','EXECUTE') service`);
+    assert.deepEqual(access.rows[0],{anon:false,student:false,service:true});
+    const candidate=await draft(f,{mutate:pack=>{for(const q of pack.questions){
+      q.type='numeric';delete q.options;q.answer={mode:'numeric',value:2};}}});
+    assert.equal(candidate.result.diagnostics.publicationCapability,'v2-numeric-exact-text-v1');
+    assert.equal((await publish(f,candidate.draft.draftId,0)).data.error,'V2_PUBLICATION_DISABLED');
+  }finally{await f.db.close();}
+});
+
 test('private corrections stay possible, but changed public answers cannot publish',async()=>{
   const f=await fixture({scoped:true,allowV2Publication:true});
   try {
@@ -487,13 +571,6 @@ test('private corrections stay possible, but changed public answers cannot publi
 test('unsupported V2 formats remain valid private previews but cannot publish',async()=>{
   const f=await fixture({scoped:true});
   try {
-    const numeric=await draft(f,{mutate:p=>{
-      p.questions[0].type='numeric';delete p.questions[0].options;
-      p.questions[0].answer={mode:'numeric',value:2};
-    }});
-    assert.equal(numeric.result.state,'validated');
-    assert.equal(numeric.result.diagnostics.publicationEligible,false);
-    assert.equal((await publish(f,numeric.draft.draftId,0)).data.error,'PUBLICATION_PREVIEW_ONLY');
     for(const mutate of [
       p=>{p.questions[0].status='draft';},
       p=>{p.questions[0].type='code_output';p.questions[0].explanation=[{type:'code',value:'print(1)'}];},
@@ -518,7 +595,7 @@ test('unit publication keeps unsupported modes and draft questions private',asyn
     for(const mutate of [
       p=>{p.questions[0].type='code_output';p.questions[0].explanation=[{type:'code',value:'print(1)'}];},
       p=>{p.questions[0].type='numeric';delete p.questions[0].options;
-        p.questions[0].answer={mode:'numeric',value:2};},
+        p.questions[0].answer={mode:'numeric',value:2,tolerance:0.01};},
       p=>{p.questions[0].status='draft';}
     ]){
       const candidate=await draft(f,{destination,idPrefix:'private_unit',mutate});

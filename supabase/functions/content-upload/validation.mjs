@@ -61,7 +61,8 @@ export async function validateDraft(draft, storage, options = {}) {
     }
     const seen = new Set();
     let contentFormat = null, v2SupportedChoice = true, v2HasCode = false, v2HasImage = false,
-      v2HasStimulus = false, v2HasMathTable = false, v2HasMultiple = false;
+      v2HasStimulus = false, v2HasMathTable = false, v2HasMultiple = false,
+      v2HasNumeric = false, v2HasSingle = false;
     for (const p of m.packs) {
       if (!exact(p,['packId','bucket','sha256','bytes','questionCount']) || typeof p.packId !== 'string' || !ID.test(p.packId) || packIds.has(p.packId) || !buckets.includes(p.bucket) || typeof p.sha256 !== 'string' || !HASH.test(p.sha256) || !Number.isInteger(p.bytes) || p.bytes < 1 || p.bytes > 2097152 || !Number.isInteger(p.questionCount) || p.questionCount < 1 || p.questionCount > 500) fail('INVALID_PACK_REFERENCE');
       packIds.add(p.packId); const name = p.packId + '.json', u = names.get(name); expectedFiles.add(name);
@@ -106,9 +107,15 @@ export async function validateDraft(draft, storage, options = {}) {
               && q.answer.mode === 'single';
             const multiple = q.type === 'multi_select' && q.answer.mode === 'multiple'
               && q.answer.matchMode === undefined;
+            const numeric = q.type === 'numeric' && q.answer.mode === 'numeric'
+              && (q.answer.tolerance === undefined || q.answer.tolerance === 0)
+              && q.answer.orderedMatch !== true && q.answer.extraAllowed !== true
+              && (!Array.isArray(q.options) || q.options.length === 0);
+            v2HasSingle ||= single;
             v2HasMultiple ||= multiple;
-            return (single || multiple)
-              && Array.isArray(q.options) && q.options.length >= 2
+            v2HasNumeric ||= numeric;
+            return (single || multiple || numeric)
+              && (numeric || (Array.isArray(q.options) && q.options.length >= 2))
               && (q.status === undefined || q.status === 'published')
               && typeof q.source.qno === 'string' && /^[0-9]{1,4}$/.test(q.source.qno)
               && q.matching === undefined
@@ -162,10 +169,13 @@ export async function validateDraft(draft, storage, options = {}) {
     if (contentFormat === 'v2') {
       // Multi-select is proved for text-only packs first. Rich-block and
       // shared-stimulus combinations remain private until separately tested.
-      if (v2HasMultiple && (v2HasCode || v2HasImage || v2HasStimulus || v2HasMathTable))
+      if ((v2HasMultiple || v2HasNumeric) &&
+        (v2HasCode || v2HasImage || v2HasStimulus || v2HasMathTable))
         v2SupportedChoice = false;
+      if (v2HasNumeric && (v2HasSingle || v2HasMultiple)) v2SupportedChoice = false;
       diagnostics.publicationEligible = v2SupportedChoice;
-      if (v2SupportedChoice) diagnostics.publicationCapability = v2HasMultiple ? 'v2-multi-select-text-v1'
+      if (v2SupportedChoice) diagnostics.publicationCapability = v2HasNumeric ? 'v2-numeric-exact-text-v1'
+        : v2HasMultiple ? 'v2-multi-select-text-v1'
         : v2HasMathTable ? 'v2-math-table-mcq-v1'
         : v2HasStimulus ? 'v2-stimulus-mcq-v1'
         : v2HasImage ? 'v2-image-mcq-v1'
