@@ -3,7 +3,19 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {randomUUID,webcrypto}=require('node:crypto');
+const {readFileSync}=require('node:fs');
+const path=require('node:path');
 const {fixture,packageFiles,encode}=require('./content-upload-fixture.cjs');
+test('reviewed deployment opts into V2 while the reusable handler defaults off',()=>{
+  const edge=readFileSync(path.join(__dirname,'../supabase/functions/content-upload/index.js'),'utf8');
+  const client=readFileSync(path.join(__dirname,'../js/app_content_upload.js'),'utf8');
+  const shell=readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const worker=readFileSync(path.join(__dirname,'../service-worker.js'),'utf8');
+  assert.match(edge,/allowV2Publication:\s*true/);
+  assert.match(client,/const publicV2Enabled = true/);
+  assert.match(shell,/app_content_upload\.js\?v=109/);
+  assert.match(worker,/PRECACHE_ASSET_VERSION = '109'/);
+});
 globalThis.crypto ||= webcrypto;
 require('../js/content_schema.js');
 require('../js/question_runtime.js');

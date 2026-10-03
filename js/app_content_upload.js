@@ -1,7 +1,7 @@
 (function () {
   'use strict';
-  // The server independently refuses V2 publication until hosted acceptance.
-  const publicV2Enabled = false;
+  // The server independently revalidates each draft and authorizes publication.
+  const publicV2Enabled = true;
   let active = null;
   const allowed = () => typeof isAdmin === 'function' && isAdmin() && !!getUserId();
   const generation = () => typeof authGeneration === 'number' ? authGeneration : 0;

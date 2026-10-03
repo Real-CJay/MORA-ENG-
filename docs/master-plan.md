@@ -24,6 +24,15 @@ This approves the roadmap direction, not service activation or spending.
   deployed; it does not itself enable publication.
   See [runtime and rollout](stage-12-4-runtime.md).
 
+- **2026-10-03 local release candidate:** the transition-stutter fix is
+  committed as `9764493`. The reviewed free-V2 publication switch is enabled
+  in local client and upload-function entrypoints; the reusable handler still
+  defaults off. Synthetic publication/delivery/attempt tests pass, but this
+  switch is not yet hosted and no private draft was automatically published.
+  Apply the Edge/frontend rollout separately, then verify a reviewed draft on
+  the exact deployment before calling public V2 acceptance complete. Light
+  mode remains the next separate pass.
+
 - **2026-09-24 Studio integration repair:** local 12.3.c–d repair reconciles
   strict private V2 validation, semester/entry ownership, receipt-based retries,
   verified private preview, Setup creation/renaming of units and past papers,

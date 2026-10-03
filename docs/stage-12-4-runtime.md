@@ -1,5 +1,14 @@
 # Stage 12.4.a — question runtime foundation (local)
 
+Release-candidate update (2026-10-03): local client and upload-function
+entrypoints now opt in to the validated free-V2 publication capability. The
+reusable handler remains default-off. The local synthetic harness also opts
+in; it has no real question bank or hosted writes. The UI still requires a
+private upload, verified preview, explicit confirmation and revision check.
+No draft is automatically public. Hosted Edge/frontend rollout and positive
+student/offline/rollback acceptance are separate; the historical checkpoint
+notes below describe their state when recorded.
+
 Status note: sections below record the state of each earlier slice when it
 landed. The current 12.4.c narrow capability and remaining rollout boundary
 are described under “publication identity foundation” below.
