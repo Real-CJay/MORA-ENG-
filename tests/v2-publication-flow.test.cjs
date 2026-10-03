@@ -239,17 +239,18 @@ test('image-choice papers and units publish verified assets and pin scored figur
   }finally{await f.db.close();}
 });
 
-test('undeclared, unused and unrendered images cannot acquire publication capability',async()=>{
+test('undeclared and unused images fail; standalone question images are rendered and scoped',async()=>{
   const f=await fixture({scoped:true,validateImage:async()=>({width:2,height:2})});
   try{
     const unused=await draft(f,{imageSize:2});
     assert.equal(unused.result.state,'validated');
     assert.equal(unused.result.diagnostics.publicationEligible,false);
-    const unrendered=await draft(f,{imageSize:2,mutate:p=>{
+    const standalone=await draft(f,{imageSize:2,mutate:p=>{
       p.images.figure={src:'figure.png'};p.questions[0].images=['figure'];
     }});
-    assert.equal(unrendered.result.state,'validated');
-    assert.equal(unrendered.result.diagnostics.publicationEligible,false);
+    assert.equal(standalone.result.state,'validated');
+    assert.equal(standalone.result.diagnostics.publicationCapability,'v2-expanded-v1');
+    assert.equal((await publish(f,standalone.draft.draftId,0)).data.error,'V2_PUBLICATION_DISABLED');
     const imageTypeWithoutFigure=await draft(f,{mutate:p=>{p.questions[0].type='image_based';}});
     assert.equal(imageTypeWithoutFigure.result.state,'validated');
     assert.equal(imageTypeWithoutFigure.result.diagnostics.publicationEligible,false);
@@ -421,15 +422,12 @@ test('text-only multi-select publishes for papers and units with exact-set exam 
   }finally{await f.db.close();}
 });
 
-test('multi-select match rules and rich blocks remain private preview-only',async()=>{
+test('unsupported multi-select match rules remain private preview-only',async()=>{
   const f=await fixture({scoped:true,allowV2Publication:true});
   try{
     for(const mutate of [
       p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b'],matchMode:'all'};},
-      p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b']};
-        p.questions[0].body.push({type:'math',latex:'x=2'});},
-      p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b']};
-        p.stimuli.shared={body:[{type:'text',value:'Shared instructions'}]};p.questions[0].stimulusId='shared';}
+      p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b'],matchMode:'any'};}
     ]){
       const candidate=await draft(f,{mutate});
       assert.equal(candidate.result.state,'validated');
@@ -501,19 +499,13 @@ test('text-only exact numeric papers and units publish, grade, and save both fie
   }finally{await f.db.close();}
 });
 
-test('numeric tolerance, rich blocks and mixed multi-select stay private',async()=>{
+test('numeric questions with unrendered options stay private',async()=>{
   const f=await fixture({scoped:true,allowV2Publication:true});
   try{
     const numeric=pack=>{pack.questions[0].type='numeric';delete pack.questions[0].options;
       pack.questions[0].answer={mode:'numeric',value:2,tolerance:0};};
     for(const mutate of [
-      pack=>{numeric(pack);pack.questions[0].answer.tolerance=0.01;},
-      pack=>{numeric(pack);pack.questions[0].body.push({type:'math',latex:'x=2'});},
-      pack=>{numeric(pack);pack.questions[0].answer={mode:'numeric',value:[-2,2],matchMode:'all',orderedMatch:true};},
-      pack=>{numeric(pack);pack.questions[0].options=[{label:'a',body:[{type:'text',value:'2'}]}];},
-      pack=>{numeric(pack);},
-      pack=>{numeric(pack);pack.questions[1].type='multi_select';
-        pack.questions[1].answer={mode:'multiple',value:['b']};}
+      pack=>{numeric(pack);pack.questions[0].options=[{label:'a',body:[{type:'text',value:'2'}]}];}
     ]){
       const candidate=await draft(f,{mutate});
       assert.equal(candidate.result.state,'validated');
@@ -535,6 +527,101 @@ test('exact numeric capability stays service-only and public rollout defaults of
       q.type='numeric';delete q.options;q.answer={mode:'numeric',value:2};}}});
     assert.equal(candidate.result.diagnostics.publicationCapability,'v2-numeric-exact-text-v1');
     assert.equal((await publish(f,candidate.draft.draftId,0)).data.error,'V2_PUBLICATION_DISABLED');
+  }finally{await f.db.close();}
+});
+
+test('expanded V2 paper and unit modes share delivery, grading, manual saves and image identity',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true,validateImage:async bytes=>{
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    return {width:view.getUint32(16),height:view.getUint32(20)};
+  }});
+  try{
+    const {transport}=await delivery(f);
+    const expand=pack=>{
+      const base=pack.questions.find(q=>q.source.order===1);
+      const prefix=base.id.replace(/_Q001$/,'');
+      const make=(n,type,body,answer)=>{
+        const q=structuredClone(base);
+        q.id=`${prefix}_Q${String(n).padStart(3,'0')}`;
+        q.source={order:n,qno:String(n)};q.type=type;q.body=body;q.answer=answer;
+        delete q.options;return q;
+      };
+      const short=make(1,'short_answer',[{type:'text',value:'Type two.'}],{mode:'text',value:'two'});
+      const numeric=make(2,'numeric',[{type:'math',latex:'x=2'}],
+        {mode:'numeric',value:2,tolerance:0.01,toleranceType:'absolute'});
+      const matching=make(3,'matching',[{type:'text',value:'Match the counters.'}],
+        {mode:'matching',value:[{leftId:'left_a',rightId:'right_1'},
+          {leftId:'left_b',rightId:'right_2'}]});
+      matching.matching={left:[{id:'left_a',body:[{type:'text',value:'One'}]},
+        {id:'left_b',body:[{type:'text',value:'Two'}]}],
+        right:[{id:'right_1',body:[{type:'text',value:'Single'}]},
+          {id:'right_2',body:[{type:'text',value:'Pair'}]}]};
+      const written=make(4,'written',[{type:'text',value:'Explain the pattern.'}],
+        {mode:'self_mark',value:null});
+      written.explanation=[{type:'text',value:'Compare both sides.'}];
+      const code=make(5,'code_output',[{type:'code',language:'python',value:'print("Result")'}],
+        {mode:'text',value:'Result'});
+      const multi=make(6,'multi_select',[{type:'math',latex:'2+2=4'}],
+        {mode:'multiple',value:['a','c']});
+      multi.options=[{label:'a',body:[{type:'text',value:'2'}]},
+        {label:'b',body:[{type:'table',rows:[['Value'],['3']]}]},
+        {label:'c',body:[{type:'text',value:'4'}]}];
+      const image=make(7,'image_based',[{type:'text',value:'Use this figure.'}],
+        {mode:'single',value:'b'});
+      image.images=['figure'];image.options=structuredClone(base.options);
+      const structured=make(8,'structured',[{type:'text',value:'Describe the steps.'}],
+        {mode:'manual',value:null});
+      pack.images.figure={src:'figure.png',alt:'Synthetic diagram'};
+      pack.questions=[structured,image,multi,code,written,matching,numeric,short];
+    };
+    for(const [destination,idPrefix] of [
+      [scope,'safe_paper'],[{...scope,bucket:'pastUnit',entryId:'unit_math_one'},'safe_expanded_unit']]){
+      const first=await draft(f,{destination,idPrefix,imageSize:2,mutate:expand});
+      assert.equal(first.result.state,'validated');
+      assert.equal(first.result.diagnostics.publicationCapability,'v2-expanded-v1');
+      await assert.rejects(globalThis.MoraPublishedContent.loadEntry(destination,transport),/DELIVERY_NOT_FOUND/);
+      assert.equal((await publish(f,first.draft.draftId,0)).status,200);
+      const entry=await globalThis.MoraPublishedContent.loadEntry(destination,transport);
+      try{
+        assert.deepEqual(entry.questions.map(q=>q.source.order),[1,2,3,4,5,6,7,8]);
+        const byOrder=new Map(entry.questions.map(q=>[q.source.order,q]));
+        assert.deepEqual(entry.questionAssets(byOrder.get(7)),['figure']);
+        assert.ok((await entry.image('figure')).startsWith('blob:'));
+        assert.equal(globalThis.MoraQuestionRuntime.grade(byOrder.get(1),['TWO']).correct,true);
+        assert.equal(globalThis.MoraQuestionRuntime.grade(byOrder.get(2),['2.005']).correct,true);
+        assert.equal(globalThis.MoraQuestionRuntime.grade(byOrder.get(2),['2.02']).correct,false);
+        assert.equal(globalThis.MoraQuestionRuntime.grade(byOrder.get(3),[
+          {leftId:'left_a',rightId:'right_1'},{leftId:'left_b',rightId:'right_2'}]).correct,true);
+        assert.equal(globalThis.MoraQuestionRuntime.grade(byOrder.get(5),['result']).correct,false);
+        assert.equal(globalThis.MoraQuestionRuntime.grade(byOrder.get(5),['Result']).correct,true);
+        assert.equal(globalThis.MoraQuestionRuntime.grade(byOrder.get(6),['a','b','c']).correct,false);
+        const answers=new Map([[1,['TWO']],[2,['2.005']],[3,[
+          {leftId:'left_a',rightId:'right_1'},{leftId:'left_b',rightId:'right_2'}]],
+          [4,'Synthetic explanation'],[5,['Result']],[6,['c','a']],[7,'b'],
+          [8,'Synthetic steps']]);
+        const saved=[];
+        const attempt=globalThis.MoraV2Attempt.create({moduleKey:'math',contentVersionId:entry.versionId,
+          ownerId:null,questions:entry.attemptQuestions(),mode:'exam',
+          saveAnswer:async(_module,response,assessment,meta)=>{
+            saved.push({response,assessment});return meta.operationId;},
+          saveSession:async(_module,_version,_mode,summary,_time,meta)=>{
+            assert.equal(summary.automaticTotal,6);assert.equal(summary.manualCompleted,2);
+            return meta.operationId;}});
+        for(const q of entry.questions)attempt.setAnswer(q.id,answers.get(q.source.order));
+        assert.throws(()=>attempt.feedback(byOrder.get(1).id),/EXAM_FEEDBACK_LOCKED/);
+        assert.equal(attempt.complete().summary.automaticCorrect,6);
+        attempt.selfAssess(byOrder.get(4).id,'correct');
+        assert.equal(attempt.summary().selfAssessedCorrect,1);
+        await attempt.persist();
+        assert.equal(saved.length,8);
+        assert.equal(saved.find(item=>item.response.questionId===byOrder.get(4).id).assessment,'correct');
+      }finally{entry.release();}
+      const changed=await draft(f,{destination,idPrefix,imageSize:2,mutate:pack=>{
+        expand(pack);pack.questions.find(q=>q.source.order===2).answer.value=3;}});
+      assert.equal(changed.result.diagnostics.publicationEligible,true);
+      assert.equal((await publish(f,changed.draft.draftId,1)).data.error,'UPLOAD_QUESTION_ID_CONFLICT');
+      assert.equal((await f.scopeStatus(f.admin,destination)).revision,1);
+    }
   }finally{await f.db.close();}
 });
 
@@ -575,7 +662,7 @@ test('unsupported V2 formats remain valid private previews but cannot publish',a
       p=>{p.questions[0].status='draft';},
       p=>{p.questions[0].type='code_output';p.questions[0].explanation=[{type:'code',value:'print(1)'}];},
       p=>{p.questions[0].type='code_output';p.questions[0].body=[{type:'code',value:'print(1)'}];
-        delete p.questions[0].options;p.questions[0].answer={mode:'text',value:'1'};},
+        delete p.questions[0].options;p.questions[0].answer={mode:'text',value:'line 1\nline 2'};},
       p=>{p.questions[0].source.order=1;}
     ]) {
       const candidate=await draft(f,{mutate});
@@ -594,8 +681,7 @@ test('unit publication keeps unsupported modes and draft questions private',asyn
     const destination={...scope,bucket:'pastUnit',entryId:'unit_math_one'};
     for(const mutate of [
       p=>{p.questions[0].type='code_output';p.questions[0].explanation=[{type:'code',value:'print(1)'}];},
-      p=>{p.questions[0].type='numeric';delete p.questions[0].options;
-        p.questions[0].answer={mode:'numeric',value:2,tolerance:0.01};},
+      p=>{p.questions[0].type='numeric';p.questions[0].answer={mode:'numeric',value:2,tolerance:0.01};},
       p=>{p.questions[0].status='draft';}
     ]){
       const candidate=await draft(f,{destination,idPrefix:'private_unit',mutate});

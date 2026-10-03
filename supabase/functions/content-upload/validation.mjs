@@ -62,7 +62,7 @@ export async function validateDraft(draft, storage, options = {}) {
     const seen = new Set();
     let contentFormat = null, v2SupportedChoice = true, v2HasCode = false, v2HasImage = false,
       v2HasStimulus = false, v2HasMathTable = false, v2HasMultiple = false,
-      v2HasNumeric = false, v2HasSingle = false;
+      v2HasNumeric = false, v2HasSingle = false, v2HasExpanded = false;
     for (const p of m.packs) {
       if (!exact(p,['packId','bucket','sha256','bytes','questionCount']) || typeof p.packId !== 'string' || !ID.test(p.packId) || packIds.has(p.packId) || !buckets.includes(p.bucket) || typeof p.sha256 !== 'string' || !HASH.test(p.sha256) || !Number.isInteger(p.bytes) || p.bytes < 1 || p.bytes > 2097152 || !Number.isInteger(p.questionCount) || p.questionCount < 1 || p.questionCount > 500) fail('INVALID_PACK_REFERENCE');
       packIds.add(p.packId); const name = p.packId + '.json', u = names.get(name); expectedFiles.add(name);
@@ -95,7 +95,7 @@ export async function validateDraft(draft, storage, options = {}) {
               || [...blocks,stimulusBlocks].some(group => group.some(b => b.type === 'image'));
             const hasMathTable = [...blocks,stimulusBlocks].some(group =>
               group.some(b => b.type === 'math' || b.type === 'table'));
-            const promptHasImage = Boolean(stimulus?.images?.length)
+            const promptHasImage = Boolean(stimulus?.images?.length || q.images?.length)
               || [...promptBlocks,stimulusBlocks].some(group => group.some(b => b.type === 'image'));
             if (q.type === 'code_output' && ![...promptBlocks,stimulusBlocks].some(group => group.some(b => b.type === 'code'))) return false;
             if (q.type === 'image_based' && !promptHasImage) return false;
@@ -107,19 +107,28 @@ export async function validateDraft(draft, storage, options = {}) {
               && q.answer.mode === 'single';
             const multiple = q.type === 'multi_select' && q.answer.mode === 'multiple'
               && q.answer.matchMode === undefined;
-            const numeric = q.type === 'numeric' && q.answer.mode === 'numeric'
-              && (q.answer.tolerance === undefined || q.answer.tolerance === 0)
-              && q.answer.orderedMatch !== true && q.answer.extraAllowed !== true
-              && (!Array.isArray(q.options) || q.options.length === 0);
+            const noOptions = !Array.isArray(q.options) || q.options.length === 0;
+            const numeric = q.type === 'numeric' && q.answer.mode === 'numeric' && noOptions;
+            const text = (q.type === 'short_answer' ||
+              (q.type === 'code_output' && typeof q.answer.value === 'string'
+                && !/[\r\n]/.test(q.answer.value) && q.answer.matchMode === undefined))
+              && q.answer.mode === 'text' && noOptions;
+            const matching = q.type === 'matching' && q.answer.mode === 'matching'
+              && q.matching !== undefined && noOptions;
+            const manual = ['short_answer','structured','written','code_output','image_based'].includes(q.type)
+              && ['self_mark','manual'].includes(q.answer.mode) && noOptions;
+            const baseNumeric = numeric && (q.answer.tolerance === undefined || q.answer.tolerance === 0)
+              && q.answer.orderedMatch !== true && q.answer.extraAllowed !== true;
             v2HasSingle ||= single;
             v2HasMultiple ||= multiple;
             v2HasNumeric ||= numeric;
-            return (single || multiple || numeric)
-              && (numeric || (Array.isArray(q.options) && q.options.length >= 2))
+            v2HasExpanded ||= !single && !multiple && !baseNumeric || Boolean(q.images?.length);
+            return (single || multiple || numeric || text || matching || manual)
+              && ((single || multiple)
+                ? (Array.isArray(q.options) && q.options.length >= 2) : noOptions)
               && (q.status === undefined || q.status === 'published')
               && typeof q.source.qno === 'string' && /^[0-9]{1,4}$/.test(q.source.qno)
-              && q.matching === undefined
-              && (q.images === undefined || q.images.length === 0)
+              && (matching || q.matching === undefined)
               && [...blocks,stimulusBlocks].every(group => group.every(b =>
                 ['text','code','image','math','table'].includes(b.type)));
           });
@@ -167,14 +176,14 @@ export async function validateDraft(draft, storage, options = {}) {
     }
     diagnostics.contentFormat = contentFormat;
     if (contentFormat === 'v2') {
-      // Multi-select is proved for text-only packs first. Rich-block and
-      // shared-stimulus combinations remain private until separately tested.
+      // Combinations beyond the earlier narrow tags use one explicitly reviewed
+      // expanded capability; the public rollout switch remains separate.
       if ((v2HasMultiple || v2HasNumeric) &&
-        (v2HasCode || v2HasImage || v2HasStimulus || v2HasMathTable))
-        v2SupportedChoice = false;
-      if (v2HasNumeric && (v2HasSingle || v2HasMultiple)) v2SupportedChoice = false;
+        (v2HasCode || v2HasImage || v2HasStimulus || v2HasMathTable)) v2HasExpanded = true;
+      if (v2HasNumeric && (v2HasSingle || v2HasMultiple)) v2HasExpanded = true;
       diagnostics.publicationEligible = v2SupportedChoice;
-      if (v2SupportedChoice) diagnostics.publicationCapability = v2HasNumeric ? 'v2-numeric-exact-text-v1'
+      if (v2SupportedChoice) diagnostics.publicationCapability = v2HasExpanded ? 'v2-expanded-v1'
+        : v2HasNumeric ? 'v2-numeric-exact-text-v1'
         : v2HasMultiple ? 'v2-multi-select-text-v1'
         : v2HasMathTable ? 'v2-math-table-mcq-v1'
         : v2HasStimulus ? 'v2-stimulus-mcq-v1'

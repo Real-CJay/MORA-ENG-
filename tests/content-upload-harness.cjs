@@ -16,6 +16,7 @@ async function handle(req,res,pathname){
       <button onclick="sample(false,false,false,true)">Load math/table candidate</button>
       <button onclick="sample(false,false,false,false,true)">Load multi-select candidate</button>
       <button onclick="sample(false,false,false,false,false,true)">Load exact numeric candidate</button>
+      <button onclick="sample(false,false,false,false,false,false,true)">Load expanded V2 acceptance set</button>
       <button onclick="switchRole(true)">Admin</button><button onclick="switchRole(false)">Student</button>
       <button onclick="loseNext=true">Lose next completion response</button><button onclick="delayNext=true">Delay next request</button>
       <div id="host"></div><script>
@@ -28,7 +29,7 @@ async function handle(req,res,pathname){
         if(delayNext){delayNext=false;await new Promise(r=>setTimeout(r,2500));}
         const result=await nativeFetch(url,options);if(loseNext&&a==='complete'){loseNext=false;throw Error('Simulated lost acknowledgement. Retry safely.');}return result;};
       function switchRole(value){admin=value;authGeneration++;dispatchEvent(new Event('mora-auth-ready'));if(admin)MoraContentStudio.open({host:document.getElementById('host')});}
-      async function sample(invalid=false,codeOnly=false,sharedOnly=false,richOnly=false,multiOnly=false,numericOnly=false){
+      async function sample(invalid=false,codeOnly=false,sharedOnly=false,richOnly=false,multiOnly=false,numericOnly=false,expandedOnly=false){
         if(!admin)return;
         MoraContentStudio.open({host:document.getElementById('host')});
         for(let i=0;i<100&&!document.querySelector('#studio-semesterId');i++)await new Promise(r=>setTimeout(r,20));
@@ -87,6 +88,21 @@ async function handle(req,res,pathname){
           first.id='studio_synthetic_exact_Q001';first.source={order:1,qno:'1'};
           first.explanation=[{type:'text',value:'Both -2 and 2 are exact roots.'}];
           pack.questions=[first];
+        }
+        if(expandedOnly){
+          const next=(n,type,body,answer)=>({id:'studio_expanded_Q'+String(n).padStart(3,'0'),
+            source:{order:n,qno:String(n)},type,unit:1,body,answer,explanation:[]});
+          const short=next(5,'short_answer',[{type:'text',value:'Type two.'}],{mode:'text',value:'two'});
+          const output=next(6,'code_output',[{type:'code',language:'python',value:'print("Result")'}],
+            {mode:'text',value:'Result'});
+          const multi=next(7,'multi_select',[{type:'math',latex:'2+2=4'}],
+            {mode:'multiple',value:['a','c']});
+          multi.options=[{label:'a',body:[{type:'text',value:'2'}]},
+            {label:'b',body:[{type:'table',rows:[['Value'],['3']]}]},
+            {label:'c',body:[{type:'text',value:'4'}]}];
+          const structured=next(8,'structured',[{type:'text',value:'Describe your steps.'}],
+            {mode:'manual',value:null});
+          pack.questions.push(short,output,multi,structured);
         }
         if(invalid)pack.questions[0].answer={};
         document.querySelector('textarea').value=JSON.stringify(pack);

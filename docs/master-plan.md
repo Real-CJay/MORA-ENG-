@@ -360,7 +360,7 @@ before starting the next, with exact-file staging and synchronized tooling/docs.
 Each handoff includes manual actions and expected results. No automatic push,
 production SQL, deployment, R2 activation or spending is authorized by this plan.
 
-Current local unit: **12.4.c exact text-only numeric publication proof**, following
+Current local unit: **12.4.c combined V2 format publication proof**, following
 the **12.4.b mixed published-unit practice** and narrow paper publication proof.
 For the staged rollout, the client hides V2 publication and the upload Edge
 handler refuses it unconditionally until a separately reviewed code change.
@@ -373,16 +373,16 @@ publication, delivery, attempt, revision and rollback; units pass synthetic
 publication, delivery and mixed-attempt tests under the same narrow capability.
 Code-display, image, shared-stimulus and math/table single-choice papers/units
 also have isolated synthetic publication tests. Shared stimuli may contain text,
-code, math, tables and declared images; unrendered `q.images` and unproved answer
-formats remain preview-only. Text-only multi-select papers/units have isolated
-exact-set publication and save tests; mixed rich-block multi-select and
-unproved answer modes remain preview-only. Exact text-only numeric papers/units now have
-isolated publication, exact grading, exam save and scored-ID conflict tests.
-Nonzero tolerance, rich numeric blocks and mixed numeric/multi-select packs
-remain preview-only. This numeric capability is local only and does not enable
-public V2 release. The text-only capability SQL and Edge
+code, math, tables and declared images. Text-only multi-select and exact numeric
+papers/units have isolated publication, grading and save tests. The combined
+local proof now also covers text answers, explicit numeric tolerance, matching
+selectors, written/manual work, one-line case-sensitive code output, rich
+multi-select and standalone `q.images` with the same preview/student renderer.
+Unsupported type/answer combinations, orphan assets, draft questions and
+multiline automatic code output remain private-only. These capabilities are
+local only and do not enable public V2 release. The text-only capability SQL and Edge
 validator are hosted, but its public switch is off. Code/image/stimulus/math-table/multi-select capability SQL
-and matching validator changes remain local. V2 is not generally public-ready.
+and expanded validator changes remain local. V2 is not generally public-ready.
 The offline-cache foundation,
 versioned V2 response contract, receipt-backed personal progress and attempt
 controller exist locally. Antigravity's student wiring at `25e5d2f` is incomplete:

@@ -48,7 +48,7 @@ QUESTION_TYPE_GUIDANCE = {
     "short_answer": "Short-answer question with answer mode text.",
     "structured": "Structured working question, usually self_mark or manual.",
     "written": "Written/proof/explanation question, usually self_mark or manual.",
-    "code_output": "Code tracing/output question; use code blocks when source code appears.",
+    "code_output": "Code tracing/output question; use code blocks when source code appears. Single-line text outputs are case-sensitive after outer whitespace is trimmed; use manual/self_mark for multiline or ambiguous output.",
     "matching": "Pair-selector question with stable left/right item IDs and answer mode matching. Do not infer pairs from prose.",
     "image_based": "Question that depends on one or more image blocks or shared image stimuli.",
 }
@@ -79,7 +79,7 @@ BLOCK_GUIDANCE = {
 
 ANSWER_GUIDANCE = {
     "single": "{\"mode\":\"single\",\"value\":\"b\"}",
-    "multiple": "{\"mode\":\"multiple\",\"value\":[\"a\",\"c\"],\"matchMode\":\"all\"}",
+    "multiple": "{\"mode\":\"multiple\",\"value\":[\"a\",\"c\"]}",
     "numeric": "{\"mode\":\"numeric\",\"value\":0.000001,\"tolerance\":0.02,\"toleranceType\":\"relative\"}",
     "text": "{\"mode\":\"text\",\"value\":[\"EU\",\"European Union\"],\"matchMode\":\"any\"}",
     "matching": "{\"mode\":\"matching\",\"value\":[{\"leftId\":\"left_a\",\"rightId\":\"right_1\"}]}",
@@ -282,6 +282,8 @@ Answer guidance:
 {answer_lines}
 - For self_mark and manual, value must be null exactly, for example {ANSWER_GUIDANCE["self_mark"]} and {ANSWER_GUIDANCE["manual"]}.
 - True/false questions should be modelled as mcq options, usually labels a and b, with answer mode single.
+- Multi-select uses an exact option-label set; do not add matchMode to mode multiple.
+- Code-output mode text is for one-line exact output only: case matters, outer whitespace does not. Use manual/self_mark for multiline or ambiguous output.
 - Matching questions require matching.left and matching.right arrays of unique stable id and block-array body items, plus mode matching with one correct leftId/rightId pair for every left item. Right-item reuse is disallowed unless matching.allowReuse is explicitly true. Do not infer pairs from prose; use manual/self_mark if the exact mapping is unavailable.
 - Ordered short-answer checks, when needed, use mode text with matchMode "all" plus orderedMatch true. orderedMatch and extraAllowed are valid only with matchMode "all".
 - Exact numeric answers must use mode "numeric" with tolerance 0. Do not invent a numeric_exact question type or answer mode.

@@ -484,9 +484,10 @@ function normalizeText(value) {
   return String(value ?? '').trim().toLowerCase();
 }
 
-export function checkTextAnswer(answer, studentValues) {
-  const required = normalizeAnswerArray(answer?.value).map(normalizeText).filter(Boolean);
-  const entries = normalizeAnswerArray(studentValues).map(normalizeText).filter(Boolean);
+export function checkTextAnswer(answer, studentValues, caseSensitive = false) {
+  const normalize = caseSensitive ? value => String(value ?? '').trim() : normalizeText;
+  const required = normalizeAnswerArray(answer?.value).map(normalize).filter(Boolean);
+  const entries = normalizeAnswerArray(studentValues).map(normalize).filter(Boolean);
   const comparator = (student, expected) => student === expected;
 
   if ((answer?.matchMode || 'any') === 'all') {
@@ -668,7 +669,7 @@ function renderAutoGraded(question, parent, context, explanationPanel, state, op
     } else if (mode === 'numeric') {
       isCorrect = checkNumericAnswer(answer, value);
     } else if (mode === 'text') {
-      isCorrect = checkTextAnswer(answer, value);
+      isCorrect = checkTextAnswer(answer, value, question.type === 'code_output');
     } else if (mode === 'matching') {
       const expected=new Map(answer.value.map(pair=>[pair.leftId,pair.rightId]));
       isCorrect=Array.isArray(value)&&value.length===expected.size&&value.every(pair=>expected.get(pair.leftId)===pair.rightId);
@@ -704,6 +705,7 @@ export function renderQuestion(container, question, context = {}, options = {}) 
 
   const body = createEl('section', 'mq-question-body');
   renderBlocks(question.body || [], body, localContext, { role: 'body' });
+  for (const assetId of question.images || []) renderImageBlock({ type: 'image', assetId }, body, localContext);
   root.appendChild(body);
 
   const answerArea = createEl('section', 'mq-answer-area');

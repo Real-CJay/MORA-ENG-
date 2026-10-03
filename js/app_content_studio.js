@@ -451,7 +451,7 @@ ANSWER MODES:
 
 TYPE/ANSWER PAIRING:
 - mcq uses single with a matching option label; multi_select uses multiple; numeric uses numeric; short_answer uses text.
-- For code_output, choose single when the source provides labeled options, text for an exact output, or self_mark/manual when automatic grading is not reliable. Keep the source's question type; do not relabel it to fix metadata.
+- For code_output, choose single when the source provides labeled options. Use text only for one-line exact output (case-sensitive after outer whitespace is trimmed); use self_mark/manual for multiline or ambiguous output. Keep the source's question type; do not relabel it to fix metadata.
 - For structured, written, or image_based, choose the answer mode that matches the actual response and marking evidence. Matching uses pair selectors and answer mode matching; if the source does not establish exact pairs, use manual/self_mark instead of guessing.
 
 CRITICAL RULES:

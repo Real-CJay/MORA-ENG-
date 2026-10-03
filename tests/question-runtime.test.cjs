@@ -26,6 +26,8 @@ test('V2 automatic modes use option IDs, exact sets, explicit tolerance and exac
   assert.equal(grade(q('numeric',2,{tolerance:0.01,toleranceType:'absolute'}),'2.005').correct,true);
   assert.equal(grade(q('numeric',[-2,2],{matchMode:'all'}),['2','-2']).correct,true);
   assert.equal(grade(q('text','Printed output'),' printed OUTPUT ').correct,true);
+  assert.equal(grade({...q('text','Result'),type:'code_output'},['result']).correct,false);
+  assert.equal(grade({...q('text','Result'),type:'code_output'},[' Result ']).correct,true);
 });
 
 test('matching marks only a complete exact set of stable ID pairs',()=>{

@@ -13,7 +13,7 @@ test('exact numeric sample is reachable and rejects near answers without changin
   assert.equal(exact.type,'numeric'); assert.equal(exact.answer.tolerance,0);
   assert.ok(catalog.modules.some(m=>m.previewQuestionIds.includes(exact.id)));
   assert.deepEqual(catalog.coverage['preview-numeric-exact'],[exact.id]);
-  const {checkNumericAnswer}=await import('data:text/javascript;base64,'+Buffer.from(read('js/question_renderer.js')).toString('base64'));
+  const {checkNumericAnswer,checkTextAnswer}=await import('data:text/javascript;base64,'+Buffer.from(read('js/question_renderer.js')).toString('base64'));
   assert.equal(checkNumericAnswer(exact.answer,['2','-2']),true);
   assert.equal(checkNumericAnswer(exact.answer,['-2','2.0']),true);
   for(const values of [['2.005','-2'],['2.0000000001','-2'],['2',''],['2','2']]) {
@@ -21,6 +21,8 @@ test('exact numeric sample is reachable and rejects near answers without changin
   }
   assert.equal(tolerant.answer.tolerance,0.01);
   assert.equal(checkNumericAnswer(tolerant.answer,['2.005','-2']),true);
+  assert.equal(checkTextAnswer({value:'Result'},['result'],true),false);
+  assert.equal(checkTextAnswer({value:'Result'},[' Result '],true),true);
 });
 
 test('sample explorer is wired into admin, auth cleanup and offline shell only', () => {

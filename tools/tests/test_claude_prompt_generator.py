@@ -14,6 +14,12 @@ SPEC.loader.exec_module(generator)
 
 
 class ClaudePromptGeneratorTests(unittest.TestCase):
+    def test_public_answer_guidance_uses_supported_matching_rules(self):
+        prompt = generator.build_prompt(generator.PromptConfig())
+        self.assertIn('do not add matchMode to mode multiple', prompt)
+        self.assertNotIn('"mode":"multiple","value":["a","c"],"matchMode"', prompt)
+        self.assertIn('Code-output mode text is for one-line exact output only', prompt)
+
     def test_exact_numeric_guidance_does_not_invent_a_new_mode(self):
         prompt = generator.build_prompt(generator.PromptConfig())
         self.assertIn('mode "numeric" with tolerance 0', prompt)

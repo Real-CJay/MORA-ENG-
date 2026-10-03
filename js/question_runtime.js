@@ -79,7 +79,9 @@
     if(mode==='numeric'||mode==='text'){
       const actual=values(response).filter(value=>value!==null && String(value).trim()!=='');
       const required=values(answer.value);
-      const same=mode==='numeric'?(a,b)=>equalNumber(a,b,answer):(a,b)=>cleanText(a)===cleanText(b);
+      const same=mode==='numeric'?(a,b)=>equalNumber(a,b,answer)
+        :q.type==='code_output'?(a,b)=>String(a).trim()===String(b).trim()
+        :(a,b)=>cleanText(a)===cleanText(b);
       const correct=answer.matchMode==='all'
         ? equalAll(required,actual,same,Boolean(answer.orderedMatch),Boolean(answer.extraAllowed))
         : actual.length>0 && required.some(item=>same(actual[0],item));

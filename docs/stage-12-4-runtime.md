@@ -493,3 +493,27 @@ upload-to-attempt proof. For a local visual check, run
 `http://127.0.0.1:4213/content-upload-test`, and choose **Load exact numeric
 candidate**. In private preview, enter `2` and `-2` to pass; replace either
 with a non-exact value such as `2.001` to fail. No answer is saved or published.
+
+## Combined V2 format publication proof (local only)
+
+The Stage 12.4.c `v2-expanded-v1` capability covers one-pack published free
+papers/units with supported combinations of short text, explicit numeric
+tolerance, pair-selector matching, written/structured manual work, one-line
+case-sensitive code output, rich multi-select and standalone question images.
+The shared renderer now displays `q.images` in both private preview and student
+practice/exam, once in the question body. Multiline automatic code output,
+unsupported type/answer combinations, draft questions, unused/missing assets
+and unpaired matching remain private-only or invalid. Automatic scores exclude
+manual work. Existing narrow capability tags still apply to their old cases.
+
+The additive SQL is service-only and local; the Edge public switch and client
+publish control remain off. Isolated tests prove upload, explicit publication,
+restricted delivery, answer grading, exam feedback lock, saves, changed-ID
+refusal, and both paper and unit scope. Run
+`node --test tests/v2-publication-flow.test.cjs tests/question-runtime.test.cjs`.
+For one local preview round, start `node tests/serve.cjs --content-upload` with
+an unused `MORA_TEST_PORT`, open `/content-upload-test`, and use **Load expanded
+V2 acceptance set**. Upload it privately and open its verified preview; test
+the eight questions in practice and exam modes. Nothing reaches hosted storage
+or user progress. Hosted database, Edge, student/offline and rollback acceptance
+are still separate before public release.

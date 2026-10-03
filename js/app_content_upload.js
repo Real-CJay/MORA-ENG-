@@ -322,7 +322,6 @@
           onChange:()=>syncPreviewAnswer(p,q),
           onSelfMark:assessment=>{syncPreviewAnswer(p,q);p.attempt.selfAssess(q.id,assessment);if(p.summaryStatus)p.summaryStatus.textContent=previewSummary(p);}});
         if(p.attempt.state()==='complete')p.responseApi.checkAnswer();
-        for(const id of q.images||[])p.renderer.renderBlocks([{type:'image',assetId:id}],host,{images});
         section.append(host);
       } else {
       const field = node('fieldset'); field.append(node('legend', 'Question ' + (index + 1)), node('p', q.text));

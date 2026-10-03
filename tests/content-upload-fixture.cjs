@@ -58,6 +58,8 @@ async function fixture({validateImage,scoped=false,identityMigration=true,allowV
     '../supabase/migrations/20261003044433_v2_multi_select_publication_capability.sql'),'utf8'));
   if(identityMigration)await db.exec(fs.readFileSync(path.join(__dirname,
     '../supabase/migrations/20261003050400_v2_numeric_exact_publication_capability.sql'),'utf8'));
+  if(identityMigration)await db.exec(fs.readFileSync(path.join(__dirname,
+    '../supabase/migrations/20261003053702_v2_expanded_publication_capability.sql'),'utf8'));
   const sql = async (name, args, casts) => {
     try { return (await db.query(`select public.${name}(${casts.map((c,i)=>'$'+(i+1)+'::'+c).join(',')}) as result`,args)).rows[0].result; }
     catch (e) { throw new core.UploadError(/^(?:UPLOAD|PUBLICATION|CONTENT_PUBLICATION)_[A-Z_]+$/.test(e.message)?e.message:'TEST_SQL_ERROR',409); }
