@@ -4,6 +4,26 @@ Status note: sections below record the state of each earlier slice when it
 landed. The current 12.4.c narrow capability and remaining rollout boundary
 are described under “publication identity foundation” below.
 
+Current staged rollout (2026-10-03): the existing project has all seven
+additive V2 capability migrations from `20261003133537` through
+`20261003133627`, individually applied after a user-schema backup at
+`C:\Users\LENOVO\Documents\Mora Quiz Backups\2026-10-03\mora-prestage-user-schemas.dump`.
+The archive includes `public`, `mora_private`, `auth`, `storage` and the
+migration ledger; it does not include R2 object bytes and has not been
+test-restored. The hosted `content-upload` and `content-delivery` functions
+are active. The new frontend deployment is a Vercel **preview** of `0f1bcb7`:
+`https://mora-m5sdanazy-januparansindu-6726s-projects.vercel.app`.
+The uploader's exact-origin list now accepts both this and the previous
+preview; unrelated origins are denied. The small multi-origin Edge change is
+committed as `e11f627` but not pushed. Neither frontend production nor public
+V2 publication was enabled. Hosted metadata still reports zero published V2
+versions and zero active publications. Focused local tests passed (37/37
+before the Edge adjustment, 29/29 after it), the compatibility checker passed,
+and the new preview rendered and loaded its bundled Semester 1 catalog.
+Authenticated private-upload, student, cold-offline, role and rollback checks
+on this exact preview are still required before any public release. Sections
+below are historical implementation checkpoints, not current rollout status.
+
 Current hosted checkpoint (2026-10-02): `content-delivery` is active and a
 frontend preview of `ed9b1bc` is ready. The existing Supabase project's
 `content-upload` is now revision 9 with the committed `a902583` uploader code.

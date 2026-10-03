@@ -9,13 +9,15 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-- **2026-10-03 Stage 12.4 rollout:** the existing project has the restricted
-  delivery function and uploader revision 9, and the frontend is deployed to a
-  Vercel preview. The user confirmed a private upload worked there. No V2 entry
-  is public, the server/client public V2 switches remain off, and hosted student,
-  offline, role and rollback acceptance remain open. Code, image and shared-
-  stimulus single-choice capabilities are local only; their SQL and matching
-  Edge changes are not hosted.
+- **2026-10-03 Stage 12.4 staged rollout:** the seven additive V2 format-
+  capability migrations are applied to the existing Supabase project. Its
+  uploader and restricted delivery functions are active, and a frontend
+  preview of `0f1bcb7` is ready at
+  `https://mora-m5sdanazy-januparansindu-6726s-projects.vercel.app`.
+  A pre-rollout database archive is stored outside Git. The user previously
+  confirmed private upload on the older preview, but authenticated upload,
+  student, offline, role and rollback acceptance on this new preview remain
+  open. No V2 entry is public; the server/client public switches stay off.
   See [runtime and rollout](stage-12-4-runtime.md).
 
 - **2026-09-24 Studio integration repair:** local 12.3.c–d repair reconciles
