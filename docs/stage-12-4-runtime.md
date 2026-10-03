@@ -20,6 +20,16 @@ private draft and public action, then a student/open-browser and cold-offline
 run must be checked before rollout is considered accepted. No synthetic
 questions were published to hosted storage.
 
+Production capability update (2026-10-03): the tested preview was promoted
+to the existing `https://mora-eng.vercel.app` alias. Direct `/admin` and
+`/quiz/math` requests, the `v=109` client shell, service worker, missing-asset
+404, and upload/delivery exact-origin preflights passed on production. Hosted
+metadata still reports zero published V2 versions. This enables an admin to
+perform the private-preview and explicit-publication workflow; it does not
+prove a real published paper's student, offline or rollback behavior. Keep
+the first paper under manual review until those checks pass. No Git push was
+performed.
+
 Status note: sections below record the state of each earlier slice when it
 landed. The current 12.4.c narrow capability and remaining rollout boundary
 are described under “publication identity foundation” below.

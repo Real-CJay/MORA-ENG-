@@ -42,6 +42,14 @@ This approves the roadmap direction, not service activation or spending.
   production alias. No hosted V2 content has been published automatically;
   authenticated admin, student and offline checks on this candidate are open.
 
+- **2026-10-03 production capability:** the corrected preview was promoted to
+  the existing `https://mora-eng.vercel.app` project. The new client and
+  service-worker versions, fresh direct routes, and upload/delivery origin
+  preflights pass. The database still has zero published V2 versions. The
+  first reviewed real draft must be explicitly published by an admin and
+  checked as a student/guest, including offline and rollback behavior, before
+  Stage 12.4 is called fully accepted. Do the light-mode pass afterward.
+
 - **2026-09-24 Studio integration repair:** local 12.3.c–d repair reconciles
   strict private V2 validation, semester/entry ownership, receipt-based retries,
   verified private preview, Setup creation/renaming of units and past papers,
