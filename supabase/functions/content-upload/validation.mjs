@@ -60,8 +60,8 @@ export async function validateDraft(draft, storage, options = {}) {
       assets.set(a.assetId, a);
     }
     const seen = new Set();
-    let contentFormat = null, v2SingleChoice = true, v2HasCode = false, v2HasImage = false,
-      v2HasStimulus = false, v2HasMathTable = false;
+    let contentFormat = null, v2SupportedChoice = true, v2HasCode = false, v2HasImage = false,
+      v2HasStimulus = false, v2HasMathTable = false, v2HasMultiple = false;
     for (const p of m.packs) {
       if (!exact(p,['packId','bucket','sha256','bytes','questionCount']) || typeof p.packId !== 'string' || !ID.test(p.packId) || packIds.has(p.packId) || !buckets.includes(p.bucket) || typeof p.sha256 !== 'string' || !HASH.test(p.sha256) || !Number.isInteger(p.bytes) || p.bytes < 1 || p.bytes > 2097152 || !Number.isInteger(p.questionCount) || p.questionCount < 1 || p.questionCount > 500) fail('INVALID_PACK_REFERENCE');
       packIds.add(p.packId); const name = p.packId + '.json', u = names.get(name); expectedFiles.add(name);
@@ -74,7 +74,7 @@ export async function validateDraft(draft, storage, options = {}) {
       if (v2) {
         schema.validate(pack);
         const positions = new Set();
-        v2SingleChoice &&= Boolean(draft.placementId)
+        v2SupportedChoice &&= Boolean(draft.placementId)
           && ((p.bucket === 'pastPaper' && m.papers.length === 1
             && m.papers[0].year === draft.entryKey)
             || (p.bucket === 'pastUnit' && m.units.length === 1
@@ -102,7 +102,12 @@ export async function validateDraft(draft, storage, options = {}) {
             v2HasImage ||= hasImage;
             v2HasStimulus ||= Boolean(stimulus);
             v2HasMathTable ||= hasMathTable;
-            return (q.type === 'mcq' || q.type === 'code_output' || q.type === 'image_based') && q.answer.mode === 'single'
+            const single = (q.type === 'mcq' || q.type === 'code_output' || q.type === 'image_based')
+              && q.answer.mode === 'single';
+            const multiple = q.type === 'multi_select' && q.answer.mode === 'multiple'
+              && q.answer.matchMode === undefined;
+            v2HasMultiple ||= multiple;
+            return (single || multiple)
               && Array.isArray(q.options) && q.options.length >= 2
               && (q.status === undefined || q.status === 'published')
               && typeof q.source.qno === 'string' && /^[0-9]{1,4}$/.test(q.source.qno)
@@ -111,10 +116,10 @@ export async function validateDraft(draft, storage, options = {}) {
               && [...blocks,stimulusBlocks].every(group => group.every(b =>
                 ['text','code','image','math','table'].includes(b.type)));
           });
-        if (v2SingleChoice) {
+        if (v2SupportedChoice) {
           const referenced = new Set(schema.requiredAssets(pack));
           const usedStimuli = new Set(pack.questions.map(q=>q.stimulusId).filter(Boolean));
-          v2SingleChoice = referenced.size === m.assets.length
+          v2SupportedChoice = referenced.size === m.assets.length
             && Object.keys(pack.images || {}).length === referenced.size
             && [...referenced].every(id => assets.has(id) && Object.hasOwn(pack.images || {}, id))
             && usedStimuli.size === Object.keys(pack.stimuli || {}).length;
@@ -155,8 +160,13 @@ export async function validateDraft(draft, storage, options = {}) {
     }
     diagnostics.contentFormat = contentFormat;
     if (contentFormat === 'v2') {
-      diagnostics.publicationEligible = v2SingleChoice;
-      if (v2SingleChoice) diagnostics.publicationCapability = v2HasMathTable ? 'v2-math-table-mcq-v1'
+      // Multi-select is proved for text-only packs first. Rich-block and
+      // shared-stimulus combinations remain private until separately tested.
+      if (v2HasMultiple && (v2HasCode || v2HasImage || v2HasStimulus || v2HasMathTable))
+        v2SupportedChoice = false;
+      diagnostics.publicationEligible = v2SupportedChoice;
+      if (v2SupportedChoice) diagnostics.publicationCapability = v2HasMultiple ? 'v2-multi-select-text-v1'
+        : v2HasMathTable ? 'v2-math-table-mcq-v1'
         : v2HasStimulus ? 'v2-stimulus-mcq-v1'
         : v2HasImage ? 'v2-image-mcq-v1'
         : v2HasCode ? 'v2-code-mcq-v1' : 'v2-text-mcq-v1';

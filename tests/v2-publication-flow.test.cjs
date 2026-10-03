@@ -376,6 +376,84 @@ test('malformed math/table content cannot pass private validation',async()=>{
   }finally{await f.db.close();}
 });
 
+test('text-only multi-select publishes for papers and units with exact-set exam saves',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true});
+  try{
+    const {transport}=await delivery(f);
+    const multi=pack=>{
+      const first=pack.questions[0];
+      first.type='multi_select';
+      first.options.push({label:'c',body:[{type:'text',value:'Three'}]});
+      first.answer={mode:'multiple',value:['a','c']};
+    };
+    for(const [destination,idPrefix] of [
+      [scope,'safe_paper'],[{...scope,bucket:'pastUnit',entryId:'unit_math_one'},'safe_multi_unit']]){
+      const first=await draft(f,{destination,idPrefix,mutate:multi});
+      assert.equal(first.result.state,'validated');
+      assert.equal(first.result.diagnostics.publicationEligible,true);
+      assert.equal(first.result.diagnostics.publicationCapability,'v2-multi-select-text-v1');
+      await assert.rejects(globalThis.MoraPublishedContent.loadEntry(destination,transport),/DELIVERY_NOT_FOUND/);
+      assert.equal((await publish(f,first.draft.draftId,0)).status,200);
+      const entry=await globalThis.MoraPublishedContent.loadEntry(destination,transport);
+      try{
+        const selected=entry.questions.find(q=>q.type==='multi_select');
+        assert.equal(globalThis.MoraQuestionRuntime.grade(selected,['c','a']).correct,true);
+        assert.equal(globalThis.MoraQuestionRuntime.grade(selected,['a','b','c']).correct,false);
+        assert.equal(globalThis.MoraQuestionRuntime.grade(selected,['a','a','c']).correct,false);
+        const saved=[];
+        const attempt=globalThis.MoraV2Attempt.create({moduleKey:'math',contentVersionId:entry.versionId,
+          ownerId:null,questions:entry.attemptQuestions(),mode:'exam',
+          saveAnswer:async(_module,response,_assessment,meta)=>{saved.push(response);return meta.operationId;},
+          saveSession:async(_module,_version,_mode,summary,_time,meta)=>{
+            assert.equal(summary.automaticCorrect,2);return meta.operationId;}});
+        for(const q of entry.questions)attempt.setAnswer(q.id,q.type==='multi_select'?['c','a']:'b');
+        assert.throws(()=>attempt.feedback(selected.id),/EXAM_FEEDBACK_LOCKED/);
+        assert.equal(attempt.complete().summary.automaticCorrect,2);
+        await attempt.persist();
+        assert.deepEqual(saved.find(r=>r.questionId===selected.id).value,['a','c']);
+      }finally{entry.release();}
+      const changed=await draft(f,{destination,idPrefix,mutate:pack=>{
+        multi(pack);pack.questions[0].answer.value=['b','c'];}});
+      assert.equal(changed.result.diagnostics.publicationEligible,true);
+      assert.equal((await publish(f,changed.draft.draftId,1)).data.error,'UPLOAD_QUESTION_ID_CONFLICT');
+      assert.equal((await f.scopeStatus(f.admin,destination)).revision,1);
+    }
+  }finally{await f.db.close();}
+});
+
+test('multi-select match rules and rich blocks remain private preview-only',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true});
+  try{
+    for(const mutate of [
+      p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b'],matchMode:'all'};},
+      p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b']};
+        p.questions[0].body.push({type:'math',latex:'x=2'});},
+      p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b']};
+        p.stimuli.shared={body:[{type:'text',value:'Shared instructions'}]};p.questions[0].stimulusId='shared';}
+    ]){
+      const candidate=await draft(f,{mutate});
+      assert.equal(candidate.result.state,'validated');
+      assert.equal(candidate.result.diagnostics.publicationEligible,false);
+      assert.equal((await publish(f,candidate.draft.draftId,0)).data.error,'PUBLICATION_PREVIEW_ONLY');
+    }
+  }finally{await f.db.close();}
+});
+
+test('multi-select capability validation stays service-only',async()=>{
+  const f=await fixture({scoped:true});
+  try{
+    const access=await f.db.query(`select
+      has_function_privilege('anon','mora_private.content_upload_validate_result(uuid,uuid,uuid,text,text,jsonb)','EXECUTE') anon,
+      has_function_privilege('authenticated','mora_private.content_upload_validate_result(uuid,uuid,uuid,text,text,jsonb)','EXECUTE') student,
+      has_function_privilege('service_role','mora_private.content_upload_validate_result(uuid,uuid,uuid,text,text,jsonb)','EXECUTE') service`);
+    assert.deepEqual(access.rows[0],{anon:false,student:false,service:true});
+    const candidate=await draft(f,{mutate:p=>{
+      p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b']};}});
+    assert.equal(candidate.result.diagnostics.publicationCapability,'v2-multi-select-text-v1');
+    assert.equal((await publish(f,candidate.draft.draftId,0)).data.error,'V2_PUBLICATION_DISABLED');
+  }finally{await f.db.close();}
+});
+
 test('private corrections stay possible, but changed public answers cannot publish',async()=>{
   const f=await fixture({scoped:true,allowV2Publication:true});
   try {
@@ -421,8 +499,7 @@ test('unsupported V2 formats remain valid private previews but cannot publish',a
       p=>{p.questions[0].type='code_output';p.questions[0].explanation=[{type:'code',value:'print(1)'}];},
       p=>{p.questions[0].type='code_output';p.questions[0].body=[{type:'code',value:'print(1)'}];
         delete p.questions[0].options;p.questions[0].answer={mode:'text',value:'1'};},
-      p=>{p.questions[0].source.order=1;},
-      p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b']};}
+      p=>{p.questions[0].source.order=1;}
     ]) {
       const candidate=await draft(f,{mutate});
       assert.equal(candidate.result.state,'validated');
@@ -440,7 +517,8 @@ test('unit publication keeps unsupported modes and draft questions private',asyn
     const destination={...scope,bucket:'pastUnit',entryId:'unit_math_one'};
     for(const mutate of [
       p=>{p.questions[0].type='code_output';p.questions[0].explanation=[{type:'code',value:'print(1)'}];},
-      p=>{p.questions[0].type='multi_select';p.questions[0].answer={mode:'multiple',value:['b']};},
+      p=>{p.questions[0].type='numeric';delete p.questions[0].options;
+        p.questions[0].answer={mode:'numeric',value:2};},
       p=>{p.questions[0].status='draft';}
     ]){
       const candidate=await draft(f,{destination,idPrefix:'private_unit',mutate});

@@ -193,6 +193,27 @@ Hosted/browser student, offline, role and rollback acceptance remains open.
 The table preview uses content-width columns inside a bounded horizontal scroll
 region, so a two-column table no longer looks like a full-width empty panel.
 
+## Stage 12.4.c text-only multi-select proof (local)
+
+`20261003044433_v2_multi_select_publication_capability.sql` admits the
+`v2-multi-select-text-v1` diagnostics tag in the service-only validation RPC.
+One-pack papers and units may mix ordinary single-choice and text-only
+multi-select questions. Correct choices are stable option labels; grading
+requires the exact set, with no partial automatic marks. Other match rules,
+shared stimuli, images, code, math and tables in a pack containing multi-select
+remain private-preview-only until separately proved. The public V2 switch and
+client publish action remain off. This migration and Edge validator are local.
+
+`node --test tests/v2-publication-flow.test.cjs` covers paper/unit publication,
+restricted delivery, exam feedback lock, versioned response saves, changed
+answer refusal, service-only grants and unsupported-combination refusal. For
+a local visual check, run `node tests/serve.cjs --content-upload` on a free
+`MORA_TEST_PORT`, open `/content-upload-test`, click **Load multi-select
+candidate**, **Upload Private Draft**, then **Load verified preview**. Select
+**2** and **4** for question 1 and check: it should mark correct; selecting
+**3** too should mark incorrect. Nothing is saved. Hosted student/offline,
+mobile, role and rollback acceptance remains open before public enablement.
+
 ## Stage 12.4.b student attempt repair (local, incomplete)
 
 The student V2 path now requests published manifest/packs/assets as bytes,
