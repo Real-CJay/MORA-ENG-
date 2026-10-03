@@ -58,8 +58,7 @@ export function controlJSON(text) {
 
 export function configuredUploadOrigins(primary, preview) {
   const origins = (primary || '').split(',').map(x => x.trim()).filter(Boolean);
-  const exact = preview?.trim();
-  if (exact) {
+  for (const exact of (preview || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 4)) {
     try {
       const url = new URL(exact);
       if (url.protocol === 'https:' && url.origin === exact) origins.push(exact);

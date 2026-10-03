@@ -40,10 +40,14 @@ test('preview origin is additive, exact and HTTPS-only', () => {
   const base = 'https://mora.example, http://localhost:4195';
   assert.deepEqual(core.configuredUploadOrigins(base, 'https://preview.example'),
     ['https://mora.example', 'http://localhost:4195', 'https://preview.example']);
-  for (const invalid of ['*', 'http://preview.example', 'https://preview.example/path', 'https://evil.example,https://preview.example']) {
+  assert.deepEqual(core.configuredUploadOrigins(base, 'https://old-preview.example, https://new-preview.example'),
+    ['https://mora.example', 'http://localhost:4195', 'https://old-preview.example', 'https://new-preview.example']);
+  for (const invalid of ['*', 'http://preview.example', 'https://preview.example/path']) {
     assert.deepEqual(core.configuredUploadOrigins(base, invalid),
       ['https://mora.example', 'http://localhost:4195']);
   }
+  assert.deepEqual(core.configuredUploadOrigins(base, 'https://evil.example/path,https://preview.example'),
+    ['https://mora.example', 'http://localhost:4195', 'https://preview.example']);
 });
 test('database roles cannot spoof admin or directly access upload state', async () => {
   for (const role of ['anon', 'authenticated']) {
