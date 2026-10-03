@@ -9,6 +9,17 @@ No draft is automatically public. Hosted Edge/frontend rollout and positive
 student/offline/rollback acceptance are separate; the historical checkpoint
 notes below describe their state when recorded.
 
+Rollout checkpoint (2026-10-03): `content-upload` was deployed with the
+reviewed opt-in. The current Vercel preview is
+`https://mora-jkgfizad7-januparansindu-6726s-projects.vercel.app`;
+production has not been promoted. Its upload/delivery origin preflights pass.
+Fresh `/admin` and `/quiz/math` requests return the app after changing the
+`cleanUrls` rewrite destination to `/index`, while a missing `.js` stays 404.
+The preview's guest browser load succeeded. A signed-in admin must test the
+private draft and public action, then a student/open-browser and cold-offline
+run must be checked before rollout is considered accepted. No synthetic
+questions were published to hosted storage.
+
 Status note: sections below record the state of each earlier slice when it
 landed. The current 12.4.c narrow capability and remaining rollout boundary
 are described under “publication identity foundation” below.

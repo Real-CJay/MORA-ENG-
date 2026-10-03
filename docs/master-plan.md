@@ -33,6 +33,15 @@ This approves the roadmap direction, not service activation or spending.
   the exact deployment before calling public V2 acceptance complete. Light
   mode remains the next separate pass.
 
+- **2026-10-03 rollout checkpoint:** the reviewed upload function is hosted and
+  the candidate frontend is at
+  `https://mora-jkgfizad7-januparansindu-6726s-projects.vercel.app`.
+  Fresh `/admin` and `/quiz/math` links load after correcting Vercel's
+  `cleanUrls` rewrite destination; missing assets still return 404. Exact
+  upload/delivery CORS preflights pass for this preview. It is not yet the
+  production alias. No hosted V2 content has been published automatically;
+  authenticated admin, student and offline checks on this candidate are open.
+
 - **2026-09-24 Studio integration repair:** local 12.3.c–d repair reconciles
   strict private V2 validation, semester/entry ownership, receipt-based retries,
   verified private preview, Setup creation/renaming of units and past papers,
