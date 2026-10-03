@@ -8,7 +8,7 @@ async function handle(req,res,pathname){
     if(pathname==='/content-upload-test'){
       const files=await packageFiles();
       res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Synthetic upload test</title>
-      <link rel="stylesheet" href="/quiz_style.css?v=107"><link rel="stylesheet" href="/vendor/katex/katex.min.css"><script src="/vendor/katex/katex.min.js"></script><script src="/vendor/katex/contrib/auto-render.min.js"></script><style>body{padding:24px}#host{max-width:960px;margin:auto}button{margin:6px}input{display:block;margin:8px}fieldset{padding:20px}h1{font-size:28px}</style>
+      <link rel="stylesheet" href="/quiz_style.css?v=108"><link rel="stylesheet" href="/vendor/katex/katex.min.css"><script src="/vendor/katex/katex.min.js"></script><script src="/vendor/katex/contrib/auto-render.min.js"></script><style>body{padding:24px}#host{max-width:960px;margin:auto}button{margin:6px}input{display:block;margin:8px}fieldset{padding:20px}h1{font-size:28px}</style>
       <h1>Local synthetic upload test</h1><p>No live backend, real question banks, progress saves or charges. Full SQL + handler; storage is in memory.</p>
       <button onclick="sample()">Load synthetic V2</button><button onclick="sample(true)">Select invalid answer</button>
       <button onclick="sample(false,true)">Load code-choice candidate</button>
