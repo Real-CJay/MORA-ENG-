@@ -90,7 +90,8 @@ function renderTextMath(node) {
         { left: '\\(', right: '\\)', display: false },
         { left: '$', right: '$', display: false }
       ],
-      throwOnError: false
+      throwOnError: false,
+      trust: false
     });
   } catch {
     // Keep the original safe text if auto-render fails.
@@ -174,7 +175,7 @@ function renderMathBlock(block, parent) {
   function renderKatex() {
     if (!hasKatexRenderer()) return false;
     try {
-      window.katex.render(latex, wrapper, { displayMode, throwOnError: false });
+      window.katex.render(latex, wrapper, { displayMode, throwOnError: false, trust: false });
       return true;
     } catch {
       wrapper.textContent = latex;

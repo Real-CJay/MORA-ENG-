@@ -66,4 +66,34 @@ test('server accepts complete Studio envelope privately but never marks it publi
   const valid=await validate(pack());assert.equal(valid.state,'validated');assert.equal(valid.diagnostics.publicationEligible,false);
   const invalid=pack();invalid.questions[0].body=[];invalid.questions[0].answer={};assert.equal((await validate(invalid)).state,'invalid');
 });
+test('math and table blocks render as untrusted math and text-only cells',async()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const source=fs.readFileSync(path.join(__dirname,'../js/question_renderer.js'));
+  const renderer=await import('data:text/javascript;base64,'+source.toString('base64'));
+  const previousDocument=globalThis.document,previousWindow=globalThis.window;
+  class Element{
+    constructor(tag){this.tag=tag;this.children=[];this.textContent='';}
+    appendChild(child){this.children.push(child);return child;}
+    set innerHTML(_){throw Error('HTML_INSERTION_FORBIDDEN');}
+  }
+  const mathOptions=[];
+  try{
+    globalThis.document={createElement:tag=>new Element(tag)};
+    globalThis.window={katex:{render:(_latex,_node,options)=>mathOptions.push(options)},
+      renderMathInElement:(_node,options)=>mathOptions.push(options)};
+    const host=new Element('host');
+    renderer.renderBlock({type:'math',latex:'x^2=4'},host);
+    renderer.renderBlock({type:'text',value:'$x^2$'},host);
+    renderer.renderBlock({type:'table',header:true,
+      rows:[['Name','Value'],['x','<img src=x onerror=alert(1)>']]},host);
+    assert.equal(mathOptions.length,2);
+    assert.ok(mathOptions.every(options=>options.trust===false));
+    const cells=[];const walk=node=>{if(node.tag==='td'||node.tag==='th')cells.push(node);for(const child of node.children)walk(child);};
+    walk(host);
+    assert.equal(cells.at(-1).textContent,'<img src=x onerror=alert(1)>');
+  }finally{
+    if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
+    if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;
+  }
+});
 module.exports={pack};

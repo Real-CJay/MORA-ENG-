@@ -172,6 +172,25 @@ not publish or visually test the image-bearing student route.
 The public V2 switch stays off. The migration and validator are local only;
 hosted browser, image-decode CPU/memory, role and rollback acceptance remain.
 
+## Stage 12.4.c math/table single-choice proof (local)
+
+`20261003041815_v2_math_table_mcq_publication_capability.sql` adds the
+`v2-math-table-mcq-v1` diagnostics tag to the service-only validation RPC.
+Single-choice paper/unit questions may use math and table blocks in their
+prompt, options, explanation and shared stimulus. The existing one-pack,
+complete-asset, published-placement, answer-identity and free-delivery rules
+remain. Standalone `q.images` and other answer modes stay preview-only. KaTeX
+renders untrusted content with `trust: false`; table cells remain text.
+
+`node --test tests/v2-publication-flow.test.cjs tests/content-studio-schema.test.cjs`
+checks publication, delivery, scoring, invalid block refusal and safe rendering.
+For one visual local check, run `node tests/serve.cjs --content-upload` on a free
+`MORA_TEST_PORT`, open `/content-upload-test`, click **Load math/table candidate**,
+**Upload Private Draft**, then **Load verified preview**. Both questions should
+show math/table blocks; choosing **2** should mark the first correct. No answers
+are saved. The public switch is still off; SQL and validator remain local only.
+Hosted/browser student, offline, role and rollback acceptance remains open.
+
 ## Stage 12.4.b student attempt repair (local, incomplete)
 
 The student V2 path now requests published manifest/packs/assets as bytes,

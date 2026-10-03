@@ -305,18 +305,73 @@ test('shared image/code stimulus publishes once and pins both question identitie
   }finally{await f.db.close();}
 });
 
-test('orphan or unsupported shared stimuli stay private preview-only',async()=>{
+test('orphan shared stimuli stay private preview-only',async()=>{
   const f=await fixture({scoped:true});
   try{
-    for(const mutate of [
-      p=>{p.stimuli.orphan={body:[{type:'text',value:'Unused context'}]};},
-      p=>{p.stimuli.shared={body:[{type:'math',latex:'x^2'}]};
-        p.questions[0].stimulusId='shared';}
-    ]){
-      const candidate=await draft(f,{mutate});
+    const candidate=await draft(f,{mutate:p=>{
+      p.stimuli.orphan={body:[{type:'text',value:'Unused context'}]};
+    }});
+    assert.equal(candidate.result.state,'validated');
+    assert.equal(candidate.result.diagnostics.publicationEligible,false);
+    assert.equal((await publish(f,candidate.draft.draftId,0)).data.error,'PUBLICATION_PREVIEW_ONLY');
+  }finally{await f.db.close();}
+});
+
+test('math and table single-choice blocks publish across paper and unit contexts',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true,validateImage:async bytes=>{
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    return {width:view.getUint32(16),height:view.getUint32(20)};
+  }});
+  try{
+    const unitScope={...scope,bucket:'pastUnit',entryId:'unit_math_one'};
+    const {transport}=await delivery(f);
+    const rich=(pack,shared=false)=>{
+      pack.questions[0].body.push({type:'math',latex:'x^2=4',display:true});
+      pack.questions[0].options[1].body.push({type:'table',header:true,
+        rows:[['Symbol','Value'],['x','2']]});
+      pack.questions[1].explanation=[{type:'math',latex:'2^2=4'}];
+      if(shared){
+        pack.images.figure={src:'figure.png',alt:'Synthetic diagram'};
+        pack.stimuli.shared={body:[{type:'math',latex:'x=2'},
+          {type:'table',rows:[['Input','Output'],['2','4']],header:true}],images:['figure']};
+        for(const q of pack.questions)q.stimulusId='shared';
+      }
+    };
+    for(const [destination,idPrefix,shared] of [
+      [scope,'safe_paper',false],[unitScope,'safe_rich_unit',true]]){
+      const mutate=pack=>rich(pack,shared);
+      const candidate=await draft(f,{destination,idPrefix,imageSize:shared?2:0,mutate});
       assert.equal(candidate.result.state,'validated');
-      assert.equal(candidate.result.diagnostics.publicationEligible,false);
-      assert.equal((await publish(f,candidate.draft.draftId,0)).data.error,'PUBLICATION_PREVIEW_ONLY');
+      assert.equal(candidate.result.diagnostics.publicationEligible,true);
+      assert.equal(candidate.result.diagnostics.publicationCapability,'v2-math-table-mcq-v1');
+      assert.equal((await publish(f,candidate.draft.draftId,0)).status,200);
+      const entry=await globalThis.MoraPublishedContent.loadEntry(destination,transport);
+      try{
+        assert.equal(entry.questions[1].body.at(-1).latex,'x^2=4');
+        assert.equal(entry.questions[1].options[1].body.at(-1).rows[1][1],'2');
+        if(shared)assert.deepEqual(entry.questionAssets(entry.questions[0]),['figure']);
+        const attempt=globalThis.MoraV2Attempt.create({moduleKey:'math',
+          contentVersionId:entry.versionId,ownerId:null,questions:entry.attemptQuestions(),
+          saveAnswer:async()=>{},saveSession:async()=>{}});
+        for(const q of entry.questions)attempt.setAnswer(q.id,'b');
+        assert.equal(attempt.complete().summary.automaticCorrect,2);
+      }finally{entry.release();}
+      const changed=await draft(f,{destination,idPrefix,imageSize:shared?2:0,
+        mutate:pack=>{rich(pack,shared);pack.questions[0].options[1].body.at(-1).rows[1][1]='3';}});
+      assert.equal(changed.result.diagnostics.publicationEligible,true);
+      assert.equal((await publish(f,changed.draft.draftId,1)).data.error,'UPLOAD_QUESTION_ID_CONFLICT');
+      assert.equal((await f.scopeStatus(f.admin,destination)).revision,1);
+    }
+  }finally{await f.db.close();}
+});
+
+test('malformed math/table content cannot pass private validation',async()=>{
+  const f=await fixture({scoped:true});
+  try{
+    for(const block of [{type:'math',latex:''},{type:'table',rows:[[]]}]){
+      const candidate=await draft(f,{mutate:p=>{p.questions[0].body=[block];}});
+      assert.equal(candidate.result.state,'invalid');
+      assert.equal((await f.scopeStatus(f.admin,scope)).revision,0);
     }
   }finally{await f.db.close();}
 });
