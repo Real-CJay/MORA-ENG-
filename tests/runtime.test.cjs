@@ -157,3 +157,34 @@ test('practice count applies to unit mode but never truncates a full paper',()=>
     assert.equal(state.questions.length,mode==='fullpaper'?53:20);
   }
 });
+
+test('practice answer reveal keeps the question DOM and updates feedback in place',()=>{
+  const classes=[new Set(),new Set()];
+  const buttons=classes.map(set=>({disabled:false,classList:{toggle:(name,on)=>on?set.add(name):set.delete(name)}}));
+  const feedback={textContent:''},explanation={style:{display:'none'},querySelector:()=>feedback};
+  const nextButton={style:{display:'none'}},score={textContent:'0'},answered={textContent:'/ 0'};
+  let removed=false;
+  const card={querySelectorAll:()=>buttons,querySelector:key=>({'.explanation':explanation,'.next-btn':nextButton,
+    '.prev-answer-tag':{remove(){removed=true}}})[key]};
+  const ctx={state:{score:1,results:[{}]},document:{querySelector:()=>card,
+    getElementById:key=>({'quiz-score-value':score,'quiz-answered-value':answered})[key]}};
+  vm.runInNewContext(section(app,'function revealPracticeAnswer(', 'function selectAnswer('),ctx);
+  assert.equal(ctx.revealPracticeAnswer({opts:['A','B'],ans:1},1),true);
+  assert.equal(buttons.every(button=>button.disabled),true);
+  assert.equal(classes[1].has('correct'),true);
+  assert.equal(explanation.style.display,'');assert.equal(nextButton.style.display,'');
+  assert.equal(score.textContent,'1');assert.equal(answered.textContent,'/ 1');assert.equal(removed,true);
+});
+
+test('V2 practice feedback adds next navigation without rebuilding the question',()=>{
+  let nextButton=null,advanced=0;
+  const check={remove(){}};
+  const nav={querySelector:key=>key==='#btnCheck'?check:nextButton,
+    append:button=>{nextButton=button}};
+  const ctx={state:{screen:'quiz',current:0,questions:[{},{}]},window:{nextQuestion:()=>{advanced++}},
+    document:{querySelector:()=>nav,createElement:()=>({addEventListener(_,fn){this.click=fn}})}};
+  vm.runInNewContext(section(app,'function revealV2Navigation(', 'function checkV2Answer('),ctx);
+  assert.equal(ctx.revealV2Navigation(),true);assert.equal(nextButton.className,'nav-btn next');
+  nextButton.click();assert.equal(advanced,1);
+  assert.equal(ctx.revealV2Navigation(),true);
+});

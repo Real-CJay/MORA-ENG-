@@ -967,6 +967,29 @@ function reportSaveFailure(error) {
   showAuthToast('Progress could not be saved. Keep this page open and retry when storage is available.');
 }
 
+function revealPracticeAnswer(q, idx) {
+  const card = document.querySelector('#app .q-card');
+  const buttons = card?.querySelectorAll('.options .opt-btn');
+  const explanation = card?.querySelector('.explanation');
+  const nextButton = card?.querySelector('.next-btn');
+  const score = document.getElementById('quiz-score-value');
+  const answered = document.getElementById('quiz-answered-value');
+  const feedback = explanation?.querySelector('strong');
+  if (!buttons || buttons.length !== q.opts.length || !feedback || !nextButton || !score || !answered) return false;
+  buttons.forEach((button, i) => {
+    button.disabled = true;
+    button.classList.toggle('correct', i === q.ans);
+    button.classList.toggle('wrong', i === idx && i !== q.ans);
+  });
+  feedback.textContent = idx === q.ans ? '✓ Correct!' : '✗ Incorrect.';
+  explanation.style.display = '';
+  nextButton.style.display = '';
+  score.textContent = String(state.score);
+  answered.textContent = `/ ${state.results.length}`;
+  card.querySelector('.prev-answer-tag')?.remove();
+  return true;
+}
+
 function selectAnswer(idx) {
   if (state.answered || state.examSubmitted || state.screen !== 'quiz') return;
   state.answered = true;
@@ -984,7 +1007,7 @@ function selectAnswer(idx) {
     // Save to Supabase (no-op for guests)
     savePracticeAnswer(state.currentSubject, q.id, selected, correct, saveAttemptMetadata()).catch(reportSaveFailure);
   }
-  renderApp();
+  if (!revealPracticeAnswer(q, idx)) renderApp();
   if (!state.devBlockFixture) maybeNudgeJanuda();
 }
 
@@ -2372,7 +2395,10 @@ function _doRenderApp() {
     app.classList.add('app-view-enter');
   }
   applyScrollReveal();
-  setTimeout(renderMath, 120);
+  // Format bundled quiz maths before its first paint. V2 blocks format
+  // themselves during hydration; a second whole-app scan only makes them jump.
+  if (state.screen === 'quiz' && !state.v2Attempt) renderMath();
+  else if (!(state.v2Attempt && ['quiz','examQuiz'].includes(state.screen))) setTimeout(renderMath, 120);
   settleBlockRenderHydration(blockRenderHydration);
   if (state.screen === 'landing') setTimeout(maybeShowAppTutorial, 450);
 }
@@ -3592,7 +3618,7 @@ function renderQuiz() {
         <span id="quiz-timer" style="font-family:'DM Mono',monospace;font-size:1rem;font-weight:700;letter-spacing:0.04em;${state.countdownLimit>0&&state.countdownRemaining<=30?'color:#f87171;':'color:var(--accent-light);'}">${state.countdownLimit>0?formatTime(state.countdownRemaining):formatTime(state.timerSeconds)}</span>
         <button id="pauseTimerBtn" onclick="togglePauseTimer()" title="${state.timerPaused?'Resume timer':'Pause timer'}" style="background:${state.timerPaused?'#1e2a5e':'var(--surface)'};border:1px solid ${state.timerPaused?'var(--accent)':'var(--border-hover)'};border-radius:6px;color:${state.timerPaused?'var(--accent-light)':'var(--text-muted)'};cursor:pointer;font-size:0.75rem;padding:3px 10px;line-height:1.5;transition:border-color 0.15s,background 0.15s,color 0.15s,opacity 0.15s;font-weight:600;white-space:nowrap;">${state.timerPaused?'Resume':'Pause'}</button>
       </span>
-      <span style="display:inline-flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:5px 12px;"><span style="color:var(--correct);font-weight:700;font-family:'DM Mono',monospace;font-size:0.95rem;">${state.score}</span><span style="color:var(--accent-light);font-weight:600;font-family:'DM Mono',monospace;font-size:0.95rem;">/ ${answeredInSession}</span></span>
+      <span style="display:inline-flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:5px 12px;"><span id="quiz-score-value" style="color:var(--correct);font-weight:700;font-family:'DM Mono',monospace;font-size:0.95rem;">${state.score}</span><span id="quiz-answered-value" style="color:var(--accent-light);font-weight:600;font-family:'DM Mono',monospace;font-size:0.95rem;">/ ${answeredInSession}</span></span>
     </span>
   </div>
   <div class="progress-bar-wrap">
@@ -3603,7 +3629,7 @@ function renderQuiz() {
       ${isTargetMode ? `<span class="q-tag ${q.unit?unitClass(q.unit):''}">${modeMeta.label}</span>` : `<span class="q-tag ${unitClass(q.unit)}">${unitTag(q.unit)}</span>`}
       ${!isTargetMode ? `<span class="q-tag">${q.year || 'Past Paper'}</span>` : ''}
       ${q.hard ? `<span class="q-tag" style="background:#2b0808;border-color:#c0392b;color:#f87171;font-weight:700;letter-spacing:0.05em;font-size:0.78rem;">Hard</span>` : ''}
-      ${answerHistory[q.id] && !state.answered ? `<span class="q-tag" style="background:${answerHistory[q.id].correct?'#0d2b1a':'#2b0d0d'};border-color:${answerHistory[q.id].correct?'#1a5c35':'#5c1a1a'};color:${answerHistory[q.id].correct?'var(--correct)':'var(--wrong)'};">${answerHistory[q.id].correct?'&#10003;':'&#10007;'} prev: ${cleanDisplayText(q.opts[savedAnswerIndex(q, answerHistory[q.id])] ?? 'unavailable (legacy answer)')}</span>` : ''}
+      ${answerHistory[q.id] && !state.answered ? `<span class="q-tag prev-answer-tag" style="background:${answerHistory[q.id].correct?'#0d2b1a':'#2b0d0d'};border-color:${answerHistory[q.id].correct?'#1a5c35':'#5c1a1a'};color:${answerHistory[q.id].correct?'var(--correct)':'var(--wrong)'};">${answerHistory[q.id].correct?'&#10003;':'&#10007;'} prev: ${cleanDisplayText(q.opts[savedAnswerIndex(q, answerHistory[q.id])] ?? 'unavailable (legacy answer)')}</span>` : ''}
       ${window._appSettings?.flags_enabled !== false && !state.devBlockFixture ? `<button id="flag-${q.id}" class="flag-btn${isFlagged(state.currentSubject,q.id)?' flagged':''}" onclick="toggleFlagUI('${state.currentSubject}','${q.id}')" title="${isFlagged(state.currentSubject,q.id)?'Remove flag':'Flag for review'}">!</button>` : ''}
     </div>
     ${questionBodyHtml}
@@ -3619,14 +3645,12 @@ function renderQuiz() {
         </button>`;
       }).join('')}
     </div>
-    ${state.answered ? `
-    <div class="explanation">
-      <strong>${state.selected === q.ans ? '&#10003; Correct!' : '&#10007; Incorrect.'}</strong>
+    <div class="explanation" style="${state.answered ? '' : 'display:none;'}">
+      <strong>${state.answered ? (state.selected === q.ans ? '&#10003; Correct!' : '&#10007; Incorrect.') : ''}</strong>
       ${explanationHtml}
     </div>
-    <button class="next-btn" onclick="next()">${state.current + 1 < state.questions.length ? 'Next →' : 'View Results →'}</button>
+    <button class="next-btn" onclick="next()" style="${state.answered ? '' : 'display:none;'}">${state.current + 1 < state.questions.length ? 'Next →' : 'View Results →'}</button>
     <div style="clear:both"></div>
-    ` : ''}
   </div>
   `;
 }
@@ -6346,6 +6370,25 @@ function renderV2Quiz() {
   return html;
 }
 
+function revealV2Navigation() {
+  const nav = document.querySelector('#app .v2-question-nav');
+  if (!nav || (state.screen !== 'quiz' && state.screen !== 'examQuiz')) return false;
+  nav.querySelector('#btnCheck')?.remove();
+  if (nav.querySelector('.next, .v2-finish-attempt')) return true;
+  const button = document.createElement('button');
+  if (state.current < state.questions.length - 1) {
+    button.className = 'nav-btn next';
+    button.textContent = 'Next →';
+    button.addEventListener('click', () => window.nextQuestion());
+  } else {
+    button.className = 'btn-check v2-finish-attempt';
+    button.textContent = 'Finish Attempt';
+    button.addEventListener('click', () => finishQuizAttempt(true));
+  }
+  nav.append(button);
+  return true;
+}
+
 function checkV2Answer() {
   if (state.answered || state.timerPaused || !state.v2ResponseApi ||
       state.v2RenderedQuestionId !== state.questions[state.current]?.id) return;
@@ -6356,7 +6399,7 @@ function checkV2Answer() {
   // themself using the renderer's buttons before moving on.
   if (['manual', 'self_mark'].includes(q.answer?.mode)) return;
   state.answered = true;
-  renderApp();
+  if (!revealV2Navigation()) renderApp();
 }
 
 // Intercept checkAnswer for legacy to not break
@@ -6394,6 +6437,7 @@ window.prevQuestion = function() {
   }
 };
 
+let v2QuestionRenderer = null;
 function hydrateV2Question() {
   const host = document.getElementById('v2-question-host');
   if (!host) return;
@@ -6404,51 +6448,56 @@ function hydrateV2Question() {
   const mode = state.appMode === 'fullpaper' ? 'exam' : 'practice';
   
   const assetIds = questionEntry.questionAssets(q);
-  host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">Loading images...</div>';
-  
+  const mount = (renderer, pairs) => {
+    if (state.v2Attempt !== attempt || state.v2Entry !== entry ||
+        state.questions[state.current] !== q || document.getElementById('v2-question-host') !== host) return;
+    host.innerHTML = '';
+    const images = Object.fromEntries(pairs.map(([id,src])=>
+      [id,{...questionEntry.images[id],src}]));
+    state.v2ResponseApi = renderer.renderQuestion(host, q, {
+      images, stimuli: questionEntry.stimuli
+    }, {
+      questionNumber: state.current + 1,
+      mode,
+      hideControls: true,
+      locked: state.timerPaused || (mode === 'practice' && state.answered),
+      response: attempt.getAnswer(q.id),
+      onChange: () => {
+        if (!state.answered && attempt.state() === 'active' && state.v2Attempt === attempt)
+          attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
+      },
+      onSelfMark: assessment => {
+        if (state.v2Attempt !== attempt || state.screen !== 'quiz') return;
+        attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
+        attempt.selfAssess(q.id, assessment);
+        state.answered = true;
+        if (!revealV2Navigation()) renderApp();
+      }
+    });
+    state.v2RenderedQuestionId = q.id;
+    if (state.answered && mode === 'practice') state.v2ResponseApi.checkAnswer();
+  };
+  const showError = () => {
+    if (state.v2Attempt !== attempt || document.getElementById('v2-question-host') !== host) return;
+    host.replaceChildren();
+    const message=document.createElement('p');message.textContent='Could not load this question or its images.';
+    const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',hydrateV2Question);
+    host.append(message,retry);
+  };
+  // After the first import, text-only questions can mount in this paint.
+  // Do not flash an image-loading message for a question with no images.
+  if (v2QuestionRenderer && assetIds.length === 0) {
+    try { mount(v2QuestionRenderer, []); } catch { showError(); }
+    return;
+  }
+  host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
+    (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    import('/js/question_renderer.js'),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
-    .then(([renderer, ...pairs]) => {
-      if (state.v2Attempt !== attempt || state.v2Entry !== entry ||
-          state.questions[state.current] !== q || document.getElementById('v2-question-host') !== host) return;
-      host.innerHTML = '';
-      const images = Object.fromEntries(pairs.map(([id,src])=>
-        [id,{...questionEntry.images[id],src}]));
-      state.v2ResponseApi = renderer.renderQuestion(host, q, {
-        images, stimuli: questionEntry.stimuli
-      }, {
-        questionNumber: state.current + 1,
-        mode,
-        hideControls: true,
-        locked: state.timerPaused || (mode === 'practice' && state.answered),
-        response: attempt.getAnswer(q.id),
-        onChange: () => {
-          if (!state.answered && attempt.state() === 'active' && state.v2Attempt === attempt)
-            attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
-        },
-        onSelfMark: assessment => {
-          if (state.v2Attempt !== attempt || state.screen !== 'quiz') return;
-          attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
-          attempt.selfAssess(q.id, assessment);
-          state.answered = true;
-          renderApp();
-        }
-      });
-      state.v2RenderedQuestionId = q.id;
-      
-      if (state.answered && mode === 'practice') {
-         state.v2ResponseApi.checkAnswer();
-      }
-    })
-    .catch(err => {
-      if (state.v2Attempt !== attempt || document.getElementById('v2-question-host') !== host) return;
-      host.replaceChildren();
-      const message=document.createElement('p');message.textContent='Could not load this question or its images.';
-      const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',hydrateV2Question);
-      host.append(message,retry);
-    });
+    .then(([renderer, ...pairs]) => mount(renderer, pairs))
+    .catch(showError);
 }
 function renderV2Results() {
   const sum = state.v2Attempt.summary();

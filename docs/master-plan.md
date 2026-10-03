@@ -18,6 +18,10 @@ This approves the roadmap direction, not service activation or spending.
   confirmed private upload on the older preview, but authenticated upload,
   student, offline, role and rollback acceptance on this new preview remain
   open. No V2 entry is public; the server/client public switches stay off.
+  Next sequence approved on 2026-10-03: smooth question/answer transitions,
+  complete V2 public-release acceptance and rollout, then check light mode as
+  a separate visual pass. The transition repair is local until separately
+  deployed; it does not itself enable publication.
   See [runtime and rollout](stage-12-4-runtime.md).
 
 - **2026-09-24 Studio integration repair:** local 12.3.c–d repair reconciles
