@@ -88,6 +88,21 @@ test('eligible paper uses scoped revision and requires verified preview before p
  assert.equal(u.calls.filter(x=>x.action==='publish').length,0);
  u.c.MoraContentStudio.close();
 });
+test('Studio finds and rechecks an already uploaded private draft without rebuilding JSON or uploading files',async()=>{
+ const first=ui();await first.assemble();first.click('Merge & Save to Studio');first.click('5. Private Testing');
+ first.click('Upload Private Draft');await settle(first.host,'Validated. Preview and test it');
+ const draftId=first.calls.find(x=>x.action==='validate').payload.draftId;
+ first.c.MoraContentStudio.close();
+ const recovered=ui();recovered.click('6. Public Release');recovered.click('Find existing private drafts');
+ await settle(recovered.host,'My validated private drafts');
+ assert.ok(!text(recovered.host).includes('Manifest JSON'));
+ recovered.click('Select and recheck');await settle(recovered.host,'Recheck passed');
+ assert.equal(recovered.calls.find(x=>x.action==='status')?.payload.draftId,draftId);
+ assert.equal(recovered.calls.find(x=>x.action==='validate')?.payload.draftId,draftId);
+ assert.ok(!recovered.calls.some(x=>['begin','reserve','complete','publish'].includes(x.action)));
+ assert.ok(text(recovered.host).includes('Publish publicly'));
+ recovered.c.MoraContentStudio.close();
+});
 test('actual Studio rejects empty answers and invalid destination metadata before upload',async()=>{
  const a=ui();await a.assemble(p=>p.questions[0].answer={});assert.ok(text(a.host).includes('INVALID_ANSWER'));assert.ok(!text(a.host).includes('Merge & Save to Studio'));a.c.MoraContentStudio.close();
  const b=ui();await b.assemble(p=>p.questions[0].unit=99);assert.ok(text(b.host).includes('INVALID_UNIT'));assert.ok(!text(b.host).includes('Merge & Save to Studio'));assert.equal(b.calls.length,0);b.c.MoraContentStudio.close();

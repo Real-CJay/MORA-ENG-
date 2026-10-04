@@ -13,8 +13,8 @@ test('reviewed deployment opts into V2 while the reusable handler defaults off',
   const worker=readFileSync(path.join(__dirname,'../service-worker.js'),'utf8');
   assert.match(edge,/allowV2Publication:\s*true/);
   assert.match(client,/const publicV2Enabled = true/);
-  assert.match(shell,/app_content_upload\.js\?v=109/);
-  assert.match(worker,/PRECACHE_ASSET_VERSION = '109'/);
+  assert.match(shell,/app_content_upload\.js\?v=110/);
+  assert.match(worker,/PRECACHE_ASSET_VERSION = '110'/);
 });
 globalThis.crypto ||= webcrypto;
 require('../js/content_schema.js');
@@ -90,6 +90,34 @@ test('rollout default keeps an eligible V2 draft private at the server',async()=
     assert.equal(result.data.error,'V2_PUBLICATION_DISABLED');
     assert.equal((await f.scopeStatus(f.admin,scope)).revision,0);
     await assert.rejects(globalThis.MoraPublishedContent.loadEntry(scope,(await delivery(f)).transport),/DELIVERY_NOT_FOUND/);
+  }finally{await f.db.close();}
+});
+
+test('owned draft listing is admin-only and recheck records safe reasons without a new draft',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true});
+  try{
+    const candidate=await draft(f,{mutate:pack=>{pack.questions[0].status='draft';}});
+    const id=candidate.draft.draftId;
+    assert.equal(candidate.result.diagnostics.publicationEligible,false);
+    assert.deepEqual(candidate.result.diagnostics.publicationReasons,['QUESTION_NOT_PUBLISHED']);
+    const listed=await f.call('listDrafts',{});
+    assert.equal(listed.status,200);
+    const owned=(await listed.json()).drafts;
+    assert.equal(owned.length,1);
+    assert.equal(owned[0].draftId,id);
+    assert.deepEqual(owned[0].publicationReasons,['QUESTION_NOT_PUBLISHED']);
+    assert.ok(!JSON.stringify(owned).includes('Synthetic question'));
+    const denied=await f.call('listDrafts',{},f.student);
+    assert.equal(denied.status,409);
+    assert.equal((await denied.json()).error,'UPLOAD_ADMIN_REQUIRED');
+    const unrelated=await f.call('listDrafts',{},f.other);
+    assert.deepEqual((await unrelated.json()).drafts,[]);
+    assert.equal((await f.call('listDrafts',{draftId:id})).status,400);
+    const again=await f.call('validate',{draftId:id});
+    assert.equal(again.status,200);
+    assert.deepEqual((await again.json()).diagnostics.publicationReasons,['QUESTION_NOT_PUBLISHED']);
+    assert.equal((await f.db.query('select count(*)::int as count from mora_private.content_drafts')).rows[0].count,1);
+    assert.equal((await f.scopeStatus(f.admin,scope)).revision,0);
   }finally{await f.db.close();}
 });
 

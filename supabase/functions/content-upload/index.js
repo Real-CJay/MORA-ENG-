@@ -54,6 +54,18 @@ const handler = createHandler({
     if (!response.ok) throw new UploadError(data?.message === 'UPLOAD_QUESTION_ID_CONFLICT' ? data.message : 'UPLOAD_VALIDATION_SAVE_FAILED', 409);
     return data;
   },
+  async listDrafts(actor) {
+    const key = env('SUPABASE_SERVICE_ROLE_KEY');
+    const { response, data } = await jsonFetch('/rest/v1/rpc/content_owned_drafts', {
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_actor: actor })
+    });
+    if (!response.ok || !Array.isArray(data)) {
+      const denied = data?.message === 'UPLOAD_ADMIN_REQUIRED';
+      throw new UploadError(denied ? 'UPLOAD_ADMIN_REQUIRED' : 'DRAFT_LIST_UNAVAILABLE', denied ? 403 : 503);
+    }
+    return { drafts: data };
+  },
   async publicationStatus(actor, moduleKey) {
     const key = env('SUPABASE_SERVICE_ROLE_KEY');
     const { response, data } = await jsonFetch('/rest/v1/rpc/content_publication_status', {

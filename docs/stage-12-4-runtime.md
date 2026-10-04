@@ -1,5 +1,15 @@
 # Stage 12.4.a — question runtime foundation (local)
 
+Private-draft recovery update (2026-10-04, local only): Content Studio Tab 6
+can list the signed-in admin's validated private drafts and recheck one against
+its immutable stored files. The result shows safe publication reason codes,
+without question text, a JSON rebuild or a second upload. A service-only
+`content_owned_drafts` migration and updated `content-upload` Edge function
+must be deployed before this works on the hosted app. Recheck never publishes;
+an eligible draft still requires exact private preview, explicit confirmation
+and a revision check. An ineligible draft remains private. Hosted public V2
+acceptance and the light-mode pass remain open.
+
 Release-candidate update (2026-10-03): local client and upload-function
 entrypoints now opt in to the validated free-V2 publication capability. The
 reusable handler remains default-off. The local synthetic harness also opts

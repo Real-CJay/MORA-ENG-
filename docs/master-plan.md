@@ -9,6 +9,16 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-04 private-draft recovery (local only):** the production release UI
+  is present, but the existing CS V2 drafts report `publicationEligible=false`
+  and no public version exists. A scoped service-only draft-list migration,
+  safe validation reason codes, and an admin **Find existing private drafts →
+  Select and recheck** path are being verified locally. Recheck uses the exact
+  immutable uploaded copy; it does not require rebuilding JSON or upload a new
+  draft. The migration, Edge function and frontend are **not deployed** by this
+  local unit. An ineligible frozen draft stays private; any required content
+  correction will need a new validated version, not a weakened publication gate.
+
 - **2026-10-03 Stage 12.4 staged rollout:** the seven additive V2 format-
   capability migrations are applied to the existing Supabase project. Its
   uploader and restricted delivery functions are active, and a frontend

@@ -1228,7 +1228,12 @@ If all units can be assigned from the source, return corrected complete JSON onl
   function drawReleaseTab(s) {
     const container=el('div');container.append(el('h3','6. Public Release'));
     if(s.uploadHost)container.append(s.uploadHost);
-    else container.append(el('p','First upload and test a private draft in Tab 5. Publication is a separate confirmed action; student delivery remains Stage 12.4.'));
+    else {
+      container.append(el('p','Upload and test a private draft in Tab 5, or find an existing private draft here. Publication requires a separate confirmed action.'));
+      container.append(btn('Find existing private drafts',()=>{
+        s.uploadPackage=null;s.uploadHost=el('div');s.uploadOpened=false;draw(s);
+      },{disabled:working(s)||navigator.onLine===false}));
+    }
     return container;
   }
 
@@ -1282,7 +1287,9 @@ If all units can be assigned from the source, return corrected complete JSON onl
     section.append(content);
     s.host.append(section);
     if(s.uploadHost&&['test','release'].includes(s.tab)){
-      if(!s.uploadOpened){s.uploadOpened=true;window.MoraContentUploadAdmin.openPackage({host:s.uploadHost,...s.uploadPackage,view:s.tab});}
+      if(!s.uploadOpened){s.uploadOpened=true;
+        if(s.uploadPackage)window.MoraContentUploadAdmin.openPackage({host:s.uploadHost,...s.uploadPackage,view:s.tab});
+        else window.MoraContentUploadAdmin.open({host:s.uploadHost,view:s.tab,recoveryOnly:true});}
       else window.MoraContentUploadAdmin.setView(s.tab);
     }
   }

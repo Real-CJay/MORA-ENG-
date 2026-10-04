@@ -55,6 +55,30 @@
   };
   function release(s) { for (const url of s.urls) URL.revokeObjectURL(url); s.urls = []; }
   function notify(s, message) { if (current(s)) { s.message = message; draw(s); } }
+  const reasonLabels = Object.freeze({
+    PLACEMENT_REQUIRED: 'This older draft has no curriculum placement.',
+    ENTRY_SCOPE_UNSUPPORTED: 'The package targets more than one unit or paper, or its destination does not match.',
+    MULTIPLE_PACKS_UNSUPPORTED: 'Public V2 delivery currently requires one pack for this entry.',
+    LEGACY_IMAGE_MAPPING: 'This V2 package uses a legacy image mapping.',
+    SOURCE_ORDER_INVALID: 'A question has a missing or repeated source order.',
+    CODE_BLOCK_REQUIRED: 'A code-output question has no code block.',
+    QUESTION_IMAGE_REQUIRED: 'An image-based question has no question image.',
+    ANSWER_MODE_UNSUPPORTED: 'A question type and answer mode combination is not public-ready.',
+    OPTION_SHAPE_UNSUPPORTED: 'A question has an unsupported answer-option shape.',
+    QUESTION_NOT_PUBLISHED: 'A question inside the pack is still marked draft or archived.',
+    QUESTION_NUMBER_UNSUPPORTED: 'A printed question number is not a simple 1–4 digit number.',
+    MATCHING_METADATA_UNSUPPORTED: 'A matching question lacks supported pair-selector metadata.',
+    BLOCK_TYPE_UNSUPPORTED: 'A question contains a block type not supported in public quizzes.',
+    ASSET_SET_MISMATCH: 'The pack and manifest do not declare exactly the same required images.',
+    UNUSED_STIMULUS: 'A shared stimulus is declared but not used by a question.'
+  });
+  function setEligibility(s, diagnostics) {
+    s.publicationRolloutDisabled = diagnostics?.publicationEligible === true
+      && diagnostics?.contentFormat === 'v2' && !publicV2Enabled;
+    s.publicationEligible = diagnostics?.publicationEligible === true && !s.publicationRolloutDisabled;
+    s.publicationReasons = Array.isArray(diagnostics?.publicationReasons)
+      ? diagnostics.publicationReasons.filter(code => Object.hasOwn(reasonLabels, code)).slice(0, 20) : [];
+  }
 
   async function prepare(s, manifestFile, companions) {
     if (!manifestFile || manifestFile.size > 262144) throw new Error('Select a manifest under 256 KiB.');
@@ -139,13 +163,10 @@
       const result = await rpc(s, 'validate', { draftId: s.draftId });
       if (result.state !== 'validated') throw new Error('Validation refused: ' + (result.diagnostics?.errors || ['INVALID_CONTENT']).join(', ') + '. Correct the export and choose a new draft.');
       s.validated = true;
-      s.publicationRolloutDisabled = result.diagnostics?.publicationEligible === true
-        && result.diagnostics?.contentFormat === 'v2' && !publicV2Enabled;
-      s.publicationEligible = result.diagnostics?.publicationEligible === true
-        && !s.publicationRolloutDisabled;
+      setEligibility(s, result.diagnostics);
       try { s.publication = await rpc(s, 'publishStatus', destination(s)); }
       catch (_) { s.publication = null; }
-      notify(s, s.publication ? (s.publicationEligible ? 'Validated. Preview and test it, then publish explicitly when ready.' : 'Validated for private preview. Public V2 release is disabled during rollout.') : 'Validated. Preview is ready; publication status is temporarily unavailable.');
+      notify(s, s.publication ? (s.publicationEligible ? 'Validated. Preview and test it, then publish explicitly when ready.' : 'Validated for private preview. See publication eligibility below.') : 'Validated. Preview is ready; publication status is temporarily unavailable.');
     } catch (error) {
       if (error.name !== 'AbortError' && current(s)) { s.error = true; notify(s, error.message); }
     } finally { if (current(s)) { s.busy = false; draw(s); } }
@@ -176,6 +197,43 @@
       s.publication = await rpc(s, 'publishStatus', destination(s));
       s.message = 'Publication status refreshed.';
     } catch (error) { if (current(s)) s.message = error.message; }
+    finally { if (current(s)) { s.busy = false; draw(s); } }
+  }
+  async function loadDrafts(s) {
+    if (s.busy) return;
+    s.busy = true; s.controller = new AbortController(); draw(s);
+    try {
+      const result = await rpc(s, 'listDrafts', {});
+      if (!Array.isArray(result.drafts)) throw new Error('Private draft list unavailable.');
+      s.drafts = result.drafts.slice(0, 25);
+      s.message = s.drafts.length ? 'Select an existing private draft to recheck. No files will be uploaded.' : 'No validated private drafts found for this admin account.';
+    } catch (error) { if (current(s)) s.message = error.message; }
+    finally { if (current(s)) { s.busy = false; draw(s); } }
+  }
+  async function recheckExisting(s, selected = s.draftRecord) {
+    if (s.busy || !selected || !current(s)) return;
+    if (selected !== s.draftRecord && s.plan && !window.confirm('Switch to this existing private draft? Your current upload remains stored privately.')) return;
+    s.busy = true; s.controller = new AbortController(); release(s); s.preview = null; s.validated = false; s.publication = null; draw(s);
+    try {
+      const status = await rpc(s, 'status', { draftId: selected.draftId });
+      if (status.state !== 'validated' || status.moduleKey !== selected.moduleKey
+        || status.placementId !== selected.placementId || status.entryId !== selected.entryId
+        || status.bucket !== selected.bucket) throw new Error('Existing draft changed or is unavailable. Refresh the draft list.');
+      const key = 'mora-existing-draft-v1:' + SUPABASE_URL + ':' + s.owner + ':' + selected.draftId;
+      let receipt;
+      try { receipt = JSON.parse(sessionStorage.getItem(key)); } catch (_) {}
+      if (!receipt || typeof receipt !== 'object' || (receipt.publication && receipt.publication.draftId !== selected.draftId)) receipt = {};
+      s.plan = { template: { moduleKey: status.moduleKey, placementId: status.placementId,
+        entryId: status.entryId, bucket: status.bucket }, receipt, key };
+      s.existingDraft = true; s.draftRecord = selected; s.draftId = selected.draftId;
+      const result = await rpc(s, 'validate', { draftId: s.draftId });
+      if (result.state !== 'validated') throw new Error('Existing draft did not pass revalidation. It remains private.');
+      s.validated = true; setEligibility(s, result.diagnostics);
+      try { s.publication = await rpc(s, 'publishStatus', destination(s)); } catch (_) { s.publication = null; }
+      s.message = s.publicationEligible
+        ? 'Recheck passed. Load and test this exact private preview before publishing.'
+        : 'Recheck complete. This draft remains private; see the reasons below.';
+    } catch (error) { if (current(s)) { s.error = true; s.message = error.message; } }
     finally { if (current(s)) { s.busy = false; draw(s); } }
   }
   async function publishValidated(s) {
@@ -258,7 +316,7 @@
     const section = node('section'); section.id = 'mora-curriculum-admin';
     section.append(node('h2', 'Upload content'), node('p', 'Upload and validate privately, test the exact server copy, then use the separate publication control.'));
     if (s.message) { const message = node('p', s.message); message.setAttribute('role','status'); section.append(message); }
-    if (!s.plan && !s.busy && !s.embedded) {
+    if (!s.plan && !s.busy && !s.embedded && !s.recoveryOnly) {
       const form = node('form'); form.className = 'ca-editor';
       const manifest = node('input'); manifest.type = 'file'; manifest.accept = '.json'; manifest.required = true;
       const files = node('input'); files.type = 'file'; files.multiple = true; files.accept = '.json,.png,.jpg,.jpeg,.webp'; files.required = true;
@@ -267,7 +325,25 @@
       const submit = node('button','Upload and validate'); submit.type = 'submit'; form.append(first, second, submit);
       form.addEventListener('submit', e => { e.preventDefault(); run(s, manifest.files[0], Array.from(files.files)); }); section.append(form);
     }
-    if (s.plan && !s.busy && s.error) section.append(button('Retry same draft', () => run(s)));
+    if (s.plan && !s.busy && s.error) section.append(s.existingDraft
+      ? button('Recheck existing draft', () => recheckExisting(s))
+      : button('Retry same draft', () => run(s)));
+    if (!s.busy && (s.view === 'release' || !s.embedded)) section.append(button('Find my private drafts', () => loadDrafts(s)));
+    if (Array.isArray(s.drafts) && s.drafts.length && !s.busy) {
+      const list = node('div'); list.append(node('h3', 'My validated private drafts'));
+      for (const draft of s.drafts) {
+        if (typeof draft.draftId !== 'string' || typeof draft.moduleKey !== 'string'
+          || typeof draft.placementId !== 'string' || typeof draft.entryId !== 'string'
+          || typeof draft.bucket !== 'string') continue;
+        const row = node('div'); row.className = 'ca-draft-row';
+        row.append(node('span', (draft.moduleLabel || draft.moduleKey) + ' / '
+          + (draft.entryLabel || draft.entryId) + ' · ' + new Date(draft.createdAt).toLocaleString()
+          + (draft.publicationEligible === true ? ' · eligible' : ' · private only')));
+        row.append(button('Select and recheck', () => recheckExisting(s, draft)));
+        list.append(row);
+      }
+      section.append(list);
+    }
     if (s.validated && !s.busy) {
       if(s.view!=='release')section.append(button('Load verified preview', () => preview(s)));
       section.append(button('Refresh publication status', () => refreshPublication(s)));
@@ -278,11 +354,20 @@
       }
     }
     if(s.validated && s.publicationRolloutDisabled) section.append(node('p','V2 public release is paused during rollout. Private testing remains available.'));
-    else if(s.validated && s.publicationEligible===false) section.append(node('p','This format is available for private testing but not public release yet. No automatic conversion.'));
+    else if(s.validated && s.publicationEligible===false) {
+      section.append(node('p','This draft is valid for private preview but is not yet eligible for public release. No content was changed.'));
+      if (s.publicationReasons?.length) {
+        const reasons = node('ul');
+        for (const code of s.publicationReasons) reasons.append(node('li', reasonLabels[code]));
+        section.append(reasons);
+      } else section.append(node('p','The stored validation has no detailed reasons. Select and recheck this draft to get them.'));
+    }
     if (s.busy) section.append(button('Cancel request', () => { s.controller.abort(); s.error = true; s.message = 'Stopping. Retry will reconcile completed server work.'; draw(s); }));
-    if (s.plan && !s.busy && !s.embedded) section.append(button('New draft', () => {
+    if (s.plan && !s.busy && !s.embedded) section.append(button(s.existingDraft ? 'Close recovered draft' : 'New draft', () => {
       if (!window.confirm('Leave this draft? Uploaded files remain private and continue counting toward storage limits.')) return;
-      s.controller.abort(); release(s); sessionStorage.removeItem(s.plan.key); s.plan = null; s.preview = null; s.validated = false; s.publication = null; s.error = false; s.message = ''; draw(s);
+      s.controller.abort(); release(s); if (!s.existingDraft) sessionStorage.removeItem(s.plan.key);
+      s.plan = null; s.existingDraft = false; s.draftRecord = null; s.preview = null;
+      s.validated = false; s.publication = null; s.error = false; s.message = ''; draw(s);
     }));
     if (s.preview && s.view!=='release') {
       const p=s.preview,index=p.questionIndex,q=p.questions[index];
@@ -349,7 +434,12 @@
     },
     setView(view){if(active){active.view=view;draw(active);}},
     isBusy(){return !!active?.busy;},
-    open({host}) { close(); if (!allowed()) return; active={host,owner:getUserId(),generation:generation(),controller:new AbortController(),urls:[],busy:false};draw(active); },close,canLeave };
+    open({host,view='standalone',recoveryOnly=false}) {
+      close(); if (!allowed()) return;
+      active={host,owner:getUserId(),generation:generation(),controller:new AbortController(),urls:[],busy:false,view,recoveryOnly};
+      if (recoveryOnly) void loadDrafts(active);
+      else draw(active);
+    },close,canLeave };
   window.addEventListener('mora-auth-ready',()=>{if(active&&!current(active))close();});
   window.addEventListener('beforeunload',e=>{if(active?.busy){e.preventDefault();e.returnValue='';}});
 })();

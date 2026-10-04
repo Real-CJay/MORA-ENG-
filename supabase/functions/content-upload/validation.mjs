@@ -14,6 +14,11 @@ export const assetFilename = a => `${a.assetId}.${{'image/png':'png','image/jpeg
 
 export async function validateDraft(draft, storage, options = {}) {
   const diagnostics = { errors: [], warnings: [], identities: [], publicationEligible: true, validationVersion: 2 };
+  const publicationReasons = new Set();
+  const publicationCheck = (condition, code) => {
+    if (!condition) publicationReasons.add(code);
+    return condition;
+  };
   const fail = code => { throw new Error(code); };
   let manifestHash = await sha256(encode(draft.uploads || []));
   try {
@@ -75,17 +80,19 @@ export async function validateDraft(draft, storage, options = {}) {
       if (v2) {
         schema.validate(pack);
         const positions = new Set();
-        v2SupportedChoice &&= Boolean(draft.placementId)
-          && ((p.bucket === 'pastPaper' && m.papers.length === 1
+        const scopeSupported = publicationCheck(Boolean(draft.placementId), 'PLACEMENT_REQUIRED');
+        const entrySupported = publicationCheck(
+          (p.bucket === 'pastPaper' && m.papers.length === 1
             && m.papers[0].year === draft.entryKey)
-            || (p.bucket === 'pastUnit' && m.units.length === 1
-              && m.units[0].id === draft.entryKey && m.papers.length === 0))
-          && m.packs.length === 1
-          && Object.keys(m.questionImages).length === 0
-          && pack.questions.every(q => {
+          || (p.bucket === 'pastUnit' && m.units.length === 1
+            && m.units[0].id === draft.entryKey && m.papers.length === 0),
+          'ENTRY_SCOPE_UNSUPPORTED');
+        const packSupported = publicationCheck(m.packs.length === 1, 'MULTIPLE_PACKS_UNSUPPORTED');
+        const mappingSupported = publicationCheck(Object.keys(m.questionImages).length === 0, 'LEGACY_IMAGE_MAPPING');
+        const questionsSupported = pack.questions.map(q => {
             const order = q.source?.order;
-            if (!Number.isSafeInteger(order) || order < 1 || positions.has(order)) return false;
-            positions.add(order);
+            const orderSupported = publicationCheck(Number.isSafeInteger(order) && order > 0 && !positions.has(order), 'SOURCE_ORDER_INVALID');
+            if (orderSupported) positions.add(order);
             const promptBlocks = [q.body, ...(q.options || []).map(o => o.body)];
             const blocks = [...promptBlocks, q.explanation || []];
             const stimulus = q.stimulusId ? pack.stimuli?.[q.stimulusId] : null;
@@ -97,8 +104,9 @@ export async function validateDraft(draft, storage, options = {}) {
               group.some(b => b.type === 'math' || b.type === 'table'));
             const promptHasImage = Boolean(stimulus?.images?.length || q.images?.length)
               || [...promptBlocks,stimulusBlocks].some(group => group.some(b => b.type === 'image'));
-            if (q.type === 'code_output' && ![...promptBlocks,stimulusBlocks].some(group => group.some(b => b.type === 'code'))) return false;
-            if (q.type === 'image_based' && !promptHasImage) return false;
+            const codeSupported = publicationCheck(q.type !== 'code_output'
+              || [...promptBlocks,stimulusBlocks].some(group => group.some(b => b.type === 'code')), 'CODE_BLOCK_REQUIRED');
+            const imageSupported = publicationCheck(q.type !== 'image_based' || promptHasImage, 'QUESTION_IMAGE_REQUIRED');
             v2HasCode ||= hasCode;
             v2HasImage ||= hasImage;
             v2HasStimulus ||= Boolean(stimulus);
@@ -123,23 +131,26 @@ export async function validateDraft(draft, storage, options = {}) {
             v2HasMultiple ||= multiple;
             v2HasNumeric ||= numeric;
             v2HasExpanded ||= !single && !multiple && !baseNumeric || Boolean(q.images?.length);
-            return (single || multiple || numeric || text || matching || manual)
-              && ((single || multiple)
-                ? (Array.isArray(q.options) && q.options.length >= 2) : noOptions)
-              && (q.status === undefined || q.status === 'published')
-              && typeof q.source.qno === 'string' && /^[0-9]{1,4}$/.test(q.source.qno)
-              && (matching || q.matching === undefined)
-              && [...blocks,stimulusBlocks].every(group => group.every(b =>
-                ['text','code','image','math','table'].includes(b.type)));
-          });
-        if (v2SupportedChoice) {
-          const referenced = new Set(schema.requiredAssets(pack));
-          const usedStimuli = new Set(pack.questions.map(q=>q.stimulusId).filter(Boolean));
-          v2SupportedChoice = referenced.size === m.assets.length
-            && Object.keys(pack.images || {}).length === referenced.size
-            && [...referenced].every(id => assets.has(id) && Object.hasOwn(pack.images || {}, id))
-            && usedStimuli.size === Object.keys(pack.stimuli || {}).length;
-        }
+            const answerSupported = publicationCheck(single || multiple || numeric || text || matching || manual, 'ANSWER_MODE_UNSUPPORTED');
+            const optionsSupported = publicationCheck((single || multiple)
+              ? (Array.isArray(q.options) && q.options.length >= 2) : noOptions, 'OPTION_SHAPE_UNSUPPORTED');
+            const statusSupported = publicationCheck(q.status === undefined || q.status === 'published', 'QUESTION_NOT_PUBLISHED');
+            const numberSupported = publicationCheck(typeof q.source?.qno === 'string'
+              && /^[0-9]{1,4}$/.test(q.source.qno), 'QUESTION_NUMBER_UNSUPPORTED');
+            const matchingSupported = publicationCheck(matching || q.matching === undefined, 'MATCHING_METADATA_UNSUPPORTED');
+            const blocksSupported = publicationCheck([...blocks,stimulusBlocks].every(group => group.every(b =>
+              ['text','code','image','math','table'].includes(b.type))), 'BLOCK_TYPE_UNSUPPORTED');
+            return orderSupported && codeSupported && imageSupported && answerSupported
+              && optionsSupported && statusSupported && numberSupported && matchingSupported && blocksSupported;
+          }).every(Boolean);
+        const referenced = new Set(schema.requiredAssets(pack));
+        const usedStimuli = new Set(pack.questions.map(q=>q.stimulusId).filter(Boolean));
+        const assetsSupported = publicationCheck(referenced.size === m.assets.length
+          && Object.keys(pack.images || {}).length === referenced.size
+          && [...referenced].every(id => assets.has(id) && Object.hasOwn(pack.images || {}, id)), 'ASSET_SET_MISMATCH');
+        const stimuliSupported = publicationCheck(usedStimuli.size === Object.keys(pack.stimuli || {}).length, 'UNUSED_STIMULUS');
+        v2SupportedChoice &&= scopeSupported && entrySupported && packSupported && mappingSupported
+          && questionsSupported && assetsSupported && stimuliSupported;
       }
       else if (!exact(pack,['schemaVersion','subject','bucket','questions']) || pack.schemaVersion !== 2 || !Array.isArray(pack.questions)) fail('INVALID_PACK');
       if (pack.subject !== m.moduleKey || pack.bucket !== p.bucket || pack.questions.length !== p.questionCount) fail('INVALID_PACK');
@@ -182,6 +193,7 @@ export async function validateDraft(draft, storage, options = {}) {
         (v2HasCode || v2HasImage || v2HasStimulus || v2HasMathTable)) v2HasExpanded = true;
       if (v2HasNumeric && (v2HasSingle || v2HasMultiple)) v2HasExpanded = true;
       diagnostics.publicationEligible = v2SupportedChoice;
+      diagnostics.publicationReasons = [...publicationReasons];
       if (v2SupportedChoice) diagnostics.publicationCapability = v2HasExpanded ? 'v2-expanded-v1'
         : v2HasNumeric ? 'v2-numeric-exact-text-v1'
         : v2HasMultiple ? 'v2-multi-select-text-v1'

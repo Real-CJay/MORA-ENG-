@@ -67,7 +67,7 @@ export function configuredUploadOrigins(primary, preview) {
   return [...new Set(origins)];
 }
 
-export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, publicationStatus, scopeStatus, publish, storage, inventory, validateImage, allowV2Publication = false }) {
+export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, listDrafts, publicationStatus, scopeStatus, publish, storage, inventory, validateImage, allowV2Publication = false }) {
   return async request => {
     const origin = request.headers.get('origin');
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' };
@@ -85,7 +85,7 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
       const actor = await authenticate(token);
       const input = controlJSON(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBytes(request.body, 262144)));
       if (Object.keys(input).sort().join(',') !== 'action,payload' || !input.payload || typeof input.payload !== 'object') throw new UploadError('INVALID_INPUT');
-      if (!['begin', 'reserve', 'status', 'complete', 'validate', 'preview', 'publishStatus', 'publish'].includes(input.action)) throw new UploadError('INVALID_ACTION');
+      if (!['begin', 'reserve', 'status', 'complete', 'validate', 'preview', 'listDrafts', 'publishStatus', 'publish'].includes(input.action)) throw new UploadError('INVALID_ACTION');
       const rpc = async (action, payload) => {
         const result = await manage(actor, action, payload);
         if (result?.error) throw new UploadError(result.error, result.error === 'UPLOAD_RATE_LIMIT' ? 429 : 409);
@@ -112,6 +112,9 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
         const { validateDraft } = await import('./validation.mjs');
         const v = await validateDraft(draft, storage, { inventory, validateImage });
         result = await setDiagnostics(actor, draft.draftId, draft.validationToken, v.state, v.manifestHash, v.diagnostics);
+      } else if (input.action === 'listDrafts') {
+        if (Object.keys(input.payload).length !== 0) throw new UploadError('INVALID_INPUT');
+        result = await listDrafts(actor);
       } else if (input.action === 'publishStatus') {
         if (Object.hasOwn(input.payload,'placementId')) {
           if (Object.keys(input.payload).sort().join(',') !== 'bucket,entryId,moduleKey,placementId' || Object.values(input.payload).some(v=>typeof v!=='string')) throw new UploadError('INVALID_INPUT');
