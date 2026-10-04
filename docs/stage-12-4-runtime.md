@@ -3,10 +3,16 @@
 Hosted private-draft recovery rollout (2026-10-04): the additive
 `content_owned_drafts` migration is applied to the existing Supabase project;
 the RPC is executable by the service role, not guest or signed-in database
-roles. The upload function accepts one separately configured exact
-`UPLOAD_LOCAL_ORIGIN` for local browser testing; no wildcard or alternate host
-is implied. Edge and frontend deployment and manual hosted acceptance must be
-recorded separately. The earlier note below describes the local checkpoint.
+roles. `content-upload` version 17 now accepts the separately configured exact
+`http://localhost:4173` origin; the existing production origin still passes,
+an unrelated origin gets 403, and an unsigned POST gets 401. No wildcard or
+alternate host is implied. The committed v110 frontend was deployed as preview
+`mora-aue976n45-januparansindu-6726s-projects.vercel.app`, verified for
+`/admin`, its scripts and a missing-asset 404, then promoted to the existing
+`mora-eng.vercel.app` production alias. Hosted metadata still shows zero public
+V2 versions. A signed-in admin must manually list/recheck an existing private
+draft and preview it; no draft was published during rollout. The earlier note
+below describes the local checkpoint.
 
 Private-draft recovery update (2026-10-04, local checkpoint): Content Studio Tab 6
 can list the signed-in admin's validated private drafts and recheck one against
