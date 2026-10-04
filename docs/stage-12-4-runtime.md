@@ -1,6 +1,14 @@
 # Stage 12.4.a — question runtime foundation (local)
 
-Private-draft recovery update (2026-10-04, local only): Content Studio Tab 6
+Hosted private-draft recovery rollout (2026-10-04): the additive
+`content_owned_drafts` migration is applied to the existing Supabase project;
+the RPC is executable by the service role, not guest or signed-in database
+roles. The upload function accepts one separately configured exact
+`UPLOAD_LOCAL_ORIGIN` for local browser testing; no wildcard or alternate host
+is implied. Edge and frontend deployment and manual hosted acceptance must be
+recorded separately. The earlier note below describes the local checkpoint.
+
+Private-draft recovery update (2026-10-04, local checkpoint): Content Studio Tab 6
 can list the signed-in admin's validated private drafts and recheck one against
 its immutable stored files. The result shows safe publication reason codes,
 without question text, a JSON rebuild or a second upload. A service-only

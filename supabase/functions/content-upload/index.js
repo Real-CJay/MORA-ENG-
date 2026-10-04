@@ -16,7 +16,7 @@ const handler = createHandler({
   // The default in core.mjs remains off; only this reviewed deployment opts in.
   // Every publish still revalidates the immutable draft and requires admin auth.
   allowV2Publication: true,
-  origins: configuredUploadOrigins(env('UPLOAD_ALLOWED_ORIGINS'), env('UPLOAD_PREVIEW_ORIGIN')),
+  origins: configuredUploadOrigins(env('UPLOAD_ALLOWED_ORIGINS'), env('UPLOAD_PREVIEW_ORIGIN'), env('UPLOAD_LOCAL_ORIGIN')),
   storage: createStorage({ AwsClient, account: env('R2_ACCOUNT_ID'), bucket: env('R2_PRIVATE_BUCKET'), accessKeyId: env('R2_ACCESS_KEY_ID'), secretAccessKey: env('R2_SECRET_ACCESS_KEY') }),
   async authenticate(token) {
     const { response, data } = await jsonFetch('/auth/v1/user', { headers: { Authorization: token, apikey: env('SUPABASE_ANON_KEY') } });

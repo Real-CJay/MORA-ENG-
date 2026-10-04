@@ -49,6 +49,13 @@ test('preview origin is additive, exact and HTTPS-only', () => {
   assert.deepEqual(core.configuredUploadOrigins(base, 'https://evil.example/path,https://preview.example'),
     ['https://mora.example', 'http://localhost:4195', 'https://preview.example']);
 });
+test('optional localhost upload origin is exact and rejects nonlocal hosts', () => {
+  assert.deepEqual(core.configuredUploadOrigins('https://mora.example', '', 'http://localhost:4173'),
+    ['https://mora.example', 'http://localhost:4173']);
+  for (const invalid of ['*', 'http://127.0.0.1:4173', 'http://evil.example:4173', 'http://localhost:4173/path', 'https://localhost:4173']) {
+    assert.deepEqual(core.configuredUploadOrigins('https://mora.example', '', invalid), ['https://mora.example']);
+  }
+});
 test('database roles cannot spoof admin or directly access upload state', async () => {
   for (const role of ['anon', 'authenticated']) {
     await db.exec(`set role ${role}`);

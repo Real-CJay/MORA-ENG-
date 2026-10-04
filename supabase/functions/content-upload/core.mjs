@@ -56,7 +56,7 @@ export function controlJSON(text) {
   return result;
 }
 
-export function configuredUploadOrigins(primary, preview) {
+export function configuredUploadOrigins(primary, preview, local) {
   const origins = (primary || '').split(',').map(x => x.trim()).filter(Boolean);
   for (const exact of (preview || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 4)) {
     try {
@@ -64,6 +64,10 @@ export function configuredUploadOrigins(primary, preview) {
       if (url.protocol === 'https:' && url.origin === exact) origins.push(exact);
     } catch { /* Invalid optional preview origin stays denied. */ }
   }
+  try {
+    const url = new URL(local);
+    if (url.protocol === 'http:' && url.hostname === 'localhost' && url.origin === local) origins.push(local);
+  } catch { /* Invalid optional local origin stays denied. */ }
   return [...new Set(origins)];
 }
 
