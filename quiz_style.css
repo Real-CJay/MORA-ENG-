@@ -8059,6 +8059,10 @@ html[data-theme="light"] .lp-start-practicing.secondary:hover {
 #mora-curriculum-admin .ca-empty { border-style:dashed; }
 #mora-curriculum-admin .ca-draft-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; margin:8px 0; border:1px solid var(--border,#47526d); border-radius:10px; background:var(--surface,#151b2a); }
 #mora-curriculum-admin .ca-draft-row span { min-width:0; overflow-wrap:anywhere; }
+#mora-curriculum-admin .ca-draft-list { margin:16px 0; padding:12px; border:1px solid var(--border,#47526d); border-radius:10px; }
+#mora-curriculum-admin .ca-draft-list summary { cursor:pointer; font-weight:600; padding:4px 0; }
+#mora-curriculum-admin .ca-draft-list > label { display:flex; align-items:center; gap:8px; margin-top:12px; }
+#mora-curriculum-admin .ca-draft-row .ca-actions { display:flex; flex-wrap:wrap; gap:8px; }
 @media(max-width:900px) {
   #mora-curriculum-admin .ca-layout { grid-template-columns:minmax(0,1fr); }
   #mora-curriculum-admin form.ca-editor { grid-row:1; }

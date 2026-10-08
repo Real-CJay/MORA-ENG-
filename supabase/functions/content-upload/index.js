@@ -30,9 +30,21 @@ const handler = createHandler({
       body: JSON.stringify({ p_actor: actor, p_action: action, p_payload: payload })
     });
     if (!response.ok) {
-      const allowed = ['UPLOAD_SCOPE_REQUIRED','UPLOAD_DESTINATION_MISMATCH','UPLOAD_DESTINATION_UNAVAILABLE','UPLOAD_FROZEN', 'UPLOAD_FILENAME_CONFLICT', 'UPLOAD_ADMIN_REQUIRED', 'UPLOAD_INVALID_INPUT', 'UPLOAD_INVALID_ACTION', 'UPLOAD_OPERATION_CONFLICT', 'UPLOAD_MODULE_UNAVAILABLE', 'UPLOAD_DRAFT_LIMIT', 'UPLOAD_NOT_FOUND', 'UPLOAD_FILE_TYPE', 'UPLOAD_VERSION_LIMIT', 'UPLOAD_BYTE_BUDGET', 'UPLOAD_INTEGRITY'];
+      const allowed = ['UPLOAD_DRAFT_DELETED','UPLOAD_SCOPE_REQUIRED','UPLOAD_DESTINATION_MISMATCH','UPLOAD_DESTINATION_UNAVAILABLE','UPLOAD_FROZEN', 'UPLOAD_FILENAME_CONFLICT', 'UPLOAD_ADMIN_REQUIRED', 'UPLOAD_INVALID_INPUT', 'UPLOAD_INVALID_ACTION', 'UPLOAD_OPERATION_CONFLICT', 'UPLOAD_MODULE_UNAVAILABLE', 'UPLOAD_DRAFT_LIMIT', 'UPLOAD_NOT_FOUND', 'UPLOAD_FILE_TYPE', 'UPLOAD_VERSION_LIMIT', 'UPLOAD_BYTE_BUDGET', 'UPLOAD_INTEGRITY'];
       const code = allowed.includes(data?.message) ? data.message : 'UPLOAD_UNAVAILABLE';
       throw new UploadError(code, code === 'UPLOAD_ADMIN_REQUIRED' ? 403 : code === 'UPLOAD_UNAVAILABLE' ? 503 : 409);
+    }
+    return data;
+  },
+  async lifecycle(actor, action, draftId) {
+    const key = env('SUPABASE_SERVICE_ROLE_KEY');
+    const {response,data} = await jsonFetch('/rest/v1/rpc/content_draft_lifecycle', {
+      method:'POST',headers:{Authorization:`Bearer ${key}`,apikey:key,'Content-Type':'application/json'},
+      body:JSON.stringify({p_actor:actor,p_action:action,p_draft_id:draftId})
+    });
+    if (!response.ok) {
+      const allowed=['UPLOAD_ADMIN_REQUIRED','UPLOAD_NOT_FOUND','UPLOAD_NOT_VALIDATED','UPLOAD_PUBLISHED_PROTECTED','UPLOAD_DELETE_PENDING','UPLOAD_INVALID_INPUT'];
+      throw new UploadError(allowed.includes(data?.message)?data.message:'UPLOAD_MANAGEMENT_UNAVAILABLE',data?.message==='UPLOAD_ADMIN_REQUIRED'?403:409);
     }
     return data;
   },

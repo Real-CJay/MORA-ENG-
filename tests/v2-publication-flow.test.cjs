@@ -13,8 +13,9 @@ test('reviewed deployment opts into V2 while the reusable handler defaults off',
   const worker=readFileSync(path.join(__dirname,'../service-worker.js'),'utf8');
   assert.match(edge,/allowV2Publication:\s*true/);
   assert.match(client,/const publicV2Enabled = true/);
-  assert.match(shell,/app_content_upload\.js\?v=110/);
-  assert.match(worker,/PRECACHE_ASSET_VERSION = '110'/);
+  const assetVersion=shell.match(/app_content_upload\.js\?v=(\d+)/)?.[1];
+  assert.ok(assetVersion);
+  assert.ok(worker.includes(`PRECACHE_ASSET_VERSION = '${assetVersion}'`));
 });
 globalThis.crypto ||= webcrypto;
 require('../js/content_schema.js');

@@ -71,7 +71,7 @@ export function configuredUploadOrigins(primary, preview, local) {
   return [...new Set(origins)];
 }
 
-export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, listDrafts, publicationStatus, scopeStatus, publish, storage, inventory, validateImage, allowV2Publication = false }) {
+export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, listDrafts, lifecycle, publicationStatus, scopeStatus, publish, storage, inventory, validateImage, allowV2Publication = false }) {
   return async request => {
     const origin = request.headers.get('origin');
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' };
@@ -89,7 +89,7 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
       const actor = await authenticate(token);
       const input = controlJSON(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBytes(request.body, 262144)));
       if (Object.keys(input).sort().join(',') !== 'action,payload' || !input.payload || typeof input.payload !== 'object') throw new UploadError('INVALID_INPUT');
-      if (!['begin', 'reserve', 'status', 'complete', 'validate', 'preview', 'listDrafts', 'publishStatus', 'publish'].includes(input.action)) throw new UploadError('INVALID_ACTION');
+      if (!['begin', 'reserve', 'status', 'complete', 'validate', 'preview', 'listDrafts', 'hideDraft', 'restoreDraft', 'deleteDraft', 'publishStatus', 'publish'].includes(input.action)) throw new UploadError('INVALID_ACTION');
       const rpc = async (action, payload) => {
         const result = await manage(actor, action, payload);
         if (result?.error) throw new UploadError(result.error, result.error === 'UPLOAD_RATE_LIMIT' ? 429 : 409);
@@ -111,11 +111,29 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
         return new Response(bytes, { headers: { ...headers, 'Content-Type': slot.mime, 'X-Content-Type-Options': 'nosniff' } });
       } else if (input.action === 'validate') {
         if (Object.keys(input.payload).join(',') !== 'draftId') throw new UploadError('INVALID_INPUT');
+        await rpc('status', {draftId:input.payload.draftId});
         const draft = await freeze(actor, input.payload.draftId);
         if (draft.error) throw new UploadError(draft.error, 429);
         const { validateDraft } = await import('./validation.mjs');
         const v = await validateDraft(draft, storage, { inventory, validateImage });
         result = await setDiagnostics(actor, draft.draftId, draft.validationToken, v.state, v.manifestHash, v.diagnostics);
+      } else if (['hideDraft','restoreDraft','deleteDraft'].includes(input.action)) {
+        if (Object.keys(input.payload).join(',') !== 'draftId' || typeof input.payload.draftId !== 'string') throw new UploadError('INVALID_INPUT');
+        if (!lifecycle) throw new UploadError('UPLOAD_MANAGEMENT_UNAVAILABLE',503);
+        if (input.action !== 'deleteDraft') {
+          result = await lifecycle(actor,input.action === 'hideDraft' ? 'hide' : 'restore',input.payload.draftId);
+        } else {
+          const removal = await lifecycle(actor,'startDelete',input.payload.draftId);
+          if (removal.deleted) result = { draftId: removal.draftId, deleted: true };
+          else if (!removal.ready) result = { draftId: removal.draftId, deleted: false, deleteAfter: removal.deleteAfter };
+          else {
+            // Keys originate in the owner-checked database operation, never input.
+            // Remove at most four objects at once; a failed batch keeps its tombstone.
+            for (let i=0;i<removal.uploads.length;i+=4) await Promise.all(removal.uploads.slice(i,i+4).map(slot=>
+              storage.remove({objectKey:`drafts/${removal.draftId}/${slot.uploadId}`})));
+            result = await lifecycle(actor,'finishDelete',removal.draftId);
+          }
+        }
       } else if (input.action === 'listDrafts') {
         if (Object.keys(input.payload).length !== 0) throw new UploadError('INVALID_INPUT');
         result = await listDrafts(actor);

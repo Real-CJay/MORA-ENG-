@@ -94,7 +94,7 @@ test('Studio finds and rechecks an already uploaded private draft without rebuil
  const draftId=first.calls.find(x=>x.action==='validate').payload.draftId;
  first.c.MoraContentStudio.close();
  const recovered=ui();recovered.click('6. Public Release');recovered.click('Find existing private drafts');
- await settle(recovered.host,'My validated private drafts');
+ await settle(recovered.host,'My private drafts');
  assert.ok(!text(recovered.host).includes('Manifest JSON'));
  recovered.click('Select and recheck');await settle(recovered.host,'Recheck passed');
  assert.equal(recovered.calls.find(x=>x.action==='status')?.payload.draftId,draftId);
@@ -151,6 +151,39 @@ test('Setup assigns the next unit number when the number is left empty',async()=
  u.click('New unit');u.input('entry_label','Automatic following unit');u.click('Save draft');await settle(u.host,'Saved and confirmed');
  assert.equal(u.catalog.units.find(row=>row.label==='Automatic following unit').unit_key,4);
  assert.equal(u.writes[0].patch.unit_key,3);assert.equal(u.writes[1].patch.unit_key,4);u.c.MoraContentStudio.close();
+});
+test('Studio publishes existing folders with revision checks and never recreates them',async()=>{
+ const u=ui();await settle(u.host,'Choose a unit');
+ const placement=u.catalog.placements.find(r=>r.id==='sem1_math'),unit=u.catalog.units.find(r=>r.id==='unit_math_one');
+ placement.status='draft';unit.status='draft';
+ u.click('Retry / refresh curriculum');await settle(u.host,'Choose a unit');
+ u.select('semesterId','sem1');u.select('moduleKey','math');u.select('entryId','unit_math_one');
+ const ids=u.catalog.units.map(r=>r.id);u.click('Publish folders shown above');await settle(u.host,'Curriculum folders published');
+ assert.equal(placement.status,'published');assert.equal(unit.status,'published');
+ assert.deepEqual(u.catalog.units.map(r=>r.id),ids);assert.ok(u.writes.every(r=>r.action==='update'));
+ assert.deepEqual(u.writes.map(r=>r.revision),[1,2]);assert.equal(u.calls.length,0);
+ u.c.MoraContentStudio.close();
+});
+test('Studio stops after an uncertain folder write, refreshes, and retries only remaining folders',async()=>{
+ const u=ui();await settle(u.host,'Choose a unit');
+ u.catalog.placements.find(r=>r.id==='sem1_math').status='draft';u.catalog.units.find(r=>r.id==='unit_math_one').status='draft';
+ u.click('Retry / refresh curriculum');await settle(u.host,'Choose a unit');u.select('semesterId','sem1');u.select('moduleKey','math');u.select('entryId','unit_math_one');
+ u.c.loseWrite=true;u.click('Publish folders shown above');await settle(u.host,'Publishing stopped');
+ assert.equal(u.writes.length,1);assert.equal(u.catalog.units.find(r=>r.id==='unit_math_one').status,'draft');
+ u.click('Publish folders shown above');await settle(u.host,'Curriculum folders published');
+ assert.deepEqual(u.writes.map(r=>r.id),['sem1_math','unit_math_one']);u.c.MoraContentStudio.close();
+});
+test('draft drawer starts collapsed, preserves hidden drafts and collapses after selection',async()=>{
+ const u=ui();await u.assemble();u.click('Merge & Save to Studio');u.click('5. Private Testing');u.click('Upload Private Draft');await settle(u.host,'Validated.');
+ u.click('6. Public Release');u.click('Find my private drafts');await settle(u.host,'My private drafts');
+ assert.equal(all(u.host).find(x=>x.tag==='details').open,true);
+ u.click('Hide');await settle(u.host,'Draft hidden');
+ const checkbox=all(u.host).find(x=>x.tag==='input'&&x.type==='checkbox');checkbox.checked=true;for(const fn of checkbox.handlers.change)fn();
+ assert.ok(all(u.host).some(x=>x.textContent==='Restore'));u.click('Restore');await settle(u.host,'Draft restored');
+ u.click('Select and recheck');await settle(u.host,'Recheck passed');assert.equal(all(u.host).find(x=>x.tag==='details').open,false);
+ assert.ok(all(u.host).some(x=>x.textContent==='Publish publicly'));u.c.MoraContentStudio.close();
+ const recovered=ui();recovered.click('6. Public Release');recovered.click('Find existing private drafts');await settle(recovered.host,'My private drafts');
+ assert.equal(all(recovered.host).find(x=>x.tag==='details').open,false);recovered.c.MoraContentStudio.close();
 });
 test('Setup imports an existing complete V2 JSON directly to Guided Cropping',async()=>{
  const u=ui();await settle(u.host,'Choose a unit');u.select('semesterId','sem1');u.select('moduleKey','math');u.select('entryId','unit_math_one');

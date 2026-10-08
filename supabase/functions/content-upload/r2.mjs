@@ -8,6 +8,14 @@ export function createStorage({ AwsClient, account, bucket, accessKeyId, secretA
     return `https://${account}.r2.cloudflarestorage.com/${bucket}/${slot.objectKey}`;
   }
   return {
+    async remove(slot) {
+      const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const signed = await signer.sign(url(slot), { method: 'DELETE' });
+        const response = await fetchFn(signed, { method: 'DELETE', signal: controller.signal, redirect: 'error' });
+        if (!response.ok && response.status !== 404) throw new UploadError('STORAGE_UNAVAILABLE', 503);
+      } finally { clearTimeout(timer); }
+    },
     async ticket(slot) {
       const target = new URL(url(slot)); target.searchParams.set('X-Amz-Expires', '60');
       const request = await signer.sign(target, { method: 'PUT', headers: {

@@ -9,6 +9,18 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-08 Studio draft management and folder workflow (local):** private
+  drafts use a collapsible list with Hide/Restore and confirmed permanent deletion.
+  Published versions cannot be deleted. Cleanup waits 75 seconds for existing
+  upload tickets to expire, retains a tombstone, and is explicitly retryable.
+  Setup shows publication readiness and can publish existing curriculum folders
+  through revision-checked writes; content publication remains separate.
+  Studio and Curriculum already share the same unit/paper records. The live CS
+  placement, units 1–11 and 2024 paper exist; no duplicate records were created.
+  Recovery is already hosted and the latest corrected private draft is eligible;
+  its destination folders still need publication. This new management migration,
+  Edge update and frontend changes require a separate authorized rollout.
+
 - **2026-10-04 private-draft recovery (local only):** the production release UI
   is present, but the existing CS V2 drafts report `publicationEligible=false`
   and no public version exists. A scoped service-only draft-list migration,

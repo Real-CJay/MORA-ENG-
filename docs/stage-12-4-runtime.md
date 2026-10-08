@@ -591,3 +591,43 @@ V2 acceptance set**. Upload it privately and open its verified preview; test
 the eight questions in practice and exam modes. Nothing reaches hosted storage
 or user progress. Hosted database, Edge, student/offline and rollback acceptance
 are still separate before public release.
+# Studio draft management and Setup workflow — 2026-10-08
+
+Local changes: the private-draft drawer collapses, supports Hide/Restore, and
+offers confirmed permanent deletion of never-published validated drafts.
+Deletion hides and blocks the draft immediately, waits 75 seconds for signed
+upload links to expire, then removes only database-listed private R2 objects.
+Retry deletion completes interrupted cleanup; a durable tombstone blocks receipt
+reuse. Published versions are retained for history and rollback, even if hidden.
+Hide does not unpublish content or free storage. Deletion does not alter progress.
+
+Studio-created units and papers are the same Curriculum records, not a second
+copy. Setup's Publication readiness section publishes existing destination
+folders in dependency order using revision checks and explicit confirmation.
+After JSON import, it includes only the paper's used units; before import it
+explicitly lists all unit folders. Failed/uncertain writes stop, reload, and
+require review. Publishing folders alone never publishes question content.
+All CS units 1–11 and the 2024 paper already exist; no records were recreated.
+
+Manual checks (synthetic, no live writes):
+
+```powershell
+$env:MORA_TEST_PORT = '4207'
+node tests/serve.cjs --content-upload
+```
+
+Open `http://127.0.0.1:4207/content-upload-test`. In Setup select a module and
+create a draft unit/paper; it should be selected immediately without a second
+Curriculum operation. Inspect Publication readiness, confirm its folder action,
+and expect published folder statuses, not public questions. In Public Release,
+find drafts; collapse/reopen the drawer, Hide, enable Show hidden drafts, Restore,
+and select/recheck. Selection collapses the drawer. Delete an unused synthetic
+private draft, wait until the displayed retry time, then Retry deletion. It
+disappears; repeated cleanup must not create a draft. A published version has no
+delete action. Test offline and cancelling deletion; neither should delete data.
+
+Rollout pending: back up/check hosted migration history, apply
+`20261008093950_content_draft_management.sql`, deploy the matching content-upload
+function, then deploy frontend assets v111 / shell v119. These are separate
+authorized actions, not performed by this local repair. Do not delete real drafts
+or publish destination folders automatically during rollout.

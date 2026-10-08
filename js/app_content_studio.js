@@ -100,6 +100,46 @@
   function nextUnitNumber(s,placementId){
     return 1+Math.max(0,...s.catalog.units.filter(u=>u.placement_id===placementId).map(u=>u.unit_key));
   }
+  function publicationFolders(s,choices){
+    const p=choices.placement;if(!p)return [];
+    const rows=[],add=(entity,id)=>{const row=s.catalog[entity]?.find(r=>r.id===id);if(row&&!rows.some(r=>r.entity===entity&&r.row.id===id))rows.push({entity,row});};
+    add('semesters',p.semester_id);
+    const department=s.catalog.departments.find(r=>r.id===p.department_id);
+    if(department){add('department_identities',department.identity_id);add('departments',department.id);}
+    const stream=s.catalog.streams.find(r=>r.id===p.stream_id);
+    if(stream){add('stream_identities',stream.identity_id);add('streams',stream.id);}
+    add('modules',p.module_id);add('placements',p.id);
+    if(s.selection.bucket==='pastPaper'){
+      const used=s.mergedPack?new Set(s.mergedPack.questions.map(q=>q.unit)):null;
+      for(const u of s.catalog.units.filter(r=>r.placement_id===p.id&&(!used||used.has(r.unit_key))))add('units',u.id);
+      add('papers',s.selection.entryId);
+    }else add('units',s.selection.entryId);
+    return rows;
+  }
+  async function publishFolders(s,folders){
+    if(working(s)||navigator.onLine===false||!current(s)||entryEditorDirty(s))return;
+    const pending=folders.filter(r=>r.row.status==='draft');
+    if(!pending.length||folders.some(r=>r.row.status==='archived'))return;
+    if(!window.confirm('Publish these curriculum folders: '+pending.map(r=>r.row.label||r.row.id).join(', ')+
+      '? They become visible to students. Private uploaded questions still require the separate Publish publicly action.'))return;
+    s.busy=true;s.message='Publishing curriculum folders…';draw(s);
+    try{
+      for(const item of pending){
+        if(!current(s))return;
+        await boundedCatalog(window.MoraCurriculum.write(item.entity,'update',item.row.id,{status:'published'},s.catalog.revision));
+        if(!current(s))return;
+        const snapshot=await boundedCatalog(window.MoraCurriculum.adminSnapshot());
+        if(!current(s))return;
+        s.catalog=window.MoraCurriculumContent.validate(snapshot,true);
+        if(s.catalog[item.entity].find(r=>r.id===item.row.id)?.status!=='published')throw Error('UNCONFIRMED_CATALOG_WRITE');
+      }
+      updateSetup(s);s.message='Curriculum folders published. Existing units and papers were reused. Your uploaded questions remain private until Publish publicly.';
+    }catch(error){
+      if(!current(s))return;
+      try{const snapshot=await boundedCatalog(window.MoraCurriculum.adminSnapshot());if(!current(s))return;s.catalog=window.MoraCurriculumContent.validate(snapshot,true);updateSetup(s);}catch(_){if(current(s))s.catalog=null;}
+      if(current(s))s.message='Publishing stopped. Some folders may already be published. Refresh and review their current status before retrying; nothing was recreated.';
+    }finally{if(current(s)){s.busy=false;draw(s);}}
+  }
   function openEntryEditor(s,entity,row,placement){
     if(working(s)||!placement||navigator.onLine===false)return;
     if(entryEditorDirty(s)&&!window.confirm('Discard unsaved unit or paper edits?'))return;
@@ -254,7 +294,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     if(choices.placement){
       const manager=el('section');manager.style.cssText='border:1px solid #2e3348;border-radius:8px;padding:1rem;margin-bottom:1.5rem;';
       manager.append(el('h4','Units & past papers'));
-      manager.append(el('p','Create a draft here for this semester and module, or rename the selected item. Unit numbers and paper keys stay fixed after creation.'));
+      manager.append(el('p','Entries created here are saved directly to Curriculum. You do not need to create them again there. Unit numbers and paper keys stay fixed after creation.'));
       const canEdit=writablePlacement(s,choices)&&navigator.onLine!==false;
       const actionStyle='margin:.25rem .4rem .25rem 0;padding:.45rem .7rem;background:#29334f;color:#fff;border:1px solid #59678e;border-radius:6px;cursor:pointer;';
       for(const [entity,label] of [['units','New unit'],['papers','New past paper']]){
@@ -264,6 +304,15 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
       const rename=btn('Rename selected',()=>openEntryEditor(s,entity,selected,choices.placement));
       rename.style.cssText=actionStyle;
       rename.disabled=!canEdit||working(s)||!selected||selected.status==='archived';manager.append(rename);
+      const readiness=el('details');readiness.open=true;readiness.append(el('summary','Publication readiness'));
+      const folders=publicationFolders(s,choices),list=el('ul');
+      for(const item of folders)list.append(el('li',(item.entity==='placements'?'Module appearance':item.row.label||item.row.id)+' — '+item.row.status));
+      readiness.append(list);
+      if(s.selection.bucket==='pastPaper'&&!s.mergedPack)readiness.append(el('p','Before importing JSON, this lists all unit folders at this location. After import, it lists only units used by the paper.'));
+      const publish=btn('Publish folders shown above',()=>publishFolders(s,folders));publish.style.cssText=actionStyle;
+      publish.disabled=!canEdit||working(s)||entryEditorDirty(s)||!selected||!folders.some(r=>r.row.status==='draft')||folders.some(r=>r.row.status==='archived');
+      readiness.append(publish,el('p','Folder publication does not release private questions. Use Public Release after validating and previewing your upload.'));
+      manager.append(readiness);
       if(!canEdit)manager.append(el('p','Connect to save changes. Archived curriculum locations are read-only.'));
       if(s.entryEditor){
         const e=s.entryEditor,form=el('form');form.style.cssText='margin-top:1rem;display:grid;gap:.6rem;max-width:520px;';

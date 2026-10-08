@@ -42,9 +42,16 @@
     assertCurrent(s);
     if (!response.ok) {
       const result = await response.json().catch(() => ({}));
+      const managementErrors = {
+        UPLOAD_PUBLISHED_PROTECTED:'This version has been published and must be retained for history and rollback.',
+        UPLOAD_DELETE_PENDING:'Deletion is pending. Wait for the signed upload links to expire, then retry deletion.',
+        UPLOAD_DRAFT_DELETED:'This draft is being deleted or has been deleted. Choose another draft.',
+        UPLOAD_MANAGEMENT_UNAVAILABLE:'Draft management needs the database and upload-function update.',
+        UPLOAD_DESTINATION_UNAVAILABLE:'The destination or required unit folders are draft, archived or unavailable. In Studio Setup, check Publication readiness.'
+      };
       const message = result.error === 'UPLOAD_QUESTION_ID_CONFLICT'
         ? 'Question ID conflict: an ID is already registered with different scored content. Review changed questions and their IDs before creating another draft; existing progress may depend on those IDs.'
-        : result.error || 'Upload service unavailable.';
+        : managementErrors[result.error] || result.error || 'Upload service unavailable.';
       const error = new Error(message); error.code = result.error; throw error;
     }
     const result = binary ? await response.blob() : await response.json(); assertCurrent(s); return result;
@@ -199,20 +206,39 @@
     } catch (error) { if (current(s)) s.message = error.message; }
     finally { if (current(s)) { s.busy = false; draw(s); } }
   }
-  async function loadDrafts(s) {
+  async function loadDrafts(s, expand = true) {
     if (s.busy) return;
     s.busy = true; s.controller = new AbortController(); draw(s);
     try {
       const result = await rpc(s, 'listDrafts', {});
       if (!Array.isArray(result.drafts)) throw new Error('Private draft list unavailable.');
-      s.drafts = result.drafts.slice(0, 25);
+      s.drafts = result.drafts.slice(0, 25); s.draftsOpen = expand;
       s.message = s.drafts.length ? 'Select an existing private draft to recheck. No files will be uploaded.' : 'No validated private drafts found for this admin account.';
     } catch (error) { if (current(s)) s.message = error.message; }
     finally { if (current(s)) { s.busy = false; draw(s); } }
   }
+  async function manageDraft(s, draft, action) {
+    if(s.busy || navigator.onLine===false)return;
+    if(action==='deleteDraft' && !draft.deleteAfter && !window.confirm('Permanently delete this private draft and its uploaded files? This cannot be undone. Published versions cannot be deleted.'))return;
+    s.busy=true;s.controller=new AbortController();draw(s);
+    try {
+      const result=await rpc(s,action,{draftId:draft.draftId});
+      if(action==='deleteDraft') {
+        if(s.draftId===draft.draftId){release(s);s.preview=null;s.plan=null;s.validated=false;s.publication=null;s.existingDraft=false;}
+        s.message=result.deleted?'Private draft and uploaded files deleted.':
+          'Deletion started. Retry deletion after '+new Date(result.deleteAfter).toLocaleTimeString()+'. This allows existing upload links to expire.';
+        if(!result.deleted)s.showHiddenDrafts=true;
+      }else s.message=action==='hideDraft'?'Draft hidden. Use Show hidden drafts to restore it.':'Draft restored.';
+      const listed=await rpc(s,'listDrafts',{});
+      if(!Array.isArray(listed.drafts))throw new Error('Private draft list unavailable.');
+      s.drafts=listed.drafts.slice(0,25);
+    }catch(error){if(current(s))s.message=error.message;}
+    finally{if(current(s)){s.busy=false;draw(s);}}
+  }
   async function recheckExisting(s, selected = s.draftRecord) {
     if (s.busy || !selected || !current(s)) return;
     if (selected !== s.draftRecord && s.plan && !window.confirm('Switch to this existing private draft? Your current upload remains stored privately.')) return;
+    s.draftsOpen=false;
     s.busy = true; s.controller = new AbortController(); release(s); s.preview = null; s.validated = false; s.publication = null; draw(s);
     try {
       const status = await rpc(s, 'status', { draftId: selected.draftId });
@@ -330,8 +356,14 @@
       : button('Retry same draft', () => run(s)));
     if (!s.busy && (s.view === 'release' || !s.embedded)) section.append(button('Find my private drafts', () => loadDrafts(s)));
     if (Array.isArray(s.drafts) && s.drafts.length && !s.busy) {
-      const list = node('div'); list.append(node('h3', 'My validated private drafts'));
+      const list = node('details'); list.className='ca-draft-list';list.open=!!s.draftsOpen;
+      list.append(node('summary','My private drafts ('+s.drafts.filter(d=>!d.hidden).length+')'));
+      list.addEventListener('toggle',()=>{s.draftsOpen=list.open;});
+      const filter=node('label'),showHidden=node('input');showHidden.type='checkbox';showHidden.checked=!!s.showHiddenDrafts;
+      showHidden.addEventListener('change',()=>{s.showHiddenDrafts=showHidden.checked;draw(s);});
+      filter.append(showHidden,node('span','Show hidden drafts'));list.append(filter);
       for (const draft of s.drafts) {
+        if(draft.hidden&&!s.showHiddenDrafts)continue;
         if (typeof draft.draftId !== 'string' || typeof draft.moduleKey !== 'string'
           || typeof draft.placementId !== 'string' || typeof draft.entryId !== 'string'
           || typeof draft.bucket !== 'string') continue;
@@ -339,7 +371,14 @@
         row.append(node('span', (draft.moduleLabel || draft.moduleKey) + ' / '
           + (draft.entryLabel || draft.entryId) + ' · ' + new Date(draft.createdAt).toLocaleString()
           + (draft.publicationEligible === true ? ' · eligible' : ' · private only')));
-        row.append(button('Select and recheck', () => recheckExisting(s, draft)));
+        const actions=node('div');actions.className='ca-actions';
+        if(!draft.deleteAfter)actions.append(button('Select and recheck', () => recheckExisting(s, draft)));
+        if(!draft.deleteAfter){const hide=button(draft.hidden?'Restore':'Hide',()=>manageDraft(s,draft,draft.hidden?'restoreDraft':'hideDraft'));hide.disabled=navigator.onLine===false;actions.append(hide);}
+        if(!draft.everPublished){
+          const remove=button(draft.deleteAfter?'Retry deletion':'Delete permanently',()=>manageDraft(s,draft,'deleteDraft'));
+          remove.className='ca-danger';remove.disabled=navigator.onLine===false;actions.append(remove);
+        }else actions.append(node('span','Published version — retained for history'));
+        row.append(actions);
         list.append(row);
       }
       section.append(list);
@@ -437,7 +476,7 @@
     open({host,view='standalone',recoveryOnly=false}) {
       close(); if (!allowed()) return;
       active={host,owner:getUserId(),generation:generation(),controller:new AbortController(),urls:[],busy:false,view,recoveryOnly};
-      if (recoveryOnly) void loadDrafts(active);
+      if (recoveryOnly) void loadDrafts(active,false);
       else draw(active);
     },close,canLeave };
   window.addEventListener('mora-auth-ready',()=>{if(active&&!current(active))close();});
