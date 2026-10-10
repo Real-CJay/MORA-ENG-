@@ -48,7 +48,7 @@
     },
     "private-draft-recovery": {
       "revision": 2,
-      "paths": ["supabase/migrations/*_content_draft_management.sql", "tests/content-draft-management.test.cjs", "supabase/migrations/*_content_owned_draft_listing.sql", "supabase/functions/content-upload/*", "js/app_content_studio.js", "js/app_content_upload.js", "quiz_style.css", "index.html", "service-worker.js", "tests/content-upload-fixture.cjs", "tests/content-studio-ui.test.cjs", "tests/v2-publication-flow.test.cjs", "docs/master-plan.md", "docs/stage-12-4-runtime.md"],
+      "paths": ["supabase/migrations/*_content_draft_management.sql", "tests/content-draft-management.test.cjs", "supabase/migrations/*_content_owned_draft_listing.sql", "supabase/functions/content-upload/*", "js/app_content_studio.js", "js/app_content_upload.js", "quiz_style.css", "index.html", "service-worker.js", "tests/content-upload-fixture.cjs", "tests/content-studio-ui.test.cjs", "tests/v2-publication-flow.test.cjs", "docs/master-plan.md", "docs/stage-12-4-runtime.md", "docs/2026-10-10-draft-management-rollout.md"],
       "tests": ["content-studio", "content-uploads", "content-validation", "offline", "sync"],
       "manual": "In Content Studio Tab 6, find and recheck a previously validated private draft. It must show only safe reason labels and issue no new begin/reserve/complete request; guest/student and other-admin access must fail. Hosted SQL and Edge rollout are separate."
     },
