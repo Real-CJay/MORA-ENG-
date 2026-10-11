@@ -1,3 +1,20 @@
+// Delivery and upload share the explicitly configured local/preview origins.
+// Keep delivery-specific production origins additive, without host wildcards.
+export function configuredDeliveryOrigins(upload, delivery, preview, local) {
+  const origins = [upload, delivery].filter(Boolean).join(',').split(',').map(x => x.trim()).filter(Boolean);
+  for (const exact of (preview || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 4)) {
+    try {
+      const url = new URL(exact);
+      if (url.protocol === 'https:' && url.origin === exact) origins.push(exact);
+    } catch { /* Invalid optional preview origin stays denied. */ }
+  }
+  try {
+    const url = new URL(local);
+    if (url.protocol === 'http:' && url.hostname === 'localhost' && url.origin === local) origins.push(local);
+  } catch { /* Invalid optional local origin stays denied. */ }
+  return [...new Set(origins)];
+}
+
 export class DeliveryError extends Error {
   constructor(code, status = 400) { super(code); this.status = status; }
 }
@@ -7,6 +24,7 @@ export function createHandler({ origins, resolve, storage }) {
     const origin = req.headers.get('Origin') || '';
     const isAllowed = origins.includes(origin) || origins.includes('*');
     const corsHeaders = {
+      'Vary': 'Origin',
       ...(isAllowed && origin ? { 'Access-Control-Allow-Origin': origin } : {}),
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
       'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

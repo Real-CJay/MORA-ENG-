@@ -6,6 +6,34 @@ const { fixture, packageFiles, encode } = require('./content-upload-fixture.cjs'
 let f, deliveryHandler, publishedVersionId;
 const scope = { placementId: 'sem1_math', bucket: 'pastUnit', entryId: 'unit_math_one' };
 
+test('delivery uses configured exact upload/local/preview and delivery origins', async () => {
+  const { configuredDeliveryOrigins, createHandler } = await import('../supabase/functions/content-delivery/core.mjs');
+  const origins = configuredDeliveryOrigins('https://example.test', 'https://delivery.test',
+    'https://preview.test', 'http://localhost:4173');
+  assert.deepEqual(origins, ['https://example.test', 'https://delivery.test', 'https://preview.test', 'http://localhost:4173']);
+  let calls = 0;
+  const handler = createHandler({ origins, resolve: async () => { calls++; return { entries: [] }; }, storage: {} });
+  const url = 'https://example.test/delivery?action=list&placementId=sem1_math&bucket=pastPaper';
+  for (const origin of origins) {
+    const response = await handler(new Request(url, { headers: { origin } }));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('access-control-allow-origin'), origin);
+    assert.equal(response.headers.get('vary'), 'Origin');
+    const preflight = await handler(new Request(url, { method: 'OPTIONS', headers: { origin } }));
+    assert.equal(preflight.status, 200);
+    assert.equal(preflight.headers.get('access-control-allow-origin'), origin);
+  }
+  for (const origin of ['http://localhost:4195', 'https://preview.test.evil.test', 'https://malicious.test']) {
+    const response = await handler(new Request(url, { headers: { origin } }));
+    assert.equal(response.status, 403);
+    assert.equal(response.headers.get('access-control-allow-origin'), null);
+    assert.equal((await response.json()).error, 'DELIVERY_ORIGIN_DENIED');
+    assert.equal((await handler(new Request(url, { method: 'OPTIONS', headers: { origin } }))).status, 403);
+  }
+  assert.equal(calls, origins.length, 'denied origins never reach the database');
+  assert.deepEqual(configuredDeliveryOrigins('', '', 'http://preview.test,https://preview.test/path', 'http://evil.test:4173'), []);
+});
+
 before(async () => {
   f = await fixture({ scoped: true });
 
