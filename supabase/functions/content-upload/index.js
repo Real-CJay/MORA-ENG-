@@ -17,7 +17,8 @@ const handler = createHandler({
   // Every publish still revalidates the immutable draft and requires admin auth.
   allowV2Publication: true,
   origins: configuredUploadOrigins(env('UPLOAD_ALLOWED_ORIGINS'), env('UPLOAD_PREVIEW_ORIGIN'), env('UPLOAD_LOCAL_ORIGIN')),
-  storage: createStorage({ AwsClient, account: env('R2_ACCOUNT_ID'), bucket: env('R2_PRIVATE_BUCKET'), accessKeyId: env('R2_ACCESS_KEY_ID'), secretAccessKey: env('R2_SECRET_ACCESS_KEY') }),
+  storage: createStorage({ AwsClient, account: env('R2_ACCOUNT_ID'), bucket: env('R2_PRIVATE_BUCKET'), accessKeyId: env('R2_ACCESS_KEY_ID'), secretAccessKey: env('R2_SECRET_ACCESS_KEY'),
+    onIntegrityFailure: metadata => console.warn(JSON.stringify({ event: 'UPLOAD_INTEGRITY_METADATA', ...metadata })) }),
   async authenticate(token) {
     const { response, data } = await jsonFetch('/auth/v1/user', { headers: { Authorization: token, apikey: env('SUPABASE_ANON_KEY') } });
     if (!response.ok || !data.id || data.is_anonymous) throw new UploadError('SIGN_IN_REQUIRED', 401);
