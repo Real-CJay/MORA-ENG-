@@ -962,7 +962,8 @@ If all units can be assigned from the source, return corrected complete JSON onl
     const canvasWrap = el('div');
     canvasWrap.style.cssText = 'position:relative; overflow:auto; background:#000; border:1px solid #444; max-height:70vh;';
     const canvas = el('canvas');
-    canvas.style.cssText = 'display:block; cursor:crosshair;';
+    canvas.style.cssText = 'display:block; cursor:crosshair; touch-action:none; user-select:none;';
+    canvas.setAttribute('aria-label','PDF crop area — drag with a finger, pen or mouse to select an image');
     const overlay = el('div');
     overlay.style.cssText = 'position:absolute; border:2px dashed #818cf8; background:rgba(129,140,248,0.2); pointer-events:none; display:none;';
     canvasWrap.append(canvas, overlay);
@@ -1135,51 +1136,56 @@ If all units can be assigned from the source, return corrected complete JSON onl
     prevBtn.addEventListener('click', () => { if(s.currentPage > 1) { s.currentPage--; renderPage(); } });
     nextBtn.addEventListener('click', () => { if(s.currentPage < s.pdfNumPages) { s.currentPage++; renderPage(); } });
 
-    let isDrawing = false, startX, startY, currentX, currentY;
-    canvas.addEventListener('mousedown', e => {
-      if (!s.pdfDoc) return;
+    let isDrawing = false, activePointer = null, startX, startY, currentX, currentY;
+    const cropPoint = e => {
       const rect = canvas.getBoundingClientRect();
+      if(!rect.width||!rect.height)return null;
       const scaleX = canvas.width / rect.width;
       const scaleY = canvas.height / rect.height;
-      startX = (e.clientX - rect.left) * scaleX;
-      startY = (e.clientY - rect.top) * scaleY;
+      return {x:Math.max(0,Math.min(canvas.width,(e.clientX-rect.left)*scaleX)),
+        y:Math.max(0,Math.min(canvas.height,(e.clientY-rect.top)*scaleY)),scaleX,scaleY};
+    };
+    const updateSelection = e => {
+      const point=cropPoint(e);if(!point)return;
+      currentX=point.x;currentY=point.y;
+      overlay.style.left = Math.min(startX,currentX)/point.scaleX+'px';
+      overlay.style.top = Math.min(startY,currentY)/point.scaleY+'px';
+      overlay.style.width = Math.abs(currentX-startX)/point.scaleX+'px';
+      overlay.style.height = Math.abs(currentY-startY)/point.scaleY+'px';
+    };
+    const endSelection = (e,cancelled=false) => {
+      if(!isDrawing||e.pointerId!==activePointer)return;
+      if(!cancelled)updateSelection(e);
+      isDrawing=false;const pointer=activePointer;activePointer=null;
+      if(canvas.hasPointerCapture(pointer))canvas.releasePointerCapture(pointer);
+      const valid=!cancelled&&Math.abs(currentX-startX)>20&&Math.abs(currentY-startY)>20;
+      cropControls.style.display=valid?'flex':'none';
+      if(!valid)overlay.style.display='none';
+    };
+    canvas.addEventListener('pointerdown', e => {
+      if (!s.pdfDoc||!current(s)||working(s)||isDrawing||e.isPrimary===false||e.button!==0) return;
+      const point=cropPoint(e);if(!point)return;
+      e.preventDefault();
+      startX=currentX=point.x;startY=currentY=point.y;
+      activePointer=e.pointerId;
       isDrawing = true;
+      canvas.setPointerCapture(activePointer);
       overlay.style.display = 'block';
-      overlay.style.left = (startX / scaleX) + 'px';
-      overlay.style.top = (startY / scaleY) + 'px';
+      overlay.style.left = (startX / point.scaleX) + 'px';
+      overlay.style.top = (startY / point.scaleY) + 'px';
       overlay.style.width = '0px';
       overlay.style.height = '0px';
       cropControls.style.display = 'none';
     });
     
-    canvas.addEventListener('mousemove', e => {
-      if (!isDrawing) return;
-      const rect = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / rect.width;
-      const scaleY = canvas.height / rect.height;
-      currentX = (e.clientX - rect.left) * scaleX;
-      currentY = (e.clientY - rect.top) * scaleY;
-      
-      const x = Math.min(startX, currentX) / scaleX;
-      const y = Math.min(startY, currentY) / scaleY;
-      const w = Math.abs(currentX - startX) / scaleX;
-      const h = Math.abs(currentY - startY) / scaleY;
-      
-      overlay.style.left = x + 'px';
-      overlay.style.top = y + 'px';
-      overlay.style.width = w + 'px';
-      overlay.style.height = h + 'px';
+    canvas.addEventListener('pointermove', e => {
+      if (!isDrawing||e.pointerId!==activePointer) return;
+      e.preventDefault();updateSelection(e);
     });
     
-    canvas.addEventListener('mouseup', () => {
-      if (!isDrawing) return;
-      isDrawing = false;
-      if (Math.abs(currentX - startX) > 20 && Math.abs(currentY - startY) > 20) {
-        cropControls.style.display = 'flex';
-      } else {
-        overlay.style.display = 'none';
-      }
-    });
+    canvas.addEventListener('pointerup', e => endSelection(e));
+    canvas.addEventListener('pointercancel', e => endSelection(e,true));
+    canvas.addEventListener('lostpointercapture', e => endSelection(e,true));
 
     saveCropBtn.addEventListener('click', () => {
       if(working(s)||!current(s))return;

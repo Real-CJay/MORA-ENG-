@@ -4,10 +4,13 @@ let f;before(async()=>{f=await fixture({scoped:true});});beforeEach(async()=>f.r
 class Element{
  constructor(tag){this.tag=tag;this.children=[];this.handlers={};this.isConnected=true;this.textContent='';this.value='';this.files=[];this._style={};}
  get style(){return this._style;}set style(v){this._style=typeof v==='string'?{cssText:v}:v;}
- append(...xs){this.children.push(...xs);}appendChild(x){this.append(x);}replaceChildren(...xs){this.children=xs;}
+ append(...xs){this.children.push(...xs);}prepend(...xs){this.children.unshift(...xs);}appendChild(x){this.append(x);}replaceChildren(...xs){this.children=xs;}
  setAttribute(k,v){this[k]=v;}addEventListener(k,fn){if(fn)(this.handlers[k]||=[]).push(fn);}focus(){}
  querySelector(sel){return all(this).find(x=>sel[0]==='#'?x.id===sel.slice(1):x.tag===sel);}
  click(){if(this.disabled)return;for(const fn of this.handlers.click||[])fn({target:this,preventDefault(){}});}
+ getBoundingClientRect(){return {left:10,top:20,width:200,height:300};}
+ setPointerCapture(id){this.captured=id;}hasPointerCapture(id){return this.captured===id;}releasePointerCapture(){this.captured=null;}
+ getContext(){return {drawImage:(...args)=>{this.drawn=args;}};}toBlob(fn){fn(new Blob(['synthetic image']));}
 }
 const all=e=>[e,...e.children.flatMap(all)],text=e=>all(e).map(x=>x.textContent).join(' ');
 async function settle(host,label){for(let i=0;i<2000;i++){if(text(host).includes(label))return;await new Promise(setImmediate);}assert.fail(text(host));}
@@ -57,6 +60,32 @@ function ui(receipts=new Map()){
  }
  return {c,host,calls,copied,writes,catalog,click,select,input,assemble,receipts};
 }
+test('cropper supports touch, mouse and pen at scaled coordinates and cancels interrupted drags',async()=>{
+ const u=ui();await u.assemble(pack=>{pack.images.synthetic_figure={src:'synthetic_figure.png'};pack.questions[0].body.push({type:'image',assetId:'synthetic_figure'});});
+ u.click('Merge & Save to Studio');u.click('4. Guided Cropping');
+ u.c.pdfjsLib={GlobalWorkerOptions:{},getDocument:()=>({promise:Promise.resolve({numPages:1,destroy(){},getPage:async()=>({getViewport:({scale})=>({width:200*scale,height:300*scale}),render:()=>({promise:Promise.resolve(),cancel(){}})})})})};
+ u.c.document.head={appendChild:script=>script.onload()};
+ const input=all(u.host).find(x=>x.tag==='input'&&x.type==='file');input.files=[{arrayBuffer:async()=>new ArrayBuffer(0)}];
+ await input.handlers.change[0]({target:input});
+ const canvas=all(u.host).find(x=>x.tag==='canvas');assert.match(canvas.style.cssText,/touch-action:none/);
+ const fire=(name,x,y,id=1,type='touch',extra={})=>{for(const fn of canvas.handlers[name]||[])fn({clientX:x,clientY:y,pointerId:id,pointerType:type,isPrimary:true,button:0,preventDefault(){},...extra});};
+ const save=all(u.host).find(x=>x.tag==='button'&&x.textContent==='Save Crop');
+ const controls=all(u.host).find(x=>x.children.includes(save));
+ controls.children.find(x=>x.tag==='select').value='synthetic_figure';
+ fire('pointerdown',30,40);fire('pointermove',100,120,2);assert.equal(canvas.captured,1);
+ fire('pointerup',90,100);assert.equal(canvas.captured,null);assert.equal(controls.style.display,'flex');
+ const created=[],create=u.c.document.createElement;u.c.document.createElement=tag=>{const e=create(tag);created.push(e);return e;};
+ u.click('Save Crop');assert.match(text(u.host),/All images cropped/);
+ const output=created.find(x=>x.tag==='canvas');assert.equal(output.width,120);assert.equal(output.height,120);
+ fire('pointerdown',40,50);fire('pointerup',40,50);assert.equal(controls.style.display,'none');
+ fire('pointerdown',40,50);fire('pointermove',100,150);fire('pointercancel',100,150);assert.equal(controls.style.display,'none');
+ fire('pointerdown',40,50);fire('lostpointercapture',40,50);assert.equal(controls.style.display,'none');
+ fire('pointerdown',150,200,3,'mouse');fire('pointerup',-100,-100,3,'mouse');assert.equal(controls.style.display,'flex');
+ const overlay=all(u.host).find(x=>x.style.cssText?.includes('border:2px dashed'));assert.equal(overlay.style.left,'0px');assert.equal(overlay.style.top,'0px');
+ fire('pointerdown',40,50,4,'pen');fire('pointerup',110,130,4,'pen');assert.equal(controls.style.display,'flex');
+ u.c.MoraContentStudio.close();
+});
+
 test('actual Studio resumes the same unit draft after a lost acknowledgement without auto-publishing',async()=>{
  const u=ui();await u.assemble();u.click('Merge & Save to Studio');u.click('5. Private Testing');u.c.lose='complete';u.click('Upload Private Draft');
  await settle(u.host,'Lost acknowledgement');const begin=u.calls.find(c=>c.action==='begin').payload;assert.equal(begin.placementId,'sem1_math');assert.equal(begin.entryId,'unit_math_one');

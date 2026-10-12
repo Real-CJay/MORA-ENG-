@@ -591,6 +591,20 @@ V2 acceptance set**. Upload it privately and open its verified preview; test
 the eight questions in practice and exam modes. Nothing reaches hosted storage
 or user progress. Hosted database, Edge, student/offline and rollback acceptance
 are still separate before public release.
+# Touch crop repair — 2026-10-10
+
+Local-only frontend repair, assets v112 / shell v120. In Admin → Content Studio
+→ Guided Cropping, load a PDF after importing a synthetic pack with an image.
+Drag one finger diagonally on the PDF canvas; the selection rectangle should
+follow without scrolling the page. Lift your finger, assign the image, and Save
+Crop; the thumbnail should contain the selected region. Repeat at another zoom,
+drag in the opposite direction, and release beyond the canvas edge. Dragging
+with a mouse or pen must still work. A tap or interrupted gesture must not offer
+Save Crop. Scroll outside the canvas normally; use zoom buttons for PDF zoom.
+Do not use real question figures for AI verification. Physical touch-device
+acceptance remains manual; automated pointer regression covers input handling.
+No deployment is performed as part of this repair.
+
 # Studio draft management and Setup workflow — 2026-10-08
 
 Local changes: the private-draft drawer collapses, supports Hide/Restore, and

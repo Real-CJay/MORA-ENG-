@@ -9,6 +9,12 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-10 touch crop repair (local):** Studio Guided Cropping now uses
+  captured pointer events for touch, pen and mouse. Only the PDF canvas disables
+  native touch scrolling; zoom-scaled selection stays inside image boundaries.
+  Interrupted drags discard the selection. No backend or content changes.
+  Frontend assets v112 / shell v120 require a separately authorized deployment.
+
 - **2026-10-08 Studio draft management and folder workflow (local):** private
   drafts use a collapsible list with Hide/Restore and confirmed permanent deletion.
   Published versions cannot be deleted. Cleanup waits 75 seconds for existing
