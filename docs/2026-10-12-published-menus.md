@@ -32,7 +32,13 @@ touch-device crop acceptance remains manual, distinct from its pointer tests.
   fail safely; paging larger catalogs is outside this repair.
 - Counts/labels/actions fit mobile cards. Existing bundled module routes and
   scoring are preserved; their separate hosted-entry section remains available.
-- Frontend assets v113 / app shell v121 include the new classic-script helper.
+- Follow-up menu styling uses the existing module colour automatically for
+  unit-wise cards, blue for full papers, cyan for normal targets and red for hard
+  targets. Icon badges, tinted borders/counts, keyboard focus and selected-unit
+  styling apply to future modules and entries too. Colour metadata accepts only
+  six-digit hex values; invalid/missing values use the established cyan fallback.
+  This changes presentation only, not content, routes, grading or saves.
+- Frontend assets v114 / app shell v122 include the new classic-script helper.
   No Supabase/Edge change, real content inspection, push, or deployment occurred.
 
 ## Verification and boundaries
@@ -78,6 +84,11 @@ production index never loads synthetic data.
 5. Expand Source papers and offline downloads, save each required source, then
    reload offline. Confirm full papers and derived unit practice remain available.
 6. Return to an existing bundled module and confirm its original menus still work.
+7. On all new menu levels, confirm icon badges and coloured borders/counts:
+   module colour for unit-wise, blue for full papers, cyan/red for normal/hard.
+   Select a unit: its card highlights. Empty categories remain disabled. Reload
+   the local app (apply the update banner if present) to load v114. Desktop/mobile
+   synthetic browser checks verify these accents without real backend requests.
 
 The user's localhost can test these changes after refreshing. The production
 Vercel frontend is unchanged until a separately authorized deployment. No paper

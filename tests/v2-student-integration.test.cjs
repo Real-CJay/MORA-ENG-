@@ -26,8 +26,9 @@ test('published unit cards offer mixed selection without selecting full papers',
     {id:'unit_one',bucket:'pastUnit',label:'Unit One'},
     {id:'unit_two',bucket:'pastUnit',label:'Unit Two'},
     {id:'paper_one',bucket:'pastPaper',label:'Paper One'}]}};
-  const ctx={state,escapeHTML:value=>String(value)};
+  const ctx={state,window:{},escapeHTML:value=>String(value)};
   vm.createContext(ctx);
+  vm.runInContext(section('function remoteMenuPresentation(', 'function remoteMenuUnits()'),ctx);
   vm.runInContext(section('function renderRemoteCatalogCards()','function renderPastpaperHome()'),ctx);
   const html=ctx.renderRemoteCatalogCards();
   assert.equal((html.match(/data-remote-select=/g)||[]).length,2);

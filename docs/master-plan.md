@@ -13,7 +13,9 @@ This approves the roadmap direction, not service activation or spending.
   now use full-paper/unit-wise → past/target → normal/hard → year/unit menus.
   Published papers automatically supply unit-wise views using their existing
   question IDs and source versions; target categories use only explicit banks.
-  Existing bundled menus remain unchanged. Assets v113 / shell v121 need a
+  Colour-coded icon/cards now follow the existing module, paper and target
+  accents automatically for future entries as well; quiz/save behavior is unchanged.
+  Existing bundled menus remain unchanged. Assets v114 / shell v122 need a
   separately authorized frontend rollout; see
   [implementation and batch checks](2026-10-12-published-menus.md).
 

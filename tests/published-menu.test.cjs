@@ -41,6 +41,27 @@ test('automatic menu uses all four published buckets, source years, unit members
   h.state.remoteCatalog.view='targetHard';assert.deepEqual(Array.from(h.ctx.remoteMenuUnits(),g=>g.questionCount),[0,1,0]);
   assert.equal(h.ctx.SUBJECTS.synthetic,undefined);
 });
+test('new modules and every menu level inherit safe colour-coded cards',async()=>{
+  const h=harness();
+  h.ctx.window.MoraCurriculum.getModuleInfo=()=>({label:'Synthetic new module',color:'#a78bfa'});
+  await h.ctx.loadRemoteCatalog();
+  const home=h.ctx.renderRemoteSubjectHome();
+  assert.match(home,/--card-color:#a78bfa;--card-shadow:#a78bfa22/);
+  assert.match(home,/--card-color:#7fa3ff;--card-shadow:#7fa3ff22/);
+  assert.match(home,/subject-mode-icon[^>]*>UW/);assert.match(home,/subject-mode-icon[^>]*>FP/);
+  h.state.remoteCatalog.view='targets';
+  assert.match(h.ctx.renderRemoteSubjectHome(),/--card-color:#43d7ff/);
+  assert.match(h.ctx.renderRemoteSubjectHome(),/--card-color:#f87171/);
+  h.state.remoteCatalog.view='targetHard';
+  assert.match(h.ctx.renderRemoteSubjectHome(),/published-entry-card[^>]*style="--card-color:#f87171/);
+  h.state.remoteCatalog.view='units';h.state.remoteCatalog.selectedUnitIds=[1];
+  assert.match(h.ctx.renderRemoteSubjectHome(),/published-entry-card selected[^>]*--card-color:#a78bfa/);
+  h.state.remoteCatalog.view='papers';
+  assert.match(h.ctx.renderRemoteSubjectHome(),/tc-icon[^>]*>Paper/);
+  h.ctx.window.MoraCurriculum.getModuleInfo=()=>({label:'Safe',color:'red;" onmouseover="alert(1)'});
+  const safe=h.ctx.renderRemoteSubjectHome();assert.doesNotMatch(safe,/onmouseover/);
+  assert.equal(h.ctx.remoteMenuPresentation('units').style,'--card-color:#63d7e7;--card-shadow:#63d7e722;');
+});
 test('unit practice reuses paper versions, deduplicates IDs and saves the original sources',async()=>{
   const h=harness();await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.view='units';
   await h.ctx.startRemoteUnits([1]);assert.equal(h.state.screen,'quiz');

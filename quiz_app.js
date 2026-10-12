@@ -4187,8 +4187,20 @@ function renderRemoteSubjectHome() {
   const route=state.curriculumRoute;
   const info=window.MoraCurriculum?.getModuleInfo(state.currentSubject,route?.placementId);
   if(!info)return '<p role="alert">This module is unavailable.</p>';
-  return '<div class="header"><h1>'+escapeHTML(info.label)+'</h1><p>'+escapeHTML(info.desc||'')+'</p></div>'+
+  return '<div class="header"><div class="header-badge" style="'+remoteMenuPresentation().style+'color:var(--card-color);border-color:var(--card-color);">'+
+    escapeHTML(info.label)+'</div><h1>'+escapeHTML(info.label)+'</h1><p>'+escapeHTML(info.desc||'')+'</p></div>'+
     renderRemoteModeMenu();
+}
+
+function remoteMenuPresentation(kind){
+  const info=window.MoraCurriculum?.getModuleInfo(state.currentSubject,state.curriculumRoute?.placementId);
+  // Only validated hex colours enter style attributes; labels remain escaped text.
+  const moduleColor=/^#[0-9a-f]{6}$/i.test(info?.color||'')?info.color:'#63d7e7';
+  const color=kind==='papers'||kind==='pastPaper'?'#7fa3ff':
+    kind==='targets'||kind==='targetNormal'?'#43d7ff':kind==='targetHard'?'#f87171':moduleColor;
+  const icon={unitwise:'UW',units:'PP',pastUnit:'Unit',papers:'FP',pastPaper:'Paper',
+    targets:'TQ',targetNormal:'NT',targetHard:'HT'}[kind]||'Unit';
+  return {style:'--card-color:'+color+';--card-shadow:'+color+'22;',icon};
 }
 
 function remoteMenuUnits(){
@@ -4201,10 +4213,14 @@ function renderRemoteModeMenu(){
   const catalog=state.remoteCatalog;
   if(!['ready','offline'].includes(catalog?.status))return renderRemoteCatalogCards();
   const entries=catalog.entries,view=catalog.view||'home';
-  const card=(title,description,dest,count)=>'<button type="button" class="mode-card quiz-mode-card subject-mode-card'+
-    (!count?' coming-soon-card':'')+'"'+(!count?' disabled aria-disabled="true"':' data-remote-view="'+dest+'"')+
-    '><h2>'+title+'</h2><p>'+description+'</p><div class="subject-mode-meta">'+
-    (count?count+' questions':'Coming soon')+'</div></button>';
+  const card=(title,description,dest,count)=>{
+    const presentation=remoteMenuPresentation(dest);
+    return '<button type="button" class="mode-card quiz-mode-card subject-mode-card published-mode-card'+
+      (!count?' coming-soon-card':'')+'" style="'+presentation.style+'"'+
+      (!count?' disabled aria-disabled="true"':' data-remote-view="'+dest+'"')+
+      '><div class="subject-mode-icon" aria-hidden="true">'+presentation.icon+'</div><h2>'+title+'</h2><p>'+description+
+      '</p><div class="subject-mode-meta">'+(count?count+' questions':'Coming soon')+'</div></button>';
+  };
   const count=buckets=>window.MoraPublishedMenu.count(entries.filter(e=>buckets.includes(e.bucket)));
   const grid=cards=>'<div class="quiz-mode-grid subject-mode-grid">'+cards+'</div>';
   const notice=catalog.status==='offline'?'<p role="status">Offline: showing verified saved copies.</p>':'';
@@ -4220,7 +4236,11 @@ function renderRemoteModeMenu(){
   if(view==='papers')return notice+'<h2>Full Past Papers</h2>'+renderRemoteCatalogCards('pastPaper');
   const units=remoteMenuUnits();
   const title=view==='targetNormal'?'Normal Target Questions':view==='targetHard'?'Hard Target Questions':'Past Paper Questions';
-  const rows=units.map(unit=>'<div class="topic-card published-entry-card"><strong>'+escapeHTML(unit.label)+'</strong><span>'+unit.questionCount+
+  const presentation=remoteMenuPresentation(view);
+  const rows=units.map(unit=>'<div class="topic-card published-entry-card'+
+    (catalog.selectedUnitIds?.includes(unit.unitKey)?' selected':'')+(unit.questionCount?'':' coming-soon-card')+
+    '" style="'+presentation.style+'"><div class="tc-icon" aria-hidden="true">Unit '+unit.unitKey+'</div><strong>'+escapeHTML(unit.label)+
+    '</strong><span class="subject-mode-meta">'+unit.questionCount+
     ' questions</span><div class="published-entry-actions">'+(unit.questionCount?'<label><input type="checkbox" data-remote-unit-select="'+unit.unitKey+'"'+
     (catalog.selectedUnitIds?.includes(unit.unitKey)?' checked':'')+'> Select unit</label> '+
     '<button type="button" class="btn-home" data-remote-unit-start="'+unit.unitKey+'">Start practice</button>': '<span>Coming soon</span>')+'</div></div>').join('');
@@ -4248,8 +4268,10 @@ function renderRemoteCatalogCards(){
   const [bucketFilter=null,entryFilter=null]=arguments;
   const catalog=state.remoteCatalog;
   const rows=['ready','offline'].includes(catalog?.status) ? catalog.entries.filter(item=>
-    (!bucketFilter||item.bucket===bucketFilter)&&(!entryFilter||item.id===entryFilter)).map(item=>
-    '<div class="topic-card published-entry-card"><strong>'+escapeHTML(item.label)+'</strong><span>'+
+    (!bucketFilter||item.bucket===bucketFilter)&&(!entryFilter||item.id===entryFilter)).map(item=>{
+    const presentation=remoteMenuPresentation(item.bucket);
+    return '<div class="topic-card published-entry-card" style="'+presentation.style+'"><div class="tc-icon" aria-hidden="true">'+
+    presentation.icon+'</div><strong>'+escapeHTML(item.label)+'</strong><span class="subject-mode-meta">'+
     (item.bucket==='pastPaper'?'Full paper':'Unit practice')+
     (Number.isSafeInteger(item.questionCount)?' · '+item.questionCount+' questions':'')+'</span><div class="published-entry-actions">'+
     (item.bucket==='pastUnit'&&!bucketFilter?'<label><input type="checkbox" data-remote-select="'+escapeHTML(item.id)+
@@ -4264,7 +4286,7 @@ function renderRemoteCatalogCards(){
       (item.savedVersionId?' <button type="button" class="btn-home" data-remote-entry="'+escapeHTML(item.id)+
         '" data-remote-bucket="'+escapeHTML(item.bucket)+
         '" data-remote-saved>Open saved '+(item.cached?'copy':'version')+'</button>':'') )+
-    '</div></div>').join('') : '';
+    '</div></div>';}).join('') : '';
   const notice=catalog?.status==='error'
     ? '<p role="alert">Could not check published content. <button type="button" data-remote-retry>Retry</button></p>'
     : catalog?.status==='loading' || !catalog

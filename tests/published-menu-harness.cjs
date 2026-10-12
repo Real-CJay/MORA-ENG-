@@ -16,7 +16,7 @@ exports.html=()=>{
     let authGeneration=1,_navigationEpoch=1,SUPABASE_URL='https://synthetic.invalid';const SUBJECTS={},saved=[];
     const escapeHTML=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
     const getUserId=()=> 'guest',isRemoteModule=()=>true;
-    window.MoraCurriculum={getModuleEntries:()=>authored,getModuleInfo:()=>({label:'Synthetic module'})};
+    window.MoraCurriculum={getModuleEntries:()=>authored,getModuleInfo:()=>({label:'Synthetic module',color:'#a78bfa'})};
     window._devV2Transport=async(action,request)=>{
       if(action==='list')return {placementId:'place_one',moduleKey:'synthetic',entries:rows.filter(r=>r.scope.bucket===request.bucket)
         .map(r=>({bucket:r.scope.bucket,entryId:r.scope.entryId,versionId:r.versionId,revision:1}))};
