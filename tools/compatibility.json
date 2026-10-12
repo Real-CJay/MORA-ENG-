@@ -42,7 +42,7 @@
     },
     "v2-catalog": {
       "revision": 5,
-      "paths": ["js/curriculum_registry.js", "js/curriculum_module_adapter.js", "js/app_subject_loader.js", "js/app_published_cache.js", "js/app_offline_cache.js", "quiz_app.js", "service-worker.js", "vercel.json", "tests/curriculum*.cjs", "tests/remote-catalog.test.cjs", "tests/published-cache.test.cjs", "tests/offline.test.cjs", "tests/runtime.test.cjs", "tests/v2-student-integration.test.cjs"],
+      "paths": ["js/curriculum_registry.js", "js/curriculum_module_adapter.js", "js/app_subject_loader.js", "js/app_published_cache.js", "js/app_offline_cache.js", "quiz_app.js", "service-worker.js", "vercel.json", "tests/curriculum*.cjs", "tests/remote-catalog.test.cjs", "tests/published-cache.test.cjs", "tests/offline.test.cjs", "tests/runtime.test.cjs", "tests/v2-student-integration.test.cjs", "js/app_published_menu.js", "tests/published-menu*", "docs/2026-10-12-published-menus.md"],
       "tests": ["curriculum-runtime", "v2-catalog", "runtime", "offline", "published-content", "sync"],
       "manual": "Dynamic V2 catalog, selected-unit mixed practice and offline version control. Confirm fresh direct /admin and /quiz/math links, missing-asset 404, first-selected question ownership, app-shell readiness, cold reload and old-copy retention; hosted published-content network-off verification remains pending."
     },

@@ -1,0 +1,88 @@
+# Published V2 menu parity — 2026-10-12
+
+Approved sequence: verify/commit touch cropping, then implement the published
+module menu as one batch. Touch cropping was committed as `a0c5a10`; physical
+touch-device crop acceptance remains manual, distinct from its pointer tests.
+
+## What changed (local frontend only)
+
+- A database-only module now offers **Unit-wise Papers** and **Full Past Papers**,
+  not a flat list of uploaded entries.
+- Unit-wise → **Past Paper Questions** or **Target Questions**; Target → **Normal**
+  or **Hard**. Empty categories/units are marked Coming soon and disabled.
+- Full-paper cards use published curriculum paper labels/years. Unit cards use
+  the placement's published unit labels/order. Shared placements remain isolated.
+- Past-paper unit views derive automatically from the original papers' numeric
+  question units, alongside any separately published unit bank. No copied bank,
+  duplicate upload, new question ID, or database record is created.
+- Only explicit targetNormal/targetHard sources appear as target questions.
+  Past papers are never relabeled as targets or assigned inferred difficulty.
+- Unit selection supports one or multiple units. It filters original immutable
+  sources before combining and deduplicating them; scored-content conflicts still
+  fail. IDs, owning versions, session source versions, and history contracts stay
+  unchanged. Full papers preserve source order and existing exam behavior.
+- Sources remain available inside a collapsed offline-download section. Existing
+  complete-source cache verifies images before a copy is marked ready. Cold
+  offline menus derive units/counts from the verified saved packs, not the network.
+- Catalog metadata verifies pack hashes and records only IDs, numeric unit
+  membership, and counts. At most three metadata reads run concurrently; images
+  are not downloaded just to show the menu. Pack resources are released afterward.
+- The existing 20-source-per-attempt bound remains. A selection exceeding it now
+  explains the limit instead of silently doing nothing. Catalogs over 100 entries
+  fail safely; paging larger catalogs is outside this repair.
+- Counts/labels/actions fit mobile cards. Existing bundled module routes and
+  scoring are preserved; their separate hosted-entry section remains available.
+- Frontend assets v113 / app shell v121 include the new classic-script helper.
+  No Supabase/Edge change, real content inspection, push, or deployment occurred.
+
+## Verification and boundaries
+
+Synthetic Node tests exercise all four buckets, paper-only automatic unit views,
+source-pinned unit saves/history resolution, multi-unit deduplication, target
+separation, malicious labels, empty units, failed integrity, cold offline menus,
+and account changes during metadata loading. Existing student, delivery, runtime,
+and offline regressions remain required by the compatibility checker.
+
+Desktop and 390px touch-enabled mobile Edge browser checks run the production menu
+and catalog/attempt functions in an explicit local-only harness. They traverse
+full-paper exam (feedback remains locked), derived-unit practice, normal/hard
+navigation, completion with in-memory receipts, and back navigation. No real
+backend is contacted; external font imports are blocked. This does not certify
+hosted account persistence or physical-device cropping.
+
+Run locally:
+
+```powershell
+node --test tests/published-menu.test.cjs tests/remote-catalog.test.cjs tests/v2-student-integration.test.cjs
+$env:MORA_TEST_PORT = '4198'
+node tests/serve.cjs --published-menu
+# In another terminal, with Playwright available:
+node tests/published-menu.browser.cjs
+```
+
+If Playwright is bundled outside normal Node resolution, pass its package path
+as the browser script's first argument. Screenshots go to ignored local reports.
+The harness at `/published-menu-test` is available only with its explicit flag;
+production index never loads synthetic data.
+
+## Manual acceptance (one batch)
+
+1. Reload the local app, then Semester 1 → Common Modules → Computer Science.
+   Confirm Unit-wise Papers and Full Past Papers instead of a basic list.
+2. Full Past Papers → 2024: confirm all questions in original paper order.
+3. Back → Unit-wise Papers → Past Paper Questions: confirm meaningful unit names,
+   accurate counts, one-unit practice, and selecting several units together.
+   No additional Studio upload should be needed for that same published paper.
+4. Unit-wise → Target: show Coming soon if no target banks are published. With
+   explicit banks, Normal/Hard display only their respective units/questions.
+5. Expand Source papers and offline downloads, save each required source, then
+   reload offline. Confirm full papers and derived unit practice remain available.
+6. Return to an existing bundled module and confirm its original menus still work.
+
+The user's localhost can test these changes after refreshing. The production
+Vercel frontend is unchanged until a separately authorized deployment. No paper
+needs re-uploading or re-publication for the local menu repair.
+
+Deviations: none. This is the approved menu repair, not a new numbered stage.
+Escalations: hosted frontend rollout and physical touch-crop acceptance remain
+separate; full Stage 12.4 hosted/offline acceptance is not claimed by these tests.

@@ -40,7 +40,7 @@ TESTS = {
     'sample-runtime': ['node', '--test', 'tests/samples.test.cjs', 'tests/sample-explorer.test.cjs'],
     'offline': ['node', '--test', 'tests/offline.test.cjs'],
     'published-content': ['node', '--test', 'tests/published-content.test.cjs', 'tests/published-cache.test.cjs'],
-    'v2-catalog': ['node', '--test', 'tests/remote-catalog.test.cjs', 'tests/v2-student-integration.test.cjs'],
+    'v2-catalog': ['node', '--test', 'tests/remote-catalog.test.cjs', 'tests/v2-student-integration.test.cjs', 'tests/published-menu.test.cjs'],
     'v2-responses': ['node', '--test', 'tests/v2-responses.test.cjs', 'tests/question-runtime.test.cjs'],
     'v2-attempt': ['node', '--test', 'tests/v2-attempt.test.cjs'],
     'v2-progress': ['node', '--test', 'tests/v2-progress-database.test.cjs', 'tests/v2-attempt-links-database.test.cjs', 'tests/v2-progress-client.test.cjs', 'tests/v2-attempt-review-client.test.cjs', 'tests/v2-history-integration.test.cjs', 'tests/v2-history-review.test.cjs', 'tests/v2-history-retry.test.cjs', 'tests/database.test.cjs', 'tests/outbox.test.cjs'],

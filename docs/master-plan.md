@@ -9,6 +9,14 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-12 published-module menu parity (local):** database-only V2 modules
+  now use full-paper/unit-wise → past/target → normal/hard → year/unit menus.
+  Published papers automatically supply unit-wise views using their existing
+  question IDs and source versions; target categories use only explicit banks.
+  Existing bundled menus remain unchanged. Assets v113 / shell v121 need a
+  separately authorized frontend rollout; see
+  [implementation and batch checks](2026-10-12-published-menus.md).
+
 - **2026-10-10 touch crop repair (local):** Studio Guided Cropping now uses
   captured pointer events for touch, pen and mouse. Only the PDF canvas disables
   native touch scrolling; zoom-scaled selection stays inside image boundaries.

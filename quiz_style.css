@@ -8138,3 +8138,17 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
 .v2-history-review-btn:disabled { opacity: .6; cursor: wait; }
 .v2-history-detail { margin-top: .6rem; }
 .v2-history-review-note { color: var(--text-muted); font-size: .82rem; }
+
+/* Published entry actions are not the bundled three-column topic-card layout. */
+.topic-card.published-entry-card {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch !important;
+  gap: .65rem;
+  min-width: 0;
+  cursor: default;
+}
+.published-entry-card > strong { overflow-wrap: anywhere; }
+.published-entry-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+.published-entry-actions label { display: inline-flex; gap: .4rem; align-items: center; }
+.published-entry-actions .btn-home { margin: 0; }
