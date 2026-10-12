@@ -4,7 +4,7 @@ Approved sequence: verify/commit touch cropping, then implement the published
 module menu as one batch. Touch cropping was committed as `a0c5a10`; physical
 touch-device crop acceptance remains manual, distinct from its pointer tests.
 
-## What changed (local frontend only)
+## What changed (frontend; now deployed)
 
 - A database-only module now offers **Unit-wise Papers** and **Full Past Papers**,
   not a flat list of uploaded entries.
@@ -39,7 +39,9 @@ touch-device crop acceptance remains manual, distinct from its pointer tests.
   six-digit hex values; invalid/missing values use the established cyan fallback.
   This changes presentation only, not content, routes, grading or saves.
 - Frontend assets v114 / app shell v122 include the new classic-script helper.
-  No Supabase/Edge change, real content inspection, push, or deployment occurred.
+  Implementation made no Supabase/Edge change, real content inspection or push.
+  The separately approved frontend rollout now serves these assets at
+  `https://mora-eng.vercel.app`; see [rollout record](2026-10-12-frontend-rollout.md).
 
 ## Verification and boundaries
 
@@ -73,7 +75,8 @@ production index never loads synthetic data.
 
 ## Manual acceptance (one batch)
 
-1. Reload the local app, then Semester 1 → Common Modules → Computer Science.
+1. Reload `https://mora-eng.vercel.app` (apply the update banner if present), then
+   Semester 1 → Common Modules → Computer Science.
    Confirm Unit-wise Papers and Full Past Papers instead of a basic list.
 2. Full Past Papers → 2024: confirm all questions in original paper order.
 3. Back → Unit-wise Papers → Past Paper Questions: confirm meaningful unit names,
@@ -87,13 +90,14 @@ production index never loads synthetic data.
 7. On all new menu levels, confirm icon badges and coloured borders/counts:
    module colour for unit-wise, blue for full papers, cyan/red for normal/hard.
    Select a unit: its card highlights. Empty categories remain disabled. Reload
-   the local app (apply the update banner if present) to load v114. Desktop/mobile
+   the app (apply the update banner if present) to load v114. Desktop/mobile
    synthetic browser checks verify these accents without real backend requests.
 
-The user's localhost can test these changes after refreshing. The production
-Vercel frontend is unchanged until a separately authorized deployment. No paper
-needs re-uploading or re-publication for the local menu repair.
+Both localhost and the approved production alias serve the repaired frontend.
+No paper needs re-uploading or re-publication for the menu repair. Read-only
+production guest menu checks passed on desktop and touch-enabled mobile; the
+synthetic completion tests remain separate from hosted account persistence.
 
 Deviations: none. This is the approved menu repair, not a new numbered stage.
-Escalations: hosted frontend rollout and physical touch-crop acceptance remain
-separate; full Stage 12.4 hosted/offline acceptance is not claimed by these tests.
+Escalations: frontend rollout is complete. Physical touch-crop and full Stage
+12.4 authenticated/offline/rollback acceptance remain separate from these tests.

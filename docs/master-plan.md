@@ -9,15 +9,33 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-- **2026-10-12 published-module menu parity (local):** database-only V2 modules
+- **2026-10-12 frontend rollout complete:** approved frontend commit `99b65ed`
+  was staged on the existing Vercel project and that exact production build was
+  promoted to `https://mora-eng.vercel.app`. Assets v114 / shell v122 include
+  touch cropping and the automatic colour-coded published menus. All 26
+  compatibility suites, synthetic desktop/mobile attempt checks, deployed asset
+  integrity/direct routes, production-origin access checks and read-only hosted
+  guest menus passed. No SQL, Edge deployment, real paper mutation or Git push.
+  Physical touch cropping, authenticated account/offline/rollback acceptance
+  remain distinct; this does not declare all Stage 12.4 acceptance complete.
+  See [rollout evidence and remaining work](2026-10-12-frontend-rollout.md).
+  Recommended next workflow repair: scoped Studio autosave/project recovery,
+  followed by a unified release-readiness checklist. These still need their own
+  implementation scope; no autosave or new storage contract was added here.
+
+- **2026-10-12 published-module menu parity (now deployed):** database-only V2 modules
   now use full-paper/unit-wise → past/target → normal/hard → year/unit menus.
   Published papers automatically supply unit-wise views using their existing
   question IDs and source versions; target categories use only explicit banks.
   Colour-coded icon/cards now follow the existing module, paper and target
   accents automatically for future entries as well; quiz/save behavior is unchanged.
-  Existing bundled menus remain unchanged. Assets v114 / shell v122 need a
-  separately authorized frontend rollout; see
+  Existing bundled menus remain unchanged. Assets v114 / shell v122 are now
+  deployed through the approved rollout above; see
   [implementation and batch checks](2026-10-12-published-menus.md).
+
+The older dated entries below are historical checkpoints, not the current live
+state. In particular, earlier "local only" and "zero public versions" statements
+must not be used to undo the completed rollout or the user's published paper.
 
 - **2026-10-10 touch crop repair (local):** Studio Guided Cropping now uses
   captured pointer events for touch, pen and mouse. Only the PDF canvas disables
