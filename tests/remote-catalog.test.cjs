@@ -12,7 +12,7 @@ function harness(transport,cache){
   const state={screen:'subjectHome',currentSubject:'remote',curriculumRoute:{placementId:'place_one'}};
   const ctx={state,SUBJECTS:{},SUPABASE_URL:'https://synthetic.supabase.co',window:{_devV2Transport:transport,MoraPublishedCache:cache,MoraCurriculum:{getModuleEntries:()=>({
     units:[{id:'unit_one',label:'Unit One'}],papers:[{id:'paper_one',label:'Paper One'}]
-  })}},authGeneration:1,_navigationEpoch:1,renderApp(){},URL,Uint8Array};
+  })},dbLoadV2History:async()=>({answers:[]})},getUserId:()=>null,authGeneration:1,_navigationEpoch:1,renderApp(){},URL,Uint8Array};
   vm.createContext(ctx);vm.runInContext(app.slice(start,end),ctx);return ctx;
 }
 test('remote listing admits only published free entries belonging to this placement',async()=>{

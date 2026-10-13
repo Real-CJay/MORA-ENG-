@@ -1250,7 +1250,7 @@ function showModePickerModal(quizMode, bypassGuestPrompt = false) {
   _modePickerPending = quizMode;
   _modePickerBypass  = bypassGuestPrompt;
   document.getElementById('modePickerModal')?.remove();
-  const s = subj();
+  const s = isRemoteModule() ? {color:remoteMenuPresentation().color} : subj();
   document.body.insertAdjacentHTML('beforeend', `
     <div id="modePickerModal" class="guest-auth-overlay" onclick="if(event.target===this)document.getElementById('modePickerModal')?.remove()">
       <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:20px;padding:1.8rem 1.5rem;max-width:460px;width:calc(100% - 2rem);position:relative;">
@@ -1271,7 +1271,7 @@ function showModePickerModal(quizMode, bypassGuestPrompt = false) {
             onmouseover="this.style.borderColor='#8090c8'" onmouseout="this.style.borderColor='var(--border)'">
             <div style="font-size:1.8rem;margin-bottom:0.6rem;">📝</div>
             <div style="font-size:0.95rem;font-weight:700;color:var(--text);margin-bottom:0.35rem;">Exam</div>
-            <div style="font-size:0.76rem;color:var(--text-muted);line-height:1.55;">All questions at once. Answers revealed only after you submit.</div>
+            <div style="font-size:0.76rem;color:var(--text-muted);line-height:1.55;">${isRemoteModule()?'Timed navigation.':'All questions at once.'} Answers revealed only after you submit.</div>
           </button>
 
         </div>
@@ -2710,21 +2710,48 @@ document.addEventListener('click', event => {
     event.preventDefault();
     const view=remoteView.getAttribute('data-remote-view');
     if(!['home','unitwise','papers','units','targets','targetNormal','targetHard'].includes(view)||!state.remoteCatalog)return;
-    state.remoteCatalog.view=view;state.remoteCatalog.selectedUnitIds=[];
+    state.remoteCatalog.view=view;
+    if(['units','targetNormal','targetHard'].includes(view)){
+      state.remoteCatalog.selectedUnitIds=remoteMenuUnits().filter(u=>u.questionCount).map(u=>u.unitKey);
+      state.remoteCatalog.practiceMode='standard';state.remoteCatalog.practiceCount=20;
+      loadRemotePracticeProgress();
+    }
     renderApp();return;
   }
   const unitSelect=event.target.closest?.('[data-remote-unit-select]');
   if(unitSelect){
     const catalog=state.remoteCatalog,key=Number(unitSelect.getAttribute('data-remote-unit-select'));
     if(!remoteMenuUnits().some(u=>u.unitKey===key&&u.questionCount))return;
-    catalog.selectedUnitIds=(catalog.selectedUnitIds||[]).filter(id=>id!==key);
-    if(unitSelect.checked)catalog.selectedUnitIds.push(key);
+    const prior=catalog.selectedUnitIds||[];
+    catalog.selectedUnitIds=prior.includes(key)?prior.filter(id=>id!==key):[...prior,key];
     renderApp();return;
+  }
+  if(event.target.closest?.('[data-remote-units-all],[data-remote-units-none]')){
+    state.remoteCatalog.selectedUnitIds=event.target.closest('[data-remote-units-all]')?
+      remoteMenuUnits().filter(u=>u.questionCount).map(u=>u.unitKey):[];renderApp();return;
+  }
+  const practiceMode=event.target.closest?.('[data-remote-practice-mode]');
+  if(practiceMode){
+    const mode=practiceMode.getAttribute('data-remote-practice-mode');
+    if(!['standard','weak','smart'].includes(mode)||(!remotePracticeState().ready&&mode!=='standard'))return;
+    state.remoteCatalog.practiceMode=mode;renderApp();return;
+  }
+  const countButton=event.target.closest?.('[data-remote-count]');
+  if(countButton){state.remoteCatalog.practiceCount=Number(countButton.getAttribute('data-remote-count'));renderApp();return;}
+  if(event.target.closest?.('[data-remote-progress-retry]')){loadRemotePracticeProgress();return;}
+  const browse=event.target.closest?.('[data-remote-browse-unit]');
+  if(browse){browseRemoteUnit(Number(browse.getAttribute('data-remote-browse-unit')));return;}
+  const saveUnit=event.target.closest?.('[data-remote-save-unit]');
+  if(saveUnit){
+    const group=remoteMenuUnits().find(u=>u.unitKey===Number(saveUnit.getAttribute('data-remote-save-unit')));
+    if(group)saveRemoteUnitSources(group);
+    return;
   }
   const unitStart=event.target.closest?.('[data-remote-unit-start]');
   if(unitStart||event.target.closest?.('[data-remote-units-start]')){
     event.preventDefault();
-    startRemoteUnits(unitStart?[Number(unitStart.getAttribute('data-remote-unit-start'))]:state.remoteCatalog?.selectedUnitIds||[]);
+    const p=remotePracticeState();if(!p.eligible||(!p.ready&&(p.mode!=='standard'||state.remoteCatalog.progressStatus==='loading')))return;
+    requestRemoteStart(p.rows,unitStart?[Number(unitStart.getAttribute('data-remote-unit-start'))]:state.remoteCatalog?.selectedUnitIds||[]);
     return;
   }
   const retryRemote=event.target.closest?.('[data-remote-retry]');
@@ -2743,8 +2770,7 @@ document.addEventListener('click', event => {
     const bucket=remoteEntry.getAttribute('data-remote-bucket');
     const entry=state.remoteCatalog?.entries.find(item=>item.id===entryId&&item.bucket===bucket);
     if(!entry)return;
-    state.appMode=bucket==='pastPaper'?'fullpaper':bucket.startsWith('target')?'target':'pastpaper';
-    startV2Quiz(false,entry,remoteEntry.hasAttribute('data-remote-saved'));
+    requestRemoteStart(entry,null,remoteEntry.hasAttribute('data-remote-saved'));
     return;
   }
   const remoteSelect=event.target.closest?.('[data-remote-select]');
@@ -2762,7 +2788,7 @@ document.addEventListener('click', event => {
       item.id===id&&item.bucket==='pastUnit'))||[];
     if(selected.length<2||selected.some(item=>!item))return;
     state.appMode='pastpaper';
-    startV2Quiz(false,selected);
+    requestRemoteStart(selected);
     return;
   }
   const moduleCard = event.target.closest?.('[data-curriculum-module]');
@@ -2801,6 +2827,12 @@ document.addEventListener('click', event => {
     selectCurriculumDepartment(departmentBtn.getAttribute('data-curriculum-department') || '');
     return;
   }
+});
+document.addEventListener('change',event=>{
+  if(!event.target.matches?.('[data-remote-count-custom]')||!state.remoteCatalog)return;
+  const value=Number(event.target.value);
+  state.remoteCatalog.practiceCount=Number.isSafeInteger(value)&&value>0?Math.min(5000,value):20;
+  renderApp();
 });
 
 document.addEventListener('click', event => {
@@ -3423,6 +3455,17 @@ function showTimerModal(mode, bypassGuestPrompt = false, previewOnly = false) {
 function beginPendingQuizStart(startMode, examMode) {
   if (_appTutorialActive || _timerPreviewOnly || !startMode) return;
   maybeShowJanudaIntro(() => {
+    if (typeof _remoteQuizStart!=='undefined' && _remoteQuizStart) {
+      const pending=_remoteQuizStart;_remoteQuizStart=null;
+      if(pending.moduleKey===state.currentSubject){
+        if(pending.catalog!==state.remoteCatalog||pending.view!==state.remoteCatalog?.view||pending.owner!==getUserId()||
+          pending.generation!==authGeneration||pending.navigation!==_navigationEpoch||state.screen!=='subjectHome')return;
+        const options={mode:examMode?'exam':'practice',selectionMode:pending.selectionMode,count:pending.count};
+        if(pending.unitKeys)startRemoteUnits(pending.unitKeys,options);
+        else startV2Quiz(false,pending.rows,pending.useSaved,null,options);
+        return;
+      }
+    }
     if (startMode === 'target') {
       startTargetQuiz();
     } else if (examMode) {
@@ -4187,8 +4230,11 @@ function renderRemoteSubjectHome() {
   const route=state.curriculumRoute;
   const info=window.MoraCurriculum?.getModuleInfo(state.currentSubject,route?.placementId);
   if(!info)return '<p role="alert">This module is unavailable.</p>';
+  const view=state.remoteCatalog?.view;
+  const practiceTitle={units:'Past Paper Questions',targetNormal:'Normal Target Questions',targetHard:'Hard Target Questions'}[view];
   return '<div class="header"><div class="header-badge" style="'+remoteMenuPresentation().style+'color:var(--card-color);border-color:var(--card-color);">'+
-    escapeHTML(info.label)+'</div><h1>'+escapeHTML(info.label)+'</h1><p>'+escapeHTML(info.desc||'')+'</p></div>'+
+    escapeHTML(info.label)+'</div><h1>'+escapeHTML(practiceTitle||info.label)+'</h1><p>'+escapeHTML(practiceTitle?
+      'Practice by unit using verified published questions.':info.desc||'')+'</p></div>'+
     renderRemoteModeMenu();
 }
 
@@ -4200,7 +4246,58 @@ function remoteMenuPresentation(kind){
     kind==='targets'||kind==='targetNormal'?'#43d7ff':kind==='targetHard'?'#f87171':moduleColor;
   const icon={unitwise:'UW',units:'PP',pastUnit:'Unit',papers:'FP',pastPaper:'Paper',
     targets:'TQ',targetNormal:'NT',targetHard:'HT'}[kind]||'Unit';
-  return {style:'--card-color:'+color+';--card-shadow:'+color+'22;',icon};
+  return {style:'--card-color:'+color+';--card-shadow:'+color+'22;',icon,color};
+}
+
+function remotePracticeState(){
+  const catalog=state.remoteCatalog,groups=remoteMenuUnits(),selected=catalog?.selectedUnitIds||[];
+  const sources=new Set(groups.filter(u=>selected.includes(u.unitKey)).flatMap(u=>u.sources));
+  const rows=(catalog?.entries||[]).filter(e=>sources.has(e));
+  const questions=window.MoraPublishedMenu.index(rows).filter(q=>selected.includes(q.unit));
+  const ready=catalog?.progressStatus==='ready'&&catalog.progressOwner===getUserId()&&catalog.progressGeneration===authGeneration;
+  const progress=ready?window.MoraPublishedMenu.progress(rows,catalog.progressAnswers):{};
+  const done=questions.filter(q=>progress[q.id]?.completed).length;
+  const mode=catalog?.practiceMode||'standard';
+  const eligible=mode==='weak'?questions.filter(q=>progress[q.id]?.automatic&&progress[q.id].correct===false).length:
+    mode==='standard'&&done<questions.length?questions.length-done:mode==='smart'&&ready?
+      window.MoraPublishedMenu.selectQuestions(questions,progress,'smart',5000,window._appSettings||{},()=>.5).length:questions.length;
+  return {groups,rows,questions,progress,done,ready,mode,eligible};
+}
+
+function renderRemotePracticeSetup(){
+  const catalog=state.remoteCatalog,p=remotePracticeState(),presentation=remoteMenuPresentation(catalog.view);
+  const selected=catalog.selectedUnitIds||[],count=catalog.practiceCount||20;
+  const allSources=new Set(p.groups.flatMap(unit=>unit.sources));
+  const allProgress=p.ready?window.MoraPublishedMenu.progress(catalog.entries.filter(row=>allSources.has(row)),catalog.progressAnswers):{};
+  const chips=p.groups.map(unit=>{
+    const ids=new Set(unit.sources.flatMap(e=>e.questionIndex.filter(q=>q.unit===unit.unitKey).map(q=>q.id)));
+    const answered=[...ids].filter(id=>allProgress[id]?.completed).length;
+    return '<button type="button" class="unit-chip '+(selected.includes(unit.unitKey)?'selected ':'')+(!unit.questionCount?'disabled':'')+
+      '" '+(!unit.questionCount?'disabled':'data-remote-unit-select="'+unit.unitKey+'" aria-pressed="'+selected.includes(unit.unitKey)+'"')+
+      '><span class="unit-chip-code">Unit '+String(unit.unitKey).padStart(2,'0')+'</span><span class="unit-chip-title">'+escapeHTML(unit.label)+
+      '</span><span class="unit-chip-meta">'+(!unit.questionCount?'Coming soon':p.ready?answered+'/'+unit.questionCount+' answered':unit.questionCount+' questions')+'</span></button>';
+  }).join('');
+  const presets=[20,50,100].map(n=>'<button type="button" class="question-count-chip '+(count===n?'selected':'')+
+    '" data-remote-count="'+n+'">'+n+'</button>').join('');
+  const manual=p.questions.filter(q=>['manual','self_mark'].includes(q.grading?.answer?.mode)).length;
+  return '<div class="unit-chip-panel published-practice-setup" style="--unit-accent:'+presentation.color+';">'+
+    '<div class="published-unit-heading"><h2>Select Units</h2><div><button class="btn-home" data-remote-units-all>Select All</button> '+
+    '<button class="btn-home" data-remote-units-none>Deselect All</button></div></div><div class="unit-chip-grid">'+chips+'</div>'+
+    '<div class="unit-chip-hint">Select one unit to browse or save its sources offline. Select multiple units for a mixed quiz.</div>'+
+    (selected.length===1?'<div class="unit-chip-actions"><button data-remote-browse-unit="'+selected[0]+'">Show Selected Unit</button><button data-remote-save-unit="'+selected[0]+'"'+
+      (catalog.status==='offline'||catalog.savingUnit?' disabled':'')+'>'+(catalog.status==='offline'?'Sources saved offline':catalog.savingUnit?'Saving sources…':'Save sources offline')+'</button></div>':'')+'</div>'+
+    '<div class="mode-row">'+[['standard','Standard'],['weak','Weak Areas'],['smart','Smart']].map(([mode,label])=>
+      '<button type="button" class="mode-btn '+(p.mode===mode?'active':'')+'" data-remote-practice-mode="'+mode+'" aria-pressed="'+(p.mode===mode)+'"'+
+      (mode!=='standard'&&!p.ready?' disabled':'')+'>'+label+'</button>').join('')+'</div>'+
+    '<p class="published-practice-status" role="status">'+(p.ready?(p.questions.length-p.done)+' unseen of '+p.questions.length+' questions'+
+      (p.mode==='weak'?' · '+p.eligible+' wrong automatically marked questions':''):
+      catalog.progressStatus==='loading'?'Loading your progress…':'Progress unavailable; Standard uses all selected questions. <button class="btn-home" data-remote-progress-retry>Retry progress</button>')+'</p>'+
+    (manual?'<p class="unit-chip-hint">'+manual+' written/self-marked questions; practice credit stays separate from automatic scores.</p>':'')+
+    '<div class="question-count-picker" style="--count-accent:'+presentation.color+';"><div class="question-count-head"><strong>Questions</strong><small>'+p.eligible+' available</small></div>'+
+    '<div class="question-count-options">'+presets+'<label class="question-count-custom '+(![20,50,100].includes(count)?'selected':'')+'">Custom '+
+    '<input type="number" min="1" max="5000" value="'+count+'" data-remote-count-custom aria-label="Custom question count"></label></div></div>'+
+    '<button type="button" class="start-btn" style="background:'+presentation.color+';" data-remote-units-start'+
+    (!p.eligible||!selected.length||(!p.ready&&(p.mode!=='standard'||catalog.progressStatus==='loading'))?' disabled':'')+'>Start Quiz →</button>';
 }
 
 function remoteMenuUnits(){
@@ -4234,25 +4331,14 @@ function renderRemoteModeMenu(){
     card('Normal Target Questions','Choose units from the normal target bank.','targetNormal',count(['targetNormal']))+
     card('Hard Target Questions','Choose units from the hard target bank.','targetHard',count(['targetHard'])));
   if(view==='papers')return notice+'<h2>Full Past Papers</h2>'+renderRemoteCatalogCards('pastPaper');
-  const units=remoteMenuUnits();
-  const title=view==='targetNormal'?'Normal Target Questions':view==='targetHard'?'Hard Target Questions':'Past Paper Questions';
-  const presentation=remoteMenuPresentation(view);
-  const rows=units.map(unit=>'<div class="topic-card published-entry-card'+
-    (catalog.selectedUnitIds?.includes(unit.unitKey)?' selected':'')+(unit.questionCount?'':' coming-soon-card')+
-    '" style="'+presentation.style+'"><div class="tc-icon" aria-hidden="true">Unit '+unit.unitKey+'</div><strong>'+escapeHTML(unit.label)+
-    '</strong><span class="subject-mode-meta">'+unit.questionCount+
-    ' questions</span><div class="published-entry-actions">'+(unit.questionCount?'<label><input type="checkbox" data-remote-unit-select="'+unit.unitKey+'"'+
-    (catalog.selectedUnitIds?.includes(unit.unitKey)?' checked':'')+'> Select unit</label> '+
-    '<button type="button" class="btn-home" data-remote-unit-start="'+unit.unitKey+'">Start practice</button>': '<span>Coming soon</span>')+'</div></div>').join('');
   // Download the original immutable sources, not a duplicated unit bank.
   const sources=entries.filter(e=>view==='units'?['pastUnit','pastPaper'].includes(e.bucket):e.bucket===view);
-  return notice+'<h2>'+title+'</h2><p>Select one or more units.</p><div class="topic-grid">'+rows+'</div>'+
-    (catalog.selectedUnitIds?.length?'<button type="button" class="btn-home" data-remote-units-start>Start selected units ('+catalog.selectedUnitIds.length+')</button>':'')+
+  return notice+renderRemotePracticeSetup()+
     '<details><summary>Source papers and offline downloads</summary>'+sources.map(e=>renderRemoteCatalogCards(e.bucket,e.id)).join('')+'</details>'+
     (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'');
 }
 
-async function startRemoteUnits(unitKeys){
+async function startRemoteUnits(unitKeys,options=null){
   const catalog=state.remoteCatalog,groups=remoteMenuUnits();
   if(!unitKeys.length||unitKeys.some(key=>!groups.some(u=>u.unitKey===key&&u.questionCount)))return;
   const wanted=new Set(unitKeys),rows=[...new Set(groups.filter(u=>wanted.has(u.unitKey)).flatMap(u=>u.sources))];
@@ -4261,7 +4347,94 @@ async function startRemoteUnits(unitKeys){
     renderApp();return;
   }
   state.appMode=['targetNormal','targetHard'].includes(catalog.view)?'target':'pastpaper';
-  await startV2Quiz(false,rows,false,unitKeys);
+  await startV2Quiz(false,rows,false,unitKeys,options);
+}
+
+function requestRemoteStart(rows,unitKeys=null,useSaved=false){
+  const catalog=state.remoteCatalog;
+  if(!catalog||state.screen!=='subjectHome')return;
+  const first=Array.isArray(rows)?rows[0]:rows;if(!first)return;
+  _remoteQuizStart={catalog,rows,moduleKey:state.currentSubject,unitKeys:unitKeys?.slice(),useSaved,owner:getUserId(),generation:authGeneration,
+    navigation:_navigationEpoch,view:catalog.view,selectionMode:catalog.practiceMode||'standard',count:catalog.practiceCount||20};
+  state.appMode=unitKeys?(['targetNormal','targetHard'].includes(catalog.view)?'target':'pastpaper'):
+    first.bucket==='pastPaper'?'fullpaper':first.bucket.startsWith('target')?'target':'pastpaper';
+  _pendingExamMode=false;
+  showModePickerModal(state.appMode);
+}
+
+async function saveRemoteUnitSources(group){
+  const catalog=state.remoteCatalog;
+  if(catalog?.savingUnit||catalog?.status!=='ready')return;
+  catalog.savingUnit=true;
+  try{
+    for(const row of group.sources){
+      if(state.remoteCatalog!==catalog||state.screen!=='subjectHome')break;
+      await downloadRemoteEntry(row.id,row.bucket);
+      if(catalog.downloadError)break;
+    }
+  }finally{catalog.savingUnit=false;if(state.remoteCatalog===catalog)renderApp();}
+}
+
+async function browseRemoteUnit(unitKey){
+  const catalog=state.remoteCatalog,key=state.currentSubject,generation=authGeneration,owner=getUserId();
+  const group=remoteMenuUnits().find(u=>u.unitKey===unitKey&&u.questionCount);
+  if(!group)return;
+  if(group.sources.length>20){state.v2LoadError='This unit spans more than 20 published sources. Browse its source papers individually.';renderApp();return;}
+  const dialog=document.createElement('dialog');dialog.className='published-browse-dialog';
+  dialog.setAttribute('aria-label','Selected unit questions');
+  const title=document.createElement('h2');title.textContent=group.label;
+  const note=document.createElement('p');note.textContent='Browse only — no answers or progress are saved.';
+  const close=document.createElement('button');close.className='btn-home';close.textContent='Close';
+  const host=document.createElement('div');host.textContent='Loading verified questions…';
+  const nav=document.createElement('div');nav.className='published-browse-nav';
+  dialog.append(close,title,note,nav,host);document.body.append(dialog);dialog.showModal();
+  let entry=null,position=0,mountRequest=0;
+  const cleanup=()=>{mountRequest++;entry?.release();entry=null;dialog.remove();window.removeEventListener('popstate',leave);};
+  const leave=()=>{dialog.close();cleanup();};
+  close.addEventListener('click',leave);dialog.addEventListener('close',cleanup,{once:true});
+  window.addEventListener('popstate',leave,{once:true});
+  const current=()=>dialog.isConnected&&state.remoteCatalog===catalog&&state.currentSubject===key&&
+    generation===authGeneration&&owner===getUserId()&&state.screen==='subjectHome';
+  try{
+    const loaded=[];
+    try{for(const row of group.sources){
+      const scope={project:SUPABASE_URL,moduleKey:key,placementId:row.placementId,bucket:row.bucket,entryId:row.id};
+      const item=catalog.status==='offline'?await window.MoraPublishedCache.openCached(scope):
+        await window.MoraPublishedContent.loadVersion(scope,row.versionId,publishedContentTransport);
+      if(item.versionId!==row.versionId){item.release();throw Error('OFFLINE_VERSION_CHANGED');}
+      loaded.push(window.MoraPublishedMenu.selectUnits(item,[unitKey]));
+    }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
+    }catch(error){for(const item of loaded)item.release();throw error;}
+    if(!current()){entry.release();entry=null;return;}
+    const renderer=await import('/js/question_renderer.js');
+    async function draw(){
+      const request=++mountRequest;if(!current()||!entry)return;
+      nav.replaceChildren();host.textContent='Loading question…';
+      const q=entry.questions[position],own=entry.entryFor?.(q)||entry;
+      for(const [label,delta] of [['Previous',-1],['Next',1]]){
+        const button=document.createElement('button');button.className='btn-home';button.textContent=label;
+        button.disabled=position+delta<0||position+delta>=entry.questions.length;
+        button.addEventListener('click',()=>{position+=delta;draw();});nav.append(button);
+      }
+      const counter=document.createElement('span');counter.textContent=(position+1)+' / '+entry.questions.length;nav.append(counter);
+      try{
+        const images=Object.fromEntries(await Promise.all(own.questionAssets(q).map(async id=>[id,{...own.images[id],src:await own.image(id)}])));
+        if(!current()||request!==mountRequest)return;
+        const context={images,stimuli:own.stimuli},options={questionNumber:position+1,locked:true,hideControls:true};
+        renderer.renderQuestion(host,q,context,options);
+        const reveal=document.createElement('button');reveal.className='btn-home';reveal.textContent='Reveal answer';
+        reveal.addEventListener('click',()=>{
+          const manual=['manual','self_mark'].includes(q.answer.mode);
+          const api=renderer.renderQuestion(host,q,context,{...options,response:manual?undefined:q.answer.value});
+          api.showExplanation();
+          const answer=document.createElement('p');answer.textContent=manual?'Written response — review the model answer/explanation.':
+            q.answer.mode==='matching'?'Correct pairs are displayed above.':'Answer: '+JSON.stringify(q.answer.value);host.append(answer);
+        });host.append(reveal);
+      }catch(_){if(current()&&request===mountRequest){host.textContent='Could not load this question or its images.';
+        const retry=document.createElement('button');retry.className='btn-home';retry.textContent='Retry';retry.addEventListener('click',draw);host.append(retry);}}
+    }
+    await draw();
+  }catch(_){if(current()){host.textContent='Could not load the verified unit. Close and try again.';}else cleanup();}
 }
 
 function renderRemoteCatalogCards(){
@@ -6111,6 +6284,29 @@ bootAuth().then(async () => {
 });
 
 let _remoteCatalogRequest=0;
+let _remoteQuizStart=null;
+let _remoteProgressRequest=0;
+async function loadRemotePracticeProgress(){
+  const catalog=state.remoteCatalog,key=state.currentSubject,owner=getUserId(),generation=authGeneration;
+  if(!catalog||!['ready','offline'].includes(catalog.status))return;
+  const request=++_remoteProgressRequest;
+  catalog.progressStatus='loading';catalog.progressAnswers=[];
+  catalog.progressOwner=owner;catalog.progressGeneration=generation;
+  const current=()=>request===_remoteProgressRequest&&catalog===state.remoteCatalog&&key===state.currentSubject&&
+    owner===getUserId()&&generation===authGeneration;
+  renderApp();
+  try{
+    if(typeof window.dbLoadV2History!=='function')throw Error('PRACTICE_HISTORY_UNAVAILABLE');
+    const history=await window.dbLoadV2History(key);
+    if(!current())return;
+    if(!Array.isArray(history.answers)||history.answers.length>=5000)throw Error('PRACTICE_HISTORY_INCOMPLETE');
+    catalog.progressAnswers=history.answers;catalog.progressStatus='ready';
+  }catch(_){if(!current())return;catalog.progressStatus='error';}
+  if(state.screen==='subjectHome')renderApp();
+}
+window.addEventListener?.('mora-progress-queued',()=>{
+  if(state.screen==='subjectHome'&&state.remoteCatalog)loadRemotePracticeProgress();
+});
 let _remoteAttemptRequest=0;
 async function publishedContentTransport(action,req) {
   if (typeof window._devV2Transport === 'function') return window._devV2Transport(action,req);
@@ -6134,6 +6330,9 @@ async function loadRemoteCatalog() {
     navigation===_navigationEpoch&&state.currentSubject===key&&
     state.curriculumRoute?.placementId===route.placementId&&state.screen==='subjectHome';
   const previousView=state.remoteCatalog?.placementId===route.placementId?state.remoteCatalog.view:'home';
+  const previousSetup=state.remoteCatalog?.placementId===route.placementId?{
+    selectedUnitIds:state.remoteCatalog.selectedUnitIds?.slice(),practiceMode:state.remoteCatalog.practiceMode,
+    practiceCount:state.remoteCatalog.practiceCount}:{};
   state.remoteCatalog={status:'loading',placementId:route.placementId,entries:[],view:previousView};
   renderApp();
   try{
@@ -6191,8 +6390,12 @@ async function loadRemoteCatalog() {
         }
       }catch(_){/* Online catalog still works when offline storage is unavailable. */}
     }
-    state.remoteCatalog={status:'ready',placementId:route.placementId,entries,authored,view:previousView};
-    renderApp();
+    state.remoteCatalog={status:'ready',placementId:route.placementId,entries,authored,view:previousView,...previousSetup};
+    if(['units','targetNormal','targetHard'].includes(previousView)){
+      const available=remoteMenuUnits().filter(u=>u.questionCount).map(u=>u.unitKey);
+      state.remoteCatalog.selectedUnitIds=previousSetup.selectedUnitIds?.filter(id=>available.includes(id))||available;
+    }
+    await loadRemotePracticeProgress();renderApp();
   }catch(error){
     if(current()){
       let entries=[];
@@ -6218,7 +6421,12 @@ async function loadRemoteCatalog() {
       }catch(_){/* Keep the explicit retry state. */}
       if(!current())return;
       state.remoteCatalog={status:entries.length?'offline':'error',placementId:route.placementId,entries,
-        authored:window.MoraCurriculum?.getModuleEntries(key,route.placementId),view:previousView};
+        authored:window.MoraCurriculum?.getModuleEntries(key,route.placementId),view:previousView,...previousSetup};
+      if(entries.length&&['units','targetNormal','targetHard'].includes(previousView)){
+        const available=remoteMenuUnits().filter(u=>u.questionCount).map(u=>u.unitKey);
+        state.remoteCatalog.selectedUnitIds=previousSetup.selectedUnitIds?.filter(id=>available.includes(id))||available;
+      }
+      if(entries.length)await loadRemotePracticeProgress();
       renderApp();
     }
   }
@@ -6260,10 +6468,15 @@ function v2QuestionVersions(entry,questions){
     return [question.id,owner.versionId];
   }));
 }
-async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = false,unitKeys = null) {
+async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = false,unitKeys = null,practiceOptions = null) {
   state.v2LoadError='';
   const s=isRemoteModule()?null:subj();
   const isPaper = state.appMode === 'fullpaper';
+  const isExam=practiceOptions?practiceOptions.mode==='exam':onlyWrong&&state.v2Attempt?
+    state.v2Attempt.complete().mode==='exam':isPaper;
+  const selectionMode=practiceOptions?.selectionMode||'standard',questionCount=practiceOptions?.count||20;
+  if(practiceOptions&&(!['practice','exam'].includes(practiceOptions.mode)||
+    !['standard','weak','smart'].includes(selectionMode)||!Number.isSafeInteger(questionCount)||questionCount<1||questionCount>5000))return;
   const bucket = isPaper ? 'pastPaper' : 'pastUnit';
   const selectedRemote=onlyWrong&&state.v2Attempt?state.v2Scope:remoteSelection;
   const selectedRows=Array.isArray(selectedRemote)?selectedRemote:[selectedRemote].filter(Boolean);
@@ -6299,19 +6512,20 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
 
   if (onlyWrong && state.v2Attempt && state.v2Entry) {
     const wrongIds = [];
-    for (const q of state.v2Entry.questions) {
+    for (const q of state.questions) {
       const fb = state.v2Attempt.feedback(q.id);
       if (fb?.automatic && !fb.correct) wrongIds.push(q.id);
     }
     if (wrongIds.length === 0) { alert('No wrong questions to retry!'); return; }
     
     const ownerId = getUserId();
-    const mode = isPaper ? 'exam' : 'practice';
+    const mode = isExam ? 'exam' : 'practice';
     const retryEntry = state.v2Entry;
     const retryQuestions = retryEntry.questions.filter(q => wrongIds.includes(q.id));
     state.v2Entry = null; // Keep verified assets alive across the new attempt.
     resetQuizAttemptState();
     state.v2Entry = retryEntry;
+    state.v2Scope = scope;
     state.v2Attempt = window.MoraV2Attempt.create({
       moduleKey: scope.moduleKey,
       contentVersionId: state.v2Entry.versionId,
@@ -6331,8 +6545,9 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     state.quizStartTime = Date.now();
     state.quizPausedTotalMs = 0;
     state.quizLastPausedAt = 0;
-    state.screen = isPaper ? 'examQuiz' : 'quiz';
-    if (isPaper) { document.body.classList.add('exam-active'); startTimer(); }
+    state.screen = isExam ? 'examQuiz' : 'quiz';
+    if (isExam) document.body.classList.add('exam-active');
+    startTimer();
     renderApp();
     return;
   }
@@ -6375,14 +6590,28 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     if(!current()){entry.release();return;}
     if(useSaved&&entry.versionId!==remoteSelection.savedVersionId){entry.release();throw Error('OFFLINE_VERSION_CHANGED');}
     
-    const mode = isPaper ? 'exam' : 'practice';
+    let attemptQuestions=entry.questions;
+    if(practiceOptions&&!isPaper){
+      let history;
+      try{if(typeof window.dbLoadV2History!=='function')throw Error('PRACTICE_HISTORY_UNAVAILABLE');
+        history=await window.dbLoadV2History(scope.moduleKey);
+        if(!Array.isArray(history.answers)||history.answers.length>=5000)throw Error('PRACTICE_HISTORY_INCOMPLETE');
+      }catch(error){if(selectionMode!=='standard')throw error;history={answers:[]};}
+      if(!current()){entry.release();return;}
+      const metadata=entry.entries?entry.entries.map(item=>({...window.MoraPublishedMenu.summarize(item),versionId:item.versionId})):
+        [{...window.MoraPublishedMenu.summarize(entry),versionId:entry.versionId}];
+      const progress=window.MoraPublishedMenu.progress(metadata,history.answers);
+      attemptQuestions=window.MoraPublishedMenu.selectQuestions(entry.questions,progress,selectionMode,questionCount,window._appSettings||{});
+      if(!attemptQuestions.length)throw Error('NO_WEAK_QUESTIONS');
+    }
+    const mode = isExam ? 'exam' : 'practice';
     state.v2Attempt = window.MoraV2Attempt.create({
       moduleKey: scope.moduleKey,
       contentVersionId: entry.versionId,
       sources:scope.placementId==='unknown'?[]:v2AttemptSources(entry,scope),
-      questionVersions:v2QuestionVersions(entry,entry.questions),
+      questionVersions:v2QuestionVersions(entry,attemptQuestions),
       ownerId: ownerAtStart === 'guest' ? null : ownerAtStart,
-      questions: entry.questions,
+      questions: attemptQuestions,
       mode,
       saveAnswer: window.dbSaveV2Answer,
       saveSession: window.dbSaveV2Session
@@ -6390,7 +6619,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     state.v2Scope = scope;
     state.v2Entry = entry;
     
-    state.questions = entry.questions;
+    state.questions = attemptQuestions;
     state.current = 0;
     state.answered = false;
     state.score = 0;
@@ -6398,17 +6627,17 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     state.quizStartTime = Date.now();
     state.quizPausedTotalMs = 0;
     state.quizLastPausedAt = 0;
-    state.screen = isPaper ? 'examQuiz' : 'quiz';
-    if (isPaper) {
-      document.body.classList.add('exam-active');
-      startTimer();
-    }
+    state.screen = isExam ? 'examQuiz' : 'quiz';
+    if (isExam) document.body.classList.add('exam-active');
+    if(isExam||practiceOptions)startTimer();
     renderApp();
   } catch (err) {
     if(state.v2Entry!==entry)entry?.release?.();
     if(!current())return;
     console.error('V2 Attempt failed', err);
-    state.v2LoadError='Could not load verified content. Select the quiz again to retry.';
+    state.v2LoadError=err.message==='NO_WEAK_QUESTIONS'?'No automatically wrong questions remain in this selection. Refresh progress or choose Standard.':
+      ['PRACTICE_HISTORY_UNAVAILABLE','PRACTICE_HISTORY_INCOMPLETE'].includes(err.message)?
+      'Progress could not be verified. Retry progress or choose Standard.':'Could not load verified content. Select the quiz again to retry.';
     state.screen = 'subjectHome';
     renderApp();
   }
@@ -6479,7 +6708,7 @@ function renderV2Quiz() {
   const _qDisplayNum = state.current + 1;
   const _qDisplayTot = state.questions.length;
   const pct = (state.current) / (_qDisplayTot) * 100;
-  const isExam = state.appMode === 'fullpaper';
+  const isExam = state.screen === 'examQuiz';
 
   let navButtons = '';
   if (state.current > 0) {
@@ -6503,7 +6732,7 @@ function renderV2Quiz() {
       <div class="q-progress-bar"><div class="q-progress-fill" style="width: ` + pct + `%"></div></div>
       <div class="q-meta">
         <span class="q-count">Question ` + _qDisplayNum + ` of ` + _qDisplayTot + `</span>
-        ` + (isExam ? `<span class="q-timer" id="timerDisplay">--:--</span>` : `<span class="q-score"></span>`) + `
+        <span class="q-timer" id="quiz-timer">` + formatTime(state.countdownLimit>0?state.countdownRemaining:state.timerSeconds||0) + `</span>
       </div>
     </div>
     <div class="q-body" style="padding:0;">
@@ -6595,7 +6824,7 @@ function hydrateV2Question() {
   const attempt = state.v2Attempt;
   const entry = state.v2Entry;
   const questionEntry=entry.entryFor?.(q)||entry;
-  const mode = state.appMode === 'fullpaper' ? 'exam' : 'practice';
+  const mode = state.screen === 'examQuiz' ? 'exam' : 'practice';
   
   const assetIds = questionEntry.questionAssets(q);
   const mount = (renderer, pairs) => {
@@ -6699,6 +6928,7 @@ function leaveV2Results() {
   const returnScreen=state.v2ReturnScreen;
   resetQuizAttemptState();
   state.screen = returnScreen==='history'?'history':'subjectHome';
+  if(state.screen==='subjectHome'&&state.remoteCatalog)loadRemotePracticeProgress();
   renderApp();
 }
 function retryV2Save() {

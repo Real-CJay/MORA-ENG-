@@ -5,7 +5,54 @@
   const buckets=['pastUnit','pastPaper','targetNormal','targetHard'];
   function summarize(entry){
     return {questionCount:entry.questions.length,
-      questionIndex:entry.questions.map(q=>({id:q.id,unit:q.unit}))};
+      questionIndex:entry.questions.map(q=>({id:q.id,unit:q.unit,
+        // Only grading metadata is retained; no question prose, blocks or images.
+        grading:{id:q.id,type:q.type,body:[],answer:structuredClone(q.answer),
+          options:q.options?.map(o=>({label:o.label})),matching:q.matching?{
+            allowReuse:q.matching.allowReuse,left:q.matching.left.map(o=>({id:o.id})),
+            right:q.matching.right.map(o=>({id:o.id}))}:undefined}}))};
+  }
+  function index(entries){
+    const seen=new Set(),items=[];
+    for(const entry of entries)for(const q of entry.questionIndex||[]){
+      if(seen.has(q.id))continue;seen.add(q.id);items.push({...q,versionId:entry.versionId});
+    }
+    return items;
+  }
+  function progress(entries,answers=[]){
+    const latest=new Map();
+    for(const row of answers){
+      const key=row.content_version_id+'|'+row.question_id,prior=latest.get(key);
+      if(!prior||Date.parse(row.answered_at)>Date.parse(prior.answered_at))latest.set(key,row);
+    }
+    const result={};
+    for(const q of index(entries)){
+      const row=latest.get(q.versionId+'|'+q.id);
+      if(!row||!q.grading)continue;
+      try{
+        const mark=root.MoraV2Responses.mark(q.grading,row.response,q.versionId,row.self_assessment??null);
+        if(mark.completed)result[q.id]={automatic:mark.automatic,correct:mark.correct,completed:true};
+      }catch(_){/* Invalid historical responses never become answered or weak. */}
+    }
+    return result;
+  }
+  function selectQuestions(questions,progress={},mode='standard',count=20,settings={},random=Math.random){
+    if(!['standard','weak','smart'].includes(mode)||!Number.isSafeInteger(count)||count<1)throw Error('INVALID_PRACTICE_SELECTION');
+    let pool=questions.slice();
+    if(mode==='weak')pool=pool.filter(q=>progress[q.id]?.automatic&&progress[q.id].correct===false);
+    else if(mode==='standard'){
+      const unseen=pool.filter(q=>!progress[q.id]?.completed);if(unseen.length)pool=unseen;
+    }
+    if(mode==='smart'){
+      const weight=(value,fallback)=>{const n=Number(value??fallback);return Number.isFinite(n)?Math.max(0,Math.min(100,n)):fallback;};
+      const ranked=pool.map(q=>{const p=progress[q.id];
+        const w=!p?weight(settings.sr_weight_never,5):p.automatic&&p.correct===false?
+          weight(settings.sr_weight_wrong,3):weight(settings.sr_weight_correct,0);
+        return {q,w,key:w>0?-Math.log(Math.max(Number.MIN_VALUE,random()))/w:Infinity};});
+      const active=ranked.filter(x=>x.w>0);
+      pool=(active.length?active:ranked.map(x=>({...x,key:random()}))).sort((a,b)=>a.key-b.key).map(x=>x.q);
+    }else for(let i=pool.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+    return pool.slice(0,count);
   }
   function unitGroups(entries,authored,bucket='pastUnit'){
     const candidates=entries.filter(e=>bucket==='pastUnit'
@@ -30,5 +77,5 @@
     return Object.freeze({...entry,questions:Object.freeze(questions),
       attemptQuestions:()=>structuredClone(questions)});
   }
-  root.MoraPublishedMenu=Object.freeze({buckets:Object.freeze(buckets),summarize,unitGroups,count,selectUnits});
+  root.MoraPublishedMenu=Object.freeze({buckets:Object.freeze(buckets),summarize,unitGroups,count,selectUnits,index,progress,selectQuestions});
 })(typeof window!=='undefined'?window:globalThis);

@@ -6122,6 +6122,17 @@ body.exam-active #app {
   margin-top: 0.85rem;
 }
 
+/* Published practice reuses the bundled unit/count/mode components. */
+.published-unit-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap;}
+.published-unit-heading > div {display:flex;gap:8px;flex-wrap:wrap;}
+.published-unit-heading h2 {font-size:1rem;margin:0;}
+.published-unit-heading .btn-home {padding:5px 12px;font-size:.74rem;}
+.published-practice-status {margin:1rem 0;color:var(--text-muted);font-size:.85rem;}
+.published-browse-dialog {width:min(900px,calc(100vw - 32px));max-height:85vh;overflow:auto;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:18px;padding:20px;}
+.published-browse-dialog::backdrop {background:rgba(0,0,0,.7);}
+.published-browse-nav {display:flex;gap:10px;align-items:center;margin:16px 0;}
+.published-practice-setup .unit-chip:focus-visible {outline:2px solid var(--unit-accent);outline-offset:3px;}
+
 .directory-controls {
   display: grid;
   grid-template-columns: 1fr minmax(150px, 190px) minmax(150px, 190px);

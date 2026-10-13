@@ -1,5 +1,10 @@
 # Published V2 menu parity — 2026-10-12
 
+This record covers the deployed hierarchy/colour repair, not complete practice
+setup parity. The later user-approved full-parity batch is local v115 / shell
+v123; see [published practice parity](2026-10-12-published-practice-parity.md).
+Production remains the v114 / shell v122 build described below.
+
 Approved sequence: verify/commit touch cropping, then implement the published
 module menu as one batch. Touch cropping was committed as `a0c5a10`; physical
 touch-device crop acceptance remains manual, distinct from its pointer tests.

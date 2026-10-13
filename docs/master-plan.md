@@ -9,6 +9,19 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-12 published practice setup parity (local):** the user's “full
+  parity” request adds unit chips, bulk selection, version-aware answered counts,
+  Standard/Weak Areas/Smart, count presets/custom counts, read-only unit browsing,
+  source downloads, and the existing practice/exam/timer chooser to database-only
+  published modules. New curriculum/Studio entries inherit this automatically.
+  Bundled menus and progress contracts stay unchanged. V2 Smart uses latest
+  wrong/unseen status; the legacy repeated-miss counter is not available for V2.
+  Offline/unavailable history is explicitly unknown, not invented unseen progress.
+  Assets v115 / shell v123 are local only; production remains v114 / shell v122.
+  See [scope, tests and one-batch manual acceptance](2026-10-12-published-practice-parity.md).
+  This approved parity batch precedes the separately scoped Studio autosave work;
+  it does not authorize another deployment, new performance schema or push.
+
 - **2026-10-12 frontend rollout complete:** approved frontend commit `99b65ed`
   was staged on the existing Vercel project and that exact production build was
   promoted to `https://mora-eng.vercel.app`. Assets v114 / shell v122 include

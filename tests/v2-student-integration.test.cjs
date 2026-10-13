@@ -205,12 +205,12 @@ test('retry wrong answers excludes ungraded written work',async()=>{
   const questions=[{id:'written'},{id:'auto_wrong'}];
   const pinned={moduleKey:'shared',placementId:'place_one',bucket:'pastUnit',entryId:'unit_one'};
   const state={screen:'results',appMode:'pastpaper',currentSubject:'shared',topics:[],
-    curriculumRoute:{placementId:'place_one'},v2Scope:pinned,
-    v2Entry:{versionId:'v1',questions},v2Attempt:{feedback:id=>id==='written'
+    curriculumRoute:{placementId:'place_one'},v2Scope:pinned,questions,
+    v2Entry:{versionId:'v1',questions},v2Attempt:{complete:()=>({mode:'practice'}),feedback:id=>id==='written'
       ? {automatic:false,correct:null}:{automatic:true,correct:false}}};
   const ctx={state,SUBJECTS:{shared:{key:'shared'}},window:{MoraV2Attempt:{create:()=>({})},
     dbSaveV2Answer(){},dbSaveV2Session(){}},isRemoteModule:()=>false,subj:()=>({key:'shared'}),
-    getUserId:()=> 'student_one',resetQuizAttemptState(){},renderApp(){},
+    getUserId:()=> 'student_one',resetQuizAttemptState(){},renderApp(){},startTimer(){},
     document:{addEventListener(){},body:{classList:{add(){}}}},alert:message=>{throw Error(message)},Date};
   vm.createContext(ctx);
   vm.runInContext(section('let _remoteCatalogRequest=0;','function renderV2Quiz'),ctx);

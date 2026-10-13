@@ -15,10 +15,11 @@ function harness(f=fixture()){
   const ctx={state,SUBJECTS:{},SUPABASE_URL:'https://synthetic.invalid',window:{
     _devV2Transport:f.transport,MoraPublishedContent:globalThis.MoraPublishedContent,MoraPublishedMenu:globalThis.MoraPublishedMenu,
     MoraV2Attempt:globalThis.MoraV2Attempt,MoraCurriculum:{getModuleEntries:()=>f.authored,getModuleInfo:()=>({label:'Synthetic module'})},
+    dbLoadV2History:async()=>({answers:[]}),
     dbSaveV2Answer:async(...args)=>{saved.push(['answer',...args]);return args.at(-1).operationId;},
     dbSaveV2Session:async(...args)=>{saved.push(['session',...args]);return args.at(-1).operationId;}},
     isRemoteModule:()=>true,getUserId:()=>null,authGeneration:1,_navigationEpoch:1,
-    resetQuizAttemptState(){state.v2Attempt=null;state.v2Entry=null;},renderApp(){},startTimer(){},
+    resetQuizAttemptState(){state.v2Attempt=null;state.v2Entry=null;state.v2Scope=null;},renderApp(){},startTimer(){},formatTime:()=> '0:00',
     document:{addEventListener(){},body:{classList:{add(){}}}},URL,Uint8Array,Date,console,
     escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
     alert:message=>{throw Error(message)}};
@@ -55,7 +56,8 @@ test('new modules and every menu level inherit safe colour-coded cards',async()=
   h.state.remoteCatalog.view='targetHard';
   assert.match(h.ctx.renderRemoteSubjectHome(),/published-entry-card[^>]*style="--card-color:#f87171/);
   h.state.remoteCatalog.view='units';h.state.remoteCatalog.selectedUnitIds=[1];
-  assert.match(h.ctx.renderRemoteSubjectHome(),/published-entry-card selected[^>]*--card-color:#a78bfa/);
+  assert.match(h.ctx.renderRemoteSubjectHome(),/unit-chip-panel[^>]*--unit-accent:#a78bfa/);
+  assert.match(h.ctx.renderRemoteSubjectHome(),/unit-chip selected/);
   h.state.remoteCatalog.view='papers';
   assert.match(h.ctx.renderRemoteSubjectHome(),/tc-icon[^>]*>Paper/);
   h.ctx.window.MoraCurriculum.getModuleInfo=()=>({label:'Safe',color:'red;" onmouseover="alert(1)'});
@@ -132,4 +134,153 @@ test('broken pack verification leaves a retry state instead of invented menu cou
   await h.ctx.loadRemoteCatalog();assert.equal(h.state.remoteCatalog.status,'error');
   assert.match(h.ctx.renderRemoteSubjectHome(),/Could not check published content/);
   assert.doesNotMatch(h.ctx.renderRemoteSubjectHome(),/data-remote-unit-start/);
+});
+
+async function answerRow(h,index,questionIndex,value){
+  const row=h.f.rows[index],entry=await globalThis.MoraPublishedContent.loadVersion(row.scope,row.versionId,h.f.transport);
+  const q=entry.questions[questionIndex];
+  const response=globalThis.MoraV2Responses.capture(q,value,entry.versionId);entry.release();
+  return {module_key:'synthetic',content_version_id:row.versionId,question_id:q.id,response,
+    self_assessment:null,answered_at:'2026-10-12T00:00:00Z'};
+}
+test('full setup renders unit chips, bulk selection, progress modes and count controls safely',async()=>{
+  const h=harness();await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.view='units';h.state.remoteCatalog.selectedUnitIds=[1,2];
+  const html=h.ctx.renderRemoteSubjectHome();
+  for(const part of ['unit-chip-grid','Select All','Deselect All','Standard','Weak Areas','Smart','Custom','Start Quiz','3 unseen'])assert.ok(html.includes(part),part);
+  assert.match(html,/0\/2 answered/);assert.match(html,/data-remote-count="50"/);
+  assert.equal((html.match(/<h1>/g)||[]).length,1);
+  assert.doesNotMatch(html,/data-remote-unit-start/);
+});
+test('standard selects unseen questions and respects a custom count without changing source identity',async()=>{
+  const h=harness(),seen=await answerRow(h,0,0,'b');
+  h.ctx.window.dbLoadV2History=async()=>({answers:[seen]});await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.view='units';
+  h.state.remoteCatalog.selectedUnitIds=[1,2];
+  assert.equal(h.ctx.remotePracticeState().done,1);
+  await h.ctx.startRemoteUnits([1,2],{mode:'practice',selectionMode:'standard',count:1});
+  assert.equal(h.state.questions.length,1);assert.notEqual(h.state.questions[0].id,'synthetic_Q001');
+  const q=h.state.questions[0];h.state.v2Attempt.setAnswer(q.id,'b');h.state.v2Attempt.complete();await h.state.v2Attempt.persist();
+  assert.equal(h.saved.find(r=>r[0]==='answer')[2].contentVersionId,h.state.v2Entry.entryFor(q).versionId);
+  h.state.v2Entry.release();
+});
+test('weak mode uses only latest wrong automatic responses in the exact owning version',async()=>{
+  const h=harness(),wrong=await answerRow(h,1,1,'a'),obsolete=await answerRow(h,1,0,'a');
+  h.ctx.window.dbLoadV2History=async()=>({answers:[wrong,obsolete]});await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.view='units';
+  await h.ctx.startRemoteUnits([1,2],{mode:'exam',selectionMode:'weak',count:20});
+  assert.deepEqual(Array.from(h.state.questions,q=>q.id),['synthetic_Q002']);assert.equal(h.state.screen,'examQuiz');
+  assert.throws(()=>h.state.v2Attempt.feedback('synthetic_Q002'),/EXAM_FEEDBACK_LOCKED/);h.state.v2Entry.release();
+});
+test('manual work never enters weak mode; smart prioritizes unseen/wrong and standard reuses an all-done pool',()=>{
+  const questions=[{id:'right'},{id:'wrong'},{id:'unseen'},{id:'manual'}];
+  const progress={right:{completed:true,automatic:true,correct:true},wrong:{completed:true,automatic:true,correct:false},
+    manual:{completed:true,automatic:false,correct:null}};
+  const select=globalThis.MoraPublishedMenu.selectQuestions;
+  assert.deepEqual(select(questions,progress,'weak',20).map(q=>q.id),['wrong']);
+  assert.deepEqual(select(questions,progress,'smart',20,{},()=>.5).map(q=>q.id),['unseen','wrong']);
+  assert.deepEqual(select(questions,progress,'standard',20).map(q=>q.id),['unseen']);
+  assert.equal(select(questions,{...progress,unseen:{completed:true}},'standard',2).length,2);
+  assert.throws(()=>select(questions,progress,'bogus',1),/INVALID_PRACTICE/);
+});
+test('full-paper practice preserves every question in paper order, while presentation follows chosen mode',async()=>{
+  const h=harness();await h.ctx.loadRemoteCatalog();h.state.appMode='fullpaper';
+  const row=h.state.remoteCatalog.entries.find(e=>e.id==='paper_2024');
+  await h.ctx.startV2Quiz(false,row,false,null,{mode:'practice',selectionMode:'smart',count:1});
+  assert.equal(h.state.screen,'quiz');assert.deepEqual(Array.from(h.state.questions,q=>q.source.order),[1,2]);
+  vm.runInContext(section('function renderV2Quiz()', 'function revealV2Navigation()'),h.ctx);
+  assert.match(h.ctx.renderV2Quiz(),/Check<\/button>/);h.state.v2Entry.release();
+});
+test('failed or late account history never shows invented progress or enables weak/smart',async()=>{
+  const h=harness();h.ctx.window.dbLoadV2History=async()=>{throw Error('network');};
+  await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.view='units';h.state.remoteCatalog.selectedUnitIds=[1];
+  assert.equal(h.state.remoteCatalog.progressStatus,'error');assert.equal(h.ctx.remotePracticeState().ready,false);
+  assert.match(h.ctx.renderRemoteSubjectHome(),/Standard uses all selected questions/);
+  assert.match(h.ctx.renderRemoteSubjectHome(),/data-remote-practice-mode="weak"[^>]*disabled/);
+  await h.ctx.startRemoteUnits([1],{mode:'practice',selectionMode:'standard',count:1});
+  assert.equal(h.state.questions.length,1);h.state.v2Entry.release();
+  h.state.screen='subjectHome';let release;
+  h.ctx.window.dbLoadV2History=()=>new Promise(resolve=>{release=resolve;});
+  const pending=h.ctx.loadRemotePracticeProgress();h.ctx.authGeneration++;release({answers:[]});await pending;
+  assert.equal(h.ctx.remotePracticeState().ready,false);
+});
+
+test('capped or absent history stays explicitly unknown instead of reporting everything unseen',async()=>{
+  const h=harness();h.ctx.window.dbLoadV2History=async()=>({answers:Array(5000).fill({})});
+  await h.ctx.loadRemoteCatalog();assert.equal(h.state.remoteCatalog.progressStatus,'error');
+  delete h.ctx.window.dbLoadV2History;await h.ctx.loadRemotePracticeProgress();
+  assert.equal(h.state.remoteCatalog.progressStatus,'error');
+});
+
+test('count-limited wrong retry includes only attempted questions and retains practice mode',async()=>{
+  const h=harness();await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.view='units';
+  await h.ctx.startRemoteUnits([1,2],{mode:'practice',selectionMode:'standard',count:1});
+  const q=h.state.questions[0];h.state.v2Attempt.setAnswer(q.id,'a');h.state.v2Attempt.complete();
+  await h.ctx.startV2Quiz(true);
+  assert.deepEqual(Array.from(h.state.questions,item=>item.id),[q.id]);
+  assert.equal(h.state.screen,'quiz');assert.equal(h.state.v2Scope.placementId,'place_one');
+  h.state.v2Attempt.setAnswer(q.id,'a');assert.equal(h.state.v2Attempt.complete().mode,'practice');
+  await h.ctx.startV2Quiz(true);assert.equal(h.state.questions[0].id,q.id);h.state.v2Entry.release();
+});
+
+test('latest corrected response wins; incomplete, obsolete and manual responses are not automatic weaknesses',async()=>{
+  const h=harness(),wrong=await answerRow(h,0,0,'a');
+  const corrected={...await answerRow(h,0,0,'b'),answered_at:'2026-10-12T01:00:00Z'};
+  const entry=await globalThis.MoraPublishedContent.loadVersion(h.f.rows[0].scope,h.f.rows[0].versionId,h.f.transport);
+  const data={...globalThis.MoraPublishedMenu.summarize(entry),versionId:entry.versionId};entry.release();
+  const p=globalThis.MoraPublishedMenu.progress([data],[wrong,corrected]);
+  assert.equal(p.synthetic_Q001.correct,true);
+  const pending={...corrected,response:{...corrected.response,value:null},answered_at:'2026-10-12T02:00:00Z'};
+  assert.equal(globalThis.MoraPublishedMenu.progress([data],[corrected,pending]).synthetic_Q001,undefined);
+  const manual={id:'synthetic_written',type:'written',body:[],answer:{mode:'manual'}};
+  const manualData={versionId:'synthetic_version',questionIndex:[{id:manual.id,unit:1,grading:manual}]};
+  const response=globalThis.MoraV2Responses.capture(manual,'Synthetic written response','synthetic_version');
+  const manualProgress=globalThis.MoraPublishedMenu.progress([manualData],[{question_id:manual.id,content_version_id:'synthetic_version',response}]);
+  assert.equal(manualProgress[manual.id].completed,true);assert.equal(manualProgress[manual.id].automatic,false);
+  assert.equal(globalThis.MoraPublishedMenu.selectQuestions([manual],manualProgress,'weak',20).length,0);
+});
+
+test('pending mode choice is account/view pinned and never hijacks a later bundled start',async()=>{
+  const h=harness();await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.view='units';
+  let starts=0;Object.assign(h.ctx,{_appTutorialActive:false,_timerPreviewOnly:false,maybeShowJanudaIntro:fn=>fn(),
+    showModePickerModal(){},_pendingExamMode:false,startQuiz(){starts++;}});
+  vm.runInContext(section('function beginPendingQuizStart(', 'function selectPresetTimer('),h.ctx);
+  h.ctx.requestRemoteStart(h.state.remoteCatalog.entries,[1]);h.ctx.authGeneration++;
+  h.ctx.beginPendingQuizStart('pastpaper',false);assert.equal(starts,0);assert.equal(h.state.screen,'subjectHome');
+  h.ctx.requestRemoteStart(h.state.remoteCatalog.entries,[1]);h.state.remoteCatalog.view='papers';
+  h.ctx.beginPendingQuizStart('pastpaper',false);assert.equal(starts,0);
+  h.ctx.requestRemoteStart(h.state.remoteCatalog.entries,[1]);h.state.currentSubject='bundled';
+  h.ctx.beginPendingQuizStart('pastpaper',false);assert.equal(starts,1);
+});
+
+test('target chip progress uses its own source version when an ID is also present in past papers',async()=>{
+  const h=harness();await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.view='targetNormal';
+  const target=h.state.remoteCatalog.entries.find(row=>row.bucket==='targetNormal');
+  const q=target.questionIndex[0];q.id='synthetic_Q001';q.grading.id=q.id;
+  h.state.remoteCatalog.selectedUnitIds=[1];h.state.remoteCatalog.progressAnswers=[{question_id:q.id,
+    content_version_id:target.versionId,response:globalThis.MoraV2Responses.capture(q.grading,'b',target.versionId)}];
+  assert.equal(h.ctx.remotePracticeState().done,1);
+  assert.match(h.ctx.renderRemoteSubjectHome(),/1\/1 answered/);
+});
+
+test('catalog refresh preserves setup choices while first entry into a practice view selects available units',async()=>{
+  const h=harness();await h.ctx.loadRemoteCatalog();Object.assign(h.state.remoteCatalog,{view:'units',
+    selectedUnitIds:[2],practiceMode:'smart',practiceCount:50});
+  await h.ctx.loadRemoteCatalog();assert.deepEqual(Array.from(h.state.remoteCatalog.selectedUnitIds),[2]);
+  assert.equal(h.state.remoteCatalog.practiceMode,'smart');assert.equal(h.state.remoteCatalog.practiceCount,50);
+  delete h.state.remoteCatalog.selectedUnitIds;await h.ctx.loadRemoteCatalog();
+  assert.deepEqual(Array.from(h.state.remoteCatalog.selectedUnitIds),[1,2]);
+});
+
+test('one-unit offline action downloads original sources sequentially and stops on failed verification',async()=>{
+  const h=harness();let active=0,max=0,downloads=[];
+  h.ctx.window.MoraPublishedCache={listReady:async()=>[],download:async scope=>{
+    active++;max=Math.max(max,active);downloads.push(scope.entryId);await new Promise(setImmediate);active--;
+    return {versionId:h.f.rows.find(row=>row.scope.bucket===scope.bucket&&row.scope.entryId===scope.entryId).versionId};
+  }};
+  await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.view='units';
+  const group=h.ctx.remoteMenuUnits().find(unit=>unit.unitKey===1);
+  await h.ctx.saveRemoteUnitSources(group);assert.equal(max,1);
+  assert.deepEqual(downloads,Array.from(group.sources,row=>row.id));assert.equal(h.state.remoteCatalog.savingUnit,false);
+  downloads=[];h.ctx.window.MoraPublishedCache.download=async scope=>{downloads.push(scope.entryId);throw Error('bad asset');};
+  const prior=group.sources[0].savedVersionId;await h.ctx.saveRemoteUnitSources(group);
+  assert.equal(downloads.length,1);assert.equal(group.sources[0].savedVersionId,prior);
+  assert.match(h.state.remoteCatalog.downloadError,/previous copy was kept/);
 });
