@@ -131,3 +131,9 @@ actions. The legacy multi-miss weight remains a documented parity gap; choose a
 separately scoped V2 performance-counter design before promising that behavior.
 Studio autosave remains the previously recommended next workflow repair, not
 implemented in this batch.
+
+User update, 2026-10-13: **defer Smart behavior until the quiz is finished**.
+The master roadmap schedules that discussion after Stage 14 release readiness;
+it is not a blocker for the current quiz work. Also review the legacy startup's
+unseen-first filtering and empty zero-weight fallback; do not copy those quirks
+into V2 or change either engine before agreeing on the intended behavior.

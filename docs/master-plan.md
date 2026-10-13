@@ -9,6 +9,17 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-13 Smart behavior deferred by the user:** leave both bundled and
+  V2 Smart unchanged while finishing the quiz. Revisit the intended behavior
+  after **Stage 14 — Quiz release readiness**, before beginning the later mobile
+  work; this is a follow-up checkpoint, not a renumbered/new stage. Review unseen/
+  wrong mixing, repeated-miss weighting, the legacy unseen-first startup filter,
+  its all-correct zero-weight fallback, manual exclusion and version-safe history.
+  Agree on behavior and any counter/history changes before implementation.
+  Next scoped workflow work remains Studio autosave/project recovery, then the
+  unified release-readiness checklist. Local v115 parity rollout and remaining
+  authenticated/offline acceptance are separate gates, not automatic deployments.
+
 - **2026-10-12 published practice setup parity (local):** the user's “full
   parity” request adds unit chips, bulk selection, version-aware answered counts,
   Standard/Weak Areas/Smart, count presets/custom counts, read-only unit browsing,
@@ -550,6 +561,13 @@ Enrollment records are account-owned and distinct from future purchase permissio
 ### 14 — Quiz release readiness
 
 Verify repaired flows, dynamic curriculum, enrollment and offline behavior. Integrate manually reviewed CS content only when ready and live-compatible; otherwise release existing modules.
+
+After this stage is complete, remind the user to revisit **Smart behavior**
+(deferred on 2026-10-13). Decide the intended bundled/V2 selection rules and
+whether to add version-safe repeated-miss counters; test legacy unseen filtering
+and the zero-weight fallback. Do not change Smart before that discussion or
+silently make it a prerequisite for finishing the core quiz. Keep stage numbering
+unchanged; this is a post-readiness follow-up before Stage 15.
 
 ### 15 — Mobile approach and cost approval
 
