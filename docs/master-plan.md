@@ -9,6 +9,18 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-13 Studio autosave/project recovery (local):** authoring work now
+  has a separate account/backend-scoped IndexedDB store. Setup, pasted JSON,
+  chunk analysis/chunks, merged JSON and PNG crops can be saved and explicitly
+  restored after reload; restored content is revalidated against current
+  curriculum and schema. PDFs must be reselected. Conflicts pause autosave and
+  offer a new copy; failed writes retain the previous snapshot. No student
+  progress/auth/upload receipt storage was changed and nothing auto-publishes.
+  Assets v116 / shell v124 remain local; production stays v114 / shell v122.
+  See [recovery limits and batch acceptance](2026-10-13-studio-recovery.md).
+  Next scoped workflow work is the unified release-readiness checklist; current
+  frontend rollout and hosted acceptance require separate authorization.
+
 - **2026-10-13 Smart behavior deferred by the user:** leave both bundled and
   V2 Smart unchanged while finishing the quiz. Revisit the intended behavior
   after **Stage 14 — Quiz release readiness**, before beginning the later mobile

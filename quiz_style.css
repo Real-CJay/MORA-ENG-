@@ -6132,6 +6132,11 @@ body.exam-active #app {
 .published-browse-dialog::backdrop {background:rgba(0,0,0,.7);}
 .published-browse-nav {display:flex;gap:10px;align-items:center;margin:16px 0;}
 .published-practice-setup .unit-chip:focus-visible {outline:2px solid var(--unit-accent);outline-offset:3px;}
+.studio-recovery {border:1px solid var(--border);border-radius:12px;padding:12px;margin:12px 0 20px;}
+.studio-recovery p {font-size:.82rem;color:var(--text-muted);}
+.studio-recovery summary {cursor:pointer;}
+.studio-recovery details > div {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;}
+.studio-recovery .btn-home {font-size:.8rem;padding:6px 10px;margin:4px;}
 
 .directory-controls {
   display: grid;

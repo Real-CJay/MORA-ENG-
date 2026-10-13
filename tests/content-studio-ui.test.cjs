@@ -10,12 +10,12 @@ class Element{
  click(){if(this.disabled)return;for(const fn of this.handlers.click||[])fn({target:this,preventDefault(){}});}
  getBoundingClientRect(){return {left:10,top:20,width:200,height:300};}
  setPointerCapture(id){this.captured=id;}hasPointerCapture(id){return this.captured===id;}releasePointerCapture(){this.captured=null;}
- getContext(){return {drawImage:(...args)=>{this.drawn=args;}};}toBlob(fn){fn(new Blob(['synthetic image']));}
+ getContext(){return {drawImage:(...args)=>{this.drawn=args;}};}toBlob(fn){fn(new Blob(['synthetic image'],{type:'image/png'}));}
 }
 const all=e=>[e,...e.children.flatMap(all)],text=e=>all(e).map(x=>x.textContent).join(' ');
 async function settle(host,label){for(let i=0;i<2000;i++){if(text(host).includes(label))return;await new Promise(setImmediate);}assert.fail(text(host));}
-function ui(receipts=new Map()){
- const host=new Element('div'),calls=[],copied=[],writes=[],catalog=structuredClone(f.catalog),c={console,DOMException,AbortController,crypto:webcrypto,Blob,File,TextEncoder,Uint8Array,URL,setTimeout,clearTimeout,
+function ui(receipts=new Map(),indexedDB,workspaceHooks){
+ const host=new Element('div'),calls=[],copied=[],writes=[],catalog=structuredClone(f.catalog),c={console,DOMException,AbortController,crypto:webcrypto,Blob,File,TextEncoder,Uint8Array,URL,setTimeout,clearTimeout,structuredClone,indexedDB,
   navigator:{onLine:true,clipboard:{writeText:async value=>{copied.push(value);}}},document:{createElement:t=>new Element(t),createTextNode:t=>Object.assign(new Element('#text'),{textContent:t})},
   sessionStorage:{getItem:k=>receipts.get(k)||null,setItem:(k,v)=>receipts.set(k,v),removeItem:k=>receipts.delete(k)},
   owner:f.admin,admin:true,authGeneration:0,SUPABASE_URL:'http://local.test',SUPABASE_ANON:'synthetic',confirm:()=>true,handlers:{}};
@@ -48,7 +48,11 @@ function ui(receipts=new Map()){
   if(input.action===c.lose){c.lose=null;throw Error('Lost acknowledgement');}return response;
  };
  vm.createContext(c);vm.runInContext('const _sb={auth:{getSession:async()=>({data:{session:{access_token:owner,user:{id:owner}}}})}};',c);
- for(const file of ['curriculum_content_metadata.js','content_schema.js','app_content_upload.js','app_content_studio.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../js',file),'utf8'),c);
+ for(const file of ['curriculum_content_metadata.js','content_schema.js','app_content_upload.js',...(indexedDB?['app_studio_workspace.js']:[]),'app_content_studio.js']){
+  if(file==='app_content_studio.js'&&workspaceHooks){const original=c.MoraStudioWorkspace;
+   c.MoraStudioWorkspace={...original,createStore:()=>workspaceHooks(original.createStore(),c)};}
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../js',file),'utf8'),c);
+ }
  c.MoraContentStudio.open({host});
  const click=label=>{const b=all(host).find(x=>x.tag==='button'&&x.textContent===label);assert.ok(b,label);b.click();};
  const select=(name,value)=>{const el=all(host).find(x=>x.name===name);assert.ok(el,name);el.value=value;for(const fn of el.handlers.change||[])fn({target:el});};
@@ -205,14 +209,15 @@ test('Studio stops after an uncertain folder write, refreshes, and retries only 
 test('draft drawer starts collapsed, preserves hidden drafts and collapses after selection',async()=>{
  const u=ui();await u.assemble();u.click('Merge & Save to Studio');u.click('5. Private Testing');u.click('Upload Private Draft');await settle(u.host,'Validated.');
  u.click('6. Public Release');u.click('Find my private drafts');await settle(u.host,'My private drafts');
- assert.equal(all(u.host).find(x=>x.tag==='details').open,true);
+ const drawer=host=>all(host).find(x=>x.tag==='details'&&x.children.some(c=>c.tag==='summary'&&c.textContent.startsWith('My private drafts')));
+ assert.equal(drawer(u.host).open,true);
  u.click('Hide');await settle(u.host,'Draft hidden');
  const checkbox=all(u.host).find(x=>x.tag==='input'&&x.type==='checkbox');checkbox.checked=true;for(const fn of checkbox.handlers.change)fn();
  assert.ok(all(u.host).some(x=>x.textContent==='Restore'));u.click('Restore');await settle(u.host,'Draft restored');
- u.click('Select and recheck');await settle(u.host,'Recheck passed');assert.equal(all(u.host).find(x=>x.tag==='details').open,false);
+ u.click('Select and recheck');await settle(u.host,'Recheck passed');assert.equal(drawer(u.host).open,false);
  assert.ok(all(u.host).some(x=>x.textContent==='Publish publicly'));u.c.MoraContentStudio.close();
  const recovered=ui();recovered.click('6. Public Release');recovered.click('Find existing private drafts');await settle(recovered.host,'My private drafts');
- assert.equal(all(recovered.host).find(x=>x.tag==='details').open,false);recovered.c.MoraContentStudio.close();
+ assert.equal(drawer(recovered.host).open,false);recovered.c.MoraContentStudio.close();
 });
 test('Setup imports an existing complete V2 JSON directly to Guided Cropping',async()=>{
  const u=ui();await settle(u.host,'Choose a unit');u.select('semesterId','sem1');u.select('moduleKey','math');u.select('entryId','unit_math_one');
@@ -223,6 +228,101 @@ test('Setup imports an existing complete V2 JSON directly to Guided Cropping',as
  assert.match(text(u.host),/4\. Guided Cropping/);assert.match(text(u.host),/No image blocks found/);
  assert.equal(u.c.MoraContentStudio.canLeave(),true);u.click('5. Private Testing');assert.ok(text(u.host).includes('Upload Private Draft'));
  assert.equal(u.calls.length,0);u.c.MoraContentStudio.close();
+});
+
+test('Studio restores revalidated chunks/merged JSON after reload without cloud writes or upload recovery',async()=>{
+ const {IDBFactory}=require('fake-indexeddb'),db=new IDBFactory(),u=ui(new Map(),db);
+ await u.assemble();u.click('Merge & Save to Studio');u.click('Save now');await settle(u.host,'Saved locally on this device');
+ const store=u.c.MoraStudioWorkspace.createStore(),rows=await store.list('http://local.test',f.admin);
+ assert.equal(rows.length,1);const saved=await store.read('http://local.test',f.admin,rows[0].id);
+ assert.equal(saved.data.chunks.length,1);assert.equal(saved.data.mergedPack.questions.length,1);
+ assert.equal(saved.data.uploadPackage,undefined);u.c.MoraContentStudio.close();
+ const recovered=ui(new Map(),db);await settle(recovered.host,'Restore');await settle(recovered.host,'Choose a unit');
+ recovered.click('Restore');await settle(recovered.host,'Local copy rechecked');
+ assert.match(text(recovered.host),/4\. Guided Cropping/);assert.match(text(recovered.host),/No image blocks found/);
+ assert.equal(recovered.calls.length,0);assert.equal(recovered.writes.length,0);
+ recovered.click('3. Validate & Merge');assert.match(text(recovered.host),/1\/1 valid/);recovered.c.MoraContentStudio.close();
+});
+
+test('unfinished pasted JSON autosaves and another owner cannot see or restore its workspace',async()=>{
+ const {IDBFactory}=require('fake-indexeddb'),db=new IDBFactory(),u=ui(new Map(),db);
+ await settle(u.host,'Choose a unit');u.select('semesterId','sem1');u.select('moduleKey','math');u.select('entryId','unit_math_one');
+ u.input('full_json','{unfinished synthetic JSON');await new Promise(resolve=>setTimeout(resolve,550));await settle(u.host,'Saved locally on this device');
+ const store=u.c.MoraStudioWorkspace.createStore(),rows=await store.list('http://local.test',f.admin);
+ assert.equal((await store.read('http://local.test',f.admin,rows[0].id)).data.fullJsonText,'{unfinished synthetic JSON');
+ u.c.MoraContentStudio.close();const other=ui(new Map(),db);other.c.owner=f.other;other.c.authGeneration++;
+ for(const handler of other.c.handlers['mora-auth-ready'])handler();other.c.MoraContentStudio.open({host:other.host});
+ await settle(other.host,'Choose a unit');assert.ok(!all(other.host).some(x=>x.tag==='button'&&x.textContent==='Restore'));
+ assert.equal((await store.list('http://local.test',f.other)).length,0);other.c.MoraContentStudio.close();
+});
+
+test('changed curriculum rejects recovered merged content and retains the saved copy',async()=>{
+ const {IDBFactory}=require('fake-indexeddb'),db=new IDBFactory(),u=ui(new Map(),db);
+ await u.assemble();u.click('Merge & Save to Studio');u.click('Save now');await settle(u.host,'Saved locally on this device');
+ const store=u.c.MoraStudioWorkspace.createStore(),rows=await store.list('http://local.test',f.admin),row=await store.read('http://local.test',f.admin,rows[0].id);
+ row.data.mergedPack.subject='other';await store.save('http://local.test',f.admin,row.id,row.revision,row.data,'Invalid destination');u.c.MoraContentStudio.close();
+ const recovered=ui(new Map(),db);await settle(recovered.host,'Restore');await settle(recovered.host,'Choose a unit');
+ recovered.click('Restore');await settle(recovered.host,'Could not restore this workspace');
+ assert.equal((await store.list('http://local.test',f.admin)).length,1);assert.equal(recovered.calls.length,0);
+ assert.ok(!text(recovered.host).includes('No image blocks found'));recovered.c.MoraContentStudio.close();
+});
+
+test('UI conflict pauses autosave; explicit Save as new retains both competing copies',async()=>{
+ const {IDBFactory}=require('fake-indexeddb'),db=new IDBFactory(),u=ui(new Map(),db);
+ await u.assemble();u.click('Merge & Save to Studio');u.click('Save now');await settle(u.host,'Saved locally on this device');
+ const store=u.c.MoraStudioWorkspace.createStore(),row=(await store.list('http://local.test',f.admin))[0];
+ const other=await store.read('http://local.test',f.admin,row.id);other.data.chunkDraft='Other window draft';
+ await store.save('http://local.test',f.admin,row.id,other.revision,other.data,'Other window');
+ const draft=all(u.host).find(x=>x.tag==='textarea');draft.value='Current window draft';for(const handler of draft.handlers.input)handler();
+ u.click('Save now');await settle(u.host,'Another window changed this workspace');
+ assert.equal((await store.read('http://local.test',f.admin,row.id)).data.chunkDraft,'Other window draft');
+ u.click('Save as new workspace');await settle(u.host,'Saved locally on this device');
+ assert.equal((await store.list('http://local.test',f.admin)).length,2);u.c.MoraContentStudio.close();
+});
+
+test('failed local storage keeps the previous snapshot and never claims the changed input was saved',async()=>{
+ const {IDBFactory}=require('fake-indexeddb'),db=new IDBFactory(),u=ui(new Map(),db,(store,c)=>({...store,
+  save:(...args)=>c.failLocal?Promise.reject(Error('WORKSPACE_QUOTA')):store.save(...args)}));
+ await u.assemble();u.click('Merge & Save to Studio');u.click('Save now');await settle(u.host,'Saved locally on this device');
+ const store=u.c.MoraStudioWorkspace.createStore(),row=(await store.list('http://local.test',f.admin))[0];
+ u.c.failLocal=true;u.click('1. Setup');u.input('full_json','unsaved synthetic edit');u.click('Save now');
+ await settle(u.host,'Local save failed');assert.equal((await store.read('http://local.test',f.admin,row.id)).data.fullJsonText,'');
+ assert.ok(!text(u.host).includes('Saved locally on this device'));u.c.MoraContentStudio.close();
+});
+
+test('account switch during local restore ignores the late recovered result',async()=>{
+ const {IDBFactory}=require('fake-indexeddb'),db=new IDBFactory(),u=ui(new Map(),db);
+ await u.assemble();u.click('Merge & Save to Studio');u.click('Save now');await settle(u.host,'Saved locally on this device');u.c.MoraContentStudio.close();
+ let release;const gate=new Promise(resolve=>{release=resolve;});
+ const recovered=ui(new Map(),db,store=>({...store,read:async(...args)=>{await gate;return store.read(...args);}}));
+ await settle(recovered.host,'Restore');await settle(recovered.host,'Choose a unit');recovered.click('Restore');
+ recovered.c.admin=false;recovered.c.authGeneration++;for(const handler of recovered.c.handlers['mora-auth-ready'])handler();
+ release();await new Promise(setImmediate);await new Promise(setImmediate);
+ assert.equal(text(recovered.host),'');assert.equal(recovered.calls.length,0);
+});
+
+test('unfinished text recovers even before Setup is complete; empty Studio does not warn on unload',async()=>{
+ const {IDBFactory}=require('fake-indexeddb'),db=new IDBFactory(),u=ui(new Map(),db);
+ await settle(u.host,'Choose a unit');let prevented=false;
+ for(const handler of u.c.handlers.beforeunload)handler({preventDefault(){prevented=true;}});
+ assert.equal(prevented,false);
+ u.input('full_json','unfinished synthetic text before setup');u.click('Save now');await settle(u.host,'Saved locally on this device');u.c.MoraContentStudio.close();
+ const recovered=ui(new Map(),db);await settle(recovered.host,'Restore');await settle(recovered.host,'Choose a unit');
+ recovered.click('Restore');await settle(recovered.host,'Local copy rechecked');
+ assert.equal(all(recovered.host).find(x=>x.name==='full_json').value,'unfinished synthetic text before setup');
+ assert.equal(recovered.calls.length,0);recovered.c.MoraContentStudio.close();
+});
+
+test('changing destination forks a local project instead of replacing its previously merged content',async()=>{
+ const {IDBFactory}=require('fake-indexeddb'),db=new IDBFactory(),u=ui(new Map(),db);
+ await u.assemble();u.click('Merge & Save to Studio');u.click('Save now');await settle(u.host,'Saved locally on this device');
+ const store=u.c.MoraStudioWorkspace.createStore(),original=(await store.list('http://local.test',f.admin))[0];
+ u.click('1. Setup');u.select('bucket','pastPaper');u.click('Save now');
+ let rows=[];for(let i=0;i<200;i++){rows=await store.list('http://local.test',f.admin);if(rows.length===2)break;await new Promise(resolve=>setTimeout(resolve,5));}
+ assert.equal(rows.length,2);const old=await store.read('http://local.test',f.admin,original.id);
+ assert.equal(old.data.selection.entryId,'unit_math_one');assert.equal(old.data.mergedPack.questions.length,1);
+ const next=await store.read('http://local.test',f.admin,rows.find(row=>row.id!==original.id).id);
+ assert.equal(next.data.selection.bucket,'pastPaper');assert.equal(next.data.mergedPack,null);u.c.MoraContentStudio.close();
 });
 test('Setup reconciles a lost save acknowledgement and protects conflicting edits',async()=>{
  const u=ui();await settle(u.host,'Choose a unit');u.select('semesterId','sem1');u.select('moduleKey','math');

@@ -10,6 +10,144 @@
   const current = s => active === s && s.host.isConnected && allowed() &&
     s.owner === getUserId() && s.generation === generation();
 
+  // Separate authoring recovery; existing quiz progress/upload receipts are untouched.
+  const workspaceStore=window.MoraStudioWorkspace?.createStore();
+  const workspaceProject=()=>typeof SUPABASE_URL==='string'?SUPABASE_URL:location.origin;
+  const cropIds=new WeakMap();
+  const hasWorkspaceWork=s=>!!(s.selection.moduleKey||s.fullJsonText||s.chunkDraft||s.analysisDraft||s.chunkAnalysis.length||s.validatedChunks.length||s.mergedPack||s.crops.length);
+  function workspaceData(s){
+    return {formatVersion:1,selection:{...s.selection},chunkAnalysis:s.chunkAnalysis,analysisDraft:s.analysisDraft||'',
+      chunks:s.validatedChunks.map(c=>({rawText:c.rawText,index:c.index})),chunkDraft:s.chunkDraft||'',
+      fullJsonText:s.fullJsonText||'',mergedPack:s.mergedPack,tab:s.tab,pdfName:s.pdfName||'',
+      currentPage:s.currentPage||1,zoomLevel:s.zoomLevel||1,
+      crops:s.crops.map(({assetId,blob,width,height})=>({assetId,blob,width,height}))};
+  }
+  function workspaceFingerprint(data){
+    return JSON.stringify({...data,crops:data.crops.map(c=>{
+      if(!cropIds.has(c.blob))cropIds.set(c.blob,crypto.randomUUID());
+      return {assetId:c.assetId,width:c.width,height:c.height,blob:cropIds.get(c.blob)};
+    })});
+  }
+  function workspaceStatus(s){
+    if(s.workspaceStatusNode?.isConnected)s.workspaceStatusNode.textContent=s.workspaceMessage||'Local recovery not saved yet.';
+    for(const button of s.workspaceControls||[])button.disabled=!!(working(s)||s.workspaceSaving||
+      (button.textContent==='Save now'&&s.workspaceConflict)||(button.textContent==='Restore'&&!s.catalog));
+  }
+  function scheduleWorkspace(s){
+    if(!current(s)||!workspaceStore||s.restoring||s.workspaceConflict)return;
+    if(!hasWorkspaceWork(s))return;
+    clearTimeout(s.workspaceTimer);
+    s.workspaceMessage='Changes pending local save…';workspaceStatus(s);
+    s.workspaceTimer=setTimeout(()=>saveWorkspace(s),500);
+  }
+  async function saveWorkspace(s){
+    if(!current(s)||!workspaceStore||s.restoring||s.workspaceConflict)return;
+    clearTimeout(s.workspaceTimer);
+    if(s.workspaceSaving){s.workspaceAgain=true;return;}
+    const data=workspaceData(s),fingerprint=workspaceFingerprint(data),id=s.workspaceId,revision=s.workspaceRevision;
+    if(fingerprint===s.workspaceSaved){s.workspaceMessage='Saved locally on this device.';workspaceStatus(s);return;}
+    if(!hasWorkspaceWork(s))return;
+    s.workspaceSaving=true;s.workspaceMessage='Saving locally…';workspaceStatus(s);
+    try{
+      const row=await workspaceStore.save(s.workspaceProject,s.owner,id,revision,data,
+        (s.catalog?.modules.find(m=>m.id===s.selection.moduleKey)?.label||'Studio')+' / '+(s.setup.unitOrPaper||'Setup'));
+      if(!current(s))return;
+      s.workspaces=[row,...s.workspaces.filter(r=>r.id!==row.id)];
+      if(s.workspaceId!==id)return;
+      s.workspaceRevision=row.revision;s.workspaceSaved=fingerprint;
+      s.workspaceMessage='Saved locally on this device.';
+    }catch(e){if(current(s)){
+      s.workspaceConflict=e.message==='WORKSPACE_CONFLICT';
+      s.workspaceMessage=s.workspaceConflict?'Another window changed this workspace. Restore its latest copy or Save as new workspace; autosave is paused.':
+        'Local save failed (storage unavailable, full, or workspace limits exceeded). Your previous saved copy was kept. Keep this page open and retry or export merged JSON.';
+    }}finally{if(current(s)){
+      s.workspaceSaving=false;workspaceStatus(s);
+      if(s.workspaceAgain){s.workspaceAgain=false;scheduleWorkspace(s);}
+    }}
+  }
+  function forkWorkspace(s){
+    if(!s.selection.entryId&&!s.mergedPack&&!s.validatedChunks.length&&!s.fullJsonText&&!s.chunkDraft)return;
+    saveWorkspace(s);
+    s.workspaceId=crypto.randomUUID();s.workspaceRevision=0;s.workspaceSaved='';s.workspaceConflict=false;
+  }
+  async function listWorkspaces(s){
+    if(!workspaceStore){s.workspaceMessage='Local recovery storage is unavailable.';workspaceStatus(s);return;}
+    try{const rows=await workspaceStore.list(s.workspaceProject,s.owner);if(!current(s))return;s.workspaces=rows;}
+    catch(_){if(current(s))s.workspaceMessage='Could not read local recovery storage. Existing saved work was not removed.';}
+    if(current(s))draw(s);
+  }
+  async function restoreWorkspace(s,id){
+    if(!current(s)||working(s)||s.loading||s.workspaceSaving||!s.catalog)return;
+    if(!window.confirm('Replace the current Studio workspace with this local copy? Nothing will be uploaded or published.'))return;
+    clearTimeout(s.workspaceTimer);invalidateUpload(s);
+    s.restoring=true;draw(s);
+    try{
+      const row=await workspaceStore.read(s.workspaceProject,s.owner,id);assertCurrent(s);
+      if(!row)throw Error('WORKSPACE_NOT_FOUND');
+      const d=row.data,selection={...d.selection};
+      for(const c of d.chunkAnalysis)for(const [field,allowed] of [['questionTypes',V2_QUESTION_TYPES],['blockTypes',V2_BLOCK_TYPES],['answerModes',V2_ANSWER_MODES]])
+        if(c[field].some(value=>!allowed.includes(value)))throw Error('WORKSPACE_INVALID');
+      const resolved=window.MoraCurriculumContent.resolve(s.catalog,selection);
+      if(!resolved&&(selection.entryId||d.mergedPack))throw Error('WORKSPACE_DESTINATION_UNAVAILABLE');
+      const setup=resolved||{moduleKey:'',bucket:selection.bucket,unitOrPaper:'',year:'',idPrefix:''};
+      const chunks=d.chunks.map((c,i)=>{
+        const result=validateV2Pack(c.rawText);
+        if(result.pack){const error=resolved?validateChunkDestination(result.pack,setup,s.catalog):'Complete Setup before validating recovered chunks.';if(error)result.errors.push(error);}
+        return {rawText:c.rawText,index:i+1,result,valid:!result.errors.length,addedAt:'Recovered locally'};
+      });
+      let pack=null;
+      if(d.mergedPack){const result=validateV2Pack(JSON.stringify(d.mergedPack));
+        if(result.errors.length)throw Error('WORKSPACE_REVALIDATION_REQUIRED');
+        const error=validateChunkDestination(result.pack,setup,s.catalog);if(error)throw Error('WORKSPACE_DESTINATION_MISMATCH');
+        pack=result.pack;
+      }
+      const required=pack?new Set(window.MoraContentSchema.requiredAssets(pack)):new Set();
+      // Only validated authoring state is restored. Upload tickets/receipts and runtime objects are not.
+      invalidateUpload(s);releaseResources(s);
+      s.selection=selection;s.setup=setup;s.validatedChunks=chunks;s.chunkDraft=d.chunkDraft;s.fullJsonText=d.fullJsonText;
+      updateSetup(s);
+      s.chunkAnalysis=d.chunkAnalysis;s.analysisDraft=d.analysisDraft;s.mergedPack=pack;s.replacingChunk=null;s.entryEditor=null;
+      s.crops=d.crops.filter(c=>required.has(c.assetId)).map(c=>({...c,url:URL.createObjectURL(c.blob)}));
+      s.pdfName=d.pdfName;s.currentPage=d.currentPage;s.zoomLevel=d.zoomLevel;
+      s.workspaceId=id;s.workspaceRevision=row.revision;s.workspaceConflict=false;
+      s.tab=pack?'crop':'setup';s.workspaceSaved=workspaceFingerprint(workspaceData(s));
+      s.workspaceMessage='Recovered locally. Reselect the PDF if more cropping is needed. Upload/publication still require explicit actions.';
+      s.message='Local copy rechecked against the current curriculum. No upload or publication was resumed.';
+    }catch(_){if(current(s))s.message='Could not restore this workspace. Refresh Curriculum and retry; the current work and saved copy were not deleted.';}
+    finally{if(current(s)){s.restoring=false;draw(s);}}
+  }
+  function drawWorkspace(s){
+    const panel=el('div');panel.className='studio-recovery';
+    s.workspaceControls=[];
+    const action=(...args)=>{const button=btn(...args);button.className='btn-home';s.workspaceControls.push(button);return button;};
+    const box=el('details');box.open=!!s.workspaceDrawerOpen;box.addEventListener('toggle',()=>{s.workspaceDrawerOpen=box.open;});
+    box.append(el('summary','Local workspace recovery'));
+    const status=el('p',s.workspaceMessage||'Local recovery saves to this browser/device only.');status.setAttribute('role','status');
+    s.workspaceStatusNode=status;panel.append(status,box);
+    box.append(el('p','Not cloud backup or encrypted storage. Other users of this browser profile may access device data. PDFs and unsaved Curriculum edits are not saved. Limits: 64 MiB per workspace; crops must meet upload limits.'));
+    box.append(action('Save now',()=>saveWorkspace(s),{disabled:working(s)||s.restoring||s.workspaceSaving||s.workspaceConflict}));
+    box.append(action('Save as new workspace',()=>{
+      if(working(s)||s.restoring||s.workspaceSaving)return;
+      s.workspaceId=crypto.randomUUID();s.workspaceRevision=0;s.workspaceSaved='';s.workspaceConflict=false;saveWorkspace(s);
+    },{disabled:working(s)||s.restoring||s.workspaceSaving}));
+    box.append(action('Refresh saved workspaces',()=>listWorkspaces(s),{disabled:s.restoring||s.workspaceSaving}));
+    for(const row of s.workspaces){
+      const item=el('div');item.append(el('span',row.label+' · '+new Date(row.updatedAt).toLocaleString()));
+      item.append(action('Restore',()=>restoreWorkspace(s,row.id),{disabled:working(s)||s.restoring||s.workspaceSaving||!s.catalog}));
+      item.append(action('Delete local copy',async()=>{
+        if(!current(s)||working(s)||s.restoring||s.workspaceSaving||!window.confirm('Delete only this saved local workspace? Cloud drafts, published papers and quiz progress are unaffected.'))return;
+        if(row.id===s.workspaceId){clearTimeout(s.workspaceTimer);s.workspaceConflict=true;}
+        try{await workspaceStore.remove(s.workspaceProject,s.owner,row.id,row.revision);if(!current(s))return;
+          s.workspaces=s.workspaces.filter(r=>r.id!==row.id);
+          if(row.id===s.workspaceId){clearTimeout(s.workspaceTimer);s.workspaceId=crypto.randomUUID();s.workspaceRevision=0;s.workspaceSaved='';s.workspaceConflict=true;
+            s.workspaceMessage='Local copy deleted. Autosave paused; Save as new workspace to retain the current in-memory work.';}
+        }catch(_){if(current(s))s.workspaceMessage='Delete failed or the saved copy changed. Refresh the list before retrying.';}
+        if(current(s))draw(s);
+      },{disabled:working(s)||s.restoring||s.workspaceSaving}));box.append(item);
+    }
+    return panel;
+  }
+
   // ── Helpers ──────────────────────────────────────────────────────────
   const el = (tag, text) => {
     const e = document.createElement(tag);
@@ -29,7 +167,7 @@
   // ── Edge Function Helpers ───────────────────────────────────────────
   function assertCurrent(s) { if (!current(s) || s.controller?.signal.aborted) throw new DOMException('Action cancelled', 'AbortError'); }
   async function hash(fileOrBlob) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await fileOrBlob.arrayBuffer())), x => x.toString(16).padStart(2, '0')).join(''); }
-  const working = s => s.busy || (s.uploadHost && window.MoraContentUploadAdmin.isBusy());
+  const working = s => s.busy || s.restoring || (s.uploadHost && window.MoraContentUploadAdmin.isBusy());
   function invalidateUpload(s) {
     if(s.uploadHost)window.MoraContentUploadAdmin.close();
     s.uploadHost=null;s.uploadPackage=null;s.uploadOpened=false;
@@ -152,6 +290,7 @@
   }
   function selectSavedEntry(s,e){
     if(s.selection.bucket!==(e.entity==='units'?'pastUnit':'pastPaper')||s.selection.entryId!==e.id){
+      forkWorkspace(s);
       invalidateContent(s);releaseResources(s);s.validatedChunks=[];
     }
     s.selection.bucket=e.entity==='units'?'pastUnit':'pastPaper';s.selection.entryId=e.id;
@@ -270,6 +409,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
         if(entryEditorDirty(s)&&!window.confirm('Discard unsaved unit or paper edits?')){e.target.value=s.selection[f.id];return;}
         if((s.mergedPack||s.validatedChunks.length||s.crops.length||s.fullJsonText) && !window.confirm('Changing destination clears pasted JSON, assembled chunks and crops. Uploaded drafts remain private. Continue?')){e.target.value=s.selection[f.id];return;}
         s.entryEditor=null;
+        forkWorkspace(s);
         invalidateContent(s);releaseResources(s);s.validatedChunks=[];
         s.fullJsonText='';s.fullJsonErrors=[];
         s.selection[f.id]=e.target.value;
@@ -353,7 +493,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     const fullJson=el('textarea');fullJson.name='full_json';fullJson.value=s.fullJsonText;
     fullJson.placeholder='{"schemaVersion":2,"subject":"...","bucket":"pastUnit","stimuli":{},"images":{},"questions":[...]}';
     fullJson.style.cssText='display:block;width:100%;box-sizing:border-box;min-height:180px;padding:.75rem;background:#0f111a;color:#fff;border:1px solid #59678e;border-radius:6px;font-family:monospace;';
-    fullJson.addEventListener('input',()=>{s.fullJsonText=fullJson.value;s.fullJsonErrors=[];});direct.append(fullJson);
+    fullJson.addEventListener('input',()=>{s.fullJsonText=fullJson.value;s.fullJsonErrors=[];scheduleWorkspace(s);});direct.append(fullJson);
     const importFull=btn('Validate full JSON & open cropping',()=>{
       if(working(s)||!s.catalog||!s.setup.entryId)return;
       const result=validateV2Pack(s.fullJsonText);
@@ -574,9 +714,8 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
     const textarea = el('textarea');
     textarea.style.cssText = 'width: 100%; min-height: 120px; background: #0f111a; border: 1px solid #2e3348; border-radius: 8px; padding: 0.75rem; color: #fff; font-family: monospace; font-size: 0.85rem;';
     textarea.placeholder = '[{"chunk":1,"questions":"1-10","questionTypes":["mcq"],"blockTypes":["text","code"],"answerModes":["single"]}]';
-    if (s.chunkAnalysis && s.chunkAnalysis.length > 0) {
-      textarea.value = JSON.stringify(s.chunkAnalysis, null, 2);
-    }
+    textarea.value=s.analysisDraft||((s.chunkAnalysis?.length)?JSON.stringify(s.chunkAnalysis,null,2):'');
+    textarea.addEventListener('input',()=>{s.analysisDraft=textarea.value;scheduleWorkspace(s);});
     importSection.append(textarea);
 
     const importBtn = btn('Import Chunks', () => {
@@ -590,6 +729,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
           }
         }
         s.chunkAnalysis = parsed;
+        s.analysisDraft=textarea.value;
         s.message = `Imported ${parsed.length} chunk(s) successfully.`;
         draw(s);
       } catch (e) {
@@ -741,7 +881,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
     textarea.style.cssText = 'width: 100%; min-height: 200px; background: #0f111a; border: 1px solid #2e3348; border-radius: 8px; padding: 0.75rem; color: #fff; font-family: monospace; font-size: 0.82rem;';
     textarea.placeholder = '{"schemaVersion":2,"subject":"cs","bucket":"pastUnit","stimuli":{},"images":{},"questions":[...]}';
     textarea.value=s.chunkDraft||'';
-    textarea.addEventListener('input',()=>{s.chunkDraft=textarea.value;});
+    textarea.addEventListener('input',()=>{s.chunkDraft=textarea.value;scheduleWorkspace(s);});
     inputSection.append(textarea);
 
     const validateBtn = btn(s.replacingChunk===null?'Validate & Add Chunk':'Validate & Replace Selected Chunk', () => {
@@ -912,6 +1052,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
   function drawCropTab(s) {
     const container = el('div');
     container.append(el('h3', '4. Guided Cropping'));
+    if(s.pdfName&&!s.pdfDoc)container.append(el('p','Recovered crops are retained. Reselect the source PDF ('+s.pdfName+') to continue cropping.'));
     
     if (!s.mergedPack) {
       container.append(el('p', 'Import a complete V2 JSON in Setup or merge chunks in Tab 3 first.'));
@@ -1082,8 +1223,8 @@ If all units can be assigned from the source, return corrected complete JSON onl
       }
     };
     
-    zoomOutBtn.addEventListener('click', () => { s.zoomLevel = Math.max(0.2, s.zoomLevel - 0.2); applyZoom(); });
-    zoomInBtn.addEventListener('click', () => { s.zoomLevel = Math.min(3.0, s.zoomLevel + 0.2); applyZoom(); });
+    zoomOutBtn.addEventListener('click', () => { s.zoomLevel = Math.max(0.2, s.zoomLevel - 0.2); applyZoom();scheduleWorkspace(s); });
+    zoomInBtn.addEventListener('click', () => { s.zoomLevel = Math.min(3.0, s.zoomLevel + 0.2); applyZoom();scheduleWorkspace(s); });
     
     const renderPage = async () => {
       if (!s.pdfDoc) return;
@@ -1115,6 +1256,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
     fileInput.addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
+      if(s.pdfName&&file.name!==s.pdfName&&s.crops.length&&!window.confirm('This PDF has a different filename. Existing crops remain from '+s.pdfName+'. Continue only if this is the intended source?'))return;
       s.busy = true; fileInput.disabled = true;
       try {
         await loadPdfJs();
@@ -1124,7 +1266,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
         const pdfDoc = await window.pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported:false }).promise;
         if(!current(s)){await pdfDoc.destroy();return;}s.pdfDoc=pdfDoc;
         s.pdfNumPages = s.pdfDoc.numPages;
-        s.currentPage = 1;
+        s.pdfName=file.name;s.currentPage=Math.min(s.currentPage||1,s.pdfNumPages);scheduleWorkspace(s);
         await renderPage();
       } catch (err) {
         if(current(s))alert('Failed to load PDF: ' + err.message);
@@ -1133,8 +1275,8 @@ If all units can be assigned from the source, return corrected complete JSON onl
       }
     });
 
-    prevBtn.addEventListener('click', () => { if(s.currentPage > 1) { s.currentPage--; renderPage(); } });
-    nextBtn.addEventListener('click', () => { if(s.currentPage < s.pdfNumPages) { s.currentPage++; renderPage(); } });
+    prevBtn.addEventListener('click', () => { if(s.currentPage > 1) { s.currentPage--; renderPage();scheduleWorkspace(s); } });
+    nextBtn.addEventListener('click', () => { if(s.currentPage < s.pdfNumPages) { s.currentPage++; renderPage();scheduleWorkspace(s); } });
 
     let isDrawing = false, activePointer = null, startX, startY, currentX, currentY;
     const cropPoint = e => {
@@ -1321,6 +1463,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
     const section = el('section');
     section.id = 'mora-content-studio';
     section.append(el('h2', 'Content Studio (Schema V2)'));
+    section.append(drawWorkspace(s));
 
     if (s.message) {
       const msg = el('p', s.message);
@@ -1339,8 +1482,11 @@ If all units can be assigned from the source, return corrected complete JSON onl
     else if (s.tab === 'test') content = drawTestTab(s);
     else if (s.tab === 'release') content = drawReleaseTab(s);
 
+    content.inert=!!s.restoring;
     section.append(content);
     s.host.append(section);
+    workspaceStatus(s);
+    scheduleWorkspace(s);
     if(s.uploadHost&&['test','release'].includes(s.tab)){
       if(!s.uploadOpened){s.uploadOpened=true;
         if(s.uploadPackage)window.MoraContentUploadAdmin.openPackage({host:s.uploadHost,...s.uploadPackage,view:s.tab});
@@ -1362,6 +1508,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
   function close() {
     window.removeEventListener('beforeunload', beforeUnload);
     if (active) {
+      clearTimeout(active.workspaceTimer);saveWorkspace(active);
       active.controller?.abort();invalidateUpload(active);releaseResources(active);
       active.host.replaceChildren();
       active = null;
@@ -1372,16 +1519,15 @@ If all units can be assigned from the source, return corrected complete JSON onl
     if (!active) return true;
     if (working(active)) return window.confirm('A task is still running. Leave anyway?');
     if(entryEditorDirty(active)&&!window.confirm('Discard unsaved unit or paper edits?'))return false;
-    const hasWork = (active.crops && active.crops.length > 0) ||
-      (active.validatedChunks && active.validatedChunks.length > 0) ||
-      active.mergedPack || active.fullJsonText;
-    if (hasWork) return window.confirm('You have unsaved studio work (pasted JSON, chunks, images, or merged data). Leave anyway?');
+    const hasWork = hasWorkspaceWork(active);
+    if (hasWork) return window.confirm(active.workspaceSaved===workspaceFingerprint(workspaceData(active))?
+      'Studio work is saved locally on this device. Leave Studio?':'Some Studio work is not confirmed saved locally. Leave anyway?');
     return true;
   }
 
   function beforeUnload(e) {
-    if (active && (active.busy || (active.crops && active.crops.length > 0) ||
-      (active.validatedChunks && active.validatedChunks.length > 0) || active.mergedPack || active.fullJsonText || working(active) || entryEditorDirty(active))) {
+    if (active && (working(active)||entryEditorDirty(active)||
+      (hasWorkspaceWork(active)&&active.workspaceSaved!==workspaceFingerprint(workspaceData(active))))) {
       e.preventDefault();
       e.returnValue = '';
     }
@@ -1407,9 +1553,11 @@ If all units can be assigned from the source, return corrected complete JSON onl
         mergedPack: null,
         fullJsonText:'',fullJsonErrors:[]
       };
+      Object.assign(active,{workspaceId:crypto.randomUUID(),workspaceProject:workspaceProject(),workspaceRevision:0,
+        workspaceSaved:'',workspaceMessage:'Local recovery saves to this browser/device only.',workspaces:[],analysisDraft:''});
 
       window.addEventListener('beforeunload', beforeUnload);
-      draw(active);loadCatalog(active);
+      draw(active);loadCatalog(active);listWorkspaces(active);
     },
     close() {
       window.removeEventListener('beforeunload', beforeUnload);
