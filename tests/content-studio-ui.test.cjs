@@ -72,9 +72,13 @@ test('cropper supports touch, mouse and pen at scaled coordinates and cancels in
  const input=all(u.host).find(x=>x.tag==='input'&&x.type==='file');input.files=[{arrayBuffer:async()=>new ArrayBuffer(0)}];
  await input.handlers.change[0]({target:input});
  const canvas=all(u.host).find(x=>x.tag==='canvas');assert.match(canvas.style.cssText,/touch-action:none/);
+ assert.ok(all(u.host).some(x=>x.className==='studio-crop-layout'));
+ assert.ok(all(u.host).some(x=>x.className==='studio-crop-checklist'));
  const fire=(name,x,y,id=1,type='touch',extra={})=>{for(const fn of canvas.handlers[name]||[])fn({clientX:x,clientY:y,pointerId:id,pointerType:type,isPrimary:true,button:0,preventDefault(){},...extra});};
  const save=all(u.host).find(x=>x.tag==='button'&&x.textContent==='Save Crop');
  const controls=all(u.host).find(x=>x.children.includes(save));
+ assert.equal(controls.className,'studio-crop-assignment');
+ assert.equal(controls.children.find(x=>x.tag==='select')['aria-label'],'Image to assign this crop to');
  controls.children.find(x=>x.tag==='select').value='synthetic_figure';
  fire('pointerdown',30,40);fire('pointermove',100,120,2);assert.equal(canvas.captured,1);
  fire('pointerup',90,100);assert.equal(canvas.captured,null);assert.equal(controls.style.display,'flex');

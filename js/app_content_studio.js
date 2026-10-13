@@ -1070,23 +1070,24 @@ If all units can be assigned from the source, return corrected complete JSON onl
     container.append(info);
 
     const split = el('div');
-    split.style.cssText = 'display:flex;gap:2rem;align-items:flex-start;';
+    split.className = 'studio-crop-layout';
 
     const left = el('div');
-    left.style.cssText = 'flex: 1; background: #1a1d27; border: 1px solid #2e3348; border-radius: 8px; padding: 1rem;';
+    left.className = 'studio-crop-editor';
+    left.style.cssText = 'background: #1a1d27; border: 1px solid #2e3348; border-radius: 8px; padding: 1rem;';
     
     const fileRow = el('div');
-    fileRow.style.cssText = 'display:flex;gap:1rem;margin-bottom:1rem;align-items:center;';
+    fileRow.className = 'studio-crop-toolbar';
     const fileInput = el('input');
     fileInput.type = 'file';
     fileInput.accept = 'application/pdf';
     fileRow.append(fileInput);
     
     const pageControls = el('div');
-    pageControls.style.cssText = 'display:flex;gap:0.5rem;align-items:center;';
+    pageControls.className = 'studio-crop-pages';
     pageControls.style.display = 'none';
       const zoomControls = el('div');
-      zoomControls.style.cssText = 'display:flex;gap:0.5rem;align-items:center;margin-left:auto;';
+      zoomControls.className = 'studio-crop-zoom';
       const zoomOutBtn = btn('Zoom Out (-)', null, {style:'padding:0.25rem 0.5rem;'});
       const zoomLabel = el('span', '100%');
       const zoomInBtn = btn('Zoom In (+)', null, {style:'padding:0.25rem 0.5rem;'});
@@ -1101,6 +1102,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
     left.append(fileRow);
 
     const canvasWrap = el('div');
+    canvasWrap.className = 'studio-crop-canvas';
     canvasWrap.style.cssText = 'position:relative; overflow:auto; background:#000; border:1px solid #444; max-height:70vh;';
     const canvas = el('canvas');
     canvas.style.cssText = 'display:block; cursor:crosshair; touch-action:none; user-select:none;';
@@ -1111,9 +1113,10 @@ If all units can be assigned from the source, return corrected complete JSON onl
     left.append(canvasWrap);
     
     const cropControls = el('div');
-    cropControls.style.cssText = 'margin-top:1rem; display:flex; gap:1rem; align-items:center;';
+    cropControls.className = 'studio-crop-assignment';
     cropControls.style.display = 'none';
     const assignSelect = el('select');
+    assignSelect.setAttribute('aria-label', 'Image to assign this crop to');
     assignSelect.style.cssText = 'padding:0.5rem; background:#0f111a; color:#fff; border:1px solid #2e3348; border-radius:4px;';
     required.forEach(r => {
       const opt = el('option', `${r.assetId} (${r.context})`);
@@ -1127,7 +1130,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
     split.append(left);
 
     const right = el('div');
-    right.style.cssText = 'width: 320px; display:flex; flex-direction:column; gap:1rem;';
+    right.className = 'studio-crop-checklist';
     
     const renderChecklist = () => {
       right.replaceChildren();

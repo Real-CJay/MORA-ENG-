@@ -6138,6 +6138,24 @@ body.exam-active #app {
 .studio-recovery details > div {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;}
 .studio-recovery .btn-home {font-size:.8rem;padding:6px 10px;margin:4px;}
 
+/* Keep PDF zoom/scroll local to the editor, including long image identifiers. */
+.studio-crop-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:2rem;align-items:start;}
+.studio-crop-editor, .studio-crop-checklist {min-width:0;}
+.studio-crop-checklist {display:flex;flex-direction:column;gap:1rem;overflow-wrap:anywhere;}
+.studio-crop-toolbar {display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-bottom:1rem;}
+.studio-crop-toolbar input[type="file"] {min-width:0;max-width:100%;flex:1 1 220px;box-sizing:border-box;margin:0;}
+.studio-crop-zoom, .studio-crop-pages {display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;}
+.studio-crop-zoom {margin-left:auto;}
+.studio-crop-toolbar button {min-height:44px;margin:0;touch-action:manipulation;}
+.studio-crop-canvas {min-width:0;max-width:100%;}
+.studio-crop-assignment {margin-top:1rem;display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;}
+.studio-crop-assignment select {flex:1 1 180px;min-width:0;max-width:100%;min-height:44px;box-sizing:border-box;}
+.studio-crop-assignment button {min-height:44px;margin:0;touch-action:manipulation;}
+@media (max-width:900px) {
+  .studio-crop-layout {grid-template-columns:minmax(0,1fr);gap:1rem;}
+  .studio-crop-zoom {margin-left:0;}
+}
+
 .directory-controls {
   display: grid;
   grid-template-columns: 1fr minmax(150px, 190px) minmax(150px, 190px);

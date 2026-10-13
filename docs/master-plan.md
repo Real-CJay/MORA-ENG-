@@ -9,6 +9,25 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-13 scoped mobile crop-layout repair (local):** Guided Cropping
+  keeps the PDF and checklist side by side on wide screens and stacks them at
+  900px or narrower. File/page/zoom/assignment controls wrap, long image IDs no
+  longer widen the page, and PDF zoom scrolls only inside its pane. Existing
+  2x bitmap resolution, crop coordinates, upload/save contracts and Smart remain
+  unchanged. Synthetic browser checks now create crops at 320/390/768/1280px,
+  rather than creating them on desktop before resizing for recovery. Native
+  touch drags pass; Save uses normal unforced mouse activation because Edge's
+  emulated post-drag tap fails on an independent minimal page too. Real-phone
+  taps remain manual acceptance. Assets v117 / shell v125 are local only;
+  production remains v114 / shell v122. See the
+  [crop-layout follow-up and one-batch check](2026-10-13-studio-recovery.md#crop-layout-follow-up--2026-10-13).
+  Next scoped workflow work remains the unified release-readiness checklist.
+  No hosted rollout, push, backend change or broad Studio/theme redesign.
+  A separate diagnostic found missing autosave triggers after crop save/remove;
+  explicit Save now works. Before readiness acceptance, recommend a separately
+  approved focused trigger/test repair; alternatively require Save now after
+  each crop change and keep this gap open. It is not silently included here.
+
 - **2026-10-13 Studio autosave/project recovery (local):** authoring work now
   has a separate account/backend-scoped IndexedDB store. Setup, pasted JSON,
   chunk analysis/chunks, merged JSON and PNG crops can be saved and explicitly

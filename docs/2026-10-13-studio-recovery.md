@@ -107,3 +107,66 @@ cropping is needed immediately, choose a scoped crop-layout repair (recommended)
 or keep desktop cropping until that repair; do not broadly redesign Studio here.
 Next planned workflow batch: unified release-readiness checklist. Smart discussion
 stays deferred until after Stage 14 quiz release readiness.
+
+## Crop-layout follow-up — 2026-10-13
+
+The separately approved next-stage repair starts from `f8637d9`. Local assets
+are now v117 / shell v125; production remains v114 / shell v122. This follow-up
+supersedes the earlier desktop-created mobile recovery fixture limitation, not
+the physical-device acceptance boundary.
+
+- The PDF editor and 320px checklist retain the wide-screen two-pane layout.
+  At 900px or narrower they stack. File, zoom, page and crop-assignment controls
+  wrap; controls have 44px minimum heights. Assignment has an accessible label.
+- Intrinsic sizing is bounded; long image IDs wrap in the checklist instead of
+  making the document wider. Visual PDF zoom still uses its own scrollable pane.
+  No auto-fit/resizing of the 2x render bitmap and no crop-coordinate changes.
+- No changes to schema, curriculum, authoring storage, upload authority,
+  publication, student progress, auth, Smart or theme styling outside the cropper.
+- Regression evidence: a long synthetic image ID widened the old page to 1524px
+  at a 1280px viewport. The updated browser suite verifies page-width containment,
+  stacked/wide layout, actual canvas PNG creation, native touch drags at
+  320/390/768px, desktop mouse drag at 1280px, 140x140 recovered PNG dimensions,
+  visual zoom to 180% with the same 480px bitmap, internal horizontal scrolling,
+  save/reload/revalidation/new object URLs and confirmed local deletion.
+  No hosted requests or curriculum/upload writes; no browser script errors.
+- Touch-tap limitation is explicit: raw CDP drag followed by an emulated tap
+  produces pointer events but no click in the installed headless Edge, including
+  a standalone button/canvas page without Studio and without preventDefault.
+  The suite therefore uses **normal unforced mouse activation of Save Crop**
+  after the native touch drag. It does not bypass hit testing, force-click,
+  dispatch a fabricated click, or claim physical-phone tap acceptance. Cropper
+  event behavior was not changed to accommodate this automation limitation.
+
+Verification uses the verification skill's full-story boundary checks; a passing
+layout screenshot alone was not treated as successful cropping or recovery.
+
+One-batch manual check (local frontend, not deployed): open
+`http://localhost:4173/admin` → Content Studio → choose Setup → validate image-
+bearing V2 JSON → **4. Guided Cropping**. At desktop width expect two panes;
+at phone/tablet width expect the checklist below the PDF. Choose a PDF, drag a
+selection with a finger, tap Save Crop and inspect its thumbnail. Zoom in/out;
+the PDF may scroll inside its pane, but controls/labels must stay on screen.
+Save now, reload and Restore: the thumbnail should return and the PDF must be
+reselected to crop more. Real-device finger taps and hosted frontend rollout
+are still separate acceptance/actions. No backend deployment is needed here.
+
+Next approved workflow direction remains the unified release-readiness checklist;
+Smart review stays deferred until after Stage 14. No new numbered stage is added.
+
+### Separate recovery gap discovered during this repair
+
+Saving or removing a crop updates the checklist without scheduling the existing
+workspace autosave. If the PDF-load save has already completed, the stored PNG
+list can stay stale while the status still says Saved locally. A separate
+synthetic desktop diagnostic waited for the PDF metadata save, created a crop,
+then waited 750ms: IndexedDB contained **0 crops**. Explicit Save now changed it
+to **1 crop**. Removing a crop has the same missing schedule call in source;
+that removal case still needs a behavioral regression test.
+
+This layout batch deliberately does not change authoring-save behavior. Before
+readiness acceptance, choose either (1) approve the focused save/remove autosave
+hook repair and delayed-crop/removal recovery tests (**recommended**, retaining
+the existing store/keys/limits), or (2) temporarily use Save now after every crop
+change and track this as unresolved. Do not treat the current recovery status as
+proof that newly created/removed crops were automatically saved.
