@@ -50,6 +50,10 @@ let state = {
   curriculumStream: '',
   curriculumError: '',
   curriculumRoute: null,
+  enrollmentDepartment: '',
+  enrollmentSemester: '',
+  enrollmentStream: '',
+  catalogModuleOrigin: false,
   resumeOffset: 0,      // questions already answered before this session (for display)
   // ── Exam mode ──
   examPages: [],        // array of question arrays (one per page)
@@ -1787,6 +1791,7 @@ function routeForState() {
   const routes = {
     landing: '/',
     curriculumModules: '/',
+    enrollmentCatalog: '/catalog',
     categorySubjects: state.categoryMode === 'target' ? '/target-quiz' : '/past-papers',
     subjectHome: curriculumSubjectHomeRoute || `/subjects/${subject}`,
     pastpaperHome: `/subjects/${subject}/past-papers`,
@@ -1824,6 +1829,10 @@ function routePayloadForState() {
     curriculumDepartment: state.curriculumDepartment,
     curriculumStream: state.curriculumStream,
     curriculumRoute: state.curriculumRoute,
+    enrollmentDepartment: state.enrollmentDepartment,
+    enrollmentSemester: state.enrollmentSemester,
+    enrollmentStream: state.enrollmentStream,
+    catalogModuleOrigin: state.catalogModuleOrigin,
     topics: Array.isArray(state.topics) ? [...state.topics] : []
   };
 }
@@ -1974,6 +1983,7 @@ function applyRoute(path, routeState) {
       history: 'history',
       stats: 'stats',
       dashboard: 'dashboard',
+      catalog: 'enrollmentCatalog',
       profile: 'profile',
       analytics: 'analytics',
       'weak-areas': 'weakAreas',
@@ -2012,6 +2022,10 @@ function applyRoute(path, routeState) {
   if (typeof routeState?.curriculumDepartment === 'string') state.curriculumDepartment = routeState.curriculumDepartment;
   state.curriculumStream = typeof routeState?.curriculumStream === 'string' ? routeState.curriculumStream : '';
   state.curriculumRoute = nextCurriculumRoute;
+  state.enrollmentDepartment = typeof routeState?.enrollmentDepartment === 'string' ? routeState.enrollmentDepartment : state.enrollmentDepartment;
+  state.enrollmentSemester = typeof routeState?.enrollmentSemester === 'string' ? routeState.enrollmentSemester : state.enrollmentSemester;
+  state.enrollmentStream = typeof routeState?.enrollmentStream === 'string' ? routeState.enrollmentStream : state.enrollmentStream;
+  state.catalogModuleOrigin = !!(nextCurriculumRoute && routeState?.catalogModuleOrigin);
   if (nextCurriculumRoute) {
     state.curriculumSemester = nextCurriculumRoute.semesterId;
     state.curriculumDepartment = nextCurriculumRoute.departmentId || '';
@@ -2251,13 +2265,15 @@ function _doRenderApp() {
     back.innerHTML = '';
   } else if (state.screen === 'curriculumModules') {
     back.innerHTML = `<button class="btn-home" onclick="backToCurriculumSemesters()">&larr; Semesters</button>`;
-  } else if (['history','stats','dashboard','profile','analytics','weakAreas','achievements','leaderboards','questionDirectory','admin','categorySubjects'].includes(state.screen)) {
+  } else if (['history','stats','dashboard','profile','analytics','weakAreas','achievements','leaderboards','questionDirectory','admin','categorySubjects','enrollmentCatalog'].includes(state.screen)) {
     back.innerHTML = `<button class="btn-home" onclick="state.screen='landing';renderApp()">&larr; Home</button>`;
   } else if (state.screen === 'subjectHome') {
     const remoteParent={unitwise:'home',papers:'home',units:'unitwise',targets:'unitwise',targetNormal:'targets',targetHard:'targets'}[state.remoteCatalog?.view];
     back.innerHTML = isRemoteModule()&&remoteParent
       ? '<button class="btn-home" data-remote-view="'+remoteParent+'">&larr; Back</button>' : state.curriculumRoute
-      ? `<button class="btn-home" onclick="backToCurriculumModules()">&larr; Common Modules</button>`
+      ? state.catalogModuleOrigin
+        ? `<button class="btn-home" onclick="backToEnrollmentCatalog()">&larr; Browse modules</button>`
+        : `<button class="btn-home" onclick="backToCurriculumModules()">&larr; Common Modules</button>`
       : `<button class="btn-home" onclick="state.screen='landing';renderApp()">&larr; Curriculum</button>`;
   } else if (state.screen === 'viewAll') {
     back.innerHTML = `<button class="btn-home" onclick="exitViewAllBrowseState()">&larr; Back</button>`;
@@ -2301,6 +2317,7 @@ function _doRenderApp() {
     }
   }
   else if (state.screen === 'curriculumModules') app.innerHTML = renderCurriculumModules();
+  else if (state.screen === 'enrollmentCatalog') app.innerHTML = renderEnrollmentCatalog();
   else if (state.screen === 'subjectHome') app.innerHTML = renderSubjectHome();
   else if (state.screen === 'categorySubjects') app.innerHTML = renderCategorySubjects();
   else if (state.screen === 'pastpaperHome') app.innerHTML = renderPastpaperHome();
@@ -2362,7 +2379,7 @@ function _doRenderApp() {
   else if (state.screen === 'examQuiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderExamQuiz();
   else if (state.screen === 'quizLoading') app.innerHTML = '<p role="status">Loading verified questions…</p>';
   else if (state.screen === 'viewAll') app.innerHTML = renderViewAll();
-  if (['landing','curriculumModules'].includes(state.screen)) {
+  if (['landing','curriculumModules','enrollmentCatalog'].includes(state.screen)) {
     const catalogStatus = window.MoraCurriculum?.getStatus();
     if (catalogStatus?.error) {
       const notice=document.createElement('div');notice.setAttribute('role','status');
@@ -2671,6 +2688,7 @@ function openCurriculumModule(semesterId, departmentId, moduleKey, streamId) {
     dataKey: resolved.dataKey,
     placementId: resolved.placementId
   };
+  state.catalogModuleOrigin = state.screen === 'enrollmentCatalog';
   const path = curriculumPathForSelection(semesterId, selectedDepartment, moduleKey, streamId);
   state.curriculumSemester = semesterId;
   state.curriculumDepartment = selectedDepartment || '';
@@ -2703,6 +2721,13 @@ window.selectCurriculumDepartment = selectCurriculumDepartment;
 window.openCurriculumModule = openCurriculumModule;
 window.backToCurriculumSemesters = backToCurriculumSemesters;
 window.backToCurriculumModules = backToCurriculumModules;
+function backToEnrollmentCatalog() {
+  state.curriculumRoute = null;
+  state.screen = 'enrollmentCatalog';
+  state.catalogModuleOrigin = false;
+  renderApp();
+}
+window.backToEnrollmentCatalog = backToEnrollmentCatalog;
 
 document.addEventListener('click', event => {
   const remoteView=event.target.closest?.('[data-remote-view]');
@@ -2790,6 +2815,26 @@ document.addEventListener('click', event => {
     state.appMode='pastpaper';
     requestRemoteStart(selected);
     return;
+  }
+  const catalogFilter = event.target.closest?.('[data-enrollment-department],[data-enrollment-semester],[data-enrollment-stream]');
+  if (catalogFilter && state.screen === 'enrollmentCatalog' && window.MoraEnrollmentCatalog && curriculumHelpersReady()) {
+    const model=window.MoraEnrollmentCatalog.build({departmentId:state.enrollmentDepartment,
+      semesterId:state.enrollmentSemester,streamId:state.enrollmentStream},
+      {getSemesters,getDepartments,getStreams,getModules});
+    if (catalogFilter.hasAttribute('data-enrollment-department')) {
+      const id=catalogFilter.getAttribute('data-enrollment-department')||'';
+      if (id && !model.departments.some(d=>d.id===id)) return;
+      state.enrollmentDepartment=id;state.enrollmentStream='';
+    } else if (catalogFilter.hasAttribute('data-enrollment-semester')) {
+      const id=catalogFilter.getAttribute('data-enrollment-semester')||'';
+      if (id && !model.semesters.some(s=>s.id===id)) return;
+      state.enrollmentSemester=id;
+    } else {
+      const id=catalogFilter.getAttribute('data-enrollment-stream')||'';
+      if (id && !model.streams.some(s=>s.id===id)) return;
+      state.enrollmentStream=id;
+    }
+    writeRouteForCurrentState(true);renderApp();return;
   }
   const moduleCard = event.target.closest?.('[data-curriculum-module]');
   if (moduleCard) {
@@ -4025,7 +4070,7 @@ function renderLanding() {
     +     '<div class="lp-readiness-label"><span>Exam Readiness</span><span style="color:#a78bfa;font-weight:700;">' + globalPct + '%</span></div>'
     +     '<div class="lp-readiness-track"><div class="lp-readiness-fill" style="width:' + globalPct + '%;"></div><div class="lp-readiness-glow" style="left:' + Math.max(0, globalPct - 2) + '%;"></div></div>'
     +   '</div>'
-    +   '<div class="lp-hero-actions"><button class="lp-start-practicing" onclick="appScrollToElement(\'subjectCards\', 620)">Start Practicing</button><button class="lp-start-practicing secondary" onclick="state.screen=\'leaderboards\';renderApp()">Leaderboards</button></div>'
+    +   '<div class="lp-hero-actions"><button class="lp-start-practicing" onclick="appScrollToElement(\'subjectCards\', 620)">Start Practicing</button><button class="lp-start-practicing secondary" onclick="state.screen=\'enrollmentCatalog\';renderApp()">Browse Modules</button><button class="lp-start-practicing secondary" onclick="state.screen=\'leaderboards\';renderApp()">Leaderboards</button></div>'
     + '</div>'
     + '</div>'
     + '<div class="lp-feature-strip lp-feature-showcase">'
@@ -4045,6 +4090,15 @@ function renderLanding() {
           + '<button onclick="state.screen=\'admin\';renderApp()" style="background:transparent;border:1px solid #2e3348;border-radius:10px;color:var(--text-muted);padding:7px 20px;font-size:0.78rem;cursor:pointer;font-family:inherit;transition:border-color 0.2s,color 0.2s;" onmouseover="this.style.borderColor=\'#5a6ef0\';this.style.color=\'#a0a8d0\'" onmouseout="this.style.borderColor=\'#2e3348\';this.style.color=\'var(--text-muted)\'">Admin Dashboard</button>'
           + '</div>'
         : '');
+}
+
+function renderEnrollmentCatalog() {
+  if (!window.MoraEnrollmentCatalog || !curriculumHelpersReady()) {
+    return '<div class="lp-page"><p role="status">Module catalog is unavailable.</p></div>';
+  }
+  return window.MoraEnrollmentCatalog.render({departmentId:state.enrollmentDepartment,
+    semesterId:state.enrollmentSemester,streamId:state.enrollmentStream},
+    {getSemesters,getDepartments,getStreams,getModules,getStatus:()=>window.MoraCurriculum?.getStatus()});
 }
 
 function renderCurriculumModules() {
@@ -6277,7 +6331,7 @@ bootAuth().then(async () => {
     project:SUPABASE_URL, rpc:(name,args)=>_sb.rpc(name,args),
     accountGeneration:()=>authGeneration, navigationGeneration:()=>_navigationEpoch,
     isBusy:()=>isActiveQuizScreen(),
-    onChange:()=>{if(_routerReady && ['landing','curriculumModules'].includes(state.screen))renderApp();}
+    onChange:()=>{if(_routerReady && ['landing','curriculumModules','enrollmentCatalog'].includes(state.screen))renderApp();}
   });
   initRouter();
   renderChatMessages();

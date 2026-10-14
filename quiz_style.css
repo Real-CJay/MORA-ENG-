@@ -8192,3 +8192,9 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
 .published-entry-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
 .published-entry-actions label { display: inline-flex; gap: .4rem; align-items: center; }
 .published-entry-actions .btn-home { margin: 0; }
+.enrollment-catalog .enrollment-filter { display:flex; flex-wrap:wrap; gap:0.5rem; margin:1rem 0; }
+.enrollment-catalog .enrollment-filter button { min-height:44px; padding:0.55rem 0.9rem; border:1px solid #424966; border-radius:0.6rem; background:#1a1d27; color:var(--text); cursor:pointer; font:inherit; }
+.enrollment-catalog .enrollment-filter button[aria-pressed="true"] { border-color:var(--accent-light); background:rgba(127,163,255,0.18); }
+.enrollment-catalog .enrollment-filter button:focus-visible { outline:2px solid var(--accent-light); outline-offset:2px; }
+.enrollment-catalog .enrollment-semester { margin:1.5rem 0; }
+.enrollment-catalog .enrollment-semester h3 { margin-bottom:0.8rem; }

@@ -158,6 +158,12 @@
       "tests": ["sync"],
       "manual": "Review each gate against the exact candidate and current hosted state. The checklist documents evidence and open acceptance; a sync pass does not certify Stage 13 or Stage 14 completion."
     },
+    "enrollment-catalog": {
+      "revision": 1,
+      "paths": ["js/app_enrollment_catalog.js", "tests/enrollment-catalog.browser.cjs", "tests/curriculum.test.cjs", "quiz_app.js", "quiz_style.css", "index.html", "service-worker.js", "docs/stage-13-1-enrollment-catalog.md", "docs/master-plan.md", "docs/release-readiness-checklist.md"],
+      "tests": ["curriculum-runtime", "runtime", "offline", "sync"],
+      "manual": "Run the synthetic catalog browser check at desktop and phone widths. On the exact local candidate, open /catalog, choose a published department, filter by semester/stream, open a module, return, reload and test Back/Forward and cached offline access. Hosted acceptance remains separate."
+    },
     "sync-checker": {
       "revision": 1,
       "paths": ["tools/check_sync.py", "tools/compatibility.json", "tools/tests/test_sync_check.py", "tools/README.md", "docs/tool-sync-proposal.md", "docs/tool-sync.md", "AGENTS.md", "docs/master-plan.md", ".gitignore"],

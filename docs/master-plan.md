@@ -9,6 +9,15 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-15 Stage 13.1 enrollment catalog (local):** `/catalog` provides
+  department-first browsing across published Semesters 2–8, with optional
+  semester and stream filters. Stable department and stream identities join
+  renamed placements, and module cards use the existing curriculum route.
+  It is read-only: enroll/unenroll (13.2), the enrolled-only dashboard (13.3)
+  and progress preservation acceptance (13.4) remain open. Assets v119 / shell
+  v127 are local only; the last documented production frontend remains v114 /
+  shell v122. See [Stage 13.1 checks](stage-13-1-enrollment-catalog.md).
+
 - **2026-10-15 unified release-readiness checklist (local planning):**
   [one consolidated checklist](release-readiness-checklist.md) now tracks the
   exact candidate, Stage 12 acceptance, Stage 13 enrollment dependency, Stage 14

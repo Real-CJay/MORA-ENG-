@@ -31,6 +31,70 @@ test('shared department filter spans semesters, survives renames/cache, rejects 
   const invalid=structuredClone(data);mutate(invalid);assert.throws(()=>e.api.validateSnapshot(invalid),/INVALID_CATALOG/);
  }
 });
+test('read-only enrollment catalog groups stable departments across semesters and keeps shared modules',async()=>{
+  const e=environment(),data=fixture.identitySnapshot();
+  const row=(id,label,sort_order)=>({id,label,status:'published',sort_order});
+  for(const number of [3,4,8])data.semesters.push({...row('sem'+number,'Semester '+number,number),kind:'departmental'});
+  data.departments.push({...row('mechanical3','Old Mechanical label',0),semester_id:'sem3',identity_id:'identity_mechanical'});
+  data.streams.push({...row('mechatronics3','Old stream label',0),department_id:'mechanical3',identity_id:'identity_mechatronics'});
+  data.placements.push({...row('shared_math_sem3','',0),module_id:'math',semester_id:'sem3',department_id:'mechanical3',stream_id:'mechatronics3'});
+  e.setReply(data);await e.api.initialize(e.options);
+  vm.runInContext(read('js/app_enrollment_catalog.js'),e.c);
+  const source={getSemesters:e.c.getSemesters,getDepartments:e.c.getDepartments,getStreams:e.c.getStreams,
+    getModules:e.c.getModules,getStatus:e.api.getStatus};
+  const catalog=e.c.MoraEnrollmentCatalog;
+  const all=catalog.build({departmentId:'identity_mechanical'},source);
+  assert.deepEqual(Array.from(all.groups,g=>g.semester.id),['sem2','sem3','sem4','sem8']);
+  assert.equal(all.departments.filter(d=>d.id==='identity_mechanical').length,1);
+  assert.equal(all.groups.find(g=>g.semester.id==='sem4').modules.length,0);
+  assert.equal(all.groups.find(g=>g.semester.id==='sem8').modules.length,0);
+  assert.equal(all.groups.find(g=>g.semester.id==='sem2').modules[0].module.key,'math');
+  assert.equal(all.groups.find(g=>g.semester.id==='sem3').modules[0].module.key,'math');
+  assert.equal(all.common.some(item=>item.module.key==='math'),true);
+  const filtered=catalog.build({departmentId:'identity_mechanical',semesterId:'sem3',streamId:'identity_mechatronics'},source);
+  assert.deepEqual(Array.from(filtered.groups,g=>g.semester.id),['sem3']);
+  assert.equal(filtered.groups[0].modules[0].streamId,'mechatronics3');
+  assert.equal(filtered.groups[0].modules[0].module.placementId,'shared_math_sem3');
+  data.revision++;data.department_identities[0].label='Renamed Mechanical';data.stream_identities[0].label='Renamed Mechatronics';
+  await e.api.refresh();
+  const renamed=catalog.build({departmentId:'identity_mechanical',streamId:'identity_mechatronics'},source);
+  assert.equal(renamed.departments.find(d=>d.id==='identity_mechanical').label,'Renamed Mechanical');
+  assert.equal(renamed.streams[0].label,'Renamed Mechatronics');
+  const cached=environment(e.storage);cached.setRpc(async()=>{throw Error('offline');});await cached.api.initialize(cached.options);
+  vm.runInContext(read('js/app_enrollment_catalog.js'),cached.c);
+  assert.equal(cached.c.MoraEnrollmentCatalog.build({departmentId:'identity_mechanical'},
+    {getSemesters:cached.c.getSemesters,getDepartments:cached.c.getDepartments,getStreams:cached.c.getStreams,
+      getModules:cached.c.getModules}).groups.length,4);
+  const legacy=environment();await legacy.api.initialize(legacy.options);
+  vm.runInContext(read('js/app_enrollment_catalog.js'),legacy.c);
+  const legacyCatalog=legacy.c.MoraEnrollmentCatalog.build({departmentId:'mechanical'},
+    {getSemesters:legacy.c.getSemesters,getDepartments:legacy.c.getDepartments,getStreams:legacy.c.getStreams,
+      getModules:legacy.c.getModules});
+  assert.equal(legacyCatalog.departments.length,0);
+  assert.equal(legacyCatalog.identityUnavailable,true);
+});
+test('catalog direct route restores filters without changing quiz or progress state',()=>{
+  const app=read('quiz_app.js'),slice=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)));
+  const state={screen:'landing',currentSubject:'materials',appMode:null,topics:[1],curriculumRoute:null,
+    enrollmentDepartment:'',enrollmentSemester:'',enrollmentStream:'',questions:[]};
+  let rendered=0,saves=0;
+  const c={state,window:{MoraCurriculum:{applyPending(){}}},location:{pathname:'/catalog'},
+    SUBJECTS:{materials:{}},console,history:{replaceState(){}},canUseAppHistory:()=>true,
+    routePayloadForState:()=>({}),routeForState:()=>'/catalog',renderApp:()=>{rendered++;},
+    loadCurrentSubjectHistory:async()=>{},dbLoadFlags:async()=>{},dbLoadPerformance:async()=>{},
+    reportSaveFailure:()=>{},isSyntheticDevSubject:()=>false,finishAppTutorial:()=>{},
+    enterQuestionDirectoryBrowseState:()=>{},setupRouteDefaults:()=>{},resolveCurriculumRoute:()=>null,
+    _isApplyingRoute:false,_lastRoutePath:'',saveAttempt:()=>{saves++;}};
+  vm.createContext(c);
+  vm.runInContext(slice('function applyRoute(', 'function confirmLeaveActiveQuiz('),c);
+  c.applyRoute('/catalog',{enrollmentDepartment:'identity_mechanical',enrollmentSemester:'sem3',enrollmentStream:'identity_mechatronics'});
+  assert.equal(state.screen,'enrollmentCatalog');assert.equal(state.enrollmentDepartment,'identity_mechanical');
+  assert.equal(state.enrollmentSemester,'sem3');assert.equal(state.enrollmentStream,'identity_mechatronics');
+  assert.equal(rendered,1);assert.equal(saves,0);
+  c.routeSubjectKey=()=>state.currentSubject;c.curriculumRouteForSubject=()=>'';
+  vm.runInContext(slice('function routeForState()', 'function routePayloadForState()'),c);
+  assert.equal(c.routeForState(),'/catalog');
+});
 test('published placements share original subject/answer identity; streams and unavailable modules',async()=>{
   const e=environment(),q=e.c.SUBJECTS.math.pastUnit;
   await e.api.initialize(e.options);
