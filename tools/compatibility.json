@@ -152,6 +152,12 @@
       "paths": ["quiz_app.js", "auth.js", "js/app_helpers.js", "js/app_quiz_utils.js", "tests/runtime.test.cjs", "tests/security.test.cjs"],
       "tests": ["runtime"]
     },
+    "release-readiness": {
+      "revision": 1,
+      "paths": ["docs/release-readiness-checklist.md"],
+      "tests": ["sync"],
+      "manual": "Review each gate against the exact candidate and current hosted state. The checklist documents evidence and open acceptance; a sync pass does not certify Stage 13 or Stage 14 completion."
+    },
     "sync-checker": {
       "revision": 1,
       "paths": ["tools/check_sync.py", "tools/compatibility.json", "tools/tests/test_sync_check.py", "tools/README.md", "docs/tool-sync-proposal.md", "docs/tool-sync.md", "AGENTS.md", "docs/master-plan.md", ".gitignore"],

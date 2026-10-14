@@ -9,6 +9,14 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-15 unified release-readiness checklist (local planning):**
+  [one consolidated checklist](release-readiness-checklist.md) now tracks the
+  exact candidate, Stage 12 acceptance, Stage 13 enrollment dependency, Stage 14
+  quiz/offline/content gates and separately authorized hosted rollout. It records
+  existing evidence without claiming Stage 14 completion or changing app/backend
+  behavior. Enrollment implementation and hosted authenticated/offline/rollback
+  acceptance remain open. Smart remains deferred until after Stage 14.
+
 - **2026-10-15 scoped Studio crop autosave repair (local):** saving or removing
   a crop now schedules the existing workspace autosave. Synthetic browser checks
   wait for the PDF metadata save, then verify crop creation and removal each

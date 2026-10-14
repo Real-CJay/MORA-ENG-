@@ -1,0 +1,91 @@
+# Unified quiz release-readiness checklist — 2026-10-15
+
+This is a checklist for the existing Stage 12 acceptance work, Stage 13 and
+Stage 14. It adds no stage, app behavior, curriculum data or deployment approval.
+Use synthetic content for agent-run checks. Academic review of real questions,
+answers and figures belongs to the owner; do not copy that content into reports.
+
+## Evidence baseline
+
+- The latest app-code commit before this checklist is `1918e19` (assets v118 /
+  shell v126). The latest batches add
+  published practice setup parity, Studio recovery, responsive cropping and crop
+  autosave. They are committed locally, not deployed.
+- The last documented production frontend rollout is `99b65ed` (assets v114 /
+  shell v122) at `https://mora-eng.vercel.app`. It passed static integrity,
+  direct-route, origin and read-only guest-menu checks on 2026-10-12. Recheck
+  the exact live revision before hosted acceptance; this checklist does not
+  assert that the alias is still on that revision.
+- The local crop autosave batch passed four synthetic browser widths and the
+  compatibility checker passed 26 suites. Those results do not certify a
+  physical phone, hosted account persistence or offline use.
+- Stage 13 enrollment/catalog/dashboard work has no recorded implementation
+  or acceptance in the current roadmap. Stage 14 requires enrollment, so it
+  cannot be marked complete from the present evidence.
+- The Smart behavior discussion remains deferred until **after** Stage 14.
+  Existing bundled/V2 selection rules stay unchanged during this checklist.
+
+## Gates to close before declaring Stage 14 complete
+
+Status values: **documented local**, **documented hosted**, **open**. A previous
+check proves only the revision and environment named in its evidence record.
+
+| Gate | Current evidence | Required acceptance |
+| --- | --- | --- |
+| Candidate identity and regression | Local `1918e19`; latest compatibility run passed 26 suites. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
+| Dynamic curriculum and routes | Published CS guest menu was checked on production v114; local v118 includes later parity. | Verify published/empty/archived entries, shared placements, semester/department navigation, direct links, Back/Forward, stale catalog responses and account switching on the same candidate. Do not create duplicate question banks. |
+| Stage 13 enrollment | Open; roadmap specifies 13.1–13.4. | Implement and accept separate enrollment catalog, duplicate-safe enroll/unenroll, enrolled-only dashboard, and preserved progress across unenrollment/rename/shared placement. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
+| Existing and V2 quiz flows | Local synthetic practice/exam, menu and save tests; guest hosted menu only. | On the exact candidate, verify bundled quiz/history remains intact; V2 full paper stays in source order; selected-unit Standard/Weak/Smart and count controls use the correct immutable versions; exam feedback stays locked until submit; timer, retry, timeout and double-submit behavior remain correct. Smart redesign is deferred. |
+| Account saves and permissions | Synthetic two-account/receipt tests and limited hosted read-only checks. | With authorized test accounts, verify admin/student/guest boundaries, account switch, interrupted/lost receipt retry, history/review, guest import and unchanged legacy totals. Confirm drafts are not publicly readable and no failed save is presented as synced. |
+| Offline and update resilience | Local cache tests and documented hosted guest menus. | Download complete published sources, cold reload with network off, open paper and derived-unit practice, retain pending saves, reconnect/sync once, and confirm a failed source or shell update keeps the previous working copy. Test missing images and retry. |
+| Studio authoring and publication | Local recovery/crop tests; hosted uploader/delivery exist and one paper was documented public. | If the candidate ships Studio, verify crop drag, Save tap, zoom, autosave/restore/remove and PDF reselection on a physical touch device. If integrating additional reviewed content, separately approve and verify admin preview, explicit publish, guest/student delivery, revision conflict refusal and rollback to the prior immutable version. Do not publish or alter real content merely to complete this checklist. |
+| Real content | CS publication is documented; academic correctness is outside agent testing. | Owner reviews the exact live paper, answer keys, figures, unit labels and intended availability. Integrate further CS content only when manually reviewed and live-compatible; otherwise release existing modules as the roadmap permits. |
+| Hosted rollout and recovery | Production v114 rollout documented; local v118 is newer. Previous deployment is recorded as a rollback target, not a tested rollback. | After separate authorization, stage the exact reviewed candidate, verify assets/routes/CORS and role flows, promote that same build, then check the production alias and actual rollback path. Record deployment IDs, backend revisions and observed results. No push, migration or deployment is implied here. |
+
+## One consolidated manual acceptance round
+
+Prepare an admin account, two distinct student accounts, a guest session, a
+physical touch device and a reviewed paper. Record the exact URL/revision in
+the result. Use local or staged frontend for pre-rollout checks; repeat the
+applicable flows on production only after an authorized rollout.
+
+1. Open `/admin` → Content Studio on the candidate. With synthetic image-bearing
+   V2 JSON, open **Guided Cropping**. Crop with a finger and tap **Save Crop**;
+   after **Saved locally**, reload and Restore. Expect the thumbnail. Remove it,
+   wait for **Saved locally**, reload and Restore; expect **Pending**. The PDF
+   must need reselection. Check that no upload or publication occurred.
+2. Open Semester 1 → Common Modules → Computer Science. Confirm Full Past
+   Papers, Unit-wise Papers and the published paper. Choose one and several
+   units; check labels/counts, selected question membership, full-paper order,
+   Standard/Weak/Smart controls, custom count, Practice/Exam/timer and Back.
+   Empty targets should remain Coming soon. Check a bundled module afterward.
+3. As student A, complete an authorized practice attempt and inspect history.
+   Switch to student B: A's counts/history must not appear. Return to A and
+   confirm the result remains once. Check guest behavior and a deliberately
+   interrupted save without deleting pending receipts.
+4. Download required sources while online, close the app, disable network and
+   reopen it. Expect the saved paper and selected-unit practice to load. Reconnect
+   and verify one sync. Interrupt an update and confirm the prior copy still opens.
+5. Once Stage 13 is implemented, browse published modules across departments
+   and Semesters 2–8, enroll twice, unenroll, rename/shared-placement test and
+   return to the dashboard. Expect one enrollment, an enrolled-only dashboard,
+   an empty-state prompt when none remain and intact historical progress.
+6. On the exact staged/deployed candidate, repeat role, direct-route, offline
+   and version checks. Only an approved admin should exercise a publication or
+   rollback; verify student/guest visibility against that exact immutable version.
+
+## Result record
+
+For each gate record: date, environment/URL, commit and asset/shell version,
+backend revision where relevant, account role, actions, expected/observed result,
+and evidence location. Mark **pass** only after the named check runs on that
+revision; otherwise mark **open** or **failed** with a concrete issue. Stage 14
+is complete only after all applicable gates and owner content review are recorded;
+mark a conditional gate **not applicable** with its reason when no new content is
+being integrated.
+Then remind the owner to revisit Smart behavior before Stage 15.
+
+Sources: [master plan](master-plan.md), [frontend rollout](2026-10-12-frontend-rollout.md),
+[published practice parity](2026-10-12-published-practice-parity.md),
+[Studio recovery and crop follow-ups](2026-10-13-studio-recovery.md), and
+[Stage 12.4 completion handoff](stage-12-4-v2-completion-plan.md).
