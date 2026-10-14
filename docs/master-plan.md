@@ -9,6 +9,16 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-15 scoped Studio crop autosave repair (local):** saving or removing
+  a crop now schedules the existing workspace autosave. Synthetic browser checks
+  wait for the PDF metadata save, then verify crop creation and removal each
+  survive reload without pressing Save now. The storage shape, account/project
+  scope and upload/publication behavior are unchanged. Assets v118 / shell v126
+  are local only; production remains v114 / shell v122. See the
+  [crop autosave follow-up](2026-10-13-studio-recovery.md#crop-autosave-follow-up--2026-10-15).
+  Next workflow work is the unified release-readiness checklist; hosted rollout,
+  physical-device and authenticated/offline acceptance remain separate.
+
 - **2026-10-13 scoped mobile crop-layout repair (local):** Guided Cropping
   keeps the PDF and checklist side by side on wide screens and stacks them at
   900px or narrower. File/page/zoom/assignment controls wrap, long image IDs no

@@ -170,3 +170,22 @@ hook repair and delayed-crop/removal recovery tests (**recommended**, retaining
 the existing store/keys/limits), or (2) temporarily use Save now after every crop
 change and track this as unresolved. Do not treat the current recovery status as
 proof that newly created/removed crops were automatically saved.
+
+### Crop autosave follow-up — 2026-10-15
+
+The separately scoped follow-up adds `scheduleWorkspace` after a PNG crop is
+created and after a crop is removed. The existing 500 ms debounce, store, keys,
+limits and conflict behavior are unchanged. The synthetic browser check waits
+until PDF metadata is saved before cropping, then verifies both the created crop
+and its removal persist through separate reload-and-Restore cycles without
+pressing Save now. It ran at 1280, 768, 390 and 320 px; no upload or hosted
+write occurred. Local assets are v118 / shell v126; production stays v114 /
+shell v122. Physical-device taps and hosted rollout remain open.
+
+Manual check (local only): open `http://localhost:4173/admin` → Content Studio
+→ select Setup → validate image-bearing V2 JSON → **4. Guided Cropping**. Wait
+for **Saved locally**, choose a PDF, drag a crop and press **Save Crop**. After
+**Saved locally** returns, reload and use **Local workspace recovery → Restore**;
+the crop thumbnail should return. Press **Remove**, wait for **Saved locally**,
+reload and Restore again; the image should be **Pending** with no thumbnail.
+Do not use Save now in this check. PDFs still require reselection after reload.

@@ -1194,6 +1194,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
             URL.revokeObjectURL(existing.url);
             s.crops = s.crops.filter(c => c.assetId !== r.assetId);
             renderChecklist();
+            scheduleWorkspace(s);
           }, {style:'display:block; margin-top:0.5rem; font-size:0.75rem; color:#f87171; background:transparent; border:none; cursor:pointer;'});
           item.append(remove);
         } else {
@@ -1357,6 +1358,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
         if (missing) assignSelect.value = missing.assetId;
         
         renderChecklist();
+        scheduleWorkspace(s);
       }, 'image/png');
     });
 
