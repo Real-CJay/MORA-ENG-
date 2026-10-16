@@ -27,7 +27,9 @@ the document alone is not test evidence.
 ## Manual acceptance
 
 Local only: run `node tests/serve.cjs` from the repo root and open
-`http://127.0.0.1:4173/catalog` in a desktop browser and at a narrow phone width.
+`http://localhost:4173/catalog` in a desktop browser and at a narrow phone width.
+Use `localhost` exactly: hosted content delivery accepts that configured origin,
+while `127.0.0.1` is a different origin and its published-content requests fail.
 Choose a published department. Expect one section per Semester 2–8, including
 an explicit empty state where no module is published. Choose a semester and a
 stream, then reset each to All. Expect only matching published modules in the
@@ -37,6 +39,12 @@ modules** to return to the catalog. Reload `/catalog`, use browser Back/Forward,
 and retry offline after the public snapshot is cached. Verify a renamed
 department remains one department, and that draft/archived entries are absent.
 Do not create or edit real curriculum content merely for this check.
+
+On 2026-10-16, a read-only local browser check loaded public catalog revision
+43 from the server with no registry error and found no published Semester 2–8
+entries. The department selection portion of manual acceptance is therefore
+waiting for approved published curriculum data; the synthetic checks exercise
+that behavior without changing live data.
 
 This stage is committed locally only. The last documented production frontend
 is assets v114 / shell v122; this candidate uses assets v119 / shell v127 and

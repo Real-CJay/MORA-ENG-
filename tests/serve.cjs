@@ -51,4 +51,4 @@ http.createServer(async(req,res)=>{
   if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404,{'Content-Type':'text/plain'}).end('Not found');return;}
   res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache'});
   fs.createReadStream(file).pipe(res);
-}).listen(port,'127.0.0.1',()=>console.log(`Mora Quiz local test server: http://127.0.0.1:${port}`));
+}).listen(port,'127.0.0.1',()=>console.log(`Mora Quiz local test server: http://localhost:${port}`));
