@@ -2836,6 +2836,19 @@ document.addEventListener('click', event => {
     }
     writeRouteForCurrentState(true);renderApp();return;
   }
+  const enrollmentButton = event.target.closest?.('[data-enrollment-toggle]');
+  if (enrollmentButton && state.screen === 'enrollmentCatalog' && window.MoraEnrollmentCatalog && curriculumHelpersReady()) {
+    event.preventDefault();
+    const moduleId=enrollmentButton.getAttribute('data-enrollment-toggle')||'';
+    const model=window.MoraEnrollmentCatalog.build({departmentId:state.enrollmentDepartment,
+      semesterId:state.enrollmentSemester,streamId:state.enrollmentStream},
+      {getSemesters,getDepartments,getStreams,getModules});
+    if (![...model.common,...model.groups.flatMap(group=>group.modules)].some(item=>item.module.key===moduleId)) return;
+    if (!getUserId()) { showAuthModal('login'); return; }
+    if (enrollmentButton.disabled) return;
+    window.MoraEnrollments?.set(moduleId,enrollmentButton.getAttribute('data-enrollment-action')==='add');
+    return;
+  }
   const moduleCard = event.target.closest?.('[data-curriculum-module]');
   if (moduleCard) {
     event.preventDefault();
@@ -4098,7 +4111,8 @@ function renderEnrollmentCatalog() {
   }
   return window.MoraEnrollmentCatalog.render({departmentId:state.enrollmentDepartment,
     semesterId:state.enrollmentSemester,streamId:state.enrollmentStream},
-    {getSemesters,getDepartments,getStreams,getModules,getStatus:()=>window.MoraCurriculum?.getStatus()});
+    {getSemesters,getDepartments,getStreams,getModules,getStatus:()=>window.MoraCurriculum?.getStatus()},
+    window.MoraEnrollments?.snapshot());
 }
 
 function renderCurriculumModules() {
@@ -6332,6 +6346,10 @@ bootAuth().then(async () => {
     accountGeneration:()=>authGeneration, navigationGeneration:()=>_navigationEpoch,
     isBusy:()=>isActiveQuizScreen(),
     onChange:()=>{if(_routerReady && ['landing','curriculumModules','enrollmentCatalog'].includes(state.screen))renderApp();}
+  });
+  window.MoraEnrollments?.configure({
+    client:_sb,userId:getUserId,accountGeneration:()=>authGeneration,
+    onChange:()=>{if(_routerReady && state.screen==='enrollmentCatalog')renderApp();}
   });
   initRouter();
   renderChatMessages();

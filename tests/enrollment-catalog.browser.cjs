@@ -29,7 +29,9 @@ const {chromium}=require(process.argv[2]||'playwright');
     getModules:(s,d,t)=>items.filter(x=>x.semester===s&&(!d||x.department===d)&&(!x.stream||x.stream===t)),
     getStatus:()=>({source:'server',loading:false})};
    const filters={departmentId:'',semesterId:'',streamId:''};
-   const draw=()=>{document.querySelector('#app').innerHTML=MoraEnrollmentCatalog.render(filters,source);};
+   let enrollment={status:'guest',ids:[],pending:[],error:''};
+   const draw=()=>{document.querySelector('#app').innerHTML=MoraEnrollmentCatalog.render(filters,source,enrollment);};
+   window.setSyntheticEnrollment=next=>{enrollment=next;draw();};
    document.querySelector('#app').addEventListener('click',event=>{
     const button=event.target.closest('[data-enrollment-department],[data-enrollment-semester],[data-enrollment-stream]');
     if(!button)return;
@@ -40,6 +42,7 @@ const {chromium}=require(process.argv[2]||'playwright');
    });draw();
   });
   await page.getByRole('button',{name:'Mechanical',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Sign in to enroll Shared Mathematics'}).count(),2);
   assert.equal(await page.locator('.enrollment-semester').count(),7);
   assert.equal(await page.getByText('No published modules in this semester.',{exact:true}).count(),5);
   assert.equal(await page.locator('[data-curriculum-module="shared_math"]').count(),2);
@@ -50,6 +53,12 @@ const {chromium}=require(process.argv[2]||'playwright');
   assert.equal(await page.locator('[data-curriculum-module="shared_math"]').count(),1);
   await page.getByRole('button',{name:'All semesters',exact:true}).click();
   assert.equal(await page.locator('.enrollment-semester').count(),7);
+  await page.evaluate(()=>setSyntheticEnrollment({status:'ready',ids:['shared_math'],pending:[],error:''}));
+  assert.equal(await page.getByRole('button',{name:'Unenroll Shared Mathematics'}).count(),2,
+    'shared placements show one module selection state');
+  await page.evaluate(()=>setSyntheticEnrollment({status:'error',ids:[],pending:[],error:'Enrollment unavailable'}));
+  assert.equal(await page.getByRole('button',{name:'Enrollment unavailable Shared Mathematics'}).count(),2);
+  assert.equal(await page.getByRole('button',{name:'Enrollment unavailable Shared Mathematics'}).first().isDisabled(),true);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'catalog fits viewport');
   assert.deepEqual(errors,[]);
   console.log('PASS '+width+'px department-first catalog → optional semester/stream → shared IDs and empty semesters');

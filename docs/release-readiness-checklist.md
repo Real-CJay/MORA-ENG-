@@ -19,10 +19,10 @@ answers and figures belongs to the owner; do not copy that content into reports.
 - The local crop autosave batch passed four synthetic browser widths and the
   compatibility checker passed 26 suites. Those results do not certify a
   physical phone, hosted account persistence or offline use.
-- Stage 13.1 now has a local, read-only `/catalog` implementation (assets v119 /
-  shell v127) and synthetic acceptance. Hosted browsing and Stage 13.2–13.4
-  remain open. Stage 14 requires enrollment, so it cannot be marked complete
-  from the present evidence.
+- Stage 13.1 has a local `/catalog`; Stage 13.2 adds local account-owned
+  Enroll/Unenroll controls and a migration (assets v120 / shell v128). Hosted
+  migration/browser acceptance and Stages 13.3–13.4 remain open. Stage 14
+  requires those gates and cannot be marked complete from this evidence.
 - The Smart behavior discussion remains deferred until **after** Stage 14.
   Existing bundled/V2 selection rules stay unchanged during this checklist.
 
@@ -33,9 +33,9 @@ check proves only the revision and environment named in its evidence record.
 
 | Gate | Current evidence | Required acceptance |
 | --- | --- | --- |
-| Candidate identity and regression | Local `1918e19`; latest compatibility run passed 26 suites. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
-| Dynamic curriculum and routes | Published CS guest menu was checked on production v114; local v118 includes later parity. | Verify published/empty/archived entries, shared placements, semester/department navigation, direct links, Back/Forward, stale catalog responses and account switching on the same candidate. Do not create duplicate question banks. |
-| Stage 13 enrollment | Stage 13.1 catalog is locally implemented and synthetically checked; hosted acceptance and 13.2–13.4 are open. | Accept the catalog on the exact candidate, then implement and accept duplicate-safe enroll/unenroll, enrolled-only dashboard, and preserved progress across unenrollment/rename/shared placement. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
+| Candidate identity and regression | Stage 13.2 local candidate uses assets v120 / shell v128; earlier 26-suite baseline belonged to `1918e19`. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
+| Dynamic curriculum and routes | Published CS guest menu was checked on production v114; local v120 includes later parity and Stage 13 catalog/enrollment. | Verify published/empty/archived entries, shared placements, semester/department navigation, direct links, Back/Forward, stale catalog responses and account switching on the same candidate. Do not create duplicate question banks. |
+| Stage 13 enrollment | Stages 13.1–13.2 are locally implemented and synthetically checked; hosted acceptance and 13.3–13.4 are open. | Apply the reviewed migration only in an authorized rollout, accept duplicate-safe account-owned enrollment and the catalog on the exact candidate, then implement and accept enrolled-only dashboard and preserved progress across unenrollment/rename/shared placement. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
 | Existing and V2 quiz flows | Local synthetic practice/exam, menu and save tests; guest hosted menu only. | On the exact candidate, verify bundled quiz/history remains intact; V2 full paper stays in source order; selected-unit Standard/Weak/Smart and count controls use the correct immutable versions; exam feedback stays locked until submit; timer, retry, timeout and double-submit behavior remain correct. Smart redesign is deferred. |
 | Account saves and permissions | Synthetic two-account/receipt tests and limited hosted read-only checks. | With authorized test accounts, verify admin/student/guest boundaries, account switch, interrupted/lost receipt retry, history/review, guest import and unchanged legacy totals. Confirm drafts are not publicly readable and no failed save is presented as synced. |
 | Offline and update resilience | Local cache tests and documented hosted guest menus. | Download complete published sources, cold reload with network off, open paper and derived-unit practice, retain pending saves, reconnect/sync once, and confirm a failed source or shell update keeps the previous working copy. Test missing images and retry. |
@@ -69,9 +69,9 @@ applicable flows on production only after an authorized rollout.
    and verify one sync. Interrupt an update and confirm the prior copy still opens.
 5. On the Stage 13.1 candidate, open `/catalog`; browse published departments
    and Semesters 2–8, then apply semester/stream filters and open a module.
-   Expect the existing module route and a return path to the catalog. After
-   Stage 13.2–13.4, enroll twice, unenroll, test rename/shared placement and
-   return to the dashboard. Expect one enrollment, an enrolled-only dashboard,
+   Expect the existing module route and a return path to the catalog. Once the
+   Stage 13.2 backend is applied, enroll twice and unenroll. After 13.3–13.4,
+   test rename/shared placement and return to the dashboard. Expect one enrollment, an enrolled-only dashboard,
    an empty-state prompt when none remain and intact historical progress.
 6. On the exact staged/deployed candidate, repeat role, direct-route, offline
    and version checks. Only an approved admin should exercise a publication or

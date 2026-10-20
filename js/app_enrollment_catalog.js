@@ -1,4 +1,4 @@
-// Read-only enrollment catalog view over the published curriculum registry.
+// Enrollment catalog view over the published curriculum registry.
 (function () {
   'use strict';
 
@@ -59,21 +59,28 @@
       identityUnavailable,status:source.getStatus?.() || null};
   }
 
-  function moduleCard(item) {
+  function moduleCard(item, enrollment) {
     const {module,semesterId,departmentId,streamId,streamLabel}=item;
     const unavailable=module.available === false && !module.remoteCandidate;
+    const enrolled=enrollment.ids.includes(module.key);
+    const saving=enrollment.pending.includes(module.key);
+    const ready=enrollment.status === 'ready';
+    const actionLabel=saving?'Saving…':enrollment.status === 'guest'?'Sign in to enroll':
+      !ready?'Enrollment unavailable':enrolled?'Unenroll':'Enroll';
     const color=/^#[0-9a-fA-F]{6}$/.test(module.color)?module.color:'#6c8bef';
     const attributes=unavailable?' aria-disabled="true"':
       ` type="button" data-curriculum-module="${escape(module.key)}" data-curriculum-semester="${escape(semesterId)}" data-curriculum-department="${escape(departmentId)}" data-curriculum-stream="${escape(streamId)}"`;
     const tag=unavailable?'div':'button';
-    return `<${tag}${attributes} class="lp-tile${unavailable?' lp-tile-empty':''}" style="text-align:left;font-family:inherit;--tile-color:${color}">
+    return `<div class="enrollment-card"><${tag}${attributes} class="lp-tile${unavailable?' lp-tile-empty':''}" style="text-align:left;font-family:inherit;--tile-color:${color}">
       <h3 class="lp-tile-title">${escape(module.label || module.key)}</h3>
       ${streamLabel?`<p class="lp-tile-desc">${escape(streamLabel)}</p>`:''}
       <div class="lp-tile-footer"><span class="lp-tile-status ${unavailable?'status-coming-soon':'status-available'}">${unavailable?'No questions yet':'Open module'}</span></div>
-    </${tag}>`;
+    </${tag}><button type="button" class="enrollment-action" data-enrollment-toggle="${escape(module.key)}"
+      data-enrollment-action="${enrolled?'remove':'add'}" ${(!ready && enrollment.status !== 'guest') || saving?'disabled':''}
+      aria-label="${escape(actionLabel+' '+(module.label||module.key))}">${escape(actionLabel)}</button></div>`;
   }
 
-  function render(filters,source) {
+  function render(filters,source,enrollment={status:'guest',ids:[],pending:[],error:''}) {
     const data=build(filters,source);
     const choices=(values,selected,attribute,allLabel) =>
       `<div class="enrollment-filter" role="group" aria-label="${escape(allLabel)}"><button type="button" ${attribute}="" aria-pressed="${!selected}">${escape(allLabel)}</button>`+
@@ -86,14 +93,15 @@
           ${choices(data.semesters,data.semesterId,'data-enrollment-semester','All semesters')}
           ${data.streams.length?choices(data.streams,data.streamId,'data-enrollment-stream','All streams'):''}
           ${data.groups.map(group=>`<section class="enrollment-semester"><h3>${escape(group.semester.label)}</h3>
-            ${group.modules.length?`<div class="lp-tile-grid">${group.modules.map(moduleCard).join('')}</div>`:'<p>No published modules in this semester.</p>'}</section>`).join('')}
+            ${group.modules.length?`<div class="lp-tile-grid">${group.modules.map(item=>moduleCard(item,enrollment)).join('')}</div>`:'<p>No published modules in this semester.</p>'}</section>`).join('')}
         </div>` : '';
     return `<div class="lp-page enrollment-catalog"><div class="lp-page-head"><div><h1>Browse modules</h1>
       <p>Choose a department to see modules across semesters. Semester and stream filters are optional.</p></div></div>
+      ${enrollment.error?`<p role="status" class="enrollment-error">${escape(enrollment.error)}</p>`:''}
       <section class="lp-section"><h2 class="lp-section-title">Departments</h2>${departmentChoices}
         ${data.identityUnavailable?'<p role="status">Some departments cannot be grouped across semesters until their published identity is available.</p>':''}</section>
       ${groups}
-      ${data.common.length?`<section class="lp-section"><h2 class="lp-section-title">Common modules</h2><div class="lp-tile-grid">${data.common.map(moduleCard).join('')}</div></section>`:''}
+      ${data.common.length?`<section class="lp-section"><h2 class="lp-section-title">Common modules</h2><div class="lp-tile-grid">${data.common.map(item=>moduleCard(item,enrollment)).join('')}</div></section>`:''}
     </div>`;
   }
 

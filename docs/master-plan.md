@@ -9,6 +9,14 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-21 Stage 13.2 module enrollment (local):** account-owned selection
+  uses one record per stable module ID, with database duplicate protection and
+  published-only insertion. The catalog now offers Enroll/Unenroll and prompts
+  guests to sign in. The additive migration and assets v120 / shell v128 are
+  local only; hosted SQL and frontend rollout remain separate. Stage 13.3
+  dashboard filtering and 13.4 progress acceptance remain open. See
+  [Stage 13.2 checks](stage-13-2-enrollment.md).
+
 - **2026-10-15 Stage 13.1 enrollment catalog (local):** `/catalog` provides
   department-first browsing across published Semesters 2–8, with optional
   semester and stream filters. Stable department and stream identities join
