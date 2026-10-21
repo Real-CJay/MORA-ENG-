@@ -166,7 +166,7 @@
     },
     "module-enrollment": {
       "revision": 1,
-      "paths": ["supabase/migrations/*_user_module_enrollments.sql", "js/app_enrollments.js", "js/app_enrollment_catalog.js", "quiz_app.js", "quiz_style.css", "index.html", "service-worker.js", "tests/enrollments-client.test.cjs", "tests/enrollments-database.test.cjs", "tests/enrollment-catalog.browser.cjs", "docs/stage-13-2-enrollment.md", "docs/master-plan.md", "docs/release-readiness-checklist.md"],
+      "paths": ["supabase/migrations/*_user_module_enrollments.sql", "js/app_enrollments.js", "js/app_enrollment_catalog.js", "quiz_app.js", "quiz_style.css", "index.html", "service-worker.js", "tests/enrollments-client.test.cjs", "tests/enrollments-database.test.cjs", "tests/enrollment-catalog.browser.cjs", "docs/stage-13-2-enrollment.md", "docs/2026-10-21-enrollment-migration.md", "docs/master-plan.md", "docs/release-readiness-checklist.md"],
       "tests": ["enrollments", "curriculum-runtime", "runtime", "offline", "sync"],
       "manual": "On an authorized test backend after migration, verify guest sign-in, single account-owned enrollment across placements, reload, duplicate clicks, unenrollment, account switch, failure visibility and archive removal. Hosted migration and frontend rollout require separate authorization."
     },

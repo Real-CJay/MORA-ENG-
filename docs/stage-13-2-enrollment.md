@@ -1,5 +1,14 @@
 # Stage 13.2 — module enrollment
 
+## Hosted database update — 2026-10-21
+
+The user authorized the migration after the local implementation. It is now
+applied to the existing backend as `20261021144623`; do not replay the source.
+Hosted role/duplicate checks passed and rolled back all test mutations. See
+[migration evidence and check now](2026-10-21-enrollment-migration.md). The
+frontend rollout and authenticated browser persistence check remain separate.
+The implementation notes below describe the original local stage.
+
 Local implementation, 2026-10-21. An account can select a published module once,
 independent of how many semester, department or stream placements show it. The
 catalog has **Enroll** and **Unenroll** controls, including for common modules.
@@ -55,5 +64,5 @@ request; expect one account-owned row, no cross-account state and a visible
 failure rather than false success. Check a draft/archived module cannot be
 enrolled and an archived existing enrollment can still be removed. No real
 curriculum or question content needs to be created to perform the synthetic
-automated tests. On the current hosted backend, signed-in controls will report
-unavailable until the separately authorized migration is applied.
+automated tests. The hosted backend now has this migration, so the latest local
+frontend can perform the signed-in check after reload.

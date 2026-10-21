@@ -58,8 +58,9 @@ with separate published location links. Test archived/draft exclusion using
 synthetic fixtures instead of changing real curriculum merely for acceptance.
 
 Assets v121 / shell v129 are local only. Last documented production frontend:
-v114 / shell v122. The Stage 13.2 migration remains unapplied to the hosted
-backend, so signed-in local browsing against that backend shows an enrollment
-error until a separately authorized rollout. Hosted authenticated persistence
-and physical-device acceptance remain open. No push, migration or deployment
-was performed in this stage.
+v114 / shell v122. The Stage 13.2 migration was subsequently applied to the hosted
+backend with user authorization; see [migration evidence](2026-10-21-enrollment-migration.md).
+The latest local frontend can now perform the signed-in manual check after
+reload. Hosted authenticated browser persistence and physical-device acceptance
+remain open. No push, migration or deployment was performed during the original
+Stage 13.3 implementation.

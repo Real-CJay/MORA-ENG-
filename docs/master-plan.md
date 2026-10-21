@@ -9,20 +9,31 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-21 enrollment database migration applied:** with explicit user
+  authorization, the Stage 13.2 source migration was applied to the existing
+  backend as `20261021144623`. Hosted schema/grants, rollback-only ownership and
+  duplicate checks, REST endpoint permission denial and unchanged security
+  advisors were verified. No test enrollments were retained. Local assets v121 /
+  shell v129 can now use that backend; the frontend remains undeployed.
+  Authenticated browser persistence and Stage 13.4 acceptance remain open. See
+  [migration evidence and check now](2026-10-21-enrollment-migration.md).
+
 - **2026-10-21 Stage 13.3 enrolled-module dashboard (local):** `/dashboard`
   lists only the current account's enrolled published modules, deduplicates
   shared modules with explicit location links, and offers catalog/sign-in
   prompts or distinct loading/error states. It uses the existing enrollment
   service without changing progress or schema. Assets v121 / shell v129 are
-  local only. The Stage 13.2 hosted migration, frontend rollout and Stage 13.4
-  progress acceptance remain open. See [Stage 13.3 checks](stage-13-3-enrolled-dashboard.md).
+  local only. The Stage 13.2 hosted migration is now applied as recorded above;
+  frontend rollout and Stage 13.4 progress acceptance remain open. See
+  [Stage 13.3 checks](stage-13-3-enrolled-dashboard.md).
 
 - **2026-10-21 Stage 13.2 module enrollment (local):** account-owned selection
   uses one record per stable module ID, with database duplicate protection and
   published-only insertion. The catalog now offers Enroll/Unenroll and prompts
-  guests to sign in. The additive migration and assets v120 / shell v128 are
-  local only; hosted SQL and frontend rollout remain separate. Stage 13.3
-  dashboard filtering and 13.4 progress acceptance remain open. See
+  guests to sign in. The additive migration and assets v120 / shell v128 were
+  originally local only; hosted SQL is now applied as recorded above, while
+  frontend rollout remains separate. Stage 13.3 is locally implemented; Stage
+  13.4 progress acceptance remains open. See
   [Stage 13.2 checks](stage-13-2-enrollment.md).
 
 - **2026-10-15 Stage 13.1 enrollment catalog (local):** `/catalog` provides
