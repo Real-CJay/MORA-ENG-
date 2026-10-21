@@ -170,6 +170,12 @@
       "tests": ["enrollments", "curriculum-runtime", "runtime", "offline", "sync"],
       "manual": "On an authorized test backend after migration, verify guest sign-in, single account-owned enrollment across placements, reload, duplicate clicks, unenrollment, account switch, failure visibility and archive removal. Hosted migration and frontend rollout require separate authorization."
     },
+    "enrolled-dashboard": {
+      "revision": 1,
+      "paths": ["js/app_enrolled_dashboard.js", "auth.js", "quiz_app.js", "quiz_style.css", "index.html", "service-worker.js", "tests/enrolled-dashboard.test.cjs", "tests/enrolled-dashboard.browser.cjs", "docs/stage-13-3-enrolled-dashboard.md", "docs/master-plan.md", "docs/release-readiness-checklist.md"],
+      "tests": ["enrolled-dashboard", "enrollments", "curriculum-runtime", "runtime", "offline", "sync"],
+      "manual": "Use a test backend with the enrollment migration: guest sign-in/catalog, account-A enrollment-only dashboard, explicit shared location, browser Back, unenroll/empty prompt, account B, reload and failed-read retry. Run the synthetic desktop/mobile workflow; hosted rollout and Stage 13.4 acceptance remain separate."
+    },
     "sync-checker": {
       "revision": 1,
       "paths": ["tools/check_sync.py", "tools/compatibility.json", "tools/tests/test_sync_check.py", "tools/README.md", "docs/tool-sync-proposal.md", "docs/tool-sync.md", "AGENTS.md", "docs/master-plan.md", ".gitignore"],

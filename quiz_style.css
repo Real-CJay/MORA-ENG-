@@ -8204,3 +8204,7 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
 .enrollment-catalog .enrollment-action:disabled { opacity:0.65; cursor:wait; }
 .enrollment-catalog .enrollment-action:focus-visible { outline:2px solid var(--accent-light); outline-offset:2px; }
 .enrollment-catalog .enrollment-error { margin:1rem 0; color:var(--text); }
+.enrolled-dashboard .enrolled-module { cursor:default; min-width:0; }
+.enrolled-dashboard .enrolled-module-locations { display:flex; flex-direction:column; gap:0.6rem; margin-top:1rem; }
+.enrolled-dashboard .enrolled-module-locations button { white-space:normal; text-align:left; min-height:44px; overflow-wrap:anywhere; }
+.enrolled-dashboard .lp-empty .btn-home { margin:0.5rem; }

@@ -9,6 +9,14 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-21 Stage 13.3 enrolled-module dashboard (local):** `/dashboard`
+  lists only the current account's enrolled published modules, deduplicates
+  shared modules with explicit location links, and offers catalog/sign-in
+  prompts or distinct loading/error states. It uses the existing enrollment
+  service without changing progress or schema. Assets v121 / shell v129 are
+  local only. The Stage 13.2 hosted migration, frontend rollout and Stage 13.4
+  progress acceptance remain open. See [Stage 13.3 checks](stage-13-3-enrolled-dashboard.md).
+
 - **2026-10-21 Stage 13.2 module enrollment (local):** account-owned selection
   uses one record per stable module ID, with database duplicate protection and
   published-only insertion. The catalog now offers Enroll/Unenroll and prompts

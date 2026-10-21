@@ -1881,28 +1881,10 @@ function lpBars(items, valueKey = 'accuracy') {
 }
 
 async function renderDashboard() {
-  if (isGuest()) return renderLanding();
-  const s = await dbLoadLearningSnapshot();
-  const t = s.totals;
-  return `<div class="lp-page">
-    <div class="lp-page-head"><div>${lpAvatar(s.profile, 54)}</div><div><h1>Welcome back, ${lpEscape(s.profile.display_name || getDisplayName())}</h1><p>Your learning dashboard</p></div></div>
-    ${lpMetricCards([
-      {val:'Streak ' + t.currentStreak, lbl:'Current streak'},
-      {val:t.accuracy + '%', lbl:'Overall accuracy'},
-      {val:t.totalQuestions, lbl:'Questions answered'},
-      {val:formatTime(t.totalStudyTime), lbl:'Study time'}
-    ])}
-    <div class="lp-two-col">
-      <section class="lp-panel"><h2>Study Recommendations</h2>${s.recommendations.map(r => `<div class="lp-rec"><b>${lpEscape(r.priority)}</b><span>${lpEscape(r.title)}</span><p>${lpEscape(r.text)}</p></div>`).join('')}</section>
-      <section class="lp-panel"><h2>Weak Areas</h2>${s.weak.weakSubsections.length ? lpBars(s.weak.weakSubsections.slice(0,5)) : '<p class="muted">No weak areas detected yet.</p>'}</section>
-    </div>
-    <section class="lp-panel"><h2>Quick Start</h2><div class="lp-action-row">
-      <button onclick="state.screen='landing';renderApp()">Subject Practice</button>
-      <button onclick="state.screen='weakAreas';renderApp()">Practice Weak Areas</button>
-      <button onclick="state.screen='leaderboards';renderApp()">View Leaderboards</button>
-      <button onclick="state.screen='achievements';renderApp()">Achievements</button>
-    </div></section>
-  </div>`;
+  if (!window.MoraEnrolledDashboard) return '<p role="status">Your modules are unavailable. Reload and try again.</p>';
+  return window.MoraEnrolledDashboard.render(window.MoraEnrollments?.snapshot(),
+    {getSemesters,getDepartments,getStreams,getModules,getStatus:()=>window.MoraCurriculum?.getStatus()},
+    getDisplayName());
 }
 
 async function renderProfilePage() {

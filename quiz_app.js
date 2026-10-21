@@ -2189,6 +2189,7 @@ function applyScrollReveal() {
 let _renderScheduled = false;
 let _renderEpoch = 0;
 let _navigationEpoch = 0, _navigationKey = '', _subjectEntryEpoch = 0;
+let _dashboardEnrollmentRefreshKey = '';
 let _historyLoadEpoch = 0;
 
 function renderAsyncPage(promise, commit) {
@@ -2336,6 +2337,11 @@ function _doRenderApp() {
     renderAsyncPage(renderStats(), html => { app.innerHTML = html; applyScrollReveal(); });
   }
   else if (state.screen === 'dashboard') {
+    const refreshKey = `${_navigationEpoch}:${authGeneration}`;
+    if (_dashboardEnrollmentRefreshKey !== refreshKey) {
+      _dashboardEnrollmentRefreshKey = refreshKey;
+      window.MoraEnrollments?.refresh();
+    }
     app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
     renderAsyncPage(renderDashboard(), html => { app.innerHTML = html; applyScrollReveal(); });
   }
@@ -2835,6 +2841,15 @@ document.addEventListener('click', event => {
       state.enrollmentStream=id;
     }
     writeRouteForCurrentState(true);renderApp();return;
+  }
+  const dashboardAction = event.target.closest?.('[data-dashboard-catalog],[data-dashboard-sign-in],[data-dashboard-enrollment-retry],[data-dashboard-curriculum-retry]');
+  if (dashboardAction && state.screen === 'dashboard') {
+    event.preventDefault();
+    if (dashboardAction.hasAttribute('data-dashboard-catalog')) { state.screen='enrollmentCatalog';renderApp(); }
+    else if (dashboardAction.hasAttribute('data-dashboard-sign-in')) showAuthModal('login');
+    else if (dashboardAction.hasAttribute('data-dashboard-enrollment-retry')) window.MoraEnrollments?.refresh();
+    else window.MoraCurriculum?.refresh();
+    return;
   }
   const enrollmentButton = event.target.closest?.('[data-enrollment-toggle]');
   if (enrollmentButton && state.screen === 'enrollmentCatalog' && window.MoraEnrollmentCatalog && curriculumHelpersReady()) {
@@ -6345,11 +6360,11 @@ bootAuth().then(async () => {
     project:SUPABASE_URL, rpc:(name,args)=>_sb.rpc(name,args),
     accountGeneration:()=>authGeneration, navigationGeneration:()=>_navigationEpoch,
     isBusy:()=>isActiveQuizScreen(),
-    onChange:()=>{if(_routerReady && ['landing','curriculumModules','enrollmentCatalog'].includes(state.screen))renderApp();}
+    onChange:()=>{if(_routerReady && ['landing','curriculumModules','enrollmentCatalog','dashboard'].includes(state.screen))renderApp();}
   });
   window.MoraEnrollments?.configure({
     client:_sb,userId:getUserId,accountGeneration:()=>authGeneration,
-    onChange:()=>{if(_routerReady && state.screen==='enrollmentCatalog')renderApp();}
+    onChange:()=>{if(_routerReady && ['enrollmentCatalog','dashboard'].includes(state.screen))renderApp();}
   });
   initRouter();
   renderChatMessages();

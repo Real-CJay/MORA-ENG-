@@ -31,6 +31,7 @@ TESTS = {
     'curriculum-runtime': ['node', '--test', 'tests/curriculum.test.cjs'],
     'curriculum-database': ['node', '--test', 'tests/curriculum-database.test.cjs'],
     'enrollments': ['node', '--test', 'tests/enrollments-client.test.cjs', 'tests/enrollments-database.test.cjs'],
+    'enrolled-dashboard': ['node', '--test', 'tests/enrolled-dashboard.test.cjs'],
     'chat-controls': ['node', '--test', 'tests/chat-controls.test.cjs'],
     'prompt': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_claude_prompt_generator.py'],
     'samples': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_sample_bank.py'],
