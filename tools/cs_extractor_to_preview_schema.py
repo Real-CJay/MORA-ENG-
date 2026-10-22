@@ -8,6 +8,7 @@ data and does not modify input files.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import re
 import sys
@@ -402,6 +403,8 @@ def convert_question(question: dict[str, Any], index: int, ctx: ConversionContex
         "status": question.get("status", "draft"),
     }
 
+    if "unitKeys" in question:
+        converted["unitKeys"] = copy.deepcopy(question["unitKeys"])
     if question.get("year") is not None:
         converted["year"] = question["year"]
     if isinstance(question.get("source"), dict):

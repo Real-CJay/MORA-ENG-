@@ -7,6 +7,13 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
+- Local V2 multi-unit support adds optional `unitKeys`, with one primary unit,
+  canonical ID/version and unique combined selection (assets v122 / shell v130).
+  The owner resolved all classification groups; 379 question candidates have
+  382 memberships. These are not published or imported. Missing Mechanics
+  figures, source/presentation review, bundled identity/history compatibility
+  and coordinated frontend/Edge rollout remain open. See
+  [multi-unit contract and manual checks](2026-10-23-v2-multi-unit-membership.md).
 - The latest app-code commit before this checklist is `1918e19` (assets v118 /
   shell v126). The latest batches add
   published practice setup parity, Studio recovery, responsive cropping and crop
@@ -36,7 +43,7 @@ check proves only the revision and environment named in its evidence record.
 
 | Gate | Current evidence | Required acceptance |
 | --- | --- | --- |
-| Candidate identity and regression | Stage 13.3 local candidate uses assets v121 / shell v129; earlier 26-suite baseline belonged to `1918e19`. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
+| Candidate identity and regression | Local candidate includes V2 multi-unit support at assets v122 / shell v130; earlier 26-suite baseline belonged to `1918e19`. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
 | Dynamic curriculum and routes | Published CS guest menu was checked on production v114; local v121 includes later parity and Stage 13 catalog/enrollment/dashboard. | Verify published/empty/archived entries, shared placements, semester/department navigation, direct links, Back/Forward, stale catalog responses and account switching on the same candidate. Do not create duplicate question banks. |
 | Stage 13 enrollment | Stages 13.1–13.4 are locally implemented/verified; database migration `20261021144623` is hosted with role/duplicate checks verified. Authenticated browser acceptance and frontend rollout are open. | Accept duplicate-safe account-owned enrollment, catalog, enrolled-only dashboard and preserved progress in the signed-in browser on the exact candidate. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
 | Existing and V2 quiz flows | Local synthetic practice/exam, menu and save tests; guest hosted menu only. | On the exact candidate, verify bundled quiz/history remains intact; V2 full paper stays in source order; selected-unit Standard/Weak/Smart and count controls use the correct immutable versions; exam feedback stays locked until submit; timer, retry, timeout and double-submit behavior remain correct. Smart redesign is deferred. |
@@ -44,7 +51,7 @@ check proves only the revision and environment named in its evidence record.
 | Offline and update resilience | Local cache tests and documented hosted guest menus. | Download complete published sources, cold reload with network off, open paper and derived-unit practice, retain pending saves, reconnect/sync once, and confirm a failed source or shell update keeps the previous working copy. Test missing images and retry. |
 | Studio authoring and publication | Local recovery/crop tests; hosted uploader/delivery exist and one paper was documented public. | If the candidate ships Studio, verify crop drag, Save tap, zoom, autosave/restore/remove and PDF reselection on a physical touch device. If integrating additional reviewed content, separately approve and verify admin preview, explicit publish, guest/student delivery, revision conflict refusal and rollback to the prior immutable version. Do not publish or alter real content merely to complete this checklist. |
 | Real content | CS publication is documented; academic correctness is outside agent testing. | Owner reviews the exact live paper, answer keys, figures, unit labels and intended availability. Integrate further CS content only when manually reviewed and live-compatible; otherwise release existing modules as the roadmap permits. |
-| Hosted rollout and recovery | Production v114 rollout documented; local v118 is newer. Previous deployment is recorded as a rollback target, not a tested rollback. | After separate authorization, stage the exact reviewed candidate, verify assets/routes/CORS and role flows, promote that same build, then check the production alias and actual rollback path. Record deployment IDs, backend revisions and observed results. No push, migration or deployment is implied here. |
+| Hosted rollout and recovery | Production v114 rollout documented; local v122 is newer. Previous deployment is recorded as a rollback target, not a tested rollback. | After separate authorization, stage the exact reviewed candidate, verify assets/routes/CORS and role flows, promote that same build, then check the production alias and actual rollback path. Record deployment IDs, backend revisions and observed results. No push, migration or deployment is implied here. |
 
 ## One consolidated manual acceptance round
 

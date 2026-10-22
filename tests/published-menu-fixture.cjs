@@ -2,12 +2,13 @@
 const {createHash}=require('node:crypto');
 const encode=value=>new TextEncoder().encode(JSON.stringify(value));
 const hash=value=>createHash('sha256').update(value).digest('hex');
-function fixture(){
+function fixture({multiUnits=false}={}){
   const question=(n,unit,year)=>({id:`synthetic_Q${String(n).padStart(3,'0')}`,unit,year,
     source:{order:n,qno:String(n)},type:'mcq',body:[{type:'text',value:`Synthetic question ${n}`}],
     options:[{label:'a',body:[{type:'text',value:'First'}]},{label:'b',body:[{type:'text',value:'Second'}]}],
     answer:{mode:'single',value:'b'}});
   const q1=question(1,1,'2024'),q2=question(2,2,'2024'),q3=question(3,1,'2025');
+  if(multiUnits)q1.unitKeys=[1,2];
   const authored={units:[{id:'unit_one',unit_key:1,label:'First unit',status:'published',sort_order:1},
     {id:'unit_two',unit_key:2,label:'Second unit',status:'published',sort_order:2},
     {id:'unit_empty',unit_key:3,label:'Empty unit',status:'published',sort_order:3}],

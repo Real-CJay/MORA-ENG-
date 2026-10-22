@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 import validate_content_safe as safe
 import validate_questions as schema
+import cs_extractor_to_preview_schema as extractor
 
 BANK = ROOT / 'examples' / 'synthetic'
 
@@ -26,6 +27,31 @@ class SampleBankTest(unittest.TestCase):
         self.live = read('live.json')
         self.preview = read('preview.json')
         self.meta = {'units': {1: 'one', 2: 'two'}}
+
+    def test_optional_unit_membership_has_strict_safe_diagnostics(self):
+        pack = copy.deepcopy(self.preview)
+        question = pack['questions'][0]
+        question['unitKeys'] = [question['unit'], 2]
+        if question['unit'] == 2:
+            question['unitKeys'] = [2, 1]
+        self.assertEqual(safe.validate_pack(pack)['errors'], 0)
+        for invalid in [None, [], [1, 1], [1, '2'], [1, True], [1, {}], [1, -1],
+                        [1, 1.5], [1, 9007199254740992], list(range(1, 102))]:
+            with self.subTest(value=invalid):
+                question['unitKeys'] = invalid
+                result = safe.validate_pack(pack)
+                self.assertTrue(any(i['code'] == 'UNIT_MEMBERSHIP' for i in result['issues']))
+
+    def test_preview_adapter_preserves_membership_without_aliasing_or_coercion(self):
+        question = copy.deepcopy(self.preview['questions'][0])
+        question['unitKeys'] = [1, 2]
+        context = extractor.ConversionContext('__sample_shared', [], {}, {})
+        converted = extractor.convert_question(question, 0, context)
+        self.assertEqual(converted['unitKeys'], [1, 2])
+        converted['unitKeys'].append(3)
+        self.assertEqual(question['unitKeys'], [1, 2])
+        question['unitKeys'] = 'invalid'
+        self.assertEqual(extractor.convert_question(question, 0, context)['unitKeys'], 'invalid')
 
     def test_matching_pair_contract_in_python_validator(self):
         pack = {

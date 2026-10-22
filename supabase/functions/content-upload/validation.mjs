@@ -84,8 +84,8 @@ export async function validateDraft(draft, storage, options = {}) {
         const entrySupported = publicationCheck(
           (p.bucket === 'pastPaper' && m.papers.length === 1
             && m.papers[0].year === draft.entryKey)
-          || (p.bucket === 'pastUnit' && m.units.length === 1
-            && m.units[0].id === draft.entryKey && m.papers.length === 0),
+          || (p.bucket === 'pastUnit' && units.has(draft.entryKey)
+            && m.papers.length === 0),
           'ENTRY_SCOPE_UNSUPPORTED');
         const packSupported = publicationCheck(m.packs.length === 1, 'MULTIPLE_PACKS_UNSUPPORTED');
         const mappingSupported = publicationCheck(Object.keys(m.questionImages).length === 0, 'LEGACY_IMAGE_MAPPING');
@@ -163,7 +163,7 @@ export async function validateDraft(draft, storage, options = {}) {
         let scoredHash;
         if (q.body !== undefined) {
           if (Object.hasOwn(m.questionImages,q.id)) fail('UNSUPPORTED_PRESENTATION');
-          if (!Number.isInteger(q.unit) || !units.has(q.unit) || encode(q).length > 65536) fail('INVALID_QUESTION_METADATA');
+          if (!Number.isInteger(q.unit) || schema.unitKeys(q).some(key => !units.has(key)) || encode(q).length > 65536) fail('INVALID_QUESTION_METADATA');
           if (q.year !== undefined && !papers.has(q.year)) fail('INVALID_PAPER');
           scoredHash = await sha256(encode(schema.scoredIdentity(q, pack, assets)));
         } else {

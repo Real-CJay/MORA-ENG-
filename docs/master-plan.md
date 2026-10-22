@@ -9,6 +9,17 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-23 V2 multi-unit membership (local):** owner-approved `unitKeys`
+  retains one primary unit, canonical question ID and owning version while
+  allowing a question in both topics. Studio/upload validation checks every
+  referenced unit; published counts, practice and offline metadata use the
+  unique union. No SQL or progress-key change is needed. The 379 classified
+  paper questions now have local V2 candidates, including all three dual-topic
+  Maths questions once. Assets v122 / shell v130 and the matching Edge validator
+  are local only. Missing Mechanics figures, source/presentation review,
+  bundled identity/history cutover and coordinated rollout remain open; Stage
+  14 is not complete. See [contract and acceptance](2026-10-23-v2-multi-unit-membership.md).
+
 - **2026-10-21 Stage 13.4 progress preservation verified locally:** integrated
   synthetic database/client checks confirm legacy/V2 history, counters, sessions,
   receipts and original attempt versions survive unenrollment/re-enrollment,

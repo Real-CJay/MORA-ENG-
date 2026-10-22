@@ -4336,7 +4336,7 @@ function remotePracticeState(){
   const catalog=state.remoteCatalog,groups=remoteMenuUnits(),selected=catalog?.selectedUnitIds||[];
   const sources=new Set(groups.filter(u=>selected.includes(u.unitKey)).flatMap(u=>u.sources));
   const rows=(catalog?.entries||[]).filter(e=>sources.has(e));
-  const questions=window.MoraPublishedMenu.index(rows).filter(q=>selected.includes(q.unit));
+  const questions=window.MoraPublishedMenu.index(rows).filter(q=>window.MoraPublishedMenu.inUnits(q,selected));
   const ready=catalog?.progressStatus==='ready'&&catalog.progressOwner===getUserId()&&catalog.progressGeneration===authGeneration;
   const progress=ready?window.MoraPublishedMenu.progress(rows,catalog.progressAnswers):{};
   const done=questions.filter(q=>progress[q.id]?.completed).length;
@@ -4353,7 +4353,7 @@ function renderRemotePracticeSetup(){
   const allSources=new Set(p.groups.flatMap(unit=>unit.sources));
   const allProgress=p.ready?window.MoraPublishedMenu.progress(catalog.entries.filter(row=>allSources.has(row)),catalog.progressAnswers):{};
   const chips=p.groups.map(unit=>{
-    const ids=new Set(unit.sources.flatMap(e=>e.questionIndex.filter(q=>q.unit===unit.unitKey).map(q=>q.id)));
+    const ids=new Set(unit.sources.flatMap(e=>e.questionIndex.filter(q=>window.MoraPublishedMenu.inUnits(q,[unit.unitKey])).map(q=>q.id)));
     const answered=[...ids].filter(id=>allProgress[id]?.completed).length;
     return '<button type="button" class="unit-chip '+(selected.includes(unit.unitKey)?'selected ':'')+(!unit.questionCount?'disabled':'')+
       '" '+(!unit.questionCount?'disabled':'data-remote-unit-select="'+unit.unitKey+'" aria-pressed="'+selected.includes(unit.unitKey)+'"')+

@@ -5,7 +5,7 @@
   const buckets=['pastUnit','pastPaper','targetNormal','targetHard'];
   function summarize(entry){
     return {questionCount:entry.questions.length,
-      questionIndex:entry.questions.map(q=>({id:q.id,unit:q.unit,
+      questionIndex:entry.questions.map(q=>({id:q.id,unit:q.unit,unitKeys:q.unitKeys?.slice(),
         // Only grading metadata is retained; no question prose, blocks or images.
         grading:{id:q.id,type:q.type,body:[],answer:structuredClone(q.answer),
           options:q.options?.map(o=>({label:o.label})),matching:q.matching?{
@@ -54,14 +54,17 @@
     }else for(let i=pool.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
     return pool.slice(0,count);
   }
+  function inUnits(question,units){
+    return root.MoraContentSchema.unitKeys(question).some(unit=>units.includes(unit));
+  }
   function unitGroups(entries,authored,bucket='pastUnit'){
     const candidates=entries.filter(e=>bucket==='pastUnit'
       ? ['pastUnit','pastPaper'].includes(e.bucket) : e.bucket===bucket);
     return (authored?.units||[]).filter(u=>u.status===undefined||u.status==='published')
       .slice().sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)||a.unit_key-b.unit_key)
       .map(unit=>{
-        const sources=candidates.filter(e=>e.questionIndex?.some(q=>q.unit===unit.unit_key));
-        const ids=new Set(sources.flatMap(e=>e.questionIndex.filter(q=>q.unit===unit.unit_key).map(q=>q.id)));
+        const sources=candidates.filter(e=>e.questionIndex?.some(q=>inUnits(q,[unit.unit_key])));
+        const ids=new Set(sources.flatMap(e=>e.questionIndex.filter(q=>inUnits(q,[unit.unit_key])).map(q=>q.id)));
         return {id:'unit_'+unit.unit_key,unitKey:unit.unit_key,label:unit.label,
           bucket,sources,questionCount:ids.size};
       });
@@ -72,10 +75,10 @@
   function selectUnits(entry,units){
     if(!Array.isArray(units)||!units.length||units.some(u=>!Number.isSafeInteger(u)||u<1))
       throw Error('INVALID_UNIT_SELECTION');
-    const selected=new Set(units),questions=entry.questions.filter(q=>selected.has(q.unit));
+    const questions=entry.questions.filter(q=>inUnits(q,units));
     if(!questions.length)throw Error('EMPTY_UNIT_SELECTION');
     return Object.freeze({...entry,questions:Object.freeze(questions),
       attemptQuestions:()=>structuredClone(questions)});
   }
-  root.MoraPublishedMenu=Object.freeze({buckets:Object.freeze(buckets),summarize,unitGroups,count,selectUnits,index,progress,selectQuestions});
+  root.MoraPublishedMenu=Object.freeze({buckets:Object.freeze(buckets),summarize,unitGroups,count,selectUnits,index,progress,selectQuestions,inUnits});
 })(typeof window!=='undefined'?window:globalThis);

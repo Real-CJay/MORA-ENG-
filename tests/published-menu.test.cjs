@@ -88,6 +88,39 @@ test('multiple units include every requested question but never target questions
   const target=harness();await target.ctx.loadRemoteCatalog();target.state.remoteCatalog.view='targetNormal';
   await target.ctx.startRemoteUnits([1]);assert.deepEqual(Array.from(target.state.questions,q=>q.id),['synthetic_Q004']);target.state.v2Entry.release();
 });
+
+test('secondary-unit menus, counts and combined attempts share one question and one saved response',async()=>{
+  const h=harness(fixture({multiUnits:true}));await h.ctx.loadRemoteCatalog();
+  h.state.remoteCatalog.view='units';h.state.remoteCatalog.selectedUnitIds=[2];
+  assert.deepEqual(Array.from(h.ctx.remoteMenuUnits(),g=>g.questionCount),[2,2,0]);
+  assert.deepEqual(Array.from(h.ctx.remotePracticeState().questions,q=>q.id),['synthetic_Q001','synthetic_Q002']);
+  const source=h.state.remoteCatalog.entries.find(e=>e.bucket==='pastPaper'&&e.id==='paper_2024');
+  assert.deepEqual(Array.from(source.questionIndex[0].unitKeys),[1,2]);
+  await h.ctx.startRemoteUnits([2]);
+  assert.deepEqual(Array.from(h.state.questions,q=>q.id),['synthetic_Q001','synthetic_Q002']);
+  h.state.v2Entry.release();
+  h.state.screen='subjectHome';
+  await h.ctx.startRemoteUnits([2,1]);
+  assert.deepEqual(Array.from(h.state.questions,q=>q.id),['synthetic_Q001','synthetic_Q002','synthetic_Q003']);
+  for(const q of h.state.questions)h.state.v2Attempt.setAnswer(q.id,'b');
+  h.state.v2Attempt.complete();await h.state.v2Attempt.persist();
+  assert.equal(h.saved.filter(s=>s[0]==='answer').length,3);
+  assert.equal(h.saved.filter(s=>s[0]==='answer'&&s[2].questionId==='synthetic_Q001').length,1);
+  assert.equal(h.saved.find(s=>s[0]==='answer'&&s[2].questionId==='synthetic_Q001')[2].contentVersionId,h.f.rows[0].versionId);
+  h.state.v2Entry.release();
+});
+
+test('cold offline metadata retains secondary-unit membership from verified cached papers',async()=>{
+  const f=fixture({multiUnits:true}),cached=[];
+  for(const row of f.rows)cached.push(await globalThis.MoraPublishedContent.loadVersion(row.scope,row.versionId,f.transport));
+  const h=harness(f);h.ctx.window._devV2Transport=async()=>{throw Error('offline');};
+  h.ctx.window.MoraPublishedCache={listReady:async()=>f.rows.map(r=>({...r.scope,versionId:r.versionId})),
+    openCached:async scope=>cached.find(e=>e.scope.entryId===scope.entryId&&e.scope.bucket===scope.bucket)};
+  await h.ctx.loadRemoteCatalog();assert.equal(h.state.remoteCatalog.status,'offline');
+  h.state.remoteCatalog.view='units';await h.ctx.startRemoteUnits([2]);
+  assert.deepEqual(Array.from(h.state.questions,q=>q.id),['synthetic_Q001','synthetic_Q002']);
+  h.state.v2Entry.release();
+});
 test('empty banks stay unavailable and database labels cannot create HTML',async()=>{
   const f=fixture();const h=harness(f);await h.ctx.loadRemoteCatalog();
   h.state.remoteCatalog.entries=h.state.remoteCatalog.entries.filter(e=>e.bucket==='pastPaper');

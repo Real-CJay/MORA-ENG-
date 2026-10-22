@@ -104,6 +104,31 @@ test('actual Studio resumes the same unit draft after a lost acknowledgement wit
  u.click('1. Setup');u.select('semesterId','sem2');u.click('5. Private Testing');assert.ok(!text(u.host).includes('Load verified preview'));
  u.c.MoraContentStudio.close();
 });
+test('Studio packages every registered membership unit and preserves one canonical question',async()=>{
+ const u=ui();await settle(u.host,'Choose a unit');
+ u.catalog.units.push({id:'unit_math_three',placement_id:'sem1_math',unit_key:3,label:'Synthetic secondary unit',status:'draft',sort_order:2});
+ await f.db.exec("insert into public.curriculum_units(id,placement_id,unit_key,label,status) values('unit_math_three','sem1_math',3,'Synthetic secondary unit','draft')");
+ try{
+  u.click('Retry / refresh curriculum');await settle(u.host,'Choose a unit');
+  await u.assemble(p=>{p.questions[0].unitKeys=[1,3];});
+  u.click('Merge & Save to Studio');u.click('1. Setup');u.click('Publish folders shown above');
+  await settle(u.host,'Curriculum folders published');
+  assert.deepEqual(u.writes.map(w=>w.id),['unit_math_three']);
+  u.click('5. Private Testing');u.click('Upload Private Draft');
+  await settle(u.host,'Validated. Preview and test it');
+  const manifests=[...f.objects.values()].map(b=>{try{return JSON.parse(new TextDecoder().decode(b));}catch(_){return null;}})
+   .filter(m=>m?.contentVersion===1&&m.units.some(x=>x.id===3));
+  assert.equal(manifests.length,1);assert.deepEqual(manifests[0].units.map(u=>u.id),[1,3]);
+  assert.equal(manifests[0].packs[0].questionCount,1);
+  assert.equal(u.calls.filter(c=>c.action==='begin').length,1);
+ }finally{u.c.MoraContentStudio.close();await f.db.exec("delete from public.curriculum_units where id='unit_math_three'");}
+});
+
+test('Studio rejects a secondary unit that is not registered for the placement',async()=>{
+ const u=ui();await u.assemble(p=>{p.questions[0].unitKeys=[1,999];});
+ assert.match(text(u.host),/INVALID_UNIT/);assert.equal(u.calls.length,0);u.c.MoraContentStudio.close();
+});
+
 test('eligible paper uses scoped revision and requires verified preview before publication',async()=>{
  const u=ui();await settle(u.host,'Choose a unit');
  u.select('semesterId','sem1');u.select('moduleKey','math');u.select('bucket','pastPaper');u.select('entryId','paper_math_2024');

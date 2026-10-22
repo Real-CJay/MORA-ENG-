@@ -437,6 +437,13 @@ def validate_question(
     if not question.get("year") or not question.get("unit"):
         reporter.warn(path, "missing year/unit")
 
+    if "unitKeys" in question:
+        units = question["unitKeys"]
+        if (type(question.get("unit")) is not int or not isinstance(units, list) or not 1 <= len(units) <= 100
+                or any(type(u) is not int or not 0 < u <= 9007199254740991 for u in units)
+                or len(set(units)) != len(units) or question.get("unit") not in units):
+            reporter.error(f"{path}.unitKeys", "unitKeys must be distinct positive integer keys including the primary unit")
+
     stimulus_id = question.get("stimulusId")
     has_valid_stimulus = False
     if stimulus_id:

@@ -247,11 +247,14 @@
     const stream=s.catalog.streams.find(r=>r.id===p.stream_id);
     if(stream){add('stream_identities',stream.identity_id);add('streams',stream.id);}
     add('modules',p.module_id);add('placements',p.id);
+    const used=s.mergedPack?new Set(s.mergedPack.questions.flatMap(q=>window.MoraContentSchema.unitKeys(q))):null;
     if(s.selection.bucket==='pastPaper'){
-      const used=s.mergedPack?new Set(s.mergedPack.questions.map(q=>q.unit)):null;
       for(const u of s.catalog.units.filter(r=>r.placement_id===p.id&&(!used||used.has(r.unit_key))))add('units',u.id);
       add('papers',s.selection.entryId);
-    }else add('units',s.selection.entryId);
+    }else{
+      add('units',s.selection.entryId);
+      if(used)for(const u of s.catalog.units.filter(r=>r.placement_id===p.id&&used.has(r.unit_key)))add('units',u.id);
+    }
     return rows;
   }
   async function publishFolders(s,folders){
@@ -554,6 +557,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     
     let yearRule = '- year: string';
     let unitRule = '- unit: positive integer from the selected placement catalog; never a string';
+    const membershipRule = '- Optional unitKeys: 1-100 distinct registered integer unit keys for this same placement, including primary unit. Use only for explicitly assigned multiple topics; keep one question ID/object.';
     let contextExtra = '';
 
     if (bucket === 'pastPaper' && setup.unitOrPaper) {
@@ -601,6 +605,7 @@ ALSO INCLUDE ON EVERY GENERATED QUESTION:
 QUESTION OBJECT — METADATA FIELDS:
 - subject: optional string; if included it must exactly equal the pack-level subject "${moduleKey}"
 ${unitRule}
+${membershipRule}
 ${yearRule}
 - topic: string
 - stimulusId: string (reference to a shared stimulus)
@@ -831,7 +836,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
     if(pack.subject!==setup.moduleKey||pack.bucket!==setup.bucket)return 'CHUNK_DESTINATION_MISMATCH';
     const units=registeredUnits(setup,catalog).map(u=>u.unit_key);
     if(!units.length)return 'NO_REGISTERED_UNITS';
-    if(pack.questions.some(q=>!units.includes(q.unit)))return 'INVALID_UNIT: use a registered numeric unit for this semester and module appearance.';
+    if(pack.questions.some(q=>window.MoraContentSchema.unitKeys(q).some(key=>!units.includes(key))))return 'INVALID_UNIT: use registered numeric units for this semester and module appearance.';
     if(setup.bucket==='pastUnit'&&pack.questions.some(q=>q.unit!==Number(setup.unitOrPaper)))return 'CHUNK_DESTINATION_MISMATCH: question unit differs from the selected unit.';
     if(setup.bucket==='pastPaper'&&pack.questions.some(q=>q.year!==setup.unitOrPaper))return 'CHUNK_DESTINATION_MISMATCH: question year differs from the selected paper.';
     return null;
@@ -1380,12 +1385,12 @@ If all units can be assigned from the source, return corrected complete JSON onl
       const units=s.catalog.units.filter(u=>u.placement_id===setup.placementId&&u.status!=='archived');
       const papers=s.catalog.papers.filter(p=>p.placement_id===setup.placementId&&p.status!=='archived');
       for(const q of pack.questions){
-        if(!units.some(u=>u.unit_key===q.unit))throw Error('INVALID_UNIT: select a registered unit, without converting strings.');
+        if(window.MoraContentSchema.unitKeys(q).some(key=>!units.some(u=>u.unit_key===key)))throw Error('INVALID_UNIT: select registered units, without converting strings.');
         if(q.year!==undefined&&!papers.some(p=>p.paper_key===q.year))throw Error('INVALID_PAPER');
         if(setup.bucket==='pastPaper'?q.year!==setup.year:q.unit!==Number(setup.unitOrPaper))throw Error('CHUNK_DESTINATION_MISMATCH');
       }
       const manifest={contentVersion:1,versionId:null,moduleKey:setup.moduleKey,placementId:setup.placementId,entryId:setup.entryId,bucket:setup.bucket,
-        units:units.filter(u=>pack.questions.some(q=>q.unit===u.unit_key)).map(u=>({id:u.unit_key,label:u.label})),
+        units:units.filter(u=>pack.questions.some(q=>window.MoraContentSchema.unitKeys(q).includes(u.unit_key))).map(u=>({id:u.unit_key,label:u.label})),
         papers:papers.filter(p=>pack.questions.some(q=>q.year===p.paper_key)).map(p=>({year:p.paper_key,label:p.label})),
         packs:[],assets:[],questionImages:{}};
       const companions=[];

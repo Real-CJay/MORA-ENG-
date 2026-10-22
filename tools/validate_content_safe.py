@@ -20,7 +20,7 @@ import quiz_manager as manager
 import validate_questions as schema
 
 ROOT = Path(__file__).resolve().parents[1]
-FIELDS = set("questions schemaVersion subject bucket images stimuli body explanation options answer value label mode type id unit year text opts ans exp context img imgAlt src alt title rows header latex display language source status stimulusId tolerance toleranceType matchMode orderedMatch extraAllowed".split())
+FIELDS = set("questions schemaVersion subject bucket images stimuli body explanation options answer value label mode type id unit year text opts ans exp context unitKeys img imgAlt src alt title rows header latex display language source status stimulusId tolerance toleranceType matchMode orderedMatch extraAllowed".split())
 
 
 def safe_id(value):
@@ -58,6 +58,7 @@ def schema_code(message):
         ("legacy format detected", "LEGACY_FORMAT"),
         ("missing source", "SOURCE_MISSING"),
         ("missing year/unit", "YEAR_UNIT_MISSING"),
+        ("unitKeys", "UNIT_MEMBERSHIP"),
         ("without imgAlt", "IMAGE_ALT_MISSING"),
         ("invalid question type", "QUESTION_TYPE"),
         ("invalid block type", "BLOCK_TYPE"),

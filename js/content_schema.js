@@ -84,6 +84,16 @@
       assert(pairedLeft.size===leftIds.size&&(matching.allowReuse||pairedRight.size===a.value.length),'INVALID_MATCHING_ANSWER');
     }
   }
+  // Membership is metadata, not a second question or a scored identity.
+  // Older packs keep their single primary unit without any conversion.
+  function unitKeys(question) {
+    if(question.unitKeys===undefined)return [question.unit];
+    const units=question.unitKeys;
+    assert(Array.isArray(units)&&units.length>0&&units.length<=100
+      &&units.every(u=>Number.isSafeInteger(u)&&u>0)
+      &&new Set(units).size===units.length&&units.includes(question.unit),'INVALID_UNIT_KEYS');
+    return units.slice();
+  }
   function validate(pack) {
     assert(keys(pack,['schemaVersion','subject','bucket','questions'],['stimuli','images'])&&pack.schemaVersion===2&&id(pack.subject)&&buckets.includes(pack.bucket)&&Array.isArray(pack.questions)&&pack.questions.length>0&&pack.questions.length<=500,'INVALID_PACK');
     const images=pack.images||{}, stimuli=pack.stimuli||{};
@@ -99,8 +109,9 @@
     }
     const seen=new Set();
     for(const q of pack.questions) {
-      assert(keys(q,['id','type','body','answer','unit'],['subject','year','hard','options','matching','explanation','stimulusId','images','source','topic','status'])&&id(q.id)&&!seen.has(q.id),'INVALID_QUESTION_FIELDS');seen.add(q.id);
+      assert(keys(q,['id','type','body','answer','unit'],['unitKeys','subject','year','hard','options','matching','explanation','stimulusId','images','source','topic','status'])&&id(q.id)&&!seen.has(q.id),'INVALID_QUESTION_FIELDS');seen.add(q.id);
       assert(types.includes(q.type)&&Number.isInteger(q.unit)&&q.unit>0&&(q.subject===undefined||q.subject===pack.subject),'INVALID_QUESTION_METADATA');
+      unitKeys(q);
       if(q.year!==undefined)assert(text(q.year)&&q.year.length<=120,'INVALID_PAPER');
       if(pack.bucket==='pastPaper')assert(text(q.year),'INVALID_PAPER');
       if(q.hard!==undefined)assert(typeof q.hard==='boolean'&&q.hard===(pack.bucket==='targetHard'),'INVALID_DIFFICULTY');
@@ -173,7 +184,7 @@
     if(stimulus){scan(stimulus.body);for(const a of stimulus.images||[])needed.add(a);}
     return [q.body,q.options||[],q.matching||null,q.answer,stimulus,[...needed].sort().map(a=>[a,assets.get(a)?.sha256])];
   }
-  const api={parse,validate,merge,orderPack,questionOrder,requiredAssets,scoredIdentity};
+  const api={parse,validate,merge,orderPack,questionOrder,unitKeys,requiredAssets,scoredIdentity};
   root.MoraContentSchema=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(globalThis);

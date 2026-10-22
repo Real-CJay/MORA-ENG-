@@ -261,6 +261,7 @@ Schema rules:
 - Use subject "{module_key}" at pack level and include subject on each new question when practical.
 - questions must be an array of current-schema question objects.
 - Every question in a Studio upload pack requires unit as a positive integer registered for the selected semester/module placement. Never output a blank, null, string, or "unknown" unit. For mixed past papers, assign each question from its source topic; do not copy one unit to every question without evidence. Ask the user to classify unclear question IDs.
+- When explicitly assigned to multiple topics, add optional unitKeys: an array of 1-100 distinct positive integer keys registered for this same placement, including the primary unit. Retain one question ID and one question object. Omit unitKeys for ordinary single-unit questions.
 - For past-paper uploads, every question also requires the exact selected paper key as a year string. A paper year is not a unit number.
 - Every question must include source.order as a unique positive integer giving its position in the complete source paper, even when generating only one chunk. Preserve the printed question label separately in source.qno. If the whole-paper order cannot be established, ask the user instead of guessing or assigning positions by chunk arrival.
 - Allowed question types in this prompt: {", ".join(question_types)}.

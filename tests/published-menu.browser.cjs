@@ -92,6 +92,28 @@ const {chromium}=require(process.argv[2]||'playwright');
       assert.deepEqual(await page.evaluate(()=>state.questions.map(q=>q.id)),['synthetic_Q005']);
       await activate('#return');
       await page.screenshot({path:'.local-reports/published-menu-'+(mobile?'mobile':'desktop')+'.png',fullPage:true});
+      if(process.env.MORA_MULTI_UNITS==='1'){
+        await page.reload();await page.locator('[data-remote-view="unitwise"]').waitFor();
+        await activate('[data-remote-view="unitwise"]');await activate('[data-remote-view="units"]');
+        await activate('[data-remote-units-none]');await activate('[data-remote-unit-select="2"]');
+        assert.match(await page.locator('[data-remote-unit-select="2"] .unit-chip-meta').textContent(),/0\/2 answered/);
+        await activate('[data-remote-units-start]');await page.getByRole('button',{name:'Practice',exact:false}).click();await activate('#noTimer');
+        await page.waitForFunction(()=>state.screen==='quiz');
+        assert.deepEqual(await page.evaluate(()=>state.questions.map(q=>q.id).sort()),['synthetic_Q001','synthetic_Q002']);
+        await activate('#finish');await page.locator('#receipt').waitFor();await activate('#return');
+        await page.waitForFunction(()=>state.remoteCatalog.progressStatus==='ready');
+        assert.match(await page.locator('[data-remote-unit-select="2"] .unit-chip-meta').textContent(),/2\/2 answered/);
+        assert.match(await page.locator('[data-remote-unit-select="1"] .unit-chip-meta').textContent(),/1\/2 answered/);
+        await page.evaluate(async()=>{saved.length=0;await loadRemotePracticeProgress();});
+        await activate('[data-remote-units-all]');await activate('[data-remote-units-start]');
+        await page.getByRole('button',{name:'Practice',exact:false}).click();await activate('#noTimer');
+        await page.waitForFunction(()=>state.screen==='quiz');
+        assert.deepEqual(await page.evaluate(()=>state.questions.map(q=>q.id).sort()),['synthetic_Q001','synthetic_Q002','synthetic_Q003']);
+        await activate('#finish');await page.locator('#receipt').waitFor();
+        assert.equal(await page.evaluate(()=>saved.filter(s=>s[0]==='answer').length),3);
+        assert.equal(await page.evaluate(()=>saved.filter(s=>s[0]==='answer'&&s[2].questionId==='synthetic_Q001').length),1);
+        console.log('PASS secondary-topic selection → shared progress in both topics → combined selection without duplicate questions/saves');
+      }
       assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'menu fits viewport');
       console.log('PASS '+(mobile?'mobile touch':'desktop')+' full setup → browse/no-save → custom-count practice/save/progress → weak exam → smart target; no hosted requests');

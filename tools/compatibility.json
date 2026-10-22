@@ -182,6 +182,12 @@
       "tests": ["enrollment-progress", "enrollments", "enrolled-dashboard", "curriculum-runtime", "v2-progress", "runtime", "offline", "sync"],
       "manual": "Record signed-in history/counts before and after unenroll/re-enroll and reload; verify original attempt version, second-account isolation and pending save recovery. Use synthetic fixtures for rename/shared/archive. Local regressions do not replace hosted or physical-device acceptance."
     },
+    "v2-unit-membership": {
+      "revision": 1,
+      "paths": ["js/content_schema.js", "js/app_content_studio.js", "js/app_published_menu.js", "quiz_app.js", "supabase/functions/content-upload/validation.mjs", "tools/cs_extractor_to_preview_schema.py", "tools/validate_questions.py", "tools/validate_content_safe.py", "tools/claude_prompt_generator.py", "tools/question_schema.md", "tools/tests/test_sample_bank.py", "tests/content-studio-schema.test.cjs", "tests/content-studio-ui.test.cjs", "tests/published-menu*", "tests/v2-publication-flow.test.cjs", "index.html", "service-worker.js", "docs/2026-10-23-v2-multi-unit-membership.md", "docs/master-plan.md", "docs/release-readiness-checklist.md"],
+      "tests": ["content-studio", "content-validation", "content-uploads", "v2-catalog", "v2-progress", "published-content", "offline", "runtime", "samples", "prompt", "sync"],
+      "manual": "Run MORA_MULTI_UNITS=1 synthetic published-menu desktop/mobile checks. Verify secondary-unit inclusion, shared answered counts, unique combined attempts/saves and original owning versions. Deploy matching frontend/shell and upload validator before any unitKeys content; old strict clients reject the field. Candidate conversion is separate from bundled identity/history cutover and real publication."
+    },
     "sync-checker": {
       "revision": 1,
       "paths": ["tools/check_sync.py", "tools/compatibility.json", "tools/tests/test_sync_check.py", "tools/README.md", "docs/tool-sync-proposal.md", "docs/tool-sync.md", "AGENTS.md", "docs/master-plan.md", ".gitignore"],

@@ -5,6 +5,19 @@ test('existing synthetic V2 schema variants remain supported for private preview
   schema.validate(require('../examples/synthetic/preview.json'));
 });
 function pack(){return {schemaVersion:2,subject:'math',bucket:'pastUnit',stimuli:{},images:{},questions:[{id:'math_Q001',source:{order:1,qno:'1'},type:'mcq',unit:1,body:[{type:'text',value:'Choose two.'}],options:[{label:'a',body:[{type:'text',value:'One'}]},{label:'b',body:[{type:'text',value:'Two'}]}],answer:{mode:'single',value:'b'},explanation:[]}]};}
+
+test('optional unit membership is strict, nonmutating and does not change scoring identity',()=>{
+  const p=pack(),q=p.questions[0],before=JSON.stringify(schema.scoredIdentity(q,p,new Map()));
+  assert.deepEqual(schema.unitKeys(q),[1]);
+  q.unitKeys=[2,1];schema.validate(p);
+  const keys=schema.unitKeys(q);keys.push(3);assert.deepEqual(q.unitKeys,[2,1]);
+  assert.equal(JSON.stringify(schema.scoredIdentity(q,p,new Map())),before);
+  for(const invalid of [null,[],1,'1',[1,1],[2],[1,0],[1,-1],[1,'2'],[1,true],[1,1.5],
+    [1,Number.MAX_SAFE_INTEGER+1],Array.from({length:101},(_,i)=>i+1)]){
+    q.unitKeys=invalid;assert.throws(()=>schema.validate(p),/INVALID_UNIT_KEYS/);
+  }
+  delete q.unitKeys;schema.validate(p);
+});
 test('private V2 rejects empty answers, missing stimuli, duplicates and malformed blocks',()=>{
   schema.validate(pack());
   for(const mutate of [p=>p.questions[0].answer={},p=>p.questions[0].body=[],p=>p.questions[0].stimulusId='missing',p=>p.questions[0].answer.value='c',p=>p.questions[0].options[0].body=[{type:'image',assetId:'missing'}],p=>p.questions[0].body=[{type:'html',value:'<img>'}]]){const p=pack();mutate(p);assert.throws(()=>schema.validate(p));}

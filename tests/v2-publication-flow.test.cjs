@@ -23,6 +23,7 @@ require('../js/question_runtime.js');
 require('../js/app_v2_responses.js');
 require('../js/app_v2_attempt.js');
 require('../js/app_published_content.js');
+require('../js/app_published_menu.js');
 const scope={moduleKey:'math',placementId:'sem1_math',entryId:'paper_math_2024',bucket:'pastPaper'};
 const question=(n,answer='b',explanation='Synthetic explanation')=>({
   id:`safe_paper_Q${String(n).padStart(3,'0')}`,source:{order:n,qno:String(n)},
@@ -32,7 +33,7 @@ const question=(n,answer='b',explanation='Synthetic explanation')=>({
   answer:{mode:'single',value:answer},explanation:[{type:'text',value:explanation}]
 });
 async function draft(f,{answer='b',explanation='Synthetic explanation',mutate=()=>{},
-  destination=scope,unitKey=1,unitLabel='Synthetic unit one',idPrefix='safe_paper',imageSize=0}={}){
+  destination=scope,unitKey=1,unitLabel='Synthetic unit one',extraUnits=[],idPrefix='safe_paper',imageSize=0}={}){
   await f.resetRate();
   const d=await f.manage(f.admin,'begin',{operationId:randomUUID(),...destination});
   const pack={schemaVersion:2,subject:'math',bucket:destination.bucket,stimuli:{},images:{},
@@ -44,7 +45,7 @@ async function draft(f,{answer='b',explanation='Synthetic explanation',mutate=()
   const imageBytes=imageSize?(await import('./image-fixtures.mjs')).png(imageSize,imageSize):null;
   const packBytes=encode(pack),packHash=await f.core.sha256(packBytes);
   const manifest={contentVersion:1,moduleKey:'math',versionId:d.draftId,...destination,
-    units:[{id:unitKey,label:unitLabel}],
+    units:[{id:unitKey,label:unitLabel},...extraUnits],
     papers:destination.bucket==='pastPaper'?[{year:'2024 Batch A',label:'Synthetic 2024 paper'}]:[],
     packs:[{packId:'sample',bucket:destination.bucket,bytes:packBytes.length,sha256:packHash,questionCount:pack.questions.length}],
     assets:imageBytes?[{assetId:'figure',sha256:await f.core.sha256(imageBytes),bytes:imageBytes.length,
@@ -157,6 +158,58 @@ test('one text-choice V2 paper validates, publishes, runs, revises and rolls bac
     assert.equal((await globalThis.MoraPublishedContent.loadVersion(scope,second.draft.draftId,transport)).versionId,second.draft.draftId);
     entry.release();
   } finally {await f.db.close();}
+});
+
+test('multi-unit papers preserve canonical IDs and versions, require published secondary units and save once',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true});
+  const secondary=[{id:2,label:'Synthetic draft unit'}];
+  try{
+    const first=await draft(f,{extraUnits:secondary,mutate:p=>{p.questions[1].unitKeys=[1,2];}});
+    assert.equal(first.result.state,'validated');assert.equal(first.result.diagnostics.publicationEligible,true);
+    assert.equal((await publish(f,first.draft.draftId,0)).data.error,'UPLOAD_DESTINATION_UNAVAILABLE');
+    await f.db.exec("update public.curriculum_units set status='published' where id='unit_math_draft'");
+    assert.equal((await publish(f,first.draft.draftId,0)).status,200);
+    const {transport}=await delivery(f),entry=await globalThis.MoraPublishedContent.loadEntry(scope,transport);
+    const secondaryView=globalThis.MoraPublishedMenu.selectUnits(entry,[2]);
+    assert.deepEqual(secondaryView.questions.map(q=>q.id),['safe_paper_Q001']);
+    const both=globalThis.MoraPublishedMenu.selectUnits(entry,[1,2]);
+    assert.equal(both.questions.length,2);assert.equal(new Set(both.questions.map(q=>q.id)).size,2);
+    const saved=[];
+    const attempt=globalThis.MoraV2Attempt.create({moduleKey:'math',contentVersionId:entry.versionId,ownerId:null,
+      questions:both.attemptQuestions(),mode:'practice',saveAnswer:async(_m,response,_s,meta)=>{saved.push(response);return meta.operationId;},
+      saveSession:async(_m,_v,_mode,_summary,_time,meta)=>meta.operationId});
+    for(const q of both.questions)attempt.setAnswer(q.id,'b');attempt.complete();await attempt.persist();
+    assert.equal(saved.length,2);assert.equal(saved.filter(r=>r.questionId==='safe_paper_Q001').length,1);
+    assert.ok(saved.every(r=>r.contentVersionId===entry.versionId));
+    const revised=await draft(f,{extraUnits:secondary,mutate:p=>{p.questions[1].unitKeys=[1];}});
+    assert.equal((await publish(f,revised.draft.draftId,1)).status,200);
+    const current=await globalThis.MoraPublishedContent.loadEntry(scope,transport);
+    assert.throws(()=>globalThis.MoraPublishedMenu.selectUnits(current,[2]),/EMPTY_UNIT_SELECTION/);
+    const old=await globalThis.MoraPublishedContent.loadVersion(scope,entry.versionId,transport);
+    assert.equal(globalThis.MoraPublishedMenu.selectUnits(old,[2]).questions.length,1);
+    assert.equal((await f.db.query("select count(*)::int as n from mora_private.content_published_question_ids where module_key='math'")).rows[0].n,2);
+    current.release();old.release();entry.release();
+  }finally{await f.db.close();}
+});
+
+test('unit membership cannot refer outside the manifest or bypass the primary upload destination',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true});
+  try{
+    const undeclared=await draft(f,{mutate:p=>{p.questions[0].unitKeys=[1,2];}});
+    assert.equal(undeclared.result.state,'invalid');
+    assert.deepEqual(undeclared.result.diagnostics.errors,['INVALID_QUESTION_METADATA']);
+    const unrelated=await draft(f,{extraUnits:[{id:99,label:'Not registered'}],mutate:p=>{p.questions[0].unitKeys=[1,99];}});
+    assert.equal(unrelated.result.state,'invalid');assert.deepEqual(unrelated.result.diagnostics.errors,['INVALID_UNIT']);
+    const wrong=await draft(f,{destination:{...scope,bucket:'pastUnit',entryId:'unit_math_one'},
+      extraUnits:[{id:2,label:'Synthetic draft unit'}],mutate:p=>{p.questions[0].unit=2;p.questions[0].unitKeys=[1,2];}});
+    assert.equal(wrong.result.state,'invalid');assert.deepEqual(wrong.result.diagnostics.errors,['UPLOAD_DESTINATION_MISMATCH']);
+    const correct=await draft(f,{destination:{...scope,bucket:'pastUnit',entryId:'unit_math_one'},
+      extraUnits:[{id:2,label:'Synthetic draft unit'}],mutate:p=>{p.questions[0].unitKeys=[1,2];}});
+    assert.equal(correct.result.state,'validated');assert.equal(correct.result.diagnostics.publicationEligible,true);
+    assert.equal((await publish(f,correct.draft.draftId,0)).data.error,'UPLOAD_DESTINATION_UNAVAILABLE');
+    await f.db.exec("update public.curriculum_units set status='published' where id='unit_math_draft'");
+    assert.equal((await publish(f,correct.draft.draftId,0)).status,200);
+  }finally{await f.db.close();}
 });
 
 test('two text-choice V2 units publish separately and run as one pinned mixed practice',async()=>{

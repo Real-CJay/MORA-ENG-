@@ -90,6 +90,28 @@ Older packs can derive order only from an unambiguous numeric `qno` or `_QNNN`
 ID suffix. If those disagree or neither exists, the author must supply an
 explicit `source.order`; do not change the ID or printed label to force a match.
 
+### Multiple unit memberships
+
+`unit` remains the required primary unit. Optional `unitKeys` lists all of a
+question's topic memberships: 1–100 distinct positive safe integers registered
+for the same placement, including `unit`. Ordinary single-unit packs omit it
+and retain their existing behavior. For example, one question can have
+`"unit": 5, "unitKeys": [4, 5]` for Vectors and Matrices without changing its ID
+or duplicating its question object. Array order has no grading meaning.
+
+Studio and the upload validator include/check every referenced unit in the
+manifest. Every referenced unit must be published before publication succeeds.
+A unit-scoped upload still uses its primary `unit` as its destination; secondary
+membership cannot change the destination or refer to another placement.
+
+Published menus, counts, browse and practice match any membership. Selecting
+overlapping topics keeps one question, one owning version and one response.
+Membership metadata is excluded from the scored identity; original immutable
+versions and historical responses remain unchanged. Strict older clients do
+not accept the new field: deploy the matching frontend and upload validator
+together before publishing packs containing it. This does not authorize a
+bundled-to-V2 identity/history migration or bypass its existing conflict check.
+
 ## Question Types
 
 - `mcq`
