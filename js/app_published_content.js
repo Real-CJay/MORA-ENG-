@@ -106,15 +106,28 @@
       const asset=entry.manifest?.assets?.find(item=>item.assetId===assetId);
       return [assetId,asset?.sha256||null,asset?.mime||null];
     });
-    return JSON.stringify([question,stimulus,assets]);
+    // Only V2 unit metadata may differ between otherwise identical copies.
+    // Keep every presentation/answer/source and asset conflict protected.
+    const presentation={...question};
+    if(question.body){delete presentation.unit;delete presentation.unitKeys;}
+    return JSON.stringify([presentation,stimulus,assets]);
   }
   function combineEntries(entries){
     assert(Array.isArray(entries)&&entries.length>0&&entries.length<=20,'INVALID_CONTENT_SCOPE');
     const questions=[],seen=new Map(),owners=new Map();
     for(const entry of entries)for(const question of entry.questions){
       const identity=questionIdentity(entry,question),previous=seen.get(question.id);
-      if(previous){assert(previous===identity,'PUBLISHED_QUESTION_CONFLICT');continue;}
-      seen.set(question.id,identity);owners.set(question.id,entry);questions.push(question);
+      if(previous){
+        assert(previous.identity===identity,'PUBLISHED_QUESTION_CONFLICT');
+        if(question.body){
+          const first=questions[previous.index];
+          const unitKeys=[...new Set([...root.MoraContentSchema.unitKeys(first),...root.MoraContentSchema.unitKeys(question)])].sort((a,b)=>a-b);
+          const merged={...first,unitKeys};root.MoraContentSchema.unitKeys(merged);
+          questions[previous.index]=Object.freeze({...merged,unitKeys:Object.freeze(unitKeys)});
+        }
+        continue;
+      }
+      seen.set(question.id,{identity,index:questions.length});owners.set(question.id,entry);questions.push(question);
     }
     return Object.freeze({entries:Object.freeze([...entries]),questions:Object.freeze(questions),
       versionId:entries[0].versionId,scope:entries[0].scope,

@@ -12,21 +12,27 @@
             allowReuse:q.matching.allowReuse,left:q.matching.left.map(o=>({id:o.id})),
             right:q.matching.right.map(o=>({id:o.id}))}:undefined}}))};
   }
-  function index(entries){
-    const seen=new Set(),items=[];
+  function index(entries,units=null){
+    const seen=new Map(),items=[];
     for(const entry of entries)for(const q of entry.questionIndex||[]){
-      if(seen.has(q.id))continue;seen.add(q.id);items.push({...q,versionId:entry.versionId});
+      // Match before deduplication, just like selectUnits() on loaded sources.
+      // A copy outside the selection must not take ownership from a matching one.
+      if(units&&!inUnits(q,units))continue;
+      const prior=seen.get(q.id);
+      if(prior){prior.unitKeys=[...new Set([...root.MoraContentSchema.unitKeys(prior),...root.MoraContentSchema.unitKeys(q)])].sort((a,b)=>a-b);continue;}
+      const item={...q,unitKeys:q.unitKeys?.slice(),versionId:entry.versionId};
+      seen.set(q.id,item);items.push(item);
     }
     return items;
   }
-  function progress(entries,answers=[]){
+  function progress(entries,answers=[],units=null){
     const latest=new Map();
     for(const row of answers){
       const key=row.content_version_id+'|'+row.question_id,prior=latest.get(key);
       if(!prior||Date.parse(row.answered_at)>Date.parse(prior.answered_at))latest.set(key,row);
     }
     const result={};
-    for(const q of index(entries)){
+    for(const q of index(entries,units)){
       const row=latest.get(q.versionId+'|'+q.id);
       if(!row||!q.grading)continue;
       try{

@@ -121,6 +121,53 @@ test('cold offline metadata retains secondary-unit membership from verified cach
   assert.deepEqual(Array.from(h.state.questions,q=>q.id),['synthetic_Q001','synthetic_Q002']);
   h.state.v2Entry.release();
 });
+
+test('different topic copies agree on secondary counts, progress, weak selection and owning versions',async()=>{
+  const h=harness(fixture({splitMemberships:true}));
+  const wrong=await answerRow(h,1,0,'a'),right=await answerRow(h,0,1,'b');
+  h.ctx.window.dbLoadV2History=async()=>({answers:[wrong,right]});
+  await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.view='units';h.state.remoteCatalog.selectedUnitIds=[2];
+  const group=h.ctx.remoteMenuUnits().find(g=>g.unitKey===2);
+  assert.equal(group.questionCount,3);
+  const setup=h.ctx.remotePracticeState();
+  assert.deepEqual(Array.from(setup.questions,q=>q.id),['synthetic_Q003','synthetic_Q001','synthetic_Q002']);
+  assert.equal(setup.done,2);
+  assert.equal(setup.questions.find(q=>q.id==='synthetic_Q001').versionId,h.f.rows[1].versionId);
+  assert.match(h.ctx.renderRemoteSubjectHome(),/2\/3 answered/);
+  h.state.remoteCatalog.practiceMode='weak';assert.equal(h.ctx.remotePracticeState().eligible,1);
+  await h.ctx.startRemoteUnits([2],{mode:'practice',selectionMode:'weak',count:20});
+  assert.deepEqual(Array.from(h.state.questions,q=>q.id),['synthetic_Q001']);
+  assert.equal(h.state.v2Entry.entryFor(h.state.questions[0]).versionId,h.f.rows[1].versionId);
+  h.state.v2Entry.release();h.state.screen='subjectHome';
+  // Reversed unit selection must not reorder source ownership versus setup.
+  h.state.remoteCatalog.selectedUnitIds=[2,1];
+  const both=h.ctx.remotePracticeState();assert.equal(both.questions.length,3);
+  assert.equal(both.questions.find(q=>q.id==='synthetic_Q001').versionId,h.f.rows[0].versionId);
+  await h.ctx.startRemoteUnits([2,1]);
+  assert.equal(h.state.questions.length,3);
+  const shared=h.state.questions.find(q=>q.id==='synthetic_Q001');
+  assert.deepEqual(Array.from(shared.unitKeys),[1,2]);
+  assert.equal(h.state.v2Entry.entryFor(shared).versionId,h.f.rows[0].versionId);
+  for(const q of h.state.questions)h.state.v2Attempt.setAnswer(q.id,'b');
+  h.state.v2Attempt.complete();await h.state.v2Attempt.persist();
+  assert.equal(h.saved.filter(s=>s[0]==='answer').length,3);
+  assert.equal(h.saved.find(s=>s[0]==='answer'&&s[2].questionId===shared.id)[2].contentVersionId,h.f.rows[0].versionId);
+  h.state.v2Entry.release();
+});
+
+test('offline secondary selection reconciles differing topics using the same matching source owners',async()=>{
+  const f=fixture({splitMemberships:true}),cached=[];
+  for(const row of f.rows)cached.push(await globalThis.MoraPublishedContent.loadVersion(row.scope,row.versionId,f.transport));
+  const h=harness(f);h.ctx.window._devV2Transport=async()=>{throw Error('offline');};
+  h.ctx.window.MoraPublishedCache={listReady:async()=>f.rows.map(r=>({...r.scope,versionId:r.versionId})),
+    openCached:async scope=>cached.find(e=>e.scope.entryId===scope.entryId&&e.scope.bucket===scope.bucket)};
+  await h.ctx.loadRemoteCatalog();assert.equal(h.state.remoteCatalog.status,'offline');
+  h.state.remoteCatalog.view='units';h.state.remoteCatalog.selectedUnitIds=[2];
+  assert.equal(h.ctx.remotePracticeState().questions.length,3);
+  await h.ctx.startRemoteUnits([2]);assert.equal(h.state.questions.length,3);
+  assert.equal(h.state.v2Entry.entryFor(h.state.questions.find(q=>q.id==='synthetic_Q001')).versionId,f.rows[1].versionId);
+  h.state.v2Entry.release();
+});
 test('empty banks stay unavailable and database labels cannot create HTML',async()=>{
   const f=fixture();const h=harness(f);await h.ctx.loadRemoteCatalog();
   h.state.remoteCatalog.entries=h.state.remoteCatalog.entries.filter(e=>e.bucket==='pastPaper');

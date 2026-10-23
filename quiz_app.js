@@ -4336,9 +4336,9 @@ function remotePracticeState(){
   const catalog=state.remoteCatalog,groups=remoteMenuUnits(),selected=catalog?.selectedUnitIds||[];
   const sources=new Set(groups.filter(u=>selected.includes(u.unitKey)).flatMap(u=>u.sources));
   const rows=(catalog?.entries||[]).filter(e=>sources.has(e));
-  const questions=window.MoraPublishedMenu.index(rows).filter(q=>window.MoraPublishedMenu.inUnits(q,selected));
+  const questions=window.MoraPublishedMenu.index(rows,selected);
   const ready=catalog?.progressStatus==='ready'&&catalog.progressOwner===getUserId()&&catalog.progressGeneration===authGeneration;
-  const progress=ready?window.MoraPublishedMenu.progress(rows,catalog.progressAnswers):{};
+  const progress=ready?window.MoraPublishedMenu.progress(rows,catalog.progressAnswers,selected):{};
   const done=questions.filter(q=>progress[q.id]?.completed).length;
   const mode=catalog?.practiceMode||'standard';
   const eligible=mode==='weak'?questions.filter(q=>progress[q.id]?.automatic&&progress[q.id].correct===false).length:
@@ -4350,11 +4350,10 @@ function remotePracticeState(){
 function renderRemotePracticeSetup(){
   const catalog=state.remoteCatalog,p=remotePracticeState(),presentation=remoteMenuPresentation(catalog.view);
   const selected=catalog.selectedUnitIds||[],count=catalog.practiceCount||20;
-  const allSources=new Set(p.groups.flatMap(unit=>unit.sources));
-  const allProgress=p.ready?window.MoraPublishedMenu.progress(catalog.entries.filter(row=>allSources.has(row)),catalog.progressAnswers):{};
   const chips=p.groups.map(unit=>{
-    const ids=new Set(unit.sources.flatMap(e=>e.questionIndex.filter(q=>window.MoraPublishedMenu.inUnits(q,[unit.unitKey])).map(q=>q.id)));
-    const answered=[...ids].filter(id=>allProgress[id]?.completed).length;
+    const questions=window.MoraPublishedMenu.index(unit.sources,[unit.unitKey]);
+    const progress=p.ready?window.MoraPublishedMenu.progress(unit.sources,catalog.progressAnswers,[unit.unitKey]):{};
+    const answered=questions.filter(q=>progress[q.id]?.completed).length;
     return '<button type="button" class="unit-chip '+(selected.includes(unit.unitKey)?'selected ':'')+(!unit.questionCount?'disabled':'')+
       '" '+(!unit.questionCount?'disabled':'data-remote-unit-select="'+unit.unitKey+'" aria-pressed="'+selected.includes(unit.unitKey)+'"')+
       '><span class="unit-chip-code">Unit '+String(unit.unitKey).padStart(2,'0')+'</span><span class="unit-chip-title">'+escapeHTML(unit.label)+
@@ -4424,7 +4423,8 @@ function renderRemoteModeMenu(){
 async function startRemoteUnits(unitKeys,options=null){
   const catalog=state.remoteCatalog,groups=remoteMenuUnits();
   if(!unitKeys.length||unitKeys.some(key=>!groups.some(u=>u.unitKey===key&&u.questionCount)))return;
-  const wanted=new Set(unitKeys),rows=[...new Set(groups.filter(u=>wanted.has(u.unitKey)).flatMap(u=>u.sources))];
+  const wanted=new Set(unitKeys),sources=new Set(groups.filter(u=>wanted.has(u.unitKey)).flatMap(u=>u.sources));
+  const rows=catalog.entries.filter(row=>sources.has(row));
   if(rows.length>20){
     state.v2LoadError='This selection spans more than 20 published sources. Choose fewer units for one attempt.';
     renderApp();return;

@@ -1,6 +1,7 @@
 // Run against tests/serve.cjs --published-menu. Never calls the real backend.
 const assert=require('node:assert/strict');
 const {chromium}=require(process.argv[2]||'playwright');
+const origin='http://127.0.0.1:'+(process.env.MORA_TEST_PORT||'4198');
 (async()=>{
   const browser=await chromium.launch({channel:'msedge',headless:true});
   try{
@@ -13,10 +14,10 @@ const {chromium}=require(process.argv[2]||'playwright');
       await page.route('**/*',route=>{
         // Existing stylesheet imports Google fonts; block them in this isolated test.
         if(route.request().url().startsWith('https://fonts.googleapis.com/'))return route.abort();
-        if(!route.request().url().startsWith('http://127.0.0.1:4198/')){external.push(route.request().url());return route.abort();}
+        if(!route.request().url().startsWith(origin+'/')){external.push(route.request().url());return route.abort();}
         return route.continue();
       });
-      await page.goto('http://127.0.0.1:4198/published-menu-test');
+      await page.goto(origin+'/published-menu-test');
       await page.locator('[data-remote-view="unitwise"]').waitFor();
       const accent=selector=>page.locator(selector).first().evaluate(el=>getComputedStyle(el).getPropertyValue('--card-color').trim());
       assert.equal(await accent('[data-remote-view="unitwise"]'),'#a78bfa');
@@ -113,6 +114,33 @@ const {chromium}=require(process.argv[2]||'playwright');
         assert.equal(await page.evaluate(()=>saved.filter(s=>s[0]==='answer').length),3);
         assert.equal(await page.evaluate(()=>saved.filter(s=>s[0]==='answer'&&s[2].questionId==='synthetic_Q001').length),1);
         console.log('PASS secondary-topic selection → shared progress in both topics → combined selection without duplicate questions/saves');
+      }
+      if(process.env.MORA_SPLIT_MEMBERSHIPS==='1'){
+        await page.reload();await page.locator('[data-remote-view="unitwise"]').waitFor();
+        await activate('[data-remote-view="unitwise"]');await activate('[data-remote-view="units"]');
+        await activate('[data-remote-units-none]');await activate('[data-remote-unit-select="2"]');
+        assert.match(await page.locator('[data-remote-unit-select="2"] .unit-chip-meta').textContent(),/0\/3 answered/);
+        assert.match(await page.locator('.published-practice-status').textContent(),/3 unseen of 3/);
+        await activate('[data-remote-browse-unit="2"]');await page.locator('dialog .mq-question').waitFor();
+        assert.match(await page.locator('dialog .published-browse-nav').textContent(),/1 \/ 3/);
+        await page.getByRole('button',{name:'Close',exact:true}).click();
+        await activate('[data-remote-units-start]');await page.getByRole('button',{name:'Practice',exact:false}).click();await activate('#noTimer');
+        await page.waitForFunction(()=>state.screen==='quiz');
+        assert.deepEqual(await page.evaluate(()=>state.questions.map(q=>q.id).sort()),['synthetic_Q001','synthetic_Q002','synthetic_Q003']);
+        assert.equal(await page.evaluate(()=>state.v2Entry.entryFor(state.questions.find(q=>q.id==='synthetic_Q001')).versionId),await page.evaluate(()=>rows[1].versionId));
+        await activate('#finish');await page.locator('#receipt').waitFor();await activate('#return');
+        await page.waitForFunction(()=>state.remoteCatalog.progressStatus==='ready');
+        assert.match(await page.locator('[data-remote-unit-select="2"] .unit-chip-meta').textContent(),/3\/3 answered/);
+        assert.match(await page.locator('.published-practice-status').textContent(),/0 unseen of 3/);
+        await page.evaluate(async()=>{saved.length=0;await loadRemotePracticeProgress();});
+        await activate('[data-remote-units-all]');await activate('[data-remote-units-start]');
+        await page.getByRole('button',{name:'Practice',exact:false}).click();await activate('#noTimer');
+        await page.waitForFunction(()=>state.screen==='quiz');
+        assert.equal(await page.evaluate(()=>state.questions.length),3);
+        assert.deepEqual(await page.evaluate(()=>state.questions.find(q=>q.id==='synthetic_Q001').unitKeys),[1,2]);
+        await activate('#finish');await page.locator('#receipt').waitFor();
+        assert.equal(await page.evaluate(()=>saved.filter(s=>s[0]==='answer').length),3);
+        console.log('PASS differing topic copies → consistent counts/browse → original version saves → combined practice');
       }
       assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'menu fits viewport');

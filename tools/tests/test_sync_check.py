@@ -15,6 +15,19 @@ spec.loader.exec_module(sync)
 
 
 class SyncTests(unittest.TestCase):
+    def test_publication_suite_has_a_bounded_budget_and_still_reports_failures(self):
+        result = subprocess.CompletedProcess([], 0, stdout='# tests 54\n', stderr='')
+        with patch.object(sync.subprocess, 'run', return_value=result) as run:
+            self.assertEqual(sync.run_check(ROOT, 'content-validation')['status'], 'PASS')
+            self.assertEqual(run.call_args.kwargs['timeout'], 180)
+            sync.run_check(ROOT, 'published-content')
+            self.assertEqual(run.call_args.kwargs['timeout'], 60)
+        result.returncode = 1
+        with patch.object(sync.subprocess, 'run', return_value=result):
+            self.assertEqual(sync.run_check(ROOT, 'content-validation')['status'], 'FAIL')
+        with patch.object(sync.subprocess, 'run', side_effect=subprocess.TimeoutExpired('node', 180)):
+            self.assertEqual(sync.run_check(ROOT, 'content-validation')['reason'], 'MISSING_RUNTIME_OR_TIMEOUT')
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

@@ -160,7 +160,10 @@ def run_check(root, name):
     if command[0] == 'python':
         command[0] = sys.executable
     try:
-        result = subprocess.run(command, cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
+        # Publication coverage creates many isolated databases; allow its full
+        # run on slower hosts while retaining a finite limit and normal failures.
+        timeout = 180 if name == 'content-validation' else 60
+        result = subprocess.run(command, cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
         output = result.stdout + result.stderr
         count = re.search(r'(?:Ran (\d+) tests?|(?:#|ℹ) tests (\d+))', output)
         return {'name': name, 'status': 'PASS' if result.returncode == 0 else 'FAIL',

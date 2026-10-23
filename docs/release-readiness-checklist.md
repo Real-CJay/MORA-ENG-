@@ -7,6 +7,12 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
+- Local review findings 1–2 have topic reconciliation and consistent filtered
+  counts/progress (assets v123 / shell v131). Differing-topic copies are covered
+  in synthetic desktop/mobile browser acceptance. Old-client rollout protection
+  and the 20-source practice limit remain open. See
+  [repair rules and manual check](2026-10-23-v2-topic-reconciliation.md).
+
 - Local V2 multi-unit support adds optional `unitKeys`, with one primary unit,
   canonical ID/version and unique combined selection (assets v122 / shell v130).
   The owner resolved all classification groups; 379 question candidates have
@@ -43,7 +49,7 @@ check proves only the revision and environment named in its evidence record.
 
 | Gate | Current evidence | Required acceptance |
 | --- | --- | --- |
-| Candidate identity and regression | Local candidate includes V2 multi-unit support at assets v122 / shell v130; earlier 26-suite baseline belonged to `1918e19`. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
+| Candidate identity and regression | Local candidate includes V2 topic reconciliation at assets v123 / shell v131; earlier 26-suite baseline belonged to `1918e19`. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
 | Dynamic curriculum and routes | Published CS guest menu was checked on production v114; local v121 includes later parity and Stage 13 catalog/enrollment/dashboard. | Verify published/empty/archived entries, shared placements, semester/department navigation, direct links, Back/Forward, stale catalog responses and account switching on the same candidate. Do not create duplicate question banks. |
 | Stage 13 enrollment | Stages 13.1–13.4 are locally implemented/verified; database migration `20261021144623` is hosted with role/duplicate checks verified. Authenticated browser acceptance and frontend rollout are open. | Accept duplicate-safe account-owned enrollment, catalog, enrolled-only dashboard and preserved progress in the signed-in browser on the exact candidate. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
 | Existing and V2 quiz flows | Local synthetic practice/exam, menu and save tests; guest hosted menu only. | On the exact candidate, verify bundled quiz/history remains intact; V2 full paper stays in source order; selected-unit Standard/Weak/Smart and count controls use the correct immutable versions; exam feedback stays locked until submit; timer, retry, timeout and double-submit behavior remain correct. Smart redesign is deferred. |

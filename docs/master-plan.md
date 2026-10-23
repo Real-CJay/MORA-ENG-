@@ -9,6 +9,14 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-23 V2 topic reconciliation (local):** review findings 1–2 are
+  repaired: combined views reconcile only unit metadata, and menus/progress
+  filter matching copies before deduplication using catalog source order.
+  Original owning versions and strict content/asset conflict checks remain.
+  Assets v123 / shell v131; no deployment or real publication. Old-client rollout,
+  the 20-source limit and paper migration gates remain open. See
+  [repair and manual check](2026-10-23-v2-topic-reconciliation.md).
+
 - **2026-10-23 V2 multi-unit membership (local):** owner-approved `unitKeys`
   retains one primary unit, canonical question ID and owning version while
   allowing a question in both topics. Studio/upload validation checks every

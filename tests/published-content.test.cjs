@@ -85,6 +85,26 @@ test('same question ID with changed shared stimulus or image bytes is not dedupl
   assert.throws(()=>globalThis.MoraPublishedContent.combineEntries([
     first,make({title:'Synthetic prompt'},'b'.repeat(64))]),/PUBLISHED_QUESTION_CONFLICT/);
 });
+
+test('V2 topic differences reconcile without mutating copies or changing their owning version',()=>{
+  const original=question(1),copy={...original,unit:2,unitKeys:[2,3]};
+  const make=(q,versionId)=>({versionId,questions:[q],questionAssets:()=>[],release(){}});
+  const first=make(original,'version_first'),second=make(copy,'version_second');
+  const combined=globalThis.MoraPublishedContent.combineEntries([first,second]);
+  assert.equal(combined.questions.length,1);
+  assert.equal(combined.questions[0].unit,1);
+  assert.deepEqual(combined.questions[0].unitKeys,[1,2,3]);
+  assert.equal(combined.entryFor(combined.questions[0]),first);
+  assert.equal(Object.isFrozen(combined.questions[0].unitKeys),true);
+  assert.equal(original.unitKeys,undefined);assert.deepEqual(copy.unitKeys,[2,3]);
+  assert.deepEqual(second.questions,[copy]);
+  for(const changed of [
+    {...copy,body:[{type:'text',value:'Changed prompt'}]},
+    {...copy,answer:{mode:'single',value:'a'}},
+    {...copy,explanation:[{type:'text',value:'Changed explanation'}]},
+    {...copy,source:{order:2,qno:'2'}}
+  ])assert.throws(()=>globalThis.MoraPublishedContent.combineEntries([first,make(changed,'changed')]),/PUBLISHED_QUESTION_CONFLICT/);
+});
 test('only referenced verified assets can be loaded',async()=>{
   const {png}=await import('./image-fixtures.mjs');
   const f=fixture((pack,assets)=>{assets.set('figure_one',png());pack.images.figure_one={src:'figure_one.png',alt:'Synthetic figure'};pack.questions[0].body.push({type:'image',assetId:'figure_one'});});
