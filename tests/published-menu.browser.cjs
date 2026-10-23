@@ -20,6 +20,66 @@ const origin='http://127.0.0.1:'+(process.env.MORA_TEST_PORT||'4198');
       });
       await page.goto(origin+'/published-menu-test');
       await page.locator('[data-remote-view="unitwise"]').waitFor();
+      if(process.env.MORA_MANY_SOURCES==='1'){
+        await activate('[data-remote-view="unitwise"]');await activate('[data-remote-view="units"]');
+        assert.match(await page.locator('[data-remote-unit-select="1"] .unit-chip-meta').textContent(),/0\/21 answered/);
+        assert.match(await page.locator('.published-practice-status').textContent(),/21 unseen of 21/);
+        await page.evaluate(()=>{
+          window._manyBrowseCalls=0;
+          const original=window._devV2Transport;window._manyOriginalTransport=original;
+          const published=window.MoraPublishedContent;window._manyOriginalPublishedContent=published;
+          window.MoraPublishedContent={...published,loadVersion:async(...args)=>{
+            const entry=await published.loadVersion(...args);window._manyBrowseVerified=true;return entry;
+          }};
+          const gate=new Promise(resolve=>{window._manyReleaseBrowse=resolve;});
+          window._devV2Transport=async(action,request)=>{
+            if(action==='version'){window._manyBrowseCalls++;await gate;}
+            const result=await original(action,request);window._manyBrowseReturned=true;return result;
+          };
+        });
+        await activate('[data-remote-browse-unit="1"]');
+        await page.waitForFunction(()=>window._manyBrowseCalls===1);
+        await page.getByRole('button',{name:'Close',exact:true}).click();
+        await page.evaluate(()=>window._manyReleaseBrowse());
+        await page.waitForFunction(()=>window._manyBrowseVerified===true);
+        assert.equal(await page.evaluate(()=>window._manyBrowseCalls),1);
+        await page.evaluate(()=>{window._devV2Transport=window._manyOriginalTransport;window.MoraPublishedContent=window._manyOriginalPublishedContent;});
+        await activate('[data-remote-browse-unit="1"]');await page.locator('dialog .mq-question').waitFor();
+        assert.match(await page.locator('dialog .published-browse-nav').textContent(),/1 \/ 21/);
+        await page.getByRole('button',{name:'Close',exact:true}).click();
+        await page.locator('[data-remote-count-custom]').fill('5');
+        await page.locator('[data-remote-count-custom]').dispatchEvent('change');
+        await activate('[data-remote-units-start]');await page.getByRole('button',{name:'Practice',exact:false}).click();await activate('#noTimer');
+        await page.waitForFunction(()=>state.screen==='quiz');
+        assert.equal(await page.evaluate(()=>state.questions.length),5);
+        assert.equal(await page.evaluate(()=>state.v2Entry.entries.length),21);
+        await activate('#finish');await page.locator('#receipt').waitFor();
+        assert.equal(await page.evaluate(()=>saved.filter(s=>s[0]==='answer').length),5);
+        assert.equal(await page.evaluate(()=>saved.find(s=>s[0]==='session').at(-1).sources.length),21);
+        assert.equal(await page.evaluate(()=>saved.filter(s=>s[0]==='answer').every(s=>s[2].contentVersionId===state.v2Entry.entryFor({id:s[2].questionId}).versionId)),true);
+        await activate('#return');await page.waitForFunction(()=>state.remoteCatalog.progressStatus==='ready');
+        assert.match(await page.locator('[data-remote-unit-select="1"] .unit-chip-meta').textContent(),/5\/21 answered/);
+        await page.screenshot({path:'.local-reports/published-many-sources-'+(mobile?'mobile':'desktop')+'.png',fullPage:true});
+        await page.evaluate(async()=>{
+          const original=window.dbLoadV2History;
+          const row=rows.find(r=>!saved.some(s=>s[0]==='answer'&&s[2].contentVersionId===r.versionId));
+          const q=JSON.parse(new TextDecoder().decode(new Uint8Array(row.packRaw))).questions[0];
+          window._manySourceWrong=q.id;
+          window.dbLoadV2History=async()=>{const result=await original();result.answers.push({content_version_id:row.versionId,
+            question_id:q.id,response:{formatVersion:2,contentVersionId:row.versionId,questionId:q.id,mode:'single',value:'a'},
+            self_assessment:null,answered_at:'2026-01-01T00:00:00Z'});return result;};
+          await loadRemotePracticeProgress();
+        });
+        await activate('[data-remote-practice-mode="weak"]');
+        assert.match(await page.locator('.published-practice-status').textContent(),/1 wrong/);
+        await activate('[data-remote-units-start]');await page.getByRole('button',{name:'Exam',exact:false}).click();await activate('#noTimer');
+        await page.waitForFunction(()=>state.screen==='examQuiz');
+        assert.equal(await page.evaluate(()=>state.questions.length===1&&state.questions[0].id===window._manySourceWrong),true);
+        assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+        console.log('PASS '+(mobile?'mobile touch':'desktop')+' 21-paper unit → browse → 5-question practice/save/progress → weak exam; no hosted requests');
+        await context.close();continue;
+      }
       const accent=selector=>page.locator(selector).first().evaluate(el=>getComputedStyle(el).getPropertyValue('--card-color').trim());
       assert.equal(await accent('[data-remote-view="unitwise"]'),'#a78bfa');
       assert.equal(await accent('[data-remote-view="papers"]'),'#7fa3ff');

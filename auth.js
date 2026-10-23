@@ -1312,7 +1312,7 @@ document.addEventListener('click',async event=>{
       if(!current())return;
       host.append(row);
     }
-    if(retryAnswers.length&&page.session?.source_versions?.length<=20&&current()){
+    if(retryAnswers.length&&page.session?.source_versions?.length<=(window.MoraPublishedContent?.maxSources||100)&&current()){
       const retry=document.createElement('button');retry.type='button';
       retry.className='v2-history-review-btn';
       retry.textContent='Retry wrong questions on this page';

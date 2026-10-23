@@ -9,6 +9,14 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-23 published source limit repaired (local):** review finding 4
+  now uses the existing 100-source save/history boundary for practice, browse
+  and retry. A 21-paper topic works normally; attempts retain their 5,000-question
+  limit and original owning versions. Synthetic database, offline and desktop /
+  phone-width browser checks cover the repair. Assets v125 / shell v133;
+  no migration or deployment. Remaining real-content and Stage 14 hosted/device
+  gates are open. See [repair and manual check](2026-10-23-published-source-limit.md).
+
 - **2026-10-23 older-client compatibility (local):** owner-approved option 1
   moves additional topics from delivered questions into hash-verified optional
   manifest metadata. Current clients restore all memberships; frozen documented

@@ -127,3 +127,15 @@ test('manifest topic metadata is hash-verified and must bind to known questions 
   for(const metadata of [{unknown:[1]},{synthetic_Q001:[2]},{synthetic_Q001:[1,1]},null,[]])
     await assert.rejects(load(metadata),/INVALID_(QUESTION_UNITS|UNIT_KEYS)/);
 });
+
+test('published sources support the existing 100-source save boundary and refuse 101',async()=>{
+  const many=require('./published-menu-fixture.cjs').fixture({sourceCount:100});
+  assert.equal(globalThis.MoraPublishedContent.maxSources,100);
+  const inputs=many.rows.map(row=>row.scope),combined=await loadEntries(inputs,many.transport);
+  assert.equal(combined.questions.length,100);
+  const last=combined.questions.at(-1);
+  assert.equal(combined.entryFor(last).versionId,many.rows.at(-1).versionId);
+  assert.throws(()=>globalThis.MoraPublishedContent.combineEntries(Array(101).fill(combined.entries[0])),/INVALID_CONTENT_SCOPE/);
+  await assert.rejects(loadEntries([...inputs,inputs[0]],many.transport),/INVALID_CONTENT_SCOPE/);
+  combined.release();
+});

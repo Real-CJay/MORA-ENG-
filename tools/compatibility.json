@@ -182,6 +182,12 @@
       "tests": ["enrollment-progress", "enrollments", "enrolled-dashboard", "curriculum-runtime", "v2-progress", "runtime", "offline", "sync"],
       "manual": "Record signed-in history/counts before and after unenroll/re-enroll and reload; verify original attempt version, second-account isolation and pending save recovery. Use synthetic fixtures for rename/shared/archive. Local regressions do not replace hosted or physical-device acceptance."
     },
+    "published-source-limit": {
+      "revision": 1,
+      "paths": ["auth.js", "quiz_app.js", "js/app_published_content.js", "tests/published-content.test.cjs", "tests/published-cache.test.cjs", "tests/published-menu*", "tests/v2-history-retry.test.cjs", "tests/v2-history-integration.test.cjs", "tests/v2-attempt-links-database.test.cjs", "index.html", "service-worker.js", "docs/2026-10-23-published-source-limit.md", "docs/master-plan.md", "docs/release-readiness-checklist.md"],
+      "tests": ["published-content", "v2-catalog", "v2-progress", "v2-attempt", "runtime", "offline", "sync"],
+      "manual": "Run MORA_MANY_SOURCES=1 on the synthetic published-menu desktop/mobile harness. A single 21-paper topic must browse, start limited practice, save original versions and show correct progress/Weak Areas. Check cancellation, 100-source history/retry and refusal of 101; attempts retain 5000 questions. Hosted/device acceptance and real content remain separate."
+    },
     "v2-unit-membership": {
       "revision": 3,
       "paths": ["js/content_schema.js", "js/app_content_studio.js", "js/app_published_content.js", "tests/published-content.test.cjs", "js/app_published_menu.js", "quiz_app.js", "supabase/functions/content-upload/validation.mjs", "tools/cs_extractor_to_preview_schema.py", "tools/validate_questions.py", "tools/validate_content_safe.py", "tools/claude_prompt_generator.py", "tools/question_schema.md", "tools/tests/test_sample_bank.py", "tests/content-studio-schema.test.cjs", "tests/content-studio-ui.test.cjs", "tests/published-menu*", "tests/v2-publication-flow.test.cjs", "index.html", "service-worker.js", "docs/2026-10-23-v2-multi-unit-membership.md", "docs/2026-10-23-v2-topic-reconciliation.md", "docs/2026-10-23-v2-old-client-compatibility.md", "js/app_content_upload.js", "tests/content-upload-ui.test.cjs", "tests/published-old-client.test.cjs", "tests/fixtures/published-client-v114/*", "docs/master-plan.md", "docs/release-readiness-checklist.md"],

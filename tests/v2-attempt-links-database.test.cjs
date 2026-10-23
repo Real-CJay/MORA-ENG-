@@ -48,6 +48,13 @@ test('attempt links retain exact old answers with owner-only paged review',async
     await assert.rejects(save({...first,payload:{...first.payload,position:2}}),/another attempt/);
     await assert.rejects(save({...firstSession,payload:{...firstSession.payload,
       sources:[{...sources[0],entryId:'other'}]}}),/different sources/);
+    const manySources=[...sources,...Array.from({length:99},(_,i)=>({placementId:'place_one',bucket:'pastPaper',entryId:'paper_'+i,versionId:'version_'+i}))];
+    const manyId=randomUUID(),manySession=session(manyId);manySession.payload.sources=manySources;
+    await save(answer(manyId,'A'));await save(manySession);
+    assert.deepEqual((await review(manyId)).rows[0].result.session.source_versions,manySources);
+    assert.equal((await review(manyId)).rows[0].result.answers[0].response.contentVersionId,'version_one');
+    const overLimit=session(randomUUID());overLimit.payload.sources=[...manySources,{...sources[0],entryId:'paper_extra'}];
+    await assert.rejects(save(overLimit),/Invalid V2 attempt sources/);
     const manual=assessment=>({operationId:randomUUID(),userId:a,type:'v2_answer',
       occurredAt:new Date(Date.now()+(assessment?1000:0)).toISOString(),payload:{moduleKey:'synthetic',
         contentVersionId:'version_one',questionId:'q_written',response:{formatVersion:2,

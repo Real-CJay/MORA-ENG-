@@ -6,6 +6,8 @@
   const id=/^[A-Za-z0-9_-]{1,120}$/;
   const sha=/^[a-f0-9]{64}$/;
   const mimes={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'};
+  // Matches the existing catalog, attempt-source and saved-history boundary.
+  const maxSources=100;
   const assert=(ok,code)=>{if(!ok)throw Error(code);};
   const bytes=value=>value instanceof Uint8Array?value:new Uint8Array(value);
   function deepFreeze(value){
@@ -115,7 +117,7 @@
     return JSON.stringify([presentation,stimulus,assets]);
   }
   function combineEntries(entries){
-    assert(Array.isArray(entries)&&entries.length>0&&entries.length<=20,'INVALID_CONTENT_SCOPE');
+    assert(Array.isArray(entries)&&entries.length>0&&entries.length<=maxSources,'INVALID_CONTENT_SCOPE');
     const questions=[],seen=new Map(),owners=new Map();
     for(const entry of entries)for(const question of entry.questions){
       const identity=questionIdentity(entry,question),previous=seen.get(question.id);
@@ -138,12 +140,12 @@
       release(){for(const entry of entries)entry.release();}});
   }
   async function loadEntries(inputs,transport){
-    assert(Array.isArray(inputs)&&inputs.length>0&&inputs.length<=20,'INVALID_CONTENT_SCOPE');
+    assert(Array.isArray(inputs)&&inputs.length>0&&inputs.length<=maxSources,'INVALID_CONTENT_SCOPE');
     const entries=[];
     try{
       for(const input of inputs)entries.push(await loadEntry(input,transport));
       return combineEntries(entries);
     }catch(error){for(const entry of entries)entry.release();throw error;}
   }
-  root.MoraPublishedContent=Object.freeze({loadEntry,loadVersion,loadEntries,combineEntries});
+  root.MoraPublishedContent=Object.freeze({maxSources,loadEntry,loadVersion,loadEntries,combineEntries});
 })(typeof window!=='undefined'?window:globalThis);

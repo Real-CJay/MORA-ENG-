@@ -58,6 +58,20 @@ test('offline cache preserves verified manifest memberships across a cold reopen
   assert.deepEqual(cached.manifest.questionUnits.synthetic_Q001,[1,2]);
   assert.equal(cached.versionId,row.versionId);cached.release();
 });
+
+test('a saved unit spanning 21 sources reopens and combines without network access',async()=>{
+  const f=require('./published-menu-fixture.cjs').fixture({sourceCount:21}),scopes=[];
+  for(const row of f.rows){
+    const scope={...row.scope,project:'https://many-sources-cache.invalid'};
+    await download(scope,f.transport,runtimeReady);scopes.push(scope);
+  }
+  const networkCalls=f.calls.length,entries=[];
+  for(const scope of scopes)entries.push(await openCached(scope));
+  const combined=globalThis.MoraPublishedContent.combineEntries(entries);
+  assert.equal(combined.questions.length,21);assert.equal(f.calls.length,networkCalls);
+  for(const question of combined.questions)assert.equal(combined.entryFor(question).questions[0].id,question.id);
+  combined.release();
+});
 test('offline copies and listings are isolated by backend project',async()=>{
   const first=fixture('place_project');
   await download(first.scope,first.transport,runtimeReady);

@@ -155,6 +155,49 @@ test('different topic copies agree on secondary counts, progress, weak selection
   h.state.v2Entry.release();
 });
 
+test('a single unit across 100 papers supports counts, limited practice, single saves and pinned history',async()=>{
+  const h=harness(fixture({sourceCount:100}));await h.ctx.loadRemoteCatalog();
+  assert.equal(h.state.remoteCatalog.status,'ready');h.state.remoteCatalog.view='units';h.state.remoteCatalog.selectedUnitIds=[1];
+  assert.equal(h.ctx.remotePracticeState().questions.length,100);
+  await h.ctx.startRemoteUnits([1],{mode:'practice',selectionMode:'standard',count:5});
+  assert.equal(h.state.questions.length,5);assert.equal(h.state.v2Entry.entries.length,100);
+  for(const q of h.state.questions)h.state.v2Attempt.setAnswer(q.id,'b');
+  h.state.v2Attempt.complete();await h.state.v2Attempt.persist();
+  const answers=h.saved.filter(s=>s[0]==='answer'),session=h.saved.find(s=>s[0]==='session');
+  assert.equal(answers.length,5);assert.equal(new Set(answers.map(s=>s[2].questionId)).size,5);
+  assert.equal(session.at(-1).sources.length,100);
+  const review=await globalThis.MoraV2HistoryReview.open({module_key:'synthetic',source_versions:session.at(-1).sources},h.f.transport);
+  for(const answer of answers){
+    assert.equal(answer[2].contentVersionId,h.state.v2Entry.entryFor({id:answer[2].questionId}).versionId);
+    assert.equal(review.resolve(answer[2]).question.id,answer[2].questionId);
+  }
+  review.release();h.state.v2Entry.release();
+});
+
+test('a failed paper beyond the old limit never starts a partial attempt',async()=>{
+  const f=fixture({sourceCount:21}),h=harness(f);await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.view='units';
+  const base=f.transport;h.ctx.window._devV2Transport=async(action,request)=>{
+    if(request.entryId===f.rows.at(-1).scope.entryId)throw Error('SYNTHETIC_SOURCE_FAILURE');
+    return base(action,request);
+  };
+  h.ctx.console={error(){}};
+  await h.ctx.startRemoteUnits([1],{mode:'practice',selectionMode:'standard',count:5});
+  assert.equal(h.state.screen,'subjectHome');assert.equal(h.state.v2Attempt,null);assert.equal(h.saved.length,0);
+  assert.match(h.state.v2LoadError,/Could not load verified content/);
+});
+
+test('a large bank retains the 5000-question attempt cap and still permits a limited selection',async()=>{
+  const h=harness(fixture({sourceCount:100,questionsPerSource:51}));h.ctx.console={error(){}};
+  await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.view='units';h.state.remoteCatalog.selectedUnitIds=[1];
+  assert.equal(h.ctx.remotePracticeState().questions.length,5100);
+  await h.ctx.startRemoteUnits([1]);
+  assert.equal(h.state.screen,'subjectHome');assert.equal(h.state.v2Attempt,null);
+  assert.match(h.state.v2LoadError,/5,000 questions/);
+  await h.ctx.startRemoteUnits([1],{mode:'practice',selectionMode:'standard',count:5});
+  assert.equal(h.state.screen,'quiz');assert.equal(h.state.questions.length,5);
+  h.state.v2Entry.release();
+});
+
 test('offline secondary selection reconciles differing topics using the same matching source owners',async()=>{
   const f=fixture({splitMemberships:true}),cached=[];
   for(const row of f.rows)cached.push(await globalThis.MoraPublishedContent.loadVersion(row.scope,row.versionId,f.transport));

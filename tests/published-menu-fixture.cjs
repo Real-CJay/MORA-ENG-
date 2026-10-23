@@ -3,7 +3,7 @@ const {createHash}=require('node:crypto');
 const schema=require('../js/content_schema.js');
 const encode=value=>new TextEncoder().encode(JSON.stringify(value));
 const hash=value=>createHash('sha256').update(value).digest('hex');
-function fixture({multiUnits=false,splitMemberships=false}={}){
+function fixture({multiUnits=false,splitMemberships=false,sourceCount=0,questionsPerSource=1}={}){
   const question=(n,unit,year)=>({id:`synthetic_Q${String(n).padStart(3,'0')}`,unit,year,
     source:{order:n,qno:String(n)},type:'mcq',body:[{type:'text',value:`Synthetic question ${n}`}],
     options:[{label:'a',body:[{type:'text',value:'First'}]},{label:'b',body:[{type:'text',value:'Second'}]}],
@@ -19,6 +19,11 @@ function fixture({multiUnits=false,splitMemberships=false}={}){
   const specs=[['pastUnit','unit_one',unitQuestions],['pastPaper','paper_2024',paperQuestions],
     ['pastPaper','paper_2025',[q3]],['targetNormal','unit_one',[question(4,1,'2024')]],
     ['targetHard','unit_two',[question(5,2,'2024')]]];
+  if(sourceCount){
+    specs.splice(0,specs.length,...Array.from({length:sourceCount},(_,i)=>[
+      'pastPaper','paper_'+(2000+i),Array.from({length:questionsPerSource},(_,j)=>question(i*questionsPerSource+j+1,1,String(2000+i))) ]));
+    authored.papers=specs.map(([,id,questions],i)=>({id,paper_key:questions[0].year,label:questions[0].year,sort_order:i}));
+  }
   const rows=specs.map(([bucket,entryId,questions],index)=>{
     const scope={moduleKey:'synthetic',placementId:'place_one',bucket,entryId};
     const versionId=`00000000-0000-4000-8000-${String(index+1).padStart(12,'0')}`;

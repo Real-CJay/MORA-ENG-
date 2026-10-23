@@ -66,3 +66,32 @@ test('mixed history retries wrong answers against their original per-question ve
     {q_one:version,q_four:'version_two'});
   assert.equal(h.calls.created.sources.length,2);
 });
+
+test('history retry accepts 100 pinned sources and refuses 101 before loading',async()=>{
+  require('../js/content_schema.js');require('../js/app_published_content.js');
+  const sources=Array.from({length:100},(_,i)=>({...source,entryId:'unit_'+i,versionId:'version_'+i}));
+  let loaded=0;
+  const h=harness(async(scope,versionId)=>{loaded++;return {versionId,scope,
+    questions:[{...questions[0],id:'q_'+scope.entryId,unit:1}],questionAssets:()=>[],release(){}};});
+  h.ctx.window.MoraPublishedContent.combineEntries=globalThis.MoraPublishedContent.combineEntries;
+  await h.ctx.startV2HistoryRetry({moduleKey:'synthetic',sources,answers:[{
+    response:{...response('q_unit_99','single','a'),contentVersionId:'version_99'}}]});
+  assert.equal(loaded,100);assert.equal(h.state.screen,'quiz');
+  assert.equal(h.calls.created.questions[0].id,'q_unit_99');
+  assert.equal(h.calls.created.questionVersions.q_unit_99,'version_99');
+  assert.equal(h.calls.created.sources.length,100);
+  h.state.screen='history';loaded=0;
+  await h.ctx.startV2HistoryRetry({moduleKey:'synthetic',sources:[...sources,source],answers:[{
+    response:response('q_one','single','a')}]});
+  assert.equal(loaded,0);assert.equal(h.state.screen,'history');
+});
+
+test('account change stops a large historical source load before fetching the remaining sources',async()=>{
+  let release,loads=0,released=0;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const h=harness(async()=>{loads++;await gate;return {versionId:version,questions,release(){released++;}};});
+  const sources=Array.from({length:100},(_,i)=>({...source,entryId:'unit_'+i}));
+  const pending=h.ctx.startV2HistoryRetry({moduleKey:'synthetic',sources,answers:[{response:response('q_one','single','a')}]});
+  h.setOwner('another_account');release();await pending;
+  assert.equal(loads,1);assert.equal(released,1);assert.equal(h.calls.created,null);
+});

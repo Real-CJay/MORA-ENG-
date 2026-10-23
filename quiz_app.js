@@ -4425,8 +4425,8 @@ async function startRemoteUnits(unitKeys,options=null){
   if(!unitKeys.length||unitKeys.some(key=>!groups.some(u=>u.unitKey===key&&u.questionCount)))return;
   const wanted=new Set(unitKeys),sources=new Set(groups.filter(u=>wanted.has(u.unitKey)).flatMap(u=>u.sources));
   const rows=catalog.entries.filter(row=>sources.has(row));
-  if(rows.length>20){
-    state.v2LoadError='This selection spans more than 20 published sources. Choose fewer units for one attempt.';
+  if(rows.length>(window.MoraPublishedContent.maxSources||100)){
+    state.v2LoadError='This selection exceeds the supported catalog size. Refresh the module or open its papers individually.';
     renderApp();return;
   }
   state.appMode=['targetNormal','targetHard'].includes(catalog.view)?'target':'pastpaper';
@@ -4462,7 +4462,7 @@ async function browseRemoteUnit(unitKey){
   const catalog=state.remoteCatalog,key=state.currentSubject,generation=authGeneration,owner=getUserId();
   const group=remoteMenuUnits().find(u=>u.unitKey===unitKey&&u.questionCount);
   if(!group)return;
-  if(group.sources.length>20){state.v2LoadError='This unit spans more than 20 published sources. Browse its source papers individually.';renderApp();return;}
+  if(group.sources.length>(window.MoraPublishedContent.maxSources||100)){state.v2LoadError='This unit exceeds the supported catalog size. Refresh the module or open its papers individually.';renderApp();return;}
   const dialog=document.createElement('dialog');dialog.className='published-browse-dialog';
   dialog.setAttribute('aria-label','Selected unit questions');
   const title=document.createElement('h2');title.textContent=group.label;
@@ -4484,6 +4484,7 @@ async function browseRemoteUnit(unitKey){
       const scope={project:SUPABASE_URL,moduleKey:key,placementId:row.placementId,bucket:row.bucket,entryId:row.id};
       const item=catalog.status==='offline'?await window.MoraPublishedCache.openCached(scope):
         await window.MoraPublishedContent.loadVersion(scope,row.versionId,publishedContentTransport);
+      if(!current()){item.release();for(const prior of loaded)prior.release();return;}
       if(item.versionId!==row.versionId){item.release();throw Error('OFFLINE_VERSION_CHANGED');}
       loaded.push(window.MoraPublishedMenu.selectUnits(item,[unitKey]));
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
@@ -6567,7 +6568,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
   const bucket = isPaper ? 'pastPaper' : 'pastUnit';
   const selectedRemote=onlyWrong&&state.v2Attempt?state.v2Scope:remoteSelection;
   const selectedRows=Array.isArray(selectedRemote)?selectedRemote:[selectedRemote].filter(Boolean);
-  if(remoteSelection&&(selectedRows.length>20||selectedRows.some(row=>
+  if(remoteSelection&&(selectedRows.length>(window.MoraPublishedContent.maxSources||100)||selectedRows.some(row=>
     !state.remoteCatalog?.entries.includes(row))))return;
   if(unitKeys&&(!window.MoraPublishedMenu||!Array.isArray(unitKeys)||!unitKeys.length||
     unitKeys.some(key=>!Number.isSafeInteger(key)||key<1)))return;
@@ -6691,6 +6692,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
       attemptQuestions=window.MoraPublishedMenu.selectQuestions(entry.questions,progress,selectionMode,questionCount,window._appSettings||{});
       if(!attemptQuestions.length)throw Error('NO_WEAK_QUESTIONS');
     }
+    if(attemptQuestions.length>5000)throw Error('ATTEMPT_QUESTION_LIMIT');
     const mode = isExam ? 'exam' : 'practice';
     state.v2Attempt = window.MoraV2Attempt.create({
       moduleKey: scope.moduleKey,
@@ -6722,7 +6724,8 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     if(state.v2Entry!==entry)entry?.release?.();
     if(!current())return;
     console.error('V2 Attempt failed', err);
-    state.v2LoadError=err.message==='NO_WEAK_QUESTIONS'?'No automatically wrong questions remain in this selection. Refresh progress or choose Standard.':
+    state.v2LoadError=err.message==='ATTEMPT_QUESTION_LIMIT'?'This attempt exceeds 5,000 questions. Choose a smaller question count in practice setup.':
+      err.message==='NO_WEAK_QUESTIONS'?'No automatically wrong questions remain in this selection. Refresh progress or choose Standard.':
       ['PRACTICE_HISTORY_UNAVAILABLE','PRACTICE_HISTORY_INCOMPLETE'].includes(err.message)?
       'Progress could not be verified. Retry progress or choose Standard.':'Could not load verified content. Select the quiz again to retry.';
     state.screen = 'subjectHome';
@@ -6733,7 +6736,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
 async function startV2HistoryRetry(detail){
   if(state.screen!=='history'||!detail||typeof detail.moduleKey!=='string'||
     !Array.isArray(detail.answers)||!detail.answers.length||detail.answers.length>100||
-    !Array.isArray(detail.sources)||!detail.sources.length||detail.sources.length>20||
+    !Array.isArray(detail.sources)||!detail.sources.length||detail.sources.length>(window.MoraPublishedContent.maxSources||100)||
     detail.sources.some(source=>typeof source.versionId!=='string'))return;
   const source=detail.sources[0],scope={moduleKey:detail.moduleKey,
     placementId:source.placementId,bucket:source.bucket,entryId:source.entryId};
@@ -6746,9 +6749,13 @@ async function startV2HistoryRetry(detail){
   try{
     const loaded=[];
     try{
-      for(const item of detail.sources)loaded.push(await window.MoraPublishedContent.loadVersion({
-        moduleKey:detail.moduleKey,placementId:item.placementId,bucket:item.bucket,
-        entryId:item.entryId},item.versionId,publishedContentTransport));
+      for(const item of detail.sources){
+        const verified=await window.MoraPublishedContent.loadVersion({
+          moduleKey:detail.moduleKey,placementId:item.placementId,bucket:item.bucket,
+          entryId:item.entryId},item.versionId,publishedContentTransport);
+        if(!current()){verified.release();for(const prior of loaded)prior.release();return;}
+        loaded.push(verified);
+      }
       entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();return;}

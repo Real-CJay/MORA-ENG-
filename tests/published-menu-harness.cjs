@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path');
 const {fixture}=require('./published-menu-fixture.cjs');
 exports.html=()=>{
-  const f=fixture({multiUnits:process.env.MORA_MULTI_UNITS==='1',splitMemberships:process.env.MORA_SPLIT_MEMBERSHIPS==='1'}),app=fs.readFileSync(path.join(__dirname,'../quiz_app.js'),'utf8');
+  const f=fixture({multiUnits:process.env.MORA_MULTI_UNITS==='1',splitMemberships:process.env.MORA_SPLIT_MEMBERSHIPS==='1',sourceCount:process.env.MORA_MANY_SOURCES==='1'?21:0}),app=fs.readFileSync(path.join(__dirname,'../quiz_app.js'),'utf8');
   const section=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)+start.length));
   const rows=f.rows.map(r=>({...r,packRaw:Array.from(r.packRaw),manifestRaw:Array.from(r.manifestRaw)}));
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

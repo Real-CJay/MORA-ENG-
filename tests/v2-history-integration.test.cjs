@@ -92,3 +92,32 @@ test('saved responses are inserted as text, never interpreted as HTML',async()=>
   assert.equal(row.children[1].innerHTML,undefined);
   assert.equal(button.disabled,false);
 });
+
+test('history offers retry for 21 and 100 sources and keeps the recorded source list in the event',async()=>{
+  const from=auth.indexOf('const _v2HistoryEntries=new Map();',auth.indexOf('async function renderHistory()'));
+  const to=auth.indexOf('// ── Stats Screen',from);
+  for(const count of [21,100,101]){
+    let handler,emitted;
+    const id='00000000-0000-0000-0000-000000000001';
+    const make=tag=>({tag,children:[],style:{},setAttribute(){},addEventListener(_name,fn){this.click=fn;},
+      append(...items){for(const item of items){item.parent=this;this.children.push(item);}},
+      remove(){if(this.parent)this.parent.children=this.parent.children.filter(item=>item!==this);}});
+    const host={...make('host'),isConnected:true,dataset:{},getAttribute:()=>id,
+      replaceChildren(){this.children=[];},querySelector:()=>null};
+    const button={getAttribute:()=>id,parentElement:{querySelector:()=>host},disabled:false};
+    const sources=Array.from({length:count},(_,i)=>({placementId:'place',entryId:'paper_'+i,bucket:'pastPaper',versionId:'version_'+i}));
+    const ctx={window:{MoraPublishedContent:{maxSources:100},MoraPublishedContentTransport(){},
+      MoraV2Responses:{mark:()=>({automatic:true,correct:false})},MoraV2HistoryReview:{open:async()=>({
+        resolve:()=>({question:{id:'q_one',answer:{mode:'single'}},entry:{versionId:'version_0'}}),release(){}})}},
+      document:{addEventListener:(_name,fn)=>{handler=fn;},createElement:make,dispatchEvent:e=>{emitted=e.detail;}},
+      CustomEvent:class{constructor(_name,options){this.detail=options.detail;}},
+      state:{screen:'history'},authGeneration:0,getUserId:()=>null,
+      dbLoadV2AttemptReview:async()=>({session:{module_key:'synthetic',source_versions:sources},
+        answers:[{position:1,response:{questionId:'q_one',contentVersionId:'version_0',mode:'single',value:'a'}}],total:1})};
+    vm.createContext(ctx);vm.runInContext(auth.slice(from,to).replace("await import('/js/question_renderer.js')",'{}'),ctx);
+    await handler({target:{closest:selector=>selector==='[data-v2-history-review]'?button:null},preventDefault(){}});
+    const retry=host.children.find(e=>e.tag==='button'&&e.textContent==='Retry wrong questions on this page');
+    assert.equal(!!retry,count<=100);
+    if(retry){retry.click();assert.equal(emitted.sources,sources);assert.equal(emitted.answers.length,1);}
+  }
+});
