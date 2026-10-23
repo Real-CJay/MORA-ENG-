@@ -182,6 +182,12 @@
       "tests": ["enrollment-progress", "enrollments", "enrolled-dashboard", "curriculum-runtime", "v2-progress", "runtime", "offline", "sync"],
       "manual": "Record signed-in history/counts before and after unenroll/re-enroll and reload; verify original attempt version, second-account isolation and pending save recovery. Use synthetic fixtures for rename/shared/archive. Local regressions do not replace hosted or physical-device acceptance."
     },
+    "mechanics-source-recovery": {
+      "revision": 1,
+      "paths": ["IMAGES/Mechanics/Past Papers/2019 Batch 18/*", "supabase/functions/content-upload/bundled-ids.json", "docs/2026-10-24-mechanics-2019-recovery.md", "docs/2026-10-24-mechanics-2019-recovery.json", "docs/master-plan.md", "docs/release-readiness-checklist.md"],
+      "tests": ["bundled-inventory", "content-package", "content-validation", "sync"],
+      "manual": "Compare the recovered PNGs with the owner-supplied PDF and recorded crop rectangles. Verify printed Q1-20, all labels and Q16's diagram choices; source handwriting remains owner-review-only. Q12 is truncated and must stay unresolved. This partial recovery does not approve publication or an identity/history cutover."
+    },
     "published-source-limit": {
       "revision": 1,
       "paths": ["auth.js", "quiz_app.js", "js/app_published_content.js", "tests/published-content.test.cjs", "tests/published-cache.test.cjs", "tests/published-menu*", "tests/v2-history-retry.test.cjs", "tests/v2-history-integration.test.cjs", "tests/v2-attempt-links-database.test.cjs", "index.html", "service-worker.js", "docs/2026-10-23-published-source-limit.md", "docs/master-plan.md", "docs/release-readiness-checklist.md"],

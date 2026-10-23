@@ -9,6 +9,17 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-24 Mechanics 2019 recovery (partial/local):** the owner-supplied
+  scan provides 12 figures for 17 affected questions and verifies printed Q1–20.
+  Draft copies also restore Q17–19's shared introduction/sign convention.
+  Q12's figure is physically truncated in the scan and remains unresolved; Q16
+  has a marked choice requiring owner review. No answers/IDs, original bank or
+  runtime code changed, and no publication occurred. See
+  [source recovery and remaining input](2026-10-24-mechanics-2019-recovery.md).
+  The owner explicitly held the whole paper for later review and requested the
+  next stage. Continue Stage 14 verification independently; this is not content
+  clearance or authorization to skip any release gate.
+
 - **2026-10-23 published source limit repaired (local):** review finding 4
   now uses the existing 100-source save/history boundary for practice, browse
   and retry. A 21-paper topic works normally; attempts retain their 5,000-question

@@ -7,6 +7,15 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
+- Mechanics 2019 has a partial local source recovery: 12 figures restored for
+  17 questions; printed Q1–20 verified and draft shared context restored.
+  Q12 is truncated in the supplied scan, and Q16 retains a marked choice.
+  Publication/content review gates remain open. See
+  [recovery record](2026-10-24-mechanics-2019-recovery.md).
+  Owner instruction on 2026-10-24: keep the whole paper flagged for later review
+  while independent Stage 14 verification proceeds. It remains uncleared for
+  publication; Q12 and Q16 are explicitly open.
+
 - Local review finding 4 aligns published practice/browse/history retry with
   the existing 100-source boundary. A 21-paper unit and 100-source save/review
   regressions pass; attempts still allow at most 5,000 questions. Assets v125 /
