@@ -134,6 +134,28 @@ test('private V2 preview uses a no-save, version-pinned attempt',async()=>{
   assert.match(context.previewSummary(preview),/Nothing was saved/);
   await assert.rejects(preview.attempt.persist(),/PREVIEW_SAVE_FORBIDDEN/);
 });
+
+test('verified private preview restores manifest topics before creating its no-save attempt',async()=>{
+  require('../js/content_schema.js');
+  const question={id:'preview_topic',unit:1,source:{order:1,qno:'1'},type:'mcq',
+    body:[{type:'text',value:'Synthetic'}],options:[{label:'a',body:[{type:'text',value:'A'}]},
+      {label:'b',body:[{type:'text',value:'B'}]}],answer:{mode:'single',value:'b'}};
+  const manifest={packs:[{packId:'pack_one'}],questionUnits:{preview_topic:[1,2]}};
+  const pack={schemaVersion:2,subject:'synthetic',bucket:'pastUnit',questions:[question]};
+  let captured;
+  const context={AbortController,MoraContentSchema:globalThis.MoraContentSchema,
+    release(){},draw(){},assertCurrent(){},current:()=>true,previewImage:async()=>{},
+    resetPreviewAttempt:p=>{captured=p;},rpc:async(_s,action,payload)=>action==='status'
+      ?{uploads:[{filename:'manifest.json',uploadId:'manifest'},{filename:'pack_one.json',uploadId:'pack'}]}
+      :new Blob([JSON.stringify(payload.uploadId==='manifest'?manifest:pack)])};
+  context.window=context;vm.createContext(context);
+  const code=source.slice(source.indexOf('  async function preview('),source.indexOf('  async function refreshPublication('))
+    .replace("await import('/js/question_renderer.js')",'{}');
+  vm.runInContext(code,context);
+  const state={owner:'admin_one'};await context.preview(state);
+  assert.deepEqual(Array.from(captured.questions[0].unitKeys),[1,2]);
+  assert.equal(question.unitKeys,undefined);assert.equal(state.busy,false);
+});
 test('publication is separate, confirmed and a lost response retries one receipt',async()=>{
   const first=ui();await first.submit();await settled(first.host,'Validated.');
   assert.ok(text(first.host).includes('This draft is still private.'));

@@ -33,7 +33,8 @@ const question=(n,answer='b',explanation='Synthetic explanation')=>({
   answer:{mode:'single',value:answer},explanation:[{type:'text',value:explanation}]
 });
 async function draft(f,{answer='b',explanation='Synthetic explanation',mutate=()=>{},
-  destination=scope,unitKey=1,unitLabel='Synthetic unit one',extraUnits=[],idPrefix='safe_paper',imageSize=0}={}){
+  destination=scope,unitKey=1,unitLabel='Synthetic unit one',extraUnits=[],idPrefix='safe_paper',imageSize=0,
+  inlineUnits=false,mutateManifest=()=>{}}={}){
   await f.resetRate();
   const d=await f.manage(f.admin,'begin',{operationId:randomUUID(),...destination});
   const pack={schemaVersion:2,subject:'math',bucket:destination.bucket,stimuli:{},images:{},
@@ -42,6 +43,10 @@ async function draft(f,{answer='b',explanation='Synthetic explanation',mutate=()
     q.id=q.id.replace('safe_paper',idPrefix);q.unit=unitKey;delete q.year;
   }
   mutate(pack);
+  const questionUnits={};
+  if(!inlineUnits)for(const q of pack.questions)if(Object.hasOwn(q,'unitKeys')){
+    questionUnits[q.id]=q.unitKeys;delete q.unitKeys;
+  }
   const imageBytes=imageSize?(await import('./image-fixtures.mjs')).png(imageSize,imageSize):null;
   const packBytes=encode(pack),packHash=await f.core.sha256(packBytes);
   const manifest={contentVersion:1,moduleKey:'math',versionId:d.draftId,...destination,
@@ -50,6 +55,8 @@ async function draft(f,{answer='b',explanation='Synthetic explanation',mutate=()
     packs:[{packId:'sample',bucket:destination.bucket,bytes:packBytes.length,sha256:packHash,questionCount:pack.questions.length}],
     assets:imageBytes?[{assetId:'figure',sha256:await f.core.sha256(imageBytes),bytes:imageBytes.length,
       mime:'image/png',width:imageSize,height:imageSize}]:[],questionImages:{}};
+  if(Object.keys(questionUnits).length)manifest.questionUnits=questionUnits;
+  mutateManifest(manifest);
   await f.put(d,'manifest.json',encode(manifest),'manifest');
   await f.put(d,'sample.json',packBytes);
   if(imageBytes)await f.put(d,'figure.png',imageBytes,'image','image/png');
@@ -209,6 +216,25 @@ test('unit membership cannot refer outside the manifest or bypass the primary up
     assert.equal((await publish(f,correct.draft.draftId,0)).data.error,'UPLOAD_DESTINATION_UNAVAILABLE');
     await f.db.exec("update public.curriculum_units set status='published' where id='unit_math_draft'");
     assert.equal((await publish(f,correct.draft.draftId,0)).status,200);
+  }finally{await f.db.close();}
+});
+
+test('inline memberships stay private; invalid manifest bindings cannot validate or publish',async()=>{
+  const f=await fixture({scoped:true,allowV2Publication:true});
+  try{
+    const inline=await draft(f,{inlineUnits:true,mutate:p=>{p.questions[0].unitKeys=[1];}});
+    assert.equal(inline.result.state,'validated');
+    assert.equal(inline.result.diagnostics.publicationEligible,false);
+    assert.deepEqual(inline.result.diagnostics.publicationReasons,['INLINE_UNIT_KEYS']);
+    assert.notEqual((await publish(f,inline.draft.draftId,0)).status,200);
+    for(const metadata of [{unknown:[1]},{safe_paper_Q001:[2]},{safe_paper_Q001:[1,1]},null,[]]){
+      const invalid=await draft(f,{mutateManifest:m=>{m.questionUnits=metadata;}});
+      assert.equal(invalid.result.state,'invalid');assert.notEqual((await publish(f,invalid.draft.draftId,0)).status,200);
+    }
+    const ambiguous=await draft(f,{inlineUnits:true,mutate:p=>{p.questions[0].unitKeys=[1];},
+      mutateManifest:m=>{m.questionUnits={safe_paper_Q002:[1]};}});
+    assert.equal(ambiguous.result.state,'invalid');
+    assert.deepEqual(ambiguous.result.diagnostics.errors,['INVALID_QUESTION_UNITS']);
   }finally{await f.db.close();}
 });
 

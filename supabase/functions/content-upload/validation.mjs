@@ -41,7 +41,8 @@ export async function validateDraft(draft, storage, options = {}) {
     const decode = b => parseStrictJSON(new TextDecoder('utf-8', { fatal: true }).decode(b));
     const m = decode(manifestBytes);
     const scopeFields = draft.placementId ? ['placementId','entryId','bucket'] : [];
-    if (!exact(m, ['contentVersion','moduleKey','versionId','units','papers','packs','assets','questionImages', ...scopeFields]) || m.contentVersion !== 1 || m.moduleKey !== draft.moduleKey || m.versionId !== draft.draftId) fail('INVALID_MANIFEST');
+    const membershipFields=Object.hasOwn(m||{},'questionUnits')?['questionUnits']:[];
+    if (!exact(m, ['contentVersion','moduleKey','versionId','units','papers','packs','assets','questionImages', ...scopeFields,...membershipFields]) || m.contentVersion !== 1 || m.moduleKey !== draft.moduleKey || m.versionId !== draft.draftId) fail('INVALID_MANIFEST');
     if (!Array.isArray(m.units) || !Array.isArray(m.papers) || !Array.isArray(m.packs) || !Array.isArray(m.assets) || !object(m.questionImages)) fail('INVALID_MANIFEST');
     if (draft.placementId) {
       if (m.placementId !== draft.placementId || m.entryId !== draft.entryId || m.bucket !== draft.bucket) fail('UPLOAD_DESTINATION_MISMATCH');
@@ -79,6 +80,8 @@ export async function validateDraft(draft, storage, options = {}) {
       contentFormat = format;
       if (v2) {
         schema.validate(pack);
+        const inlineSupported=publicationCheck(pack.questions.every(q=>!Object.hasOwn(q,'unitKeys')),'INLINE_UNIT_KEYS');
+        pack.questions=schema.applyUnitMetadata(pack.questions,m.questionUnits,true);
         const positions = new Set();
         const scopeSupported = publicationCheck(Boolean(draft.placementId), 'PLACEMENT_REQUIRED');
         const entrySupported = publicationCheck(
@@ -149,7 +152,7 @@ export async function validateDraft(draft, storage, options = {}) {
           && Object.keys(pack.images || {}).length === referenced.size
           && [...referenced].every(id => assets.has(id) && Object.hasOwn(pack.images || {}, id)), 'ASSET_SET_MISMATCH');
         const stimuliSupported = publicationCheck(usedStimuli.size === Object.keys(pack.stimuli || {}).length, 'UNUSED_STIMULUS');
-        v2SupportedChoice &&= scopeSupported && entrySupported && packSupported && mappingSupported
+        v2SupportedChoice &&= inlineSupported && scopeSupported && entrySupported && packSupported && mappingSupported
           && questionsSupported && assetsSupported && stimuliSupported;
       }
       else if (!exact(pack,['schemaVersion','subject','bucket','questions']) || pack.schemaVersion !== 2 || !Array.isArray(pack.questions)) fail('INVALID_PACK');
@@ -185,6 +188,12 @@ export async function validateDraft(draft, storage, options = {}) {
         diagnostics.identities.push({ id: q.id, scoredHash }); questions.push(q);
       }
     }
+    // Across all packs, every manifest row must resolve to one V2 question.
+    // Strip the transient field here only to reuse the strict binding validator.
+    schema.applyUnitMetadata(questions.map(q=>{
+      if(!Object.hasOwn(m.questionUnits||{},q.id))return q;
+      const copy={...q};delete copy.unitKeys;return copy;
+    }),m.questionUnits);
     diagnostics.contentFormat = contentFormat;
     if (contentFormat === 'v2') {
       // Combinations beyond the earlier narrow tags use one explicitly reviewed

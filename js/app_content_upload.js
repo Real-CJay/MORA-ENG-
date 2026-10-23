@@ -67,6 +67,7 @@
     ENTRY_SCOPE_UNSUPPORTED: 'The package targets more than one unit or paper, or its destination does not match.',
     MULTIPLE_PACKS_UNSUPPORTED: 'Public V2 delivery currently requires one pack for this entry.',
     LEGACY_IMAGE_MAPPING: 'This V2 package uses a legacy image mapping.',
+    INLINE_UNIT_KEYS: 'Repackage this draft in the updated Studio so older apps can open it. Extra topics must be stored in the manifest.',
     SOURCE_ORDER_INVALID: 'A question has a missing or repeated source order.',
     CODE_BLOCK_REQUIRED: 'A code-output question has no code block.',
     QUESTION_IMAGE_REQUIRED: 'An image-based question has no question image.',
@@ -189,7 +190,9 @@
       const p = manifest.packs[packIndex], blob = await read(p.packId + '.json');
       const received=JSON.parse(await blob.text());
       const v2=received.questions.some(q=>q.body);
-      const pack=v2?window.MoraContentSchema.orderPack(received):received;
+      const ordered=v2?window.MoraContentSchema.orderPack(received):received;
+      const pack=manifest.questionUnits===undefined?ordered:
+        {...ordered,questions:window.MoraContentSchema.applyUnitMetadata(ordered.questions,manifest.questionUnits,true)};
       const renderer=v2?await import('/js/question_renderer.js'):null;
       assertCurrent(s); s.preview={manifest,pack,questions:pack.questions,renderer,images:{},packIndex,questionIndex:0,byName,mode:'practice',responseApi:null};
       if(v2)resetPreviewAttempt(s.preview,s.owner);

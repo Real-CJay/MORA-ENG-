@@ -1399,8 +1399,12 @@ If all units can be assigned from the source, return corrected complete JSON onl
       async function addPack(){
         if(!chunk.length)return;
         const candidate={...pack,questions:chunk};
-        window.MoraContentSchema.validate(candidate);
-        const file=new File([JSON.stringify(candidate)],'pack_'+(manifest.packs.length+1)+'.json',{type:'application/json'});
+        const delivered=window.MoraContentSchema.deliveryPack(candidate);
+        if(Object.keys(delivered.questionUnits).length){
+          if(!manifest.questionUnits)manifest.questionUnits=Object.create(null);
+          Object.assign(manifest.questionUnits,delivered.questionUnits);
+        }
+        const file=new File([JSON.stringify(delivered.pack)],'pack_'+(manifest.packs.length+1)+'.json',{type:'application/json'});
         if(file.size>2097152||manifest.packs.length>=20)throw Error('PACK_OR_VERSION_LIMIT');
         manifest.packs.push({packId:file.name.slice(0,-5),bucket:setup.bucket,questionCount:chunk.length,bytes:file.size,sha256:await hash(file)});
         assertCurrent(s);companions.push(file);chunk=[];

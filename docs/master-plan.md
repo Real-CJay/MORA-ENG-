@@ -9,6 +9,14 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-23 older-client compatibility (local):** owner-approved option 1
+  moves additional topics from delivered questions into hash-verified optional
+  manifest metadata. Current clients restore all memberships; frozen documented
+  v114 clients open the same bytes with primary-unit behavior. Inline-only
+  drafts remain private until repackaged. Assets v124 / shell v132 and upload
+  validator are local only; no SQL migration. The 20-source limit and real-paper
+  gates remain open. See [contract, checks and rollout order](2026-10-23-v2-old-client-compatibility.md).
+
 - **2026-10-23 V2 topic reconciliation (local):** review findings 1–2 are
   repaired: combined views reconcile only unit metadata, and menus/progress
   filter matching copies before deduplication using catalog source order.

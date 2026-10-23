@@ -23,6 +23,29 @@ test('private V2 rejects empty answers, missing stimuli, duplicates and malforme
   for(const mutate of [p=>p.questions[0].answer={},p=>p.questions[0].body=[],p=>p.questions[0].stimulusId='missing',p=>p.questions[0].answer.value='c',p=>p.questions[0].options[0].body=[{type:'image',assetId:'missing'}],p=>p.questions[0].body=[{type:'html',value:'<img>'}]]){const p=pack();mutate(p);assert.throws(()=>schema.validate(p));}
   for(const json of ['{"a":1,"a":2}','{"a":1,"\\u0061":2}','[1,]','1e999'])assert.throws(()=>schema.parse(json));
 });
+
+test('delivery moves membership to manifest metadata and restores it without changing identities',()=>{
+  const authoring=pack();authoring.questions[0].unitKeys=[1,2];
+  const before=JSON.stringify(authoring),delivered=schema.deliveryPack(authoring);
+  assert.equal(Object.hasOwn(delivered.pack.questions[0],'unitKeys'),false);
+  assert.deepEqual({...delivered.questionUnits},{math_Q001:[1,2]});
+  const restored=schema.applyUnitMetadata(delivered.pack.questions,delivered.questionUnits);
+  assert.deepEqual(restored,authoring.questions);
+  restored[0].unitKeys.push(3);
+  assert.equal(JSON.stringify(authoring),before);assert.deepEqual(delivered.questionUnits.math_Q001,[1,2]);
+  assert.deepEqual(schema.scoredIdentity(authoring.questions[0],authoring,new Map()),schema.scoredIdentity(delivered.pack.questions[0],delivered.pack,new Map()));
+});
+
+test('manifest unit metadata rejects unknown IDs, invalid memberships and ambiguous inline metadata',()=>{
+  const p=pack(),q=p.questions[0];
+  for(const metadata of [null,[],{unknown:[1]},JSON.parse('{"__proto__":[1]}'),{math_Q001:[]},{math_Q001:[2]},
+    {math_Q001:[1,1]},{math_Q001:[1,'2']},{math_Q001:[1,true]},{math_Q001:[1,0]},{math_Q001:[1,1.5]},
+    {math_Q001:[1,Number.MAX_SAFE_INTEGER+1]}])assert.throws(()=>schema.applyUnitMetadata(p.questions,metadata),/INVALID_(QUESTION_UNITS|UNIT_KEYS)/);
+  assert.throws(()=>schema.applyUnitMetadata([{...q,unitKeys:[1,2]}],{math_Q001:[1,2]}),/INVALID_QUESTION_UNITS/);
+  assert.throws(()=>schema.applyUnitMetadata([{id:'legacy',unit:1,text:'Synthetic'}],{legacy:[1]}),/INVALID_QUESTION_UNITS/);
+  assert.deepEqual(schema.applyUnitMetadata(p.questions,{another_pack:[1,2]},true),p.questions);
+  assert.throws(()=>schema.applyUnitMetadata(p.questions,{another_pack:[1,1]},true),/INVALID_UNIT_KEYS/);
+});
 test('merge refuses conflicting registries and contexts; scanner covers every asset location',()=>{
   const a=pack(),b=pack();b.questions[0].id='math_Q002';b.questions[0].source={order:2,qno:'2'};b.subject='other';assert.throws(()=>schema.merge([a,b]),/DESTINATION/);
   b.subject='math';a.images.x={src:'x.png'};b.images.x={src:'different.png'};assert.throws(()=>schema.merge([a,b]),/REGISTRY_CONFLICT/);

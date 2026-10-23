@@ -107,10 +107,31 @@ membership cannot change the destination or refer to another placement.
 Published menus, counts, browse and practice match any membership. Selecting
 overlapping topics keeps one question, one owning version and one response.
 Membership metadata is excluded from the scored identity; original immutable
-versions and historical responses remain unchanged. Strict older clients do
-not accept the new field: deploy the matching frontend and upload validator
-together before publishing packs containing it. This does not authorize a
-bundled-to-V2 identity/history migration or bypass its existing conflict check.
+versions and historical responses remain unchanged.
+
+`unitKeys` is an **authoring/runtime** field. Studio strips it from delivered
+question objects and stores the same list in optional, hash-verified manifest
+metadata, keyed by the canonical question ID:
+
+```json
+"questionUnits": { "synthetic_Q001": [4, 5] }
+```
+
+The delivered question retains its primary `unit`. Updated clients validate
+and restore the metadata after manifest/pack integrity checks; older clients
+ignore this optional manifest field and retain primary-unit behavior. Each
+metadata ID must resolve to a V2 question; its list must include that question's
+primary unit and every referenced unit must belong to the same placement and
+be declared in `manifest.units`. Inline and manifest membership for the same
+question is invalid. Inline-only authoring packages can still validate for
+private preview, but publication reports `INLINE_UNIT_KEYS` until repackaged in
+Studio. No stored version is rewritten automatically.
+
+Deploy the updated upload validator before producing/publishing these new
+Studio packages. Existing packages with no extra metadata keep their prior
+contract. This does not authorize a bundled-to-V2 identity/history migration
+or bypass its existing conflict check. The Python legacy upload packager still
+supports flat legacy MCQs only; this change does not turn it into a V2 packager.
 
 ## Question Types
 

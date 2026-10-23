@@ -115,3 +115,15 @@ test('only referenced verified assets can be loaded',async()=>{
   assert.equal(f.calls.filter(call=>call.action==='asset').length,1);
   entry.release();
 });
+
+test('manifest topic metadata is hash-verified and must bind to known questions and their primary unit',async()=>{
+  async function load(metadata,mutateHash=true){
+    const f=fixture();f.manifest.questionUnits=metadata;
+    const raw=encode(f.manifest);
+    if(mutateHash)f.head.manifestHash=hash(raw);
+    return loadEntry(scope,(action,request)=>action==='manifest'?raw:f.transport(action,request));
+  }
+  await assert.rejects(load({synthetic_Q001:[1,2]},false),/PUBLISHED_MANIFEST_INTEGRITY/);
+  for(const metadata of [{unknown:[1]},{synthetic_Q001:[2]},{synthetic_Q001:[1,1]},null,[]])
+    await assert.rejects(load(metadata),/INVALID_(QUESTION_UNITS|UNIT_KEYS)/);
+});

@@ -1,5 +1,6 @@
 // Synthetic, in-memory published copies only. No real bank or hosted connection.
 const {createHash}=require('node:crypto');
+const schema=require('../js/content_schema.js');
 const encode=value=>new TextEncoder().encode(JSON.stringify(value));
 const hash=value=>createHash('sha256').update(value).digest('hex');
 function fixture({multiUnits=false,splitMemberships=false}={}){
@@ -21,10 +22,12 @@ function fixture({multiUnits=false,splitMemberships=false}={}){
   const rows=specs.map(([bucket,entryId,questions],index)=>{
     const scope={moduleKey:'synthetic',placementId:'place_one',bucket,entryId};
     const versionId=`00000000-0000-4000-8000-${String(index+1).padStart(12,'0')}`;
-    const pack={schemaVersion:2,subject:'synthetic',bucket,questions,stimuli:{},images:{}};
+    const delivered=schema.deliveryPack({schemaVersion:2,subject:'synthetic',bucket,questions,stimuli:{},images:{}});
+    const pack=delivered.pack;
     const packRaw=encode(pack),manifest={contentVersion:1,...scope,versionId,
       units:[{id:1,label:'First unit'},{id:2,label:'Second unit'}],papers:[{id:'2024',label:'2024'},{id:'2025',label:'2025'}],
       packs:[{packId:'pack_one',bucket,questionCount:questions.length,bytes:packRaw.length,sha256:hash(packRaw)}],assets:[],questionImages:{}};
+    if(Object.keys(delivered.questionUnits).length)manifest.questionUnits=delivered.questionUnits;
     const manifestRaw=encode(manifest),head={visibility:'published',access:'free',versionId,revision:1,manifestHash:hash(manifestRaw)};
     return {scope,versionId,packRaw,manifestRaw,head};
   });

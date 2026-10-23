@@ -94,6 +94,35 @@
       &&new Set(units).size===units.length&&units.includes(question.unit),'INVALID_UNIT_KEYS');
     return units.slice();
   }
+  // Authoring may contain unitKeys; delivered packs use the older question shape.
+  // The separately hashed manifest carries only these optional topic references.
+  function deliveryPack(pack) {
+    validate(pack);
+    const questionUnits=Object.create(null);
+    const questions=pack.questions.map(q=>{
+      if(!Object.hasOwn(q,'unitKeys'))return q;
+      questionUnits[q.id]=unitKeys(q);
+      const copy={...q};delete copy.unitKeys;return copy;
+    });
+    return {pack:{...pack,questions},questionUnits};
+  }
+  function applyUnitMetadata(questions,metadata,allowUnmatched=false) {
+    if(metadata===undefined)return questions;
+    assert(object(metadata)&&Object.keys(metadata).length<=5000,'INVALID_QUESTION_UNITS');
+    const byId=new Map(questions.map(q=>[q.id,q]));
+    for(const [key,units] of Object.entries(metadata)){
+      assert(id(key),'INVALID_QUESTION_UNITS');
+      // Validate every row, including another pack's rows during private preview.
+      unitKeys({unit:Array.isArray(units)?units[0]:null,unitKeys:units});
+      const q=byId.get(key);
+      assert(q||allowUnmatched,'INVALID_QUESTION_UNITS');
+      if(q){
+        assert(q.body!==undefined&&!Object.hasOwn(q,'unitKeys'),'INVALID_QUESTION_UNITS');
+        unitKeys({...q,unitKeys:units});
+      }
+    }
+    return questions.map(q=>Object.hasOwn(metadata,q.id)?{...q,unitKeys:metadata[q.id].slice()}:q);
+  }
   function validate(pack) {
     assert(keys(pack,['schemaVersion','subject','bucket','questions'],['stimuli','images'])&&pack.schemaVersion===2&&id(pack.subject)&&buckets.includes(pack.bucket)&&Array.isArray(pack.questions)&&pack.questions.length>0&&pack.questions.length<=500,'INVALID_PACK');
     const images=pack.images||{}, stimuli=pack.stimuli||{};
@@ -184,7 +213,7 @@
     if(stimulus){scan(stimulus.body);for(const a of stimulus.images||[])needed.add(a);}
     return [q.body,q.options||[],q.matching||null,q.answer,stimulus,[...needed].sort().map(a=>[a,assets.get(a)?.sha256])];
   }
-  const api={parse,validate,merge,orderPack,questionOrder,unitKeys,requiredAssets,scoredIdentity};
+  const api={parse,validate,merge,orderPack,questionOrder,unitKeys,deliveryPack,applyUnitMetadata,requiredAssets,scoredIdentity};
   root.MoraContentSchema=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(globalThis);

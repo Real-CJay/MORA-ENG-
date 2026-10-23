@@ -120,6 +120,9 @@ test('Studio packages every registered membership unit and preserves one canonic
    .filter(m=>m?.contentVersion===1&&m.units.some(x=>x.id===3));
   assert.equal(manifests.length,1);assert.deepEqual(manifests[0].units.map(u=>u.id),[1,3]);
   assert.equal(manifests[0].packs[0].questionCount,1);
+  assert.deepEqual(manifests[0].questionUnits,{studio_ui_question:[1,3]});
+  const storedPacks=[...f.objects.values()].map(b=>{try{return JSON.parse(new TextDecoder().decode(b));}catch(_){return null;}}).filter(p=>p?.questions);
+  assert.ok(storedPacks.every(p=>p.questions.every(q=>!Object.hasOwn(q,'unitKeys'))));
   assert.equal(u.calls.filter(c=>c.action==='begin').length,1);
  }finally{u.c.MoraContentStudio.close();await f.db.exec("delete from public.curriculum_units where id='unit_math_three'");}
 });

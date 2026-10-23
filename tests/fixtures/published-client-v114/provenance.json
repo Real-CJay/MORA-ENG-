@@ -1,0 +1,12 @@
+{
+  "commit": "99b65ed",
+  "purpose": "Frozen production-client code for synthetic delivery compatibility, never loaded by the app",
+  "files": {
+    "content_schema.js": "bef3cff4340b7d0afab7df4a31478897483b6ff0706e997d90386217ecfc01e8",
+    "app_published_content.js": "cfb6807ad11ce9da7478e16d5ca44bf4f8a8692ebc6ac7992fa56a881bc7a3b0",
+    "app_published_menu.js": "dfa3ccb3b27d8e7c5370b6483c3db37248f31dc0f4be6e093c29579d3265b1e6",
+    "question_runtime.js": "3722af3052c72ad5e4a9e8619ae63f8fb1a532637bc9565a3dca166bc3eee6e1",
+    "app_v2_responses.js": "ce9e6bd4e86e4e6e33f049a9cffc3b07515fa3e1cfe0d3424b701e60431a5bec",
+    "app_v2_attempt.js": "65c0cd141b73af944300391c91f6559065f9d96159be54492290152e5d7528ed"
+  }
+}

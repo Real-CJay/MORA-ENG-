@@ -1,5 +1,6 @@
 // Run against tests/serve.cjs --published-menu. Never calls the real backend.
 const assert=require('node:assert/strict');
+const path=require('node:path');
 const {chromium}=require(process.argv[2]||'playwright');
 const origin='http://127.0.0.1:'+(process.env.MORA_TEST_PORT||'4198');
 (async()=>{
@@ -141,6 +142,29 @@ const origin='http://127.0.0.1:'+(process.env.MORA_TEST_PORT||'4198');
         await activate('#finish');await page.locator('#receipt').waitFor();
         assert.equal(await page.evaluate(()=>saved.filter(s=>s[0]==='answer').length),3);
         console.log('PASS differing topic copies → consistent counts/browse → original version saves → combined practice');
+      }
+      if(process.env.MORA_MANIFEST_UNITS==='1'){
+        await page.reload();await page.waitForFunction(()=>state.remoteCatalog?.progressStatus==='ready');
+        const directory=path.join(__dirname,'fixtures/published-client-v114');
+        const provenance=require(path.join(directory,'provenance.json'));
+        for(const name of Object.keys(provenance.files))await page.addScriptTag({path:path.join(directory,name)});
+        const legacy=await page.evaluate(async()=>{
+          const row=rows.find(r=>r.scope.bucket==='pastPaper'&&r.scope.entryId==='paper_2024');
+          const pack=JSON.parse(new TextDecoder().decode(new Uint8Array(row.packRaw)));
+          const entry=await MoraPublishedContent.loadVersion(row.scope,row.versionId,window._devV2Transport);
+          const saved=[],attempt=MoraV2Attempt.create({moduleKey:'synthetic',contentVersionId:entry.versionId,ownerId:null,
+            questions:entry.attemptQuestions(),mode:'practice',saveAnswer:async(_m,response,_a,meta)=>{saved.push(response);return meta.operationId;},
+            saveSession:async(_m,_v,_mode,_summary,_time,meta)=>meta.operationId});
+          for(const q of entry.questions)attempt.setAnswer(q.id,'b');attempt.complete();await attempt.persist();
+          const result={hasManifestTopics:!!entry.manifest.questionUnits,
+            hasInlineTopics:pack.questions.some(q=>Object.hasOwn(q,'unitKeys')),
+            hasRestoredTopics:entry.questions.some(q=>Object.hasOwn(q,'unitKeys')),
+            correct:attempt.feedback(entry.questions[0].id).correct,saves:saved.length,
+            versionsMatch:saved.every(response=>response.contentVersionId===row.versionId)};
+          entry.release();return result;
+        });
+        assert.deepEqual(legacy,{hasManifestTopics:true,hasInlineTopics:false,hasRestoredTopics:false,correct:true,saves:2,versionsMatch:true});
+        console.log('PASS frozen v114 loader/schema/grader/attempt opens the same manifest-topic bytes and saves the original version');
       }
       assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'menu fits viewport');

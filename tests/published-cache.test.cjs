@@ -47,6 +47,17 @@ test('offline download includes figures referenced only by a shared stimulus',as
     assert.match(await cached.image('figure_one'),/^blob:/);
   }finally{cached.release();}
 });
+
+test('offline cache preserves verified manifest memberships across a cold reopen',async()=>{
+  const {fixture}=require('./published-menu-fixture.cjs'),f=fixture({multiUnits:true});
+  const row=f.rows.find(r=>r.scope.bucket==='pastPaper'&&r.scope.entryId==='paper_2024');
+  const scope={...row.scope,project:'https://synthetic-cache.invalid'};
+  await download(scope,f.transport,runtimeReady);
+  const cached=await openCached(scope);
+  assert.deepEqual(cached.questions[0].unitKeys,[1,2]);
+  assert.deepEqual(cached.manifest.questionUnits.synthetic_Q001,[1,2]);
+  assert.equal(cached.versionId,row.versionId);cached.release();
+});
 test('offline copies and listings are isolated by backend project',async()=>{
   const first=fixture('place_project');
   await download(first.scope,first.transport,runtimeReady);
