@@ -201,7 +201,8 @@ operation; the preceding paragraph describes the database-only operation.
 - [Protected preview](https://mora-ibs4a5c2x-januparansindu-6726s-projects.vercel.app).
   Existing Vercel SSO protection is retained. Anonymous HTTP redirects to Vercel
   login; the in-app browser also showed that login. This is not an app failure,
-  and no browser-authenticated hosted UI or physical-phone pass is claimed.
+  and no agent-run authenticated hosted browser pass is claimed. The subsequent
+  owner-confirmed physical-phone result is recorded below.
 - Package: 231 runtime files, 133,310,617 bytes. Included files are byte-exact from
   the source commit. The 12 recovered Mechanics 2019 figures were excluded under
   the owner's hold; new V2 paper candidates, test/dev harnesses, docs, exports,
@@ -259,6 +260,24 @@ sessions are part of the package.
 5. Report phone/browser, exact URL and the first failed step, or confirm the steps
    passed. Physical touch cropping, source review and the remaining Stage 14 gates
    remain open; preview READY and static checks do not complete them.
+
+#### Owner-confirmed physical-phone result — 2026-10-24
+
+The owner replied **"works"** to the specific acceptance request for this exact
+protected preview: download the published Computer Science source while online,
+wait for offline-ready confirmation, close the app, enable airplane mode and
+reopen it, then confirm the saved paper and unit menus load. Record this scoped
+physical-phone offline paper/menu check as **PASS, owner reported**. Phone model
+and browser were not supplied. No agent-run phone automation pass is implied.
+
+This supplies physical-device evidence for the named flow on deployment
+`dpl_62nrRF3yEuD6S7CaQBCW2ouPg3Sq` (source `a5f1406`, v126 / shell v134).
+The older local mobile automation timeout remains a historical inconclusive run;
+it is not the result of this manual preview check. Offline quiz completion,
+pending-save/reconnect exactly-once sync, failed-update retention and physical
+touch cropping are **not** confirmed by this reply. Stage 14 and the Mechanics
+2019 owner-review hold remain open. No further deployment or production promotion
+is authorized by the acceptance reply.
 
 The security choices follow the current [Supabase database function guidance](https://supabase.com/docs/guides/database/functions)
 and [RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security).
