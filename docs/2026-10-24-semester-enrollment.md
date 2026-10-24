@@ -298,6 +298,56 @@ application/schema change, new deployment or production promotion followed this
 confirmation. Only this evidence record was updated; application tests were not
 rerun for this documentation-only change. The documentation diff check passed.
 
+#### Failed-update checks and next phone acceptance — 2026-10-24
+
+On source `1f6cd67` (application still v126 / shell v134), the focused command
+`node --test --test-name-pattern "failed update and stale version" tests/published-cache.test.cjs`
+passed its one selected regression. It verifies that corrupt image bytes and a
+missing required shell leave the previous downloaded source ready, a healthy
+retry replaces it, and stale/conflicting versions cannot displace it.
+
+An ignored verification script evaluated the actual worker from `cf221a0`
+(shell v133) and the current worker (shell v134) against shared modeled Cache
+Storage. Both a required script's network interruption and HTTP 404 rejected
+installation without deleting the previous shell or claiming clients. The old
+worker continued serving its old offline index. A healthy retry tolerated
+optional font/icon failures, retained the old shell until activation, then
+served the new offline index. The persistent synthetic subject survived all
+cases. Result: **PASS, controlled VM lifecycle simulation**. Cache API atomicity
+and the browser's install/activate dispatch are modeled; this is not a native
+browser/phone update rollout or rollback acceptance result. No worker fix was
+needed. Evidence: ignored `.local-reports/failed-update-check.cjs` and
+`.local-reports/failed-update-result.json`; script SHA-256:
+`1ae83ded738f37c0c8de6dd1b5f53eb89d367362da6c854571b7b7a4c29c0533`.
+
+Prepared a one-page synthetic PDF and matching one-question V2 JSON under ignored
+`.local-reports/phone-crop-check-2026-10-24/`. The JSON passed the current schema,
+the current Studio destination check for Maths / pastUnit / registered unit 1,
+and the one-required-asset assertion. Poppler rendered the PDF; visual review
+found all labels, target shapes and instructions legible without clipping.
+Poppler emitted a Symbol display-font warning, but the page uses Helvetica and
+the inspected output rendered correctly. No real paper was inspected or changed.
+
+The next owner check is on the existing protected preview, not a new deployment:
+open `/admin` → Content Studio from a fresh blank workspace, choose Semester 1 /
+Mathematics / existing unit 1 (Real Analysis) / pastUnit, paste the synthetic JSON
+in Setup and choose **Validate full JSON & open cropping**. In **4. Guided
+Cropping**, select the synthetic PDF, finger-drag the blue target and tap **Save
+Crop**. Expect a thumbnail and saved status. Zoom to 180%, wait for autosave,
+reload and **Local workspace recovery → Restore** the synthetic workspace. Expect
+the crop and zoom to return, and reselect the PDF to render it again. Remove only
+the synthetic crop, wait for autosave, reload and Restore again: expect Pending
+without a thumbnail. Do not use Save now to satisfy the autosave check. Preserve
+existing real workspaces; use the synthetic workspace's timestamp when restoring.
+The artifact README contains the complete steps and expected messages.
+
+Physical finger Save tap, zoom/recovery/removal and PDF reselection remain
+**pending** until the owner reports results. Fixtures remain local and must not
+be uploaded/published or put in real quizzes/progress. No production code,
+backend setting, deployment, live default, or Mechanics review status changed.
+Only this tracked evidence document changed; the full application suite was not
+rerun. Stage 14 remains open.
+
 The security choices follow the current [Supabase database function guidance](https://supabase.com/docs/guides/database/functions)
 and [RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security).
 The [changelog](https://supabase.com/changelog) was checked; no SDK or platform API
