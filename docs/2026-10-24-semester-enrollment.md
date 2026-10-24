@@ -65,9 +65,10 @@ without the new optional boolean remain readable; malformed booleans are refused
 Earlier pure catalog helpers remain available to existing tooling, while the
 live app calls the new semester-first view. No module-system/build rewrite.
 
-Local frontend assets are **v126 / shell v134**. The new client is precached, and
+Frontend assets are **v126 / shell v134**, now on the authorized protected preview
+recorded below. The new client is precached, and
 the existing `/catalog` navigation now uses the offline app-shell fallback.
-Hosted production frontend remains on its separately verified release. The
+Hosted production frontend remains on its separately verified v114 release. The
 database migration is now hosted as recorded below; frontend deployment is
 separate.
 
@@ -95,8 +96,9 @@ separate.
 
 ## Manual acceptance and rollout
 
-The frontend is **local**, with the migration now applied to the existing hosted
-backend. Reload `http://localhost:4173/catalog` if an earlier migration-unavailable
+The frontend is available **locally and on a protected preview**, with the
+migration applied to the existing hosted backend. Reload
+`http://localhost:4173/catalog` if an earlier migration-unavailable
 message remains. Use `localhost`, not `127.0.0.1`, for the allowed local origin.
 No first-semester modules have been chosen as automatic: all flags start off.
 Existing manually selected modules are retained; join Semester 1 to display them
@@ -185,6 +187,78 @@ No frontend or Edge deployment, Git push, auth setting change, question/progress
 rewrite or paper publication occurred. The Mechanics 2019 review hold remains.
 Signed-in reload/account switching and physical-device acceptance remain open;
 SQL role checks do not certify those browser flows.
+
+### Subsequent authorized protected preview — 2026-10-24
+
+The owner explicitly approved deploying the prepared runtime subset and allowing
+only its resulting HTTPS origin for delivery. This is a subsequent frontend
+operation; the preceding paragraph describes the database-only operation.
+
+- Source: `a5f1406b4416355da8cdd6fe76566b4f899a61da`, assets v126 / shell v134.
+- Existing Vercel project `mora-eng` / `prj_OZGTl2s4mt9K3CODLPS16GoBGbfU`, team
+  `januparansindu-6726s-projects`; deployment `dpl_62nrRF3yEuD6S7CaQBCW2ouPg3Sq`, READY,
+  preview target (API represents this as null), source CLI. No alias was assigned.
+- [Protected preview](https://mora-ibs4a5c2x-januparansindu-6726s-projects.vercel.app).
+  Existing Vercel SSO protection is retained. Anonymous HTTP redirects to Vercel
+  login; the in-app browser also showed that login. This is not an app failure,
+  and no browser-authenticated hosted UI or physical-phone pass is claimed.
+- Package: 231 runtime files, 133,310,617 bytes. Included files are byte-exact from
+  the source commit. The 12 recovered Mechanics 2019 figures were excluded under
+  the owner's hold; new V2 paper candidates, test/dev harnesses, docs, exports,
+  reports, SQL, Edge sources and scratch work were excluded. The CLI dry run
+  exactly matched the approved manifest and ignored local project-link metadata.
+- Fresh exact-source compatibility: all 33 mapped suites passed; the report was
+  CURRENT before rollout. All 38 packaged index-script/worker syntax checks passed.
+  These are source/static checks and do not close hosted/device acceptance.
+- Authenticated Vercel HTTP checks verify runtime asset hashes, direct routes,
+  worker/manifest, missing assets, private-path exclusions and a held-figure 404.
+  Root HTML has byte-exact app source followed only by Vercel's feedback script.
+  `cleanUrls` redirects excluded dev HTML to an ordinary app-shell route; its
+  actual CSS asset remains 404. Neither behavior exposes the excluded harness.
+  The initial strict HTML/404 checks were corrected only after identifying these
+  platform behaviors; they are not recorded as an initial clean pass.
+- Added only the new exact origin to `DELIVERY_ALLOWED_ORIGINS`. The previous
+  non-secret public-origin list was matched exactly against its stored SHA-256
+  digest before appending. Existing origins were preserved, and all other setting
+  digests were identical before/after, including uploader/local/preview settings.
+  No credential value was inspected, and no Edge source was deployed.
+- Preview, production, localhost and all three prior delivery-preview origins pass
+  preflight; an unrelated origin remains 403 without allow-origin. Guest metadata
+  returns one published CS past paper and zero past-unit/target entries, all 200
+  with the exact preview origin. No question body, attempt or progress was read
+  or written by those probes.
+- Production remains deployment `dpl_Cwc3t8sh1fLmnGhY1EyVsbtX2M2M` / source
+  `99b65ed4a84e7a96fa2c2f64298d0469ccbc26f7`. Both the provider listing and
+  `https://mora-eng.vercel.app` still confirm v114. No production promotion,
+  Git push, real-default activation or paper publication occurred.
+
+Local signed-in browser checks before rollout passed for a new synthetic student:
+join/select/reload, removal persisting after reload, leave/rejoin retaining the
+canonical selection, and `/admin` denial. A normal same-tab A → sign-out → B →
+sign-out → A round showed only Mechanics for A and only Mathematics for B, with
+personal views clearing after sign-out. Those two disposable test accounts remain;
+no admin selections or progress were changed. These local-frontend results do not
+certify the new preview's authenticated browser session.
+
+Generated file hashes, CLI dry run, deployed HTTP results and delivery probes are
+under ignored `.local-reports/stage14-preview-a5f1406/`; no credentials or browser
+sessions are part of the package.
+
+#### Check on a physical phone
+
+1. Open the protected preview link above. Sign into Vercel with existing project
+   access, then sign into the app normally. Do not disable deployment protection.
+2. Browse Modules → Semester 1 → Join (if needed) → enroll a chosen module →
+   My Modules → reload. Expect only this account's joined semester and selections.
+3. Browse Modules → Computer Science → published past papers → source downloads.
+   Download an already reviewed source while online; wait for offline-ready
+   confirmation. Do not use the held Mechanics paper or publish new content.
+4. Close the app, enable airplane mode and reopen the same preview. Expect the
+   saved source and unit menu to open. Reconnect and check saved state. Actual
+   quiz/history/sync acceptance remains an owner-controlled part of Stage 14.
+5. Report phone/browser, exact URL and the first failed step, or confirm the steps
+   passed. Physical touch cropping, source review and the remaining Stage 14 gates
+   remain open; preview READY and static checks do not complete them.
 
 The security choices follow the current [Supabase database function guidance](https://supabase.com/docs/guides/database/functions)
 and [RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security).

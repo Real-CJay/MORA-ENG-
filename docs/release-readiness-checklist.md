@@ -7,12 +7,16 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
-- Owner-approved semester enrollment refinement is local at assets v126 / shell
+- Owner-approved semester enrollment refinement has a protected preview at assets v126 / shell
   v134: explicit semesters, optional/removable automatic module defaults and
   personal navigation (implementation commit `fe1c4b9`). Its additive migration
   is hosted as `20261024074551`; hosted join/duplicate/account/guest checks passed
   with membership changes rolled back. Live defaults remain off. Recheck Stage
-  13/14 signed-in navigation/device gates on this new candidate. See
+  13/14 signed-in navigation/device gates on this new candidate. The owner
+  approved the runtime subset preview and its exact delivery origin; production
+  remains v114. Held Mechanics figures are excluded. Local two-student A → B → A
+  selection isolation passed, but does not certify the protected hosted browser
+  or physical device. See
   [enrollment refinement](2026-10-24-semester-enrollment.md). The earlier phone
   offline timeout remains unresolved; it is not superseded by enrollment tests.
 
