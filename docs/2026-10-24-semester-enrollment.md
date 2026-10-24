@@ -279,6 +279,25 @@ touch cropping are **not** confirmed by this reply. Stage 14 and the Mechanics
 2019 owner-review hold remain open. No further deployment or production promotion
 is authorized by the acceptance reply.
 
+#### Owner-confirmed offline completion and sync — 2026-10-24
+
+For the same protected preview/deployment, the owner subsequently replied
+**"yes they are saved"** and selected **"Passed: queued offline and appears once
+after reconnect/reloads"** in response to the specific signed-in phone workflow:
+complete a short saved Computer Science practice attempt in airplane mode, wait
+for **Progress queued for sync**, reconnect in the same account without finishing
+again, then open Quiz History and reload twice. Record offline completion,
+queued progress, reconnect persistence and one history entry after both reloads
+as **PASS, owner reported**. Phone/browser and server receipt IDs were not supplied;
+this is not an independent server-row audit or an agent-run phone test.
+
+This closes that bounded manual offline-save/reconnect/history check on v126 /
+shell v134. Failed-update retention, physical touch cropping, the remaining
+applicable Stage 14 gates and the Mechanics 2019 review hold remain open. No
+application/schema change, new deployment or production promotion followed this
+confirmation. Only this evidence record was updated; application tests were not
+rerun for this documentation-only change. The documentation diff check passed.
+
 The security choices follow the current [Supabase database function guidance](https://supabase.com/docs/guides/database/functions)
 and [RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security).
 The [changelog](https://supabase.com/changelog) was checked; no SDK or platform API
