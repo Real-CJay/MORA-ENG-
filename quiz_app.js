@@ -2341,6 +2341,7 @@ function _doRenderApp() {
     if (_dashboardEnrollmentRefreshKey !== refreshKey) {
       _dashboardEnrollmentRefreshKey = refreshKey;
       window.MoraEnrollments?.refresh();
+      window.MoraSemesterEnrollments?.refresh();
     }
     app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
     renderAsyncPage(renderDashboard(), html => { app.innerHTML = html; applyScrollReveal(); });
@@ -2630,6 +2631,8 @@ function selectCurriculumSemester(semesterId) {
   if (!semester || isArchived(semesterId)) return;
   state.curriculumSemester = semesterId;
   state.curriculumDepartment = '';
+  const joined=window.MoraSemesterEnrollments?.snapshot().records.find(r=>r.semester_id===semesterId);
+  if(joined){state.curriculumDepartment=joined.department_id||'';state.curriculumStream=joined.stream_id||'';}
   state.curriculumError = '';
   state.curriculumRoute = null;
   state.screen = 'curriculumModules';
@@ -2824,9 +2827,10 @@ document.addEventListener('click', event => {
   }
   const catalogFilter = event.target.closest?.('[data-enrollment-department],[data-enrollment-semester],[data-enrollment-stream]');
   if (catalogFilter && state.screen === 'enrollmentCatalog' && window.MoraEnrollmentCatalog && curriculumHelpersReady()) {
-    const model=window.MoraEnrollmentCatalog.build({departmentId:state.enrollmentDepartment,
+    const model=window.MoraEnrollmentCatalog.buildSemester({departmentId:state.enrollmentDepartment,
       semesterId:state.enrollmentSemester,streamId:state.enrollmentStream},
-      {getSemesters,getDepartments,getStreams,getModules});
+      {getSemesters,getDepartments,getStreams,getModules},window.MoraSemesterEnrollments?.snapshot());
+    if(catalogFilter.disabled)return;
     if (catalogFilter.hasAttribute('data-enrollment-department')) {
       const id=catalogFilter.getAttribute('data-enrollment-department')||'';
       if (id && !model.departments.some(d=>d.id===id)) return;
@@ -2834,13 +2838,27 @@ document.addEventListener('click', event => {
     } else if (catalogFilter.hasAttribute('data-enrollment-semester')) {
       const id=catalogFilter.getAttribute('data-enrollment-semester')||'';
       if (id && !model.semesters.some(s=>s.id===id)) return;
-      state.enrollmentSemester=id;
+      state.enrollmentSemester=id;state.enrollmentDepartment='';state.enrollmentStream='';
     } else {
       const id=catalogFilter.getAttribute('data-enrollment-stream')||'';
       if (id && !model.streams.some(s=>s.id===id)) return;
       state.enrollmentStream=id;
     }
     writeRouteForCurrentState(true);renderApp();return;
+  }
+  const semesterRetry=event.target.closest?.('[data-semester-retry]');
+  if(semesterRetry){event.preventDefault();window.MoraSemesterEnrollments?.refresh();return;}
+  const semesterAdd=event.target.closest?.('[data-semester-add-modules]');
+  if(semesterAdd){event.preventDefault();state.enrollmentSemester=semesterAdd.getAttribute('data-semester-add-modules');state.enrollmentDepartment='';state.enrollmentStream='';state.screen='enrollmentCatalog';renderApp();return;}
+  const semesterToggle=event.target.closest?.('[data-semester-toggle]');
+  if(semesterToggle&&['enrollmentCatalog','dashboard'].includes(state.screen)){
+    event.preventDefault();if(semesterToggle.disabled)return;
+    if(!getUserId()){showAuthModal('login');return;}
+    const id=semesterToggle.getAttribute('data-semester-toggle'),join=semesterToggle.getAttribute('data-semester-action')==='add';
+    const model=window.MoraEnrollmentCatalog.buildSemester({semesterId:id,departmentId:state.enrollmentDepartment,streamId:state.enrollmentStream},
+      {getSemesters,getDepartments,getStreams,getModules},window.MoraSemesterEnrollments?.snapshot());
+    if(!model.semester||join&&(model.departments.length&&!model.departmentId))return;
+    window.MoraSemesterEnrollments?.set(id,join,model.departmentId,model.streamId);return;
   }
   const dashboardAction = event.target.closest?.('[data-dashboard-catalog],[data-dashboard-sign-in],[data-dashboard-enrollment-retry],[data-dashboard-curriculum-retry]');
   if (dashboardAction && state.screen === 'dashboard') {
@@ -2852,16 +2870,19 @@ document.addEventListener('click', event => {
     return;
   }
   const enrollmentButton = event.target.closest?.('[data-enrollment-toggle]');
-  if (enrollmentButton && state.screen === 'enrollmentCatalog' && window.MoraEnrollmentCatalog && curriculumHelpersReady()) {
+  if (enrollmentButton && ['enrollmentCatalog','dashboard'].includes(state.screen) && window.MoraEnrollmentCatalog && curriculumHelpersReady()) {
     event.preventDefault();
     const moduleId=enrollmentButton.getAttribute('data-enrollment-toggle')||'';
-    const model=window.MoraEnrollmentCatalog.build({departmentId:state.enrollmentDepartment,
+    const model=window.MoraEnrollmentCatalog.buildSemester({departmentId:state.enrollmentDepartment,
       semesterId:state.enrollmentSemester,streamId:state.enrollmentStream},
-      {getSemesters,getDepartments,getStreams,getModules});
-    if (![...model.common,...model.groups.flatMap(group=>group.modules)].some(item=>item.module.key===moduleId)) return;
+      {getSemesters,getDepartments,getStreams,getModules},window.MoraSemesterEnrollments?.snapshot());
+    const adding=enrollmentButton.getAttribute('data-enrollment-action')==='add';
+    const semesterState=window.MoraSemesterEnrollments?.snapshot();
+    if(adding&&(!model.modules.some(item=>item.module.key===moduleId)||(semesterState&&(!semesterState.ids.includes(model.semesterId)||semesterState.status!=='ready'))))return;
+    if(!adding&&!window.MoraEnrollments?.snapshot().ids.includes(moduleId))return;
     if (!getUserId()) { showAuthModal('login'); return; }
     if (enrollmentButton.disabled) return;
-    window.MoraEnrollments?.set(moduleId,enrollmentButton.getAttribute('data-enrollment-action')==='add');
+    window.MoraEnrollments?.set(moduleId,adding);
     return;
   }
   const moduleCard = event.target.closest?.('[data-curriculum-module]');
@@ -4051,6 +4072,9 @@ function renderLanding() {
   const curriculumSelection = curriculumReady
     ? ensureCurriculumHomeSelection()
     : { semesters: [], semesterId: '', departmentId: '', departments: null };
+  const semesterEnrollment=window.MoraSemesterEnrollments?.snapshot();
+  if(semesterEnrollment)curriculumSelection.semesters=semesterEnrollment.status==='ready'
+    ?curriculumSelection.semesters.filter(s=>semesterEnrollment.ids.includes(s.id)):[];
 
   const semesterCards = curriculumReady
     ? curriculumSelection.semesters.map(semester => {
@@ -4058,7 +4082,7 @@ function renderLanding() {
       const isUnavailable = isArchived(semester.id);
       const tag = isUnavailable ? 'div' : 'button';
       const disabledAttr = isUnavailable ? ' aria-disabled="true"' : ' type="button" data-curriculum-semester="' + escapeHTML(semester.id) + '"';
-      const status = isUnavailable ? 'Unavailable' : (active ? 'Active' : 'Available');
+      const status = isUnavailable ? 'Unavailable' : (active ? 'Selected' : 'Enrolled');
       const statusClass = isUnavailable ? 'status-coming-soon' : (active ? 'status-progress' : 'status-available');
       const statusColor = isUnavailable ? 'var(--text-muted)' : (active ? 'var(--accent-light)' : '#4ade80');
       return '<' + tag + disabledAttr + ' class="lp-tile' + (isUnavailable ? ' lp-tile-empty' : '') + '" style="--tile-color:var(--accent);--tile-glow:rgba(127,163,255,0.14);text-align:left;font-family:inherit;">'
@@ -4098,20 +4122,20 @@ function renderLanding() {
     +     '<div class="lp-readiness-label"><span>Exam Readiness</span><span style="color:#a78bfa;font-weight:700;">' + globalPct + '%</span></div>'
     +     '<div class="lp-readiness-track"><div class="lp-readiness-fill" style="width:' + globalPct + '%;"></div><div class="lp-readiness-glow" style="left:' + Math.max(0, globalPct - 2) + '%;"></div></div>'
     +   '</div>'
-    +   '<div class="lp-hero-actions"><button class="lp-start-practicing" onclick="appScrollToElement(\'subjectCards\', 620)">Start Practicing</button><button class="lp-start-practicing secondary" onclick="state.screen=\'enrollmentCatalog\';renderApp()">Browse Modules</button><button class="lp-start-practicing secondary" onclick="state.screen=\'leaderboards\';renderApp()">Leaderboards</button></div>'
+    +   '<div class="lp-hero-actions"><button class="lp-start-practicing" onclick="state.screen=window.MoraSemesterEnrollments?.snapshot().ids.length?\'dashboard\':\'enrollmentCatalog\';renderApp()">Start Practicing</button><button class="lp-start-practicing secondary" onclick="state.screen=\'leaderboards\';renderApp()">Leaderboards</button></div>'
     + '</div>'
     + '</div>'
     + '<div class="lp-feature-strip lp-feature-showcase">'
-    +   '<div class="lp-feature" onclick="appScrollToElement(\'subjectCards\', 620)" style="--feature-color:#7fa3ff;--feature-glow:rgba(127,163,255,0.24);cursor:pointer;"><div class="lp-feature-icon">PP</div><div class="lp-feature-text"><strong>Past Papers</strong><span>Choose your semester and module first</span></div></div>'
+    +   '<button type="button" class="lp-feature" onclick="state.screen=\'enrollmentCatalog\';renderApp()" style="--feature-color:#7fa3ff;--feature-glow:rgba(127,163,255,0.24);cursor:pointer;"><div class="lp-feature-icon">BM</div><div class="lp-feature-text"><strong>Browse Modules</strong><span>Choose semesters and modules to join</span></div></button>'
     +   '<div class="lp-feature-div"></div>'
-    +   '<div class="lp-feature" onclick="appScrollToElement(\'subjectCards\', 620)" style="--feature-color:#43d7ff;--feature-glow:rgba(67,215,255,0.22);cursor:pointer;"><div class="lp-feature-icon">TQ</div><div class="lp-feature-text"><strong>Target Quiz</strong><span>Open a module to choose quiz modes</span></div></div>'
+    +   '<button type="button" class="lp-feature" onclick="state.screen=\'dashboard\';renderApp()" style="--feature-color:#43d7ff;--feature-glow:rgba(67,215,255,0.22);cursor:pointer;"><div class="lp-feature-icon">MM</div><div class="lp-feature-text"><strong>My Modules</strong><span>Your enrolled modules, grouped by semester</span></div></button>'
     +   '<div class="lp-feature-div"></div>'
     +   '<div class="lp-feature" onclick="openJanudaChat()" style="--feature-color:#b989ff;--feature-glow:rgba(185,137,255,0.23);cursor:pointer;"><div class="lp-feature-icon">JA</div><div class="lp-feature-text"><strong>Januda Ayya</strong><span>Instant AI explanations for any question</span></div></div>'
     + '</div>'
     + curriculumErrorHtml
     + '<div class="lp-section" id="subjectCards">'
-    +   '<div class="lp-section-header"><h2 class="lp-section-title">Choose a Semester</h2><span class="lp-section-sub">' + (curriculumSelection.semesters.length || 0) + ' active</span></div>'
-    +   '<div class="lp-tile-grid">' + semesterCards + '</div>'
+    +   '<div class="lp-section-header"><h2 class="lp-section-title">My Semesters</h2><span class="lp-section-sub">' + (curriculumSelection.semesters.length || 0) + ' enrolled</span></div>'
+    +   '<div class="lp-tile-grid">' + (semesterCards||'<div class="lp-empty"><p>'+escapeHTML(semesterEnrollment?.error||((semesterEnrollment?.status==='loading'||semesterEnrollment?.status==='idle')?'Loading your semesters…':'Join a semester to see it here.'))+'</p><button type="button" class="btn-home" onclick="state.screen=\'enrollmentCatalog\';renderApp()">Browse Modules</button></div>') + '</div>'
     + '</div>'
     + (typeof isAdmin === 'function' && isAdmin()
         ? '<div style="text-align:center;padding:1.5rem 0 2.5rem;">'
@@ -4124,10 +4148,10 @@ function renderEnrollmentCatalog() {
   if (!window.MoraEnrollmentCatalog || !curriculumHelpersReady()) {
     return '<div class="lp-page"><p role="status">Module catalog is unavailable.</p></div>';
   }
-  return window.MoraEnrollmentCatalog.render({departmentId:state.enrollmentDepartment,
+  return window.MoraEnrollmentCatalog.renderSemester({departmentId:state.enrollmentDepartment,
     semesterId:state.enrollmentSemester,streamId:state.enrollmentStream},
     {getSemesters,getDepartments,getStreams,getModules,getStatus:()=>window.MoraCurriculum?.getStatus()},
-    window.MoraEnrollments?.snapshot());
+    window.MoraEnrollments?.snapshot(),window.MoraSemesterEnrollments?.snapshot());
 }
 
 function renderCurriculumModules() {
@@ -4140,17 +4164,29 @@ function renderCurriculumModules() {
   }
 
   const selection = ensureCurriculumHomeSelection();
+  const personalSemester=window.MoraSemesterEnrollments?.snapshot().records.find(r=>r.semester_id===selection.semesterId);
+  if(personalSemester){
+    selection.departmentId=personalSemester.department_id||'';selection.streamId=personalSemester.stream_id||'';
+    if(Array.isArray(selection.departments))selection.departments=selection.departments.filter(d=>d.id===selection.departmentId);
+    selection.streams=selection.streams.filter(s=>s.id===selection.streamId);
+  }
   const selectedSemester = selection.semesters.find(semester => semester.id === selection.semesterId);
-  const moduleList = selection.semesterId
+  let moduleList = selection.semesterId
     ? getModules(selection.semesterId, selection.departmentId || undefined, selection.streamId || undefined)
     : [];
+  const semesterState=window.MoraSemesterEnrollments?.snapshot(),moduleEnrollment=window.MoraEnrollments?.snapshot();
+  if(semesterState){
+    const joined=semesterState.records.find(r=>r.semester_id===selection.semesterId);
+    moduleList=joined&&semesterState.status==='ready'&&moduleEnrollment?.status==='ready'
+      ?moduleList.filter(m=>moduleEnrollment.ids.includes(m.key)):[];
+  }
   const isCommonSemester = selection.departments === null;
   const title = isCommonSemester ? 'Common Modules' : 'Modules';
   const subtitle = selectedSemester
     ? escapeHTML(selectedSemester.label || selectedSemester.id)
     : 'No semester selected';
 
-  const departmentHtml = Array.isArray(selection.departments)
+  const departmentHtml = !personalSemester && Array.isArray(selection.departments)
     ? '<div class="lp-section" style="padding-top:0;">'
       + '<div class="lp-section-header"><h2 class="lp-section-title">Department / Stream</h2><span class="lp-section-sub">' + selection.departments.length + ' available</span></div>'
       + '<div class="lp-tile-grid">' + selection.departments.map(department => {
@@ -4198,11 +4234,11 @@ function renderCurriculumModules() {
   return '<div class="header" style="padding:2rem 0 1.5rem;">'
     + '<div class="header-badge" style="background:rgba(127,163,255,0.14);border-color:var(--accent);color:var(--accent-light);">' + subtitle + '</div>'
     + '<h1 style="margin-bottom:0.5rem;">' + title + '</h1>'
-    + '<p>Select a module to open the existing quiz modes.</p>'
+    + '<p>Your enrolled modules in this semester.</p><button type="button" class="btn-home" data-semester-add-modules="'+escapeHTML(selection.semesterId)+'">Add modules</button>'
     + '</div>'
     + curriculumErrorHtml
     + departmentHtml
-    + (selection.streams?.length ? '<div role="group" aria-label="Stream"><button type="button" data-curriculum-stream="">Common modules</button>'
+    + (!personalSemester && selection.streams?.length ? '<div role="group" aria-label="Stream"><button type="button" data-curriculum-stream="">Common modules</button>'
       + selection.streams.map(s=>'<button type="button" data-curriculum-stream="'+escapeHTML(s.id)+'" aria-pressed="'+(s.id===selection.streamId)+'">'+escapeHTML(s.label)+'</button>').join('')+'</div>' : '')
     + '<div class="lp-section" style="padding-top:0;">'
     +   '<div class="lp-section-header"><h2 class="lp-section-title">' + title + '</h2><span class="lp-section-sub">' + subtitle + '</span></div>'
@@ -6365,8 +6401,11 @@ bootAuth().then(async () => {
   });
   window.MoraEnrollments?.configure({
     client:_sb,userId:getUserId,accountGeneration:()=>authGeneration,
-    onChange:()=>{if(_routerReady && ['enrollmentCatalog','dashboard'].includes(state.screen))renderApp();}
+    onChange:()=>{if(_routerReady && ['landing','curriculumModules','enrollmentCatalog','dashboard'].includes(state.screen))renderApp();}
   });
+  window.MoraSemesterEnrollments?.configure({client:_sb,userId:getUserId,accountGeneration:()=>authGeneration,
+    onJoined:()=>window.MoraEnrollments?.refresh(),
+    onChange:()=>{if(_routerReady&&['landing','curriculumModules','enrollmentCatalog','dashboard'].includes(state.screen))renderApp();}});
   initRouter();
   renderChatMessages();
 });

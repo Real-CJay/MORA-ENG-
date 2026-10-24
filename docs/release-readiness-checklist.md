@@ -7,6 +7,14 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
+- Owner-approved semester enrollment refinement is local at assets v126 / shell
+  v134: explicit semesters, optional/removable automatic module defaults and
+  personal navigation. Its additive migration is not hosted and live defaults
+  remain off. Recheck Stage 13/14 account/navigation/device gates on this new
+  candidate after separately authorized rollout. See
+  [enrollment refinement](2026-10-24-semester-enrollment.md). The earlier phone
+  offline timeout remains unresolved; it is not superseded by enrollment tests.
+
 - Mechanics 2019 has a partial local source recovery: 12 figures restored for
   17 questions; printed Q1–20 verified and draft shared context restored.
   Q12 is truncated in the supplied scan, and Q16 retains a marked choice.

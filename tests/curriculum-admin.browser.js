@@ -15,7 +15,11 @@
     assert(form().querySelector('h3').textContent.includes('Synthetic math → Synthetic departmental semester → Mechanical → Mechatronics'),'appearance editor identifies module and full location');
     assert(root().querySelector('[data-placement="shared_math"]').getAttribute('aria-pressed')==='true','selected appearance highlighted');
     assert(!form().querySelector('.ca-technical').open,'technical IDs collapsed by default');
-    assert(form().querySelector('[type="submit"]').textContent==='Save position','appearance save explains its scope');
+    assert(form().querySelector('[type="submit"]').textContent==='Save appearance','appearance save explains its scope');
+    const automatic=form().elements.auto_enroll;assert(automatic?.type==='checkbox'&&!automatic.checked,'auto-enrollment toggle starts off');
+    automatic.checked=true;automatic.dispatchEvent(new Event('change',{bubbles:true}));await submit();
+    assert(testCatalog.placements.find(p=>p.id==='shared_math').auto_enroll===true,'auto-enrollment saved only for selected semester appearance');
+    assert(testCatalog.placements.filter(p=>p.id!=='shared_math').every(p=>!p.auto_enroll),'other appearances remain unchanged');
     assert(form().querySelector('.ca-publication').textContent.includes('appearance'),'publication controls explain appearance-only effect');
     assert(form().getBoundingClientRect().right<=innerWidth+1&&form().getBoundingClientRect().left>=0,'editor fits viewport');
     for(const control of form().querySelectorAll('button,input,select,textarea')){const box=control.getBoundingClientRect();assert(box.right<=innerWidth+1&&box.left>=0,'editor control fits viewport: '+(control.textContent||control.name));}

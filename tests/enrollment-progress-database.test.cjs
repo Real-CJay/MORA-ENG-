@@ -24,7 +24,7 @@ test('unenroll, re-enroll, rename and shared/archive transitions preserve legacy
         app_mode text,score int,total int,time_taken int,countdown_limit int,completed_at timestamptz);`);
     for(const suffix of ['progress_receipts_and_rate_limits','v2_personal_progress','v2_attempt_answer_links',
       'dynamic_curriculum','shared_curriculum_identities','curriculum_units_and_papers',
-      'curriculum_content_placement_ownership','department_owned_modules','user_module_enrollments'])
+      'curriculum_content_placement_ownership','department_owned_modules','user_module_enrollments','semester_enrollment_defaults'])
       await db.exec(migration(suffix));
     await db.query('insert into auth.users values($1),($2)',[a,b]);
     await db.query('insert into public.user_profiles values($1,true),($2,false)',[a,b]);
@@ -78,8 +78,21 @@ test('unenroll, re-enroll, rename and shared/archive transitions preserve legacy
     const before=await snapshot();
     const unchanged=async label=>assert.deepEqual(await snapshot(),before,label);
     await role(a);
+    const enrollmentRevision=Number((await db.query('select revision from public.curriculum_revision')).rows[0].revision);
+    await db.query("select public.curriculum_write('placements','update','sem1_math','{\"auto_enroll\":true}'::jsonb,$1)",[enrollmentRevision]);
+    await db.query('select public.enroll_semester($1,$2)',['sem1',a]);
+    await db.query('select public.enroll_semester($1,$2,$3,$4)',['sem2',a,'synthetic_department2','synthetic_stream2']);
+    assert.equal((await db.query('select * from public.user_module_enrollments')).rows.length,1,'shared automatic module retains one enrollment');
+    await unchanged('semester joins and automatic defaults preserve legacy/V2 history, owning versions, counters and receipts');
+    await role(a);
+    await db.query("delete from public.user_semester_enrollments where semester_id='sem1'");
+    await db.query('select public.enroll_semester($1,$2)',['sem1',a]);
+    await unchanged('leaving and rejoining a semester preserves all recorded progress');
+    await role(a);
     await db.query('delete from public.user_module_enrollments where user_id=$1 and module_id=$2',[a,'math']);
     assert.equal((await db.query('select * from public.user_module_enrollments')).rows.length,0);
+    await db.query('select public.enroll_semester($1,$2)',['sem1',a]);
+    assert.equal((await db.query('select * from public.user_module_enrollments')).rows.length,0,'repeat join preserves removal of automatic module');
     await unchanged('unenrollment preserves every progress table and receipt');
     await role(a);
     await db.query('insert into public.user_module_enrollments(user_id,module_id) values($1,$2)',[a,'math']);

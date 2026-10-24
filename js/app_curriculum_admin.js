@@ -74,7 +74,7 @@
     }catch(e){if(current(s))s.message=String(e.message).includes('12.2')?'Stage 12.2 backend migration is required. No writes were made.':'Could not load curriculum. Check connectivity and backend availability, then Retry.';}
     finally{if(current(s)){s.loading=false;draw(s);}}
   }
-  function values(entity,row){const v={sort_order:row.sort_order||0};if(entity!=='placements'&&!['departments','streams'].includes(entity))v.label=row.label||'';if(entity==='modules'||entity==='module_placements')v.description=row.description||'';return v;}
+  function values(entity,row){const v={sort_order:row.sort_order||0};if(entity!=='placements'&&!['departments','streams'].includes(entity))v.label=row.label||'';if(entity==='modules'||entity==='module_placements')v.description=row.description||'';if(entity==='placements'&&typeof row.auto_enroll==='boolean')v.auto_enroll=row.auto_enroll;return v;}
   function edit(s,entity,row,parent){
     if(!current(s)||s.pending||s.loading||!canLeave())return;
     const create=!row;
@@ -189,7 +189,7 @@
         const path=d.entity==='departments'?locationLabel(s,{semester_id:d.parent||d.row?.semester_id}):d.entity==='streams'?locationLabel(s,{...record(s,'departments',d.parent||d.row?.department_id),department_id:d.parent||d.row?.department_id}):'';
         if(path)form.append(node('p','Location: '+path));
         const visible=node('p',visibility(s,d.entity,d.row));visible.className='ca-visibility';form.append(visible);
-        if(d.entity==='placements')form.append(node('p','These controls affect this folder appearance only. The shared module and its questions stay unchanged.'));
+        if(d.entity==='placements')form.append(node('p','These controls affect this semester appearance only. The shared module and its questions stay unchanged.'));
         const technical=node('details');technical.className='ca-technical';technical.append(node('summary','Technical details'),node('p','ID: '+d.id),node('p','Parent: '+JSON.stringify(d.parent||{semester:d.row?.semester_id,department:d.row?.department_id,stream:d.row?.stream_id})));form.append(technical);
         if(d.entity==='modules')form.append(node('p',(d.row?.department_identity_id?'This module is restricted to '+(record(s,'department_identities',d.row.department_identity_id)?.label||'its department')+'. ':'This is a shared module. ')+'Creating a module does not add questions or make it available to students.'));
         if(d.entity==='module_placements')form.append(node('p','Location: '+locationLabel(s,d.parent)),node('p','This creates a department-owned module and its first draft appearance together. It can later be reused only in this department.'));
@@ -207,6 +207,14 @@
         if(d.review){const review=node('div');review.className='ca-review';review.append(node('strong','Review current saved values before retrying'));for(const [key,value] of Object.entries(d.initial))review.append(node('p',(key==='sort_order'?'Position':key==='label'?'Name':key)+': '+value));form.append(review);}
         const field=(name,multiline)=>{const label=node('label',name==='label'?'Label':'Description'),input=node(multiline?'textarea':'input');input.name=name;input.value=d.values[name];input.style.cssText='display:block;width:100%;box-sizing:border-box;margin-bottom:12px';input.disabled=d.blocked||s.pending||s.loading||s.needsReload;input.addEventListener('input',()=>{d.values[name]=input.value;});label.append(input);form.append(label);};
         if(d.values.label!==undefined)field('label',false);if(d.entity==='modules'||d.entity==='module_placements')field('description',true);
+        if(d.entity==='placements'){
+          if('auto_enroll' in d.values){
+            const label=node('label','Auto-enroll students'),toggle=node('input');toggle.type='checkbox';toggle.name='auto_enroll';toggle.checked=d.values.auto_enroll;
+            toggle.disabled=d.blocked||s.pending||s.loading||s.needsReload;
+            toggle.addEventListener('change',()=>{d.values.auto_enroll=toggle.checked;});label.prepend(toggle);form.append(label,
+              node('p','Add this module when a student joins this semester and applicable department/stream. Students can remove it. Changes apply to future joins; existing selections and progress stay intact.'));
+          }else form.append(node('p','Auto-enrollment settings require the semester enrollment database update.'));
+        }
         const order=node('label','Position in list'),number=node('input');number.type='number';number.name='sort_order';number.value=d.values.sort_order;number.disabled=d.blocked||s.pending||s.loading||s.needsReload;number.addEventListener('input',()=>{d.values.sort_order=number.value===''?NaN:Number(number.value);});order.append(number);form.append(order,node('small','Lower numbers appear first. Save changes to apply the position.'));
         const choose=(name,rows)=>{const label=node('label',name==='identity_id'?'Shared identity':'Existing module'),select=node('select');select.name=name;const blank=node('option','Choose…');blank.value='';select.append(blank);for(const row of rows.filter(r=>r.status!=='archived')){const option=node('option',row.label+' ['+row.status+']');option.value=row.id;select.append(option);}select.value=d.values[name];select.disabled=d.blocked||s.pending||s.loading||s.needsReload;select.addEventListener('change',()=>{d.values[name]=select.value;});label.append(select);form.append(label);};
         if('identity_id' in d.values){const dep=s.catalog.departments.find(r=>r.id===(d.parent||d.row?.department_id));choose('identity_id',d.entity==='departments'?s.catalog.department_identities:s.catalog.stream_identities.filter(i=>i.department_identity_id===dep?.identity_id));}
@@ -215,7 +223,7 @@
         if(d.create&&d.entity==='semesters'){const label=node('label','Semester type'),select=node('select');select.name='kind';for(const kind of ['common','departmental']){const o=node('option',kind);o.value=kind;select.append(o);}select.value=d.values.kind;select.disabled=s.pending;select.addEventListener('change',()=>{d.values.kind=select.value;});label.append(select);form.append(label);}
         if(d.blocked)form.append(node('p','Read-only: archived or unavailable record.'));
         if(d.parentArchived)for(const input of form.querySelectorAll('input,textarea,select'))input.disabled=true;
-        const submit=node('button',s.pending?'Saving…':d.create?'Create draft':d.entity==='placements'?'Save position':'Save changes');submit.type='submit';submit.className='ca-primary';submit.disabled=d.blocked||d.parentArchived||s.pending||s.loading||s.needsReload||navigator.onLine===false;
+        const submit=node('button',s.pending?'Saving…':d.create?'Create draft':d.entity==='placements'?'Save appearance':'Save changes');submit.type='submit';submit.className='ca-primary';submit.disabled=d.blocked||d.parentArchived||s.pending||s.loading||s.needsReload||navigator.onLine===false;
         const actions=node('div');actions.className='ca-actions';actions.append(submit,button('Close form',()=>{if(canLeave())draw(s);}));form.append(actions);
         if(!d.create&&!d.blocked){const publishing=node('section');publishing.className='ca-publication';publishing.append(node('h4','Visibility & archive'),node('p',d.entity==='placements'?'Publish or hide this appearance. Archiving preserves the module and history.':'Publishing requires published parents. Archiving hides descendants and preserves history.'));
           const controls=node('div');controls.className='ca-actions';for(const target of ['draft','published','archived'].filter(status=>status!==d.row.status&&(!d.parentArchived||status==='archived'))){const b=button(target==='published'?'Publish':target==='archived'?'Archive':'Return to draft',()=>setStatus(s,target));if(target==='archived')b.className='ca-danger';b.disabled=s.pending||s.loading||s.needsReload||navigator.onLine===false;controls.append(b);}publishing.append(controls);form.append(publishing);}

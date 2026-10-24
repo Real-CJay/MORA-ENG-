@@ -28,6 +28,12 @@
   ],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "semester-enrollment": {
+      "revision": 1,
+      "paths": ["supabase/migrations/*_semester_enrollment_defaults.sql", "js/app_semester_enrollments.js", "js/app_enrollments.js", "js/app_enrolled_dashboard.js", "js/app_enrollment_catalog.js", "js/app_curriculum_admin.js", "js/curriculum_registry.js", "quiz_app.js", "auth.js", "quiz_style.css", "index.html", "service-worker.js", "tests/semester-enrollments-*", "tests/semester-enrollments.browser.cjs", "tests/curriculum-admin-harness.cjs", "tests/curriculum-admin.browser.js", "docs/2026-10-24-semester-enrollment.md", "docs/master-plan.md", "docs/release-readiness-checklist.md"],
+      "tests": ["semester-enrollment", "enrollments", "enrolled-dashboard", "enrollment-progress", "curriculum-runtime", "curriculum-admin", "curriculum-database", "runtime", "offline", "sync"],
+      "manual": "Use the synthetic semester browser workflow at desktop/phone widths. In admin Manage appearance toggle Auto-enroll, save/reload, join that semester/department/stream with a test account, confirm only applicable defaults, remove one and refresh, leave/rejoin, verify shared canonical module selections and intact progress. Verify account switch/failure states. Hosted migration, live defaults and deployment require separate authorization."
+    },
     "v2-progress": {
       "revision": 7,
       "paths": ["auth.js", "quiz_app.js", "quiz_style.css", "index.html", "service-worker.js", "js/app_progress_outbox.js", "js/app_v2_responses.js", "js/app_v2_attempt.js", "js/app_v2_history_review.js", "supabase/migrations/*_v2_personal_progress.sql", "supabase/migrations/*_v2_attempt_answer_links.sql", "tests/v2-progress-*.test.cjs", "tests/v2-attempt.test.cjs", "tests/v2-attempt-links-database.test.cjs", "tests/v2-attempt-review-client.test.cjs", "tests/v2-history-review.test.cjs", "tests/v2-history-retry.test.cjs", "tests/v2-student-integration.test.cjs", "tests/v2-history-integration.test.cjs", "tests/database.test.cjs", "tests/outbox.test.cjs", "docs/stage-12-4-runtime.md", "docs/stage-12-4-v2-completion-plan.md", "docs/master-plan.md"],

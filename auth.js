@@ -1449,7 +1449,7 @@ function showAccountMenu(e) {
       <div class="account-menu-email">${authUser?.email || ''}</div>
     </div>
     <button onclick="state.screen='dashboard';renderApp();document.getElementById('accountMenu')?.remove()" class="account-menu-item">
-      Dashboard
+      My Modules
     </button>
     <button onclick="state.screen='profile';renderApp();document.getElementById('accountMenu')?.remove()" class="account-menu-item">
       Profile
@@ -1884,7 +1884,7 @@ async function renderDashboard() {
   if (!window.MoraEnrolledDashboard) return '<p role="status">Your modules are unavailable. Reload and try again.</p>';
   return window.MoraEnrolledDashboard.render(window.MoraEnrollments?.snapshot(),
     {getSemesters,getDepartments,getStreams,getModules,getStatus:()=>window.MoraCurriculum?.getStatus()},
-    getDisplayName());
+    getDisplayName(),window.MoraSemesterEnrollments?.snapshot());
 }
 
 async function renderProfilePage() {

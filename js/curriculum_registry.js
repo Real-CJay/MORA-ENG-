@@ -154,7 +154,11 @@
         if(name==='streams'||name==='placements')item.department_id=row.department_id??null;
         if(raw.identityVersion===1&&['departments','streams'].includes(name))item.identity_id=row.identity_id??null;
         if(name==='stream_identities')item.department_identity_id=row.department_identity_id;
-        if(name==='placements'){item.module_id=row.module_id;item.stream_id=row.stream_id??null;}
+        if(name==='placements'){
+          item.module_id=row.module_id;item.stream_id=row.stream_id??null;
+          if(row.auto_enroll!==undefined&&typeof row.auto_enroll!=='boolean')throw Error('INVALID_CATALOG');
+          item.auto_enroll=row.auto_enroll===true;
+        }
         if(name==='units'||name==='papers'){item.placement_id=row.placement_id;}
         if(name==='units'){item.unit_key=row.unit_key;}
         if(name==='papers'){item.paper_key=row.paper_key;}
@@ -197,7 +201,7 @@
   function moduleView(m,placement){
     const subject=subjectRegistry()[m.id];
     return Object.assign(Object.create(subject||null),{key:m.id,label:m.label,desc:m.description,color:m.color,
-      icon:subject?.icon||icons[m.icon],placementId:placement?.id||null,
+      icon:subject?.icon||icons[m.icon],placementId:placement?.id||null,autoEnroll:placement?.auto_enroll===true,
       remoteCandidate:m.content_kind==='none'&&!!placement&&!!catalog?.contentMetadataVersion&&
         (catalog.units.some(u=>u.placement_id===placement.id)||catalog.papers.some(p=>p.placement_id===placement.id)),
       available:m.content_kind==='bundled'&&!!subject});

@@ -5,9 +5,11 @@
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
   })[char]);
 
-  function build(enrollment, source) {
+  function build(enrollment, source, semesterEnrollment) {
     const selected = new Set(enrollment.ids || []), modules = new Map(), seen = new Set();
     for (const semester of source.getSemesters().filter(row => row.active !== false)) {
+      const joined=semesterEnrollment?.records?.find(r=>r.semester_id===semester.id);
+      if(semesterEnrollment&&(semesterEnrollment.status!=='ready'||!joined))continue;
       const add = (module, department, stream) => {
         if (!selected.has(module.key)) return;
         const placementKey = module.placementId
@@ -22,8 +24,10 @@
       };
       if ((semester.kind || semester.type) === 'common') source.getModules(semester.id).forEach(module => add(module));
       for (const department of source.getDepartments(semester.id) || []) {
+        if(semesterEnrollment&&department.id!==joined.department_id)continue;
         source.getModules(semester.id,department.id).forEach(module => add(module,department));
         for (const stream of source.getStreams(semester.id,department.id) || []) {
+          if(semesterEnrollment&&stream.id!==joined.stream_id)continue;
           source.getModules(semester.id,department.id,stream.id).forEach(module => add(module,department,stream));
         }
       }
@@ -31,14 +35,34 @@
     return [...modules.values()];
   }
 
-  function render(enrollment, source, displayName) {
+  function render(enrollment, source, displayName, semesterEnrollment) {
     const browse = '<button type="button" class="btn-home" data-dashboard-catalog>Browse modules</button>';
     const retry = '<button type="button" class="btn-home" data-dashboard-enrollment-retry>Retry</button>';
-    const frame = body => `<div class="lp-page enrolled-dashboard"><div class="lp-page-head"><div><h1>Your modules</h1>
+    const frame = body => `<div class="lp-page enrolled-dashboard"><div class="lp-page-head"><div><h1>My Modules</h1>
       <p>${escape(displayName)}, continue with a module you enrolled in.</p></div></div>${body}</div>`;
     if (enrollment?.status === 'guest') return frame('<div class="lp-empty"><h2>Sign in to view your modules</h2><p>You can browse and practice free quizzes as a guest.</p><button type="button" class="primary" data-dashboard-sign-in>Sign in</button>'+browse+'</div>');
     if (!enrollment || ['idle','loading'].includes(enrollment.status)) return frame('<p role="status">Loading your enrolled modules…</p>');
     if (enrollment.status !== 'ready') return frame(`<div class="lp-empty"><h2>Could not load your modules</h2><p role="status">${escape(enrollment.error || 'Please retry when you are online.')}</p>${retry}${browse}</div>`);
+    if(semesterEnrollment){
+      if(semesterEnrollment.status!=='ready')return frame(`<p role="status">${escape(semesterEnrollment.error||'Loading your semesters…')} <button type="button" data-semester-retry>Retry</button></p>`);
+      const groups=source.getSemesters().filter(s=>s.active!==false&&semesterEnrollment.ids.includes(s.id));
+      if(!groups.length)return frame('<div class="lp-empty"><h2>Join a semester to see your modules</h2><p>Your existing module selections and quiz progress are kept.</p>'+browse+'</div>');
+      if(!['server','cache'].includes(source.getStatus()?.source))return frame('<p>Published curriculum is unavailable.</p>'+browse);
+      const modules=build(enrollment,source,semesterEnrollment);
+      return frame(`${semesterEnrollment.error?`<p role="status">${escape(semesterEnrollment.error)}</p>`:''}${browse}${groups.map(semester=>{
+        const selected=modules.filter(m=>m.locations.some(l=>l.semesterId===semester.id));
+        return `<section class="lp-section" data-enrolled-semester="${escape(semester.id)}"><h2>${escape(semester.label)}</h2>
+          <div class="lp-action-row"><button type="button" class="btn-home" data-semester-add-modules="${escape(semester.id)}">Add modules</button>
+          <button type="button" class="btn-home" data-semester-toggle="${escape(semester.id)}" data-semester-action="remove" ${semesterEnrollment.pending.includes(semester.id)?'disabled':''}>Leave semester</button></div>
+          <div class="lp-tile-grid">${selected.map(module=>{
+            const location=module.locations.find(l=>l.semesterId===semester.id);
+            return `<article class="lp-tile enrolled-module" data-enrolled-module="${escape(module.key)}"><h3>${escape(module.label)}</h3>
+            ${location.available?`<button type="button" class="btn-home" data-curriculum-module="${escape(module.key)}" data-curriculum-semester="${escape(semester.id)}" data-curriculum-department="${escape(location.departmentId)}" data-curriculum-stream="${escape(location.streamId)}">Open module</button>`:'<p>No questions yet</p>'}
+            ${module.locations.some(l=>l.semesterId!==semester.id)?'<p>Unenrolling also removes this shared module from your other semesters. Quiz progress is kept.</p>':''}
+            <button type="button" class="enrollment-action" data-enrollment-toggle="${escape(module.key)}" data-enrollment-action="remove" aria-label="Unenroll ${escape(module.label)}" ${enrollment.pending?.includes(module.key)?'disabled':''}>Unenroll</button></article>`;
+          }).join('')||'<p>No modules selected in this semester. Choose Add modules.</p>'}</div></section>`;
+      }).join('')}`);
+    }
     if (!enrollment.ids.length) return frame('<div class="lp-empty"><h2>You haven’t enrolled in any modules yet</h2><p>Browse published modules to choose what you want to study.</p>'+browse+'</div>');
     const catalogStatus = source.getStatus();
     if (!['server','cache'].includes(catalogStatus?.source)) return frame('<div class="lp-empty"><h2>Published curriculum is unavailable</h2><p role="status">Retry the curriculum before opening enrolled modules.</p><button type="button" class="btn-home" data-dashboard-curriculum-retry>Retry curriculum</button>'+browse+'</div>');

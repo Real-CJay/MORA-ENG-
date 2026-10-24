@@ -9,6 +9,16 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-24 approved enrollment refinement (local):** owner-approved option A
+  adds explicit semester membership, semester-first Browse Modules, personal
+  My Semesters / My Modules, and an admin Auto-enroll toggle per appearance.
+  Defaults are applied once on joining and remain removable. Existing canonical
+  module selections and legacy/V2 progress are retained. Assets v126 / shell v134
+  and the additive migration are local only; no live defaults are enabled and no
+  new curriculum or questions are added. This is enrollment maintenance before
+  resuming Stage 14 acceptance, not a new stage or release signoff. See
+  [behavior, checks and rollout](2026-10-24-semester-enrollment.md).
+
 - **2026-10-24 Mechanics 2019 recovery (partial/local):** the owner-supplied
   scan provides 12 figures for 17 affected questions and verifies printed Q1–20.
   Draft copies also restore Q17–19's shared introduction/sign convention.

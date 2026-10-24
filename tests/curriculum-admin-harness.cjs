@@ -9,6 +9,7 @@ exports.html=()=>`<!doctype html><html><head><meta charset="utf-8"><meta name="v
 <script>
 const SUBJECTS=${json(fixture.subjects())};let testCatalog=${json(fixture.contentSnapshot())};
 testCatalog.modules.push({id:'archived',label:'Archived fixture',description:'',status:'archived',sort_order:0,color:'#6c8bef',icon:'book',content_kind:'none'});
+for(const p of testCatalog.placements)p.auto_enroll=false;
 let testUser='admin',testAdmin=true,authGeneration=0,testOnline=true,testWrites=[],testFailure='',testReadHook=null,testWriteHook=null;
 Object.defineProperty(navigator,'onLine',{get:()=>testOnline,configurable:true});
 function isAdmin(){return testAdmin;}function getUserId(){return testUser;}

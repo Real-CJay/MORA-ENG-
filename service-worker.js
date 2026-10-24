@@ -1,12 +1,12 @@
 const CACHE_PREFIX = 'mora-quiz';
-const CACHE_VERSION = 'mora-quiz-v133';
+const CACHE_VERSION = 'mora-quiz-v134';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE   = `${CACHE_VERSION}-runtime`;
 // Subject data cache is not versioned; it survives app updates so downloaded
 // modules remain available offline even after the user gets a new app version.
 const SUBJECTS_CACHE  = `${CACHE_PREFIX}-subjects`;
 // This mirrors the cache-busting query currently used by index.html.
-const PRECACHE_ASSET_VERSION = '125';
+const PRECACHE_ASSET_VERSION = '126';
 
 const versionedAppAsset = path => `${path}?v=${PRECACHE_ASSET_VERSION}`;
 
@@ -21,6 +21,7 @@ const REQUIRED_APP_SHELL = [
   versionedAppAsset('/js/curriculum_module_adapter.js'),
   versionedAppAsset('/js/app_enrollment_catalog.js'),
   versionedAppAsset('/js/app_enrollments.js'),
+  versionedAppAsset('/js/app_semester_enrollments.js'),
   versionedAppAsset('/js/app_enrolled_dashboard.js'),
   versionedAppAsset('/auth.js'),
   versionedAppAsset('/js/app_progress_outbox.js'),
@@ -308,7 +309,7 @@ self.addEventListener('fetch', event => {
     const isAppRoute = url.origin === location.origin && (
       url.pathname === '/' || url.pathname === '/index.html' ||
       /^\/(subjects|semester|quiz)(\/|$)/.test(url.pathname) ||
-      /^\/(history|stats|dashboard|profile|analytics|weak-areas|achievements|leaderboards|past-papers|target-quiz|questions|admin)\/?$/.test(url.pathname)
+      /^\/(catalog|history|stats|dashboard|profile|analytics|weak-areas|achievements|leaderboards|past-papers|target-quiz|questions|admin)\/?$/.test(url.pathname)
     );
     event.respondWith(
       fetch(request)

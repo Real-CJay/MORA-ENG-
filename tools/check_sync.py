@@ -31,6 +31,7 @@ TESTS = {
     'curriculum-runtime': ['node', '--test', 'tests/curriculum.test.cjs'],
     'curriculum-database': ['node', '--test', 'tests/curriculum-database.test.cjs'],
     'enrollments': ['node', '--test', 'tests/enrollments-client.test.cjs', 'tests/enrollments-database.test.cjs'],
+    'semester-enrollment': ['node', '--test', 'tests/semester-enrollments-client.test.cjs', 'tests/semester-enrollments-database.test.cjs', 'tests/semester-enrollments-views.test.cjs'],
     'enrolled-dashboard': ['node', '--test', 'tests/enrolled-dashboard.test.cjs'],
     'enrollment-progress': ['node', '--test', 'tests/enrollment-progress-database.test.cjs', 'tests/enrollment-progress-client.test.cjs'],
     'chat-controls': ['node', '--test', 'tests/chat-controls.test.cjs'],
