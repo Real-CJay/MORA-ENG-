@@ -67,8 +67,9 @@ live app calls the new semester-first view. No module-system/build rewrite.
 
 Local frontend assets are **v126 / shell v134**. The new client is precached, and
 the existing `/catalog` navigation now uses the offline app-shell fallback.
-Hosted production remains on its separately verified release; neither this
-migration nor frontend has been deployed by this refinement.
+Hosted production frontend remains on its separately verified release. The
+database migration is now hosted as recorded below; frontend deployment is
+separate.
 
 ## Verification and repeatable checks
 
@@ -94,12 +95,14 @@ migration nor frontend has been deployed by this refinement.
 
 ## Manual acceptance and rollout
 
-This is **local implementation**, not a deployed feature. The hosted backend
-needs the separately authorized migration before these controls can save.
-Until then the local app shows a migration-unavailable state, and admin does
-not pretend the Auto-enroll setting is supported by the older backend.
+The frontend is **local**, with the migration now applied to the existing hosted
+backend. Reload `http://localhost:4173/catalog` if an earlier migration-unavailable
+message remains. Use `localhost`, not `127.0.0.1`, for the allowed local origin.
+No first-semester modules have been chosen as automatic: all flags start off.
+Existing manually selected modules are retained; join Semester 1 to display them
+in the personal semester views. Students can select additional modules there.
 
-After applying to an authorized test backend:
+Check the local app against the migrated backend:
 
 1. Admin → Curriculum → Semester 1 → a chosen module → Manage appearance. Enable
    Auto-enroll students → Save appearance → reload. Expect the flag retained for
@@ -119,9 +122,69 @@ After applying to an authorized test backend:
    until real published curriculum exists. Do not fabricate live curriculum for
    acceptance. Check actual signed-in reload and a physical device separately.
 
-Frontend deployment, hosted migration, enabling live defaults and real-content
-publication are distinct rollout actions. Stage 14 remains open, including the
+Frontend deployment, enabling live defaults and real-content publication remain
+distinct rollout actions. Stage 14 remains open, including the
 earlier inconclusive phone offline check; this work does not mark it complete.
+
+## Authorized hosted migration — 2026-10-24
+
+The owner authorized applying the prepared migration to the existing **MORA
+QUIZ** project `zjjvtqcuaqyccxdklvbs`. The project was ACTIVE_HEALTHY and the
+required parent tables/constraints and prior curriculum writer were present.
+The new table, column, RPC and migration entry were absent before application.
+The verified feature was committed as `fe1c4b9` before applying SQL.
+
+| Local source | Hosted tracking version | Result |
+| --- | --- | --- |
+| `20261024062800_semester_enrollment_defaults.sql` | `20261024074551` | Applied as `semester_enrollment_defaults`; stored SQL exactly matches source after CRLF/LF normalization. |
+
+Source SHA-256: `3c6644e6ddf3b5a7f190eb93cb9398261d276b184b8817d7744dec6d33c77c6c`.
+The MCP tracking timestamp differs from the CLI-created local source timestamp;
+do not apply a second copy to reconcile that naming difference.
+
+Verification:
+
+- The precommit compatibility report matched the exact source snapshot: 33 suites
+  passed, 401 counted tests plus inventory checks; 38 referenced classic scripts
+  and worker passed syntax checks, and the diff check passed. Synthetic browser
+  checks passed at desktop and phone widths. These results belong to the feature
+  source committed as `fe1c4b9`; the report's original fingerprint used its parent
+  HEAD and is not a fresh postcommit report.
+- Hosted metadata confirms RLS, one composite primary key, four foreign keys,
+  four indexes and three owner policies. Authenticated SELECT/INSERT/DELETE and
+  RPC execute are granted; UPDATE and anonymous table/RPC access are denied.
+  The RPC is SECURITY INVOKER with an empty search path. Both private writer
+  functions deny direct application-role execution. `auto_enroll` is a NOT NULL
+  boolean with default false. No flags or semester memberships were backfilled.
+- A successful hosted rollback-only transaction checked account-pinned RPC
+  refusal, own join, duplicate join, unchanged module selections with defaults
+  off, cross-account read isolation, and anonymous table/RPC denial. It used
+  existing student identities internally without returning account records.
+  All membership writes were rolled back; no defaults were enabled or retained.
+- A broader proposed rollback probe including removal and temporary flag changes
+  returned connector `Invalid or expired requestState`; it is **not** claimed as
+  passed. A subsequent read confirmed no running probe, no semester memberships
+  and all defaults off. Removable defaults, leave/rejoin, scoped defaults,
+  unauthorized writes and progress preservation remain covered by the actual
+  migration's synthetic database tests and browser tests, pending signed-in
+  hosted UI acceptance. The successful reduced hosted probe used no delete or
+  curriculum-setting operations.
+- Anonymous REST access to the new table resolves and returns HTTP 401 / `42501`
+  with the allowed `http://localhost:4173` CORS header. Published placement
+  metadata returns HTTP 200 with boolean flags, all false. The read-only network
+  probe required execution outside the network-restricted sandbox.
+- Security advisors are unchanged: 15 existing no-policy notices and the existing
+  [leaked-password protection warning](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+  Performance advisors introduce only three informational
+  [unused-index notices](https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index)
+  for the new FK support indexes before real use; there are no new missing-FK-index
+  or policy-performance warnings. Existing performance findings remain outside
+  this scoped migration.
+
+No frontend or Edge deployment, Git push, auth setting change, question/progress
+rewrite or paper publication occurred. The Mechanics 2019 review hold remains.
+Signed-in reload/account switching and physical-device acceptance remain open;
+SQL role checks do not certify those browser flows.
 
 The security choices follow the current [Supabase database function guidance](https://supabase.com/docs/guides/database/functions)
 and [RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security).

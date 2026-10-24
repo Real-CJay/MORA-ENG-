@@ -9,13 +9,15 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-- **2026-10-24 approved enrollment refinement (local):** owner-approved option A
+- **2026-10-24 approved enrollment refinement (frontend local, SQL hosted):** owner-approved option A
   adds explicit semester membership, semester-first Browse Modules, personal
   My Semesters / My Modules, and an admin Auto-enroll toggle per appearance.
   Defaults are applied once on joining and remain removable. Existing canonical
   module selections and legacy/V2 progress are retained. Assets v126 / shell v134
-  and the additive migration are local only; no live defaults are enabled and no
-  new curriculum or questions are added. This is enrollment maintenance before
+  remain local; its additive migration was authorized and applied to the existing
+  backend as `20261024074551`. Hosted join/duplicate/account/guest checks passed
+  with test membership rolled back. No live defaults are enabled and no new
+  curriculum or questions are added. This is enrollment maintenance before
   resuming Stage 14 acceptance, not a new stage or release signoff. See
   [behavior, checks and rollout](2026-10-24-semester-enrollment.md).
 
