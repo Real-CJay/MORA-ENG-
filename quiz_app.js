@@ -1109,6 +1109,12 @@ window.showShortcutsPanel = showShortcutsPanel;
       return;
     }
 
+    // Let native V2 buttons handle Enter/Space, including Pause and Finish.
+    if (state.v2Attempt && e.target.closest?.('button') && ['Enter', ' '].includes(e.key)) return;
+    if (state.v2Attempt && state.timerPaused && e.key !== ' ') {
+      if (['Enter', 'Backspace'].includes(e.key)) e.preventDefault();
+      return;
+    }
     if (state.screen !== 'quiz') return;
 
     // 1–8 → select answer option (supports up to 8 options)
@@ -6843,30 +6849,37 @@ function renderV2Quiz() {
   const pct = (state.current) / (_qDisplayTot) * 100;
   const isExam = state.screen === 'examQuiz';
 
+  const navigationDisabled = state.timerPaused ? ' disabled' : '';
+  const finishButton = '<button class="btn-check v2-finish-attempt" style="margin-left:auto;background:var(--accent);color:#fff;" onclick="finishQuizAttempt(true)">Finish Attempt</button>';
   let navButtons = '';
   if (state.current > 0) {
-    navButtons += '<button class="nav-btn prev" onclick="prevQuestion()">&larr; Previous</button>';
+    navButtons += '<button class="nav-btn prev" onclick="prevQuestion()"' + navigationDisabled + '>&larr; Previous</button>';
   }
   if (state.current < state.questions.length - 1) {
     if (state.answered || isExam) {
-      navButtons += '<button class="nav-btn next" onclick="nextQuestion()">Next &rarr;</button>';
+      navButtons += '<button class="nav-btn next" onclick="nextQuestion()"' + navigationDisabled + '>Next &rarr;</button>';
     }
   } else {
     if (state.answered || isExam) {
-      navButtons += '<button class="btn-check" style="margin-left:auto;background:var(--accent);color:#fff;" onclick="finishQuizAttempt(true)">Finish Attempt</button>';
+      navButtons += finishButton;
     }
   }
+  if (isExam && state.timerPaused && state.current < state.questions.length - 1) navButtons += finishButton;
 
   // We use a check button globally for practice mode
-  const checkBtn = (!isExam && !state.answered) ? '<button id="btnCheck" class="btn-check" onclick="checkV2Answer()">Check</button>' : '';
+  const checkBtn = (!isExam && !state.answered) ? '<button id="btnCheck" class="btn-check" onclick="checkV2Answer()"' + navigationDisabled + '>Check</button>' : '';
 
   const html = `
     <div class="q-header">
       <div class="q-progress-bar"><div class="q-progress-fill" style="width: ` + pct + `%"></div></div>
       <div class="q-meta">
         <span class="q-count">Question ` + _qDisplayNum + ` of ` + _qDisplayTot + `</span>
-        <span class="q-timer" id="quiz-timer">` + formatTime(state.countdownLimit>0?state.countdownRemaining:state.timerSeconds||0) + `</span>
+        <div class="v2-timer-controls">
+          <span class="q-timer" id="quiz-timer">` + formatTime(state.countdownLimit>0?state.countdownRemaining:state.timerSeconds||0) + `</span>
+          <button id="pauseTimerBtn" class="v2-pause-btn" type="button" aria-pressed="${state.timerPaused?'true':'false'}" onclick="togglePauseTimer();document.getElementById('pauseTimerBtn')?.focus()">${state.timerPaused?'Resume':'Pause'}</button>
+        </div>
       </div>
+      ${state.timerPaused?'<p class="v2-pause-status" role="status">Paused. Answers and question navigation are locked.</p>':''}
     </div>
     <div class="q-body" style="padding:0;">
       <div id="v2-question-host" data-mora-block-render style="padding:1rem;"></div>
@@ -6923,6 +6936,7 @@ window.checkAnswer = function() {
 
 window.nextQuestion = function() {
   if (state.screen !== 'quiz' && state.screen !== 'examQuiz') return;
+  if (state.timerPaused) return;
   if (!state.answered && state.screen !== 'examQuiz') return;
   if (state.current >= state.questions.length - 1) return finishQuizAttempt(true);
   if (state.screen === 'examQuiz' && state.v2ResponseApi &&
@@ -6937,6 +6951,7 @@ window.nextQuestion = function() {
 
 window.prevQuestion = function() {
   if (state.screen !== 'quiz' && state.screen !== 'examQuiz') return;
+  if (state.timerPaused) return;
   if (state.current > 0) {
     if (state.screen === 'examQuiz' && state.v2ResponseApi &&
         state.v2RenderedQuestionId === state.questions[state.current].id)
@@ -6979,7 +6994,7 @@ function hydrateV2Question() {
           attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
       },
       onSelfMark: assessment => {
-        if (state.v2Attempt !== attempt || state.screen !== 'quiz') return;
+        if (state.v2Attempt !== attempt || state.screen !== 'quiz' || state.timerPaused) return;
         attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
         attempt.selfAssess(q.id, assessment);
         state.answered = true;
@@ -6988,6 +7003,7 @@ function hydrateV2Question() {
     });
     state.v2RenderedQuestionId = q.id;
     if (state.answered && mode === 'practice') state.v2ResponseApi.checkAnswer();
+    if (state.timerPaused) for (const control of host.querySelectorAll('input,select,textarea,button')) control.disabled = true;
   };
   const showError = () => {
     if (state.v2Attempt !== attempt || document.getElementById('v2-question-host') !== host) return;

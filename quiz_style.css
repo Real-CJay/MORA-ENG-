@@ -8162,6 +8162,11 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
 .v2-question-nav,.v2-result-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
 .v2-question-nav button,.v2-result-actions button { padding:10px 16px; border:1px solid var(--border); border-radius:10px; background:var(--surface2); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
 .v2-question-nav button:hover,.v2-result-actions button:hover { border-color:var(--accent-light); }
+.v2-question-nav button:disabled { opacity:.45; cursor:not-allowed; }
+.v2-timer-controls { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.v2-pause-btn { padding:5px 10px; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); font:inherit; font-size:.8rem; cursor:pointer; }
+.v2-pause-btn[aria-pressed="true"] { border-color:var(--accent); color:var(--accent-light); }
+.v2-pause-status { color:var(--text-muted); font-size:.85rem; }
 @media(max-width:600px) { [data-mora-block-render] .mq-question-body:has(> :is(.mq-code-block,.mq-math-display,.mq-table-scroll,.mq-image-block)) { padding:12px; } [data-mora-block-render] .mq-option { grid-template-columns:auto 28px minmax(0,1fr); gap:7px; padding:9px; } [data-mora-block-render] .mq-matching-row { grid-template-columns:1fr; } }
 .v2-history-review-btn {
   margin-top: .45rem;

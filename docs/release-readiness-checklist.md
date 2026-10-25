@@ -7,6 +7,13 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
+- **2026-10-25 native Pause/Resume (local only):** the owner approved the V2
+  header control with paused answer/navigation locks and usable Finish. The
+  implementation and synthetic browser checks below address the visible-control
+  gap locally at v128 / shell v136. The deployed v127 preview does not include
+  this UI. No further deployment is authorized by the local implementation reply.
+  See [native controls evidence](#native-v2-pauseresume-controls--2026-10-25).
+
 - **2026-10-25 fixed preview deployed with explicit approval:**
   [protected v127 / shell v135 preview](https://mora-2hrmufihu-januparansindu-6726s-projects.vercel.app),
   deployment `dpl_Hnud2Sirwgdg8cSq1H24ngkATSb9`, exact runtime source `eb96014`.
@@ -109,7 +116,7 @@ check proves only the revision and environment named in its evidence record.
 
 | Gate | Current evidence | Required acceptance |
 | --- | --- | --- |
-| Candidate identity and regression | Protected preview `dpl_Hnud2Sirwgdg8cSq1H24ngkATSb9` uses exact runtime source `eb96014`, assets v127 / shell v135. Source regression, static integrity, CORS and protection are recorded for this candidate; earlier owner phone results apply to v126 only. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report before a further rollout. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
+| Candidate identity and regression | Protected preview `dpl_Hnud2Sirwgdg8cSq1H24ngkATSb9` uses runtime source `eb96014`, v127 / shell v135. Owner-approved native pause controls are local v128 / shell v136 only. Earlier source/static/browser/phone reports remain scoped to their named environments. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report before a further rollout. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
 | Dynamic curriculum and routes | Published CS guest menu was checked on production v114; local v121 includes later parity and Stage 13 catalog/enrollment/dashboard. | Verify published/empty/archived entries, shared placements, semester/department navigation, direct links, Back/Forward, stale catalog responses and account switching on the same candidate. Do not create duplicate question banks. |
 | Stage 13 enrollment | Migrations `20261021144623` and `20261024074551` are hosted with scoped checks. Local frontend with hosted disposable accounts passed selection persistence, removal/leave/rejoin, same-tab A → B → A isolation and student admin denial. Runtime subset is on the protected preview; signed-in hosted-preview coverage remains bounded. | Accept duplicate-safe account-owned enrollment, catalog, enrolled-only dashboard and preserved progress in the signed-in browser on the exact candidate. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
 | Existing and V2 quiz flows | 2026-10-25: 29 selected synthetic attempt/student/history/retry regressions passed. Desktop synthetic browser menus opened a full-paper exam and custom one-question practice; local receipts updated unit progress and Weak Areas correctly disabled Start with zero wrong answers. This is not full hosted quiz UI/timer acceptance. | On the exact candidate, verify bundled quiz/history remains intact; V2 full paper stays in source order; selected-unit Standard/Weak/Smart and count controls use the correct immutable versions; exam feedback stays locked until submit; timer, retry, timeout and double-submit behavior remain correct. Smart redesign is deferred. |
@@ -432,6 +439,104 @@ Authenticated hosted quiz/role/device acceptance, applicable production/recovery
 checks and content review remain open; static READY and origin checks do not
 complete Stage 14. Earlier phone/offline results stay scoped to v126. Phone
 authoring stays deferred, and Mechanics 2019 stays held for owner review.
+
+## Native V2 Pause/Resume controls — 2026-10-25
+
+The owner explicitly approved **Add native Pause/Resume controls locally**, with
+answers/navigation locked while paused and Finish usable. This closes the native
+control gap from the rollout review locally; it is not another deployment or
+Stage 14 signoff. Base: `eb0c7af`; local assets v128 / shell v136. The protected
+preview remains v127 / shell v135 and has not been changed by this work.
+
+### Behavior
+
+- The shared V2 practice/exam header has one native Pause/Resume button with
+  pressed-state accessibility metadata. Focus returns to that control after
+  its pause/resume redraw, so Enter and Space continue working.
+- Pause uses the existing attempt/timer functions. Answers, Previous/Next and
+  practice Check disable. Direct/stale navigation calls return without editing
+  the captured answer or current question. Paused body shortcuts cannot navigate.
+  Native V2 buttons retain their own Enter/Space activation rather than triggering
+  the legacy practice Next shortcut. Existing non-V2 keyboard handling is retained.
+- Paused exams show Finish from any question, including a middle question, so
+  disabled navigation cannot trap submission. Existing practice Finish eligibility
+  stays the same. The deployed paused-Finish repair handles completion, including
+  captured/blank answers, paused time exclusion and normal receipt identity.
+- Written answer controls and self-assessment buttons are locked after restored
+  feedback renders. A delayed self-mark callback while paused cannot mutate the
+  attempt. This does not expand renderer usage or expose its own Check control.
+- Styling is limited to the new header control and disabled V2 navigation.
+  No auth, backend, curriculum, question identity, source ownership, receipt key,
+  storage shape or scoring rule changes are included.
+
+### Verification
+
+`node --test tests/runtime.test.cjs`: **22 tests passed**. New focused regressions
+cover header state/Finish availability, paused direct navigation, native button
+keys versus paused shortcuts, and delayed self-assessment controls/callbacks.
+The existing real timer/completion tests retain captured and blank answers,
+paused elapsed time, active final-input capture, one completion and resumed expiry.
+`node --check quiz_app.js`, `node --check service-worker.js` and
+`git diff --check` passed. The required generated compatibility inventory is
+`.local-reports/native-v2-pause-sync-2026-10-25.json`; accept only its actual PASS
+after checking all mapped/review results, not a prior report or file timestamp.
+
+Browser: IAB desktop, then 390 px and 320 px responsive overrides (both reset
+after the checks), using ignored loopback-only
+`http://127.0.0.1:4214/native-pause-test`. This fixture uses actual current V2
+header/renderer, keyboard, pause/timer, navigation, completion and results
+functions. It injects three synthetic MCQs or a synthetic written question and
+in-memory receipts. Unlike the earlier fixture, it supplies no separate test
+Pause button: the only Pause control comes from `renderV2Quiz` itself.
+
+Observed results:
+
+- Exam: answer B on question 1 → Next → B on question 2 → Pause. The selected
+  response remains; both options, Previous and Next disable, Resume keeps focus,
+  the paused status appears, and Finish remains enabled. Resume with Enter
+  restores answer/navigation on question 2. Space on Pause pauses once and
+  retains focus; the timer remains frozen through the layout checks.
+- Finish from paused question 2 completes with 2/3 (67%), retains both captured
+  answers and the last blank response, queues progress, and records three answer
+  receipts and one session receipt in the synthetic fixture.
+- Practice: B → Check → Enter on Pause stays at question 1 instead of advancing;
+  Next disables. Space on Resume restores the same checked answer and Next.
+- Written: typed response → Pause disables textarea and Check. Resume restores
+  the exact response. Check → Correct → Pause then disables the restored textarea
+  and every self-assessment button. Enter on Finish completes with the retained
+  written response and one correct self-assessment, no automatic percentage, and
+  one answer/session receipt.
+- At 390 px, document width was 375 px; at 320 px, 305 px (scrollbar excluded).
+  No horizontal overflow, one native Pause control, and the wrapping header/control
+  remained usable. These are responsive browser checks, not physical-phone tests.
+- Browser error/warning logs were empty. Screenshots are ignored
+  `.local-reports/native-v2-pause-desktop-2026-10-25.png` and
+  `.local-reports/native-v2-pause-390-2026-10-25.png`.
+
+The first written self-assessment browser check exposed enabled buttons created
+after an earlier lock pass. The focused regression failed on that ordering,
+then passed after moving the pause lock after feedback restoration. The same
+browser case passed after restarting the fixture on the corrected source.
+This is recorded as a found-and-repaired issue, not an initial clean pass.
+
+### Manual check (local)
+
+1. Open `http://127.0.0.1:4214/native-pause-test` → Start three-question exam.
+   Choose B → Next → B → Pause. Expect Resume, frozen timer, disabled answers and
+   Previous/Next, and enabled Finish.
+2. Enter on Resume restores the same answer/question. Space on Pause pauses
+   again. Finish without navigating: expect 2/3 and three answer / one session
+   local receipts. The third unanswered question remains blank.
+3. Start three-question practice → B → Check. Enter on Pause must not advance;
+   Space on Resume restores Next on the same question.
+4. Start written practice → enter text → Pause/Resume. Expect retained text and
+   Check enabled only when active. Check → Correct → Pause: all self-mark controls
+   must be disabled. Finish with Enter: expect manual-only completion and one
+   answer/session receipt.
+
+Fixtures never enter real quizzes or progress. The native UI is local only;
+hosted/device acceptance and deployment need their own authorized step. Stage 14
+remains open. Phone authoring stays deferred, and Mechanics 2019 remains held.
 
 ## Result record
 

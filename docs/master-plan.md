@@ -9,6 +9,15 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-25 native V2 Pause/Resume controls (local):** the owner approved
+  exposing the native header control, locking answers/navigation while paused
+  and retaining Finish. Practice/exam buttons now support pointer and native
+  Enter/Space without shortcut interference; paused exams can finish from any
+  question. Inputs and rebuilt self-assessment controls lock while paused.
+  Synthetic desktop and 390/320 px browser checks passed. Assets v128 / shell
+  v136 are local only; protected preview remains v127 / shell v135. No new
+  deployment is included. See [behavior, regressions and manual check](release-readiness-checklist.md#native-v2-pauseresume-controls--2026-10-25).
+
 - **2026-10-25 paused V2 exam Finish repair (protected preview):** the owner approved finishing
   while paused with already captured answers. Finish no longer tries to rewrite
   locked input before completing. Captured/blank responses, paused elapsed time,

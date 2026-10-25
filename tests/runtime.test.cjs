@@ -165,6 +165,66 @@ test('V2 timer waits through pause then completes once at resumed expiry',async(
   assert.equal(h.attempt.complete().timeTaken,3);assert.equal(h.state.timerSeconds,3);
   assert.deepEqual(h.writes.map(row=>row[0]),['answer','session']);
 });
+
+test('V2 header exposes native pause state and paused exam can finish before the last question',()=>{
+  const state={screen:'examQuiz',current:1,questions:[{id:'a'},{id:'b'},{id:'c'}],timerPaused:true};
+  const ctx={state,formatTime:String};
+  vm.createContext(ctx);vm.runInContext(section(app,'function renderV2Quiz()', 'function revealV2Navigation('),ctx);
+  const paused=ctx.renderV2Quiz();
+  assert.match(paused,/<button[^>]+id="pauseTimerBtn"[^>]+aria-pressed="true"[^>]*>Resume<\/button>/);
+  assert.match(paused,/role="status">Paused/);
+  for(const name of ['prev','next'])assert.match(paused,new RegExp('<button[^>]+class="nav-btn '+name+'"[^>]+disabled'));
+  assert.match(paused,/<button[^>]+v2-finish-attempt[^>]*>Finish Attempt<\/button>/);
+  assert.doesNotMatch(paused,/<button[^>]+v2-finish-attempt[^>]+disabled/);
+  state.screen='quiz';state.answered=false;
+  assert.match(ctx.renderV2Quiz(),/<button[^>]+id="btnCheck"[^>]+disabled/);
+  state.timerPaused=false;const active=ctx.renderV2Quiz();
+  assert.match(active,/aria-pressed="false"[^>]*>Pause<\/button>/);
+  assert.doesNotMatch(active,/role="status">Paused/);
+});
+
+test('paused V2 navigation refuses stale calls without capturing answers or changing question',()=>{
+  let captures=0,renders=0;
+  const state={screen:'examQuiz',timerPaused:true,current:1,questions:[{id:'a'},{id:'b'},{id:'c'}],
+    v2ResponseApi:{getAnswer:()=>{captures++;return 'b';}},v2RenderedQuestionId:'b',
+    v2Attempt:{setAnswer:()=>{captures++;},getAnswer:()=>null}};
+  const ctx={state,window:{},renderApp:()=>{renders++;},finishQuizAttempt:()=>{throw Error('unexpected finish');}};
+  vm.createContext(ctx);vm.runInContext(section(app,'window.nextQuestion = function()', 'let v2QuestionRenderer'),ctx);
+  ctx.window.nextQuestion();ctx.window.prevQuestion();
+  assert.equal(state.current,1);assert.equal(captures,0);assert.equal(renders,0);
+  state.timerPaused=false;ctx.window.nextQuestion();assert.equal(state.current,2);assert.equal(captures,2);
+  ctx.window.prevQuestion();assert.equal(state.current,1);assert.equal(renders,2);
+});
+
+test('native V2 buttons keep Enter and Space while paused shortcuts cannot navigate',()=>{
+  let handle,prevented=0,advanced=0,toggled=0;
+  const state={screen:'quiz',timerPaused:true,answered:true,current:1,v2Attempt:{}};
+  const ctx={state,window:{},document:{getElementById:()=>null,addEventListener:(_type,fn)=>{handle=fn;}},
+    next:()=>{advanced++;},togglePauseTimer:()=>{toggled++;},renderApp:()=>{throw Error('unexpected redraw');}};
+  vm.createContext(ctx);vm.runInContext(section(app,'(function initQuizKeyboard()', 'function _maybeNudgeShortcuts('),ctx);
+  const press=(key,button)=>handle({key,altKey:false,target:{tagName:button?'BUTTON':'BODY',closest:()=>button?{}:null},preventDefault:()=>{prevented++;}});
+  press('Enter',true);press(' ',true);
+  assert.equal(prevented,0);assert.equal(toggled,0);assert.equal(advanced,0);
+  press('Enter',false);press('Backspace',false);
+  assert.equal(prevented,2);assert.equal(state.current,1);assert.equal(advanced,0);
+  press(' ',false);assert.equal(toggled,1);
+});
+
+test('paused V2 question locks all answer controls and refuses delayed self-mark callbacks',()=>{
+  let options,writes=0;
+  const controls=[{disabled:false},{disabled:false}],host={innerHTML:'',querySelectorAll:()=>controls};
+  const q={id:'synthetic_written',answer:{mode:'self_mark'}};
+  const attempt={getAnswer:()=>null,state:()=> 'paused',setAnswer:()=>{writes++;},selfAssess:()=>{writes++;}};
+  const entry={images:{},stimuli:{},questionAssets:()=>[]};
+  const state={screen:'quiz',timerPaused:true,current:0,questions:[q],v2Attempt:attempt,v2Entry:entry,answered:true};
+  const ctx={state,document:{getElementById:()=>host},renderer:{renderQuestion:(_host,_q,_data,opts)=>{options=opts;return {
+    checkAnswer:()=>{controls.push({disabled:false});}
+  };}}};
+  vm.createContext(ctx);vm.runInContext(section(app,'let v2QuestionRenderer', 'function renderV2Results()'),ctx);
+  vm.runInContext('v2QuestionRenderer=renderer',ctx);ctx.hydrateV2Question();
+  assert.equal(options.locked,true);assert.ok(controls.every(c=>c.disabled));
+  options.onSelfMark('correct');options.onChange();assert.equal(writes,0);
+});
 test('profile name-only edit cannot overwrite privacy or creation time',async()=>{
   let sent;const query={update(row){sent=row;return this},eq(){return this},select(){return this},single:async()=>({data:sent})};
   const ctx={isGuest:()=>false,getUserId:()=> 'A',authGeneration:0,dbEnsureUserProfile:async()=>({public_profile:false}),_sb:{from:()=>query},dbRun:async(_,fn)=>fn(),_learningSnapshotCache:null,userProfile:{display_name:'Old'}};
