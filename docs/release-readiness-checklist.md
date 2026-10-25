@@ -104,7 +104,7 @@ check proves only the revision and environment named in its evidence record.
 | Dynamic curriculum and routes | Published CS guest menu was checked on production v114; local v121 includes later parity and Stage 13 catalog/enrollment/dashboard. | Verify published/empty/archived entries, shared placements, semester/department navigation, direct links, Back/Forward, stale catalog responses and account switching on the same candidate. Do not create duplicate question banks. |
 | Stage 13 enrollment | Migrations `20261021144623` and `20261024074551` are hosted with scoped checks. Local frontend with hosted disposable accounts passed selection persistence, removal/leave/rejoin, same-tab A → B → A isolation and student admin denial. Runtime subset is on the protected preview; signed-in hosted-preview coverage remains bounded. | Accept duplicate-safe account-owned enrollment, catalog, enrolled-only dashboard and preserved progress in the signed-in browser on the exact candidate. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
 | Existing and V2 quiz flows | 2026-10-25: 29 selected synthetic attempt/student/history/retry regressions passed. Desktop synthetic browser menus opened a full-paper exam and custom one-question practice; local receipts updated unit progress and Weak Areas correctly disabled Start with zero wrong answers. This is not full hosted quiz UI/timer acceptance. | On the exact candidate, verify bundled quiz/history remains intact; V2 full paper stays in source order; selected-unit Standard/Weak/Smart and count controls use the correct immutable versions; exam feedback stays locked until submit; timer, retry, timeout and double-submit behavior remain correct. Smart redesign is deferred. |
-| Account saves and permissions | Synthetic two-account/receipt tests and limited hosted read-only checks. | With authorized test accounts, verify admin/student/guest boundaries, account switch, interrupted/lost receipt retry, history/review, guest import and unchanged legacy totals. Confirm drafts are not publicly readable and no failed save is presented as synced. |
+| Account saves and permissions | Synthetic two-account/receipt tests, limited hosted read-only checks and the 2026-10-25 local results-UI lost-acknowledgement/retry check below. Hosted account acceptance remains separately scoped. | With authorized test accounts, verify admin/student/guest boundaries, account switch, interrupted/lost receipt retry, history/review, guest import and unchanged legacy totals. Confirm drafts are not publicly readable and no failed save is presented as synced. |
 | Offline and update resilience | Owner reported preview phone offline menus, queued completion and one history entry after reconnect/reloads PASS. Local failed-source regression and controlled shell-install lifecycle simulation passed. Native browser/phone update and rollback acceptance remains distinct. | Retain the scoped results above. Complete applicable selected-unit, missing-image/retry and native update acceptance without describing modeled worker lifecycle as a device pass. |
 | Studio authoring and publication | Local recovery/crop tests; hosted uploader/delivery exist and one paper was documented public. Phone authoring is deferred by the owner on 2026-10-25, not passed. | Resume physical touch crop/Save/zoom/autosave/restore/remove/PDF-reselection checks only if requested. If integrating additional reviewed content, separately approve and verify admin preview, explicit publish, guest/student delivery, revision conflict refusal and rollback to the prior immutable version. Do not publish or alter real content merely to complete this checklist. |
 | Real content | CS publication is documented; academic correctness is outside agent testing. | Owner reviews the exact live paper, answer keys, figures, unit labels and intended availability. Integrate further CS content only when manually reviewed and live-compatible; otherwise release existing modules as the roadmap permits. |
@@ -268,6 +268,78 @@ audit. Before a separately approved rollout, repeat paused Finish and timed
 completion on that exact candidate with authorized test accounts. Stage 14,
 remaining hosted/recovery/content checks and the Mechanics review hold remain
 open. Phone authoring remains deferred; it was not tested or requested again.
+
+## Save recovery UI and prepared fixed preview — 2026-10-25
+
+Source: `eb96014`, local v127 / shell v135. The existing protected preview remains
+the older v126 / shell v134; preparation below does not deploy the fix.
+
+The local actual-function fixture at `http://127.0.0.1:4213/paused-exam-test` was
+extended under ignored `.local-reports/` with a receipt ledger and a deliberate
+lost acknowledgement after accepting the first answer receipt. Its scripts use
+the actual completion/results/retry/leave functions and current V2 renderer and
+attempt code. No app source, real bank, account, hosted row or backend setting
+changed during this check.
+
+Observed actions and results:
+
+1. Start lost-acknowledgement check → choose B → Finish Attempt displayed 1/1
+   and **Save was not queued. Retry before leaving.**, with **Retry save**.
+   The synthetic ledger contained one answer and no session receipt.
+2. Continue showed **Progress has not been safely queued. Retry the save before
+   leaving.** Dismissing the alert left the same results visible.
+3. Retry save displayed **Progress queued for sync.** The synthetic ledger then
+   contained one answer and one session receipt despite two answer requests.
+   Deduplication by the operation ID demonstrates reuse of the same receipt.
+4. Continue then returned to the fixture's initial screen. The sole error log
+   was the deliberately injected `SYNTHETIC_ACK_LOST`, not an unexpected error.
+
+Result: **PASS, local synthetic browser flow**. Screenshot:
+`.local-reports/lost-ack-retry-2026-10-25.png`. Repeat the actions above to check it
+manually while the fixture is running; its ledger resets with a new check/reload.
+This does not certify hosted receipts, account isolation or durable browser
+storage. No app fix was needed. Full application tests were not rerun just for
+the ignored fixture; a fresh candidate compatibility report is prepared
+separately for the next rollout decision.
+
+Prepared, not deployed: `.local-reports/stage14-preview-eb96014/public-source/`
+contains 231 runtime files / 133,310,639 bytes from exact source
+`eb96014377179615c28b2773345f858f8ff0509b`. The manifest is outside that folder.
+It excludes the same 12 held recovered Mechanics figures, test harnesses, docs,
+reports, private drafts, scratch, credentials, SQL and Edge source as the prior
+approved runtime subset. All included file bytes are from Git, with no question
+text or figures inspected by the agent.
+
+All 38 index-referenced scripts/worker syntax checks passed and index-local
+assets exist. Vercel CLI 62.2.0 dry inspection matches all 231 file paths, sizes
+and SHA-1 hashes. Its ignored entry is the local `.vercel` directory. Compared
+with the earlier approved `a5f1406` runtime package, only `index.html`,
+`quiz_app.js` and `service-worker.js` differ: the paused-Finish repair and cache
+versions. A validation-script assertion initially expected the CLI to name its
+ignored link file rather than the whole directory; the corrected check verified
+the directory exclusion and exact source-file set. No file-set mismatch occurred.
+
+Read-only project inspection from the prepared folder confirmed `mora-eng`,
+`prj_OZGTl2s4mt9K3CODLPS16GoBGbfU`, owner/team `januparansindu-6726s-projects`,
+Other framework and root directory `.`. The sandbox blocked the first network
+read; the same read outside the sandbox succeeded. No link/configuration was
+changed remotely. Source/CLI results and the approval plan are outside the upload
+folder in that report directory. Manifest SHA-256:
+`a66359f2c0d3af1bcdbb6786e01958ce2a82720e1d0ab08dd0c23e0cc1b1214e`.
+
+Next action requires explicit approval under AGENTS.md: deploy only this exact
+runtime subset as a protected preview on the existing project, then add only its
+resulting exact HTTPS origin to content delivery's `DELIVERY_ALLOWED_ORIGINS`,
+preserving existing origins and every other setting. No upload-origin allowance,
+production promotion, Git push, schema/Edge deployment, live default, new paper
+or phone-authoring acceptance is included. The full review plan is at
+`.local-reports/stage14-preview-eb96014/REVIEW.md`; a fresh generated compatibility
+inventory belongs at `.local-reports/stage14-preview-eb96014/sync-status.json`.
+Only an actual PASS may be accepted; a source/doc timestamp is not verification.
+
+This step changes only this tracked evidence document; its diff check passed.
+Stage 14 and applicable hosted/content/rollout/recovery gates remain open.
+Phone authoring remains deferred, and Mechanics 2019 remains held for owner review.
 
 ## Result record
 
