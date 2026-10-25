@@ -348,6 +348,21 @@ backend setting, deployment, live default, or Mechanics review status changed.
 Only this tracked evidence document changed; the full application suite was not
 rerun. Stage 14 remains open.
 
+#### Owner defers phone authoring acceptance — 2026-10-25
+
+The owner requested that phone uploads be left for later, if wanted. Defer the
+physical-phone Studio cropping/authoring acceptance described above and do not
+request it again unless the owner resumes phone authoring. Its status is
+**DEFERRED, NOT TESTED**, not PASS. The prepared synthetic fixtures may be reused
+then. The earlier phone student-flow checks (offline menus and exactly-once
+reconnect/history) retain their recorded owner-reported PASS results.
+
+This records the owner's verification priority; it does not remove or disable
+Studio, certify phone authoring, or declare Stage 14 complete. No runtime,
+deployment, backend, curriculum or content change is requested. Only this local
+evidence record changed; no application tests were needed or rerun. The document
+diff check passed.
+
 The security choices follow the current [Supabase database function guidance](https://supabase.com/docs/guides/database/functions)
 and [RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security).
 The [changelog](https://supabase.com/changelog) was checked; no SDK or platform API
