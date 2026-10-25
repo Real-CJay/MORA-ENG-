@@ -1509,7 +1509,7 @@ function finishQuizAttempt(exam) {
   if (state.v2Attempt) {
     const attempt = state.v2Attempt;
     const currentQuestion = state.questions[state.current];
-    if (state.screen === 'examQuiz' && currentQuestion && state.v2ResponseApi &&
+    if (state.screen === 'examQuiz' && !state.timerPaused && currentQuestion && state.v2ResponseApi &&
         state.v2RenderedQuestionId === currentQuestion.id) {
       attempt.setAnswer(currentQuestion.id, state.v2ResponseApi.getAnswer());
     }

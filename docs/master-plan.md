@@ -9,6 +9,15 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-25 paused V2 exam Finish repair (local):** the owner approved finishing
+  while paused with already captured answers. Finish no longer tries to rewrite
+  locked input before completing. Captured/blank responses, paused elapsed time,
+  active final-answer capture, repeat submission and resumed timeout have focused
+  regressions; a synthetic browser check uses the actual renderer/timer/finish
+  functions with local-only receipts. Assets v127 / shell v135 are local only;
+  the protected preview remains v126 / shell v134. Stage 14 and the phone-authoring
+  deferral remain open. See [repair evidence and manual check](release-readiness-checklist.md#paused-v2-exam-finish-repair--2026-10-25).
+
 - **2026-10-24 approved enrollment refinement (protected preview, SQL hosted):** owner-approved option A
   adds explicit semester membership, semester-first Browse Modules, personal
   My Semesters / My Modules, and an admin Auto-enroll toggle per appearance.

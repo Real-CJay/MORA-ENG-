@@ -4,6 +4,8 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 require('../js/question_runtime.js');
+require('../js/app_v2_responses.js');
+require('../js/app_v2_attempt.js');
 const app=fs.readFileSync(path.join(__dirname,'../quiz_app.js'),'utf8');
 const auth=fs.readFileSync(path.join(__dirname,'../auth.js'),'utf8');
 function section(src,start,end){const a=src.indexOf(start),b=src.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);return src.slice(a,b);}
@@ -108,6 +110,60 @@ test('timer uses elapsed time, excludes pause, and submits exam at expiry',()=>{
   vm.runInNewContext(section(app,'function startTimer()', 'function getAnsweredQuestionIds('),ctx);
   ctx.startTimer(); now+=2000;ctx.pauseTimer();now+=10000;ctx.resumeTimer();now+=3000;tick();
   assert.equal(state.timerSeconds,5);assert.equal(submitted,1);assert.equal(state.countdownRemaining,0);
+});
+
+function timedV2Exam() {
+  let now=10000,tick,captures=0;
+  const writes=[];
+  const question={id:'synthetic_paused_exam',type:'mcq',body:[{type:'text',value:'Synthetic timed exam'}],
+    options:[{label:'a'},{label:'b'}],answer:{mode:'single',value:'b'}};
+  const attempt=globalThis.MoraV2Attempt.create({moduleKey:'synthetic',contentVersionId:'version_one',ownerId:null,
+    questions:[question],mode:'exam',now:()=>now,
+    saveAnswer:async(...args)=>{writes.push(['answer',args[1]]);return args.at(-1).operationId;},
+    saveSession:async(...args)=>{writes.push(['session',args[4]]);return args.at(-1).operationId;}});
+  const state={screen:'examQuiz',questions:[question],current:0,countdownLimit:3,examSubmitted:false,
+    v2Attempt:attempt,v2RenderedQuestionId:question.id,
+    v2ResponseApi:{getAnswer:()=>{captures++;assert.equal(state.timerPaused,false);return 'b';}}};
+  const ctx={state,window:{},Date:{now:()=>now},setInterval:fn=>{tick=fn;return 1;},clearInterval(){},setTimeout(){},
+    document:{getElementById:()=>null,createElement:()=>({style:{},remove(){}}),
+      body:{classList:{remove(){}},appendChild(){}}},formatTime:String,playAlarm(){},renderApp(){},
+    isActiveQuizScreen:()=>['quiz','examQuiz'].includes(state.screen),reportSaveFailure:error=>{throw error}};
+  vm.createContext(ctx);
+  vm.runInContext(section(app,'function startTimer()', 'function getAnsweredQuestionIds('),ctx);
+  vm.runInContext(section(app,'function finishQuizAttempt(', 'window.submitExamPaper ='),ctx);
+  return {ctx,state,attempt,writes,advance:ms=>{now+=ms;},tick:()=>tick(),get captures(){return captures;}};
+}
+
+test('paused V2 exam finishes with captured or blank response, excluding paused time and saving once',async()=>{
+  for(const answered of [true,false]) {
+    const h=timedV2Exam();
+    if(answered)h.attempt.setAnswer('synthetic_paused_exam','b');
+    h.ctx.startTimer();h.advance(2000);h.ctx.pauseTimer();h.advance(60000);
+    h.ctx.finishQuizAttempt(true);h.ctx.finishQuizAttempt(true);
+    await h.attempt.persist();await Promise.resolve();
+    assert.equal(h.captures,0);assert.equal(h.state.screen,'results');assert.equal(h.state.v2SaveStatus,'queued');
+    assert.equal(h.state.score,answered?1:0);assert.equal(h.attempt.complete().timeTaken,2);
+    assert.equal(h.state.timerSeconds,2);assert.equal(h.state.timerInterval,null);
+    assert.deepEqual(h.writes.map(row=>row[0]),['answer','session']);
+    assert.equal(h.writes[0][1].value,answered?'b':null);
+  }
+});
+
+test('active V2 exam still captures the final response and ignores repeat Finish',async()=>{
+  const h=timedV2Exam();h.attempt.setAnswer('synthetic_paused_exam','a');
+  h.ctx.startTimer();h.advance(1000);h.ctx.finishQuizAttempt(true);h.ctx.finishQuizAttempt(true);
+  await h.attempt.persist();
+  assert.equal(h.captures,1);assert.equal(h.state.score,1);
+  assert.deepEqual(h.writes.map(row=>row[0]),['answer','session']);assert.equal(h.writes[0][1].value,'b');
+});
+
+test('V2 timer waits through pause then completes once at resumed expiry',async()=>{
+  const h=timedV2Exam();h.ctx.startTimer();h.advance(1000);h.ctx.pauseTimer();h.advance(60000);h.tick();
+  assert.equal(h.state.screen,'examQuiz');assert.equal(h.writes.length,0);
+  h.ctx.resumeTimer();h.advance(2000);h.tick();h.ctx.finishQuizAttempt(true);await h.attempt.persist();
+  assert.equal(h.state.screen,'results');assert.equal(h.state.countdownRemaining,0);
+  assert.equal(h.attempt.complete().timeTaken,3);assert.equal(h.state.timerSeconds,3);
+  assert.deepEqual(h.writes.map(row=>row[0]),['answer','session']);
 });
 test('profile name-only edit cannot overwrite privacy or creation time',async()=>{
   let sent;const query={update(row){sent=row;return this},eq(){return this},select(){return this},single:async()=>({data:sent})};

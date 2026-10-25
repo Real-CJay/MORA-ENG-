@@ -7,6 +7,11 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
+- **2026-10-25 paused exam repair (local):** owner-approved Finish while paused
+  now uses responses already captured before pausing. Local assets are v127 /
+  shell v135. The existing protected preview is still v126 / shell v134 and
+  does not contain this fix. See [repair evidence below](#paused-v2-exam-finish-repair--2026-10-25).
+
 - **2026-10-25 acceptance update:** owner-reported checks on the protected v126 /
   shell v134 preview passed cold offline Computer Science paper/unit menus and
   offline attempt completion followed by one history entry after reconnect and
@@ -95,7 +100,7 @@ check proves only the revision and environment named in its evidence record.
 
 | Gate | Current evidence | Required acceptance |
 | --- | --- | --- |
-| Candidate identity and regression | Protected preview `dpl_62nrRF3yEuD6S7CaQBCW2ouPg3Sq` uses source `a5f1406`, assets v126 / shell v134; subsequent commits through `2e349a6` change evidence documents only. Earlier regression reports apply to their named snapshots. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report before a further rollout. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
+| Candidate identity and regression | Protected preview `dpl_62nrRF3yEuD6S7CaQBCW2ouPg3Sq` uses source `a5f1406`, assets v126 / shell v134. The owner-approved paused-Finish fix is local v127 / shell v135. Earlier regression reports apply to their named snapshots. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report before a further rollout. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
 | Dynamic curriculum and routes | Published CS guest menu was checked on production v114; local v121 includes later parity and Stage 13 catalog/enrollment/dashboard. | Verify published/empty/archived entries, shared placements, semester/department navigation, direct links, Back/Forward, stale catalog responses and account switching on the same candidate. Do not create duplicate question banks. |
 | Stage 13 enrollment | Migrations `20261021144623` and `20261024074551` are hosted with scoped checks. Local frontend with hosted disposable accounts passed selection persistence, removal/leave/rejoin, same-tab A → B → A isolation and student admin denial. Runtime subset is on the protected preview; signed-in hosted-preview coverage remains bounded. | Accept duplicate-safe account-owned enrollment, catalog, enrolled-only dashboard and preserved progress in the signed-in browser on the exact candidate. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
 | Existing and V2 quiz flows | 2026-10-25: 29 selected synthetic attempt/student/history/retry regressions passed. Desktop synthetic browser menus opened a full-paper exam and custom one-question practice; local receipts updated unit progress and Weak Areas correctly disabled Start with zero wrong answers. This is not full hosted quiz UI/timer acceptance. | On the exact candidate, verify bundled quiz/history remains intact; V2 full paper stays in source order; selected-unit Standard/Weak/Smart and count controls use the correct immutable versions; exam feedback stays locked until submit; timer, retry, timeout and double-submit behavior remain correct. Smart redesign is deferred. |
@@ -193,6 +198,76 @@ its diff check passed. No full compatibility-suite rerun, new deployment,
 publication or production promotion occurred. Stage 14 stays open, including
 remaining exact-preview role/quiz/timer acceptance, owner content review and any
 later authorized production rollout/recovery. Phone authoring stays deferred.
+
+## Paused V2 exam Finish repair — 2026-10-25
+
+The owner explicitly selected **allow Finish while paused** after reviewing two
+options. The previous `finishQuizAttempt` tried to call `setAnswer` on a paused
+V2 exam. The attempt correctly rejected that input write with
+`ATTEMPT_NOT_ACTIVE`, before completion or persistence. A controlled reproduction
+on source `373d1ab` retained the exam screen, `examSubmitted=false`, and zero
+writes. No real content or hosted progress was used.
+
+The one-line repair skips that redundant last-input capture while paused. Answers
+have already been captured by the live renderer's onChange callback; paused
+controls remain locked. The existing completion path freezes those responses,
+excludes paused elapsed time, renders results and queues its usual receipts.
+An active exam still captures its current input before completion. Canonical
+question IDs, owning versions, receipt IDs, scoring and storage shape are
+unchanged. Local assets are v127 / shell v135; no deployment is authorized by the
+repair approval, and the current protected preview does not include the fix.
+
+Focused synthetic regressions in `tests/runtime.test.cjs` passed for:
+
+- paused exam with captured answer and with a blank response;
+- paused time excluded from attempt/session and UI timer duration;
+- repeat Finish producing one answer and one session receipt;
+- active final-input capture still taking the latest answer;
+- actual timer functions waiting through pause, then expiring after resume.
+
+`node --check quiz_app.js`, `node --check service-worker.js` and
+`git diff --check` passed after the edit. The cross-file compatibility run and
+final inventory are required before committing the repair; their generated
+results are kept at `.local-reports/paused-exam-finish-sync-2026-10-25.json`.
+The initial sandbox run reported six failed Python check groups; a targeted
+checker-test probe showed Windows access-denied errors creating/cleaning its
+temporary synthetic fixtures. That failed result is retained separately as
+`.local-reports/paused-exam-finish-sync-sandbox-failed-2026-10-25.json`. The final
+run uses the same check scope outside the sandbox; only an actual PASS result
+may be accepted. This environment repair does not waive failed checks.
+
+Browser evidence: `http://127.0.0.1:4213/paused-exam-test`, an ignored loopback-only
+fixture using the actual `renderV2Quiz`, `hydrateV2Question`, timer, completion and
+results/review functions extracted from current `quiz_app.js`, plus the current
+renderer/attempt/response scripts. The fixture injects one synthetic MCQ and
+in-memory save callbacks. It does not load `auth.js`, real banks or Supabase and
+does not enter real quizzes or progress.
+
+Observed: Start exam → choose B → Pause locked both options and showed Resume;
+Finish Attempt opened Quiz Complete with 1/1 (100%), the selected response and
+explanation in locked review, Progress queued for sync, and exactly 1 answer /
+1 session local receipt. The separate three-second expiry check automatically
+completed a blank response at 0/1 with exactly 1 answer / 1 session. Browser
+warning/error logs were empty. The timer is real in this fixture, unlike the
+earlier published-menu harness. Screenshot: ignored
+`.local-reports/paused-exam-finish-2026-10-25.png`.
+
+Manual check while this local fixture is running:
+
+1. Open `http://127.0.0.1:4213/paused-exam-test`, choose **Start exam (3 minutes)**,
+   then select B. Before submission, expect no answer Check/reveal controls or
+   correctness feedback.
+2. Tap **Pause**. Expect Resume and disabled answer inputs. Wait, then press
+   **Finish Attempt** without resuming. Expect Quiz Complete, 1/1, queued status,
+   correct selected response and one local answer/session receipt.
+3. Choose **Start expiry check (3 seconds)** and leave it blank. Expect automatic
+   completion at 0/1 and one local answer/session receipt.
+
+These are synthetic local UI/logic results, not a hosted-preview account/save
+audit. Before a separately approved rollout, repeat paused Finish and timed
+completion on that exact candidate with authorized test accounts. Stage 14,
+remaining hosted/recovery/content checks and the Mechanics review hold remain
+open. Phone authoring remains deferred; it was not tested or requested again.
 
 ## Result record
 
