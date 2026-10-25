@@ -7,6 +7,15 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
+- **2026-10-25 fixed preview deployed with explicit approval:**
+  [protected v127 / shell v135 preview](https://mora-2hrmufihu-januparansindu-6726s-projects.vercel.app),
+  deployment `dpl_Hnud2Sirwgdg8cSq1H24ngkATSb9`, exact runtime source `eb96014`.
+  All 57 deployed asset/route/exclusion checks and exact-origin delivery checks
+  passed. Existing origins, unrelated settings and deployment protection are
+  unchanged. Production remains on its previous v114 / shell v122 deployment.
+  This supersedes the older candidate-location notes below, not their scoped
+  historical evidence. See [rollout record](#fixed-preview-rollout--2026-10-25).
+
 - **2026-10-25 paused exam repair (local):** owner-approved Finish while paused
   now uses responses already captured before pausing. Local assets are v127 /
   shell v135. The existing protected preview is still v126 / shell v134 and
@@ -100,7 +109,7 @@ check proves only the revision and environment named in its evidence record.
 
 | Gate | Current evidence | Required acceptance |
 | --- | --- | --- |
-| Candidate identity and regression | Protected preview `dpl_62nrRF3yEuD6S7CaQBCW2ouPg3Sq` uses source `a5f1406`, assets v126 / shell v134. The owner-approved paused-Finish fix is local v127 / shell v135. Earlier regression reports apply to their named snapshots. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report before a further rollout. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
+| Candidate identity and regression | Protected preview `dpl_Hnud2Sirwgdg8cSq1H24ngkATSb9` uses exact runtime source `eb96014`, assets v127 / shell v135. Source regression, static integrity, CORS and protection are recorded for this candidate; earlier owner phone results apply to v126 only. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report before a further rollout. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
 | Dynamic curriculum and routes | Published CS guest menu was checked on production v114; local v121 includes later parity and Stage 13 catalog/enrollment/dashboard. | Verify published/empty/archived entries, shared placements, semester/department navigation, direct links, Back/Forward, stale catalog responses and account switching on the same candidate. Do not create duplicate question banks. |
 | Stage 13 enrollment | Migrations `20261021144623` and `20261024074551` are hosted with scoped checks. Local frontend with hosted disposable accounts passed selection persistence, removal/leave/rejoin, same-tab A → B → A isolation and student admin denial. Runtime subset is on the protected preview; signed-in hosted-preview coverage remains bounded. | Accept duplicate-safe account-owned enrollment, catalog, enrolled-only dashboard and preserved progress in the signed-in browser on the exact candidate. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
 | Existing and V2 quiz flows | 2026-10-25: 29 selected synthetic attempt/student/history/retry regressions passed. Desktop synthetic browser menus opened a full-paper exam and custom one-question practice; local receipts updated unit progress and Weak Areas correctly disabled Start with zero wrong answers. This is not full hosted quiz UI/timer acceptance. | On the exact candidate, verify bundled quiz/history remains intact; V2 full paper stays in source order; selected-unit Standard/Weak/Smart and count controls use the correct immutable versions; exam feedback stays locked until submit; timer, retry, timeout and double-submit behavior remain correct. Smart redesign is deferred. |
@@ -108,7 +117,7 @@ check proves only the revision and environment named in its evidence record.
 | Offline and update resilience | Owner reported preview phone offline menus, queued completion and one history entry after reconnect/reloads PASS. Local failed-source regression and controlled shell-install lifecycle simulation passed. Native browser/phone update and rollback acceptance remains distinct. | Retain the scoped results above. Complete applicable selected-unit, missing-image/retry and native update acceptance without describing modeled worker lifecycle as a device pass. |
 | Studio authoring and publication | Local recovery/crop tests; hosted uploader/delivery exist and one paper was documented public. Phone authoring is deferred by the owner on 2026-10-25, not passed. | Resume physical touch crop/Save/zoom/autosave/restore/remove/PDF-reselection checks only if requested. If integrating additional reviewed content, separately approve and verify admin preview, explicit publish, guest/student delivery, revision conflict refusal and rollback to the prior immutable version. Do not publish or alter real content merely to complete this checklist. |
 | Real content | CS publication is documented; academic correctness is outside agent testing. | Owner reviews the exact live paper, answer keys, figures, unit labels and intended availability. Integrate further CS content only when manually reviewed and live-compatible; otherwise release existing modules as the roadmap permits. |
-| Hosted rollout and recovery | Protected v126 preview is deployed with exact delivery origin and static checks recorded. Production remained v114 at the last recorded check; it was not queried again on 2026-10-25. Previous deployment is a recorded rollback target, not a tested rollback. | After separate authorization, promote the exact reviewed build, then check the production alias and actual rollback path. Record deployment IDs, backend revisions and observed results. No push, migration or deployment is implied here. |
+| Hosted rollout and recovery | Protected v127 preview is deployed with exact delivery origin and 57 static checks recorded. Read-only production/provider checks on 2026-10-25 confirm the same prior v114 / shell v122 deployment. Previous production deployment is a recorded rollback target, not a tested rollback. | Production release remains separately authorized: stage a production build, verify that exact build and its environment, then promote it and check the production alias and actual rollback path. The preview must not be represented as an already-tested production build. No push, migration or production release is implied here. |
 
 ## One consolidated manual acceptance round
 
@@ -340,6 +349,89 @@ Only an actual PASS may be accepted; a source/doc timestamp is not verification.
 This step changes only this tracked evidence document; its diff check passed.
 Stage 14 and applicable hosted/content/rollout/recovery gates remain open.
 Phone authoring remains deferred, and Mechanics 2019 remains held for owner review.
+
+## Fixed preview rollout — 2026-10-25
+
+The owner explicitly approved **Deploy protected preview and allow its exact
+delivery origin** for the reviewed `eb96014` runtime package.
+
+- URL: https://mora-2hrmufihu-januparansindu-6726s-projects.vercel.app
+- Deployment: `dpl_Hnud2Sirwgdg8cSq1H24ngkATSb9`, READY, preview, no aliases.
+- Existing project/team: `mora-eng`, `prj_OZGTl2s4mt9K3CODLPS16GoBGbfU`,
+  `team_hbUgGTO26aPLJ16sGiKPNgFM` / `januparansindu-6726s-projects`.
+- Runtime source: `eb96014377179615c28b2773345f858f8ff0509b`, v127 / shell v135.
+  The manifest SHA-256 is
+  `a66359f2c0d3af1bcdbb6786e01958ce2a82720e1d0ab08dd0c23e0cc1b1214e`.
+  Raw deployment metadata verifies both values, plus source asset/shell versions.
+  CLI Git discovery also recorded checkout `0e3e7ec`, which differs from `eb96014`
+  only in the evidence checklist; it is not the runtime upload provenance.
+- Uploaded only the reviewed 231-file static/runtime subset. Twelve held recovered
+  Mechanics figures remain absent. No draft/test/doc/report/credential/SQL/Edge
+  source was uploaded. The same manifest and file hashes were rechecked before
+  upload, and the fresh preparation report was CURRENT with 31 suites PASS.
+- Anonymous preview access returns 302 to existing Vercel protection. Before/after
+  project reads confirm unchanged SSO/password/trusted-IP protection settings.
+- All **57 deployed static asset, route and exclusion checks passed** through
+  authenticated Vercel curl, including the versioned `quiz_app.js?v=127`, shell
+  v135, direct catalog/dashboard/admin/quiz routes, private/dev exclusions and a
+  held-figure 404. App HTML is byte-exact with at most Vercel's appended feedback
+  script. Excluded dev HTML clean-URL redirects lead to ordinary SPA, not a test
+  harness; its excluded stylesheet is 404.
+- Added only the new exact HTTPS origin to `DELIVERY_ALLOWED_ORIGINS`. The exact
+  prior four-origin public value matched its stored SHA-256 digest before the
+  append; all prior origins remain and every other setting digest is unchanged.
+  No secret credential value was inspected. New-origin OPTIONS changed from 403
+  before addition to 200 afterward. Production, localhost and all four prior
+  delivery origins still pass; an unknown origin remains 403 without allow-origin.
+- Guest CS catalog metadata returned one pastPaper entry and zero pastUnit /
+  targetNormal / targetHard entries, all 200 with the exact new allow-origin.
+  No question bodies, histories, answers or sessions were read/written by these
+  probes. The uploader origin, SQL, Edge source, live defaults and papers are
+  unchanged.
+- Production remains `dpl_Cwc3t8sh1fLmnGhY1EyVsbtX2M2M`, source
+  `99b65ed4a84e7a96fa2c2f64298d0469ccbc26f7`, v114 / shell v122. Provider reads
+  before/after return the same production ID, and public HTML/worker agree.
+  No Git push, production promotion or rollback was performed.
+
+CLI `--skip-domain` was rejected as production-only before any upload. Retrying
+with explicit `--target preview` deployed the approved candidate; no aliases
+were assigned. A Supabase CLI help read initially hit sandbox telemetry-file
+permissions; the read/mutation then used the established runtime outside the
+sandbox. These are recorded execution issues, not initial clean passes.
+The official Supabase changelog index and
+[CORS guidance](https://supabase.com/docs/guides/functions/cors) were checked;
+no SDK/CLI upgrade or CORS-handler rewrite was made.
+
+Evidence remains under ignored `.local-reports/stage14-preview-eb96014/`,
+including verified deployment metadata, static HTTP checks, delivery-origin
+before/after results, production/protection boundaries and the reviewed manifest.
+The manifest remains immutable; result/review files live outside public-source.
+Only roadmap/evidence docs change in this rollout checkpoint.
+
+### Manual check and remaining UI decision
+
+Open the new preview on a desktop browser using existing Vercel access, then
+sign into the app with an authorized test account. Browse Modules → Semester 1
+→ Computer Science → Full Past Papers → an existing published paper → Exam.
+Answer/navigate/finish normally and check results and Account → Quiz History
+after reloading. Expect verified content to load without CORS errors, a retained
+result and no duplicate completed attempt. Owner academic review remains
+separate; no new paper or held Mechanics content is published to populate a test.
+
+Native paused-Finish acceptance is **not** claimed on this hosted preview. The
+controlled local fixture supplied an explicit button wired to the real pause
+function. Current `renderV2Quiz` has no visible Pause/Resume control, and the
+existing Space handler returns for `examQuiz`. Thus the paused-Finish branch is
+repaired and deployed, but a native student V2-exam pause control is a separate
+UI gap. Do not instruct the owner to click a nonexistent control. Options for an
+owner decision: add Pause/Resume in the V2 quiz header (recommended, then check
+real pointer/keyboard behavior), or defer exposing that control. No unilateral
+UI change is included in this approved deployment.
+
+Authenticated hosted quiz/role/device acceptance, applicable production/recovery
+checks and content review remain open; static READY and origin checks do not
+complete Stage 14. Earlier phone/offline results stay scoped to v126. Phone
+authoring stays deferred, and Mechanics 2019 stays held for owner review.
 
 ## Result record
 

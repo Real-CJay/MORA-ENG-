@@ -9,14 +9,19 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-- **2026-10-25 paused V2 exam Finish repair (local):** the owner approved finishing
+- **2026-10-25 paused V2 exam Finish repair (protected preview):** the owner approved finishing
   while paused with already captured answers. Finish no longer tries to rewrite
   locked input before completing. Captured/blank responses, paused elapsed time,
   active final-answer capture, repeat submission and resumed timeout have focused
   regressions; a synthetic browser check uses the actual renderer/timer/finish
-  functions with local-only receipts. Assets v127 / shell v135 are local only;
-  the protected preview remains v126 / shell v134. Stage 14 and the phone-authoring
-  deferral remain open. See [repair evidence and manual check](release-readiness-checklist.md#paused-v2-exam-finish-repair--2026-10-25).
+  functions with local-only receipts. With explicit approval, source `eb96014`
+  is now on protected preview `dpl_Hnud2Sirwgdg8cSq1H24ngkATSb9`, assets v127 /
+  shell v135, with only its exact delivery origin added. All 57 static checks and
+  CORS/metadata/protection checks passed; production remains v114 / shell v122.
+  The 12 held recovered Mechanics figures remain excluded. V2 exam has no visible
+  Pause control; exposing one needs a separate UI decision, and the controlled
+  paused-Finish check is not a native deployed-UI pass. Stage 14 and the
+  phone-authoring deferral remain open. See [rollout and manual check](release-readiness-checklist.md#fixed-preview-rollout--2026-10-25).
 
 - **2026-10-24 approved enrollment refinement (protected preview, SQL hosted):** owner-approved option A
   adds explicit semester membership, semester-first Browse Modules, personal
