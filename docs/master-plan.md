@@ -9,14 +9,18 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-- **2026-10-25 native V2 Pause/Resume controls (local):** the owner approved
+- **2026-10-25 native V2 Pause/Resume controls (protected preview):** the owner approved
   exposing the native header control, locking answers/navigation while paused
   and retaining Finish. Practice/exam buttons now support pointer and native
   Enter/Space without shortcut interference; paused exams can finish from any
   question. Inputs and rebuilt self-assessment controls lock while paused.
-  Synthetic desktop and 390/320 px browser checks passed. Assets v128 / shell
-  v136 are local only; protected preview remains v127 / shell v135. No new
-  deployment is included. See [behavior, regressions and manual check](release-readiness-checklist.md#native-v2-pauseresume-controls--2026-10-25).
+  Synthetic desktop and 390/320 px browser checks passed. With separate explicit
+  deployment approval, exact source `33a9e69`, assets v128 / shell v136, is now on
+  protected preview `dpl_8nxKL8QN8nmJHCsCx9aka2QTuDEb`. All 57 deployed static
+  checks and exact-origin CORS/metadata checks passed. Only the resulting delivery
+  origin was added; prior origins, unrelated settings and protection are unchanged.
+  Production remains v114 / shell v122. Hosted student/device acceptance remains
+  separate; Stage 14 stays open. See [rollout and manual check](release-readiness-checklist.md#native-pauseresume-preview-rollout--2026-10-25).
 
 - **2026-10-25 paused V2 exam Finish repair (protected preview):** the owner approved finishing
   while paused with already captured answers. Finish no longer tries to rewrite
