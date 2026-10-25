@@ -7,6 +7,16 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
+- **2026-10-25 acceptance update:** owner-reported checks on the protected v126 /
+  shell v134 preview passed cold offline Computer Science paper/unit menus and
+  offline attempt completion followed by one history entry after reconnect and
+  two reloads. Controlled local source/shell failure checks retained the previous
+  copy; the shell lifecycle was modeled, not exercised on a physical device.
+  The owner explicitly deferred phone Studio authoring on 2026-10-25. Mark it
+  **deferred, not tested** and do not request it again unless the owner resumes
+  phone authoring. This does not certify that feature or complete Stage 14. See
+  [dated acceptance and deferral](2026-10-24-semester-enrollment.md).
+
 - Owner-approved semester enrollment refinement has a protected preview at assets v126 / shell
   v134: explicit semesters, optional/removable automatic module defaults and
   personal navigation (implementation commit `fe1c4b9`). Its additive migration
@@ -17,8 +27,9 @@ answers and figures belongs to the owner; do not copy that content into reports.
   remains v114. Held Mechanics figures are excluded. Local two-student A → B → A
   selection isolation passed, but does not certify the protected hosted browser
   or physical device. See
-  [enrollment refinement](2026-10-24-semester-enrollment.md). The earlier phone
-  offline timeout remains unresolved; it is not superseded by enrollment tests.
+  [enrollment refinement](2026-10-24-semester-enrollment.md). The earlier local
+  mobile automation timeout remains an inconclusive historical run; the later
+  owner-reported preview checks supply the separately scoped phone evidence above.
 
 - Mechanics 2019 has a partial local source recovery: 12 figures restored for
   17 questions; printed Q1–20 verified and draft shared context restored.
@@ -78,20 +89,21 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Gates to close before declaring Stage 14 complete
 
-Status values: **documented local**, **documented hosted**, **open**. A previous
+Status values: **documented local**, **documented hosted**, **open**, **deferred**.
+A deferred check is not a pass. A previous
 check proves only the revision and environment named in its evidence record.
 
 | Gate | Current evidence | Required acceptance |
 | --- | --- | --- |
-| Candidate identity and regression | Local candidate includes published source-limit repair at assets v125 / shell v133; earlier 26-suite baseline belonged to `1918e19`. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
+| Candidate identity and regression | Protected preview `dpl_62nrRF3yEuD6S7CaQBCW2ouPg3Sq` uses source `a5f1406`, assets v126 / shell v134; subsequent commits through `2e349a6` change evidence documents only. Earlier regression reports apply to their named snapshots. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report before a further rollout. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
 | Dynamic curriculum and routes | Published CS guest menu was checked on production v114; local v121 includes later parity and Stage 13 catalog/enrollment/dashboard. | Verify published/empty/archived entries, shared placements, semester/department navigation, direct links, Back/Forward, stale catalog responses and account switching on the same candidate. Do not create duplicate question banks. |
-| Stage 13 enrollment | Stages 13.1–13.4 are locally implemented/verified; database migration `20261021144623` is hosted with role/duplicate checks verified. Authenticated browser acceptance and frontend rollout are open. | Accept duplicate-safe account-owned enrollment, catalog, enrolled-only dashboard and preserved progress in the signed-in browser on the exact candidate. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
-| Existing and V2 quiz flows | Local synthetic practice/exam, menu and save tests; guest hosted menu only. | On the exact candidate, verify bundled quiz/history remains intact; V2 full paper stays in source order; selected-unit Standard/Weak/Smart and count controls use the correct immutable versions; exam feedback stays locked until submit; timer, retry, timeout and double-submit behavior remain correct. Smart redesign is deferred. |
+| Stage 13 enrollment | Migrations `20261021144623` and `20261024074551` are hosted with scoped checks. Local frontend with hosted disposable accounts passed selection persistence, removal/leave/rejoin, same-tab A → B → A isolation and student admin denial. Runtime subset is on the protected preview; signed-in hosted-preview coverage remains bounded. | Accept duplicate-safe account-owned enrollment, catalog, enrolled-only dashboard and preserved progress in the signed-in browser on the exact candidate. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
+| Existing and V2 quiz flows | 2026-10-25: 29 selected synthetic attempt/student/history/retry regressions passed. Desktop synthetic browser menus opened a full-paper exam and custom one-question practice; local receipts updated unit progress and Weak Areas correctly disabled Start with zero wrong answers. This is not full hosted quiz UI/timer acceptance. | On the exact candidate, verify bundled quiz/history remains intact; V2 full paper stays in source order; selected-unit Standard/Weak/Smart and count controls use the correct immutable versions; exam feedback stays locked until submit; timer, retry, timeout and double-submit behavior remain correct. Smart redesign is deferred. |
 | Account saves and permissions | Synthetic two-account/receipt tests and limited hosted read-only checks. | With authorized test accounts, verify admin/student/guest boundaries, account switch, interrupted/lost receipt retry, history/review, guest import and unchanged legacy totals. Confirm drafts are not publicly readable and no failed save is presented as synced. |
-| Offline and update resilience | Local cache tests and documented hosted guest menus. | Download complete published sources, cold reload with network off, open paper and derived-unit practice, retain pending saves, reconnect/sync once, and confirm a failed source or shell update keeps the previous working copy. Test missing images and retry. |
-| Studio authoring and publication | Local recovery/crop tests; hosted uploader/delivery exist and one paper was documented public. | If the candidate ships Studio, verify crop drag, Save tap, zoom, autosave/restore/remove and PDF reselection on a physical touch device. If integrating additional reviewed content, separately approve and verify admin preview, explicit publish, guest/student delivery, revision conflict refusal and rollback to the prior immutable version. Do not publish or alter real content merely to complete this checklist. |
+| Offline and update resilience | Owner reported preview phone offline menus, queued completion and one history entry after reconnect/reloads PASS. Local failed-source regression and controlled shell-install lifecycle simulation passed. Native browser/phone update and rollback acceptance remains distinct. | Retain the scoped results above. Complete applicable selected-unit, missing-image/retry and native update acceptance without describing modeled worker lifecycle as a device pass. |
+| Studio authoring and publication | Local recovery/crop tests; hosted uploader/delivery exist and one paper was documented public. Phone authoring is deferred by the owner on 2026-10-25, not passed. | Resume physical touch crop/Save/zoom/autosave/restore/remove/PDF-reselection checks only if requested. If integrating additional reviewed content, separately approve and verify admin preview, explicit publish, guest/student delivery, revision conflict refusal and rollback to the prior immutable version. Do not publish or alter real content merely to complete this checklist. |
 | Real content | CS publication is documented; academic correctness is outside agent testing. | Owner reviews the exact live paper, answer keys, figures, unit labels and intended availability. Integrate further CS content only when manually reviewed and live-compatible; otherwise release existing modules as the roadmap permits. |
-| Hosted rollout and recovery | Production v114 rollout documented; local v122 is newer. Previous deployment is recorded as a rollback target, not a tested rollback. | After separate authorization, stage the exact reviewed candidate, verify assets/routes/CORS and role flows, promote that same build, then check the production alias and actual rollback path. Record deployment IDs, backend revisions and observed results. No push, migration or deployment is implied here. |
+| Hosted rollout and recovery | Protected v126 preview is deployed with exact delivery origin and static checks recorded. Production remained v114 at the last recorded check; it was not queried again on 2026-10-25. Previous deployment is a recorded rollback target, not a tested rollback. | After separate authorization, promote the exact reviewed build, then check the production alias and actual rollback path. Record deployment IDs, backend revisions and observed results. No push, migration or deployment is implied here. |
 
 ## One consolidated manual acceptance round
 
@@ -100,7 +112,8 @@ physical touch device and a reviewed paper. Record the exact URL/revision in
 the result. Use local or staged frontend for pre-rollout checks; repeat the
 applicable flows on production only after an authorized rollout.
 
-1. Open `/admin` → Content Studio on the candidate. With synthetic image-bearing
+1. **Deferred by the owner on 2026-10-25; do not request unless resumed.**
+   If resumed, open `/admin` → Content Studio on the candidate. With synthetic image-bearing
    V2 JSON, open **Guided Cropping**. Crop with a finger and tap **Save Crop**;
    after **Saved locally**, reload and Restore. Expect the thumbnail. Remove it,
    wait for **Saved locally**, reload and Restore; expect **Pending**. The PDF
@@ -127,6 +140,59 @@ applicable flows on production only after an authorized rollout.
 6. On the exact staged/deployed candidate, repeat role, direct-route, offline
    and version checks. Only an approved admin should exercise a publication or
    rollback; verify student/guest visibility against that exact immutable version.
+
+## Local student-flow verification — 2026-10-25
+
+Source: `2e349a6`, assets v126 / shell v134 (unchanged runtime from preview source
+`a5f1406`). Story: select a published synthetic source or unit, start an attempt,
+complete it through the harness, and reflect its pinned local responses in the
+unit menu. No real questions, credentials, accounts or hosted saves were used.
+
+Command actually run:
+
+```powershell
+node --test tests/v2-attempt.test.cjs tests/v2-student-integration.test.cjs tests/v2-history-integration.test.cjs tests/v2-history-retry.test.cjs
+```
+
+**29 tests passed, 0 failed.** They cover exam feedback lock and frozen completion,
+paused elapsed time, immediate practice feedback, same-receipt persistence retry,
+source-version ownership, account-change refusal, legacy-history fallback,
+safe history text rendering and retry against the original wrong-answer versions
+(including the 100-source boundary).
+
+Browser: IAB desktop at `http://127.0.0.1:4212/published-menu-test`, served by the
+existing `tests/serve.cjs --published-menu` with `MORA_TEST_PORT=4212`.
+
+- Full Past Papers → 2024 → Start → Exam → No Timer opened `examQuiz` with two
+  synthetic questions, starting at source question 1. The harness finish action
+  displayed **Saved 2 answers locally only**.
+- Return to menu → Back → Unit-wise Papers → Past Paper Questions opened the
+  expected units. Empty unit 3 was Coming soon and disabled. Unit 2 showed 1/1
+  answered for its owning paper version.
+- Deselect unit 2, set Custom to 1, Start Quiz → Practice → No Timer opened one
+  unit-1 question. Finish displayed cumulative **Saved 3 answers locally only**.
+  Return showed unit 1 at 1/2 answered and 1 unseen of 2.
+- Weak Areas then showed 0 wrong automatically marked questions, 0 available and
+  disabled Start Quiz. Captured browser error/warning logs were empty.
+
+The initial sandbox server on port 4211 could not be reached by the browser; a
+loopback-only server outside the sandbox resolved it on 4212. Stale accessibility
+targets after reactive redraws required fresh state reads; subsequent actions
+worked. Neither is recorded as an application defect.
+
+Evidence screenshot: ignored `.local-reports/stage14-student-flow-2026-10-25.png`.
+Manual reproduction: start that local harness and follow the actions above.
+In-memory harness receipts/progress reset on reload. Its completion shortcut and
+renderer are test scaffolding, not the production quiz/results interface; the
+timer callback is stubbed. No live UI feedback lock, actual timer expiry, hosted
+history persistence or deployment pass is inferred from those browser actions.
+The selected Node regressions exercise those named logic boundaries only.
+
+No app fix was needed or made. Only this evidence/checklist document changed;
+its diff check passed. No full compatibility-suite rerun, new deployment,
+publication or production promotion occurred. Stage 14 stays open, including
+remaining exact-preview role/quiz/timer acceptance, owner content review and any
+later authorized production rollout/recovery. Phone authoring stays deferred.
 
 ## Result record
 
