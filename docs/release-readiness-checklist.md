@@ -7,6 +7,14 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
+- **2026-10-28 owner acceptance reaffirmed:** the owner said the requested four
+  protected-preview checks had already passed: Pause locks/freezes, Resume retains
+  question/answers, paused Finish reaches results, and the attempt remains exactly
+  once in history after reloads. Accept this as owner-reported evidence for the
+  requested v128 preview, not a fresh agent/device run. Do not ask for these again
+  without a relevant runtime change or reported failure. The owner requested
+  larger batches; see [consolidated remaining work](#consolidated-stage-14-acceptance--2026-10-28).
+
 - **2026-10-25 native Pause/Resume preview deployed with separate approval:**
   [protected v128 / shell v136 preview](https://mora-iip9rmrbm-januparansindu-6726s-projects.vercel.app),
   deployment `dpl_8nxKL8QN8nmJHCsCx9aka2QTuDEb`, runtime source `33a9e69`.
@@ -128,8 +136,8 @@ check proves only the revision and environment named in its evidence record.
 | Candidate identity and regression | Protected preview `dpl_8nxKL8QN8nmJHCsCx9aka2QTuDEb` uses runtime source `33a9e69`, v128 / shell v136, including native Pause/Resume controls. Source regression and 57 deployed static checks passed; earlier browser/phone reports remain scoped to their named environments. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report before a further rollout. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
 | Dynamic curriculum and routes | Published CS guest menu was checked on production v114; local v121 includes later parity and Stage 13 catalog/enrollment/dashboard. | Verify published/empty/archived entries, shared placements, semester/department navigation, direct links, Back/Forward, stale catalog responses and account switching on the same candidate. Do not create duplicate question banks. |
 | Stage 13 enrollment | Migrations `20261021144623` and `20261024074551` are hosted with scoped checks. Local frontend with hosted disposable accounts passed selection persistence, removal/leave/rejoin, same-tab A → B → A isolation and student admin denial. Runtime subset is on the protected preview; signed-in hosted-preview coverage remains bounded. | Accept duplicate-safe account-owned enrollment, catalog, enrolled-only dashboard and preserved progress in the signed-in browser on the exact candidate. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
-| Existing and V2 quiz flows | 2026-10-25: 29 selected synthetic attempt/student/history/retry regressions passed. Desktop synthetic browser menus opened a full-paper exam and custom one-question practice; local receipts updated unit progress and Weak Areas correctly disabled Start with zero wrong answers. This is not full hosted quiz UI/timer acceptance. | On the exact candidate, verify bundled quiz/history remains intact; V2 full paper stays in source order; selected-unit Standard/Weak/Smart and count controls use the correct immutable versions; exam feedback stays locked until submit; timer, retry, timeout and double-submit behavior remain correct. Smart redesign is deferred. |
-| Account saves and permissions | Synthetic two-account/receipt tests, limited hosted read-only checks and the 2026-10-25 local results-UI lost-acknowledgement/retry check below. Hosted account acceptance remains separately scoped. | With authorized test accounts, verify admin/student/guest boundaries, account switch, interrupted/lost receipt retry, history/review, guest import and unchanged legacy totals. Confirm drafts are not publicly readable and no failed save is presented as synced. |
+| Existing and V2 quiz flows | Owner reaffirmed on 2026-10-28 that the requested v128 Pause/Resume, paused Finish, retained answers and exactly-once history/reload checks had passed. Earlier synthetic menu/progress, timer, retry and completion evidence remains scoped as recorded below. | Preserve accepted checks; do not repeat them without a relevant change or failure. Consolidate any remaining bundled/mixed-unit/order/feedback acceptance into one user-flow batch. Smart redesign stays deferred. |
+| Account saves and permissions | Owner-reported v128 completion/history persistence accepted on 2026-10-28. Synthetic two-account/receipt tests, local frontend with hosted disposable enrollment accounts, scoped hosted permission checks and the local lost-acknowledgement/retry check remain recorded separately. | Exactly-once history is accepted. Close only genuinely uncovered role/account/integration boundaries in one batch with authorized test accounts; keep drafts private and failed saves distinct from synced results. |
 | Offline and update resilience | Owner reported preview phone offline menus, queued completion and one history entry after reconnect/reloads PASS. Local failed-source regression and controlled shell-install lifecycle simulation passed. Native browser/phone update and rollback acceptance remains distinct. | Retain the scoped results above. Complete applicable selected-unit, missing-image/retry and native update acceptance without describing modeled worker lifecycle as a device pass. |
 | Studio authoring and publication | Local recovery/crop tests; hosted uploader/delivery exist and one paper was documented public. Phone authoring is deferred by the owner on 2026-10-25, not passed. | Resume physical touch crop/Save/zoom/autosave/restore/remove/PDF-reselection checks only if requested. If integrating additional reviewed content, separately approve and verify admin preview, explicit publish, guest/student delivery, revision conflict refusal and rollback to the prior immutable version. Do not publish or alter real content merely to complete this checklist. |
 | Real content | CS publication is documented; academic correctness is outside agent testing. | Owner reviews the exact live paper, answer keys, figures, unit labels and intended availability. Integrate further CS content only when manually reviewed and live-compatible; otherwise release existing modules as the roadmap permits. |
@@ -627,6 +635,57 @@ Generated evidence is under `.local-reports/stage14-preview-33a9e69/`:
 No hosted signed-in/native-UI or physical-phone pass is inferred. The earlier
 synthetic browser results remain local evidence. Phone authoring stays deferred,
 Mechanics 2019 stays held, and applicable Stage 14 acceptance gates remain open.
+
+## Consolidated Stage 14 acceptance — 2026-10-28
+
+### Owner acceptance and work size
+
+The owner explicitly reaffirmed that the four requested v128 preview checks had
+already passed. Record the assertion on this date; the original execution date,
+browser and device were not supplied. The accepted scope is Pause freeze/locks,
+Resume retaining the question/answers, paused Finish reaching results with answers,
+and one history entry retained after reloads. This is owner-reported acceptance,
+not an agent screenshot, a new device run or certification of every Stage 14 gate.
+
+The duplicate request was unnecessary. Subsequent work should group complete
+user journeys and report one consolidated result, with one decision only where
+an actual scope/access/deployment boundary requires it. This changes working
+granularity within Stage 14, not stage numbering, app architecture, test claims
+or the owner's explicit deployment/publication guardrails.
+
+### Remaining evidence reviewed as one batch
+
+| Area | Evidence retained / action | Remaining practical boundary |
+| --- | --- | --- |
+| V128 exam completion | Owner PASS for Pause/Resume, paused Finish, retained answers and one history entry after reloads; focused local regressions and synthetic browser checks already recorded. | No repeated micro-check request. A relevant code change or actual failure would justify focused rechecking. |
+| Curriculum/enrollment/account isolation | Existing synthetic curriculum/semester/dashboard/progress checks, local frontend with hosted disposable students A → B → A and scoped hosted ownership checks are retained. | Full protected-candidate account/role/navigation matrix is not newly agent-verified. Keep it as one integrated acceptance boundary, not separate prompts per button/account. |
+| Offline content and sync | Owner phone cold offline menus and queued attempt → reconnect → exactly-once history PASS are retained at v126, with failed source-update regressions. | These are not a native service-worker upgrade/rollback pass or a v128 phone rerun. Do not ask the owner to repeat them merely because documentation changed. |
+| Native shell update recovery | An ignored loopback fixture was prepared from the current worker to exercise failed install, retained shell/subject cache, repaired activation and network-failed reopen with native browser APIs. It substitutes a synthetic shell/dependencies, localizes the CDN dependency and varies fixture cache-version labels. | Browser permission to the new loopback origin was declined before navigation, so the fixture was not executed in a browser. No native lifecycle PASS is claimed, and no alternate browser route was attempted. Existing modeled checks remain modeled. |
+| Automated release coverage | All 33 suites in the complete compatibility manifest PASS, including guest statistics and legacy security that were outside the prior 31 selected suites. Content-safe output only; no live mutations or question inspection. Generated report: `.local-reports/stage14-consolidated-2026-10-28.json`. | Full-suite fingerprint was CURRENT before this result-only documentation edit. Runtime is unchanged; the report precedes that edit and the evidence commit. It does not certify hosted UI, physical devices or an actual production rollback. |
+| Real content and authoring | Mechanics 2019 remains held and its recovered figures excluded from previews. Phone Studio authoring remains owner-deferred. No new publication or real-content inspection. | These holds are not new failed quiz checks. The roadmap permits release of existing modules without integrating additional unreviewed papers. Broader publication/authoring acceptance is not silently granted. |
+| Production release | Protected v128 rollout/static/origin/protection evidence and the recorded v114 production recovery target are retained. No new deployment or provider mutation in this review. | Production needs its own explicit approval and a staged production build verified in its production environment. Preview PASS is not an actual promotion/rollback test. |
+
+### Batch result and handoff
+
+Runtime remains `33a9e69`, v128 / shell v136; this review changes supporting
+documentation only. Browser access had been declined for Vercel and was also
+declined for the new loopback check. No access/protection setting was weakened,
+no blocked UI action was retried through another surface, and no credential was
+requested. This is a concrete verification limitation, not evidence of an app bug.
+
+Do not declare all Stage 14 gates complete from the accepted four-step story.
+Keep the remaining protected-candidate integration, native update/recovery and
+separately authorized production boundaries visible as larger work units. Do not
+restart already accepted checks, defer progress on unrelated evidence gathering,
+or request phone upload/authoring unless the owner resumes it.
+
+To inspect this handoff, read the current evidence baseline and this matrix;
+the protected preview URL remains the v128 URL recorded above. No new owner
+manual test is required by this documentation update. If native browser testing
+is resumed later with access granted, the local fixture's four labeled controls
+cover baseline → failed update → repaired update → network-failed reopen as one
+sequence; expected results are retained old/saved content on failure, successful
+new activation afterward and a usable cached shell. It is not deployed.
 
 ## Result record
 

@@ -9,6 +9,17 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-28 Stage 14 consolidated acceptance:** the owner reaffirmed that the
+  requested protected-v128 Pause/Resume, paused Finish, retained-answer and
+  exactly-once history/reload checks had already passed. Record these as
+  owner-reported acceptance; do not request them again without a relevant change
+  or concrete failure. The owner requested larger work batches. Continue the
+  existing Stage 14 as complete user-flow/release-readiness batches, preserving
+  explicit deployment approval and existing content boundaries. Browser access
+  was declined for both the protected preview and a new isolated local native
+  worker check; neither is an agent-run browser pass. Phone authoring remains
+  deferred and Mechanics 2019 held. See [one consolidated readiness record](release-readiness-checklist.md#consolidated-stage-14-acceptance--2026-10-28).
+
 - **2026-10-25 native V2 Pause/Resume controls (protected preview):** the owner approved
   exposing the native header control, locking answers/navigation while paused
   and retaining Finish. Practice/exam buttons now support pointer and native
