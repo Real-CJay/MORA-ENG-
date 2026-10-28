@@ -9,6 +9,20 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-28 production candidate prepared; Januda configuration decision:**
+  exact reviewed runtime `33a9e69` (v128 / shell v136) now has a local production-
+  target build using the existing project's production settings. All 228 static
+  output files and the Node 24 handler match reviewed source bytes; the held
+  Mechanics figures and private/dev files remain excluded. No deployment occurred.
+  Non-decrypted environment metadata exposes a concrete pre-existing gap:
+  Januda needs Supabase server settings and an AI provider key, while production
+  lists only the older JWT secret. The unchanged handler returns 503 in a local
+  synthetic missing-configuration reproduction without network requests. Stop at
+  this environment boundary and obtain the owner's choice before secrets/provider
+  activation or production release. Existing passed checks remain accepted; other
+  Stage 14 integration/recovery gates stay scoped as recorded. See
+  [candidate, recovery plan and decision](release-readiness-checklist.md#production-candidate-and-environment-blocker--2026-10-28).
+
 - **2026-10-28 Stage 14 consolidated acceptance:** the owner reaffirmed that the
   requested protected-v128 Pause/Resume, paused Finish, retained-answer and
   exactly-once history/reload checks had already passed. Record these as

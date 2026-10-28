@@ -7,6 +7,14 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
+- **2026-10-28 production preparation found an environment blocker:** the reviewed
+  v128 runtime builds locally with production project settings, and all 228 static
+  outputs plus the Node 24 handler match their source hashes. The production
+  Januda environment lacks the handler's required Supabase connection settings
+  and provider credentials; a local synthetic reproduction returns 503 before any
+  network call. This predates v128. No deployment or secret change occurred.
+  See [complete candidate and recovery decision](#production-candidate-and-environment-blocker--2026-10-28).
+
 - **2026-10-28 owner acceptance reaffirmed:** the owner said the requested four
   protected-preview checks had already passed: Pause locks/freezes, Resume retains
   question/answers, paused Finish reaches results, and the attempt remains exactly
@@ -686,6 +694,103 @@ is resumed later with access granted, the local fixture's four labeled controls
 cover baseline → failed update → repaired update → network-failed reopen as one
 sequence; expected results are retained old/saved content on failure, successful
 new activation afterward and a usable cached shell. It is not deployed.
+
+## Production candidate and environment blocker — 2026-10-28
+
+### Complete local release preparation
+
+The owner requested continuing in larger batches. This batch froze the exact
+reviewed runtime, inspected the production project/configuration without changing
+it, built a local production artifact and prepared one staging/promotion/recovery
+plan. Production staging and promotion remain separately authorized actions.
+
+- Source: `33a9e69b263bf1e54dafbafe3d17ab42b23f6b44`, v128 / shell v136.
+  Current evidence HEAD before preparation: `7798e88`; its intervening changes
+  from the runtime source are documentation only.
+- Existing project/team: mora-eng / `prj_OZGTl2s4mt9K3CODLPS16GoBGbfU` /
+  `team_hbUgGTO26aPLJ16sGiKPNgFM`. Read-only provider inspection and CLI project
+  inspection from the candidate folder confirmed this target, Other framework,
+  Node 24, root '.', and unchanged deployment protection.
+- Exactly 231 reviewed source files / 133,312,427 bytes, matching the v128 preview
+  runtime subset. All 12 held Mechanics figures remain excluded.
+- Vercel CLI 62.2.0 production settings/environment pull and `build --prod`
+  succeeded locally. The CLI could not pull the existing protected JWT secret and
+  wrote a placeholder; no secret value was decrypted or printed. No value was set.
+- Build verification: all **228 static output files** match reviewed SHA-256
+  hashes; the Node 24 function handler is byte-identical to reviewed API source.
+  Its generated environment map is empty. There are no unexpected public output
+  paths or private/dev/test/report/SQL/Edge/credential files in static output.
+- Build manifest SHA-256:
+  `68473ddbe6d6c4ef1b72bc8fab9f29ce0feea377263d3e4bc94892024068e6e6`.
+  Local folder: `.local-reports/stage14-production-33a9e69-2026-10-28/`;
+  artifact: `public-source/.vercel/output/`. This is not a deployed production build.
+- The build reported pending npm install-script notices for two packages but
+  completed successfully without approving those scripts. No build-step rewrite,
+  package/source change or dependency installation approval override was made.
+
+### Concrete failure boundary
+
+Non-decrypted Vercel project environment metadata lists only
+`SUPABASE_JWT_SECRET` for production, with `hiddenProductionEnvCount: 0`.
+The actual `/api/januda` handler requires `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` for trusted authentication/shared rate limiting, and
+`OPENROUTER_API_KEY` or `GROQ_API_KEY` for a selected AI provider. The listed JWT
+secret does not supply those settings. No secret values were needed to find this.
+
+The API handler's Git blob is identical in current production source `99b65ed`
+and candidate `33a9e69`: `95e8f33221ff6d13a1f9d0d89ce6c2d75a9b4b86`.
+This is a pre-existing configuration gap, not a newly introduced quiz regression.
+A synthetic local request to the actual handler with the required connection
+settings absent returned **503**, with **zero external requests**. This reproduces
+the configuration failure without a live AI call, provider charge, real question,
+user token or progress write. It does not claim a live production AI test.
+
+Stop Januda verification at this boundary. Do not bypass trusted rate limiting,
+move privileged/provider keys into browser code, activate a paid service or change
+secrets merely to make the production artifact appear ready. Required Tier 3 choice:
+
+1. **Recommended:** repair the existing server configuration, then verify Januda's
+   complete auth → shared limiter → provider → response journey as one batch.
+   Keep credentials in server-side settings and obtain explicit provider/cost
+   scope. Production promotion is not included in this choice.
+2. Keep production unchanged and defer production release.
+
+### Recovery plan and release conditions
+
+The full proposal is the ignored `RELEASE-AND-RECOVERY.md` beside
+`source-manifest.json`, `build-manifest.json`, `environment-metadata.json` and
+`build-verification.json`. It records the exact files, missing settings, failed
+local reproduction, commands and boundaries without secret values.
+
+After resolving the blocker and applicable integration/recovery acceptance, an
+explicitly approved staging run must deploy a **production-target** artifact
+without assigning domains (`--prebuilt --prod --skip-domain`), verify that exact
+deployment/environment, then obtain explicit promotion approval. Do not promote
+the preview and describe the resulting production rebuild as already tested.
+Any exact staged delivery-origin allowance must be included in its approval.
+
+Read-only provider inspection confirms the existing production recovery target
+`dpl_Cwc3t8sh1fLmnGhY1EyVsbtX2M2M`, source
+`99b65ed4a84e7a96fa2c2f64298d0469ccbc26f7`, documented v114 / shell v122.
+Before promotion, leave aliases unchanged when staging fails. After promotion,
+rollback to the recorded deployment is a production mutation needing explicit
+scope/approval. Verify aliases and served versions afterward; Vercel rollback
+also disables automatic alias assignment until later promotion restores it.
+Frontend rollback does not undo database changes, secrets, saved progress or
+already-installed browser workers. The rollback is planned, not exercised.
+
+No app source, auth, save keys, curriculum, backend settings or production alias
+was changed. No browser access was retried after the prior permission denials.
+The owner's accepted Pause/Resume/Finish/history and previous offline/sync checks
+remain accepted; no repeat is requested. Phone authoring stays deferred and
+Mechanics 2019 held. The complete 33-suite result recorded in the previous batch
+remains runtime evidence; this local build does not replace missing hosted/native
+acceptance or complete Stage 14.
+
+To review this local-only handoff, inspect the candidate/recovery proposal and
+`build-verification.json`. Expected result: build integrity PASS, with full-app
+production release blocked by environment configuration. Production should still
+point to the recorded deployment. No manual quiz replay is needed for this batch.
 
 ## Result record
 
