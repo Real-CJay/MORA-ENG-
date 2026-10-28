@@ -7,6 +7,14 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
+- **2026-10-28 owner decision: Januda deferred until the framework is established.**
+  The owner will repair the AI later. Treat the environment finding below as
+  deferred AI work, not an automatic blocker for core quiz-framework readiness.
+  No server-secret/provider/AI-UI change is authorized. Continue curriculum,
+  semester/module enrollment, content delivery, attempts, progress and offline
+  recovery as consolidated Stage 14 batches. Existing accepted checks stay passed;
+  the remaining integration/recovery and explicit deployment gates remain real.
+
 - **2026-10-28 production preparation found an environment blocker:** the reviewed
   v128 runtime builds locally with production project settings, and all 228 static
   outputs plus the Node 24 handler match their source hashes. The production
@@ -745,6 +753,11 @@ settings absent returned **503**, with **zero external requests**. This reproduc
 the configuration failure without a live AI call, provider charge, real question,
 user token or progress write. It does not claim a live production AI test.
 
+Owner disposition after this proposal: **deferred until the core framework is
+established**. The choice below is retained as the historical escalation, not an
+unanswered setup request or a mandatory prerequisite for core quiz release.
+Do not resume AI configuration or alter its UI without the owner resuming it.
+
 Stop Januda verification at this boundary. Do not bypass trusted rate limiting,
 move privileged/provider keys into browser code, activate a paid service or change
 secrets merely to make the production artifact appear ready. Required Tier 3 choice:
@@ -762,7 +775,10 @@ The full proposal is the ignored `RELEASE-AND-RECOVERY.md` beside
 `build-verification.json`. It records the exact files, missing settings, failed
 local reproduction, commands and boundaries without secret values.
 
-After resolving the blocker and applicable integration/recovery acceptance, an
+For a release including working Januda, resolve its configuration first. The owner
+has since deferred that AI repair; it must not hold up core framework work. For
+any core-only release, explicitly carry the AI deferral and resolve applicable
+integration/recovery acceptance. An
 explicitly approved staging run must deploy a **production-target** artifact
 without assigning domains (`--prebuilt --prod --skip-domain`), verify that exact
 deployment/environment, then obtain explicit promotion approval. Do not promote
@@ -788,9 +804,11 @@ remains runtime evidence; this local build does not replace missing hosted/nativ
 acceptance or complete Stage 14.
 
 To review this local-only handoff, inspect the candidate/recovery proposal and
-`build-verification.json`. Expected result: build integrity PASS, with full-app
-production release blocked by environment configuration. Production should still
-point to the recorded deployment. No manual quiz replay is needed for this batch.
+`build-verification.json`. Expected result: build integrity PASS, with the original
+AI configuration finding retained and now owner-deferred. The generated report
+predates that scope decision; it does not imply AI setup is still required before
+core framework work. Production should still point to the recorded deployment.
+No manual quiz replay or AI-setup question is needed for this deferral.
 
 ## Result record
 

@@ -9,6 +9,15 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-28 owner deferred Januda until after the framework:** the owner will
+  repair Januda Ayya AI later, after establishing the core quiz framework.
+  The AI environment finding below is retained as deferred work, not a blocker
+  for completing the core curriculum/enrollment/quiz/progress/offline framework.
+  Do not configure secrets, activate providers, change AI UI or request AI setup
+  while this deferral stands. Continue Stage 14 in complete framework work batches;
+  preserve accepted checks, the phone-authoring deferral and the Mechanics hold.
+  This does not approve a new deployment or declare remaining acceptance passed.
+
 - **2026-10-28 production candidate prepared; Januda configuration decision:**
   exact reviewed runtime `33a9e69` (v128 / shell v136) now has a local production-
   target build using the existing project's production settings. All 228 static
