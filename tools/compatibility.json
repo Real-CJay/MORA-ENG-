@@ -184,7 +184,7 @@
     },
     "enrollment-progress": {
       "revision": 1,
-      "paths": ["tests/enrollment-progress-database.test.cjs", "tests/enrollment-progress-client.test.cjs", "tests/enrolled-dashboard.browser.cjs", "auth.js", "js/app_enrollments.js", "js/app_progress_outbox.js", "js/curriculum_registry.js", "js/curriculum_module_adapter.js", "supabase/migrations/*_user_module_enrollments.sql", "supabase/migrations/*_progress_receipts_and_rate_limits.sql", "supabase/migrations/*_v2_personal_progress.sql", "supabase/migrations/*_v2_attempt_answer_links.sql", "docs/stage-13-4-progress-preservation.md", "docs/master-plan.md", "docs/release-readiness-checklist.md"],
+      "paths": ["tests/enrollment-progress-database.test.cjs", "tests/enrollment-progress-client.test.cjs", "tests/framework-integration.test.cjs", "tests/enrolled-dashboard.browser.cjs", "auth.js", "js/app_enrollments.js", "js/app_progress_outbox.js", "js/curriculum_registry.js", "js/curriculum_module_adapter.js", "supabase/migrations/*_user_module_enrollments.sql", "supabase/migrations/*_progress_receipts_and_rate_limits.sql", "supabase/migrations/*_v2_personal_progress.sql", "supabase/migrations/*_v2_attempt_answer_links.sql", "docs/stage-13-4-progress-preservation.md", "docs/master-plan.md", "docs/release-readiness-checklist.md"],
       "tests": ["enrollment-progress", "enrollments", "enrolled-dashboard", "curriculum-runtime", "v2-progress", "runtime", "offline", "sync"],
       "manual": "Record signed-in history/counts before and after unenroll/re-enroll and reload; verify original attempt version, second-account isolation and pending save recovery. Use synthetic fixtures for rename/shared/archive. Local regressions do not replace hosted or physical-device acceptance."
     },

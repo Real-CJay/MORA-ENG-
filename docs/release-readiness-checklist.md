@@ -7,6 +7,14 @@ answers and figures belongs to the owner; do not copy that content into reports.
 
 ## Evidence baseline
 
+- **2026-10-28 connected framework integration passed locally:** actual clients
+  and quiz start/Finish now run together against real isolated migration SQL,
+  with synthetic publication, account isolation, offline completion, lost cloud
+  acknowledgement, receipt replay and history preservation. Two focused tests
+  passed and are permanently part of enrollment-progress compatibility coverage.
+  This is connected client/database evidence, not a browser or hosted/device pass.
+  See [full journey and remaining boundaries](#connected-core-framework-journey--2026-10-28).
+
 - **2026-10-28 owner decision: Januda deferred until the framework is established.**
   The owner will repair the AI later. Treat the environment finding below as
   deferred AI work, not an automatic blocker for core quiz-framework readiness.
@@ -809,6 +817,91 @@ AI configuration finding retained and now owner-deferred. The generated report
 predates that scope decision; it does not imply AI setup is still required before
 core framework work. Production should still point to the recorded deployment.
 No manual quiz replay or AI-setup question is needed for this deferral.
+
+## Connected core-framework journey — 2026-10-28
+
+### Scope and actual results
+
+This batch closes a specific test-coverage gap: earlier isolated tests did not
+drive semester selection, published quiz completion and receipt-backed history
+through the same client/database journey. It adds
+`tests/framework-integration.test.cjs` to the existing enrollment-progress group
+in `tools/check_sync.py` and maps the file in `tools/compatibility.json`.
+There is no new stage, app feature, migration, hosted write or deployment.
+
+`node --test tests/framework-integration.test.cjs`: **2 tests passed**.
+
+1. **One complete synthetic student journey:**
+   - Apply the actual curriculum, enrollment and progress migrations in isolated
+     PGlite PostgreSQL. Normal student A joins Semester 1 through the actual
+     semester client/RPC; the configured module default appears through the real
+     module client and personal-dashboard model. Catalog and route resolution
+     confirm the published placement and canonical module key.
+   - Download a hash-verified synthetic paper through the actual published cache;
+     disable the fixture network; start the actual V2 exam from its saved copy
+     with no content transport calls. Original source order remains intact.
+   - Answer the first question, leave the second blank and invoke the actual
+     Finish function twice. The real attempt controller/save helpers/outbox retain
+     exactly two linked answer operations and one session, with score 1/2. Pending
+     review opens while the cloud transport is unavailable and retains the blank.
+   - Reconnect as student B. B sees no A modules or history, cannot replay A's
+     queued operations, and receives zero rows even when explicitly querying A's
+     session owner through the real database RLS policies.
+   - Return to A; let the first save commit in PostgreSQL, then inject loss of its
+     acknowledgement. The outbox keeps all retry data. Replay uses real server
+     receipts, yielding one cloud quiz session and two attempt-answer links.
+     Two fresh history/review reads retain the selected answer and blank without
+     duplicate sessions. These are database reads, not browser reloads.
+   - Remove the automatic module and repeat Join: it stays removed. Explicit
+     Leave → Rejoin reapplies current defaults, matching the approved contract.
+     Join Semester 2's department/stream appearance: one canonical module has two
+     locations. Rename through the actual revision-aware admin SQL write path;
+     student labels update while module keys, saved history and attempt review
+     stay intact. B remains unable to open A's attempt afterward.
+2. **Load/account race:** hold the synthetic published response while A starts an
+   exam; switch to B before delivery resolves. The actual start function refuses
+   to install A's attempt, leaves no queued progress and exposes no A modules to B.
+
+The initial harness construction exposed missing fixture prerequisites and an
+incorrect test assumption about explicit rejoin defaults. Published metadata,
+runtime dependency and baseline owner-read policy were supplied, and rejoin/rename
+actions were aligned with the existing approved contracts. No production code was
+changed to make the tests pass, and no application defect is claimed from those
+fixture failures.
+
+### Boundaries and verification
+
+The suite runs actual classic-script clients, content validation/response/attempt
+modules, extracted application start/Finish and auth save/history functions,
+IndexedDB outbox logic and real migration SQL. A narrow synthetic query adapter
+connects the Supabase-client call shapes to owner-scoped PostgreSQL transactions.
+That adapter does not contact Supabase or emulate browser SSO. IndexedDB is the
+existing fake-indexeddb test implementation; rendered screens, real DOM events,
+physical-device storage and native worker lifecycle are not tested here.
+
+The generated full compatibility report is
+`.local-reports/framework-integration-sync-2026-10-28.json`. Accept only its actual
+suite results, review/unmapped status and current fingerprint before committing;
+the isolated two-test result does not replace the required compatibility gate.
+Syntax/diff checks accompany this test/tooling change. No real question text,
+figures, exports, hosted credentials or user progress were inspected.
+
+Runtime remains source `33a9e69`, assets v128 / shell v136. The previously prepared
+production artifact is unchanged. Januda and phone authoring remain deferred;
+Mechanics 2019 remains held and excluded. The owner's passed Pause/Resume/Finish,
+history/reload and earlier phone offline/sync acceptance remain accepted.
+
+The remaining integration boundary is now specifically real browser
+rendering/events/route navigation and the deployed auth/transport environment,
+plus native update/recovery and separately authorized production rollout. Do not
+describe the whole framework as untested or ask for the accepted button checks
+again. This local suite does not itself complete Stage 14.
+
+To inspect this work locally, run
+`node --test tests/framework-integration.test.cjs` from the repository root.
+Expect the connected journey and delayed-load/account-switch case to pass, with
+no browser opening or hosted/network side effects. No repeat owner manual test
+or new deployment is required for this regression-coverage change.
 
 ## Result record
 

@@ -9,6 +9,19 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-28 connected core-framework integration (local):** two new synthetic
+  regressions connect the actual semester/module clients, published loader/cache,
+  quiz start/Finish, attempt controller, durable outbox and history/review helpers
+  to the real migrations in isolated PostgreSQL. The complete student journey
+  passes offline start/completion, A → B → A isolation, lost-acknowledgement retry,
+  one cloud session, opt-out/leave/rejoin, shared placements and revision-aware
+  rename with retained history. A second case refuses a delayed quiz load after
+  an account switch. No application failure or runtime repair was established.
+  The checker now includes these tests in enrollment-progress. This narrows the
+  integration evidence gap without claiming browser/SSO/native-worker acceptance.
+  Runtime stays v128 / shell v136; Januda remains deferred. See
+  [journey, limits and verification](release-readiness-checklist.md#connected-core-framework-journey--2026-10-28).
+
 - **2026-10-28 owner deferred Januda until after the framework:** the owner will
   repair Januda Ayya AI later, after establishing the core quiz framework.
   The AI environment finding below is retained as deferred work, not a blocker
