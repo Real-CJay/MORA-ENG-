@@ -9,15 +9,15 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-### Status at a glance — 2026-10-29
+### Status at a glance — 2026-10-30
 
 This is the current status. Superseded checkpoints are retained only in
 [the historical record](release-history-through-2026-10-29.md).
 
 - **Current stage:** Stage 14, quiz release readiness. Stages 15–19 have not begun.
 - **Public app:** https://mora-eng.vercel.app — v114 / shell v122.
-- **Current release candidate:** https://mora-br1h1b6hr-januparansindu-6726s-projects.vercel.app/dashboard
-  — protected preview v129 / shell v137, runtime `8bc71b2`. Use this link to review the new
+- **Current release candidate:** https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard
+  — protected preview v130 / shell v138, runtime `88c213b`. Use this link to review the new
   framework. Earlier preview URLs are historical test deployments.
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
@@ -34,7 +34,7 @@ This is the current status. Superseded checkpoints are retained only in
   secondary public origin decision, obtain public promotion approval, and verify
   release/recovery. No public promotion has been authorized.
 - **Local follow-up:** enrollment loading now avoids reporting zero enrollment
-  while authentication/membership is pending. This edit is deployed on the current protected v129 preview.
+  while authentication/membership is pending. This edit is deployed on the current protected v130 preview; signed-in delayed reload passed on 2026-10-30.
 - **Next:** after Stage 14, discuss Smart selection; then Stage 15 mobile/cost
   decision, Stage 16 free store release, Stage 17 lessons, Stage 18 subscriptions,
   Stage 19 coding practice. These remain plans, not implementation approvals.

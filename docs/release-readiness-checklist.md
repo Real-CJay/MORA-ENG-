@@ -1,4 +1,4 @@
-# Current release checklist — 2026-10-29
+# Current release checklist — 2026-10-30
 
 Stage 14 remains open. This checklist adds no deployment approval.
 
@@ -7,7 +7,7 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | Purpose | Link | Version |
 | --- | --- | --- |
 | Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
-| Review the candidate | [Staged My Modules](https://mora-br1h1b6hr-januparansindu-6726s-projects.vercel.app/dashboard) | v129 / shell v137 |
+| Review the candidate | [Staged My Modules](https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard) | v130 / shell v138 |
 | Local repairs | Your local development server | Same loading fix as current protected staging |
 
 Older previews are historical evidence, not alternative current candidates.
@@ -25,10 +25,8 @@ The staging browser may be signed into a disposable test student.
 
 ## Remaining work
 
-- Hosted slow-reload acceptance found a transient false zero in v129. A local
-  follow-up covers catalog loading and signed-in membership initialization; it
-  requires a new staged package and the same delayed-reload check.
-- The v129 loading repair is staged; obtain separate approval for any public rollout.
+- The hosted loading-state follow-up passed on v130; preserve its evidence.
+- Obtain separate approval for any public rollout.
 - Resolve the secondary-address delivery policy, then obtain explicit release approval.
 - Promote only the approved exact package and verify public routing, delivery and recovery.
 - Close Stage 14 with the exact release evidence; then discuss Smart before Stage 15.
@@ -41,34 +39,34 @@ The staging browser may be signed into a disposable test student.
 - Other V2 paper candidates: prepared does not mean academically approved or published.
 - Auto-enroll settings: supported, but live defaults have not been enabled.
 
-## Current protected staging — 2026-10-29
+## Current protected staging — 2026-10-30
 
-Owner approved staging only; public v114 is retained. Runtime `8bc71b2`, assets
-v129 / shell v137, is deployed as `dpl_5QwK28Keg8iD8qHXaeJbuj5kb6rp` on the
-existing mora-eng project. Target is preview (API target null), READY, with no
-assigned aliases. A protected preview was chosen to avoid the production alias
-assignment encountered during the prior staging operation.
+Owner approved staging only. Runtime `88c213b`, assets v130 / shell v138, is READY
+on the existing mora-eng project as `dpl_4Y6xd1PJ6xdPcXDouftfFWV98e6p`.
+It is a preview (API target null), protected by Vercel Authentication, with no
+assigned aliases. All 57 deployed file/route/exclusion checks passed against the
+reviewed 231-file package; 12 held Mechanics figures remain excluded. The 24
+preparation compatibility suites passed before deployment.
 
-Only this deployment's exact HTTPS origin was added to DELIVERY_ALLOWED_ORIGINS.
-Configured origins increased from 7 to 8; all prior origins and unrelated secret
-digests were preserved. The secondary public origin was not added. New and prior
-allowed origins pass; an unknown origin returns 403. Anonymous preview access
-returns 302 and retains Vercel Authentication. Both public addresses still point
-to `dpl_Cwc3t8sh1fLmnGhY1EyVsbtX2M2M`; the canonical public HTML serves v114.
+Only this preview's exact delivery origin was added (8 → 9 configured origins).
+All prior origins and unrelated setting digests were preserved. Delivery metadata
+and origin checks pass; unknown origins remain refused and anonymous preview
+access returns 302. Both public addresses still point to the prior v114 deployment.
+The secondary public origin was not added. No migration, publication or AI change.
 
-The package contains 231 reviewed source files; 12 held Mechanics figures are
-excluded. All 57 deployed file/route/exclusion checks passed with exact source
-hashes (allowing only the documented Vercel feedback script on HTML).
-The 24 affected compatibility suites passed before packaging. Guest
-browser acceptance passed Dashboard's sign-in state, semester catalog, Semester
-1 module list and CS paper/unit menus (80 questions); no warnings/errors were
-captured. No question was opened or attempt completed. Existing signed-in,
-quiz/history and phone results retain their earlier version-specific scope.
+The existing disposable student signed in with Semester 1 membership. Under the
+same 6-second network latency that exposed v129's bug, Home showed Loading,
+then one enrolled semester with a cached-curriculum timeout notice. After normal
+networking was restored, Retry curriculum showed Loading then one enrolled
+semester with the notice cleared. No false zero was observed in these snapshots;
+this was not continuous frame capture or a physical-device test. No question was
+opened and no attempt completed. Earlier quiz/phone acceptance retains its scope.
 
-Evidence lives in `.local-reports/release-v129-2026-10-29/`: source/build manifests,
-`verification.json`, `staged-http-results.json`, `staged-delivery-origin-change.json`,
-`delivery-verification.json`, `deployment-target.json` and `staging-menu.png`.
-No public promotion, database migration, publication or AI change occurred.
+Evidence: `.local-reports/release-v130-2026-10-30/` contains source/build manifests,
+`verification.json`, `deployment-target.json`, `staged-http-results.json`,
+`staged-delivery-origin-change.json`, `delivery-verification.json`,
+`hosted-loading-acceptance.json`, `loading.txt`, `settled.txt`, `loading.png` and
+`recovered.png`. No public promotion occurred.
 
 ## Cleanup verification — 2026-10-29
 
@@ -87,33 +85,6 @@ must load both 80-question menus. My Modules must request sign-in for guests.
 With a signed-in account, reload Home with slow networking: My Semesters should
 show Loading followed by the confirmed count, or Unavailable on request failure.
 The renderer's synthetic checks do not certify hosted authentication timing.
-
-## Hosted slow-reload follow-up — 2026-10-29
-
-A disposable student joined Semester 1 on protected v129. With 6-second desktop
-network latency, a real Home reload briefly displayed zero enrolled before
-settling to one. Therefore the hosted loading check failed; the earlier synthetic
-pass was insufficient. Networking was restored. No attempt was opened.
-
-The local display now also treats catalog loading and a signed-in account with
-guest membership state as pending. Focused regressions cover both sequences.
-This is a display-only follow-up; no auth, membership, progress or data contract
-changed. It is not deployed and not yet certified by another hosted delayed reload.
-Evidence: `.local-reports/v129-hosted-loading-failure.png`. Public remains v114.
-
-## Follow-up package — 2026-10-30
-
-Local candidate v130 / shell v138 includes the pending-catalog and signed-in
-membership initialization display repair from `72b0326`. Only cache references
-change during packaging. The protected review link above still serves v129 and
-its hosted slow-reload failure remains open. Public remains v114.
-
-After separately approved protected staging, verify exact files, delivery and
-unchanged public aliases. Then use a disposable signed-in student with Semester 1
-membership, impose 6-second network latency and reload Home. Expect Loading
-until both curriculum and membership settle, then one enrolled semester; never
-a transient zero. Restore networking after testing. A new hosted failure must
-remain open rather than inheriting the synthetic pass. No real quiz is required.
 
 ## Historical evidence
 
