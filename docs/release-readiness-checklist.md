@@ -23,16 +23,33 @@ The staging browser may be signed into a disposable test student.
 - Connected synthetic database/client save-retry and offline regressions.
 - Native synthetic worker failed-update/recovery checks; staged desktop offline reload below.
 
-## Remaining work
+## Current local work and release boundary
 
-- The hosted loading-state follow-up passed on v130; preserve its evidence.
-- Obtain separate approval for any public rollout.
-- Resolve the secondary-address delivery policy, then obtain explicit release approval.
-- Promote only the approved exact package and verify public routing, delivery and recovery.
-- Close Stage 14 with the exact release evidence; then discuss Smart before Stage 15.
+Owner direction (2026-10-30): continue locally. "Continue" and "next" do not
+request a deployment, hosted setting change, push or release-approval prompt.
+The public-release proposal is cancelled. Preserve accepted verification rather
+than repeating it. Stage 14 remains open; no later stage is automatically begun.
+
+Local mixed-unit acceptance on 2026-10-30 passed using the existing synthetic
+published-menu harness with multi-unit membership. Two units each containing two
+members produced a unique union of three questions. Deselect All disabled Start;
+Select All → Practice → No Timer started three questions. Harness completion
+created three local-only answer receipts; return showed both units 2/2 answered
+and zero unseen of three. Browser warnings/errors were empty. Server stopped.
+
+This checks real menu/loader/attempt/progress helpers with synthetic transport and
+in-memory saves. Its completion button supplies synthetic answers; it does not
+certify live feedback controls, production persistence or restart durability.
+Evidence: `.local-reports/local-mixed-unit-2026-10-30.png`.
+
+Future local work must address a concrete remaining check or owner-requested
+feature. Local verification does not authorize changing Smart, starting Stage 15,
+or silently closing hosted release/recovery gates.
 
 ## Deferred and held — not failed checks to repeat
 
+- All staging/public deployments, hosted configuration, secondary-address delivery
+  policy and release/recovery actions: deferred until explicitly requested.
 - Januda repair/UI: deferred by owner until the framework is established.
 - Phone Studio authoring: deferred; do not request it again unless resumed.
 - Mechanics 2019: held for owner review; recovered figures excluded.
@@ -78,13 +95,13 @@ reported zero; only a confirmed empty result did. This is renderer evidence, not
 a new hosted authentication test. Screenshot:
 `.local-reports/enrollment-loading-verified.png`.
 
-## Manual check on current staging
+## Manual check of the local flow
 
-Open the candidate link above. Browse Modules → Semester 1 → Computer Science
-must load both 80-question menus. My Modules must request sign-in for guests.
-With a signed-in account, reload Home with slow networking: My Semesters should
-show Loading followed by the confirmed count, or Unavailable on request failure.
-The renderer's synthetic checks do not certify hosted authentication timing.
+Start the local server with MORA_MULTI_UNITS=1 and --published-menu; use
+/published-menu-test. Open Unit-wise Papers → Past Paper Questions. Expect two
+selectable units, three unique questions and disabled Start when none selected.
+Complete the synthetic pack and return: both units show 2/2, with zero unseen.
+Never use this harness to claim a real account save or real-content acceptance.
 
 ## Historical evidence
 

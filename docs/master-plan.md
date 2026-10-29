@@ -17,8 +17,7 @@ This is the current status. Superseded checkpoints are retained only in
 - **Current stage:** Stage 14, quiz release readiness. Stages 15–19 have not begun.
 - **Public app:** https://mora-eng.vercel.app — v114 / shell v122.
 - **Current release candidate:** https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard
-  — protected preview v130 / shell v138, runtime `88c213b`. Use this link to review the new
-  framework. Earlier preview URLs are historical test deployments.
+  — protected preview v130 / shell v138, runtime `88c213b`. This is historical hosted evidence; use the local app for ongoing development. Earlier preview URLs are historical test deployments.
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
@@ -30,9 +29,10 @@ This is the current status. Superseded checkpoints are retained only in
   recovered figures remain excluded. Academic approval belongs to the owner.
 - **Deferred:** Januda repair and phone Studio authoring. Their UI/test gaps are
   not completed features and do not reopen the accepted core quiz checks.
-- **Remaining release work:** resolve the
-  secondary public origin decision, obtain public promotion approval, and verify
-  release/recovery. No public promotion has been authorized.
+- **Working direction:** local development and verification only, per owner on
+  2026-10-30. Do not ask routine deployment/push questions. Hosted rollout,
+  secondary-origin changes, public promotion and recovery checks are deferred
+  until explicitly requested. Stage 14 is not declared released or complete.
 - **Local follow-up:** enrollment loading now avoids reporting zero enrollment
   while authentication/membership is pending. This edit is deployed on the current protected v130 preview; signed-in delayed reload passed on 2026-10-30.
 - **Next:** after Stage 14, discuss Smart selection; then Stage 15 mobile/cost
