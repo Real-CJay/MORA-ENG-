@@ -158,11 +158,11 @@ check proves only the revision and environment named in its evidence record.
 | Gate | Current evidence | Required acceptance |
 | --- | --- | --- |
 | Candidate identity and regression | Protected preview `dpl_8nxKL8QN8nmJHCsCx9aka2QTuDEb` uses runtime source `33a9e69`, v128 / shell v136, including native Pause/Resume controls. Source regression and 57 deployed static checks passed; earlier browser/phone reports remain scoped to their named environments. | Record the exact candidate commit, asset/shell versions, syntax/diff results and fresh compatibility report before a further rollout. Resolve every failed, REVIEW NEEDED or UNMAPPED result. |
-| Dynamic curriculum and routes | Published CS guest menu was checked on production v114; local v121 includes later parity and Stage 13 catalog/enrollment/dashboard. | Verify published/empty/archived entries, shared placements, semester/department navigation, direct links, Back/Forward, stale catalog responses and account switching on the same candidate. Do not create duplicate question banks. |
-| Stage 13 enrollment | Migrations `20261021144623` and `20261024074551` are hosted with scoped checks. Local frontend with hosted disposable accounts passed selection persistence, removal/leave/rejoin, same-tab A → B → A isolation and student admin denial. Runtime subset is on the protected preview; signed-in hosted-preview coverage remains bounded. | Accept duplicate-safe account-owned enrollment, catalog, enrolled-only dashboard and preserved progress in the signed-in browser on the exact candidate. Check cross-account isolation and draft/archived exclusion before Stage 14 signoff. |
+| Dynamic curriculum and routes | Exact protected v128 preview passed published CS paper/unit menus, unavailable target/unit states, enrolled-only semester navigation, guest bundled direct links and browser Back/Forward on 2026-10-29. Shared/renamed/archived/stale-response cases retain their existing synthetic evidence; only Semester 1 is currently published. | Keep synthetic topology/race evidence distinct from the live published topology. Do not create live semesters, archived entries or duplicate banks merely to exercise fixtures. Any further live topology rollout needs applicable same-candidate acceptance. |
+| Stage 13 enrollment | Hosted migrations remain `20261021144623` and `20261024074551`. On the exact protected v128 preview, two new disposable students passed empty dashboard, join/enroll, reload, opt-out, leave/rejoin, one canonical module card and A → B → A isolation on 2026-10-29. | Preserve these signed-in browser results and the existing database duplicate/RLS/default/shared/progress regressions. No live auto-enroll defaults were enabled; default application remains synthetic/hosted rollback-only evidence, not a newly exercised live setting. |
 | Existing and V2 quiz flows | Owner reaffirmed on 2026-10-28 that the requested v128 Pause/Resume, paused Finish, retained answers and exactly-once history/reload checks had passed. Earlier synthetic menu/progress, timer, retry and completion evidence remains scoped as recorded below. | Preserve accepted checks; do not repeat them without a relevant change or failure. Consolidate any remaining bundled/mixed-unit/order/feedback acceptance into one user-flow batch. Smart redesign stays deferred. |
-| Account saves and permissions | Owner-reported v128 completion/history persistence accepted on 2026-10-28. Synthetic two-account/receipt tests, local frontend with hosted disposable enrollment accounts, scoped hosted permission checks and the local lost-acknowledgement/retry check remain recorded separately. | Exactly-once history is accepted. Close only genuinely uncovered role/account/integration boundaries in one batch with authorized test accounts; keep drafts private and failed saves distinct from synced results. |
-| Offline and update resilience | Owner reported preview phone offline menus, queued completion and one history entry after reconnect/reloads PASS. Local failed-source regression and controlled shell-install lifecycle simulation passed. Native browser/phone update and rollback acceptance remains distinct. | Retain the scoped results above. Complete applicable selected-unit, missing-image/retry and native update acceptance without describing modeled worker lifecycle as a device pass. |
+| Account saves and permissions | Owner-reported v128 completion/history persistence remains accepted. Protected-v128 browser checks on 2026-10-29 confirm student `/admin` denial, empty new-student history and isolated enrollment after account switching. Receipt, RLS and lost-acknowledgement cases retain their connected database/client evidence. | No new completed attempt was created in this browser batch. Do not describe empty history as another exactly-once save test or request the owner's accepted quiz checks again. |
+| Offline and update resilience | Owner phone offline menus/queued sync results remain accepted at their recorded revision. On 2026-10-29, the actual worker handlers passed native desktop-browser failed install, retained cache, repaired activation and new-page cached startup in a synthetic loopback fixture. | This closes the local native lifecycle gap. Physical-phone upgrade, deployed lifecycle and actual production rollback remain separate; selected-unit/missing-asset/retry regressions retain their recorded scope. Do not equate the synthetic shell/dependencies with the complete deployed app shell. |
 | Studio authoring and publication | Local recovery/crop tests; hosted uploader/delivery exist and one paper was documented public. Phone authoring is deferred by the owner on 2026-10-25, not passed. | Resume physical touch crop/Save/zoom/autosave/restore/remove/PDF-reselection checks only if requested. If integrating additional reviewed content, separately approve and verify admin preview, explicit publish, guest/student delivery, revision conflict refusal and rollback to the prior immutable version. Do not publish or alter real content merely to complete this checklist. |
 | Real content | CS publication is documented; academic correctness is outside agent testing. | Owner reviews the exact live paper, answer keys, figures, unit labels and intended availability. Integrate further CS content only when manually reviewed and live-compatible; otherwise release existing modules as the roadmap permits. |
 | Hosted rollout and recovery | Protected v128 preview is deployed with exact delivery origin and 57 static checks recorded. Read-only production/provider checks on 2026-10-25 confirm the same prior v114 / shell v122 deployment. Previous production deployment is a recorded rollback target, not a tested rollback. | Production release remains separately authorized: stage a production build, verify that exact build and its environment, then promote it and check the production alias and actual rollback path. The preview must not be represented as an already-tested production build. No push, migration or production release is implied here. |
@@ -902,6 +902,117 @@ To inspect this work locally, run
 Expect the connected journey and delayed-load/account-switch case to pass, with
 no browser opening or hosted/network side effects. No repeat owner manual test
 or new deployment is required for this regression-coverage change.
+
+## Integrated browser acceptance — 2026-10-29
+
+### Protected preview: account, enrollment and navigation
+
+Environment: desktop in-app browser; exact protected preview
+`https://mora-iip9rmrbm-januparansindu-6726s-projects.vercel.app`, deployment
+`dpl_8nxKL8QN8nmJHCsCx9aka2QTuDEb`, runtime source `33a9e69`, v128 / shell v136.
+The observed script URL was `/quiz_app.js?v=128`. The owner completed normal
+sign-in. The browser permission failure was traced to this chat's separate saved
+deny list; the owner cleared it. No agent edit to browser policy or protection
+bypass was used. Access and normal preview navigation then succeeded.
+
+**PASS, with actual hosted auth, transport, browser events and reloads:**
+
+- The existing account's dashboard retained Semester 1, Material Science and
+  Computer Science after a real reload. The home semester view showed those two
+  enrolled modules; the catalog offered the other published modules for selection.
+- Computer Science opened through its canonical published route. Full Past Papers
+  showed the 2024 paper with 80 questions. Unit-wise Papers showed ten populated
+  units and an unavailable unit; targets remained disabled/Coming soon. Empty
+  selection disabled Start; selecting one and two populated units updated the
+  source and eligible counts. The initial all-unit selection was restored.
+  No real question, answer, figure or attempt-review content was opened.
+- Under the standing authorization to register fake test credentials, normal UI
+  signup created two disposable non-admin students, named Mora Framework A/B
+  20261029. Credentials stayed in tool memory and were not written to evidence.
+  Both began with an empty dashboard rather than the existing account's modules.
+- A joined Semester 1 and selected Mechanics. Full navigation/reload retained one
+  module card. Direct `/admin` navigation settled on **Access denied.** A's Quiz
+  History settled on **No quizzes yet**, with no inherited attempt list.
+- B began empty, then independently joined Semester 1 and selected Mathematics.
+  Returning to A restored Mechanics with no Mathematics. After A's later changes,
+  B still had one Mathematics card and no Mechanics.
+- A left Semester 1; the dashboard remained empty after reload. Rejoining restored
+  its retained Mechanics selection once. Removing Mechanics left the joined
+  semester visible with **No modules selected** after reload. Re-enrollment again
+  produced exactly one Mechanics card. This verifies UI cardinality; the existing
+  database tests provide concurrent/duplicate-write evidence.
+- After test sign-out, the guest dashboard showed its sign-in prompt and no
+  personal modules. The bundled Materials Science direct route showed 461 unit
+  questions and unavailable full papers. Real browser Back/Forward returned
+  between that menu and the guest dashboard. The final preview is signed out.
+
+Browser error/warning collections for the existing-account, student and final
+guest flows were empty. No app defect or production repair was established.
+Only disposable account/profile/enrollment records were written to the hosted
+backend. They are retained; no account deletion, real quiz completion, curriculum
+write, publication or deployment occurred. The original account's enrollments
+were not modified. No live auto-enroll flags were enabled for testing.
+
+Evidence is under ignored `.local-reports/`: `preview-dashboard-before-2026-10-29.txt`,
+`preview-dashboard-after-reload-2026-10-29.txt`, `preview-catalog-2026-10-29.txt`,
+`preview-past-paper-menu-2026-10-29.txt`, `preview-unit-selection-2026-10-29.txt`,
+`preview-enrolled-semester-2026-10-29.png`, the `preview-student-a-*` and
+`preview-student-b-*` state records, `preview-student-admin-denied-2026-10-29.txt`,
+and `preview-guest-bundled-module-2026-10-29.txt`. These contain menu/account-test
+metadata, not question excerpts or credentials.
+
+### Native worker update and recovery: synthetic local fixture
+
+Environment: `http://127.0.0.1:4228/`, ignored fixture
+`.local-reports/native-worker-acceptance-2026-10-28.cjs`; actual browser Service
+Worker, Cache Storage and MessageChannel APIs. The fixture serves the current
+worker handlers, localizes the CDN URL, substitutes synthetic shell/dependency
+responses and varies only fixture shell/asset version labels. Current source
+worker SHA-256:
+`063fe00d294cea8df726ae33878a7535da449f386801e183e41bbebdd5be064e`.
+
+**PASS:**
+
+1. Baseline worker became the controller; CHECK_APP_SHELL acknowledged readiness,
+   and CACHE_SUBJECT saved the synthetic module in `mora-quiz-subjects`.
+2. A deliberately unavailable required dependency rejected the next installation.
+   That worker became redundant; the baseline worker, shell and subject remained.
+3. The repaired candidate installed and activated after SKIP_WAITING. Activation
+   removed both old/failed shell caches, kept the repaired shell and retained the
+   persistent subject cache. CHECK_APP_SHELL still acknowledged readiness.
+4. The fixture server then destroyed GET connections. A newly opened browser page
+   loaded the cached shell; an uncached probe returned the worker's 504 fallback.
+   The repaired controller and saved module remained available. The fixture was
+   reconnected afterward.
+
+Evidence: `.local-reports/native-worker-upgrade-2026-10-29.json`,
+`native-worker-cold-reopen-2026-10-29.json` and the matching cold-reopen PNG.
+These are native browser lifecycle results, not the older modeled simulation.
+They do not certify a physical-phone upgrade, the complete deployed shell,
+deployed Vercel lifecycle, or an actual production alias rollback.
+
+### Handoff and remaining boundaries
+
+This batch changes evidence documentation only. Existing accepted quiz/history
+and phone offline/sync results remain accepted; Januda, phone authoring and the
+Mechanics 2019 hold remain unchanged. Only Semester 1's existing published
+topology was available. Shared/renamed/archived/default/race cases retain their
+synthetic and scoped database evidence; no live curriculum was seeded to test them.
+Production remains the separately recorded v114 deployment. Production rollout,
+its environment checks and actual recovery still require their explicit approval;
+this browser batch does not declare all Stage 14 gates complete.
+
+Manual review: on the protected preview, sign in normally, open My Modules and
+reload; expect only that account's selected modules under its joined semesters.
+Browse Modules → Semester 1 → Computer Science opens the paper/unit menus; do
+not start real questions merely to review this evidence. For the isolated native
+sequence, start `node .local-reports/native-worker-acceptance-2026-10-28.cjs`, use
+fresh site storage for that fixture origin, run its four numbered controls in
+order, open a new page at the same URL while disconnected, then reconnect. Expect
+the four lifecycle results above. This optional reproduction is local only; no
+repeat owner acceptance is requested. The required compatibility/diff gate is
+recorded in `.local-reports/browser-acceptance-sync-2026-10-29.json`; inspect its
+actual results and fingerprint before the next-stage commit.
 
 ## Result record
 

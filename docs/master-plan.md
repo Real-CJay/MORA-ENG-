@@ -9,6 +9,20 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+- **2026-10-29 integrated browser acceptance:** after the owner cleared old
+  chat-specific browser denials, the exact protected v128 preview passed
+  authenticated dashboard reload, enrolled-only semester navigation, published
+  paper/unit menus, guest bundled/direct-route Back/Forward and two disposable
+  student accounts' enrollment, opt-out, leave/rejoin, A → B → A isolation and
+  student admin-route denial. The separate synthetic loopback fixture passed
+  native failed-worker installation, retained shell/module, repaired activation
+  and a new-page cached startup during controlled network failure. No app repair,
+  publication or deployment occurred. Native results use synthetic dependencies
+  and fixture version labels; they are not a phone or hosted upgrade/rollback
+  pass. Existing accepted quiz checks and explicit deferrals remain intact;
+  Stage 14 production rollout/recovery gates remain open. See
+  [scope, evidence and remaining boundaries](release-readiness-checklist.md#integrated-browser-acceptance--2026-10-29).
+
 - **2026-10-28 connected core-framework integration (local):** two new synthetic
   regressions connect the actual semester/module clients, published loader/cache,
   quiz start/Finish, attempt controller, durable outbox and history/review helpers
