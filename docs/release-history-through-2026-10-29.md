@@ -1553,4 +1553,3 @@ Review of stage handoffs/roadmap, not a fresh full-code audit:
 - No unapproved architectural deviation is recorded in the reviewed handoffs.
   The tutorial redirect is a repaired local bug awaiting manual acceptance, not
   an approved behavior deviation.
-
