@@ -160,7 +160,7 @@
     },
     "release-readiness": {
       "revision": 1,
-      "paths": ["docs/release-readiness-checklist.md"],
+      "paths": ["docs/release-readiness-checklist.md", "docs/release-history-through-2026-10-29.md"],
       "tests": ["sync"],
       "manual": "Review each gate against the exact candidate and current hosted state. The checklist documents evidence and open acceptance; a sync pass does not certify Stage 13 or Stage 14 completion."
     },

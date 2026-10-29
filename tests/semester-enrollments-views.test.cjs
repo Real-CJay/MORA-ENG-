@@ -9,6 +9,25 @@ async function environment(){
 }
 const semester=(...ids)=>({status:'ready',ids,pending:[],records:ids.map(semester_id=>({semester_id,department_id:semester_id==='sem2'?'mechanical':null,stream_id:semester_id==='sem2'?'mechatronics':null}))});
 const modules=(...ids)=>({status:'ready',ids,pending:[],error:''});
+
+test('home distinguishes pending authentication and membership from confirmed empty enrollment',()=>{
+ const app=read('quiz_app.js'),c={SUBJECTS:{},state:{},localStorage:{getItem:()=>null},
+  isLoggedIn:()=>false,curriculumHelpersReady:()=>true,escapeHTML:String,
+  ensureCurriculumHomeSelection:()=>({semesters:[]}),authReady:false};
+ let membership={status:'guest',ids:[]};
+ c.window={MoraSemesterEnrollments:{snapshot:()=>membership}};vm.createContext(c);
+ vm.runInContext(app.slice(app.indexOf('function renderLanding()'),app.indexOf('function renderEnrollmentCatalog()')),c);
+ const pending=()=>{const html=c.renderLanding();assert.match(html,/Loading your semesters/);assert.doesNotMatch(html,/0 enrolled|Join a semester to see/);};
+ pending();c.authReady=true;
+ for(const status of ['idle','loading']){membership={status,ids:[]};pending();}
+ membership={status:'error',ids:[],error:'Enrollment unavailable'};
+ assert.match(c.renderLanding(),/Unavailable/);assert.doesNotMatch(c.renderLanding(),/0 enrolled/);
+ membership={status:'ready',ids:[]};assert.match(c.renderLanding(),/0 enrolled/);assert.match(c.renderLanding(),/Join a semester to see/);
+ c.ensureCurriculumHomeSelection=()=>({semesters:[{id:'sem1',label:'Synthetic semester'}]});
+ c.isArchived=()=>false;membership={status:'ready',ids:['sem1']};
+ assert.match(c.renderLanding(),/1 enrolled/);assert.match(c.renderLanding(),/Synthetic semester/);
+ membership={status:'loading',ids:['sem1']};pending();
+});
 test('semester-first catalog retains strict placement defaults and selected department context',async()=>{
  const {c,data,source}=await environment(),api=c.MoraEnrollmentCatalog;
  assert.equal(api.buildSemester({},source).modules.length,0,'choose a semester before modules');

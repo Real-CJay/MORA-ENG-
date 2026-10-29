@@ -4079,6 +4079,8 @@ function renderLanding() {
     ? ensureCurriculumHomeSelection()
     : { semesters: [], semesterId: '', departmentId: '', departments: null };
   const semesterEnrollment=window.MoraSemesterEnrollments?.snapshot();
+  const semestersLoading = (typeof authReady !== 'undefined' && !authReady)
+    || !semesterEnrollment || ['idle', 'loading'].includes(semesterEnrollment.status);
   if(semesterEnrollment)curriculumSelection.semesters=semesterEnrollment.status==='ready'
     ?curriculumSelection.semesters.filter(s=>semesterEnrollment.ids.includes(s.id)):[];
 
@@ -4140,8 +4142,8 @@ function renderLanding() {
     + '</div>'
     + curriculumErrorHtml
     + '<div class="lp-section" id="subjectCards">'
-    +   '<div class="lp-section-header"><h2 class="lp-section-title">My Semesters</h2><span class="lp-section-sub">' + (curriculumSelection.semesters.length || 0) + ' enrolled</span></div>'
-    +   '<div class="lp-tile-grid">' + (semesterCards||'<div class="lp-empty"><p>'+escapeHTML(semesterEnrollment?.error||((semesterEnrollment?.status==='loading'||semesterEnrollment?.status==='idle')?'Loading your semesters…':'Join a semester to see it here.'))+'</p><button type="button" class="btn-home" onclick="state.screen=\'enrollmentCatalog\';renderApp()">Browse Modules</button></div>') + '</div>'
+    +   '<div class="lp-section-header"><h2 class="lp-section-title">My Semesters</h2><span class="lp-section-sub">' + (semestersLoading ? 'Loading…' : semesterEnrollment?.status === 'error' ? 'Unavailable' : (curriculumSelection.semesters.length || 0) + ' enrolled') + '</span></div>'
+    +   '<div class="lp-tile-grid">' + (semesterCards||'<div class="lp-empty"><p>'+escapeHTML(semesterEnrollment?.error||(semestersLoading?'Loading your semesters…':'Join a semester to see it here.'))+'</p><button type="button" class="btn-home" onclick="state.screen=\'enrollmentCatalog\';renderApp()">Browse Modules</button></div>') + '</div>'
     + '</div>'
     + (typeof isAdmin === 'function' && isAdmin()
         ? '<div style="text-align:center;padding:1.5rem 0 2.5rem;">'
