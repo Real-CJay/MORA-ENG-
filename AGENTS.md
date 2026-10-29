@@ -86,6 +86,14 @@ If ownership is unclear or required checks fail, stop rather than committing.
 This does not authorize automatic pushes, merges, deployments, branch deletion,
 or a change of direction. Those still require an explicit user request.
 
+Standing owner direction (2026-10-30): continue development locally. Do not
+propose deployment/push approval questions as routine next steps. Only deploy
+to staging, update the public app, push, or change hosted configuration when the
+owner explicitly requests that action. "Continue" and "next" authorize continued
+local work, not a release or another release-approval prompt. Earlier rollout
+approvals do not authorize future deployments. Local verification and the
+exact-file checkpoint commits authorized above may continue.
+
 ## Stage Guardrails
 
 One stage should stay one scoped unit of work.
