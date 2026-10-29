@@ -27,6 +27,10 @@ test('home distinguishes pending authentication and membership from confirmed em
  c.isArchived=()=>false;membership={status:'ready',ids:['sem1']};
  assert.match(c.renderLanding(),/1 enrolled/);assert.match(c.renderLanding(),/Synthetic semester/);
  membership={status:'loading',ids:['sem1']};pending();
+ membership={status:'guest',ids:[]};c.isLoggedIn=()=>true;pending();
+ c.isLoggedIn=()=>false;membership={status:'ready',ids:['sem1']};
+ c.ensureCurriculumHomeSelection=()=>({semesters:[]});
+ c.window.MoraCurriculum={getStatus:()=>({loading:true})};pending();
 });
 test('semester-first catalog retains strict placement defaults and selected department context',async()=>{
  const {c,data,source}=await environment(),api=c.MoraEnrollmentCatalog;

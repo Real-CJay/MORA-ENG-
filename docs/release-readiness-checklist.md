@@ -25,8 +25,9 @@ The staging browser may be signed into a disposable test student.
 
 ## Remaining work
 
-- Full-app authentication timing remains a separate acceptance scope; the loading
-  renderer passed automated and synthetic browser checks.
+- Hosted slow-reload acceptance found a transient false zero in v129. A local
+  follow-up covers catalog loading and signed-in membership initialization; it
+  requires a new staged package and the same delayed-reload check.
 - The v129 loading repair is staged; obtain separate approval for any public rollout.
 - Resolve the secondary-address delivery policy, then obtain explicit release approval.
 - Promote only the approved exact package and verify public routing, delivery and recovery.
@@ -86,6 +87,19 @@ must load both 80-question menus. My Modules must request sign-in for guests.
 With a signed-in account, reload Home with slow networking: My Semesters should
 show Loading followed by the confirmed count, or Unavailable on request failure.
 The renderer's synthetic checks do not certify hosted authentication timing.
+
+## Hosted slow-reload follow-up — 2026-10-29
+
+A disposable student joined Semester 1 on protected v129. With 6-second desktop
+network latency, a real Home reload briefly displayed zero enrolled before
+settling to one. Therefore the hosted loading check failed; the earlier synthetic
+pass was insufficient. Networking was restored. No attempt was opened.
+
+The local display now also treats catalog loading and a signed-in account with
+guest membership state as pending. Focused regressions cover both sequences.
+This is a display-only follow-up; no auth, membership, progress or data contract
+changed. It is not deployed and not yet certified by another hosted delayed reload.
+Evidence: `.local-reports/v129-hosted-loading-failure.png`. Public remains v114.
 
 ## Historical evidence
 

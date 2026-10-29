@@ -4080,7 +4080,9 @@ function renderLanding() {
     : { semesters: [], semesterId: '', departmentId: '', departments: null };
   const semesterEnrollment=window.MoraSemesterEnrollments?.snapshot();
   const semestersLoading = (typeof authReady !== 'undefined' && !authReady)
-    || !semesterEnrollment || ['idle', 'loading'].includes(semesterEnrollment.status);
+    || !semesterEnrollment || ['idle', 'loading'].includes(semesterEnrollment.status)
+    || (semesterEnrollment.status === 'guest' && isLoggedIn())
+    || window.MoraCurriculum?.getStatus().loading === true;
   if(semesterEnrollment)curriculumSelection.semesters=semesterEnrollment.status==='ready'
     ?curriculumSelection.semesters.filter(s=>semesterEnrollment.ids.includes(s.id)):[];
 
