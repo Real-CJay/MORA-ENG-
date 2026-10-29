@@ -101,6 +101,20 @@ This is a display-only follow-up; no auth, membership, progress or data contract
 changed. It is not deployed and not yet certified by another hosted delayed reload.
 Evidence: `.local-reports/v129-hosted-loading-failure.png`. Public remains v114.
 
+## Follow-up package — 2026-10-30
+
+Local candidate v130 / shell v138 includes the pending-catalog and signed-in
+membership initialization display repair from `72b0326`. Only cache references
+change during packaging. The protected review link above still serves v129 and
+its hosted slow-reload failure remains open. Public remains v114.
+
+After separately approved protected staging, verify exact files, delivery and
+unchanged public aliases. Then use a disposable signed-in student with Semester 1
+membership, impose 6-second network latency and reload Home. Expect Loading
+until both curriculum and membership settle, then one enrolled semester; never
+a transient zero. Restore networking after testing. A new hosted failure must
+remain open rather than inheriting the synthetic pass. No real quiz is required.
+
 ## Historical evidence
 
 [Previous dated test results and rollout records](release-history-through-2026-10-29.md).
