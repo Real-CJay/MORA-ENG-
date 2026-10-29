@@ -1553,3 +1553,48 @@ Review of stage handoffs/roadmap, not a fresh full-code audit:
 - No unapproved architectural deviation is recorded in the reviewed handoffs.
   The tutorial redirect is a repaired local bug awaiting manual acceptance, not
   an approved behavior deviation.
+
+## Previous v128 production-target staging record
+
+### Latest staging record — 2026-10-29
+
+This is the current staged package. Earlier version-specific evidence is archived. Runtime `33a9e69` (v128 / shell v136) was staged as
+`dpl_7cz4Qw3rAXFhM2dcNjWJ8RqVA7aW` at
+https://mora-ey97y0lcf-januparansindu-6726s-projects.vercel.app .
+All 33 mapped compatibility suites passed at evidence commit `3420a5b`; 57
+deployed file/route/exclusion checks passed for that exact staged package.
+Only its exact delivery origin was added; prior origins and unrelated secret
+digests were preserved. Anonymous staging requests retain Vercel protection.
+
+Despite skip-domain staging, the secondary project alias was assigned to the
+candidate. With explicit owner approval it was restored to the previous
+`dpl_Cwc3t8sh1fLmnGhY1EyVsbtX2M2M`. Both named public addresses serve v114;
+the candidate's actual assigned-alias list is empty. Deployment metadata's
+historical alias field is not proof of current routing. No full-project rollback
+or public promotion was performed.
+
+The staged disposable student passed enrollment/reload and published CS menus.
+The saved source and real staged shell survived a controlled desktop offline
+page reload; single-unit selection and reconnect/progress recovery passed.
+Networking was restored. This is not a physical-phone upgrade or browser-restart
+test. No real question was opened or completed in this batch. Previously accepted
+owner quiz/history and phone results retain their original scope.
+
+Evidence: ignored `.local-reports/stage14-production-33a9e69-2026-10-28/`
+contains `staged-http-results.json`, `alias-restoration-verification.json`,
+`delivery-verification.json` and `release-domain-preflights.json`;
+`.local-reports/staged-offline-network-2026-10-29.json` records offline evidence.
+
+Remaining: the secondary origin
+`https://mora-eng-januparansindu-6726s-projects.vercel.app` returned delivery 403;
+the canonical public and staged origins passed. Adding the secondary origin or
+redirecting that address requires a separate scoped decision. Do not promote
+the candidate under this inspection/repair authorization.
+
+Local weakness repair (verified with synthetic browser states and regression
+tests): show loading/unavailable membership instead of a false
+zero count during initial authentication, enrollment loading or an enrollment
+error. Check on a local server with a signed-in account and slow networking:
+Home → My Semesters must show Loading, then the real count; a confirmed empty
+account may show zero. The staged URL remains unchanged until another approved
+package rollout. Januda UI changes remain deferred alongside its repair.

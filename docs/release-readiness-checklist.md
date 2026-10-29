@@ -7,8 +7,8 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | Purpose | Link | Version |
 | --- | --- | --- |
 | Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
-| Review the candidate | [Staged My Modules](https://mora-ey97y0lcf-januparansindu-6726s-projects.vercel.app/dashboard) | v128 / shell v136 |
-| Local repairs | Your local development server | Includes unreleased enrollment loading fix |
+| Review the candidate | [Staged My Modules](https://mora-br1h1b6hr-januparansindu-6726s-projects.vercel.app/dashboard) | v129 / shell v137 |
+| Local repairs | Your local development server | Same loading fix as current protected staging |
 
 Older previews are historical evidence, not alternative current candidates.
 The staging browser may be signed into a disposable test student.
@@ -27,7 +27,7 @@ The staging browser may be signed into a disposable test student.
 
 - Full-app authentication timing remains a separate acceptance scope; the loading
   renderer passed automated and synthetic browser checks.
-- Package any new approved runtime edits before a further rollout. Staged v128 does not contain them.
+- The v129 loading repair is staged; obtain separate approval for any public rollout.
 - Resolve the secondary-address delivery policy, then obtain explicit release approval.
 - Promote only the approved exact package and verify public routing, delivery and recovery.
 - Close Stage 14 with the exact release evidence; then discuss Smart before Stage 15.
@@ -40,49 +40,34 @@ The staging browser may be signed into a disposable test student.
 - Other V2 paper candidates: prepared does not mean academically approved or published.
 - Auto-enroll settings: supported, but live defaults have not been enabled.
 
-### Latest staging record — 2026-10-29
+## Current protected staging — 2026-10-29
 
-This is the current staged package. Earlier version-specific evidence is archived. Runtime `33a9e69` (v128 / shell v136) was staged as
-`dpl_7cz4Qw3rAXFhM2dcNjWJ8RqVA7aW` at
-https://mora-ey97y0lcf-januparansindu-6726s-projects.vercel.app .
-All 33 mapped compatibility suites passed at evidence commit `3420a5b`; 57
-deployed file/route/exclusion checks passed for that exact staged package.
-Only its exact delivery origin was added; prior origins and unrelated secret
-digests were preserved. Anonymous staging requests retain Vercel protection.
+Owner approved staging only; public v114 is retained. Runtime `8bc71b2`, assets
+v129 / shell v137, is deployed as `dpl_5QwK28Keg8iD8qHXaeJbuj5kb6rp` on the
+existing mora-eng project. Target is preview (API target null), READY, with no
+assigned aliases. A protected preview was chosen to avoid the production alias
+assignment encountered during the prior staging operation.
 
-Despite skip-domain staging, the secondary project alias was assigned to the
-candidate. With explicit owner approval it was restored to the previous
-`dpl_Cwc3t8sh1fLmnGhY1EyVsbtX2M2M`. Both named public addresses serve v114;
-the candidate's actual assigned-alias list is empty. Deployment metadata's
-historical alias field is not proof of current routing. No full-project rollback
-or public promotion was performed.
+Only this deployment's exact HTTPS origin was added to DELIVERY_ALLOWED_ORIGINS.
+Configured origins increased from 7 to 8; all prior origins and unrelated secret
+digests were preserved. The secondary public origin was not added. New and prior
+allowed origins pass; an unknown origin returns 403. Anonymous preview access
+returns 302 and retains Vercel Authentication. Both public addresses still point
+to `dpl_Cwc3t8sh1fLmnGhY1EyVsbtX2M2M`; the canonical public HTML serves v114.
 
-The staged disposable student passed enrollment/reload and published CS menus.
-The saved source and real staged shell survived a controlled desktop offline
-page reload; single-unit selection and reconnect/progress recovery passed.
-Networking was restored. This is not a physical-phone upgrade or browser-restart
-test. No real question was opened or completed in this batch. Previously accepted
-owner quiz/history and phone results retain their original scope.
+The package contains 231 reviewed source files; 12 held Mechanics figures are
+excluded. All 57 deployed file/route/exclusion checks passed with exact source
+hashes (allowing only the documented Vercel feedback script on HTML).
+The 24 affected compatibility suites passed before packaging. Guest
+browser acceptance passed Dashboard's sign-in state, semester catalog, Semester
+1 module list and CS paper/unit menus (80 questions); no warnings/errors were
+captured. No question was opened or attempt completed. Existing signed-in,
+quiz/history and phone results retain their earlier version-specific scope.
 
-Evidence: ignored `.local-reports/stage14-production-33a9e69-2026-10-28/`
-contains `staged-http-results.json`, `alias-restoration-verification.json`,
-`delivery-verification.json` and `release-domain-preflights.json`;
-`.local-reports/staged-offline-network-2026-10-29.json` records offline evidence.
-
-Remaining: the secondary origin
-`https://mora-eng-januparansindu-6726s-projects.vercel.app` returned delivery 403;
-the canonical public and staged origins passed. Adding the secondary origin or
-redirecting that address requires a separate scoped decision. Do not promote
-the candidate under this inspection/repair authorization.
-
-Local weakness repair (verified with synthetic browser states and regression
-tests): show loading/unavailable membership instead of a false
-zero count during initial authentication, enrollment loading or an enrollment
-error. Check on a local server with a signed-in account and slow networking:
-Home → My Semesters must show Loading, then the real count; a confirmed empty
-account may show zero. The staged URL remains unchanged until another approved
-package rollout. Januda UI changes remain deferred alongside its repair.
-
+Evidence lives in `.local-reports/release-v129-2026-10-29/`: source/build manifests,
+`verification.json`, `staged-http-results.json`, `staged-delivery-origin-change.json`,
+`delivery-verification.json`, `deployment-target.json` and `staging-menu.png`.
+No public promotion, database migration, publication or AI change occurred.
 
 ## Cleanup verification — 2026-10-29
 
@@ -94,18 +79,13 @@ reported zero; only a confirmed empty result did. This is renderer evidence, not
 a new hosted authentication test. Screenshot:
 `.local-reports/enrollment-loading-verified.png`.
 
-## Next package — local only
+## Manual check on current staging
 
-The approved loading repair is being packaged with assets v129 / shell v137.
-The public and staged URLs above still serve their recorded versions. The only
-runtime differences from staged v128 are the enrollment loading display and
-cache-version references. No deployment, publication or backend change is
-authorized by preparation.
-
-Manual check after an approved rollout: sign in, reload Home with slow networking,
-and expect My Semesters to show Loading followed by the confirmed count. On
-request failure it must show Unavailable rather than zero. Check Browse Modules
-and My Modules retain the existing semester selection.
+Open the candidate link above. Browse Modules → Semester 1 → Computer Science
+must load both 80-question menus. My Modules must request sign-in for guests.
+With a signed-in account, reload Home with slow networking: My Semesters should
+show Loading followed by the confirmed count, or Unavailable on request failure.
+The renderer's synthetic checks do not certify hosted authentication timing.
 
 ## Historical evidence
 
