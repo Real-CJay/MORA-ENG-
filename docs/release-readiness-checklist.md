@@ -94,6 +94,19 @@ reported zero; only a confirmed empty result did. This is renderer evidence, not
 a new hosted authentication test. Screenshot:
 `.local-reports/enrollment-loading-verified.png`.
 
+## Next package — local only
+
+The approved loading repair is being packaged with assets v129 / shell v137.
+The public and staged URLs above still serve their recorded versions. The only
+runtime differences from staged v128 are the enrollment loading display and
+cache-version references. No deployment, publication or backend change is
+authorized by preparation.
+
+Manual check after an approved rollout: sign in, reload Home with slow networking,
+and expect My Semesters to show Loading followed by the confirmed count. On
+request failure it must show Unavailable rather than zero. Check Browse Modules
+and My Modules retain the existing semester selection.
+
 ## Historical evidence
 
 [Previous dated test results and rollout records](release-history-through-2026-10-29.md).
