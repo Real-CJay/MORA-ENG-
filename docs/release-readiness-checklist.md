@@ -46,6 +46,30 @@ Future local work must address a concrete remaining check or owner-requested
 feature. Local verification does not authorize changing Smart, starting Stage 15,
 or silently closing hosted release/recovery gates.
 
+## Local quiz-control acceptance — 2026-10-30
+
+The loopback native V2 harness loaded the current actual renderer, timer,
+answer/check, attempt and Finish functions with three synthetic MCQs. Practice:
+one wrong and two correct responses showed immediate feedback and explanations;
+checked inputs locked, Next advanced, and final Finish produced 2/3 (67%) with
+all selections retained in review. Exam: correct Q1, wrong Q2 and blank Q3 showed
+no answer feedback before submission. Pause on Q2 locked inputs and navigation,
+kept Finish available, and Finish produced 1/3 (33%) with all three response
+states retained in review. Each run recorded three answer receipts and one
+session receipt in memory. Browser warnings/errors were empty; server stopped.
+
+This exercises live UI functions with stubbed save transport; it is not cloud
+persistence, offline restart, real academic content or new hosted/device evidence.
+It supplements the existing owner-accepted quiz checks without reopening them.
+No application code, version, data or hosted configuration changed.
+
+Evidence: `.local-reports/local-practice-controls-2026-10-30.png` and
+`.local-reports/local-exam-controls-2026-10-30.png`.
+To reproduce locally: run `node .local-reports/native-v2-pause-browser.cjs`, open
+`http://127.0.0.1:4214/native-pause-test`, choose the corresponding three-question
+practice/exam button and follow the response sequences above. The ignored
+harness is a local aid, not shipped app functionality or a durable cloud-save test.
+
 ## Deferred and held — not failed checks to repeat
 
 - All staging/public deployments, hosted configuration, secondary-address delivery
