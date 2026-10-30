@@ -28,8 +28,9 @@ This is the current status. Superseded checkpoints are retained only in
   Enrollment read errors preserve confirmed selections, including invalid replies.
   Earlier cache race, stale-response, local-date and enrollment repairs remain.
   See the [current bug audit](2026-10-31-framework-bug-audit.md) for the five fixes,
-  regression coverage, local checks and verification limits. Browser checks remain
-  pending because automation cannot initialize; no hosted update is authorized.
+  regression coverage, local checks and verification limits. Local synthetic
+  browser acceptance passed on 2026-10-31 after tool access recovered; no hosted
+  update is authorized.
 - **Automatic enrollment:** the toggle and backend support exist; live module
   defaults have not been enabled. This is not a claim that every first-semester
   module is already automatically assigned.

@@ -11,8 +11,8 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | Local development | Your local development server | v139 / shell v147; account-screen and enrollment read recovery |
 
 Latest local maintenance: [2026-10-31 framework bug audit](2026-10-31-framework-bug-audit.md).
-Statistics/History/enrollment repairs are local only; the audit records browser
-verification as pending and does not close hosted release gates.
+Statistics/History/enrollment repairs are local only. Synthetic browser acceptance
+is recorded in the audit; hosted release gates remain open.
 
 Older previews are historical evidence, not alternative current candidates.
 The staging browser may be signed into a disposable test student.
@@ -249,9 +249,12 @@ synthetic server acknowledgements. The completion remains counted once after
 the queue deletes its acknowledged receipt. This is synthetic transport, not a
 new hosted persistence or physical-device acceptance.
 
-Browser verification remains pending: the CUA tool still cannot initialize due
-to an unavailable kernel-assets path. It was retried once for this follow-up.
-No browser acceptance is claimed; the earlier local fixture server was stopped.
+Browser access recovered on 2026-10-31. Current v139 passed synthetic browser
+acceptance of Home cached refresh/timeout/retry, published/manual Statistics,
+Statistics Retry, History replay/timeout/retry and enrollment-client invalid-reply
+recovery. The audit records exact evidence and limits: enrollment used a diagnostic
+state panel, not the complete catalog UI; no hosted account persistence was tested.
+Temporary tabs and both local fixture servers were closed.
 No schema, auth, query contract, save format or hosted settings changed.
 
 Manual cache check locally: let Home load, visit another page for at least one

@@ -33,10 +33,39 @@ read as automated contract coverage, not a guarantee of an absence of all bugs.
 The run also covers the existing enrolled navigation, quiz controls, source
 loading, outbox/save replay, offline shell, administration and import contracts.
 
-Browser verification could not start because CUA's kernel-assets path remains
-unavailable. No browser or hosted acceptance is claimed. Existing accepted phone
-and quiz checks are preserved; phone authoring, Januda, live auto-enroll defaults
-and held Mechanics content remain deferred. No real academic content was reviewed.
+## Local browser acceptance — 2026-10-31
+
+Browser tool access recovered after the earlier runtime startup failure. The
+current v139 functions passed these loopback browser checks with synthetic data:
+
+- Published Statistics: one quiz, 50% automatic accuracy, manual work 2/3.
+- Manual-only Statistics: unscored dashes for accuracy/best score, manual work 2/3.
+- Failed Statistics: actual async-page Retry, then restored 50% statistics.
+- History during simulated replay: exactly one completed V2 attempt retained.
+- Stalled History: actual ten-second timeout, then Retry restored one attempt.
+- Enrollment client: confirmed selection → invalid reply/error with selection
+  retained → Retry returned ready with the same selection.
+- Home: expired 80% snapshot remained visible during refresh and timeout;
+  Retry after restoring transport showed fresh 90% and cleared the notice.
+
+The account harness executed the actual renderers, loaders, async-page handler,
+and enrollment client. The Home harness executed the actual Home renderer and
+snapshot loader. Save transport was synthetic, achievement writes were stubbed,
+and enrollment was shown in a diagnostic state panel rather than the full catalog
+UI. No hosted requests or real questions were opened. These checks close the
+local browser follow-up for the listed functions; they do not establish hosted,
+physical-device, native IndexedDB or complete-app account acceptance.
+
+Browser warning/error logs were empty. Both temporary tabs and local servers
+were closed. Evidence in `.local-reports/`: `v139-statistics-browser.png`,
+`v139-manual-statistics-browser.png`, `v139-history-replay-browser.png`,
+`v139-history-timeout-browser.png`, `v139-enrollment-error-browser.png`,
+`v139-home-cached-timeout-browser.png`, `v139-home-recovered-browser.png`.
+
+Existing accepted phone and quiz results retain their original scope. Phone
+authoring, Januda, live auto-enroll defaults and held Mechanics content remain
+deferred. No real academic content was reviewed. No runtime/version bump was
+needed for this browser acceptance record.
 
 ## Inspect locally
 
