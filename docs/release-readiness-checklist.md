@@ -93,6 +93,19 @@ write timeout with cleared pending state, and late server success followed by
 confirmation. Existing account-isolation tests remain part of the run. No schema,
 progress key, storage contract, auth logic or hosted configuration changed.
 
+Local browser follow-up passed on 2026-10-30 using actual Home, dashboard,
+catalog, registry, enrollment client and retry handler with synthetic metadata
+and a stubbed request transport. Home changed Loading → one enrolled on an
+unchanged refresh's completion callback. Unavailable curriculum showed Retry
+curriculum instead of a join prompt. A genuinely stalled read reached Retry
+enrollment after the real ten-second deadline. Restoring transport and clicking
+Retry recovered the existing Maths selection and enabled controls. No browser
+warnings/errors; no hosted requests or real content. Loopback server stopped.
+Evidence: `.local-reports/v131-enrollment-timeout.png` and
+`.local-reports/v131-enrollment-recovered.png`. This closes the local browser
+follow-up; it does not establish hosted, physical-device or late-write acceptance
+beyond the automated tests above.
+
 Manual check locally: Home → trigger a curriculum refresh of unchanged data;
 Loading must return to the confirmed count. In My Modules, unavailable curriculum
 must offer Retry rather than falsely asking an enrolled student to join. With a
