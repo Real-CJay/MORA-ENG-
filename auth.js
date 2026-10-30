@@ -477,6 +477,8 @@ async function queueProgress(type, payload, metadata = {}) {
     type, payload
   };
   await window.MoraProgressOutbox.enqueue(operation);
+  // An earlier read must not restore progress captured before this save.
+  _learningSnapshotRequest++;
   _learningSnapshotCache = null;
   window.dispatchEvent(new Event('mora-progress-queued'));
   return operation.operationId;
@@ -1893,6 +1895,10 @@ async function dbLoadLearningSnapshot(force = false) {
     return await Promise.race([(async()=>{
       const profile = await dbEnsureUserProfile();
       checkCurrent();
+      // Capture receipts before cloud reads: replay may remove them while those
+      // reads are in flight. The receipt ID merge prevents double counting.
+      const pending = await window.MoraProgressOutbox?.pending(owner) || [];
+      checkCurrent();
       const [sessionsRes, perfRes, answersRes, achRes, v2Res] = await Promise.all([
         dbRun('learning sessions', () => _sb.from('quiz_sessions').select('subject, app_mode, score, total, time_taken, countdown_limit, completed_at').eq('user_id', owner).order('completed_at', { ascending:false }).limit(5000)),
         dbRun('learning performance', () => _sb.from('question_performance').select('subject, question_id, correct_count, incorrect_count').eq('user_id', owner).limit(20000)),
@@ -1907,8 +1913,6 @@ async function dbLoadLearningSnapshot(force = false) {
         // are not evidence of zero progress and must not sync achievement changes.
         throw new Error('Progress could not be loaded. Retry when you are online.');
       }
-      const pending = await window.MoraProgressOutbox?.pending(owner) || [];
-      checkCurrent();
       const sessions = lpMergeLearningSessions(sessionsRes.data || [], v2Res.data || [], pending, owner);
       const snap = lpAggregateLearning(profile, sessions, perfRes.data || [], answersRes.data || [], achRes.data || []);
       checkCurrent();

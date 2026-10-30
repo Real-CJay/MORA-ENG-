@@ -15,7 +15,7 @@ async function environment({indexedDB=new IDBFactory(),storage=new Map(),enrollm
   const subjects=fixture.subjects();
   for(const [key,subject] of Object.entries(subjects))subject.historyKey='__dev_synthetic_history_'+key;
   const c={indexedDB,navigator:{onLine:false},crypto:{randomUUID},TextEncoder,structuredClone,setTimeout,clearTimeout,console,
-    Event:class{constructor(type){this.type=type;}},authGeneration:0,_learningSnapshotCache:null,SUBJECTS:subjects,
+    Event:class{constructor(type){this.type=type;}},authGeneration:0,_learningSnapshotCache:null,_learningSnapshotRequest:0,SUBJECTS:subjects,
     getUserId:()=>user,isGuest:()=>!user,getGuestId:()=> 'synthetic_guest',dbSyncGuestAnalytics:async()=>{},
     localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)},
     addEventListener:(name,fn)=>{if(!events.has(name))events.set(name,[]);events.get(name).push(fn);},
@@ -127,4 +127,24 @@ test('guest storage keeps stable question/module keys through rename, shared rou
   assert.equal((await reload.c.dbLoadAnswerHistory('math')).__dev_synthetic_shared.correct,true);
   assert.equal((await reload.c.dbLoadV2History('math')).answers[0].content_version_id,'synthetic_version_one');
   assert.equal(e.calls.length,0);
+});
+
+
+test('snapshot retains a real IndexedDB receipt replayed after its cloud request started',async()=>{
+ const {c}=await environment();let release;const acknowledged=[];
+ c.navigator.onLine=true;
+ c.MoraProgressOutbox.configure(async op=>{acknowledged.push(op);return {operationId:op.operationId};},c.getUserId);
+ await c.dbSaveV2Session('math','synthetic_version_one','exam',
+  {automaticCorrect:1,automaticTotal:2,manualTotal:0,manualCompleted:0},11);
+ Object.assign(c,{_learningSnapshotAt:0,dbEnsureUserProfile:async()=>({}),dbSyncAchievements:async()=>{},
+  lpQuestionIndex:()=>({}),LEARNING_ACHIEVEMENTS:[],lpSubjectLabel:String,lpPct:(a,b)=>b?Math.round(a/b*100):0});
+ vm.runInContext(slice('function lpComputeStreaks(', 'async function dbSyncAchievements('),c);
+ c.dbRun=async(name,fn)=>name==='learning V2 sessions'?new Promise(r=>release=r):fn();
+ const reading=c.dbLoadLearningSnapshot();
+ while(!release)await new Promise(setImmediate);
+ assert.equal(await c.MoraProgressOutbox.flush(),true);
+ assert.equal((await c.MoraProgressOutbox.pending(c.getUserId())).length,0);assert.equal(acknowledged.length,1);
+ release({data:[]});const snapshot=await reading;
+ assert.equal(snapshot.totals.totalQuizzes,1);assert.equal(snapshot.totals.totalQuestions,2);
+ assert.equal(snapshot.totals.totalCorrect,1);assert.equal(snapshot.totals.totalStudyTime,11);
 });

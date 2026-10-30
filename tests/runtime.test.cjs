@@ -307,7 +307,7 @@ test('V2 practice feedback adds next navigation without rebuilding the question'
 
 function learningHarness(clock={setTimeout,clearTimeout}){
  const calls=[],rows={quiz_sessions:[{total:3,score:2}]},queued=[];let failing=null,switched=false,syncs=0;
- const c={Date,...clock,window:{MoraProgressOutbox:{pending:async()=>queued}},authGeneration:1,_learningSnapshotCache:null,_learningSnapshotAt:0,_learningSnapshotRequest:0,
+ const c={Date,...clock,window:{MoraProgressOutbox:{pending:async()=>queued.slice()}},authGeneration:1,_learningSnapshotCache:null,_learningSnapshotAt:0,_learningSnapshotRequest:0,
   isGuest:()=>false,getUserId:()=> 'synthetic-a',dbEnsureUserProfile:async()=>({id:'synthetic-a'}),
   dbRun:async(_name,fn)=>fn(),dbSyncAchievements:async()=>{syncs++;},
   lpAggregateLearning:(_p,sessions)=>({totals:{totalQuizzes:sessions.length}}),
@@ -595,4 +595,33 @@ test('an older response arriving first cannot commit while the latest progress r
  assert.equal(f.c._learningSnapshotCache,confirmed);assert.equal(f.syncs,1);
  releases[1]({data:[{total:2,score:1},{total:2,score:2}]});const result=await newer;
  assert.equal(f.c._learningSnapshotCache,result);assert.equal(result.totals.totalQuizzes,2);assert.equal(f.syncs,2);
+});
+
+
+test('a newly queued completion supersedes earlier snapshot reads before they can repopulate stale cache',async()=>{
+ const f=learningHarness();let release;
+ f.c.Event=class{constructor(type){this.type=type;}};f.c.crypto={randomUUID:()=> 'synthetic-new-session'};
+ f.c.window.dispatchEvent=()=>{};f.c.window.MoraProgressOutbox.enqueue=async op=>f.queued.push(op);
+ vm.runInContext(section(auth,'async function queueProgress(', 'async function dbSaveAnswer('),f.c);
+ f.c.dbRun=async(name,fn)=>name==='learning V2 sessions'?new Promise(r=>release=r):fn();
+ const earlier=f.c.dbLoadLearningSnapshot();await homeTick();
+ const date=new Date().toISOString();
+ await f.c.queueProgress('v2_session',{moduleKey:'synthetic',automaticCorrect:1,automaticTotal:2},{occurredAt:date});
+ f.rows.v2_quiz_sessions=[{operation_id:f.queued[0].operationId,module_key:'synthetic',client_automatic_correct:1,client_automatic_total:2,completed_at:date}];
+ f.queued.splice(0);release({data:[]});await assert.rejects(earlier,/superseded/);
+ assert.equal(f.c._learningSnapshotCache,null);assert.equal(f.syncs,0);
+ f.c.dbRun=async(_name,fn)=>fn();const fresh=await f.c.dbLoadLearningSnapshot();
+ assert.equal(fresh.totals.totalQuizzes,2);assert.equal(f.syncs,1);
+});
+
+test('snapshot keeps queued receipts that finish replaying between pending and cloud reads, without double counting',async()=>{
+ for(const cloudAlreadyContainsReceipt of [false,true]){
+  const f=learningHarness(),date=new Date().toISOString();let release;
+  const operation={userId:'synthetic-a',operationId:'synthetic-offline-receipt',type:'v2_session',occurredAt:date,payload:{moduleKey:'synthetic',automaticCorrect:1,automaticTotal:2}};
+  f.queued.push(operation);
+  f.c.dbRun=async(name,fn)=>name==='learning V2 sessions'?new Promise(r=>release=r):fn();
+  const loading=f.c.dbLoadLearningSnapshot();await homeTick();
+  f.queued.splice(0);release({data:cloudAlreadyContainsReceipt?[{operation_id:operation.operationId,module_key:'synthetic',client_automatic_correct:1,client_automatic_total:2,completed_at:date}]:[]});
+  const snapshot=await loading;assert.equal(snapshot.totals.totalQuizzes,2);assert.equal(f.syncs,1);
+ }
 });

@@ -64,7 +64,7 @@ async function environment(){
  const published=require('./published-menu-fixture.cjs').fixture();
  const c={indexedDB,navigator:{onLine:true},crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,URL,Blob,structuredClone,setTimeout,clearTimeout,console,
   localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)},
-  Event:class{constructor(type){this.type=type;}},authGeneration:1,_navigationEpoch:0,_learningSnapshotCache:null,SUPABASE_URL:'https://synthetic.invalid',
+  Event:class{constructor(type){this.type=type;}},authGeneration:1,_navigationEpoch:0,_learningSnapshotCache:null,_learningSnapshotRequest:0,SUPABASE_URL:'https://synthetic.invalid',
   getUserId:()=>owner,isGuest:()=>!owner,dbRun:async(_label,build)=>build(),_sb:client,SUBJECTS:require('./curriculum-fixture.cjs').subjects(),
   addEventListener:(name,fn)=>{if(!events.has(name))events.set(name,[]);events.get(name).push(fn);},dispatchEvent:e=>{for(const fn of events.get(e.type)||[])fn(e);},
   state:{screen:'subjectHome',currentSubject:'synthetic',appMode:'fullpaper',topics:[],curriculumRoute:{placementId:'place_one'}},
