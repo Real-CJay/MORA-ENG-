@@ -21,11 +21,13 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v134 / shell v142 also rejects incomplete analytics reads
+- **Local version:** v135 / shell v143 also rejects incomplete analytics reads
   without caching zero progress and computes streaks using local calendar dates.
   Home now distinguishes loading/failed progress from confirmed zero, provides
-  Retry progress and guards against stale account responses. Earlier enrollment
-  repaint, dashboard and timeout repairs remain included.
+  Retry progress and guards against stale account responses. Shared progress
+  reads now time out after ten seconds, allowing Home/Profile/Analytics to recover
+  from stalled requests without expired reads overwriting a successful retry.
+  Earlier enrollment repaint, dashboard and timeout repairs remain included.
   V2 attempts now contribute global activity; only automatically graded questions
   contribute percentage scores, with manual work shown separately (owner-approved).
   Hosted preview v130 and public v114 remain historical deployment states.

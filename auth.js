@@ -1871,31 +1871,47 @@ async function dbLoadLearningSnapshot(force = false) {
   const generation = authGeneration, owner = getUserId();
   if (isGuest()) return lpAggregateLearning(lpDefaultProfile(), [], [], [], []);
   if (!force && _learningSnapshotCache && Date.now() - _learningSnapshotAt < 60000) return _learningSnapshotCache;
-  const profile = await dbEnsureUserProfile();
-  if (generation !== authGeneration) throw new Error('Account changed');
-  const [sessionsRes, perfRes, answersRes, achRes, v2Res] = await Promise.all([
-    dbRun('learning sessions', () => _sb.from('quiz_sessions').select('subject, app_mode, score, total, time_taken, countdown_limit, completed_at').eq('user_id', getUserId()).order('completed_at', { ascending:false }).limit(5000)),
-    dbRun('learning performance', () => _sb.from('question_performance').select('subject, question_id, correct_count, incorrect_count').eq('user_id', getUserId()).limit(20000)),
-    dbRun('learning answers', () => _sb.from('answer_history').select('subject, question_id, selected, correct, answered_at').eq('user_id', getUserId()).order('answered_at', { ascending:false }).limit(25)),
-    dbRun('learning achievements', () => _sb.from('user_achievements').select('*').eq('user_id', owner)),
-    dbRun('learning V2 sessions', () => _sb.from('v2_quiz_sessions').select('operation_id,module_key,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at').eq('user_id', owner).order('completed_at',{ascending:false}).limit(5000))
-  ]);
-  if (generation !== authGeneration) throw new Error('Account changed');
-  const missingV2 = ['42P01','PGRST205'].includes(v2Res.error?.code);
-  if ([sessionsRes, perfRes, answersRes, achRes].some(result => result?.error) || (v2Res.error && !missingV2)) {
-    // Preserve the last confirmed snapshot and its age. Failed/partial reads
-    // are not evidence of zero progress and must not sync achievement changes.
-    throw new Error('Progress could not be loaded. Retry when you are online.');
+  // Bound the complete read. The underlying request may finish after timeout;
+  // active guards prevent that expired work from caching or syncing progress.
+  let active = true, timer;
+  const deadline = new Promise((_,reject)=>{
+    timer = setTimeout(()=>{
+      active = false;
+      reject(new Error('Progress request timed out. Retry when you are online.'));
+    },10000);
+  });
+  try {
+    return await Promise.race([(async()=>{
+      const profile = await dbEnsureUserProfile();
+      if (!active || generation !== authGeneration || owner !== getUserId()) throw new Error('Account changed');
+      const [sessionsRes, perfRes, answersRes, achRes, v2Res] = await Promise.all([
+        dbRun('learning sessions', () => _sb.from('quiz_sessions').select('subject, app_mode, score, total, time_taken, countdown_limit, completed_at').eq('user_id', owner).order('completed_at', { ascending:false }).limit(5000)),
+        dbRun('learning performance', () => _sb.from('question_performance').select('subject, question_id, correct_count, incorrect_count').eq('user_id', owner).limit(20000)),
+        dbRun('learning answers', () => _sb.from('answer_history').select('subject, question_id, selected, correct, answered_at').eq('user_id', owner).order('answered_at', { ascending:false }).limit(25)),
+        dbRun('learning achievements', () => _sb.from('user_achievements').select('*').eq('user_id', owner)),
+        dbRun('learning V2 sessions', () => _sb.from('v2_quiz_sessions').select('operation_id,module_key,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at').eq('user_id', owner).order('completed_at',{ascending:false}).limit(5000))
+      ]);
+      if (!active || generation !== authGeneration || owner !== getUserId()) throw new Error('Account changed');
+      const missingV2 = ['42P01','PGRST205'].includes(v2Res.error?.code);
+      if ([sessionsRes, perfRes, answersRes, achRes].some(result => result?.error) || (v2Res.error && !missingV2)) {
+        // Preserve the last confirmed snapshot and its age. Failed/partial reads
+        // are not evidence of zero progress and must not sync achievement changes.
+        throw new Error('Progress could not be loaded. Retry when you are online.');
+      }
+      const pending = await window.MoraProgressOutbox?.pending(owner) || [];
+      if (!active || generation !== authGeneration || owner !== getUserId()) throw new Error('Account changed');
+      const sessions = lpMergeLearningSessions(sessionsRes.data || [], v2Res.data || [], pending, owner);
+      const snap = lpAggregateLearning(profile, sessions, perfRes.data || [], answersRes.data || [], achRes.data || []);
+      if (!active || generation !== authGeneration || owner !== getUserId()) throw new Error('Account changed');
+      _learningSnapshotCache = snap;
+      _learningSnapshotAt = Date.now();
+      dbSyncAchievements(snap).catch(() => {});
+      return snap;
+    })(),deadline]);
+  } finally {
+    active = false;
+    clearTimeout(timer);
   }
-  const pending = await window.MoraProgressOutbox?.pending(owner) || [];
-  if (generation !== authGeneration || owner !== getUserId()) throw new Error('Account changed');
-  const sessions = lpMergeLearningSessions(sessionsRes.data || [], v2Res.data || [], pending, owner);
-  const snap = lpAggregateLearning(profile, sessions, perfRes.data || [], answersRes.data || [], achRes.data || []);
-  if (generation !== authGeneration) throw new Error('Account changed');
-  _learningSnapshotCache = snap;
-  _learningSnapshotAt = Date.now();
-  dbSyncAchievements(snap).catch(() => {});
-  return snap;
 }
 
 async function dbSyncAchievements(snapshot) {

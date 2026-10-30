@@ -305,9 +305,9 @@ test('V2 practice feedback adds next navigation without rebuilding the question'
   assert.equal(ctx.revealV2Navigation(),true);
 });
 
-function learningHarness(){
+function learningHarness(clock={setTimeout,clearTimeout}){
  const calls=[],rows={quiz_sessions:[{total:3,score:2}]},queued=[];let failing=null,switched=false,syncs=0;
- const c={Date,window:{MoraProgressOutbox:{pending:async()=>queued}},authGeneration:1,_learningSnapshotCache:null,_learningSnapshotAt:0,
+ const c={Date,...clock,window:{MoraProgressOutbox:{pending:async()=>queued}},authGeneration:1,_learningSnapshotCache:null,_learningSnapshotAt:0,
   isGuest:()=>false,getUserId:()=> 'synthetic-a',dbEnsureUserProfile:async()=>({id:'synthetic-a'}),
   dbRun:async(_name,fn)=>fn(),dbSyncAchievements:async()=>{syncs++;},
   lpAggregateLearning:(_p,sessions)=>({totals:{totalQuizzes:sessions.length}}),
@@ -439,4 +439,31 @@ test('Home waits for session resolution before displaying guest zero progress',(
  const f=homeProgressHarness();f.switchTo(null);f.c.authReady=false;
  assert.match(f.paint(),/Loading your progress/);assert.doesNotMatch(f.c.lastHtml,/>0%/);
  f.c.authReady=true;assert.doesNotMatch(f.paint(),/Loading your progress/);assert.match(f.c.lastHtml,/>0%/);
+});
+
+function progressDeadlineClock(){
+ const timers=new Map();let id=0;
+ return {setTimeout(fn,ms){assert.equal(ms,10000);timers.set(++id,fn);return id;},clearTimeout(key){timers.delete(key);},expire(){for(const [key,fn] of [...timers]){timers.delete(key);fn();}},get size(){return timers.size;}};
+}
+test('a stalled profile has a snapshot deadline and cannot launch late progress reads',async()=>{
+ const clock=progressDeadlineClock(),f=learningHarness(clock);let release;
+ f.c.dbEnsureUserProfile=()=>new Promise(r=>release=r);
+ const pending=f.c.dbLoadLearningSnapshot();await homeTick();assert.equal(clock.size,1);
+ clock.expire();await assert.rejects(pending,/timed out/);assert.equal(f.c._learningSnapshotCache,null);assert.equal(f.syncs,0);
+ release({id:'synthetic-a'});await homeTick();assert.equal(f.calls.length,0);
+ f.c.dbEnsureUserProfile=async()=>({id:'synthetic-a'});assert.equal((await f.c.dbLoadLearningSnapshot()).totals.totalQuizzes,1);assert.equal(clock.size,0);
+});
+test('stalled progress or pending-storage reads time out without overwriting a successful retry',async()=>{
+ for(const phase of ['queries','pending']){
+  const clock=progressDeadlineClock(),f=learningHarness(clock);let release;
+  const confirmed=await f.c.dbLoadLearningSnapshot(),confirmedAt=f.c._learningSnapshotAt;
+  if(phase==='queries')f.c.dbRun=async(name,fn)=>name==='learning sessions'?new Promise(r=>release=r):fn();
+  else f.c.window.MoraProgressOutbox.pending=()=>new Promise(r=>release=r);
+  const pending=f.c.dbLoadLearningSnapshot(true);await homeTick();clock.expire();await assert.rejects(pending,/timed out/);
+  assert.equal(f.c._learningSnapshotCache,confirmed);assert.equal(f.c._learningSnapshotAt,confirmedAt);assert.equal(f.syncs,1);
+  f.c.dbRun=async(_name,fn)=>fn();f.c.window.MoraProgressOutbox.pending=async()=>[];
+  const recovered=await f.c.dbLoadLearningSnapshot(true);const age=f.c._learningSnapshotAt;
+  release(phase==='queries'?{data:[{total:99,score:99}]}:[]);await homeTick();
+  assert.equal(f.c._learningSnapshotCache,recovered);assert.equal(f.c._learningSnapshotAt,age);assert.equal(f.syncs,2);assert.equal(clock.size,0);
+ }
 });

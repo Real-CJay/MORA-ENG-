@@ -8,7 +8,7 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | --- | --- | --- |
 | Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
 | Review the candidate | [Staged My Modules](https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard) | v130 / shell v138 |
-| Local development | Your local development server | v134 / shell v142; enrollment recovery, V2 analytics and Home progress recovery |
+| Local development | Your local development server | v135 / shell v143; enrollment recovery, V2 analytics and bounded progress recovery |
 
 Older previews are historical evidence, not alternative current candidates.
 The staging browser may be signed into a disposable test student.
@@ -164,13 +164,12 @@ accuracy should use only graded questions, and manual work should have separate
 counts. A manual-only attempt must not create a zero-percent score. These checks
 use synthetic regressions; no hosted change or real-content attempt was performed.
 
-## Local Home progress recovery — 2026-10-30
+## Local progress recovery — 2026-10-30
 
-Local v134 / shell v142 completes the Home failure-state follow-up. Session
-resolution also shows unknown personal metrics until guest/account status is
-confirmed. A signed-in
-student without a confirmed snapshot sees Loading your progress and unknown
-values, then either confirmed metrics or Progress is unavailable with Retry
+Local v135 / shell v143 retains the Home failure-state repair introduced in v134.
+Session resolution also shows unknown personal metrics until guest/account status
+is confirmed. A signed-in student without a confirmed snapshot sees Loading your
+progress and unknown values, then either confirmed metrics or Progress is unavailable with Retry
 progress. Unknown signed-in metrics no longer use legacy local-history fallback.
 Only one Home request runs per account/generation; errors wait for explicit
 Retry, and late responses cannot alter another account's view. Request state is
@@ -182,11 +181,28 @@ loading → error/Retry → confirmed 5 answers, 80% accuracy and a two-day stre
 No browser warnings/errors or hosted requests. Loopback server stopped.
 Evidence: `.local-reports/v134-home-progress-recovery.png`.
 
-Manual check locally: sign in and open Home with progress unavailable; personal
-metrics should show dashes, then Retry progress on failure. Restore connectivity
-and click Retry: confirmed counts replace the dashes. Genuine zero progress for
-a new account or guest remains zero. This does not certify cloud persistence or
-make an unbounded network request finish automatically.
+The shared progress loader now has one ten-second deadline spanning profile,
+progress metadata and pending offline-receipt reads. Home, Profile and Analytics
+can leave loading and expose their existing retry controls when a read stalls.
+Timeout preserves the last confirmed snapshot and its age. It does not cancel
+underlying requests; expired work is barred from launching further progress reads,
+updating the snapshot cache or triggering achievement sync after its late return.
+No auth, save, schema or persistent key contract changes.
+
+New regressions cover stalled profile, metadata and pending-storage reads,
+confirmed-cache retention, retry recovery, timer cleanup and late-response guards.
+The browser ran the actual loader and Home renderer: a stalled synthetic read
+reached Retry progress after the real ten-second deadline; restoring transport
+and Retry showed 5 answers, 80% accuracy and a one-day streak. No browser
+warnings/errors or hosted requests; loopback server stopped.
+Evidence: `.local-reports/v135-progress-deadline-recovery.png`.
+
+Manual check locally: sign in and open Home with progress requests stalled;
+personal metrics should show dashes, then Retry progress after ten seconds.
+Restore connectivity and click Retry: confirmed counts replace the dashes.
+Account → Profile or Analytics uses its existing Retry error page after the same
+read deadline. Genuine zero progress for a new account or guest remains zero.
+These are local synthetic checks, not new cloud-persistence acceptance.
 
 ## Deferred and held — not failed checks to repeat
 
