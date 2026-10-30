@@ -8,7 +8,7 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | --- | --- | --- |
 | Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
 | Review the candidate | [Staged My Modules](https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard) | v130 / shell v138 |
-| Local development | Your local development server | v132 / shell v140; enrollment and analytics reliability fixes |
+| Local development | Your local development server | v133 / shell v141; enrollment recovery and global V2 analytics |
 
 Older previews are historical evidence, not alternative current candidates.
 The staging browser may be signed into a disposable test student.
@@ -134,13 +134,35 @@ check locally: Account → Analytics with a failed request should show Retry rat
 than a newly cached zero summary; restore connectivity and retry. A quiz completed
 on the current local calendar day should contribute to today's streak.
 
-Remaining V2 issue: published attempts have separate history and receipts but are
-not included in the global learning snapshot. Proposed rule for owner choice:
-include all completed attempts/time/streak activity; accuracy and best/average
-scores use automatically graded questions only, with manual-only work excluded
-from percentage averages and shown separately. An activity-only integration is
-an alternative. Do not infer manual correctness from completion or copy V2 rows
-into legacy progress tables. No implementation of that rule is included here.
+## Local global-V2 analytics — 2026-10-30
+
+Owner chose activity plus automatic scores, with manual work separate. Local
+v133 / shell v141 reads existing owner-scoped V2 session metadata and merges
+owner-matched queued sessions with cloud sessions by receipt ID. Existing legacy
+sessions retain their shape and source; no progress rows, keys, grading, history
+or database schema are rewritten. Missing V2 tables retain legacy compatibility;
+other V2 read failures fail the snapshot rather than caching partial success.
+
+Completed V2 attempts contribute quiz count, study time and streak activity.
+Only automatic correct/total values contribute accuracy and best/average scores;
+manual-only sessions are excluded from percentage averages. Manual completed/total
+counts appear separately on Home, Profile and Analytics. Manual-only percentage
+fields show an unscored dash and do not unlock percentage/perfect-score awards.
+Question-count achievement descriptions now specify automatically graded questions.
+Detailed section/missed-question breakdowns and leaderboard server views retain
+their existing scope; V2 repeated-miss counters/Smart selection are not changed.
+
+Tests cover legacy plus V2 activity, mixed/manual-only denominators, duplicate
+cloud/queued receipts, foreign-owner refusal, account change during pending read,
+failed V2 reads, and actual Home/Analytics rendering without null/zero percentages
+for manual-only activity. Session reads retain the existing bounded 5000-row
+window per source; no claim of unbounded lifetime totals is made.
+
+Manual check locally with a test account: complete a published quiz and open Home,
+Account → Profile and Account → Analytics. Activity/time should increase, automatic
+accuracy should use only graded questions, and manual work should have separate
+counts. A manual-only attempt must not create a zero-percent score. These checks
+use synthetic regressions; no hosted change or real-content attempt was performed.
 
 ## Deferred and held — not failed checks to repeat
 

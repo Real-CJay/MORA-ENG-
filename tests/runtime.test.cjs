@@ -306,20 +306,20 @@ test('V2 practice feedback adds next navigation without rebuilding the question'
 });
 
 function learningHarness(){
- const calls=[];let failing=null,switched=false,syncs=0;
- const c={Date,authGeneration:1,_learningSnapshotCache:null,_learningSnapshotAt:0,
+ const calls=[],rows={quiz_sessions:[{total:3,score:2}]},queued=[];let failing=null,switched=false,syncs=0;
+ const c={Date,window:{MoraProgressOutbox:{pending:async()=>queued}},authGeneration:1,_learningSnapshotCache:null,_learningSnapshotAt:0,
   isGuest:()=>false,getUserId:()=> 'synthetic-a',dbEnsureUserProfile:async()=>({id:'synthetic-a'}),
   dbRun:async(_name,fn)=>fn(),dbSyncAchievements:async()=>{syncs++;},
   lpAggregateLearning:(_p,sessions)=>({totals:{totalQuizzes:sessions.length}}),
   _sb:{from(table){calls.push(table);return {select(){return this;},eq(){return this;},order(){return this;},limit(){return this;},then(resolve){
    if(switched)c.authGeneration++;
-   resolve(failing==='all'||failing===table?{error:{message:'Synthetic read failure'}}:{data:table==='quiz_sessions'?[{total:3,score:2}]:[]});
+   resolve(failing==='all'||failing===table?{error:{message:'Synthetic read failure'}}:{data:rows[table]||[]});
   }};}}};
- vm.createContext(c);vm.runInContext(section(auth,'async function dbLoadLearningSnapshot(', 'async function dbSyncAchievements('),c);
- return {c,calls,fail:v=>failing=v,switchDuringRead:()=>switched=true,get syncs(){return syncs;}};
+ vm.createContext(c);vm.runInContext(section(auth,'function lpMergeLearningSessions(', 'async function dbSyncAchievements('),c);
+ return {c,calls,rows,queued,fail:v=>failing=v,switchDuringRead:()=>switched=true,get syncs(){return syncs;}};
 }
 test('failed/partial analytics reads preserve confirmed cache and recover without caching zeros',async()=>{
- for(const failure of ['all','quiz_sessions','question_performance','answer_history','user_achievements']){
+ for(const failure of ['all','quiz_sessions','question_performance','answer_history','user_achievements','v2_quiz_sessions']){
   const f=learningHarness();f.fail(failure);
   await assert.rejects(f.c.dbLoadLearningSnapshot(),/Progress could not be loaded/);
   assert.equal(f.c._learningSnapshotCache,null);assert.equal(f.syncs,0);
@@ -352,4 +352,55 @@ test('streaks use consistent local calendar dates across midnight, DST and year 
   assert.equal(run('Asia/Colombo','2026-10-30T12:00:00+05:30',['2026-10-29T12:00:00+05:30']).current,1);
   assert.equal(run('UTC','2026-10-30T12:00:00Z',['2026-10-27T10:00:00Z']).current,0);
  }finally{if(original===undefined)delete process.env.TZ;else process.env.TZ=original;}
+});
+
+function learningAggregateHarness(){
+ const c={Date,SUBJECTS:{},LEARNING_ACHIEVEMENTS:[{id:'perfect',metric:'perfectScores',target:1},{id:'accuracy',metric:'accuracy',target:80},{id:'first',metric:'totalQuizzes',target:1}],lpQuestionIndex:()=>({}),lpPct:(a,b)=>b>0?Math.round(a/b*100):0,lpSubjectLabel:String};
+ vm.createContext(c);vm.runInContext(section(auth,'function lpComputeStreaks(', 'async function dbLoadLearningSnapshot('),c);return c;
+}
+test('V2 cloud and queued sessions contribute activity once while manual work stays out of percentages',()=>{
+ const c=learningAggregateHarness(),date=new Date().toISOString();
+ const legacy=[{subject:'math',total:2,score:1,time_taken:10,completed_at:date}];
+ const rows=[{operation_id:'auto',module_key:'synthetic-v2',client_automatic_correct:2,client_automatic_total:3,manual_total:2,manual_completed:1,time_taken:20,completed_at:date}];
+ const op=(id,user='A')=>({operationId:id,userId:user,type:'v2_session',occurredAt:date,payload:{moduleKey:'manual',automaticCorrect:0,automaticTotal:0,manualTotal:3,manualCompleted:2,timeTaken:30}});
+ const sessions=c.lpMergeLearningSessions(legacy,rows,[op('auto'),op('manual'),op('foreign','B')],'A');
+ assert.equal(sessions.length,3);assert.equal(legacy.length,1);assert.equal(rows.length,1);
+ const s=c.lpAggregateLearning({},sessions,[],[],[]);
+ assert.equal(s.totals.totalQuizzes,3);assert.equal(s.totals.totalStudyTime,60);
+ assert.equal(s.totals.totalQuestions,5);assert.equal(s.totals.totalCorrect,3);assert.equal(s.totals.totalIncorrect,2);
+ assert.equal(s.totals.accuracy,60);assert.equal(s.totals.averageScore,58);assert.equal(s.totals.bestScore,67);
+ assert.equal(s.totals.manualTotal,5);assert.equal(s.totals.manualCompleted,3);assert.equal(s.totals.currentStreak,1);
+ assert.equal(s.bySubject.manual.accuracy,null);assert.equal(s.bySubject.manual.averageScore,null);
+ assert.equal(s.bySubject['synthetic-v2'].manualCompleted,1);
+});
+test('manual-only activity has no percentage and cannot unlock score achievements',()=>{
+ const c=learningAggregateHarness(),rows=[{subject:'manual',score:0,total:0,manual_total:3,manual_completed:2,time_taken:12,completed_at:new Date().toISOString()}];
+ const s=c.lpAggregateLearning({},rows,[],[],[]);
+ for(const key of ['accuracy','bestScore','averageScore'])assert.equal(s.totals[key],null,key);
+ assert.equal(s.totals.totalIncorrect,0);assert.equal(s.totals.totalQuizzes,1);
+ assert.equal(s.achievements.find(a=>a.id==='perfect').unlocked,false);assert.equal(s.achievements.find(a=>a.id==='accuracy').unlocked,false);
+ assert.equal(s.achievements.find(a=>a.id==='first').unlocked,true);
+});
+
+test('manual-only Home and Analytics show an unscored state rather than null or zero percent',async()=>{
+ const c=learningAggregateHarness();const snapshot=c.lpAggregateLearning({},[{subject:'manual',score:0,total:0,manual_total:3,manual_completed:2,time_taken:12,completed_at:new Date().toISOString()}],[],[],[]);
+ Object.assign(c,{window:c,authReady:true,isGuest:()=>false,isLoggedIn:()=>true,state:{},localStorage:{getItem:()=>null},escapeHTML:String,lpEscape:String,lpSubjectIcon:()=>'*',formatTime:String,subjectTotalCount:()=>0,curriculumHelpersReady:()=>true,ensureCurriculumHomeSelection:()=>({semesters:[]}),_learningSnapshotCache:snapshot,dbLoadLearningSnapshot:async()=>snapshot});
+ c.MoraSemesterEnrollments={snapshot:()=>({status:'ready',ids:[]})};
+ vm.runInContext(section(auth,'function lpScoreLabel(', 'function lpSubjectLabel(')+section(auth,'function lpMetricCards(', 'async function renderProfilePage(')+section(auth,'async function renderAnalyticsPage(', 'async function renderWeakAreasPage('),c);
+ vm.runInContext(section(app,'function renderLanding()', 'function renderEnrollmentCatalog()'),c);
+ const home=c.renderLanding(),analytics=await c.renderAnalyticsPage();
+ assert.match(home,/Manual work completed: 2 \/ 3/);assert.match(analytics,/Manual work completed/);
+ assert.doesNotMatch(home,/null%|NaN%|>0%/);assert.doesNotMatch(analytics,/null%|NaN%|>0%/);
+ assert.match(analytics,/\u2014/);
+});
+
+test('global snapshot reads V2 sessions and merges owner pending receipts without duplication',async()=>{
+ const f=learningHarness(),date=new Date().toISOString();
+ f.rows.v2_quiz_sessions=[{operation_id:'saved',module_key:'v2',client_automatic_correct:1,client_automatic_total:2,completed_at:date}];
+ const op=(id,user='synthetic-a')=>({operationId:id,userId:user,type:'v2_session',occurredAt:date,payload:{moduleKey:'v2',automaticCorrect:1,automaticTotal:2}});
+ f.queued.push(op('saved'),op('pending'),op('foreign','other-user'));
+ const s=await f.c.dbLoadLearningSnapshot();assert.ok(f.calls.includes('v2_quiz_sessions'));
+ assert.equal(s.totals.totalQuizzes,3,'one legacy plus two unique owned V2 sessions');
+ const changed=learningHarness();changed.c.window.MoraProgressOutbox.pending=async()=>{changed.c.authGeneration++;return [];};
+ await assert.rejects(changed.c.dbLoadLearningSnapshot(),/Account changed/);assert.equal(changed.c._learningSnapshotCache,null);
 });

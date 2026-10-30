@@ -21,10 +21,11 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v132 / shell v140 also rejects incomplete analytics reads
+- **Local version:** v133 / shell v141 also rejects incomplete analytics reads
   without caching zero progress and computes streaks using local calendar dates.
   The v131 enrollment repaint, dashboard and timeout repairs remain included.
-  V2 activity in global analytics remains a separate scoring-policy decision.
+  V2 attempts now contribute global activity; only automatically graded questions
+  contribute percentage scores, with manual work shown separately (owner-approved).
   Hosted preview v130 and public v114 remain historical deployment states.
 - **Automatic enrollment:** the toggle and backend support exist; live module
   defaults have not been enabled. This is not a claim that every first-semester

@@ -1498,11 +1498,11 @@ const LEARNING_AVATARS = [
 
 const LEARNING_ACHIEVEMENTS = [
   { id:'first_quiz', group:'Getting Started', title:'First Quiz', desc:'Complete your first quiz.', target:1, metric:'totalQuizzes' },
-  { id:'perfect_score', group:'Getting Started', title:'First Perfect Score', desc:'Score 100% in any quiz.', target:1, metric:'perfectScores' },
+  { id:'perfect_score', group:'Getting Started', title:'First Perfect Score', desc:'Score 100% on the automatically graded questions in a quiz.', target:1, metric:'perfectScores' },
   { id:'first_full_paper', group:'Getting Started', title:'First Full Paper', desc:'Complete a full past paper.', target:1, metric:'fullPapers' },
-  { id:'q100', group:'Progress', title:'100 Questions Answered', desc:'Answer 100 questions.', target:100, metric:'totalQuestions' },
-  { id:'q500', group:'Progress', title:'500 Questions Answered', desc:'Answer 500 questions.', target:500, metric:'totalQuestions' },
-  { id:'q1000', group:'Progress', title:'1000 Questions Answered', desc:'Answer 1000 questions.', target:1000, metric:'totalQuestions' },
+  { id:'q100', group:'Progress', title:'100 Questions Answered', desc:'Answer 100 automatically graded questions.', target:100, metric:'totalQuestions' },
+  { id:'q500', group:'Progress', title:'500 Questions Answered', desc:'Answer 500 automatically graded questions.', target:500, metric:'totalQuestions' },
+  { id:'q1000', group:'Progress', title:'1000 Questions Answered', desc:'Answer 1000 automatically graded questions.', target:1000, metric:'totalQuestions' },
   { id:'acc80', group:'Performance', title:'80% Accuracy', desc:'Reach 80% overall accuracy.', target:80, metric:'accuracy' },
   { id:'acc90', group:'Performance', title:'90% Accuracy', desc:'Reach 90% overall accuracy.', target:90, metric:'accuracy' },
   { id:'acc95', group:'Performance', title:'95% Accuracy', desc:'Reach 95% overall accuracy.', target:95, metric:'accuracy' },
@@ -1526,8 +1526,10 @@ function lpPct(a, b) {
   return b > 0 ? Math.round((a / b) * 100) : 0;
 }
 
+function lpScoreLabel(value) { return value === null ? '—' : value + '%'; }
+
 function lpSubjectLabel(key) {
-  return (typeof SUBJECTS !== 'undefined' && SUBJECTS[key]) ? SUBJECTS[key].label : (key || 'Unknown');
+  return (typeof SUBJECTS !== 'undefined' && SUBJECTS[key]) ? SUBJECTS[key].label : (window.MoraCurriculum?.getModuleInfo?.(key)?.label || key || 'Unknown');
 }
 
 function lpSubjectIcon(key) {
@@ -1723,15 +1725,17 @@ function lpAggregateLearning(profile, sessions, performance, recentAnswers, stor
   const totalCorrect = sessions.reduce((s, r) => s + (Number(r.score) || 0), 0);
   const totalIncorrect = Math.max(0, totalQuestions - totalCorrect);
   const totalStudyTime = sessions.reduce((s, r) => s + (Number(r.time_taken) || 0), 0);
-  const accuracy = lpPct(totalCorrect, totalQuestions);
-  const sessionPcts = sessions.map(s => s.total > 0 ? (s.score / s.total) * 100 : 0);
-  const bestScore = Math.round(Math.max(0, ...sessionPcts));
-  const averageScore = sessionPcts.length ? Math.round(sessionPcts.reduce((a,b)=>a+b,0) / sessionPcts.length) : 0;
+  const manualTotal = sessions.reduce((n,r)=>n+(Number(r.manual_total)||0),0);
+  const manualCompleted = sessions.reduce((n,r)=>n+(Number(r.manual_completed)||0),0);
+  const accuracy = totalQuestions ? lpPct(totalCorrect, totalQuestions) : manualTotal ? null : 0;
+  const sessionPcts = sessions.filter(s=>Number(s.total)>0).map(s=>(s.score/s.total)*100);
+  const bestScore = sessionPcts.length ? Math.round(Math.max(...sessionPcts)) : manualTotal ? null : 0;
+  const averageScore = sessionPcts.length ? Math.round(sessionPcts.reduce((a,b)=>a+b,0) / sessionPcts.length) : manualTotal ? null : 0;
   const streaks = lpComputeStreaks(sessions);
 
   const bySubject = {};
   sessions.forEach(r => {
-    if (!bySubject[r.subject]) bySubject[r.subject] = { subject:r.subject, quizzes:0, attempted:0, correct:0, incorrect:0, studyTime:0, bestScore:0, scores:[] };
+    if (!bySubject[r.subject]) bySubject[r.subject] = { subject:r.subject, quizzes:0, attempted:0, correct:0, incorrect:0, studyTime:0, manualTotal:0, manualCompleted:0, bestScore:0, scores:[] };
     const b = bySubject[r.subject];
     const scorePct = r.total > 0 ? Math.round((r.score / r.total) * 100) : 0;
     b.quizzes += 1;
@@ -1740,11 +1744,14 @@ function lpAggregateLearning(profile, sessions, performance, recentAnswers, stor
     b.incorrect = Math.max(0, b.attempted - b.correct);
     b.studyTime += Number(r.time_taken) || 0;
     b.bestScore = Math.max(b.bestScore, scorePct);
-    b.scores.push(scorePct);
+    if (Number(r.total)>0) b.scores.push(scorePct);
+    b.manualTotal += Number(r.manual_total)||0;
+    b.manualCompleted += Number(r.manual_completed)||0;
   });
   Object.values(bySubject).forEach(b => {
-    b.accuracy = lpPct(b.correct, b.attempted);
-    b.averageScore = b.scores.length ? Math.round(b.scores.reduce((a,c)=>a+c,0) / b.scores.length) : 0;
+    b.accuracy = b.attempted ? lpPct(b.correct, b.attempted) : b.manualTotal ? null : 0;
+    b.averageScore = b.scores.length ? Math.round(b.scores.reduce((a,c)=>a+c,0) / b.scores.length) : b.manualTotal ? null : 0;
+    if(!b.scores.length && b.manualTotal)b.bestScore=null;
   });
 
   const bySection = {};
@@ -1808,7 +1815,7 @@ function lpAggregateLearning(profile, sessions, performance, recentAnswers, stor
     profile,
     sessions,
     recentAnswers,
-    totals: { totalQuizzes, totalQuestions, totalCorrect, totalIncorrect, accuracy, bestScore, averageScore, totalStudyTime, currentStreak:streaks.current, longestStreak:streaks.longest },
+    totals: { totalQuizzes, totalQuestions, totalCorrect, totalIncorrect, manualTotal, manualCompleted, accuracy, bestScore, averageScore, totalStudyTime, currentStreak:streaks.current, longestStreak:streaks.longest },
     bySubject,
     bySection,
     bySubsection,
@@ -1844,25 +1851,46 @@ function lpBuildRecommendations(data) {
   return out.slice(0, 6);
 }
 
+function lpMergeLearningSessions(legacy, published, operations, owner) {
+  const versions = new Map(published.map(row=>[row.operation_id,row]));
+  for(const op of operations){
+    if(op.userId!==owner || op.type!=='v2_session' || versions.has(op.operationId))continue;
+    const p=op.payload;
+    versions.set(op.operationId,{operation_id:op.operationId,module_key:p.moduleKey,app_mode:p.appMode,
+      client_automatic_correct:p.automaticCorrect,client_automatic_total:p.automaticTotal,
+      manual_total:p.manualTotal,manual_completed:p.manualCompleted,time_taken:p.timeTaken,completed_at:op.occurredAt});
+  }
+  return [...legacy,...[...versions.values()].map(row=>({
+    subject:row.module_key,app_mode:row.app_mode,score:row.client_automatic_correct,total:row.client_automatic_total,
+    manual_total:row.manual_total,manual_completed:row.manual_completed,time_taken:row.time_taken,
+    completed_at:row.completed_at,operation_id:row.operation_id
+  }))].sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at));
+}
+
 async function dbLoadLearningSnapshot(force = false) {
-  const generation = authGeneration;
+  const generation = authGeneration, owner = getUserId();
   if (isGuest()) return lpAggregateLearning(lpDefaultProfile(), [], [], [], []);
   if (!force && _learningSnapshotCache && Date.now() - _learningSnapshotAt < 60000) return _learningSnapshotCache;
   const profile = await dbEnsureUserProfile();
   if (generation !== authGeneration) throw new Error('Account changed');
-  const [sessionsRes, perfRes, answersRes, achRes] = await Promise.all([
+  const [sessionsRes, perfRes, answersRes, achRes, v2Res] = await Promise.all([
     dbRun('learning sessions', () => _sb.from('quiz_sessions').select('subject, app_mode, score, total, time_taken, countdown_limit, completed_at').eq('user_id', getUserId()).order('completed_at', { ascending:false }).limit(5000)),
     dbRun('learning performance', () => _sb.from('question_performance').select('subject, question_id, correct_count, incorrect_count').eq('user_id', getUserId()).limit(20000)),
     dbRun('learning answers', () => _sb.from('answer_history').select('subject, question_id, selected, correct, answered_at').eq('user_id', getUserId()).order('answered_at', { ascending:false }).limit(25)),
-    dbRun('learning achievements', () => _sb.from('user_achievements').select('*').eq('user_id', getUserId()))
+    dbRun('learning achievements', () => _sb.from('user_achievements').select('*').eq('user_id', owner)),
+    dbRun('learning V2 sessions', () => _sb.from('v2_quiz_sessions').select('operation_id,module_key,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at').eq('user_id', owner).order('completed_at',{ascending:false}).limit(5000))
   ]);
   if (generation !== authGeneration) throw new Error('Account changed');
-  if ([sessionsRes, perfRes, answersRes, achRes].some(result => result?.error)) {
+  const missingV2 = ['42P01','PGRST205'].includes(v2Res.error?.code);
+  if ([sessionsRes, perfRes, answersRes, achRes].some(result => result?.error) || (v2Res.error && !missingV2)) {
     // Preserve the last confirmed snapshot and its age. Failed/partial reads
     // are not evidence of zero progress and must not sync achievement changes.
     throw new Error('Progress could not be loaded. Retry when you are online.');
   }
-  const snap = lpAggregateLearning(profile, sessionsRes.data || [], perfRes.data || [], answersRes.data || [], achRes.data || []);
+  const pending = await window.MoraProgressOutbox?.pending(owner) || [];
+  if (generation !== authGeneration || owner !== getUserId()) throw new Error('Account changed');
+  const sessions = lpMergeLearningSessions(sessionsRes.data || [], v2Res.data || [], pending, owner);
+  const snap = lpAggregateLearning(profile, sessions, perfRes.data || [], answersRes.data || [], achRes.data || []);
   if (generation !== authGeneration) throw new Error('Account changed');
   _learningSnapshotCache = snap;
   _learningSnapshotAt = Date.now();
@@ -1922,10 +1950,11 @@ async function renderProfilePage() {
   return `<div class="lp-page">
     <div class="lp-page-head" id="profileIdentityPanel"><div>${lpAvatar(s.profile, 72)}</div><div><h1>${lpEscape(s.profile.display_name)}</h1><p>${lpEscape(authUser.email)} &middot; Joined ${new Date(s.profile.created_at || authUser.created_at).toLocaleDateString()}</p></div></div>
     <div id="profileStatsPanel">${lpMetricCards([
-      {val:t.totalQuizzes, lbl:'Quizzes completed'}, {val:t.totalQuestions, lbl:'Questions answered'},
+      {val:t.totalQuizzes, lbl:'Quizzes completed'}, {val:t.totalQuestions, lbl:'Automatically graded questions'},
+      ...(t.manualTotal ? [{val:t.manualCompleted+' / '+t.manualTotal,lbl:'Manual work completed'}] : []),
       {val:t.totalCorrect, lbl:'Correct'}, {val:t.totalIncorrect, lbl:'Incorrect'},
-      {val:t.accuracy + '%', lbl:'Overall accuracy'}, {val:t.bestScore + '%', lbl:'Best score'},
-      {val:t.averageScore + '%', lbl:'Average score'}, {val:formatTime(t.totalStudyTime), lbl:'Study time'},
+      {val:lpScoreLabel(t.accuracy), lbl:'Overall accuracy'}, {val:lpScoreLabel(t.bestScore), lbl:'Best score'},
+      {val:lpScoreLabel(t.averageScore), lbl:'Average score'}, {val:formatTime(t.totalStudyTime), lbl:'Study time'},
       {val:'N/A', lbl:'Current rank'}, {val:t.currentStreak, lbl:'Current streak'}, {val:t.longestStreak, lbl:'Longest streak'}
     ])}</div>
     <section class="lp-panel" id="profileSettingsPanel"><h2>Profile Settings</h2>
@@ -2110,10 +2139,10 @@ async function renderAnalyticsPage() {
   if (isGuest()) return lpSignInPrompt('Analytics need an account');
   const s = await dbLoadLearningSnapshot();
   const subjects = Object.values(s.bySubject).sort((a,b)=>b.attempted-a.attempted);
-  return `<div class="lp-page"><div class="lp-page-head"><div><h1>Study Analytics</h1><p>Performance trends and subject breakdowns</p></div></div>
-    ${lpMetricCards([{val:s.totals.accuracy+'%',lbl:'Accuracy'}, {val:s.totals.totalQuestions,lbl:'Questions answered'}, {val:s.totals.averageScore+'%',lbl:'Average score'}, {val:formatTime(s.totals.totalStudyTime),lbl:'Study time'}])}
+  return `<div class="lp-page"><div class="lp-page-head"><div><h1>Study Analytics</h1><p>Performance trends and subject breakdowns</p><p>Accuracy uses automatically graded questions. Manual work is tracked separately. Detailed section breakdowns currently cover bundled quizzes.</p></div></div>
+    ${lpMetricCards([{val:lpScoreLabel(s.totals.accuracy),lbl:'Accuracy'}, {val:s.totals.totalQuestions,lbl:'Automatically graded questions'}, ...(s.totals.manualTotal?[{val:s.totals.manualCompleted+' / '+s.totals.manualTotal,lbl:'Manual work completed'}]:[]), {val:lpScoreLabel(s.totals.averageScore),lbl:'Average score'}, {val:formatTime(s.totals.totalStudyTime),lbl:'Study time'}])}
     <div class="lp-two-col">
-      <section class="lp-panel"><h2>Accuracy Trend</h2>${lpBars(s.trends.map(t=>({name:new Date(t.date).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}), accuracy:t.accuracy})).slice(-12))}</section>
+      <section class="lp-panel"><h2>Accuracy Trend</h2>${lpBars(s.trends.filter(t=>t.total>0).map(t=>({name:new Date(t.date).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}), accuracy:t.accuracy})).slice(-12))}</section>
       <section class="lp-panel"><h2>Subject Distribution</h2>${lpBars(subjects.map(x=>({name:lpSubjectLabel(x.subject), attempted:x.attempted})), 'attempted')}</section>
     </div>
     <section class="lp-panel"><h2>Subject Analytics</h2>${renderSubjectAnalyticsTable(subjects)}</section>
@@ -2123,13 +2152,13 @@ async function renderAnalyticsPage() {
 
 function renderSubjectAnalyticsTable(rows) {
   if (!rows.length) return '<p class="muted">No subject analytics yet.</p>';
-  return `<div class="lp-table">${rows.map(r => `<div class="lp-table-row"><b>${lpSubjectIcon(r.subject)} ${lpEscape(lpSubjectLabel(r.subject))}</b><span>${r.attempted} attempted</span><span>${r.correct} correct</span><span>${r.incorrect} incorrect</span><strong>${r.accuracy}%</strong></div>`).join('')}</div>`;
+  return `<div class="lp-table">${rows.map(r => `<div class="lp-table-row"><b>${lpSubjectIcon(r.subject)} ${lpEscape(lpSubjectLabel(r.subject))}</b><span>${r.attempted} automatically graded</span>${r.manualTotal?`<span>Manual: ${r.manualCompleted}/${r.manualTotal}</span>`:''}<span>${r.correct} correct</span><span>${r.incorrect} incorrect</span><strong>${lpScoreLabel(r.accuracy)}</strong></div>`).join('')}</div>`;
 }
 
 function renderAreaTable(rows) {
   const sorted = [...rows].sort((a,b)=>a.accuracy-b.accuracy);
   if (!sorted.length) return '<p class="muted">No data yet.</p>';
-  return `<div class="lp-table compact">${sorted.map(r => `<div class="lp-table-row"><b>${lpEscape(r.name)}</b><span>${lpEscape(lpSubjectLabel(r.subject))}</span><span>${r.attempted} attempts</span><strong>${r.accuracy}%</strong></div>`).join('')}</div>`;
+  return `<div class="lp-table compact">${sorted.map(r => `<div class="lp-table-row"><b>${lpEscape(r.name)}</b><span>${lpEscape(lpSubjectLabel(r.subject))}</span><span>${r.attempted} attempts</span><strong>${lpScoreLabel(r.accuracy)}</strong></div>`).join('')}</div>`;
 }
 
 async function renderWeakAreasPage() {

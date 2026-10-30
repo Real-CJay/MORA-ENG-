@@ -4075,7 +4075,7 @@ function renderLanding() {
 
   const totalAnswered = learningSnapshot?.totals?.totalQuestions ?? subjectStats.reduce((sum, x) => sum + x.answered, 0);
   const totalCorrect  = learningSnapshot?.totals?.totalCorrect ?? subjectStats.reduce((sum, x) => sum + x.correct,  0);
-  const globalPct     = learningSnapshot?.totals?.accuracy ?? (totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0);
+  const globalPct     = learningSnapshot ? learningSnapshot.totals.accuracy : (totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0);
   const streak        = learningSnapshot?.totals?.currentStreak ?? parseInt(localStorage.getItem('eq_streak') || '0');
 
   const curriculumReady = curriculumHelpersReady();
@@ -4128,14 +4128,15 @@ function renderLanding() {
     +     '<div class="lp-stat-sep"></div>'
     +     '<div class="lp-stat-glass"><div class="lp-stat-val" style="color:#4ade80;">' + totalAnswered + '</div><div class="lp-stat-lbl">Answered</div></div>'
     +     '<div class="lp-stat-sep"></div>'
-    +     '<div class="lp-stat-glass"><div class="lp-stat-val" style="color:#fbbf24;">' + globalPct + '%</div><div class="lp-stat-lbl">Accuracy</div></div>'
+    +     '<div class="lp-stat-glass"><div class="lp-stat-val" style="color:#fbbf24;">' + (globalPct === null ? '—' : globalPct + '%') + '</div><div class="lp-stat-lbl">Accuracy</div></div>'
     +     '<div class="lp-stat-sep"></div>'
     +     '<div class="lp-stat-glass"><div class="lp-stat-val lp-streak-val" style="color:#f97316;"><span aria-hidden="true">&#128293;</span> ' + streak + '</div><div class="lp-stat-lbl">Day Streak</div></div>'
     +   '</div>'
     +   '<div class="lp-readiness">'
-    +     '<div class="lp-readiness-label"><span>Exam Readiness</span><span style="color:#a78bfa;font-weight:700;">' + globalPct + '%</span></div>'
-    +     '<div class="lp-readiness-track"><div class="lp-readiness-fill" style="width:' + globalPct + '%;"></div><div class="lp-readiness-glow" style="left:' + Math.max(0, globalPct - 2) + '%;"></div></div>'
+    +     '<div class="lp-readiness-label"><span>Exam Readiness</span><span style="color:#a78bfa;font-weight:700;">' + (globalPct === null ? '—' : globalPct + '%') + '</span></div>'
+    +     '<div class="lp-readiness-track"><div class="lp-readiness-fill" style="width:' + (globalPct || 0) + '%;"></div><div class="lp-readiness-glow" style="left:' + Math.max(0, globalPct - 2) + '%;"></div></div>'
     +   '</div>'
+    +   (learningSnapshot?.totals?.manualTotal ? '<p class="lp-hero-sub">Manual work completed: ' + learningSnapshot.totals.manualCompleted + ' / ' + learningSnapshot.totals.manualTotal + '. Accuracy covers automatically graded questions.</p>' : '')
     +   '<div class="lp-hero-actions"><button class="lp-start-practicing" onclick="state.screen=window.MoraSemesterEnrollments?.snapshot().ids.length?\'dashboard\':\'enrollmentCatalog\';renderApp()">Start Practicing</button><button class="lp-start-practicing secondary" onclick="state.screen=\'leaderboards\';renderApp()">Leaderboards</button></div>'
     + '</div>'
     + '</div>'
