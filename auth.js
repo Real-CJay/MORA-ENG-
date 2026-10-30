@@ -669,86 +669,57 @@ async function dbLoadV2AttemptReview(sessionId,offset=0,limit=100){
 
 // ── Load quiz history ─────────────────────────────────────────────────────────
 async function dbLoadHistory(limit = 30) {
-  const ownerAtStart=getUserId(),generation=authGeneration;
-  let legacy = [];
-  let v2 = [];
-  if (isGuest()) {
-    legacy = getGuestSessions().slice().sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at)).slice(0, limit);
-    v2 = getGuestV2Sessions().map(v2SessionRow).sort((a, b) => Date.parse(b.completed_at) - Date.parse(a.completed_at)).slice(0, limit);
-  } else {
-    const owner = ownerAtStart;
-    const [legacyRes, v2Res] = await Promise.all([
-      dbRun('dbLoadHistoryLegacy', () => _sb.from('quiz_sessions').select('*').eq('user_id', owner).order('completed_at', { ascending: false }).limit(limit)),
-      dbRun('dbLoadHistoryV2', () => _sb.from('v2_quiz_sessions').select('*').eq('user_id', owner).order('completed_at', { ascending: false }).limit(limit))
-    ]);
-    if(legacyRes.error)throw legacyRes.error;
-    if(v2Res.error&&!['42P01','PGRST205'].includes(v2Res.error.code))throw v2Res.error;
-    if(generation!==authGeneration||owner!==getUserId())throw Error('Account changed');
-    legacy = legacyRes.data || [];
-    v2 = v2Res.error?[]:(v2Res.data || []);
-    
-    if (window.MoraProgressOutbox) {
-      const pending = await window.MoraProgressOutbox.pending(owner);
-      const pendingV2 = pending.filter(op => op.type === 'v2_session' && op.userId === owner).map(v2SessionRow);
-      for (const p of pendingV2) {
-        if (!v2.some(s => s.operation_id === p.operation_id)) v2.push(p);
+  const owner = getUserId(), generation = authGeneration;
+  const combine = (legacy, v2) => [
+    ...legacy.map(row=>({...row,_isV2:false})),
+    ...v2.map(row=>({...row,_isV2:true}))
+  ].sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at)).slice(0,limit);
+  if (isGuest()) return combine(getGuestSessions(),getGuestV2Sessions().map(v2SessionRow));
+  let active = true, timer;
+  const current = () => {
+    if (!active || generation !== authGeneration || owner !== getUserId()) throw Error('Account changed or history request expired');
+  };
+  try {
+    return await Promise.race([(async()=>{
+      // Capture receipts before replay can remove them during cloud reads.
+      const pending = await window.MoraProgressOutbox?.pending(owner) || [];
+      current();
+      const [legacyRes,v2Res] = await Promise.all([
+        dbRun('dbLoadHistoryLegacy',()=>_sb.from('quiz_sessions').select('*').eq('user_id',owner).order('completed_at',{ascending:false}).limit(limit)),
+        dbRun('dbLoadHistoryV2',()=>_sb.from('v2_quiz_sessions').select('*').eq('user_id',owner).order('completed_at',{ascending:false}).limit(limit))
+      ]);
+      current();
+      if (legacyRes.error) throw legacyRes.error;
+      if (v2Res.error && !['42P01','PGRST205'].includes(v2Res.error.code)) throw v2Res.error;
+      const v2 = [...(v2Res.error?[]:v2Res.data||[])];
+      for (const op of pending) {
+        if (op.type !== 'v2_session' || op.userId !== owner) continue;
+        const row = v2SessionRow(op);
+        if (!v2.some(item=>item.operation_id===row.operation_id)) v2.push(row);
       }
-    }
-  }
-  if(generation!==authGeneration||ownerAtStart!==getUserId())throw Error('Account changed');
-  
-  legacy.forEach(s => s._isV2 = false);
-  v2.forEach(s => s._isV2 = true);
-  
-  const combined = [...legacy, ...v2].sort((a, b) => Date.parse(b.completed_at) - Date.parse(a.completed_at)).slice(0, limit);
-  return combined;
+      return combine(legacyRes.data||[],v2);
+    })(),new Promise((_,reject)=>{
+      timer=setTimeout(()=>{active=false;reject(Error('History request timed out. Retry when you are online.'));},10000);
+    })]);
+  } finally {active=false;clearTimeout(timer);}
 }
 
 // ── Load stats ────────────────────────────────────────────────────────────────
 async function dbLoadStats() {
-  if (isGuest()) {
-    const sessions = getGuestSessions();
-    if (sessions.length === 0) return { sessions: [], bySubject: {}, total: 0 };
-    const totalQuizzes = sessions.length;
-    const totalCorrect = sessions.reduce((s, r) => s + (Number(r.score) || 0), 0);
-    const totalQ = sessions.reduce((s, r) => s + (Number(r.total) || 0), 0);
-    const avgPct = totalQ > 0 ? Math.round((totalCorrect / totalQ) * 100) : 0;
-    const bestSession = sessions.reduce((best, r) =>
-      (r.total > 0 && r.score / r.total > (best?.score / best?.total || 0)) ? r : best, null);
-    const bySubject = {};
-    sessions.forEach(r => {
-      if (!bySubject[r.subject]) bySubject[r.subject] = { correct: 0, total: 0, count: 0 };
-      bySubject[r.subject].correct += Number(r.score) || 0;
-      bySubject[r.subject].total += Number(r.total) || 0;
-      bySubject[r.subject].count++;
-    });
-    return { sessions, totalQuizzes, totalCorrect, totalQ, avgPct, bestSession, bySubject };
+  const snapshot = isGuest()
+    ? lpAggregateLearning({},lpMergeLearningSessions(getGuestSessions(),getGuestV2Sessions().map(v2SessionRow),[],null),[],[],[])
+    : await dbLoadLearningSnapshot();
+  const t=snapshot.totals;
+  const bestSession=snapshot.sessions.filter(row=>Number(row.total)>0).reduce((best,row)=>
+    !best || row.score/row.total>best.score/best.total ? row : best,null);
+  const bySubject={};
+  for (const [key,row] of Object.entries(snapshot.bySubject)) {
+    bySubject[key]={correct:row.correct,total:row.attempted,count:row.quizzes,
+      manualTotal:row.manualTotal,manualCompleted:row.manualCompleted};
   }
-  const { data, error } = await dbRun('dbLoadStats', () => _sb
-    .from('quiz_sessions')
-    .select('subject, app_mode, score, total, time_taken, completed_at')
-    .eq('user_id', getUserId()));
-  if (error) return null;
-  const sessions = data || [];
-  if (sessions.length === 0) return { sessions: [], bySubject: {}, total: 0 };
-
-  const totalQuizzes  = sessions.length;
-  const totalCorrect  = sessions.reduce((s, r) => s + r.score, 0);
-  const totalQ        = sessions.reduce((s, r) => s + r.total, 0);
-  const avgPct        = totalQ > 0 ? Math.round((totalCorrect / totalQ) * 100) : 0;
-  const bestSession   = sessions.reduce((best, r) =>
-    (r.total > 0 && r.score / r.total > (best?.score / best?.total || 0)) ? r : best, null);
-
-  // Per-subject breakdown
-  const bySubject = {};
-  sessions.forEach(r => {
-    if (!bySubject[r.subject]) bySubject[r.subject] = { correct: 0, total: 0, count: 0 };
-    bySubject[r.subject].correct += r.score;
-    bySubject[r.subject].total   += r.total;
-    bySubject[r.subject].count++;
-  });
-
-  return { sessions, totalQuizzes, totalCorrect, totalQ, avgPct, bestSession, bySubject };
+  return {sessions:snapshot.sessions,totalQuizzes:t.totalQuizzes,totalCorrect:t.totalCorrect,
+    totalQ:t.totalQuestions,avgPct:t.accuracy,bestSession,bySubject,
+    manualTotal:t.manualTotal,manualCompleted:t.manualCompleted};
 }
 
 // ── Weak questions ────────────────────────────────────────────────────────────
@@ -1343,7 +1314,7 @@ document.addEventListener('click',async event=>{
 async function renderStats() {
   const stats = await dbLoadStats();
 
-  if (!stats || stats.sessions.length === 0) {
+  if (stats.sessions.length === 0) {
     return `
     <div style="text-align:center;padding:3rem 0;">
       <div style="font-size:3rem;margin-bottom:1rem;">Stats</div>
@@ -1353,34 +1324,35 @@ async function renderStats() {
   }
 
   const subjectRows = Object.entries(stats.bySubject).map(([key, s]) => {
-    const pct   = s.total > 0 ? Math.round((s.correct / s.total) * 100) : 0;
-    const color = pct >= 75 ? 'var(--correct)' : pct >= 50 ? '#fbbf24' : 'var(--wrong)';
-    const label = (typeof SUBJECTS !== 'undefined' && SUBJECTS[key]) ? SUBJECTS[key].label : key;
+    const pct   = s.total > 0 ? Math.round((s.correct / s.total) * 100) : s.manualTotal ? null : 0;
+    const color = pct === null ? 'var(--text-muted)' : pct >= 75 ? 'var(--correct)' : pct >= 50 ? '#fbbf24' : 'var(--wrong)';
+    const label = lpEscape(lpSubjectLabel(key));
     return `
     <div style="display:flex;align-items:center;gap:12px;padding:0.7rem 0;
                 border-bottom:1px solid var(--border);">
       <div style="flex:1;font-size:0.88rem;font-weight:500;">${label}</div>
-      <div style="font-size:0.78rem;color:var(--text-muted);">${s.count} quiz${s.count!==1?'zes':''}</div>
+      <div style="font-size:0.78rem;color:var(--text-muted);">${s.count} quiz${s.count!==1?'zes':''}${s.manualTotal?' &middot; Manual: '+s.manualCompleted+'/'+s.manualTotal:''}</div>
       <div style="font-family:'DM Mono',monospace;font-weight:700;color:${color};
-                  min-width:44px;text-align:right;">${pct}%</div>
+                  min-width:44px;text-align:right;">${lpScoreLabel(pct)}</div>
     </div>`;
   }).join('');
 
   const bestPct = stats.bestSession
-    ? Math.round((stats.bestSession.score / stats.bestSession.total) * 100) : 0;
+    ? Math.round((stats.bestSession.score / stats.bestSession.total) * 100) : stats.manualTotal ? null : 0;
 
   return `
   <div class="header" style="padding:2rem 0 1.5rem;">
     <h1>Statistics</h1>
-    <p style="color:var(--text-muted);">Your overall performance</p>
+    <p style="color:var(--text-muted);">Bundled and published attempts. Accuracy covers automatically graded questions; manual work is separate.</p>
   </div>
 
   <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:1.5rem;">
     ${[
       ['Q', stats.totalQuizzes, 'Quizzes'],
       ['OK', stats.totalCorrect, 'Correct'],
-      ['Target', stats.avgPct + '%', 'Avg Score'],
-      ['Best', bestPct + '%', 'Best Score']
+      ['Target', lpScoreLabel(stats.avgPct), 'Accuracy'],
+      ['Best', lpScoreLabel(bestPct), 'Best Score'],
+      ...(stats.manualTotal ? [['Manual',stats.manualCompleted+' / '+stats.manualTotal,'Manual work completed']] : [])
     ].map(([icon, val, lbl]) => `
       <div style="flex:1;min-width:90px;background:var(--surface);border:1px solid var(--border);
                   border-radius:14px;padding:1rem;text-align:center;">

@@ -6,13 +6,14 @@ const vm=require('node:vm');
 
 function fixture(clock={setTimeout,clearTimeout}){
   const handlers={},rows=new Map();
-  let owner=null,generation=0,reads=0,writes=0,failWrite=false,holdRead=null,holdWrite=null;
+  let owner=null,generation=0,reads=0,writes=0,failWrite=false,holdRead=null,holdWrite=null,readOverride=null;
   const client={from(table){
     assert.equal(table,'user_module_enrollments');
     return {
       select(column){assert.equal(column,'module_id');return {eq:async(key,id)=>{
         assert.equal(key,'user_id');reads++;
         if(holdRead){const promise=holdRead;holdRead=null;await promise;}
+        if(readOverride)return readOverride();
         return {data:[...(rows.get(id)||[])].map(module_id=>({module_id})),error:null};
       }};},
       async insert(row){writes++;
@@ -38,7 +39,7 @@ function fixture(clock={setTimeout,clearTimeout}){
   api.configure({client,userId:()=>owner,accountGeneration:()=>generation,onChange:()=>{}});
   const switchTo=id=>{owner=id;generation++;handlers['mora-auth-ready']();};
   return {api,rows,switchTo,get reads(){return reads;},get writes(){return writes;},
-    fail:value=>{failWrite=value;},hold:promise=>{holdRead=promise;},holdWrite:promise=>{holdWrite=promise;}};
+    respond:fn=>{readOverride=fn;},fail:value=>{failWrite=value;},hold:promise=>{holdRead=promise;},holdWrite:promise=>{holdWrite=promise;}};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
@@ -99,4 +100,15 @@ test('a timed-out write clears saving without claiming success; retry confirms l
  release();await tick();assert.equal(f.api.snapshot().ids.length,0,'late write cannot invent a confirmed selection');
  assert.equal((await f.api.set('math',true)).ok,true,'duplicate insert is confirmed by readback');
  assert.deepEqual([...f.api.snapshot().ids],['math']);assert.equal(clock.size,0);
+});
+
+
+test('invalid module-enrollment replies retain confirmed selections and expose retry instead of false emptiness',async()=>{
+ const f=fixture();f.switchTo('account-a');await tick();await f.api.set('math',true);
+ for(const reply of [undefined,null,{}, {data:null},{data:{}},{data:[{}]},{data:[null]},{data:[{module_id:'../invalid'}]}]){
+  f.respond(()=>reply);await f.api.refresh();
+  assert.equal(f.api.snapshot().status,'error');assert.deepEqual([...f.api.snapshot().ids],['math']);assert.ok(f.api.snapshot().error);
+  f.respond(null);await f.api.refresh();assert.equal(f.api.snapshot().status,'ready');
+ }
+ f.rows.set('account-a',new Set());await f.api.refresh();assert.equal(f.api.snapshot().ids.length,0);
 });

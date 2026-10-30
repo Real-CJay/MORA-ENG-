@@ -9,7 +9,7 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-### Status at a glance — 2026-10-30
+### Status at a glance — 2026-10-31
 
 This is the current status. Superseded checkpoints are retained only in
 [the historical record](release-history-through-2026-10-29.md).
@@ -21,22 +21,15 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v138 / shell v146 also rejects incomplete analytics reads
-  without caching zero progress and computes streaks using local calendar dates.
-  Home now distinguishes loading/failed progress from confirmed zero, provides
-  Retry progress and guards against stale account responses. Home refreshes expired
-  snapshots on render while retaining confirmed values; older concurrent reads
-  cannot replace a newer read or sync stale achievements. Queued saves also
-  supersede in-flight reads; capturing receipts before cloud reads prevents
-  replay from temporarily hiding completed V2 attempts. Shared progress
-  reads now time out after ten seconds, allowing Home/Profile/Analytics to recover
-  from stalled requests without expired reads overwriting a successful retry.
-  Daily analytics now use the same local calendar as streaks; subject averages
-  round after averaging, consistently with the overall calculation.
-  Earlier enrollment repaint, dashboard and timeout repairs remain included.
-  V2 attempts now contribute global activity; only automatically graded questions
-  contribute percentage scores, with manual work shown separately (owner-approved).
-  Hosted preview v130 and public v114 remain historical deployment states.
+- **Local version:** v139 / shell v147. Home, Profile, Analytics and Statistics
+  use the approved automatic-score/manual-work policy. Statistics now includes
+  published attempts and reports read errors through Retry. History captures
+  queued receipts before cloud reads and has a ten-second read deadline.
+  Enrollment read errors preserve confirmed selections, including invalid replies.
+  Earlier cache race, stale-response, local-date and enrollment repairs remain.
+  See the [current bug audit](2026-10-31-framework-bug-audit.md) for the five fixes,
+  regression coverage, local checks and verification limits. Browser checks remain
+  pending because automation cannot initialize; no hosted update is authorized.
 - **Automatic enrollment:** the toggle and backend support exist; live module
   defaults have not been enabled. This is not a claim that every first-semester
   module is already automatically assigned.

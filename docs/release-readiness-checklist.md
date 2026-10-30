@@ -1,4 +1,4 @@
-# Current release checklist — 2026-10-30
+# Current release checklist — 2026-10-31
 
 Stage 14 remains open. This checklist adds no deployment approval.
 
@@ -8,7 +8,11 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | --- | --- | --- |
 | Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
 | Review the candidate | [Staged My Modules](https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard) | v130 / shell v138 |
-| Local development | Your local development server | v138 / shell v146; enrollment recovery, consistent analytics and save/read cache recovery |
+| Local development | Your local development server | v139 / shell v147; account-screen and enrollment read recovery |
+
+Latest local maintenance: [2026-10-31 framework bug audit](2026-10-31-framework-bug-audit.md).
+Statistics/History/enrollment repairs are local only; the audit records browser
+verification as pending and does not close hosted release gates.
 
 Older previews are historical evidence, not alternative current candidates.
 The staging browser may be signed into a disposable test student.

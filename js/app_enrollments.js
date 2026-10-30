@@ -59,8 +59,9 @@
       result = await bounded(config.client.from('user_module_enrollments').select('module_id').eq('user_id', expectedOwner));
     } catch (problem) { result = {error:problem}; }
     if (!current(expectedOwner, expectedGeneration, serial)) return;
-    if (result?.error) {
-      status = 'error'; error = messageFor(result.error);
+    if (result?.error || !Array.isArray(result?.data) || result.data.some(row=>
+      !row || typeof row.module_id !== 'string' || !/^[a-z][a-z0-9_-]{0,63}$/.test(row.module_id))) {
+      status = 'error'; error = messageFor(result?.error);
     } else {
       ids = new Set((result?.data || []).map(row => row.module_id));
       status = 'ready'; error = '';

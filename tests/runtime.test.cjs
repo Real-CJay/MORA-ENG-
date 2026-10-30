@@ -625,3 +625,94 @@ test('snapshot keeps queued receipts that finish replaying between pending and c
   const snapshot=await loading;assert.equal(snapshot.totals.totalQuizzes,2);assert.equal(f.syncs,1);
  }
 });
+
+
+function accountStatsHarness(sessions,guest=false){
+ const c=learningAggregateHarness();
+ Object.assign(c,{isGuest:()=>guest,getGuestSessions:()=>sessions.legacy||[],getGuestV2Sessions:()=>sessions.queued||[],
+  lpEscape:value=>String(value).replace(/</g,'&lt;').replace(/>/g,'&gt;')});
+ c.dbLoadLearningSnapshot=async()=>c.lpAggregateLearning({},c.lpMergeLearningSessions(sessions.legacy||[],sessions.v2||[],[],null),[],[],[]);
+ vm.runInContext(section(auth,'function v2SessionRow(', 'async function dbLoadV2History(')+section(auth,'function lpScoreLabel(', 'function lpSubjectLabel(')+section(auth,'async function dbLoadStats(', '// ── Weak questions')+section(auth,'async function renderStats(', '// ── Boot:'),c);
+ return c;
+}
+
+test('Statistics includes published attempts, uses automatic denominators and separates manual-only activity',async()=>{
+ const date=new Date().toISOString();
+ const row={module_key:'synthetic',operation_id:'published',client_automatic_correct:1,client_automatic_total:2,manual_total:3,manual_completed:2,completed_at:date};
+ const c=accountStatsHarness({v2:[row]});const stats=await c.dbLoadStats();
+ assert.equal(stats.totalQuizzes,1);assert.equal(stats.avgPct,50);assert.equal(stats.totalQ,2);assert.equal(stats.manualCompleted,2);
+ const html=await c.renderStats();assert.match(html,/50%/);assert.match(html,/Manual work completed/);assert.doesNotMatch(html,/No data yet|Avg Score/);
+ const manual=accountStatsHarness({v2:[{...row,client_automatic_correct:0,client_automatic_total:0}]});
+ assert.equal((await manual.dbLoadStats()).avgPct,null);const text=await manual.renderStats();
+ assert.match(text,/—/);assert.doesNotMatch(text,/null%|NaN%|>0%/);
+});
+
+test('Statistics handles guests, empty and all-wrong attempts and escapes curriculum labels',async()=>{
+ const date=new Date().toISOString();
+ const c=accountStatsHarness({legacy:[{subject:'legacy',score:0,total:2,completed_at:date}],queued:[{operationId:'guest-v2',occurredAt:date,payload:{moduleKey:'manual',automaticCorrect:0,automaticTotal:0,manualTotal:2,manualCompleted:1}}]},true);
+ c.dbLoadLearningSnapshot=()=>assert.fail('Guest statistics must not query an account');
+ const stats=await c.dbLoadStats();assert.equal(stats.totalQuizzes,2);assert.equal(stats.avgPct,0);assert.equal(stats.bestSession.total,2);
+ assert.equal(stats.manualCompleted,1);assert.match(await c.renderStats(),/0%/);
+ c.lpSubjectLabel=()=>'<img src=x onerror=alert(1)>';
+ assert.doesNotMatch(await c.renderStats(),/<img/);assert.match(await c.renderStats(),/&lt;img/);
+ const empty=accountStatsHarness({});assert.match(await empty.renderStats(),/No data yet/);
+});
+
+test('Statistics failed reads use the actual Retry page instead of inventing empty data',async()=>{
+ const c=accountStatsHarness({}),node={innerHTML:''};
+ Object.assign(c,{authGeneration:1,_renderEpoch:0,state:{screen:'stats'},document:{getElementById:()=>node},
+  dbLoadLearningSnapshot:async()=>{throw Error('Synthetic progress unavailable');}});
+ vm.runInContext(section(app,'function renderAsyncPage(', 'async function loadCurrentSubjectHistory('),c);
+ await c.renderAsyncPage(c.renderStats(),()=>assert.fail('Failed statistics cannot render empty success'));
+ assert.match(node.innerHTML,/Retry/);assert.match(node.innerHTML,/Synthetic progress unavailable/);assert.doesNotMatch(node.innerHTML,/No data yet/);
+});
+
+function historyReadHarness(clock={setTimeout,clearTimeout}){
+ const f=learningHarness(clock);
+ vm.runInContext(section(auth,'function v2SessionRow(', 'async function dbLoadV2History(')+section(auth,'async function dbLoadHistory(', '// ── Load stats'),f.c);
+ return f;
+}
+
+test('History captures queued receipts before cloud replay and deduplicates saved receipts without mutating source rows',async()=>{
+ for(const acknowledgedInCloud of [false,true]){
+  const f=historyReadHarness(),date=new Date().toISOString();let release;
+  const row={operation_id:'receipt',module_key:'synthetic',completed_at:date};
+  f.queued.push({userId:'synthetic-a',operationId:'receipt',type:'v2_session',occurredAt:date,payload:{moduleKey:'synthetic'}});
+  f.c.dbRun=async(name,fn)=>name==='dbLoadHistoryV2'?new Promise(r=>release=r):fn();
+  const read=f.c.dbLoadHistory();await homeTick();f.queued.splice(0);release({data:acknowledgedInCloud?[row]:[]});
+  const result=await read;assert.equal(result.filter(item=>item._isV2).length,1);assert.equal(row._isV2,undefined);
+ }
+});
+
+test('History deadlines cover pending storage and cloud queries, reject late responses and allow retry',async()=>{
+ for(const phase of ['pending','cloud']){
+  const clock=progressDeadlineClock(),f=historyReadHarness(clock);let release;const cloudReleases=[];
+  if(phase==='pending')f.c.window.MoraProgressOutbox.pending=()=>new Promise(r=>release=r);
+  else f.c.dbRun=async()=>new Promise(r=>cloudReleases.push(r));
+  const read=f.c.dbLoadHistory();await homeTick();clock.expire();await assert.rejects(read,/History request timed out/);
+  f.c.window.MoraProgressOutbox.pending=async()=>[];f.c.dbRun=async(_name,fn)=>fn();
+  assert.equal((await f.c.dbLoadHistory()).length,1);
+  const calls=f.calls.length;if(phase==='pending')release([]);else cloudReleases.forEach(resolve=>resolve({data:[]}));await homeTick();assert.equal(clock.size,0);
+  if(phase==='pending')assert.equal(f.calls.length,calls,'expired storage reads cannot start cloud queries');
+ }
+});
+
+
+test('Statistics uses the real shared loader for published-only success and source-error Retry',async()=>{
+ const f=learningHarness(),c=accountStatsHarness({}),node={innerHTML:''},date=new Date().toISOString();
+ f.rows.quiz_sessions=[];f.rows.v2_quiz_sessions=[{operation_id:'synthetic-stats',module_key:'synthetic',client_automatic_correct:1,client_automatic_total:2,manual_total:2,manual_completed:1,completed_at:date}];
+ Object.assign(c,{setTimeout,clearTimeout,_sb:f.c._sb,dbRun:f.c.dbRun,dbEnsureUserProfile:f.c.dbEnsureUserProfile,dbSyncAchievements:f.c.dbSyncAchievements,
+  getUserId:()=> 'synthetic-a',authGeneration:1,_learningSnapshotCache:null,_learningSnapshotAt:0,_learningSnapshotRequest:0,window:f.c.window});
+ vm.runInContext(section(auth,'function lpMergeLearningSessions(', 'async function dbSyncAchievements('),c);
+ const stats=await c.dbLoadStats();assert.equal(stats.totalQuizzes,1);assert.equal(stats.avgPct,50);assert.equal(stats.manualCompleted,1);
+ assert.ok(f.calls.includes('v2_quiz_sessions'));assert.equal(f.syncs,1);assert.match(await c.renderStats(),/50%/);
+ c._learningSnapshotAt=0;f.fail('v2_quiz_sessions');
+ Object.assign(c,{_renderEpoch:0,state:{screen:'stats'},document:{getElementById:()=>node}});
+ vm.runInContext(section(app,'function renderAsyncPage(', 'async function loadCurrentSubjectHistory('),c);
+ await c.renderAsyncPage(c.renderStats(),()=>assert.fail('Partial Statistics reads must not look empty'));
+ assert.match(node.innerHTML,/Retry/);assert.doesNotMatch(node.innerHTML,/No data yet/);assert.equal(f.syncs,1);
+});
+
+test('History rejects a cloud response after an account switch',async()=>{
+ const f=historyReadHarness();f.switchDuringRead();await assert.rejects(f.c.dbLoadHistory(),/Account changed/);
+});

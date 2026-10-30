@@ -11,7 +11,7 @@ assert.ok(start>=0&&end>start);
 function harness(v2Result,pending){
   const state={owner:'account_a',generation:1};
   const query=()=>new Proxy({}, {get:(_target,key)=>key==='then'?undefined:()=>query()});
-  const ctx={window:{MoraProgressOutbox:{pending}},_sb:{from:()=>query()},
+  const ctx={setTimeout,clearTimeout,window:{MoraProgressOutbox:{pending}},_sb:{from:()=>query()},
     dbRun:async label=>label==='dbLoadHistoryLegacy'?{data:[{subject:'legacy',completed_at:'2026-01-01T00:00:00Z'}]}:v2Result,
     getUserId:()=>state.owner,isGuest:()=>false,v2SessionRow:op=>op,Date};
   Object.defineProperty(ctx,'authGeneration',{get:()=>state.generation});
