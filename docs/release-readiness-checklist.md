@@ -8,7 +8,7 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | --- | --- | --- |
 | Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
 | Review the candidate | [Staged My Modules](https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard) | v130 / shell v138 |
-| Local development | Your local development server | v136 / shell v144; enrollment recovery, consistent analytics and bounded progress recovery |
+| Local development | Your local development server | v137 / shell v145; enrollment recovery, consistent analytics and progress cache recovery |
 
 Older previews are historical evidence, not alternative current candidates.
 The staging browser may be signed into a disposable test student.
@@ -190,7 +190,7 @@ use synthetic regressions; no hosted change or real-content attempt was performe
 
 ## Local progress recovery — 2026-10-30
 
-Local v135 / shell v143 retains the Home failure-state repair introduced in v134.
+Local v137 / shell v145 includes the Home failure-state repair introduced in v134.
 Session resolution also shows unknown personal metrics until guest/account status
 is confirmed. A signed-in student without a confirmed snapshot sees Loading your
 progress and unknown values, then either confirmed metrics or Progress is unavailable with Retry
@@ -220,6 +220,33 @@ reached Retry progress after the real ten-second deadline; restoring transport
 and Retry showed 5 answers, 80% accuracy and a one-day streak. No browser
 warnings/errors or hosted requests; loopback server stopped.
 Evidence: `.local-reports/v135-progress-deadline-recovery.png`.
+
+The owner approved both cache findings for one local repair batch. In v137,
+only the most recently started progress read may update the snapshot cache or
+trigger achievement sync. An older response is rejected as superseded, including
+when the newer read fails; a failed latest refresh still preserves the last
+confirmed snapshot and its age. Account and ten-second deadline guards remain.
+
+Home now honors the existing sixty-second freshness limit when rendered. An
+expired snapshot stays visible alongside Refreshing your progress. Failure shows
+Showing previously loaded progress and Retry progress; ordinary renders do not
+create a retry loop. A fresh response replaces the displayed values and clears
+the notice. This adds no polling timer or persistent state, auth/save changes,
+new query contract, migration or hosted change.
+
+New regressions cover both response orders, a newer failed read, achievement-sync
+refusal, expiry at sixty seconds, deduplication, explicit retry and fresh-cache
+reuse. The actual Home renderer plus loader also passed an integrated synthetic
+sequence: expired 80% cache → ten-second timeout with 80% retained → Retry → fresh
+90% metadata. Browser verification is pending: the CUA tool could not initialize
+because its kernel assets path was unavailable, including after one reset.
+The local fixture server was stopped. No new browser acceptance is claimed.
+
+Manual cache check locally: let Home load, visit another page for at least one
+minute, then return Home. The confirmed values should remain visible while
+refreshing. If the refresh fails, restore connectivity and click Retry progress;
+the notice should clear once fresh values arrive. No repeated owner sign-off is
+requested for previously accepted quiz or device flows.
 
 Manual check locally: sign in and open Home with progress requests stalled;
 personal metrics should show dashes, then Retry progress after ten seconds.

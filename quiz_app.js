@@ -4052,14 +4052,16 @@ function renderLanding() {
   const totalQuestions = allSubjects.reduce((sum, s) => sum + subjectTotalCount(s.key), 0);
   const signedIn = typeof isLoggedIn === 'function' && isLoggedIn();
   const learningSnapshot = (typeof _learningSnapshotCache !== 'undefined' && signedIn) ? _learningSnapshotCache : null;
+  const snapshotStale = learningSnapshot && typeof _learningSnapshotAt !== 'undefined'
+    && Date.now() - _learningSnapshotAt >= 60000;
   const progressOwner = signedIn && typeof getUserId === 'function' ? getUserId() : null;
   const progressGeneration = typeof authGeneration !== 'undefined' ? authGeneration : 0;
   let progress = state.landingProgress;
   if (!progress || progress.owner !== progressOwner || progress.generation !== progressGeneration || progress.signedIn !== signedIn) {
     progress = state.landingProgress = {owner:progressOwner,generation:progressGeneration,signedIn,status:'idle'};
   }
-  if (learningSnapshot) progress.status = 'ready';
-  if (signedIn && !learningSnapshot && !['loading','error'].includes(progress.status) && typeof dbLoadLearningSnapshot === 'function') {
+  if (learningSnapshot && !snapshotStale) progress.status = 'ready';
+  if (signedIn && (!learningSnapshot || snapshotStale) && !['loading','error'].includes(progress.status) && typeof dbLoadLearningSnapshot === 'function') {
     progress.status = 'loading';
     const current = () => state.landingProgress === progress && isLoggedIn()
       && (typeof getUserId !== 'function' || getUserId() === progressOwner)
@@ -4079,7 +4081,11 @@ function renderLanding() {
     ? progress.status === 'error'
       ? '<p role="alert">Progress is unavailable. <button type="button" onclick="state.landingProgress.status=\'idle\';renderApp()">Retry progress</button></p>'
       : '<p role="status">Loading your progress…</p>'
-    : '';
+    : snapshotStale
+      ? progress.status === 'error'
+        ? '<p role="alert">Could not refresh progress. Showing previously loaded progress. <button type="button" onclick="state.landingProgress.status=\'idle\';renderApp()">Retry progress</button></p>'
+        : '<p role="status">Refreshing your progress…</p>'
+      : '';
 
   const subjectStats = allSubjects.map(s => {
     let answered = 0, correct = 0;

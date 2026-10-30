@@ -307,7 +307,7 @@ test('V2 practice feedback adds next navigation without rebuilding the question'
 
 function learningHarness(clock={setTimeout,clearTimeout}){
  const calls=[],rows={quiz_sessions:[{total:3,score:2}]},queued=[];let failing=null,switched=false,syncs=0;
- const c={Date,...clock,window:{MoraProgressOutbox:{pending:async()=>queued}},authGeneration:1,_learningSnapshotCache:null,_learningSnapshotAt:0,
+ const c={Date,...clock,window:{MoraProgressOutbox:{pending:async()=>queued}},authGeneration:1,_learningSnapshotCache:null,_learningSnapshotAt:0,_learningSnapshotRequest:0,
   isGuest:()=>false,getUserId:()=> 'synthetic-a',dbEnsureUserProfile:async()=>({id:'synthetic-a'}),
   dbRun:async(_name,fn)=>fn(),dbSyncAchievements:async()=>{syncs++;},
   lpAggregateLearning:(_p,sessions)=>({totals:{totalQuizzes:sessions.length}}),
@@ -521,4 +521,78 @@ test('an undated attempt keeps its aggregate activity without breaking valid dai
  assert.equal(s.totals.totalQuizzes,2);assert.equal(s.totals.totalQuestions,4);assert.equal(s.totals.totalStudyTime,20);
  assert.equal(s.trends.length,1);assert.equal(s.trends[0].quizzes,1);
  assert.equal(s.trends[0].accuracy,50);
+});
+
+
+test('older progress reads cannot replace newer confirmed snapshots or sync stale achievements',async()=>{
+ const f=learningHarness();let release,first=true;
+ f.c.dbRun=async(name,fn)=>name==='learning sessions'&&first?(first=false,new Promise(r=>release=r)):fn();
+ const older=f.c.dbLoadLearningSnapshot(true);await homeTick();
+ f.rows.quiz_sessions=[{total:2,score:1},{total:3,score:2}];
+ const newer=await f.c.dbLoadLearningSnapshot(true),age=f.c._learningSnapshotAt;
+ release({data:[{total:2,score:1}]});await assert.rejects(older,/superseded/);
+ assert.equal(f.c._learningSnapshotCache,newer);assert.equal(f.c._learningSnapshotAt,age);
+ assert.equal(newer.totals.totalQuizzes,2);assert.equal(f.syncs,1);
+});
+
+test('an older successful read cannot turn a newer failed refresh into confirmed success',async()=>{
+ const f=learningHarness(),confirmed=await f.c.dbLoadLearningSnapshot();let release,first=true;
+ const age=f.c._learningSnapshotAt;
+ f.c.dbRun=async(name,fn)=>name==='learning sessions'&&first?(first=false,new Promise(r=>release=r)):fn();
+ const older=f.c.dbLoadLearningSnapshot(true);await homeTick();f.fail('quiz_sessions');
+ await assert.rejects(f.c.dbLoadLearningSnapshot(true),/Progress could not be loaded/);
+ release({data:[]});await assert.rejects(older,/superseded/);
+ assert.equal(f.c._learningSnapshotCache,confirmed);assert.equal(f.c._learningSnapshotAt,age);assert.equal(f.syncs,1);
+});
+
+test('Home refreshes expired snapshots once, retains confirmed values on failure and retries explicitly',async()=>{
+ const f=homeProgressHarness(),snapshot={totals:{totalQuestions:5,totalCorrect:4,accuracy:80,currentStreak:2},bySubject:{}};
+ f.c._learningSnapshotCache=snapshot;f.c._learningSnapshotAt=Date.now()-120000;
+ assert.match(f.paint(),/Refreshing your progress/);assert.match(f.c.lastHtml,/>80%/);
+ f.paint();f.paint();await homeTick();assert.equal(f.loads.length,1);
+ f.loads[0].reject(Error('Synthetic offline'));await homeTick();
+ assert.match(f.c.lastHtml,/Showing previously loaded progress/);assert.match(f.c.lastHtml,/Retry progress/);
+ assert.match(f.c.lastHtml,/>80%/);assert.equal(f.c._learningSnapshotCache,snapshot);
+ f.paint();await homeTick();assert.equal(f.loads.length,1);
+ f.c.state.landingProgress.status='idle';f.paint();await homeTick();assert.equal(f.loads.length,2);
+ f.c._learningSnapshotCache={totals:{totalQuestions:10,totalCorrect:9,accuracy:90,currentStreak:3},bySubject:{}};
+ f.c._learningSnapshotAt=Date.now();f.loads[1].resolve(f.c._learningSnapshotCache);await homeTick();
+ assert.match(f.c.lastHtml,/>90%/);assert.doesNotMatch(f.c.lastHtml,/Refreshing your progress|Retry progress|previously loaded/);
+ f.paint();await homeTick();assert.equal(f.loads.length,2);
+});
+
+test('Home uses fresh progress without requesting a refresh and refreshes at the sixty-second boundary',async()=>{
+ const f=homeProgressHarness(),now=Date.now();f.c.Date={now:()=>now};
+ f.c._learningSnapshotCache={totals:{totalQuestions:5,totalCorrect:4,accuracy:80,currentStreak:1},bySubject:{}};
+ f.c._learningSnapshotAt=now-59999;assert.doesNotMatch(f.paint(),/Refreshing/);await homeTick();assert.equal(f.loads.length,0);
+ f.c._learningSnapshotAt=now-60000;assert.match(f.paint(),/Refreshing/);await homeTick();assert.equal(f.loads.length,1);
+});
+
+
+test('actual Home and snapshot loader recover an expired cache through deadline, Retry and fresh metadata',async()=>{
+ const h=homeProgressHarness(),f=learningHarness(),clock=progressDeadlineClock(),c=h.c;
+ Object.assign(c,{...clock,isGuest:()=>false,dbEnsureUserProfile:f.c.dbEnsureUserProfile,dbRun:()=>new Promise(()=>{}),
+  dbSyncAchievements:async()=>{},_sb:f.c._sb,_learningSnapshotRequest:0,_learningSnapshotAt:Date.now()-120000,
+  lpQuestionIndex:()=>({}),LEARNING_ACHIEVEMENTS:[],lpPct:(a,b)=>b?Math.round(a/b*100):0,lpSubjectLabel:String});
+ c.MoraProgressOutbox={pending:async()=>[]};
+ c._learningSnapshotCache={totals:{totalQuestions:5,totalCorrect:4,accuracy:80,currentStreak:1},bySubject:{}};
+ vm.runInContext(section(auth,'function lpComputeStreaks(', 'async function dbSyncAchievements('),c);
+ assert.match(h.paint(),/Refreshing your progress/);await homeTick();assert.equal(clock.size,1);
+ clock.expire();await homeTick();assert.match(c.lastHtml,/Showing previously loaded progress/);assert.match(c.lastHtml,/>80%/);
+ c.dbRun=async(_name,fn)=>fn();f.rows.quiz_sessions=[{subject:'synthetic',total:10,score:9,time_taken:12,completed_at:new Date().toISOString()}];
+ c.state.landingProgress.status='idle';h.paint();await homeTick();
+ assert.match(c.lastHtml,/>90%/);assert.equal(c._learningSnapshotCache.totals.totalQuestions,10);
+ assert.doesNotMatch(c.lastHtml,/Refreshing|previously loaded|Retry progress/);assert.equal(clock.size,0);
+});
+
+
+test('an older response arriving first cannot commit while the latest progress read is pending',async()=>{
+ const f=learningHarness(),confirmed=await f.c.dbLoadLearningSnapshot(),releases=[];
+ f.c.dbRun=async(name,fn)=>name==='learning sessions'?new Promise(r=>releases.push(r)):fn();
+ const older=f.c.dbLoadLearningSnapshot(true);await homeTick();
+ const newer=f.c.dbLoadLearningSnapshot(true);await homeTick();
+ releases[0]({data:[]});await assert.rejects(older,/superseded/);
+ assert.equal(f.c._learningSnapshotCache,confirmed);assert.equal(f.syncs,1);
+ releases[1]({data:[{total:2,score:1},{total:2,score:2}]});const result=await newer;
+ assert.equal(f.c._learningSnapshotCache,result);assert.equal(result.totals.totalQuizzes,2);assert.equal(f.syncs,2);
 });
