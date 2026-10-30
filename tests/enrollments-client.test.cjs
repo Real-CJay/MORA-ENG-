@@ -4,9 +4,9 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-function fixture(){
+function fixture(clock={setTimeout,clearTimeout}){
   const handlers={},rows=new Map();
-  let owner=null,generation=0,reads=0,writes=0,failWrite=false,holdRead=null;
+  let owner=null,generation=0,reads=0,writes=0,failWrite=false,holdRead=null,holdWrite=null;
   const client={from(table){
     assert.equal(table,'user_module_enrollments');
     return {
@@ -16,6 +16,7 @@ function fixture(){
         return {data:[...(rows.get(id)||[])].map(module_id=>({module_id})),error:null};
       }};},
       async insert(row){writes++;
+        if(holdWrite){const gate=holdWrite;holdWrite=null;await gate;}
         if(failWrite)return {error:{code:'OFFLINE'}};
         const set=rows.get(row.user_id)||new Set();
         if(set.has(row.module_id))return {error:{code:'23505'}};
@@ -30,14 +31,14 @@ function fixture(){
       }};}
     };
   }};
-  const context={window:{addEventListener:(name,fn)=>handlers[name]=fn},Set};
+  const context={...clock,window:{addEventListener:(name,fn)=>handlers[name]=fn},Set};
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/app_enrollments.js'),'utf8'),context);
   const api=context.window.MoraEnrollments;
   api.configure({client,userId:()=>owner,accountGeneration:()=>generation,onChange:()=>{}});
   const switchTo=id=>{owner=id;generation++;handlers['mora-auth-ready']();};
   return {api,rows,switchTo,get reads(){return reads;},get writes(){return writes;},
-    fail:value=>{failWrite=value;},hold:promise=>{holdRead=promise;}};
+    fail:value=>{failWrite=value;},hold:promise=>{holdRead=promise;},holdWrite:promise=>{holdWrite=promise;}};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
@@ -75,4 +76,27 @@ test('late account-A read cannot replace account-B enrollments',async()=>{
   release();await tick();
   assert.equal(f.api.snapshot().status,'ready');
   assert.equal(f.api.snapshot().ids.length,0);
+});
+
+function manualClock(){
+ const timers=new Map();let serial=0;
+ return {setTimeout(fn,ms){assert.equal(ms,10000);timers.set(++serial,fn);return serial;},clearTimeout(id){timers.delete(id);},expire(){for(const [id,fn] of [...timers]){timers.delete(id);fn();}},get size(){return timers.size;}};
+}
+test('stalled reads leave loading, preserve selections and ignore a late result after retry',async()=>{
+ const clock=manualClock(),f=fixture(clock);f.switchTo('account-a');await tick();
+ await f.api.set('math',true);let release;
+ f.hold(new Promise(r=>release=r));const pending=f.api.refresh();await tick();
+ assert.equal(f.api.snapshot().status,'loading');clock.expire();await pending;
+ assert.equal(f.api.snapshot().status,'error');assert.deepEqual([...f.api.snapshot().ids],['math']);
+ f.rows.set('account-a',new Set(['fluid']));await f.api.refresh();release();await tick();
+ assert.equal(f.api.snapshot().status,'ready');assert.deepEqual([...f.api.snapshot().ids],['fluid']);assert.equal(clock.size,0);
+});
+test('a timed-out write clears saving without claiming success; retry confirms late server success',async()=>{
+ const clock=manualClock(),f=fixture(clock);f.switchTo('account-a');await tick();let release;
+ f.holdWrite(new Promise(r=>release=r));const pending=f.api.set('math',true);await tick();
+ assert.deepEqual([...f.api.snapshot().pending],['math']);clock.expire();assert.equal((await pending).ok,false);
+ assert.equal(f.api.snapshot().pending.length,0);assert.equal(f.api.snapshot().ids.length,0);assert.ok(f.api.snapshot().error);
+ release();await tick();assert.equal(f.api.snapshot().ids.length,0,'late write cannot invent a confirmed selection');
+ assert.equal((await f.api.set('math',true)).ok,true,'duplicate insert is confirmed by readback');
+ assert.deepEqual([...f.api.snapshot().ids],['math']);assert.equal(clock.size,0);
 });

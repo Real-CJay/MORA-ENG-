@@ -8,7 +8,7 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | --- | --- | --- |
 | Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
 | Review the candidate | [Staged My Modules](https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard) | v130 / shell v138 |
-| Local repairs | Your local development server | Same loading fix as current protected staging |
+| Local development | Your local development server | v131 / shell v139; enrollment recovery fixes |
 
 Older previews are historical evidence, not alternative current candidates.
 The staging browser may be signed into a disposable test student.
@@ -69,6 +69,37 @@ To reproduce locally: run `node .local-reports/native-v2-pause-browser.cjs`, ope
 `http://127.0.0.1:4214/native-pause-test`, choose the corresponding three-question
 practice/exam button and follow the response sequences above. The ignored
 harness is a local aid, not shipped app functionality or a durable cloud-save test.
+
+## Local enrollment recovery repairs — 2026-10-30
+
+Owner approved all three framework review findings for local repair. Local
+v131 / shell v139 changes these behaviors:
+
+- A current catalog request always notifies views on completion, including an
+  unchanged successful response. Existing account/navigation stale guards remain.
+- My Modules checks curriculum availability before deriving empty membership.
+  Loading shows a loading message; unavailable catalog or hidden/archived joined
+  semesters show an unavailable message and Retry curriculum. Only confirmed
+  absence of semester membership produces the join prompt.
+- Module enrollment reads and writes have a ten-second UI deadline. Timeout
+  exits loading/saving with a retryable error and retains confirmed selections.
+  Browse Modules exposes Retry enrollment for readback without repeating a write.
+  It does not cancel or roll back a server write: a late commit is reconciled by
+  readback/duplicate-safe retry, never reported as success without confirmation.
+
+Regressions cover unchanged-catalog completion notification, unavailable/empty
+curriculum with confirmed membership, read timeout and retry, late responses,
+write timeout with cleared pending state, and late server success followed by
+confirmation. Existing account-isolation tests remain part of the run. No schema,
+progress key, storage contract, auth logic or hosted configuration changed.
+
+Manual check locally: Home → trigger a curriculum refresh of unchanged data;
+Loading must return to the confirmed count. In My Modules, unavailable curriculum
+must offer Retry rather than falsely asking an enrolled student to join. With a
+stalled enrollment request, after ten seconds expect an error/retry state, with
+previous selections retained. Restore connectivity, retry and confirm the actual
+server selection before interpreting the change as successful. Synthetic tests
+exercise these paths deterministically; this batch does not claim hosted acceptance.
 
 ## Deferred and held — not failed checks to repeat
 

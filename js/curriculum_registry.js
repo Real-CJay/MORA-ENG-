@@ -247,8 +247,7 @@
     const serial=++request,owner=epoch,account=config.accountGeneration?.(),navigation=config.navigationGeneration?.();
     const current=()=>serial===request&&owner===epoch&&account===config.accountGeneration?.()&&navigation===config.navigationGeneration?.();
     loading=true;
-    const oldError=error;
-    error='';let timer, didChange=false;
+    error='';let timer;
     try{
       const response=await Promise.race([config.rpc('curriculum_snapshot',{p_admin:false}),
         new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('CATALOG_TIMEOUT')),5000);})]);
@@ -256,17 +255,15 @@
       if(response.error)throw Error('CATALOG_UNAVAILABLE');
       const next=validateSnapshot(response.data);
       if(next.revision<Math.max(catalog?.revision||0,pending?.next.revision||0))throw Error('STALE_CATALOG');
-      didChange = applySnapshot(next,'server');
+      applySnapshot(next,'server');
       try{localStorage.setItem(cacheKey(),JSON.stringify(next));}catch(_){}
     }catch(_){if(current())error='Curriculum could not be refreshed. Using available offline information.';}
     finally{
       clearTimeout(timer);
       if(serial===request){
         loading=false;
-        if(current()){
-          didChange = didChange || (error !== oldError);
-          if (didChange) changed();
-        }
+        // Loading is observable UI state even when the catalog bytes are unchanged.
+        if(current())changed();
       }
     }
     return getStatus();

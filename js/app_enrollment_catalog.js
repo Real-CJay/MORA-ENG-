@@ -99,7 +99,7 @@
         </div>` : '';
     return `<div class="lp-page enrollment-catalog"><div class="lp-page-head"><div><h1>Browse modules</h1>
       <p>Choose a department to see modules across semesters. Semester and stream filters are optional.</p></div></div>
-      ${enrollment.error?`<p role="status" class="enrollment-error">${escape(enrollment.error)}</p>`:''}
+      ${enrollment.error?`<p role="status" class="enrollment-error">${escape(enrollment.error)} <button type="button" data-enrollment-retry>Retry enrollment</button></p>`:''}
       <section class="lp-section"><h2 class="lp-section-title">Departments</h2>${departmentChoices}
         ${data.identityUnavailable?'<p role="status">Some departments cannot be grouped across semesters until their published identity is available.</p>':''}</section>
       ${groups}
@@ -134,7 +134,7 @@
     const join=data.semester?`<div class="lp-action-row"><button type="button" class="btn-home" data-semester-toggle="${escape(data.semesterId)}" data-semester-action="${joined?'remove':'add'}" ${pending||(!ready&&se.status!=='guest')||(!joined&&!canJoin)?'disabled':''}>${pending?'Saving…':se.status==='guest'?'Sign in to join semester':joined?'Leave semester':'Join '+escape(data.semester.label)}</button></div>`:'';
     return `<div class="lp-page enrollment-catalog"><div class="lp-page-head"><div><h1>Browse Modules</h1><p>Choose a semester, join it, then select your modules. Automatic modules can be removed.</p></div></div>
       ${se.error?`<p role="status">${escape(se.error)} <button type="button" data-semester-retry>Retry</button></p>`:''}
-      ${enrollment?.error?`<p role="status">${escape(enrollment.error)}</p>`:''}
+      ${enrollment?.error?`<p role="status">${escape(enrollment.error)} <button type="button" data-enrollment-retry>Retry enrollment</button></p>`:''}
       <section class="lp-section"><h2 class="lp-section-title">Semesters</h2>${semesterChoices||'<p>No published semesters are available.</p>'}</section>
       ${data.semester?`<section class="lp-section"><h2 class="lp-section-title">${escape(data.semester.label)}</h2>
         ${data.departments.length?'<h3>Department</h3>'+choices(data.departments,data.departmentId,'data-enrollment-department',joined):''}

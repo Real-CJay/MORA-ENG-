@@ -194,3 +194,11 @@ test('old and new curriculum URLs resolve through actual placement adapter',asyn
   e.c.applyRoute('/subjects/math/target',null);assert.equal(e.c.state.screen,'landing');
   assert.match(e.c.state.curriculumError,/unavailable/);
 });
+
+test('unchanged catalog refresh still notifies views when loading finishes',async()=>{
+ const e=environment();let notifications=0;e.options.onChange=()=>notifications++;
+ await e.api.initialize(e.options);let release;const before=notifications;
+ e.setRpc(()=>new Promise(r=>release=r));const pending=e.api.refresh();
+ assert.equal(e.api.getStatus().loading,true);release({data:fixture.snapshot()});await pending;
+ assert.equal(e.api.getStatus().loading,false);assert.equal(notifications,before+1);
+});

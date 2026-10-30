@@ -40,6 +40,14 @@
       return 'Enrollment is unavailable until its database update is applied.';
     return 'Could not check or change enrollment. Try again.';
   }
+  async function bounded(operation) {
+    let timer;
+    try {
+      return await Promise.race([operation,new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(new Error('ENROLLMENT_UNCONFIRMED')),10000);
+      })]);
+    } finally { clearTimeout(timer); }
+  }
   async function refresh() {
     if (!config) return;
     syncAccount();
@@ -48,7 +56,7 @@
     status = 'loading'; error = ''; notify();
     let result;
     try {
-      result = await config.client.from('user_module_enrollments').select('module_id').eq('user_id', expectedOwner);
+      result = await bounded(config.client.from('user_module_enrollments').select('module_id').eq('user_id', expectedOwner));
     } catch (problem) { result = {error:problem}; }
     if (!current(expectedOwner, expectedGeneration, serial)) return;
     if (result?.error) {
@@ -71,10 +79,10 @@
     pending.add(moduleId); error = ''; notify();
     let result;
     try {
-      result = shouldEnroll
-        ? await config.client.from('user_module_enrollments').insert({user_id:expectedOwner,module_id:moduleId})
-        : await config.client.from('user_module_enrollments').delete()
-            .eq('user_id',expectedOwner).eq('module_id',moduleId);
+      result = await bounded(shouldEnroll
+        ? config.client.from('user_module_enrollments').insert({user_id:expectedOwner,module_id:moduleId})
+        : config.client.from('user_module_enrollments').delete()
+            .eq('user_id',expectedOwner).eq('module_id',moduleId));
     } catch (problem) { result = {error:problem}; }
     if (owner !== expectedOwner || generation !== expectedGeneration ||
         config.userId() !== expectedOwner || config.accountGeneration() !== expectedGeneration) return {ok:false,reason:'ACCOUNT_CHANGED'};

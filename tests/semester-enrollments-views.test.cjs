@@ -52,3 +52,26 @@ test('personal modules intersect semester membership and canonical module select
  assert.match(api.render(modules('math'),source,'Synthetic',semester('sem1','sem2')),/shared module/);
  assert.match(api.render(modules('math'),source,'Synthetic',semester()),/existing module selections and quiz progress are kept/);
 });
+
+test('dashboard never treats unavailable curriculum as absent semester membership',async()=>{
+ const {c,source}=await environment(),enrollment=modules('math'),joined=semester('sem1');
+ for(const status of [{source:'bundled',loading:true},{source:'bundled',loading:false},{source:'server',loading:false}]){
+  const html=c.MoraEnrolledDashboard.render(enrollment,{...source,getSemesters:()=>[],getStatus:()=>status},'Synthetic',joined);
+  assert.doesNotMatch(html,/Join a semester to see your modules/);
+  assert.match(html,status.loading?/Loading published curriculum/:/unavailable/);
+  if(!status.loading)assert.match(html,/data-dashboard-curriculum-retry/);
+ }
+ const html=c.MoraEnrolledDashboard.render(enrollment,source,'Synthetic',semester());
+ assert.match(html,/Join a semester to see your modules/);
+});
+
+test('catalog enrollment errors offer a readback retry on both catalog views',async()=>{
+ const {c,source}=await environment(),failed={...modules(),status:'error',error:'Request timed out'};
+ for(const html of [c.MoraEnrollmentCatalog.render({},source,failed),c.MoraEnrollmentCatalog.renderSemester({semesterId:'sem1'},source,failed,semester('sem1'))])assert.match(html,/data-enrollment-retry/);
+ let calls=0;const event={target:{closest:()=>({})},preventDefault(){}};
+ const app=read('quiz_app.js'),start=app.indexOf('  const enrollmentRetry=event.target');
+ c.window=c;c.MoraEnrollments={refresh:()=>calls++};c.event=event;c.state={screen:'enrollmentCatalog'};
+ const handler='(()=>{'+app.slice(start,app.indexOf('  const semesterAdd=',start))+'})()';
+ vm.runInContext(handler,c);assert.equal(calls,1);
+ c.state.screen='quiz';vm.runInContext(handler,c);assert.equal(calls,1,'retry is limited to enrollment views');
+});

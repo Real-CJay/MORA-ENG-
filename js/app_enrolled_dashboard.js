@@ -45,9 +45,14 @@
     if (enrollment.status !== 'ready') return frame(`<div class="lp-empty"><h2>Could not load your modules</h2><p role="status">${escape(enrollment.error || 'Please retry when you are online.')}</p>${retry}${browse}</div>`);
     if(semesterEnrollment){
       if(semesterEnrollment.status!=='ready')return frame(`<p role="status">${escape(semesterEnrollment.error||'Loading your semesters…')} <button type="button" data-semester-retry>Retry</button></p>`);
+      const catalogStatus=source.getStatus?.();
+      if(!['server','cache'].includes(catalogStatus?.source))return frame(catalogStatus?.loading
+        ? '<p role="status">Loading published curriculum…</p>'
+        : '<p role="status">Published curriculum is unavailable.</p><button type="button" data-dashboard-curriculum-retry>Retry curriculum</button>'+browse);
       const groups=source.getSemesters().filter(s=>s.active!==false&&semesterEnrollment.ids.includes(s.id));
-      if(!groups.length)return frame('<div class="lp-empty"><h2>Join a semester to see your modules</h2><p>Your existing module selections and quiz progress are kept.</p>'+browse+'</div>');
-      if(!['server','cache'].includes(source.getStatus()?.source))return frame('<p>Published curriculum is unavailable.</p>'+browse);
+      if(!groups.length)return frame(semesterEnrollment.ids.length
+        ? '<p role="status">Your enrolled semesters are currently unavailable.</p><button type="button" data-dashboard-curriculum-retry>Retry curriculum</button>'+browse
+        : '<div class="lp-empty"><h2>Join a semester to see your modules</h2><p>Your existing module selections and quiz progress are kept.</p>'+browse+'</div>');
       const modules=build(enrollment,source,semesterEnrollment);
       return frame(`${semesterEnrollment.error?`<p role="status">${escape(semesterEnrollment.error)}</p>`:''}${browse}${groups.map(semester=>{
         const selected=modules.filter(m=>m.locations.some(l=>l.semesterId===semester.id));

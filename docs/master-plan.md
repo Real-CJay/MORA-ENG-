@@ -21,6 +21,9 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
+- **Local version:** v131 / shell v139 repairs unchanged-catalog completion
+  repaint, false dashboard join prompts and unbounded module enrollment requests.
+  Hosted preview v130 and public v114 remain historical deployment states.
 - **Automatic enrollment:** the toggle and backend support exist; live module
   defaults have not been enabled. This is not a claim that every first-semester
   module is already automatically assigned.

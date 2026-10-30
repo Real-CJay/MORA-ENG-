@@ -2854,6 +2854,10 @@ document.addEventListener('click', event => {
   }
   const semesterRetry=event.target.closest?.('[data-semester-retry]');
   if(semesterRetry){event.preventDefault();window.MoraSemesterEnrollments?.refresh();return;}
+  const enrollmentRetry=event.target.closest?.('[data-enrollment-retry]');
+  if(enrollmentRetry&&['enrollmentCatalog','dashboard'].includes(state.screen)){
+    event.preventDefault();window.MoraEnrollments?.refresh();return;
+  }
   const semesterAdd=event.target.closest?.('[data-semester-add-modules]');
   if(semesterAdd){event.preventDefault();state.enrollmentSemester=semesterAdd.getAttribute('data-semester-add-modules');state.enrollmentDepartment='';state.enrollmentStream='';state.screen='enrollmentCatalog';renderApp();return;}
   const semesterToggle=event.target.closest?.('[data-semester-toggle]');
