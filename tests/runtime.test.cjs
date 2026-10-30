@@ -404,3 +404,39 @@ test('global snapshot reads V2 sessions and merges owner pending receipts withou
  const changed=learningHarness();changed.c.window.MoraProgressOutbox.pending=async()=>{changed.c.authGeneration++;return [];};
  await assert.rejects(changed.c.dbLoadLearningSnapshot(),/Account changed/);assert.equal(changed.c._learningSnapshotCache,null);
 });
+
+function homeProgressHarness(){
+ let owner='A',generation=1;const loads=[];
+ const c={SUBJECTS:{},state:{screen:'landing'},_learningSnapshotCache:null,authReady:true,
+  isLoggedIn:()=>owner!==null,getUserId:()=>owner,authGeneration:generation,subjectTotalCount:()=>0,
+  localStorage:{getItem:()=>null},curriculumHelpersReady:()=>true,ensureCurriculumHomeSelection:()=>({semesters:[]}),escapeHTML:String,window:null,
+  dbLoadLearningSnapshot:()=>new Promise((resolve,reject)=>loads.push({resolve,reject})),renderApp:()=>{c.lastHtml=c.renderLanding();}};
+ c.window=c;c.MoraSemesterEnrollments={snapshot:()=>({status:'ready',ids:[]})};vm.createContext(c);
+ vm.runInContext(section(app,'function renderLanding()', 'function renderEnrollmentCatalog()'),c);
+ return {c,loads,switchTo:id=>{owner=id;c.authGeneration=++generation;},paint:()=>{c.renderApp();return c.lastHtml;}};
+}
+const homeTick=()=>new Promise(resolve=>setImmediate(resolve));
+test('Home shows unknown progress, deduplicates loads, exposes failure and retries to confirmed values',async()=>{
+ const f=homeProgressHarness();let html=f.paint();assert.match(html,/Loading your progress/);assert.doesNotMatch(html,/>0%/);
+ f.paint();f.paint();await homeTick();assert.equal(f.loads.length,1);
+ f.loads[0].reject(Error('Synthetic offline'));await homeTick();html=f.c.lastHtml;
+ assert.match(html,/Progress is unavailable/);assert.match(html,/Retry progress/);assert.doesNotMatch(html,/>0%/);
+ f.paint();await homeTick();assert.equal(f.loads.length,1,'an error does not create an automatic retry loop');
+ f.c.state.landingProgress.status='idle';f.paint();await homeTick();assert.equal(f.loads.length,2);
+ f.c._learningSnapshotCache={totals:{totalQuestions:5,totalCorrect:4,accuracy:80,currentStreak:2},bySubject:{}};
+ f.loads[1].resolve(f.c._learningSnapshotCache);await homeTick();html=f.c.lastHtml;
+ assert.match(html,/>80%/);assert.doesNotMatch(html,/Loading your progress|Progress is unavailable/);
+});
+test('late Home failures cannot replace a newer account view and guests keep genuine zero state',async()=>{
+ const f=homeProgressHarness();f.paint();await homeTick();f.switchTo('B');f.paint();await homeTick();assert.equal(f.loads.length,2);
+ f.loads[0].reject(Error('Old account'));await homeTick();assert.equal(f.c.state.landingProgress.status,'loading');
+ assert.doesNotMatch(f.paint(),/Progress is unavailable/);
+ f.switchTo(null);const guest=f.paint();assert.doesNotMatch(guest,/Loading your progress|Progress is unavailable/);assert.match(guest,/>0%/);
+ f.loads[1].reject(Error('Signed out'));await homeTick();assert.doesNotMatch(f.c.lastHtml,/Progress is unavailable/);
+});
+
+test('Home waits for session resolution before displaying guest zero progress',()=>{
+ const f=homeProgressHarness();f.switchTo(null);f.c.authReady=false;
+ assert.match(f.paint(),/Loading your progress/);assert.doesNotMatch(f.c.lastHtml,/>0%/);
+ f.c.authReady=true;assert.doesNotMatch(f.paint(),/Loading your progress/);assert.match(f.c.lastHtml,/>0%/);
+});

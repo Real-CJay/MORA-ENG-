@@ -8,7 +8,7 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | --- | --- | --- |
 | Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
 | Review the candidate | [Staged My Modules](https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard) | v130 / shell v138 |
-| Local development | Your local development server | v133 / shell v141; enrollment recovery and global V2 analytics |
+| Local development | Your local development server | v134 / shell v142; enrollment recovery, V2 analytics and Home progress recovery |
 
 Older previews are historical evidence, not alternative current candidates.
 The staging browser may be signed into a disposable test student.
@@ -163,6 +163,30 @@ Account → Profile and Account → Analytics. Activity/time should increase, au
 accuracy should use only graded questions, and manual work should have separate
 counts. A manual-only attempt must not create a zero-percent score. These checks
 use synthetic regressions; no hosted change or real-content attempt was performed.
+
+## Local Home progress recovery — 2026-10-30
+
+Local v134 / shell v142 completes the Home failure-state follow-up. Session
+resolution also shows unknown personal metrics until guest/account status is
+confirmed. A signed-in
+student without a confirmed snapshot sees Loading your progress and unknown
+values, then either confirmed metrics or Progress is unavailable with Retry
+progress. Unknown signed-in metrics no longer use legacy local-history fallback.
+Only one Home request runs per account/generation; errors wait for explicit
+Retry, and late responses cannot alter another account's view. Request state is
+ephemeral UI state; no persistent progress keys or save contracts changed.
+
+Regressions cover repeated renders, failed load, retry recovery, account switch
+and sign-out. The actual Home renderer passed the same synthetic browser sequence:
+loading → error/Retry → confirmed 5 answers, 80% accuracy and a two-day streak.
+No browser warnings/errors or hosted requests. Loopback server stopped.
+Evidence: `.local-reports/v134-home-progress-recovery.png`.
+
+Manual check locally: sign in and open Home with progress unavailable; personal
+metrics should show dashes, then Retry progress on failure. Restore connectivity
+and click Retry: confirmed counts replace the dashes. Genuine zero progress for
+a new account or guest remains zero. This does not certify cloud persistence or
+make an unbounded network request finish automatically.
 
 ## Deferred and held — not failed checks to repeat
 

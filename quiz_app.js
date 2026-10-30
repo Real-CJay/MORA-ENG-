@@ -4050,10 +4050,36 @@ function renderDevCurriculumNav() {
 function renderLanding() {
   const allSubjects = Object.values(SUBJECTS);
   const totalQuestions = allSubjects.reduce((sum, s) => sum + subjectTotalCount(s.key), 0);
-  const learningSnapshot = (typeof _learningSnapshotCache !== 'undefined' && isLoggedIn && isLoggedIn()) ? _learningSnapshotCache : null;
-  if (isLoggedIn && isLoggedIn() && !learningSnapshot && typeof dbLoadLearningSnapshot === 'function') {
-    dbLoadLearningSnapshot().then(() => { if (state.screen === 'landing') renderApp(); }).catch(() => {});
+  const signedIn = typeof isLoggedIn === 'function' && isLoggedIn();
+  const learningSnapshot = (typeof _learningSnapshotCache !== 'undefined' && signedIn) ? _learningSnapshotCache : null;
+  const progressOwner = signedIn && typeof getUserId === 'function' ? getUserId() : null;
+  const progressGeneration = typeof authGeneration !== 'undefined' ? authGeneration : 0;
+  let progress = state.landingProgress;
+  if (!progress || progress.owner !== progressOwner || progress.generation !== progressGeneration || progress.signedIn !== signedIn) {
+    progress = state.landingProgress = {owner:progressOwner,generation:progressGeneration,signedIn,status:'idle'};
   }
+  if (learningSnapshot) progress.status = 'ready';
+  if (signedIn && !learningSnapshot && !['loading','error'].includes(progress.status) && typeof dbLoadLearningSnapshot === 'function') {
+    progress.status = 'loading';
+    const current = () => state.landingProgress === progress && isLoggedIn()
+      && (typeof getUserId !== 'function' || getUserId() === progressOwner)
+      && (typeof authGeneration === 'undefined' || authGeneration === progressGeneration);
+    Promise.resolve().then(() => current() ? dbLoadLearningSnapshot() : null).then(() => {
+      if (!current()) return;
+      progress.status = 'ready';
+      if (state.screen === 'landing') renderApp();
+    }).catch(() => {
+      if (!current()) return;
+      progress.status = 'error';
+      if (state.screen === 'landing') renderApp();
+    });
+  }
+  const progressUnknown = (typeof authReady !== 'undefined' && !authReady) || (signedIn && !learningSnapshot);
+  const progressNotice = progressUnknown
+    ? progress.status === 'error'
+      ? '<p role="alert">Progress is unavailable. <button type="button" onclick="state.landingProgress.status=\'idle\';renderApp()">Retry progress</button></p>'
+      : '<p role="status">Loading your progress…</p>'
+    : '';
 
   const subjectStats = allSubjects.map(s => {
     let answered = 0, correct = 0;
@@ -4061,7 +4087,7 @@ function renderLanding() {
     if (dbSubject) {
       answered = dbSubject.attempted || 0;
       correct = dbSubject.correct || 0;
-    } else try {
+    } else if (!signedIn) try {
       const raw = localStorage.getItem(s.historyKey);
       const hist = raw ? JSON.parse(raw) : {};
       const entries = Object.values(hist);
@@ -4075,7 +4101,7 @@ function renderLanding() {
 
   const totalAnswered = learningSnapshot?.totals?.totalQuestions ?? subjectStats.reduce((sum, x) => sum + x.answered, 0);
   const totalCorrect  = learningSnapshot?.totals?.totalCorrect ?? subjectStats.reduce((sum, x) => sum + x.correct,  0);
-  const globalPct     = learningSnapshot ? learningSnapshot.totals.accuracy : (totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0);
+  const globalPct     = progressUnknown ? null : learningSnapshot ? learningSnapshot.totals.accuracy : (totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0);
   const streak        = learningSnapshot?.totals?.currentStreak ?? parseInt(localStorage.getItem('eq_streak') || '0');
 
   const curriculumReady = curriculumHelpersReady();
@@ -4126,12 +4152,13 @@ function renderLanding() {
     +   '<div class="lp-stats-row">'
     +     '<div class="lp-stat-glass"><div class="lp-stat-val">' + totalQuestions.toLocaleString() + '</div><div class="lp-stat-lbl">Questions</div></div>'
     +     '<div class="lp-stat-sep"></div>'
-    +     '<div class="lp-stat-glass"><div class="lp-stat-val" style="color:#4ade80;">' + totalAnswered + '</div><div class="lp-stat-lbl">Answered</div></div>'
+    +     '<div class="lp-stat-glass"><div class="lp-stat-val" style="color:#4ade80;">' + (progressUnknown ? '—' : totalAnswered) + '</div><div class="lp-stat-lbl">Answered</div></div>'
     +     '<div class="lp-stat-sep"></div>'
     +     '<div class="lp-stat-glass"><div class="lp-stat-val" style="color:#fbbf24;">' + (globalPct === null ? '—' : globalPct + '%') + '</div><div class="lp-stat-lbl">Accuracy</div></div>'
     +     '<div class="lp-stat-sep"></div>'
-    +     '<div class="lp-stat-glass"><div class="lp-stat-val lp-streak-val" style="color:#f97316;"><span aria-hidden="true">&#128293;</span> ' + streak + '</div><div class="lp-stat-lbl">Day Streak</div></div>'
+    +     '<div class="lp-stat-glass"><div class="lp-stat-val lp-streak-val" style="color:#f97316;"><span aria-hidden="true">&#128293;</span> ' + (progressUnknown ? '—' : streak) + '</div><div class="lp-stat-lbl">Day Streak</div></div>'
     +   '</div>'
+    +   progressNotice
     +   '<div class="lp-readiness">'
     +     '<div class="lp-readiness-label"><span>Exam Readiness</span><span style="color:#a78bfa;font-weight:700;">' + (globalPct === null ? '—' : globalPct + '%') + '</span></div>'
     +     '<div class="lp-readiness-track"><div class="lp-readiness-fill" style="width:' + (globalPct || 0) + '%;"></div><div class="lp-readiness-glow" style="left:' + Math.max(0, globalPct - 2) + '%;"></div></div>'
