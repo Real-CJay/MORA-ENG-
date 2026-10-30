@@ -1689,23 +1689,29 @@ async function uploadProfileAvatar(input) {
 }
 
 function lpComputeStreaks(sessions) {
-  const days = [...new Set((sessions || []).map(s => new Date(s.completed_at).toISOString().slice(0,10)))].sort();
+  // Use local calendar dates throughout; UTC midnight is only an ordinal for
+  // comparing days, so daylight-saving changes cannot create 23/25-hour gaps.
+  const localDay = value => {
+    const date = new Date(value);
+    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+  };
+  const days = [...new Set((sessions || []).map(s => localDay(s.completed_at)).filter(Number.isFinite))].sort((a,b)=>a-b);
   let longest = 0, run = 0, prev = null;
   days.forEach(d => {
-    const cur = new Date(d + 'T00:00:00Z');
-    if (prev && (cur - prev) === 86400000) run += 1;
+    const cur = d;
+    if (prev !== null && cur - prev === 1) run += 1;
     else run = 1;
     longest = Math.max(longest, run);
     prev = cur;
   });
-  const today = new Date(); today.setHours(0,0,0,0);
-  const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
+  const today = localDay(new Date());
+  const yesterday = today - 1;
   const daySet = new Set(days);
   let current = 0;
-  let cursor = daySet.has(today.toISOString().slice(0,10)) ? today : yesterday;
-  while (daySet.has(cursor.toISOString().slice(0,10))) {
+  let cursor = daySet.has(today) ? today : yesterday;
+  while (daySet.has(cursor)) {
     current += 1;
-    cursor.setDate(cursor.getDate() - 1);
+    cursor -= 1;
   }
   return { current, longest };
 }
@@ -1850,6 +1856,12 @@ async function dbLoadLearningSnapshot(force = false) {
     dbRun('learning answers', () => _sb.from('answer_history').select('subject, question_id, selected, correct, answered_at').eq('user_id', getUserId()).order('answered_at', { ascending:false }).limit(25)),
     dbRun('learning achievements', () => _sb.from('user_achievements').select('*').eq('user_id', getUserId()))
   ]);
+  if (generation !== authGeneration) throw new Error('Account changed');
+  if ([sessionsRes, perfRes, answersRes, achRes].some(result => result?.error)) {
+    // Preserve the last confirmed snapshot and its age. Failed/partial reads
+    // are not evidence of zero progress and must not sync achievement changes.
+    throw new Error('Progress could not be loaded. Retry when you are online.');
+  }
   const snap = lpAggregateLearning(profile, sessionsRes.data || [], perfRes.data || [], answersRes.data || [], achRes.data || []);
   if (generation !== authGeneration) throw new Error('Account changed');
   _learningSnapshotCache = snap;

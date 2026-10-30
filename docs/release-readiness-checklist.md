@@ -8,7 +8,7 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | --- | --- | --- |
 | Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
 | Review the candidate | [Staged My Modules](https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard) | v130 / shell v138 |
-| Local development | Your local development server | v131 / shell v139; enrollment recovery fixes |
+| Local development | Your local development server | v132 / shell v140; enrollment and analytics reliability fixes |
 
 Older previews are historical evidence, not alternative current candidates.
 The staging browser may be signed into a disposable test student.
@@ -113,6 +113,34 @@ stalled enrollment request, after ten seconds expect an error/retry state, with
 previous selections retained. Restore connectivity, retry and confirm the actual
 server selection before interpreting the change as successful. Synthetic tests
 exercise these paths deterministically; this batch does not claim hosted acceptance.
+
+## Local analytics reliability — 2026-10-30
+
+Local v132 / shell v140 fixes the first two progress-review findings. The learning
+snapshot refuses failed/partial reads, preserves any previously confirmed cache
+and its timestamp, does not sync achievements from incomplete results, and allows
+a subsequent successful request to recover. Existing async account pages display
+the failure with Retry. This does not merge pending progress or V2 analytics into
+legacy totals, or certify Home's uncached fallback as a complete offline summary.
+
+Streaks use the browser's local calendar day for both session dates and today.
+Calendar-day ordinals handle adjacent days without assuming 24 elapsed hours;
+duplicates count once. Regressions include Sri Lanka's midnight, yesterday grace,
+New York's daylight-saving boundary, year rollover and an expired streak.
+
+Focused tests also cover each failed data source, cached-success preservation,
+account switches, recovery and the actual async-page error/Retry handler. Manual
+check locally: Account → Analytics with a failed request should show Retry rather
+than a newly cached zero summary; restore connectivity and retry. A quiz completed
+on the current local calendar day should contribute to today's streak.
+
+Remaining V2 issue: published attempts have separate history and receipts but are
+not included in the global learning snapshot. Proposed rule for owner choice:
+include all completed attempts/time/streak activity; accuracy and best/average
+scores use automatically graded questions only, with manual-only work excluded
+from percentage averages and shown separately. An activity-only integration is
+an alternative. Do not infer manual correctness from completion or copy V2 rows
+into legacy progress tables. No implementation of that rule is included here.
 
 ## Deferred and held — not failed checks to repeat
 

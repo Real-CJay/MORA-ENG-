@@ -304,3 +304,52 @@ test('V2 practice feedback adds next navigation without rebuilding the question'
   nextButton.click();assert.equal(advanced,1);
   assert.equal(ctx.revealV2Navigation(),true);
 });
+
+function learningHarness(){
+ const calls=[];let failing=null,switched=false,syncs=0;
+ const c={Date,authGeneration:1,_learningSnapshotCache:null,_learningSnapshotAt:0,
+  isGuest:()=>false,getUserId:()=> 'synthetic-a',dbEnsureUserProfile:async()=>({id:'synthetic-a'}),
+  dbRun:async(_name,fn)=>fn(),dbSyncAchievements:async()=>{syncs++;},
+  lpAggregateLearning:(_p,sessions)=>({totals:{totalQuizzes:sessions.length}}),
+  _sb:{from(table){calls.push(table);return {select(){return this;},eq(){return this;},order(){return this;},limit(){return this;},then(resolve){
+   if(switched)c.authGeneration++;
+   resolve(failing==='all'||failing===table?{error:{message:'Synthetic read failure'}}:{data:table==='quiz_sessions'?[{total:3,score:2}]:[]});
+  }};}}};
+ vm.createContext(c);vm.runInContext(section(auth,'async function dbLoadLearningSnapshot(', 'async function dbSyncAchievements('),c);
+ return {c,calls,fail:v=>failing=v,switchDuringRead:()=>switched=true,get syncs(){return syncs;}};
+}
+test('failed/partial analytics reads preserve confirmed cache and recover without caching zeros',async()=>{
+ for(const failure of ['all','quiz_sessions','question_performance','answer_history','user_achievements']){
+  const f=learningHarness();f.fail(failure);
+  await assert.rejects(f.c.dbLoadLearningSnapshot(),/Progress could not be loaded/);
+  assert.equal(f.c._learningSnapshotCache,null);assert.equal(f.syncs,0);
+  f.fail(null);const recovered=await f.c.dbLoadLearningSnapshot();assert.equal(recovered.totals.totalQuizzes,1);
+  const age=f.c._learningSnapshotAt;f.fail(failure);
+  await assert.rejects(f.c.dbLoadLearningSnapshot(true),/Progress could not be loaded/);
+  assert.equal(f.c._learningSnapshotCache,recovered);assert.equal(f.c._learningSnapshotAt,age);assert.equal(f.syncs,1);
+ }
+ const f=learningHarness();f.switchDuringRead();await assert.rejects(f.c.dbLoadLearningSnapshot(),/Account changed/);assert.equal(f.c._learningSnapshotCache,null);
+});
+test('analytics read failures render an explicit Retry page through the actual async page handler',async()=>{
+ const f=learningHarness();f.fail('quiz_sessions');const node={innerHTML:''};
+ Object.assign(f.c,{_renderEpoch:0,state:{screen:'analytics'},document:{getElementById:()=>node},lpEscape:String});
+ vm.runInContext(section(app,'function renderAsyncPage(', 'async function loadCurrentSubjectHistory('),f.c);
+ await f.c.renderAsyncPage(f.c.dbLoadLearningSnapshot(),()=>assert.fail('Failed reads cannot commit analytics'));
+ assert.match(node.innerHTML,/Progress could not be loaded/);assert.match(node.innerHTML,/>Retry</);
+});
+test('streaks use consistent local calendar dates across midnight, DST and year boundaries',()=>{
+ const original=process.env.TZ;
+ try{
+  const run=(zone,now,dates)=>{process.env.TZ=zone;const RealDate=Date;
+   class FixedDate extends RealDate{constructor(...args){super(...(args.length?args:[now]));}}
+   const c={Date:FixedDate};vm.createContext(c);vm.runInContext(section(auth,'function lpComputeStreaks(', 'function lpAggregateLearning('),c);
+   return c.lpComputeStreaks(dates.map(completed_at=>({completed_at})));
+  };
+  assert.equal(run('Asia/Colombo','2026-10-30T06:30:00Z',['2026-10-30T06:00:00Z']).current,1);
+  assert.equal(run('Asia/Colombo','2026-10-30T00:15:00+05:30',['2026-10-30T00:05:00+05:30','2026-10-29T20:00:00+05:30']).current,2);
+  assert.equal(run('America/New_York','2026-03-09T12:00:00-04:00',['2026-03-09T09:00:00-04:00','2026-03-08T09:00:00-04:00','2026-03-07T09:00:00-05:00']).current,3);
+  assert.equal(run('UTC','2027-01-01T12:00:00Z',['2027-01-01T10:00:00Z','2026-12-31T10:00:00Z']).current,2);
+  assert.equal(run('Asia/Colombo','2026-10-30T12:00:00+05:30',['2026-10-29T12:00:00+05:30']).current,1);
+  assert.equal(run('UTC','2026-10-30T12:00:00Z',['2026-10-27T10:00:00Z']).current,0);
+ }finally{if(original===undefined)delete process.env.TZ;else process.env.TZ=original;}
+});
