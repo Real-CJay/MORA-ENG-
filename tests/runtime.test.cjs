@@ -467,3 +467,58 @@ test('stalled progress or pending-storage reads time out without overwriting a s
   assert.equal(f.c._learningSnapshotCache,recovered);assert.equal(f.c._learningSnapshotAt,age);assert.equal(f.syncs,2);assert.equal(clock.size,0);
  }
 });
+
+
+test('subject and overall averages round only after averaging automatic attempt percentages',()=>{
+ const c=learningAggregateHarness(),date=new Date().toISOString();
+ const sessions=[{subject:'synthetic',score:1,total:6,completed_at:date},{subject:'synthetic',score:1,total:2,completed_at:date},
+  {subject:'synthetic',score:0,total:0,manual_total:2,manual_completed:1,completed_at:date}];
+ const s=c.lpAggregateLearning({},sessions,[],[],[]),subject=s.bySubject.synthetic;
+ assert.equal(s.totals.averageScore,33);assert.equal(subject.averageScore,33);
+ assert.equal(subject.bestScore,50);assert.equal(subject.accuracy,25);
+ assert.equal(subject.manualCompleted,1);assert.equal(subject.quizzes,3);
+});
+
+test('daily analytics group completed attempts by local calendar day across midnight, DST and year boundaries',()=>{
+ const original=process.env.TZ;
+ try{
+  const cases=[
+   ['Asia/Colombo',['2026-10-29T19:15:00Z','2026-10-30T12:00:00Z','2026-10-29T18:00:00Z'],[['2026-10-29',1],['2026-10-30',2]]],
+   ['America/New_York',['2026-10-30T02:00:00Z','2026-10-29T12:00:00Z','2026-10-30T12:00:00Z'],[['2026-10-29',2],['2026-10-30',1]]],
+   ['America/New_York',['2026-11-01T05:30:00Z','2026-11-01T06:30:00Z','2026-11-02T12:00:00Z'],[['2026-11-01',2],['2026-11-02',1]]],
+   ['Asia/Colombo',['2026-12-31T19:00:00Z','2027-01-01T12:00:00Z'],[['2027-01-01',2]]],
+   ['UTC',['2026-10-29T19:15:00Z','2026-10-30T12:00:00Z'],[['2026-10-29',1],['2026-10-30',1]]]
+  ];
+  for(const [zone,dates,expected] of cases){
+   process.env.TZ=zone;const c=learningAggregateHarness();
+   const sessions=dates.map(completed_at=>({subject:'synthetic',score:1,total:2,time_taken:10,completed_at}));
+   const s=c.lpAggregateLearning({},sessions,[],[],[]);
+   assert.deepEqual(Array.from(s.trends,t=>[t.date,t.quizzes]),expected,zone);
+   assert.equal(s.trends.reduce((n,t)=>n+t.time,0),dates.length*10);
+   assert.ok(s.trends.every(t=>t.accuracy===50));
+  }
+ }finally{if(original===undefined)delete process.env.TZ;else process.env.TZ=original;}
+});
+
+test('Analytics labels retain their calendar date in timezones west of UTC',async()=>{
+ const original=process.env.TZ;
+ try{
+  process.env.TZ='America/New_York';const c=learningAggregateHarness();
+  Object.assign(c,{isGuest:()=>false,lpEscape:String,lpSubjectIcon:()=>'*',formatTime:String});
+  const snapshot=c.lpAggregateLearning({},[{subject:'synthetic',score:1,total:2,completed_at:'2026-10-30T12:00:00Z'}],[],[],[]);
+  c.dbLoadLearningSnapshot=async()=>snapshot;
+  vm.runInContext(section(auth,'function lpScoreLabel(', 'function lpSubjectLabel(')+section(auth,'function lpMetricCards(', 'async function renderProfilePage(')+section(auth,'async function renderAnalyticsPage(', 'async function renderWeakAreasPage('),c);
+  const html=await c.renderAnalyticsPage(),trend=html.split('<h2>Accuracy Trend</h2>')[1].split('</section>')[0];
+  assert.match(trend,/>30 Oct</);assert.doesNotMatch(trend,/>29 Oct</);
+ }finally{if(original===undefined)delete process.env.TZ;else process.env.TZ=original;}
+});
+
+
+test('an undated attempt keeps its aggregate activity without breaking valid daily trends',()=>{
+ const c=learningAggregateHarness();
+ const s=c.lpAggregateLearning({},[{subject:'synthetic',score:1,total:2,time_taken:10,completed_at:'invalid'},
+  {subject:'synthetic',score:1,total:2,time_taken:10,completed_at:'2026-10-30T12:00:00Z'}],[],[],[]);
+ assert.equal(s.totals.totalQuizzes,2);assert.equal(s.totals.totalQuestions,4);assert.equal(s.totals.totalStudyTime,20);
+ assert.equal(s.trends.length,1);assert.equal(s.trends[0].quizzes,1);
+ assert.equal(s.trends[0].accuracy,50);
+});

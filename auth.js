@@ -1737,13 +1737,13 @@ function lpAggregateLearning(profile, sessions, performance, recentAnswers, stor
   sessions.forEach(r => {
     if (!bySubject[r.subject]) bySubject[r.subject] = { subject:r.subject, quizzes:0, attempted:0, correct:0, incorrect:0, studyTime:0, manualTotal:0, manualCompleted:0, bestScore:0, scores:[] };
     const b = bySubject[r.subject];
-    const scorePct = r.total > 0 ? Math.round((r.score / r.total) * 100) : 0;
+    const scorePct = r.total > 0 ? (r.score / r.total) * 100 : 0;
     b.quizzes += 1;
     b.attempted += Number(r.total) || 0;
     b.correct += Number(r.score) || 0;
     b.incorrect = Math.max(0, b.attempted - b.correct);
     b.studyTime += Number(r.time_taken) || 0;
-    b.bestScore = Math.max(b.bestScore, scorePct);
+    b.bestScore = Math.max(b.bestScore, Math.round(scorePct));
     if (Number(r.total)>0) b.scores.push(scorePct);
     b.manualTotal += Number(r.manual_total)||0;
     b.manualCompleted += Number(r.manual_completed)||0;
@@ -1775,7 +1775,10 @@ function lpAggregateLearning(profile, sessions, performance, recentAnswers, stor
 
   const trendMap = {};
   sessions.forEach(r => {
-    const day = new Date(r.completed_at).toISOString().slice(0,10);
+    const completed = new Date(r.completed_at);
+    if (!Number.isFinite(completed.getTime())) return;
+    // Match streaks: group activity by the student's local calendar date.
+    const day = [completed.getFullYear(), String(completed.getMonth()+1).padStart(2,'0'), String(completed.getDate()).padStart(2,'0')].join('-');
     if (!trendMap[day]) trendMap[day] = { date:day, quizzes:0, total:0, correct:0, time:0 };
     trendMap[day].quizzes += 1;
     trendMap[day].total += Number(r.total)||0;
@@ -2158,7 +2161,7 @@ async function renderAnalyticsPage() {
   return `<div class="lp-page"><div class="lp-page-head"><div><h1>Study Analytics</h1><p>Performance trends and subject breakdowns</p><p>Accuracy uses automatically graded questions. Manual work is tracked separately. Detailed section breakdowns currently cover bundled quizzes.</p></div></div>
     ${lpMetricCards([{val:lpScoreLabel(s.totals.accuracy),lbl:'Accuracy'}, {val:s.totals.totalQuestions,lbl:'Automatically graded questions'}, ...(s.totals.manualTotal?[{val:s.totals.manualCompleted+' / '+s.totals.manualTotal,lbl:'Manual work completed'}]:[]), {val:lpScoreLabel(s.totals.averageScore),lbl:'Average score'}, {val:formatTime(s.totals.totalStudyTime),lbl:'Study time'}])}
     <div class="lp-two-col">
-      <section class="lp-panel"><h2>Accuracy Trend</h2>${lpBars(s.trends.filter(t=>t.total>0).map(t=>({name:new Date(t.date).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}), accuracy:t.accuracy})).slice(-12))}</section>
+      <section class="lp-panel"><h2>Accuracy Trend</h2>${lpBars(s.trends.filter(t=>t.total>0).map(t=>({name:new Date(t.date+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short'}), accuracy:t.accuracy})).slice(-12))}</section>
       <section class="lp-panel"><h2>Subject Distribution</h2>${lpBars(subjects.map(x=>({name:lpSubjectLabel(x.subject), attempted:x.attempted})), 'attempted')}</section>
     </div>
     <section class="lp-panel"><h2>Subject Analytics</h2>${renderSubjectAnalyticsTable(subjects)}</section>

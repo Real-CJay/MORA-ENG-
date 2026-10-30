@@ -8,7 +8,7 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | --- | --- | --- |
 | Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
 | Review the candidate | [Staged My Modules](https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard) | v130 / shell v138 |
-| Local development | Your local development server | v135 / shell v143; enrollment recovery, V2 analytics and bounded progress recovery |
+| Local development | Your local development server | v136 / shell v144; enrollment recovery, consistent analytics and bounded progress recovery |
 
 Older previews are historical evidence, not alternative current candidates.
 The staging browser may be signed into a disposable test student.
@@ -157,6 +157,30 @@ cloud/queued receipts, foreign-owner refusal, account change during pending read
 failed V2 reads, and actual Home/Analytics rendering without null/zero percentages
 for manual-only activity. Session reads retain the existing bounded 5000-row
 window per source; no claim of unbounded lifetime totals is made.
+
+Local v136 / shell v144 repairs analytics consistency. Daily trend buckets use
+local calendar dates like streaks; their labels parse as local noon so browsers
+west of UTC do not shift the label to the previous day. Subject averages retain
+each automatic attempt's precision until the final rounding, matching the overall
+average rule. Example: 1/6 and 1/2 now average 33% both overall and within their
+single subject, rather than the previous 33% versus 34%. Manual-only attempts
+remain excluded from score averages. Invalid completion dates are omitted from
+daily buckets without discarding their aggregate activity or breaking analytics.
+No stored timestamps, scoring/save contracts, queries or hosted settings changed.
+
+Regressions cover Sri Lankan and New York midnight, daylight-saving repeated
+hours, year rollover, UTC, date labels, round-after-average and invalid dates.
+A local browser rendered the actual aggregator/Analytics functions on synthetic
+metadata pre-rendered in Colombo and New York timezones: each showed one 30 Oct
+bucket for two same-local-day attempts, 25% accuracy and 33% average. Its fixture
+also reported matching subject/overall averages. No browser warnings/errors or
+hosted requests; loopback server stopped.
+Evidence: `.local-reports/v136-local-calendar-analytics.png`.
+
+Manual calendar check locally: Account → Analytics after an attempt just after
+local midnight should group it under that local date. In a timezone west of UTC,
+the displayed trend label must retain that date. These checks do not write or
+rewrite progress; synthetic boundary cases remain isolated from real accounts.
 
 Manual check locally with a test account: complete a published quiz and open Home,
 Account → Profile and Account → Analytics. Activity/time should increase, automatic
