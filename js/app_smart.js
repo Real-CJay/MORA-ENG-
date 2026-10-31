@@ -1,13 +1,14 @@
 // Personal practice priorities. Never contributes grades or public rankings.
 (function(root){
   'use strict';
-  let config,owner,epoch,requests=0;
+  let config,owner,epoch;
+  const requests=new Map();
   const states=new Map(),versions=new Map(),capable=new Set();
   const key=(version,id)=>JSON.stringify([version,id]);
   const clone=value=>structuredClone(value);
   function sync(){
     const next=config.userId(),generation=config.generation();
-    if(next!==owner||generation!==epoch){owner=next;epoch=generation;states.clear();capable.clear();requests++;}
+    if(next!==owner||generation!==epoch){owner=next;epoch=generation;states.clear();capable.clear();requests.clear();}
   }
   const guestKey=()=> 'mora_smart_guest_v1_'+config.guestId();
   function guestOperations(){return JSON.parse(root.localStorage.getItem(guestKey())||'[]');}
@@ -49,10 +50,11 @@
     return result;
   }
   async function load(moduleKey){
-    sync();const capturedOwner=owner,capturedEpoch=epoch,request=++requests;
+    sync();const capturedOwner=owner,capturedEpoch=epoch,request=(requests.get(moduleKey)||0)+1;
+    requests.set(moduleKey,request);
     states.set(moduleKey,{status:'loading'});
     let active=true;
-    const current=()=>{sync();return active&&owner===capturedOwner&&epoch===capturedEpoch&&requests===request;};
+    const current=()=>{sync();return active&&owner===capturedOwner&&epoch===capturedEpoch&&requests.get(moduleKey)===request;};
     try{
       const operations=await bounded((async()=>{
         if(!capturedOwner)return guestOperations();
@@ -112,6 +114,8 @@
       if(!prior){rows.push(operation);root.localStorage.setItem(guestKey(),JSON.stringify(rows));}
     }
     sync();if(owner!==capturedOwner||epoch!==capturedEpoch)return;
+    // A read started before this receipt must not restore older priorities.
+    requests.set(moduleKey,(requests.get(moduleKey)||0)+1);
     states.delete(moduleKey);
     if(owner)config.outbox().flush().catch(()=>{});
     root.dispatchEvent?.(new Event('mora-progress-queued'));

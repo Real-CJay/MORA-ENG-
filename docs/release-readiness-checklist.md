@@ -8,7 +8,7 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | --- | --- | --- |
 | Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
 | Review the candidate | [Staged My Modules](https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard) | v130 / shell v138 |
-| Local development | Your local development server | v143 / shell v151; account, enrollment, published-menu and attempt-review recovery |
+| Local development | Your local development server | v144 / shell v152; account, enrollment, published-menu and attempt-review recovery |
 
 Smart implementation is local only; its backend migration has not been applied
 to the connected hosted database. See [Smart practice](smart-practice.md).

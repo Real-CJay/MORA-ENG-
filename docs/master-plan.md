@@ -21,7 +21,7 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v143 / shell v151. Home, Profile, Analytics and Statistics
+- **Local version:** v144 / shell v152. Home, Profile, Analytics and Statistics
   use the approved automatic-score/manual-work policy. Statistics now includes
   published attempts and reports read errors through Retry. History captures
   queued receipts before cloud reads and has a ten-second read deadline.
@@ -32,7 +32,9 @@ This is the current status. Superseded checkpoints are retained only in
   wrong-answer retry controls remain usable after loading later response pages.
   Smart now uses retained mistake history: wrong adds 2 (cap 10), correct
   multiplies difficulty by 0.7, priority is 1 + difficulty, unseen priority 5.
-  See [Smart practice](smart-practice.md) for local verification and the unapplied
+  New Smart completions also invalidate older priority reads, preventing stale
+  results from replacing newly saved work. See [Smart practice](smart-practice.md)
+  for local verification and the unapplied
   backend migration. Earlier cache/date/enrollment repairs remain.
   See the [current bug audit](2026-10-31-framework-bug-audit.md) for the fixes,
   regression coverage, local checks and verification limits. Local synthetic

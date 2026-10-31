@@ -1,4 +1,4 @@
-# Smart practice - local v143 / shell v151
+# Smart practice - local v144 / shell v152
 
 Approved by the owner: Option B, retained mistakes with gradual recovery; correct
 answers multiply difficulty by 0.7. AI remains deferred. This is the approved
@@ -95,3 +95,28 @@ complete attempts, reconnect after offline queueing, reload with the same accoun
 then switch accounts. Original counts should survive exactly once and remain
 invisible to the other account. Production activation requires a future explicit
 owner request; these instructions authorize no hosted changes.
+
+
+## Integration recovery follow-up - local v144
+
+A synthetic signed-in read/save race was reproduced: a read could capture pending
+and cloud state before a new completed-attempt receipt, then finish afterward and
+restore stale priorities as ready. A successfully queued/stored completion now
+invalidates earlier read requests for that module before clearing the cached
+summary. A completion in one module cannot leave a different module read stuck. Later reads
+rebuild from the new receipt. Account changes still prevent old completions from
+invalidating a different account's current state. No database/save format changes.
+
+Regressions execute this race for both signed-in and guest paths, then verify a
+new read prioritizes the newly recorded mistake. Another regression executes the
+actual bundled completion handler with a delayed session save and a changed screen;
+it still records the original attempt's canonical answers. Cross-module completion
+and concurrent history reads are covered separately. Existing V2, database,
+IndexedDB replay and numerical tests remain part of the full compatibility gate.
+Record: `.local-reports/v144-smart-integration-sync.json`.
+
+Local checks remain the unit/target Smart navigation above. For deterministic
+fault injection run `node --test tests/smart.test.cjs`; the race tests must leave
+old reads invalidated and select the new mistake after a fresh load. No browser
+acceptance or hosted backend activation is added by this follow-up. The v143
+native-browser result retains its original tracker-only scope.

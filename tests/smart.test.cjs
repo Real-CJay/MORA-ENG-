@@ -81,3 +81,46 @@ test('storage timeout blocks late queries and invalid counts are rejected',async
  const pending=api.load('synthetic');timeout();await pending;assert.equal(api.snapshot('synthetic').status,'error');release([]);await new Promise(r=>setImmediate(r));assert.equal(queries,0);
  assert.throws(()=>api.select('synthetic',[],{},NaN,()=> 'v1'),/count/);
 });
+
+
+test('a newly queued Smart completion prevents an earlier read from restoring stale priorities',async()=>{
+ const {api}=harness();let release,hold=false;const pending=[];
+ const query={select(){return this;},eq(){return this;},limit:()=>hold?new Promise(r=>release=r):Promise.resolve({data:[]})};
+ api.configure({userId:()=> 'A',generation:()=>1,guestId:()=> 'synthetic',client:{from:()=>query},
+ outbox:()=>({pending:async()=>pending.slice(),enqueue:async op=>pending.push(op),flush:async()=>false})});
+ await api.load('synthetic');hold=true;const older=api.load('synthetic');await new Promise(r=>setImmediate(r));
+ await api.record('synthetic',[{questionId:'q',versionId:'v1',correct:false}],{userId:'A',operationId:randomUUID(),occurredAt:new Date().toISOString()});
+ release({data:[]});await older;assert.equal(api.snapshot('synthetic').status,'idle');
+ hold=false;await api.load('synthetic');
+ const progress={q:{completed:true,automatic:true,correct:true},other:{completed:true,automatic:true,correct:true}};
+ assert.equal(api.select('synthetic',[{id:'other'},{id:'q'}],progress,1,()=> 'v1',()=>.5)[0].id,'q');
+});
+test('bundled completion snapshots its own answers before asynchronous save and records canonical history',async()=>{
+ const {api,c}=harness();await api.load('synthetic');let release;
+ const q={id:'q',opts:['A','B'],ans:1};
+ c.window={MoraSmart:api};c.state={results:[{question:q,selected:0,correct:false}]};c.dbSaveSession=()=>new Promise(r=>release=r);
+ const app=fs.readFileSync(require('node:path').join(__dirname,'../quiz_app.js'),'utf8');
+ vm.runInContext(app.slice(app.indexOf('async function saveCompletedQuizSession('),app.indexOf('function canonicalAnswer(')),c);
+ const saving=c.saveCompletedQuizSession('synthetic','pastpaper',0,1,5,0,{userId:null,smartOperationId:randomUUID(),occurredAt:new Date().toISOString()});
+ c.state.results=[];release();await saving;assert.equal(api.guestOperations().length,1);
+ const answer=api.guestOperations()[0].payload.answers[0];assert.equal(answer.correct,false);assert.equal(answer.versionId,api.version(q));
+});
+
+
+test('guest completion also supersedes a read that captured an older journal',async()=>{
+ const {api}=harness();await api.load('synthetic');const older=api.load('synthetic');
+ await api.record('synthetic',[{questionId:'q',versionId:'v1',correct:false}],{userId:null,operationId:randomUUID(),occurredAt:new Date().toISOString()});
+ await older;assert.equal(api.snapshot('synthetic').status,'idle');await api.load('synthetic');
+ const progress={q:{completed:true,automatic:true,correct:true},other:{completed:true,automatic:true,correct:true}};
+ assert.equal(api.select('synthetic',[{id:'other'},{id:'q'}],progress,1,()=> 'v1',()=>.5)[0].id,'q');
+});
+
+
+test('completion invalidation is module-scoped and leaves another module read usable',async()=>{
+ const {api}=harness();let release;const pending=[];
+ api.configure({userId:()=> 'A',generation:()=>1,guestId:()=> 'synthetic',outbox:()=>({pending:async()=>pending.slice(),enqueue:async op=>pending.push(op),flush:async()=>false}),
+ client:{from(){let moduleKey;return {select(){return this;},eq(k,v){if(k==='module_key')moduleKey=v;return this;},limit:()=>moduleKey==='second'?new Promise(r=>release=r):Promise.resolve({data:[]})};}}});
+ await api.load('first');const other=api.load('second');await new Promise(r=>setImmediate(r));
+ await api.record('first',[{questionId:'q',versionId:'v1',correct:false}],{userId:'A',operationId:randomUUID(),occurredAt:new Date().toISOString()});
+ release({data:[]});await other;assert.equal(api.snapshot('second').status,'ready');assert.equal(api.snapshot('first').status,'idle');
+});

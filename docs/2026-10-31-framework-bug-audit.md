@@ -1,7 +1,10 @@
 # Local framework bug audit — 2026-10-31
 
 Owner request: search for and fix framework bugs locally. Stage 14 remains open.
-Local assets v143 / shell v151; no deployment, push, migration or publication.
+Local assets v144 / shell v152; no deployment, push, migration or publication.
+
+Latest local Smart follow-up: v144 invalidates older priority reads after a new
+completion. See [Smart integration recovery](smart-practice.md#integration-recovery-follow-up---local-v144).
 
 ## Confirmed bugs repaired
 
