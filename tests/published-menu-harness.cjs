@@ -13,7 +13,7 @@ exports.html=()=>{
       <button id="noTimer" onclick="confirmTimer(true)">No Timer</button></div></div>
     <script src="/js/content_schema.js"></script><script src="/js/question_runtime.js"></script>
     <script src="/js/app_v2_responses.js"></script><script src="/js/app_v2_attempt.js"></script>
-    <script src="/js/app_published_content.js"></script><script src="/js/app_published_menu.js"></script><script>
+    <script src="/js/app_published_content.js"></script><script src="/js/app_smart.js"></script><script src="/js/app_published_menu.js"></script><script>
     const authored=${JSON.stringify(f.authored)},rows=${JSON.stringify(rows)};
     let state={screen:'subjectHome',currentSubject:'synthetic',appMode:'pastpaper',topics:[],curriculumRoute:{placementId:'place_one'}};
     let authGeneration=1,_navigationEpoch=1,SUPABASE_URL='https://synthetic.invalid';const SUBJECTS={},saved=[];
@@ -24,7 +24,8 @@ exports.html=()=>{
     window.dbLoadV2History=async()=>({answers:saved.filter(row=>row[0]==='answer').map(row=>({content_version_id:row[2].contentVersionId,
       question_id:row[2].questionId,response:row[2],self_assessment:row[3],answered_at:row[4].occurredAt}))});
     const escapeHTML=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
-    const getUserId=()=> 'guest',isRemoteModule=()=>true;
+    const getUserId=()=>null,isRemoteModule=()=>true;
+    window.MoraSmart.configure({userId:getUserId,generation:()=>authGeneration,guestId:()=> 'published-smart-acceptance',outbox(){throw Error('No hosted progress in this fixture');}});
     window.MoraCurriculum={getModuleEntries:()=>authored,getModuleInfo:()=>({label:'Synthetic module',color:'#a78bfa'})};
     window._devV2Transport=async(action,request)=>{
       if(action==='list')return {placementId:'place_one',moduleKey:'synthetic',entries:rows.filter(r=>r.scope.bucket===request.bucket)

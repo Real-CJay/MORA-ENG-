@@ -120,3 +120,28 @@ fault injection run `node --test tests/smart.test.cjs`; the race tests must leav
 old reads invalidated and select the new mistake after a fresh load. No browser
 acceptance or hosted backend activation is added by this follow-up. The v143
 native-browser result retains its original tracker-only scope.
+
+
+## Published menu browser acceptance - local v144
+
+The actual published menu/controller, verified synthetic source loader, Smart
+selector and V2 attempt persistence passed a loopback browser journey: choose
+Unit-wise Papers -> Past Paper Questions -> only Unit 2 -> Smart -> Practice ->
+No Timer, complete a synthetic wrong response, return to the menu and repeat with
+a correct response. The unit stayed at one eligible question despite being fully
+answered. Wrong/correct history remained 1/1 with difficulty 1.4 and priority 2.4
+through a page reload and reopening Smart. No duplicate completion appeared.
+
+The reusable published-menu harness now loads Smart and uses a null guest owner,
+matching the real guest identity contract. Acceptance used an ignored wrapper that
+persisted synthetic answer/session stubs in a separate localStorage key and exposed
+synthetic finish/history diagnostic controls. The actual V2 engine called the
+actual Smart tracker; ordinary answer/session transport was stubbed. This checks
+menu/attempt/Smart integration, not the complete live quiz-answer UI, signed-in
+backend or physical-device persistence. Existing accepted checks retain scope.
+
+Browser warning/error logs were empty. Its temporary tab/server were closed.
+Evidence: `.local-reports/v144-smart-menu-reload-browser.png`; wrapper:
+`.local-reports/smart-menu-browser.cjs`. Compatibility record:
+`.local-reports/v144-smart-menu-acceptance-sync.json`. Runtime remains v144; this
+acceptance/harness update adds no deployment, migration or new app feature.
