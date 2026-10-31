@@ -14,7 +14,9 @@ This approves the roadmap direction, not service activation or spending.
 This is the current status. Superseded checkpoints are retained only in
 [the historical record](release-history-through-2026-10-29.md).
 
-- **Current stage:** Stage 14, quiz release readiness. Stages 15–19 have not begun.
+- **Current work:** Stage 15 Android-first TWA feasibility planning, approved by
+  the owner. Stage 14 hosted release gates remain open; Stage 16–19 implementation
+  has not begun. No public release is declared complete.
 - **Public app:** https://mora-eng.vercel.app — v114 / shell v122.
 - **Current release candidate:** https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard
   — protected preview v130 / shell v138, runtime `88c213b`. This is historical hosted evidence; use the local app for ongoing development. Earlier preview URLs are historical test deployments.
@@ -54,9 +56,10 @@ This is the current status. Superseded checkpoints are retained only in
   until explicitly requested. Stage 14 is not declared released or complete.
 - **Local follow-up:** enrollment loading now avoids reporting zero enrollment
   while authentication/membership is pending. This edit is deployed on the current protected v130 preview; signed-in delayed reload passed on 2026-10-30.
-- **Next:** after Stage 14, discuss Smart selection; then Stage 15 mobile/cost
-  decision, Stage 16 free store release, Stage 17 lessons, Stage 18 subscriptions,
-  Stage 19 coding practice. These remain plans, not implementation approvals.
+- **Next:** verify the Android TWA toolchain and settle Stage 15 identity/cost
+  decisions; local Smart work is implemented. Then Stage 16 free store release,
+  Stage 17 lessons, Stage 18 subscriptions and Stage 19 coding practice. These
+  remain plans, not implementation approvals.
 
 See the release checklist's latest staging record for evidence and limits.
 
@@ -339,11 +342,17 @@ history and gradual priority reduction. Owner correction: a correct answer lower
 priority; it never resets or erases prior mistakes. Correct-answer decay is
 D = 0.7 * D, per the owner. The approved policy is implemented locally in v143 with
 isolated database, storage and selection regressions. See [Smart practice](smart-practice.md). Stage 14 hosted gates remain deferred;
-Stage 15 has not started. See the approved contract in the current framework audit.
+Stage 15 Android-first feasibility planning is now approved; Stage 16 has not
+started. See the approved contract in the current framework audit.
 
 ### 15 — Mobile approach and cost approval
 
-Evaluate mobile packaging, test Android/iOS feasibility, and approve architecture and costs before implementation.
+Owner choice (2026-10-31): Android first, using a Trusted Web Activity around the
+existing PWA. Architecture evaluation is approved; fees and publishing are not.
+See [Android TWA feasibility](android-twa-feasibility.md) for local tool/manifest
+evidence, signing/site requirements, current costs and outstanding checks.
+iOS packaging is deferred. Complete toolchain/identity/cost decisions before
+Stage 16 implementation; no native package has yet been built.
 
 ### 16 — Free quiz store release
 

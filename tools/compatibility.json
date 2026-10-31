@@ -28,6 +28,24 @@
   ],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "mobile-planning": {
+      "revision": 1,
+      "paths": [
+        "docs/android-twa-feasibility.md",
+        "docs/master-plan.md",
+        "manifest.json",
+        "vercel.json",
+        "pwa.js",
+        "service-worker.js",
+        "assets/icons/*"
+      ],
+      "tests": [
+        "runtime",
+        "offline",
+        "sync"
+      ],
+      "manual": "Planning evidence only: inspect manifest/icon dimensions and run local tool version commands. Before native implementation validate a pinned Bubblewrap/JDK/SDK toolchain, choose app ID/site/signing identity and settle costs. No APK, installed-device acceptance, Digital Asset Links verification, payment, publishing or hosted change is implied by automated web checks."
+    },
     "smart": {
       "revision": 1,
       "paths": [
