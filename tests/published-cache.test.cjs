@@ -106,3 +106,14 @@ test('an unconfirmed runtime cannot mark content ready',async()=>{
   await assert.rejects(download(f.scope,f.transport,async()=>({ok:false})),/OFFLINE_RUNTIME_UNAVAILABLE/);
   await assert.rejects(openCached(f.scope),/OFFLINE_CONTENT_UNAVAILABLE/);
 });
+
+
+test('stalled cache opening expires, closes late connections and permits a fresh read',async()=>{
+ const vm=require('node:vm'),fs=require('node:fs');let timeout,request,closed=0;
+ const c={URL,setTimeout:fn=>{timeout=fn;return 1;},clearTimeout(){},indexedDB:{open:()=>{request={};return request;}}};
+ vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../js/app_published_cache.js'),'utf8'),c);
+ const scope={project:'https://synthetic.invalid',placementId:'p',moduleKey:'m'};
+ const read=c.MoraPublishedCache.listReady(scope),failed=assert.rejects(read,/TIMEOUT/);timeout();await failed;
+ request.result={close(){closed++;}};request.onsuccess();assert.equal(closed,1);
+ c.indexedDB=new IDBFactory();assert.equal((await c.MoraPublishedCache.listReady(scope)).length,0);
+});

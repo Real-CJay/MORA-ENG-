@@ -38,3 +38,38 @@ test('account names and admin identifiers are not interpolated into executable h
   assert.ok(app.includes('${lpEscape(displayName)}'));
   assert.ok(app.includes('data-admin-reset-user="${safeId}"'));
 });
+
+
+test('flag retries and late profile completions stay with their original account',async()=>{
+ let owner='A',generation=1,writes=[],release;
+ const c={getUserId:()=>owner,isGuest:()=>false,_flagsForSubject:()=>new Set(),_saveLocalFlags(){},
+ _sb:{from:()=>({upsert:r=>{writes.push(r.user_id);return {};}}),auth:{updateUser:async()=>{throw Error('Wrong account metadata write');}}},
+ dbRun:async(_,build)=>{build();owner='B';generation++;return build();},
+ dbUpdateUserProfile:()=>new Promise(r=>release=r),authUser:{id:'A'},renderApp(){},showAuthToast(){},alert(){}};
+ Object.defineProperty(c,'authGeneration',{get:()=>generation});vm.createContext(c);
+ vm.runInContext(section(auth,'async function toggleFlag(', '// ── Performance cache'),c);
+ await c.toggleFlag('synthetic','q');assert.deepEqual(writes,['A']);
+ vm.runInContext(section(auth,'async function updateProfileSetting(', 'async function saveProfileSettings('),c);
+ owner='A';const pending=c.updateProfileSetting({display_name:'Name A'});owner='B';generation++;c.authUser={id:'B'};release({});await pending;
+ assert.equal(c.authUser.user_metadata,undefined);
+});
+test('failed reset retains visible progress and reports failure',async()=>{
+ const c={getUserId:()=> 'A',authGeneration:1,isGuest:()=>false,dbRun:async()=>({error:Error('denied')}),
+ subj:()=>({key:'synthetic',pastUnit:[{id:'q',unit:1}]}),answerHistory:{q:'a'},renderApp(){throw Error('Should not repaint success');},alert:()=>{c.notified=true;},window:{}};
+ vm.createContext(c);vm.runInContext(section(auth,'async function dbResetAnswers(', 'async function dbLoadFlags('),c);
+ vm.runInContext(section(app,'async function doResetProgress(', 'function examGoToPage('),c);
+ await c.doResetProgress('unit','1','Synthetic');assert.equal(c.answerHistory.q,'a');assert.equal(c.notified,true);
+});
+test('stalled leaderboard reports timeout and can recover',async()=>{
+ let timeout;const c={setTimeout:fn=>{timeout=fn;return 1;},clearTimeout(){},dbRun:()=>new Promise(()=>{})};vm.createContext(c);
+ vm.runInContext(section(auth,'async function dbLoadLeaderboard(', 'async function renderLeaderboardsPage('),c);
+ const read=c.dbLoadLeaderboard();timeout();assert.match((await read).error,/timed out/);
+ c.dbRun=async()=>({data:[{id:'synthetic'}]});assert.equal((await c.dbLoadLeaderboard()).rows.length,1);
+});
+
+
+test('late flag UI completion does not repaint the next account',async()=>{
+ let owner='A',release;const c={getUserId:()=>owner,authGeneration:1,window:{},toggleFlag:()=>new Promise(r=>release=r),document:{querySelectorAll(){throw Error('Stale repaint');}}};
+ vm.createContext(c);vm.runInContext(section(app,'async function toggleFlagUI(', 'function startFlaggedQuiz('),c);
+ const pending=c.toggleFlagUI('synthetic','q');owner='B';c.authGeneration++;release(true);await pending;
+});

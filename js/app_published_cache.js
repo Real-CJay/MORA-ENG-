@@ -13,6 +13,11 @@
   }
   const keyOf=scope=>[projectOf(scope),scope?.placementId,scope?.moduleKey,scope?.bucket,scope?.entryId].join('|');
   const copy=value=>new Uint8Array(value instanceof Uint8Array?value:new Uint8Array(value));
+  async function boundedStorage(operation){
+    let timer;try{return await Promise.race([operation,new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Error('OFFLINE_STORAGE_TIMEOUT')),10000);
+    })]);}finally{clearTimeout(timer);}
+  }
   function openDb(){
     return new Promise((resolve,reject)=>{
       if(!root.indexedDB)return reject(Error('OFFLINE_STORAGE_UNAVAILABLE'));
@@ -21,17 +26,20 @@
         request.result.createObjectStore('active',{keyPath:'key'});
         request.result.createObjectStore('versions',{keyPath:'key'});
       };
-      request.onsuccess=()=>resolve(request.result);
-      request.onerror=()=>reject(request.error||Error('OFFLINE_STORAGE_UNAVAILABLE'));
-      request.onblocked=()=>reject(Error('OFFLINE_STORAGE_BLOCKED'));
+      let expired=false;
+      const timer=setTimeout(()=>{expired=true;reject(Error('OFFLINE_STORAGE_TIMEOUT'));},10000);
+      request.onsuccess=()=>{clearTimeout(timer);if(expired){request.result.close();return;}resolve(request.result);};
+      request.onerror=()=>{clearTimeout(timer);reject(request.error||Error('OFFLINE_STORAGE_UNAVAILABLE'));};
+      request.onblocked=()=>{expired=true;clearTimeout(timer);reject(Error('OFFLINE_STORAGE_BLOCKED'));};
     });
   }
   function read(db,store,key){
-    return new Promise((resolve,reject)=>{
+    return boundedStorage(new Promise((resolve,reject)=>{
       const tx=db.transaction(store,'readonly'),request=tx.objectStore(store).get(key);
       request.onsuccess=()=>resolve(request.result);
       request.onerror=()=>reject(request.error||Error('OFFLINE_READ_FAILED'));
-    });
+      tx.onabort=()=>reject(Error('OFFLINE_READ_FAILED'));
+    }));
   }
   function commit(db,key,version){
     return new Promise((resolve,reject)=>{
@@ -95,11 +103,12 @@
     const prefix=[projectOf(scope),scope?.placementId,scope?.moduleKey].join('|')+'|';
     const db=await openDb();
     try{
-      const rows=await new Promise((resolve,reject)=>{
+      const rows=await boundedStorage(new Promise((resolve,reject)=>{
         const tx=db.transaction('active','readonly'),request=tx.objectStore('active').getAll();
         request.onsuccess=()=>resolve(request.result);
         request.onerror=()=>reject(request.error||Error('OFFLINE_READ_FAILED'));
-      });
+        tx.onabort=()=>reject(Error('OFFLINE_READ_FAILED'));
+      }));
       if(rows.length>10000)throw Error('OFFLINE_CATALOG_TOO_LARGE');
       return rows.filter(row=>row.key.startsWith(prefix)).slice(0,100).map(row=>{
         const parts=row.key.slice(prefix.length).split('|');

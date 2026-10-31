@@ -789,6 +789,8 @@ function getFlaggedIds(subject) {
 }
 
 async function toggleFlag(subject, qId) {
+  const owner=getUserId(),generation=authGeneration;
+  const current=()=>{if(owner!==getUserId()||generation!==authGeneration)throw Error("Account changed");};
   const set = _flagsForSubject(subject);
   const adding = !set.has(qId);
   if (adding) set.add(qId); else set.delete(qId);
@@ -796,13 +798,13 @@ async function toggleFlag(subject, qId) {
   // Sync to DB for logged-in users
   if (!isGuest()) {
     if (adding) {
-      await dbRun('flag add', () => _sb.from('user_flags').upsert(
-        { user_id: getUserId(), subject, question_id: qId }, { onConflict: 'user_id,question_id' }
-      )).catch(() => {});
+      await dbRun('flag add', () => {current();return _sb.from('user_flags').upsert(
+        { user_id: owner, subject, question_id: qId }, { onConflict: 'user_id,question_id' }
+      );}).catch(() => {});
     } else {
-      await dbRun('flag remove', () => _sb.from('user_flags')
-        .delete().eq('user_id', getUserId()).eq('question_id', qId)
-      ).catch(() => {});
+      await dbRun('flag remove', () => {current();return _sb.from('user_flags')
+        .delete().eq('user_id', owner).eq('question_id', qId);
+      }).catch(() => {});
     }
   }
   return adding;
@@ -840,16 +842,18 @@ async function dbResetAnswers(subject, questionIds) {
     return;
   }
   // Logged in: delete rows in batches of 50 (Supabase IN clause limit)
-  const uid = getUserId();
+  const uid = getUserId(),generation=authGeneration;
   for (let i = 0; i < questionIds.length; i += 50) {
     const batch = questionIds.slice(i, i + 50);
-    await dbRun('reset answers', () =>
-      _sb.from('answer_history')
+    const result=await dbRun('reset answers', () => {
+      if(uid!==getUserId()||generation!==authGeneration)throw Error('Account changed');
+      return       _sb.from('answer_history')
         .delete()
         .eq('user_id', uid)
         .eq('subject', subject)
         .in('question_id', batch)
-    );
+    });
+    if(result.error)throw result.error;
   }
 }
 
@@ -2004,15 +2008,20 @@ async function renderProfilePage() {
 }
 
 async function updateProfileSetting(patch) {
+  const owner=getUserId(),generation=authGeneration;
+  const current=()=>owner===getUserId()&&generation===authGeneration;
   try {
     await dbUpdateUserProfile(patch);
+    if(!current())return;
     if (patch && Object.prototype.hasOwnProperty.call(patch, 'display_name') && _sb?.auth?.updateUser) {
       await _sb.auth.updateUser({ data: { display_name: patch.display_name } }).catch(() => {});
+      if(!current())return;
       if (authUser) authUser.user_metadata = { ...(authUser.user_metadata || {}), display_name: patch.display_name };
     }
     if (typeof showAuthToast === 'function') showAuthToast('Profile saved', 'success');
     renderApp();
   } catch(e) {
+    if(!current())return;
     alert(e.message || 'Could not update profile.');
   }
 }
@@ -2231,7 +2240,11 @@ async function dbLoadLeaderboard(kind = 'accuracy', period = 'all') {
     if (kind === 'accuracy' || kind === 'pastpaper_accuracy') q = q.gte('questions_answered', 10);
     return q;
   };
-  const { data, error } = await dbRun('leaderboard', buildQuery);
+  let timer;
+  let result;
+  try{result=await Promise.race([dbRun('leaderboard',buildQuery),new Promise(resolve=>{timer=setTimeout(()=>resolve({error:{message:'Leaderboard timed out. Retry when online.'}}),10000);})]);}
+  finally{clearTimeout(timer);}
+  const {data,error}=result;
   if (error) {
     return { rows: [], error: error.message || 'query failed' };
   }

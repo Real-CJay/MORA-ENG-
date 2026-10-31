@@ -63,7 +63,11 @@
         const operations = (await pending(owner)).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
         for (const operation of operations) {
           if (currentUser() !== owner || !navigator.onLine) return false;
-          const acknowledgement = await sendOperation(operation);
+          let timer;
+          let acknowledgement;
+          try{acknowledgement=await Promise.race([sendOperation(operation),new Promise((_,reject)=>{
+            timer=setTimeout(()=>reject(Error('Progress sync timed out. Retry when online.')),10000);
+          })]);}finally{clearTimeout(timer);}
           if (acknowledgement?.operationId !== operation.operationId) throw new Error('Save was not acknowledged');
           await transaction('operations', 'readwrite', store => store.delete(operation.operationId));
         }

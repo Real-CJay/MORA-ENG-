@@ -7,7 +7,7 @@ const { IDBFactory } = require('fake-indexeddb');
 function harness(indexedDB = new IDBFactory()) {
   const values = {mora_quiz_pending_sync_v1:'[{"type":"answer"}]'};
   const localStorage = Object.assign(values, {getItem:key=>values[key]??null});
-  const ctx = { indexedDB, navigator:{onLine:true}, localStorage, window:{indexedDB}, console };
+  const ctx = { setTimeout,clearTimeout,indexedDB, navigator:{onLine:true}, localStorage, window:{indexedDB}, console };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../js/app_progress_outbox.js'),'utf8'),ctx);
   return ctx.window.MoraProgressOutbox;
 }
@@ -63,4 +63,17 @@ test('simultaneous guest imports share one immutable owner and receipt manifest'
   const reopened=await harness(idb).getOrCreateImport('guest-1',{userId:'C',operations:[]});
   assert.equal(reopened.userId,manifests[0].userId);
   assert.equal(reopened.operations.length,1);
+});
+
+
+test('stalled send releases replay lock without deleting receipts or trusting late acknowledgement',async()=>{
+ const indexedDB=new IDBFactory();let timeout,release,sends=0;
+ const c={indexedDB,window:{indexedDB},navigator:{onLine:true},setTimeout:fn=>{timeout=fn;return 1;},clearTimeout(){}};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../js/app_progress_outbox.js'),'utf8'),c);
+ const box=c.window.MoraProgressOutbox;box.configure(()=>{sends++;return new Promise(r=>release=r);},()=> 'A');
+ await box.enqueue(op('timeout'));const old=box.flush(),rejection=assert.rejects(old,/timed out/);
+ while(!timeout)await new Promise(r=>setImmediate(r));timeout();await rejection;
+ assert.equal((await box.pending('A')).length,1);
+ box.configure(async item=>{sends++;return {operationId:item.operationId};},()=> 'A');await box.flush();
+ release({operationId:'timeout'});await new Promise(r=>setImmediate(r));assert.equal(sends,2);assert.equal((await box.pending('A')).length,0);
 });

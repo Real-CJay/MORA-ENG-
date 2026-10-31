@@ -1,7 +1,7 @@
 # Local framework bug audit — 2026-10-31
 
 Owner request: search for and fix framework bugs locally. Stage 14 remains open.
-Local assets v141 / shell v149; no deployment, push, migration or publication.
+Local assets v142 / shell v150; no deployment, push, migration or publication.
 
 ## Confirmed bugs repaired
 
@@ -169,3 +169,37 @@ read must preserve earlier rows and remove its old error after retry succeeds.
 
 Synthetic tests isolate replay timing and invalid responses without writing
 sample attempts into real student progress. No repeated owner sign-off is needed.
+
+
+## Consolidated repairs - local v142
+
+The owner authorized repairing the seven consolidated findings together.
+Flag writes capture their owner and check it before every database retry. Profile
+completion checks its original account before updating authentication metadata or
+showing success. Failed reset requests now throw and leave visible answers intact;
+account/navigation changes cannot clear a different history object. Multi-batch
+reset failures may have partially applied on the server; this is not a rollback.
+Malformed semester rows become an error while retaining confirmed selections.
+
+Progress sends have a ten-second deadline that frees the replay lock without
+removing an unacknowledged receipt. A retry uses the existing receipt and server
+deduplication; late acknowledgements cannot delete it. Leaderboard reads also
+have a ten-second deadline. Offline cache opens/reads/listings have ten-second
+storage deadlines; late-opened connections close, and read aborts reject.
+These deadlines bound callers; they do not assert cancellation of cloud work.
+Saved formats, keys, database schema and scoring are unchanged.
+
+Focused synthetic regression coverage exercises all seven findings, including
+late responses and recovery. Full gate: `.local-reports/v142-consolidated-sync.json`.
+No hosted writes, public release or real academic content review was performed.
+Browser/manual acceptance of this batch remains unperformed; automated tests
+exercise the actual handlers and storage functions with synthetic dependencies.
+
+Local manual check: Account -> Profile, save a test name while changing accounts;
+no prior-account completion should change the new account. Flag a question during
+an account transition with the same expectation. Unit/Paper -> Reset progress:
+a failed database request must show an error and retain the visible answers.
+Browse Modules semester read failures must preserve confirmed selections and
+show Retry. A stalled progress upload must retain its receipt and permit a later
+sync retry. Leaderboard and saved-content storage stalls must leave loading after
+ten seconds and allow recovery. Use synthetic test data for fault injection.

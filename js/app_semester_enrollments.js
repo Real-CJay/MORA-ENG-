@@ -22,7 +22,7 @@
       .select('semester_id,department_id,stream_id').eq('user_id',id));}catch(e){result={error:e};}
     if(!current(id,epoch)||request!==serial)return;
     if(result?.error){status='error';error=message(result.error);}
-    else if(!Array.isArray(result?.data)||result.data.some(r=>!valid(r.semester_id)||
+    else if(!Array.isArray(result?.data)||result.data.some(r=>!r||typeof r!=='object'||!valid(r.semester_id)||
       (r.department_id!==null&&!valid(r.department_id))||(r.stream_id!==null&&!valid(r.stream_id)))){
       status='error';error='Could not read semester enrollment. Retry.';
     }else{records=result.data.map(r=>({...r}));status='ready';}

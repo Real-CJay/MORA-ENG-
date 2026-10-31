@@ -1408,7 +1408,9 @@ window.examSelectAnswer = examSelectAnswer;
 
 // Flag toggle — DOM-only update, no re-render
 async function toggleFlagUI(subject, qId) {
+  const owner=getUserId(),generation=authGeneration;
   const adding = await toggleFlag(subject, qId);
+  if(owner!==getUserId()||generation!==authGeneration)return;
   document.querySelectorAll(`#flag-${qId}, #eflag-${qId}`).forEach(btn => {
     btn.classList.toggle('flagged', adding);
     btn.title = adding ? 'Remove flag' : 'Flag for review';
@@ -1466,10 +1468,11 @@ async function doResetProgress(type, id, label) {
   } else {
     qIds = s.pastPaper.filter(q => String(q.year) === String(id)).map(q => q.id);
   }
-  // Remove from local answerHistory object
-  qIds.forEach(qId => { delete answerHistory[qId]; });
-  // Remove from DB / localStorage
-  await dbResetAnswers(s.key, qIds).catch(() => {});
+  const owner=getUserId(),generation=authGeneration,history=answerHistory;
+  try{await dbResetAnswers(s.key,qIds);}
+  catch(error){if(owner===getUserId()&&generation===authGeneration)alert('Could not reset progress. Please retry.');return;}
+  if(owner!==getUserId()||generation!==authGeneration||history!==answerHistory)return;
+  qIds.forEach(qId=>{delete history[qId];});
   renderApp();
 }
 window.doResetProgress = doResetProgress;

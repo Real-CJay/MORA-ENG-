@@ -25,3 +25,13 @@ test('late semester response cannot leak a previous account into the current acc
  f.hold(new Promise(r=>release=r));const first=f.switchTo('a');await tick();await f.switchTo('b');release();await first;
  assert.equal(f.api.snapshot().status,'ready');assert.equal(f.api.snapshot().ids.length,0);
 });
+
+
+test('malformed semester rows preserve confirmed records and expose retry state',async()=>{
+ let rows=[{semester_id:'sem1',department_id:null,stream_id:null}];
+ const c={window:{addEventListener(){}},setTimeout,clearTimeout};vm.runInNewContext(source,c);
+ const api=c.window.MoraSemesterEnrollments;api.configure({userId:()=> 'A',accountGeneration:()=>1,
+ client:{from:()=>({select:()=>({eq:async()=>({data:rows})})})}});await tick();
+ rows=[null];await api.refresh();assert.equal(api.snapshot().status,'error');assert.deepEqual(Array.from(api.snapshot().ids),['sem1']);
+ rows=[];await api.refresh();assert.equal(api.snapshot().status,'ready');
+});

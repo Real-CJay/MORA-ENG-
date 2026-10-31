@@ -21,7 +21,7 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v141 / shell v149. Home, Profile, Analytics and Statistics
+- **Local version:** v142 / shell v150. Home, Profile, Analytics and Statistics
   use the approved automatic-score/manual-work policy. Statistics now includes
   published attempts and reports read errors through Retry. History captures
   queued receipts before cloud reads and has a ten-second read deadline.
