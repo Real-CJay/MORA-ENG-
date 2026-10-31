@@ -643,35 +643,45 @@ async function dbLoadV2AttemptReview(sessionId,offset=0,limit=100){
      !Number.isSafeInteger(limit)||limit<1||limit>100)
     throw new Error('Invalid V2 review request');
   const owner=getUserId(),generation=authGeneration;
-  const operations=owner?await window.MoraProgressOutbox.pending(owner):
-    [...Object.values(getGuestV2Answers()),...getGuestV2Sessions()];
-  if(generation!==authGeneration||owner!==getUserId())throw new Error('Account changed');
-  const pendingSession=operations.find(op=>op.type==='v2_session'&&op.operationId===sessionId);
-  const pendingAnswers=operations.filter(op=>op.type==='v2_answer'&&
-    op.payload?.sessionId===sessionId&&op.payload.position>offset&&
-    op.payload.position<=offset+limit);
-  let cloud=null;
-  if(owner){
-    const result=await dbRun('V2 attempt review',()=>_sb.rpc('load_v2_attempt_review',{
-      p_session_id:sessionId,p_offset:offset,p_limit:limit}));
-    if(generation!==authGeneration||owner!==getUserId())throw new Error('Account changed');
-    if(result.error&&!pendingSession)throw result.error;
-    if(!result.error)cloud=result.data;
-  }
-  const session=cloud?.session||(pendingSession?v2SessionRow(pendingSession):null);
-  if(!session)throw new Error('V2 attempt is unavailable');
-  const byPosition=new Map((cloud?.answers||[]).map(row=>[row.position,row]));
-  for(const op of pendingAnswers){
-    const position=op.payload.position,prior=byPosition.get(position);
-    if(!prior||Date.parse(op.occurredAt)>=Date.parse(prior.answeredAt))
-      byPosition.set(position,{position,response:op.payload.response,
-        selfAssessment:op.payload.selfAssessment,answeredAt:op.occurredAt});
-  }
-  return {session,answers:[...byPosition.values()].sort((a,b)=>a.position-b.position),
-    total:Math.max(Number.isSafeInteger(cloud?.total)?cloud.total:0,
-      ...operations.filter(op=>op.type==='v2_answer'&&op.payload?.sessionId===sessionId&&
-        Number.isSafeInteger(op.payload.position)&&op.payload.position>=1&&op.payload.position<=5000)
-        .map(op=>op.payload.position),0)};
+  let active=true,timer;
+  const current=()=>{if(!active||generation!==authGeneration||owner!==getUserId())throw Error('Account changed or attempt review expired');};
+  try{return await Promise.race([(async()=>{
+    const operations=owner?await window.MoraProgressOutbox.pending(owner):
+      [...Object.values(getGuestV2Answers()),...getGuestV2Sessions()];
+    current();
+    const pendingSession=operations.find(op=>op.type==='v2_session'&&op.operationId===sessionId);
+    const pendingAnswers=operations.filter(op=>op.type==='v2_answer'&&
+      op.payload?.sessionId===sessionId&&op.payload.position>offset&&
+      op.payload.position<=offset+limit);
+    let cloud=null;
+    if(owner){
+      const result=await dbRun('V2 attempt review',()=>{
+        current();
+        return _sb.rpc('load_v2_attempt_review',{
+          p_session_id:sessionId,p_offset:offset,p_limit:limit});
+      });
+      current();
+      if(result.error&&!pendingSession)throw result.error;
+      if(!result.error)cloud=result.data;
+    }
+    const session=cloud?.session||(pendingSession?v2SessionRow(pendingSession):null);
+    if(!session)throw new Error('V2 attempt is unavailable');
+    const byPosition=new Map((cloud?.answers||[]).map(row=>[row.position,row]));
+    for(const op of pendingAnswers){
+      const position=op.payload.position,prior=byPosition.get(position);
+      if(!prior||Date.parse(op.occurredAt)>=Date.parse(prior.answeredAt))
+        byPosition.set(position,{position,response:op.payload.response,
+          selfAssessment:op.payload.selfAssessment,answeredAt:op.occurredAt});
+    }
+    current();
+    return {session,answers:[...byPosition.values()].sort((a,b)=>a.position-b.position),
+      total:Math.max(Number.isSafeInteger(cloud?.total)?cloud.total:0,
+        ...operations.filter(op=>op.type==='v2_answer'&&op.payload?.sessionId===sessionId&&
+          Number.isSafeInteger(op.payload.position)&&op.payload.position>=1&&op.payload.position<=5000)
+          .map(op=>op.payload.position),0)};
+  })(),new Promise((_,reject)=>{
+    timer=setTimeout(()=>{active=false;reject(Error('Attempt review timed out. Try again when you are online.'));},10000);
+  })]);}finally{active=false;clearTimeout(timer);}
 }
 
 // ── Load quiz history ─────────────────────────────────────────────────────────
@@ -1211,10 +1221,13 @@ document.addEventListener('click',async event=>{
   host.dataset.requestId=requestId;
   if(first){_v2HistoryEntries.get(sessionId)?.release();_v2HistoryEntries.delete(sessionId);host.replaceChildren();}
   button.disabled=true;
+  host.querySelector('[data-v2-review-status]')?.remove();
   const status=document.createElement('p');status.setAttribute('role','status');
+  status.setAttribute('data-v2-review-status','');
   status.textContent='Loading saved responses…';host.append(status);
-  const current=()=>host.isConnected&&host.dataset.requestId===requestId&&
-    generation===authGeneration&&owner===getUserId()&&state.screen==='history';
+  const currentOwner=()=>host.isConnected&&generation===authGeneration&&
+    owner===getUserId()&&state.screen==='history';
+  const current=()=>host.dataset.requestId===requestId&&currentOwner();
   try{
     const page=await dbLoadV2AttemptReview(sessionId,offset,100);
     if(!current())return;
@@ -1297,7 +1310,7 @@ document.addEventListener('click',async event=>{
       retry.className='v2-history-review-btn';
       retry.textContent='Retry wrong questions on this page';
       retry.addEventListener('click',()=>{
-        if(!current())return;
+        if(!currentOwner()||!host.contains(retry))return;
         document.dispatchEvent(new CustomEvent('mora-v2-history-retry',{detail:{
           moduleKey:page.session.module_key,
           sources:page.session.source_versions,answers:retryAnswers

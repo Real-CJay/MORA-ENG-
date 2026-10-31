@@ -1,7 +1,7 @@
 # Local framework bug audit — 2026-10-31
 
 Owner request: search for and fix framework bugs locally. Stage 14 remains open.
-Local assets v140 / shell v148; no deployment, push, migration or publication.
+Local assets v141 / shell v149; no deployment, push, migration or publication.
 
 ## Confirmed bugs repaired
 
@@ -106,6 +106,54 @@ Questions. A stalled progress read should offer Retry after ten seconds without
 inventing unseen counts. A stalled source request should leave Checking content
 and offer recovery after thirty seconds; restore connectivity and retry. A failed
 download must leave the earlier verified offline copy available.
+
+## Completed-attempt review follow-up - local v141
+
+Three connected review bugs were reproduced and repaired:
+
+- A stalled pending-storage or cloud read could leave Review saved responses
+  loading indefinitely. One ten-second deadline now covers the whole read.
+  Expired requests cannot launch later RPCs or return a successful late result;
+  a new read can recover. The guard also runs immediately before automatic RPC
+  retries, so a delayed session refresh cannot restart an expired or prior-account
+  review. Guest behavior and pending-session fallback on RPC
+  errors remain covered. RPC names, parameters, saved data and scoring are unchanged.
+- Loading a later response page invalidated earlier pages' wrong-question retry
+  buttons because they shared the rendering request guard. Retry actions now
+  require the same account, connected History host and a button still in that
+  host. Pagination leaves earlier actions usable; replacement, navigation and
+  account changes invalidate them.
+- A failed Load more request left its error notice behind even after retry
+  succeeded. Each new page read replaces the prior read-status notice while
+  retaining earlier responses.
+
+Focused synthetic tests cover both deadline phases, late resolution, fresh reads,
+RPC arguments, account changes, actual automatic RPC retry after a delayed
+session refresh, guest attempt isolation, pending self-assessment,
+missing-RPC fallback, failed-page retry, earlier-page retry payloads, detached
+controls and screen/account guards. Each new fault was observed failing before
+its corresponding fix. The full generated compatibility report is
+`.local-reports/v141-attempt-review-sync-2026-10-31.json`.
+
+Browser acceptance uses the actual review reader and History click handler,
+with synthetic RPC, published sources, marking and renderer. First-page cloud
+stall reached the existing failure message and re-enabled Review after ten
+seconds, then recovered. Pagination retained earlier rows and wrong-question
+retry requested the earlier page after loading the next one. A stalled pending
+read on the next page also reached recovery; successful retry cleared the old
+notice. No quiz was started and no saved attempts or hosted data were changed.
+This proves local reader/DOM recovery and dispatch, not hosted data access or
+complete question-renderer/quiz acceptance. Existing accepted checks retain scope.
+
+Evidence: `.local-reports/v141-history-review-timeout-browser.png`,
+`v141-history-pagination-browser.png`, `v141-history-page-recovered-browser.png`.
+
+Local check: Account -> Quiz History -> Review saved responses. With a stalled
+read, expect Try again and an enabled Review control after ten seconds. Restore
+connectivity and retry. For an attempt with over 100 recorded responses, Load
+more responses, then use the earlier page's Retry wrong questions button: it
+must still start the matching earlier-page wrong questions. A failed next-page
+read must preserve earlier rows and remove its old error after retry succeeds.
 
 ## Inspect locally
 

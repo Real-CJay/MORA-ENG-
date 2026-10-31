@@ -99,7 +99,7 @@ test('history offers retry for 21 and 100 sources and keeps the recorded source 
   for(const count of [21,100,101]){
     let handler,emitted;
     const id='00000000-0000-0000-0000-000000000001';
-    const make=tag=>({tag,children:[],style:{},setAttribute(){},addEventListener(_name,fn){this.click=fn;},
+    const make=tag=>({tag,children:[],style:{},contains(item){return this.children.some(child=>child===item||child.contains?.(item));},setAttribute(){},addEventListener(_name,fn){this.click=fn;},
       append(...items){for(const item of items){item.parent=this;this.children.push(item);}},
       remove(){if(this.parent)this.parent.children=this.parent.children.filter(item=>item!==this);}});
     const host={...make('host'),isConnected:true,dataset:{},getAttribute:()=>id,
@@ -120,4 +120,43 @@ test('history offers retry for 21 and 100 sources and keeps the recorded source 
     assert.equal(!!retry,count<=100);
     if(retry){retry.click();assert.equal(emitted.sources,sources);assert.equal(emitted.answers.length,1);}
   }
+});
+
+
+test('earlier-page retry stays usable after pagination but cannot act after replacement, navigation or account change',async()=>{
+ const from=auth.indexOf('const _v2HistoryEntries=new Map();',auth.indexOf('async function renderHistory()'));
+ const to=auth.indexOf('// ── Stats Screen',from);let handler,owner='account_a',generation=1,failMore=true;
+ const id='00000000-0000-0000-0000-000000000001',emitted=[],offsets=[];
+ const make=tag=>({tag,children:[],style:{},dataset:{},attrs:{},
+  setAttribute(k,v){this.attrs[k]=v;},getAttribute(k){return this.attrs[k];},
+  addEventListener(_name,fn){this.click=fn;},
+  contains(item){return this.children.some(child=>child===item||child.contains?.(item));},
+  append(...items){for(const item of items){item.parent=this;this.children.push(item);}},
+  replaceChildren(){this.children=[];},remove(){if(this.parent)this.parent.children=this.parent.children.filter(x=>x!==this);},
+  querySelector(selector){return this.children.find(x=>selector[0]==='.'?x.className===selector.slice(1):x.attrs?.[selector.slice(1,-1)]!==undefined)||null;}
+ });
+ const host=Object.assign(make('host'),{isConnected:true});host.setAttribute('data-v2-history-detail',id);
+ const button=Object.assign(make('button'),{parentElement:{querySelector:()=>host}});button.setAttribute('data-v2-history-review',id);
+ const sources=[{placementId:'place',entryId:'paper',bucket:'pastPaper',versionId:'version'}];
+ const ctx={window:{MoraPublishedContent:{maxSources:100},MoraPublishedContentTransport(){},
+  MoraV2Responses:{mark:()=>({automatic:true,correct:false})},
+  MoraV2HistoryReview:{open:async()=>({resolve:()=>({question:{id:'q_one',answer:{mode:'single'}},entry:{versionId:'version'}}),release(){}})}},
+  document:{addEventListener:(_name,fn)=>{handler=fn;},createElement:make,dispatchEvent:event=>emitted.push(event.detail)},
+  CustomEvent:class{constructor(_name,options){this.detail=options.detail;}},state:{screen:'history'},getUserId:()=>owner,
+  dbLoadV2AttemptReview:async(_id,offset)=>{offsets.push(offset);if(offset&&failMore)throw Error('Synthetic read failure');return {session:{module_key:'synthetic',source_versions:sources},
+   answers:[{position:offset+1,response:{questionId:'q_'+offset,contentVersionId:'version',mode:'single',value:'a'}}],total:101};}};
+ Object.defineProperty(ctx,'authGeneration',{get:()=>generation});vm.createContext(ctx);
+ vm.runInContext(auth.slice(from,to).replace("await import('/js/question_renderer.js')",'{}'),ctx);
+ const click=async(control,first=false)=>handler({target:{closest:selector=>selector===(first?'[data-v2-history-review]':'[data-v2-review-more]')?control:null},preventDefault(){}});
+ const retries=()=>host.children.filter(x=>x.textContent==='Retry wrong questions on this page');
+ await click(button,true);const firstRetry=retries()[0],more=host.querySelector('[data-v2-review-more]');more.closest=()=>host;
+ await click(more);assert.equal(more.disabled,false);assert.equal(host.contains(firstRetry),true);
+ assert.ok(host.children.some(x=>x.textContent==='Could not load saved responses. Try again.'));
+ failMore=false;await click(more);assert.deepEqual(offsets,[0,100,100]);assert.equal(retries().length,2);
+ assert.equal(host.children.some(x=>x.textContent==='Could not load saved responses. Try again.'),false);
+ firstRetry.click();retries()[1].click();assert.equal(emitted.length,2);
+ assert.equal(emitted[0].answers[0].response.questionId,'q_0');assert.equal(emitted[1].answers[0].response.questionId,'q_100');
+ await click(button,true);firstRetry.click();assert.equal(emitted.length,2);
+ const freshRetry=retries()[0];ctx.state.screen='home';freshRetry.click();assert.equal(emitted.length,2);
+ ctx.state.screen='history';owner='account_b';generation++;freshRetry.click();assert.equal(emitted.length,2);
 });

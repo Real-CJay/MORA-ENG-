@@ -21,13 +21,15 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v140 / shell v148. Home, Profile, Analytics and Statistics
+- **Local version:** v141 / shell v149. Home, Profile, Analytics and Statistics
   use the approved automatic-score/manual-work policy. Statistics now includes
   published attempts and reports read errors through Retry. History captures
   queued receipts before cloud reads and has a ten-second read deadline.
   Enrollment read errors preserve confirmed selections, including invalid replies.
   Published delivery now times out after 30 seconds per request, including body
   reads; practice progress has a ten-second deadline and replay-safe receipt reads.
+  Completed-attempt review reads also have a ten-second deadline; earlier-page
+  wrong-answer retry controls remain usable after loading later response pages.
   Earlier cache race, stale-response, local-date and enrollment repairs remain.
   See the [current bug audit](2026-10-31-framework-bug-audit.md) for the fixes,
   regression coverage, local checks and verification limits. Local synthetic
