@@ -203,3 +203,57 @@ Browse Modules semester read failures must preserve confirmed selections and
 show Retry. A stalled progress upload must retain its receipt and permit a later
 sync retry. Leaderboard and saved-content storage stalls must leave loading after
 ten seconds and allow recovery. Use synthetic test data for fault injection.
+
+
+## Approved Smart Option B contract - 2026-10-31
+
+Owner selected repeated-mistake tracking after reviewing Options A and B.
+This is a design checkpoint, not an implemented feature or another numbered stage.
+The current runtime remains v142. The seven repair findings remain verified.
+
+Selection rules:
+
+- One weighted selection policy for bundled and published unit practice. Selected
+  units and question count remain authoritative; questions appear at most once.
+- Repeated consecutive mistakes have higher default weight than unseen questions;
+  unseen questions have higher default weight than a single previous mistake.
+  Weights influence probability, not a guarantee that every repeated mistake
+  appears before every unseen question. Correct automatic answers normally have
+  zero weight. If no eligible positive weights remain, use shuffled review.
+- Manual/self-mark work is unscored for automatic streaks. An ungraded or missing
+  response must not become an automatic incorrect result. Existing Weak/Standard,
+  full-paper exam coverage, public scores and leaderboard semantics are separate.
+- Smart operates on the selected source pool before Standard's unseen filter.
+  Use finite bounded weights and a weighted shuffle without duplicate bag entries.
+
+Tracking contract:
+
+- Count at most one automatic answer per question per completed attempt. Correct
+  resets the consecutive-wrong count; wrong increments it. Manual reassessment,
+  repeated Save/Finish clicks and receipt replay cannot increment it again.
+- Separate by account, module/subject and exact question version. Published
+  version IDs already exist. Bundled records need an explicit content fingerprint;
+  a question ID by itself is insufficient after content changes. Shared placements
+  reference the same question identity rather than duplicating its progress.
+- Preserve existing progress. Lifetime incorrect_count and latest-answer rows
+  cannot be backfilled into a claimed consecutive streak. Start the new counters
+  from future completed attempts; use existing latest answers only as baseline
+  seen/correct/wrong selection evidence until new tracking exists.
+- Reuse stable receipt/attempt IDs. The durable event must exist before claiming
+  saved tracking; merge pending and acknowledged data by identity during replay.
+  Scope reads to the captured account and guard delayed account/navigation changes.
+- Recompute by event order, not arrival order, so delayed offline events cannot
+  overwrite a later correct result. Persisted summaries must be rebuildable from
+  their deduplicated events. Do not expose personal response payloads publicly.
+- Guest tracking must have equivalent versioning/deduplication and a documented
+  import boundary. Do not silently attribute old guest history to a signed-in user.
+- Prepare additive local database support and explicit unavailable/retry behavior.
+  No hosted migration, configuration change, push or deployment is authorized.
+
+Implementation verification must cover wrong-wrong, wrong-correct-wrong, duplicate
+replay, out-of-order reconnect, account switching, new content versions, guest
+reload/import, manual-only work, selected-unit isolation, unseen filtering,
+all-zero weights, malformed weights and counts, and large-bank bounded selection.
+Use synthetic fixtures and actual storage/database regressions. Update runtime,
+cache versions, compatibility mapping and manual checks together when implemented.
+No implementation or additional save format has changed at this checkpoint.

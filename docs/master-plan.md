@@ -327,6 +327,13 @@ and the zero-weight fallback. Do not change Smart before that discussion or
 silently make it a prerequisite for finishing the core quiz. Keep stage numbering
 unchanged; this is a post-readiness follow-up before Stage 15.
 
+### Smart follow-up decision - approved 2026-10-31
+
+Owner selected Option B: consistent Smart selection plus version-safe consecutive
+mistake tracking. This records the selection-policy approval; implementation and
+its local verification remain outstanding. Stage 14 hosted gates remain deferred;
+Stage 15 has not started. See the approved contract in the current framework audit.
+
 ### 15 — Mobile approach and cost approval
 
 Evaluate mobile packaging, test Android/iOS feasibility, and approve architecture and costs before implementation.
