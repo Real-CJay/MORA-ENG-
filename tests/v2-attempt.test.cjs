@@ -123,3 +123,14 @@ test('duplicate question IDs and invalid response values are refused',()=>{
   const a=fixture().attempt;
   assert.throws(()=>a.setAnswer('one','not-an-option'),/INVALID_V2_RESPONSE/);
 });
+
+
+test('Smart tracks automatic completed responses once and reuses its receipt after failed persistence',async()=>{
+ let serial=0,fail=true;const calls=[];
+ const a=create({moduleKey:'synthetic',contentVersionId:'version_one',ownerId:null,questions,mode:'practice',operationId:()=> 'smart_'+(++serial),
+ saveAnswer:async(...args)=>args.at(-1).operationId,saveSession:async(...args)=>args.at(-1).operationId,
+ saveSmart:async(...args)=>{calls.push(args);if(fail)throw Error('Synthetic storage failure');}});
+ a.setAnswer('one','a');a.setAnswer('two','Written synthetic');a.complete();await assert.rejects(a.persist(),/storage/);
+ fail=false;await a.persist();await a.persist();assert.equal(calls.length,2);assert.equal(calls[0][2].operationId,calls[1][2].operationId);
+ assert.deepEqual(calls[1][1],[{questionId:'one',versionId:'version_one',correct:false}]);
+});

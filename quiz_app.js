@@ -1,3 +1,5 @@
+window.MoraSmart?.configure({client:_sb,outbox:()=>window.MoraProgressOutbox,userId:getUserId,
+  generation:()=>authGeneration,guestId:getGuestId});
 // quiz_app.js — Application logic, state, renderers
 
 // Helper: get current subject registry entry
@@ -160,6 +162,7 @@ function isActiveQuizScreen(screen = state.screen) {
 }
 
 function resetQuizAttemptState() {
+  state.smartOperationId=window.MoraSmart?crypto.randomUUID():null;
   state.v2Entry?.release?.();
   state.v2Entry = null;
   state.v2Attempt = null;
@@ -568,8 +571,9 @@ function getPracticeQuizPool(onlyWrong = false) {
   }
 
   const selectedPool = getSelectedPastUnitPool(allPast);
-  let pool = getUnansweredOrOriginalPool(selectedPool);
+  let pool = state.mode==='smart'&&window.MoraSmart?selectedPool:getUnansweredOrOriginalPool(selectedPool);
   pool = applyWeakPracticePool(pool);
+  if(state.mode==='smart'&&(!window.MoraSmart||window.MoraSmart.snapshot(state.currentSubject).status!=='ready'))return {activeMode,pool:[],fullScope:selectedPool,error:'Smart progress unavailable. Select Smart again to retry.'};
   pool = applySmartPracticePool(pool);
   return { activeMode, pool, fullScope: onlyWrong ? pool : selectedPool };
 }
@@ -587,7 +591,7 @@ function limitQuestionCount(pool, count = state.count) {
 }
 
 function prepareTargetQuestionSet(pool) {
-  return limitQuestionCount(shuffle(pool).map(shuffleQuestionOptions));
+  return limitQuestionCount((state.mode==='smart'&&window.MoraSmart?buildSmartPool(pool,state.currentSubject):shuffle(pool)).map(shuffleQuestionOptions));
 }
 
 function getExamPool() {
@@ -877,7 +881,7 @@ function startQuiz(onlyWrong = false) {
   const devSyntheticAttempt = isSyntheticDevSubject() || pool.some(isSyntheticDevQuestion);
 
   // Check if all questions have been answered
-  if (!onlyWrong) {
+  if (!onlyWrong && !(state.mode==='smart'&&state.appMode!=='fullpaper')) {
     const answered = getAnsweredQuestionIds();
     if (fullScope.length > 0 && fullScope.every(q => answered.includes(q.id))) {
       state.screen = 'allDone';
@@ -909,12 +913,13 @@ function startTargetQuiz() {
     alert('This module is archived or its content is unavailable.'); return;
   }
   state.appMode = 'target';
+  if(state.mode==='smart'&&(!window.MoraSmart||window.MoraSmart.snapshot(state.currentSubject).status!=='ready')){alert('Smart progress unavailable. Select Smart again to retry.');return;}
   const sourcePool = getTargetQuizPool();
 
   if (sourcePool.length === 0) { alert('No questions available for the selected units.'); return; }
 
   // Filter out already-answered questions
-  const unanswered = getUnansweredQuestions(sourcePool);
+  const unanswered = state.mode==='smart'&&window.MoraSmart?sourcePool:getUnansweredQuestions(sourcePool);
 
   // Check if all answered
   if (unanswered.length === 0) {
@@ -949,8 +954,14 @@ function saveExamAnswer(subject, questionId, selected, correct, metadata) {
   return dbSaveAnswer(subject, questionId, selected, correct, metadata);
 }
 
-function saveCompletedQuizSession(subject, appMode, score, total, timeTaken, countdownLimit, metadata) {
-  return dbSaveSession(subject, appMode, score, total, timeTaken, countdownLimit, metadata);
+async function saveCompletedQuizSession(subject, appMode, score, total, timeTaken, countdownLimit, metadata) {
+  const results=state.results.filter(r=>r.selected>=0).map(r=>({question:structuredClone(r.question),correct:!!r.correct}));
+  await dbSaveSession(subject, appMode, score, total, timeTaken, countdownLimit, metadata);
+  if(window.MoraSmart&&metadata.smartOperationId){
+    await window.MoraSmart.prepare(results.map(r=>r.question));
+    await window.MoraSmart.record(subject,results.map(r=>({questionId:r.question.id,
+      versionId:window.MoraSmart.version(r.question),correct:r.correct})),{...metadata,operationId:metadata.smartOperationId});
+  }
 }
 
 function canonicalAnswer(q, selected) {
@@ -963,7 +974,7 @@ function savedAnswerIndex(q, history) {
 }
 
 function saveAttemptMetadata() {
-  return { userId: state.attemptUserId, occurredAt: new Date().toISOString(), answerFormat: 'canonical-v1' };
+  return { userId: state.attemptUserId, occurredAt: new Date().toISOString(), answerFormat: 'canonical-v1',smartOperationId:state.smartOperationId };
 }
 
 function reportSaveFailure(error) {
@@ -1689,51 +1700,25 @@ function toggleTargetTopic(id) {
   renderApp();
 }
 
-function setMode(m) { state.mode = m; renderApp(); }
+async function setMode(m) {
+  if(m==='smart'&&!window.MoraSmart){alert('Smart practice is currently unavailable. Please retry.');return;}
+  if(m==='smart'&&window.MoraSmart){
+    const moduleKey=state.currentSubject,owner=getUserId(),generation=authGeneration;
+    const entry=SUBJECTS[moduleKey];
+    if(entry)await window.MoraSmart.prepare(['pastUnit','pastPaper','targetNormal','targetHard'].flatMap(bucket=>entry[bucket]||[]));
+    await window.MoraSmart.load(moduleKey);
+    if(owner!==getUserId()||generation!==authGeneration||moduleKey!==state.currentSubject)return;
+    if(window.MoraSmart.snapshot(moduleKey).status!=='ready'){alert('Smart practice is currently unavailable. Please retry.');return;}
+  }
+  state.mode=m;renderApp();
+}
 
 // ── Spaced Repetition ─────────────────────────────────────────────────────────
 function buildSmartPool(questions, subject) {
-  const cfg = window._appSettings || {};
-  const W = {
-    never:      Math.max(0, Number(cfg.sr_weight_never      ?? 5)),
-    correct:    Math.max(0, Number(cfg.sr_weight_correct    ?? 0)),
-    wrong:      Math.max(0, Number(cfg.sr_weight_wrong      ?? 3)),
-    multiWrong: Math.max(0, Number(cfg.sr_weight_multi_wrong ?? 5)),
-  };
-  const perf = typeof getPerfCache === 'function' ? getPerfCache() : {};
-
-  const scored = questions.map(q => {
-    const hist = answerHistory[q.id];
-    const p    = perf[q.id];
-    let w;
-    if (!hist) {
-      w = W.never;
-    } else if (hist.correct) {
-      w = W.correct;
-    } else if (p && Number(p.incorrect_count) > 1) {
-      w = W.multiWrong;
-    } else {
-      w = W.wrong;
-    }
-    return { q, w };
-  });
-
-  // Filter out zero-weight (mastered) — fallback to all if everything is mastered
-  const active = scored.filter(x => x.w > 0);
-  const pool   = (active.length > 0 ? active : scored).map(x => x);
-
-  // Weighted shuffle: repeat each entry by weight then shuffle
-  const bag = [];
-  for (const { q, w } of pool) for (let i = 0; i < w; i++) bag.push(q);
-  for (let i = bag.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [bag[i], bag[j]] = [bag[j], bag[i]];
-  }
-
-  // Deduplicate while preserving weighted order
-  const seen = new Set();
-  return bag.filter(q => { if (seen.has(q.id)) return false; seen.add(q.id); return true; })
-            .map(q => ({...q}));
+  if(!window.MoraSmart)throw Error('Smart practice is currently unavailable. Please retry.');
+  if(!questions.length)return [];
+  const progress=Object.fromEntries(Object.entries(answerHistory).map(([id,row])=>[id,{completed:true,automatic:true,correct:row.correct}]));
+  return window.MoraSmart.select(subject,questions,progress,Math.min(5000,questions.length),q=>window.MoraSmart.version(q));
 }
 
 function setQuestionCount(value, maxAvailable) {
@@ -2218,6 +2203,12 @@ async function loadCurrentSubjectHistory() {
   const history = await dbLoadAnswerHistory(subject);
   if (generation !== authGeneration || subject !== state.currentSubject || epoch !== _historyLoadEpoch) return;
   answerHistory = history;
+  if(window.MoraSmart){
+    const entry=SUBJECTS[subject];
+    if(entry)await window.MoraSmart.prepare(['pastUnit','pastPaper','targetNormal','targetHard'].flatMap(bucket=>entry[bucket]||[]));
+    await window.MoraSmart.load(subject);
+    if(generation!==authGeneration||subject!==state.currentSubject||epoch!==_historyLoadEpoch)return;
+  }
   renderApp();
 }
 
@@ -2777,6 +2768,7 @@ document.addEventListener('click', event => {
   if(practiceMode){
     const mode=practiceMode.getAttribute('data-remote-practice-mode');
     if(!['standard','weak','smart'].includes(mode)||(!remotePracticeState().ready&&mode!=='standard'))return;
+    if(mode==='smart'&&(!window.MoraSmart||window.MoraSmart.snapshot(state.currentSubject).status!=='ready')){alert('Smart practice is currently unavailable. Please retry.');return;}
     state.remoteCatalog.practiceMode=mode;renderApp();return;
   }
   const countButton=event.target.closest?.('[data-remote-count]');
@@ -4430,7 +4422,7 @@ function remotePracticeState(){
   const mode=catalog?.practiceMode||'standard';
   const eligible=mode==='weak'?questions.filter(q=>progress[q.id]?.automatic&&progress[q.id].correct===false).length:
     mode==='standard'&&done<questions.length?questions.length-done:mode==='smart'&&ready?
-      window.MoraPublishedMenu.selectQuestions(questions,progress,'smart',5000,window._appSettings||{},()=>.5).length:questions.length;
+      (window.MoraSmart?questions.length:window.MoraPublishedMenu.selectQuestions(questions,progress,'smart',5000,window._appSettings||{},()=>.5).length):questions.length;
   return {groups,rows,questions,progress,done,ready,mode,eligible};
 }
 
@@ -5056,14 +5048,9 @@ function renderAdminSettings() {
           'Full Papers are excluded by default. The separate Past Paper Accuracy board always uses unit-wise past paper quizzes.')}
 
       <div style="padding:0.9rem 0 0.3rem;border-bottom:1px solid #1e2235;">
-        <div style="font-size:0.88rem;font-weight:600;color:var(--text);margin-bottom:4px;">Smart Mode Weights</div>
-        <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:10px;">Controls how often each question type appears. 0 = skip, higher = more frequent.</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          ${_adminWeightInput('sr_weight_never',      cfg.sr_weight_never      ?? 5, 'Never attempted')}
-          ${_adminWeightInput('sr_weight_correct',    cfg.sr_weight_correct    ?? 0, 'Answered correctly')}
-          ${_adminWeightInput('sr_weight_wrong',      cfg.sr_weight_wrong      ?? 3, 'Answered wrong (once)')}
-          ${_adminWeightInput('sr_weight_multi_wrong',cfg.sr_weight_multi_wrong ?? 5, 'Wrong multiple times')}
-        </div>
+        <div style="font-size:0.88rem;font-weight:600;color:var(--text);margin-bottom:4px;">Smart practice</div>
+        <p>Wrong answers add 2 difficulty points, up to 10. Correct answers reduce difficulty by 30%.
+        Priority is 1 + difficulty; unseen questions have priority 5. Mistake history is retained.</p>
       </div>
     </div>
   </div>`;
@@ -6478,6 +6465,8 @@ async function loadRemotePracticeProgress(){
     const history=await window.dbLoadV2History(key);
     if(!current())return;
     if(!Array.isArray(history.answers)||history.answers.length>=5000)throw Error('PRACTICE_HISTORY_INCOMPLETE');
+    if(window.MoraSmart)await window.MoraSmart.load(key);
+    if(!current())return;
     catalog.progressAnswers=history.answers;catalog.progressStatus='ready';
   }catch(_){if(!current())return;catalog.progressStatus='error';}
   if(state.screen==='subjectHome')renderApp();
@@ -6719,7 +6708,8 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
       questions: retryQuestions,
       mode,
       saveAnswer: window.dbSaveV2Answer, 
-      saveSession: window.dbSaveV2Session
+      saveSession: window.dbSaveV2Session,
+      saveSmart:window.MoraSmart?window.MoraSmart.record:null
     });
     
     state.questions = retryQuestions;
@@ -6785,7 +6775,13 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
       const metadata=entry.entries?entry.entries.map(item=>({...window.MoraPublishedMenu.summarize(item),versionId:item.versionId})):
         [{...window.MoraPublishedMenu.summarize(entry),versionId:entry.versionId}];
       const progress=window.MoraPublishedMenu.progress(metadata,history.answers);
-      attemptQuestions=window.MoraPublishedMenu.selectQuestions(entry.questions,progress,selectionMode,questionCount,window._appSettings||{});
+      if(selectionMode==='smart'){
+        if(!window.MoraSmart)throw Error('Smart practice is currently unavailable. Please retry.');
+        await window.MoraSmart.load(scope.moduleKey);
+        if(!current()){entry.release();return;}
+        const versions=v2QuestionVersions(entry,entry.questions);
+        attemptQuestions=window.MoraSmart.select(scope.moduleKey,entry.questions,progress,questionCount,q=>versions?.[q.id]||entry.versionId);
+      }else attemptQuestions=window.MoraPublishedMenu.selectQuestions(entry.questions,progress,selectionMode,questionCount,window._appSettings||{});
       if(!attemptQuestions.length)throw Error('NO_WEAK_QUESTIONS');
     }
     if(attemptQuestions.length>5000)throw Error('ATTEMPT_QUESTION_LIMIT');
@@ -6799,7 +6795,8 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
       questions: attemptQuestions,
       mode,
       saveAnswer: window.dbSaveV2Answer,
-      saveSession: window.dbSaveV2Session
+      saveSession: window.dbSaveV2Session,
+      saveSmart:window.MoraSmart?window.MoraSmart.record:null
     });
     state.v2Scope = scope;
     state.v2Entry = entry;

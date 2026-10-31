@@ -89,7 +89,8 @@ test('guest V2 import retries stable receipts, accepts new work, and keeps one a
   const answerId=randomUUID(),sessionId=randomUUID(),queued=[];
   let ownership,allowFlush=false,owner='A';
   const answers={one:{operationId:answerId,type:'v2_answer',occurredAt:'2026-01-01T00:00:00Z',payload:{moduleKey:'synthetic'}}};
-  const ctx={authGeneration:0,isGuest:()=>false,getUserId:()=>owner,getGuestId:()=> 'guest_one',
+  const smartId=randomUUID();
+  const ctx={window:{MoraSmart:{importOperations:async()=>[{operationId:smartId,type:'smart_attempt',occurredAt:'2026-01-01T00:00:02Z',payload:{moduleKey:'synthetic',answers:[]}}]}},authGeneration:0,isGuest:()=>false,getUserId:()=>owner,getGuestId:()=> 'guest_one',
     getGuestV2Answers:()=>answers,
     getGuestV2Sessions:()=>[{operationId:sessionId,type:'v2_session',occurredAt:'2026-01-01T00:00:01Z',payload:{moduleKey:'synthetic'}}],
     MoraProgressOutbox:{getOrCreateImport:async(_,candidate)=>ownership||=(candidate),enqueue:async op=>{queued.push(op);},flush:async()=>allowFlush}};
@@ -98,7 +99,7 @@ test('guest V2 import retries stable receipts, accepts new work, and keeps one a
   assert.equal(await run(),false);
   allowFlush=true;assert.equal(await run(),true);
   assert.deepEqual(queued.slice(0,2).map(op=>op.operationId),[answerId,sessionId]);
-  assert.ok(queued.every(op=>op.userId==='A'));
+  assert.ok(queued.every(op=>op.userId==='A'));assert.ok(queued.some(op=>op.operationId===smartId));
   const laterId=randomUUID();answers.two={operationId:laterId,type:'v2_answer',occurredAt:'2026-01-02T00:00:00Z',payload:{moduleKey:'synthetic'}};
   assert.equal(await run(),true);assert.ok(queued.some(op=>op.operationId===laterId));
   owner='B';ctx.authGeneration++;assert.equal(await run(),false);assert.ok(queued.every(op=>op.userId==='A'));

@@ -28,6 +28,34 @@
   ],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "smart": {
+      "revision": 1,
+      "paths": [
+        "docs/smart-practice.md",
+        "js/app_smart.js",
+        "tests/smart*.test.cjs",
+        "supabase/migrations/*_smart_personal_progress.sql",
+        "auth.js",
+        "quiz_app.js",
+        "js/app_v2_attempt.js",
+        "index.html",
+        "service-worker.js",
+        "docs/master-plan.md",
+        "docs/2026-10-31-framework-bug-audit.md",
+        "tools/check_sync.py",
+        "tools/compatibility.json"
+      ],
+      "tests": [
+        "smart",
+        "v2-attempt",
+        "v2-progress",
+        "runtime",
+        "v2-catalog",
+        "offline",
+        "sync"
+      ],
+      "manual": "Local synthetic Smart: five wrong then correct retains difficulty 7 and priority 8; compare bundled/published unit selection, guest reload and explicit import, account/version isolation, queued replay and delayed reconnect. Missing database support must keep ordinary saves usable and Smart unavailable. No hosted migration or rollout authorized."
+    },
     "semester-enrollment": {
       "revision": 1,
       "paths": ["supabase/migrations/*_semester_enrollment_defaults.sql", "js/app_semester_enrollments.js", "js/app_enrollments.js", "js/app_enrolled_dashboard.js", "js/app_enrollment_catalog.js", "js/app_curriculum_admin.js", "js/curriculum_registry.js", "quiz_app.js", "auth.js", "quiz_style.css", "index.html", "service-worker.js", "tests/semester-enrollments-*", "tests/semester-enrollments.browser.cjs", "tests/curriculum-admin-harness.cjs", "tests/curriculum-admin.browser.js", "docs/2026-10-24-semester-enrollment.md", "docs/master-plan.md", "docs/release-readiness-checklist.md"],

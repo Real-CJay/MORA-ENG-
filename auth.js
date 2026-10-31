@@ -377,8 +377,8 @@ async function dbImportGuestProgress() {
 async function dbImportGuestV2Progress() {
   if (isGuest()) return false;
   const uid=getUserId(),generation=authGeneration,guestId=getGuestId();
-  const operations=[...Object.values(getGuestV2Answers()),...getGuestV2Sessions()];
-  if(!operations.length)return false;
+  const operations=[...Object.values(getGuestV2Answers()),...getGuestV2Sessions(),...(await window.MoraSmart?.importOperations()||[])];
+  if(!operations.length||generation!==authGeneration||uid!==getUserId())return false;
   // Lock this guest history to its first account. New guest operations may be
   // added later; stable receipts make replay safe without a false final marker.
   const ownership=await MoraProgressOutbox.getOrCreateImport('mora_guest_v2_owner_'+guestId,{userId:uid});
@@ -461,7 +461,7 @@ async function dbLoadAnswerHistory(subject) {
 
 async function dbSendProgressOperation(operation) {
   if (getUserId() !== operation.userId) throw new Error('Progress belongs to another account');
-  const rpc = ['v2_answer','v2_session'].includes(operation.type)
+  const rpc = operation.type==='smart_attempt' ? 'save_smart_progress_operation' : ['v2_answer','v2_session'].includes(operation.type)
     ? 'save_v2_progress_operation' : 'save_progress_operation';
   const { data, error } = await _sb.rpc(rpc, { operation });
   if (error) throw error;

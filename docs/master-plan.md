@@ -21,7 +21,7 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v142 / shell v150. Home, Profile, Analytics and Statistics
+- **Local version:** v143 / shell v151. Home, Profile, Analytics and Statistics
   use the approved automatic-score/manual-work policy. Statistics now includes
   published attempts and reports read errors through Retry. History captures
   queued receipts before cloud reads and has a ten-second read deadline.
@@ -30,7 +30,10 @@ This is the current status. Superseded checkpoints are retained only in
   reads; practice progress has a ten-second deadline and replay-safe receipt reads.
   Completed-attempt review reads also have a ten-second deadline; earlier-page
   wrong-answer retry controls remain usable after loading later response pages.
-  Earlier cache race, stale-response, local-date and enrollment repairs remain.
+  Smart now uses retained mistake history: wrong adds 2 (cap 10), correct
+  multiplies difficulty by 0.7, priority is 1 + difficulty, unseen priority 5.
+  See [Smart practice](smart-practice.md) for local verification and the unapplied
+  backend migration. Earlier cache/date/enrollment repairs remain.
   See the [current bug audit](2026-10-31-framework-bug-audit.md) for the fixes,
   regression coverage, local checks and verification limits. Local synthetic
   browser acceptance passed on 2026-10-31 after tool access recovered; no hosted
@@ -329,9 +332,11 @@ unchanged; this is a post-readiness follow-up before Stage 15.
 
 ### Smart follow-up decision - approved 2026-10-31
 
-Owner selected Option B: consistent Smart selection plus version-safe consecutive
-mistake tracking. This records the selection-policy approval; implementation and
-its local verification remain outstanding. Stage 14 hosted gates remain deferred;
+Owner selected Option B: consistent Smart selection plus version-safe mistake
+history and gradual priority reduction. Owner correction: a correct answer lowers
+priority; it never resets or erases prior mistakes. Correct-answer decay is
+D = 0.7 * D, per the owner. The approved policy is implemented locally in v143 with
+isolated database, storage and selection regressions. See [Smart practice](smart-practice.md). Stage 14 hosted gates remain deferred;
 Stage 15 has not started. See the approved contract in the current framework audit.
 
 ### 15 — Mobile approach and cost approval

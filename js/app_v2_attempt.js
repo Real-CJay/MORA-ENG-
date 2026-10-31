@@ -10,14 +10,15 @@
   }return value;}
   function create(options) {
     const {moduleKey,contentVersionId,ownerId,questions,sources=[],questionVersions=null,mode='practice',now=()=>Date.now(),
-      saveAnswer,saveSession,operationId=()=>crypto.randomUUID()}=options||{};
+      saveAnswer,saveSession,saveSmart=null,operationId=()=>crypto.randomUUID()}=options||{};
     if(!Object.hasOwn(options||{},'ownerId')||!validId(moduleKey)||!validId(contentVersionId)||
       (ownerId!==null&&!validId(ownerId))||
       !['practice','exam'].includes(mode)||
       !Array.isArray(questions)||!questions.length||questions.length>5000||
       !Array.isArray(sources)||sources.length>100||
       (questionVersions!==null&&(typeof questionVersions!=='object'||Array.isArray(questionVersions)))||
-      typeof now!=='function'||typeof saveAnswer!=='function'||typeof saveSession!=='function')
+      typeof now!=='function'||typeof saveAnswer!=='function'||typeof saveSession!=='function'||
+      (saveSmart!==null&&typeof saveSmart!=='function'))
       throw Error('INVALID_V2_ATTEMPT');
     const items=freeze(copy(questions)),pinnedSources=freeze(copy(sources)),
       pinnedVersions=questionVersions===null?null:freeze(copy(questionVersions)),
@@ -36,8 +37,9 @@
     const startedAt=now();
     if(!Number.isFinite(startedAt))throw Error('INVALID_V2_ATTEMPT');
     let pausedAt=null,pausedMs=0,completedAt=null,result=null,inFlight=null,sessionSaved=false;
-    const sessionOperationId=operationId();
-    if(!validId(sessionOperationId))throw Error('INVALID_V2_ATTEMPT');
+    const sessionOperationId=operationId(),smartOperationId=saveSmart?operationId():null;
+    let smartSaved=false;
+    if(!validId(sessionOperationId)||(saveSmart&&!validId(smartOperationId)))throw Error('INVALID_V2_ATTEMPT');
     const elapsedAt=time=>Math.min(86400,Math.max(0,Math.floor((time-startedAt-pausedMs-(pausedAt===null?0:time-pausedAt))/1000)));
     const state=()=>result?'complete':pausedAt!==null?'paused':'active';
     function setAnswer(questionId,raw){
@@ -127,6 +129,14 @@
               sources:copy(pinnedSources)});
           if(acknowledged!==sessionOperationId)throw Error('V2_SAVE_NOT_QUEUED');
           sessionSaved=true;
+        }
+        if(saveSmart&&!smartSaved){
+          const answers=items.flatMap(q=>{
+            const record=records.get(q.id),mark=root.MoraV2Responses.mark(q,record.response,versionFor(q.id),record.assessment);
+            return mark.automatic&&mark.completed?[{questionId:q.id,versionId:versionFor(q.id),correct:mark.correct}]:[];
+          });
+          await saveSmart(moduleKey,answers,{operationId:smartOperationId,occurredAt:new Date(completedAt).toISOString(),userId:ownerId});
+          smartSaved=true;
         }
       })().finally(()=>{inFlight=null;});
       return inFlight;

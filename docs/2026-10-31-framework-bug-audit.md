@@ -1,7 +1,7 @@
 # Local framework bug audit — 2026-10-31
 
 Owner request: search for and fix framework bugs locally. Stage 14 remains open.
-Local assets v142 / shell v150; no deployment, push, migration or publication.
+Local assets v143 / shell v151; no deployment, push, migration or publication.
 
 ## Confirmed bugs repaired
 
@@ -207,19 +207,31 @@ ten seconds and allow recovery. Use synthetic test data for fault injection.
 
 ## Approved Smart Option B contract - 2026-10-31
 
+Owner correction supersedes the original consecutive-streak/reset proposal:
+retain mistake history and reduce priority gradually after correct answers. The
+owner selected correct-answer decay D = 0.7 * D (30 percent reduction).
+The proposed remaining defaults are: D starts at 0, wrong adds 2 capped at 10,
+unseen priority is 5, and attempted priority is 1 + D. These replace the earlier
+0.8 decay proposal and are implemented locally in v143. After five wrong answers
+(D = 10), successive correct answers give D = 7, 4.9, 3.43 and priorities
+8, 5.9, 4.43. Keep full precision internally; rounding is for display only.
+
 Owner selected repeated-mistake tracking after reviewing Options A and B.
-This is a design checkpoint, not an implemented feature or another numbered stage.
-The current runtime remains v142. The seven repair findings remain verified.
+This contract is implemented locally in v143; no numbered roadmap stage was added.
+The seven repair findings remain verified. See [Smart practice](smart-practice.md)
+for implementation evidence, manual checks and backend availability limits.
 
 Selection rules:
 
 - One weighted selection policy for bundled and published unit practice. Selected
   units and question count remain authoritative; questions appear at most once.
-- Repeated consecutive mistakes have higher default weight than unseen questions;
+- Repeated mistakes raise priority above the default unseen-question weight;
   unseen questions have higher default weight than a single previous mistake.
   Weights influence probability, not a guarantee that every repeated mistake
-  appears before every unseen question. Correct automatic answers normally have
-  zero weight. If no eligible positive weights remain, use shuffled review.
+  appears before every unseen question. Correct automatic answers lower
+  priority gradually, with repeated success reducing it further; they have
+  lower weight, but a correct answer after mistakes must remain eligible and
+  must not imply mastery. If no eligible positive weights remain, use shuffled review.
 - Manual/self-mark work is unscored for automatic streaks. An ungraded or missing
   response must not become an automatic incorrect result. Existing Weak/Standard,
   full-paper exam coverage, public scores and leaderboard semantics are separate.
@@ -228,15 +240,18 @@ Selection rules:
 
 Tracking contract:
 
-- Count at most one automatic answer per question per completed attempt. Correct
-  resets the consecutive-wrong count; wrong increments it. Manual reassessment,
+- Count at most one automatic answer per question per completed attempt. Preserve
+  wrong and correct history. Wrong answers raise priority; correct answers lower
+  it gradually without resetting mistake history. Five wrong answers followed by
+  one correct answer must remain a higher-priority practice question, not mastered. Manual reassessment,
   repeated Save/Finish clicks and receipt replay cannot increment it again.
 - Separate by account, module/subject and exact question version. Published
   version IDs already exist. Bundled records need an explicit content fingerprint;
   a question ID by itself is insufficient after content changes. Shared placements
   reference the same question identity rather than duplicating its progress.
 - Preserve existing progress. Lifetime incorrect_count and latest-answer rows
-  cannot be backfilled into a claimed consecutive streak. Start the new counters
+  cannot reconstruct the ordered wrong/correct event history needed for gradual
+  recovery, so do not fabricate historical event sequences. Start the new counters
   from future completed attempts; use existing latest answers only as baseline
   seen/correct/wrong selection evidence until new tracking exists.
 - Reuse stable receipt/attempt IDs. The durable event must exist before claiming
@@ -250,10 +265,12 @@ Tracking contract:
 - Prepare additive local database support and explicit unavailable/retry behavior.
   No hosted migration, configuration change, push or deployment is authorized.
 
-Implementation verification must cover wrong-wrong, wrong-correct-wrong, duplicate
+Implementation verification must cover five-wrong-then-correct (still high
+priority), repeated correct answers (gradual reduction), wrong-correct-wrong, duplicate
 replay, out-of-order reconnect, account switching, new content versions, guest
 reload/import, manual-only work, selected-unit isolation, unseen filtering,
 all-zero weights, malformed weights and counts, and large-bank bounded selection.
 Use synthetic fixtures and actual storage/database regressions. Update runtime,
 cache versions, compatibility mapping and manual checks together when implemented.
-No implementation or additional save format has changed at this checkpoint.
+The implementation adds a separate personal Smart event store; existing answer
+and session formats remain unchanged. Hosted migration and deployment are deferred.
