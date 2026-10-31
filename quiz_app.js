@@ -4637,7 +4637,7 @@ function renderRemoteCatalogCards(){
   return (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
     (catalog?.downloadError?'<p role="alert">'+escapeHTML(catalog.downloadError)+'</p>':'')+
     '<div class="topic-grid">'+notice+'</div>'+
-    (!bucketFilter&&catalog?.selectedUnitIds?.length>1?'<button type="button" data-remote-start-selected>Start selected units ('+
+    (!bucketFilter&&['ready','offline'].includes(catalog?.status)&&catalog?.selectedUnitIds?.length>1?'<button type="button" data-remote-start-selected>Start selected units ('+
       catalog.selectedUnitIds.length+')</button>':'');
 }
 
@@ -6484,16 +6484,22 @@ window.addEventListener?.('mora-progress-queued',()=>{
 });
 let _remoteAttemptRequest=0;
 async function publishedContentTransport(action,req) {
-  if (typeof window._devV2Transport === 'function') return window._devV2Transport(action,req);
-  const url=new URL(SUPABASE_URL+'/functions/v1/content-delivery');
-  url.searchParams.set('action',action);
-  for(const [key,value] of Object.entries(req)){
-    if(key==='moduleKey'||value==null)continue;
-    url.searchParams.set(key==='packId'||key==='assetId'?'itemId':key,value);
-  }
-  const response=await fetch(url.toString());
-  if(!response.ok)throw Error('PUBLISHED_CONTENT_UNAVAILABLE');
-  return action==='head'||action==='list'||action==='version' ? response.json() : new Uint8Array(await response.arrayBuffer());
+  const controller=new AbortController();let timer;
+  try{return await Promise.race([(async()=>{
+    if(typeof window._devV2Transport==='function')return window._devV2Transport(action,req);
+    const url=new URL(SUPABASE_URL+'/functions/v1/content-delivery');
+    url.searchParams.set('action',action);
+    for(const [key,value] of Object.entries(req)){
+      if(key==='moduleKey'||value==null)continue;
+      url.searchParams.set(key==='packId'||key==='assetId'?'itemId':key,value);
+    }
+    const response=await fetch(url.toString(),{signal:controller.signal});
+    if(!response.ok)throw Error('PUBLISHED_CONTENT_UNAVAILABLE');
+    return action==='head'||action==='list'||action==='version'?response.json():new Uint8Array(await response.arrayBuffer());
+  })(),new Promise((_,reject)=>{
+    // Include response-body reads; headers arriving alone do not finish delivery.
+    timer=setTimeout(()=>{reject(Error('PUBLISHED_CONTENT_TIMEOUT'));controller.abort();},30000);
+  })]);}finally{clearTimeout(timer);}
 }
 window.MoraPublishedContentTransport=publishedContentTransport;
 

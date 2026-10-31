@@ -1,7 +1,7 @@
 # Local framework bug audit — 2026-10-31
 
 Owner request: search for and fix framework bugs locally. Stage 14 remains open.
-Local assets v139 / shell v147; no deployment, push, migration or publication.
+Local assets v140 / shell v148; no deployment, push, migration or publication.
 
 ## Confirmed bugs repaired
 
@@ -66,6 +66,46 @@ Existing accepted phone and quiz results retain their original scope. Phone
 authoring, Januda, live auto-enroll defaults and held Mechanics content remain
 deferred. No real academic content was reviewed. No runtime/version bump was
 needed for this browser acceptance record.
+
+## Published-menu recovery follow-up — local v140
+
+Delivery requests now have a thirty-second deadline including headers and body
+reads. Timeout aborts native fetch and enters the existing retry/offline-fallback
+flow instead of leaving catalog/quiz/download loading indefinitely. Practice
+history has a ten-second deadline covering pending storage and cloud reads;
+captured pending receipts survive replay and are deduplicated against cloud rows.
+Stale multi-unit Start shortcuts are hidden while the source catalog is loading
+or unavailable. Guest reads and missing-table compatibility remain intact. No saved keys, source
+verification, receipt formats, selection weights or scoring rules change.
+
+Regressions cover stalled catalog listings, native fetch headers and JSON/binary
+bodies, abort signals, timer cleanup, late responses, download saving-state cleanup
+with prior saved metadata retained, retry, practice read deadlines and replay
+without duplicate answers/sessions. These augment the existing real cache tests;
+the download UI test uses synthetic cache transport and does not prove physical
+storage or device restart behavior.
+
+Browser checks used the existing synthetic published-menu fixture with actual
+controller, loader, schema and practice-history functions. Practice progress
+changed Loading → unavailable/Retry at ten seconds → confirmed three unseen
+questions after Retry. Weak/Smart stayed disabled while progress was unknown;
+Standard remained usable after failure. Delivery changed Checking published
+content → error/Retry after thirty seconds. Restoring delivery and refreshing
+recovered both selected units and all three unique questions. No question was
+opened or attempt saved. Browser warnings/errors were empty; tab/server closed.
+
+A test-only deviation normalizes CRLF in the published-menu harness before
+extracting controller code, so Windows line endings cannot silently omit handlers.
+Evidence: `.local-reports/v140-practice-timeout-browser.png`,
+`v140-practice-recovered-browser.png`, `v140-delivery-timeout-browser.png`,
+`v140-delivery-recovered-browser.png`. Generated compatibility record:
+`.local-reports/v140-published-recovery-sync-2026-10-31.json`.
+
+Local check: Browse Modules → a published module → Unit-wise Papers → Past Paper
+Questions. A stalled progress read should offer Retry after ten seconds without
+inventing unseen counts. A stalled source request should leave Checking content
+and offer recovery after thirty seconds; restore connectivity and retry. A failed
+download must leave the earlier verified offline copy available.
 
 ## Inspect locally
 

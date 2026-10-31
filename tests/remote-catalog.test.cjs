@@ -10,7 +10,7 @@ const end=app.indexOf('async function startV2Quiz',start);
 assert.ok(start>=0&&end>start);
 function harness(transport,cache){
   const state={screen:'subjectHome',currentSubject:'remote',curriculumRoute:{placementId:'place_one'}};
-  const ctx={state,SUBJECTS:{},SUPABASE_URL:'https://synthetic.supabase.co',window:{_devV2Transport:transport,MoraPublishedCache:cache,MoraCurriculum:{getModuleEntries:()=>({
+  const ctx={setTimeout,clearTimeout,AbortController,state,SUBJECTS:{},SUPABASE_URL:'https://synthetic.supabase.co',window:{_devV2Transport:transport,MoraPublishedCache:cache,MoraCurriculum:{getModuleEntries:()=>({
     units:[{id:'unit_one',label:'Unit One'}],papers:[{id:'paper_one',label:'Paper One'}]
   })},dbLoadV2History:async()=>({answers:[]})},getUserId:()=>null,authGeneration:1,_navigationEpoch:1,renderApp(){},URL,Uint8Array};
   vm.createContext(ctx);vm.runInContext(app.slice(start,end),ctx);return ctx;

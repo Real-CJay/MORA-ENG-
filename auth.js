@@ -600,32 +600,39 @@ async function dbLoadV2History(moduleKey) {
       .sort((a,b)=>Date.parse(b.answered_at)-Date.parse(a.answered_at)),
     sessions:getGuestV2Sessions().filter(op=>op.payload.moduleKey===moduleKey).map(v2SessionRow)
       .sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at))};
-  const [answersResult,sessionsResult]=await Promise.all([
-    dbRun('V2 answers',()=>_sb.from('v2_answer_history').select('module_key,content_version_id,question_id,answer_mode,response,self_assessment,answered_at')
-      .eq('user_id',owner).eq('module_key',moduleKey).order('answered_at',{ascending:false}).limit(5000)),
-    dbRun('V2 sessions',()=>_sb.from('v2_quiz_sessions').select('operation_id,module_key,content_version_id,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at')
-      .eq('user_id',owner).eq('module_key',moduleKey).order('completed_at',{ascending:false}).limit(100))
-  ]);
-  const missingV2=error=>['42P01','PGRST205'].includes(error?.code);
-  if((answersResult.error||sessionsResult.error)&&
-    !(missingV2(answersResult.error)&&missingV2(sessionsResult.error)))
-    throw answersResult.error||sessionsResult.error;
-  if(generation!==authGeneration||owner!==getUserId())throw new Error('Account changed');
-  const answers=new Map((answersResult.data||[]).map(row=>[[row.content_version_id,row.question_id].join('|'),row]));
-  const sessions=sessionsResult.data||[];
-  for(const operation of await window.MoraProgressOutbox.pending(owner)){
-    if(operation.payload.moduleKey!==moduleKey)continue;
-    if(operation.type==='v2_answer'){
-      const p=operation.payload,key=[p.contentVersionId,p.questionId].join('|'),previous=answers.get(key);
-      if(!previous||Date.parse(operation.occurredAt)>Date.parse(previous.answered_at))
-        answers.set(key,v2AnswerRow(operation));
-    }else if(operation.type==='v2_session'&&!sessions.some(row=>row.operation_id===operation.operationId)){
-      sessions.push(v2SessionRow(operation));
+  let active=true,timer;
+  const current=()=>{if(!active||generation!==authGeneration||owner!==getUserId())throw Error('Account changed or practice history expired');};
+  try{return await Promise.race([(async()=>{
+    const pending=await window.MoraProgressOutbox.pending(owner);current();
+    const [answersResult,sessionsResult]=await Promise.all([
+      dbRun('V2 answers',()=>_sb.from('v2_answer_history').select('module_key,content_version_id,question_id,answer_mode,response,self_assessment,answered_at')
+        .eq('user_id',owner).eq('module_key',moduleKey).order('answered_at',{ascending:false}).limit(5000)),
+      dbRun('V2 sessions',()=>_sb.from('v2_quiz_sessions').select('operation_id,module_key,content_version_id,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at')
+        .eq('user_id',owner).eq('module_key',moduleKey).order('completed_at',{ascending:false}).limit(100))
+    ]);
+    const missingV2=error=>['42P01','PGRST205'].includes(error?.code);
+    if((answersResult.error||sessionsResult.error)&&
+      !(missingV2(answersResult.error)&&missingV2(sessionsResult.error)))
+      throw answersResult.error||sessionsResult.error;
+    current();
+    const answers=new Map((answersResult.data||[]).map(row=>[[row.content_version_id,row.question_id].join('|'),row]));
+    const sessions=[...(sessionsResult.data||[])];
+    for(const operation of pending){
+      if(operation.payload.moduleKey!==moduleKey)continue;
+      if(operation.type==='v2_answer'){
+        const p=operation.payload,key=[p.contentVersionId,p.questionId].join('|'),previous=answers.get(key);
+        if(!previous||Date.parse(operation.occurredAt)>Date.parse(previous.answered_at))
+          answers.set(key,v2AnswerRow(operation));
+      }else if(operation.type==='v2_session'&&!sessions.some(row=>row.operation_id===operation.operationId)){
+        sessions.push(v2SessionRow(operation));
+      }
     }
-  }
-  if(generation!==authGeneration||owner!==getUserId())throw new Error('Account changed');
-  return {answers:[...answers.values()].sort((a,b)=>Date.parse(b.answered_at)-Date.parse(a.answered_at)),
-    sessions:sessions.sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at))};
+    current();
+    return {answers:[...answers.values()].sort((a,b)=>Date.parse(b.answered_at)-Date.parse(a.answered_at)),
+      sessions:sessions.sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at))};
+  })(),new Promise((_,reject)=>{
+    timer=setTimeout(()=>{active=false;reject(Error('Practice history timed out. Retry when you are online.'));},10000);
+  })]);}finally{active=false;clearTimeout(timer);}
 }
 
 // Read one immutable attempt's responses. The cloud RPC joins owner-scoped

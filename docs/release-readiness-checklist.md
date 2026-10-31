@@ -8,10 +8,10 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | --- | --- | --- |
 | Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
 | Review the candidate | [Staged My Modules](https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard) | v130 / shell v138 |
-| Local development | Your local development server | v139 / shell v147; account-screen and enrollment read recovery |
+| Local development | Your local development server | v140 / shell v148; account, enrollment and published-menu read recovery |
 
 Latest local maintenance: [2026-10-31 framework bug audit](2026-10-31-framework-bug-audit.md).
-Statistics/History/enrollment repairs are local only. Synthetic browser acceptance
+Account/enrollment/published-menu repairs are local only. Synthetic browser acceptance
 is recorded in the audit; hosted release gates remain open.
 
 Older previews are historical evidence, not alternative current candidates.

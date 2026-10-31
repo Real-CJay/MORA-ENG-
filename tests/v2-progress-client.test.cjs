@@ -66,7 +66,7 @@ test('account-scoped history overlays pending answers but rejects late account r
   let owner='A',release;
   let reply=new Promise(resolve=>{release=resolve;});
   const query={select(){return this;},eq(){return this;},order(){return this;},limit(){return reply;}};
-  const ctx={TextEncoder,crypto:{randomUUID},authGeneration:0,getUserId:()=>owner,
+  const ctx={setTimeout,clearTimeout,TextEncoder,crypto:{randomUUID},authGeneration:0,getUserId:()=>owner,
     _sb:{from:()=>query},dbRun:async(_,build)=>build(),
     window:{MoraProgressOutbox:{pending:async()=>[]}}};
   vm.createContext(ctx);vm.runInContext(saving,ctx);
@@ -102,4 +102,40 @@ test('guest V2 import retries stable receipts, accepts new work, and keeps one a
   const laterId=randomUUID();answers.two={operationId:laterId,type:'v2_answer',occurredAt:'2026-01-02T00:00:00Z',payload:{moduleKey:'synthetic'}};
   assert.equal(await run(),true);assert.ok(queued.some(op=>op.operationId===laterId));
   owner='B';ctx.authGeneration++;assert.equal(await run(),false);assert.ok(queued.every(op=>op.userId==='A'));
+});
+
+
+function practiceReadHarness(){
+ const timers=new Map();let id=0;const pending=[],rows={v2_answer_history:[],v2_quiz_sessions:[]};
+ const c={TextEncoder,authGeneration:1,getUserId:()=> 'A',window:{MoraProgressOutbox:{pending:async()=>pending.slice()}},
+  setTimeout(fn,ms){assert.equal(ms,10000);timers.set(++id,fn);return id;},clearTimeout(key){timers.delete(key);},
+  dbRun:async(_name,fn)=>fn(),_sb:{from:table=>({select(){return this;},eq(){return this;},order(){return this;},limit(){return Promise.resolve({data:rows[table]});}})}};
+ vm.createContext(c);vm.runInContext(saving,c);
+ return {c,pending,rows,expire(){for(const [key,fn] of [...timers]){timers.delete(key);fn();}},get timerCount(){return timers.size;}};
+}
+
+test('practice history covers cloud/storage stalls with deadlines and permits recovery without late queries',async()=>{
+ for(const phase of ['storage','cloud']){
+  const f=practiceReadHarness();let release;let calls=0;const releases=[];
+  if(phase==='storage')f.c.window.MoraProgressOutbox.pending=()=>new Promise(r=>release=r);
+  else f.c.dbRun=async()=>new Promise(r=>releases.push(r));
+  const loading=f.c.dbLoadV2History('synthetic');await new Promise(setImmediate);f.expire();await assert.rejects(loading,/Practice history timed out/);
+  f.c.window.MoraProgressOutbox.pending=async()=>[];f.c.dbRun=async(_name,fn)=>{calls++;return fn();};
+  assert.equal((await f.c.dbLoadV2History('synthetic')).answers.length,0);const recoveredCalls=calls;
+  if(phase==='storage')release([]);else releases.forEach(resolve=>resolve({data:[]}));await new Promise(setImmediate);
+  assert.equal(calls,recoveredCalls);assert.equal(f.timerCount,0);
+ }
+});
+
+test('practice history retains replayed pending answers and sessions, deduplicating acknowledged cloud rows',async()=>{
+ for(const cloudHasReceipt of [false,true]){
+  const f=practiceReadHarness(),time='2026-10-31T12:00:00Z';let release;
+  const answer={operationId:'answer',type:'v2_answer',occurredAt:time,payload:{moduleKey:'synthetic',contentVersionId:'one',questionId:'synthetic-q',response:{mode:'single',value:'a'}}};
+  const session={operationId:'session',type:'v2_session',occurredAt:time,payload:{moduleKey:'synthetic',contentVersionId:'one',automaticCorrect:1,automaticTotal:1}};
+  f.pending.push(answer,session);
+  f.c.dbRun=async name=>name==='V2 answers'?new Promise(r=>release=r):{data:cloudHasReceipt?[{operation_id:'session',module_key:'synthetic',completed_at:time}]:[]};
+  const loading=f.c.dbLoadV2History('synthetic');await new Promise(setImmediate);f.pending.splice(0);
+  release({data:cloudHasReceipt?[{content_version_id:'one',question_id:'synthetic-q',answered_at:time,response:answer.payload.response}]:[]});
+  const result=await loading;assert.equal(result.answers.length,1);assert.equal(result.sessions.length,1);assert.equal(f.timerCount,0);
+ }
 });

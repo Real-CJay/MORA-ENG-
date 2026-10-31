@@ -44,7 +44,7 @@ test('selected V2 paper loads binary objects, completes once and queues its froz
   let attempt;
   const state={screen:'home',appMode:'fullpaper',currentSubject:'synthetic',topics:['2024'],
     examSubmitted:false,questions:[],current:0,answered:false,score:0,results:[],showReview:false};
-  const ctx={state,window:{
+  const ctx={setTimeout,clearTimeout,AbortController,state,window:{
     MoraPublishedContent:{loadEntry:async(scope,transport)=>{
       assert.equal(scope.entryId,'paper_one');
       assert.deepEqual(await transport('head',scope),{versionId:entry.versionId});
@@ -116,7 +116,7 @@ test('hosted paper under a bundled module opens its selected version without rep
   const bundled={key:'shared',pastPaper:[{year:'2015',entryId:'bundled_paper'}]};
   const state={screen:'subjectHome',appMode:'fullpaper',currentSubject:'shared',topics:[2015],
     curriculumRoute:{placementId:'place_one'},remoteCatalog:{status:'ready',entries:[selected]}};
-  const ctx={state,SUBJECTS:{shared:bundled},window:{
+  const ctx={setTimeout,clearTimeout,AbortController,state,SUBJECTS:{shared:bundled},window:{
     MoraPublishedContent:{loadEntry:async scope=>{assert.equal(scope.entryId,'hosted_paper');return entry;}},
     MoraV2Attempt:{create:()=>({})},dbSaveV2Answer(){},dbSaveV2Session(){}},
     isRemoteModule:()=>false,subj:()=>bundled,getUserId:()=> 'student_one',
@@ -137,7 +137,7 @@ test('online catalog can open its earlier saved version without fetching the new
   const state={screen:'subjectHome',appMode:'pastpaper',currentSubject:'remote',topics:[],
     curriculumRoute:{placementId:'place_one'},remoteCatalog:{status:'ready',entries:[selected]}};
   let opened=0;
-  const ctx={state,window:{MoraPublishedCache:{openCached:async scope=>{
+  const ctx={setTimeout,clearTimeout,AbortController,state,window:{MoraPublishedCache:{openCached:async scope=>{
       assert.equal(scope.entryId,'unit_one');opened++;return entry;}},
     MoraPublishedContent:{loadEntry:()=>{throw Error('unexpected network read');}},
     MoraV2Attempt:{create:()=>({})},dbSaveV2Answer(){},dbSaveV2Session(){}},
@@ -164,7 +164,7 @@ test('mixed published units retain first-selected ownership and every pinned sou
   const state={screen:'subjectHome',appMode:'pastpaper',currentSubject:'remote',topics:[],
     curriculumRoute:{placementId:'place_one'},remoteCatalog:{status:'ready',entries:[second,first]}};
   let received;
-  const ctx={state,window:{MoraPublishedContent:{loadEntries:async scopes=>{
+  const ctx={setTimeout,clearTimeout,AbortController,state,window:{MoraPublishedContent:{loadEntries:async scopes=>{
     assert.deepEqual(Array.from(scopes,s=>s.entryId),['unit_two','unit_one']);return combined;}},
     MoraV2Attempt:{create:options=>{received=options;return {};}},dbSaveV2Answer(){},dbSaveV2Session(){}},
     isRemoteModule:()=>true,getUserId:()=> 'student_one',SUPABASE_URL:'https://synthetic.invalid',
@@ -184,7 +184,7 @@ test('offline mixed practice opens only verified saved copies and never fetches 
   const state={screen:'subjectHome',appMode:'pastpaper',currentSubject:'remote',topics:[],
     curriculumRoute:{placementId:'place_one'},remoteCatalog:{status:'offline',entries:rows}};
   const opened=[];
-  const ctx={state,window:{MoraPublishedCache:{openCached:async scope=>{
+  const ctx={setTimeout,clearTimeout,AbortController,state,window:{MoraPublishedCache:{openCached:async scope=>{
     opened.push(scope.entryId);return {versionId:scope.entryId+'_version',scope,
       questions:[{id:scope.entryId}],questionAssets:()=>[],release(){}};}},
     MoraPublishedContent:{loadEntries:()=>{throw Error('unexpected online read');},
@@ -208,7 +208,7 @@ test('retry wrong answers excludes ungraded written work',async()=>{
     curriculumRoute:{placementId:'place_one'},v2Scope:pinned,questions,
     v2Entry:{versionId:'v1',questions},v2Attempt:{complete:()=>({mode:'practice'}),feedback:id=>id==='written'
       ? {automatic:false,correct:null}:{automatic:true,correct:false}}};
-  const ctx={state,SUBJECTS:{shared:{key:'shared'}},window:{MoraV2Attempt:{create:()=>({})},
+  const ctx={setTimeout,clearTimeout,AbortController,state,SUBJECTS:{shared:{key:'shared'}},window:{MoraV2Attempt:{create:()=>({})},
     dbSaveV2Answer(){},dbSaveV2Session(){}},isRemoteModule:()=>false,subj:()=>({key:'shared'}),
     getUserId:()=> 'student_one',resetQuizAttemptState(){},renderApp(){},startTimer(){},
     document:{addEventListener(){},body:{classList:{add(){}}}},alert:message=>{throw Error(message)},Date};

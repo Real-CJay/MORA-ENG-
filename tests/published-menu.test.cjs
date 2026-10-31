@@ -12,7 +12,7 @@ function section(start,end){const a=app.indexOf(start),b=app.indexOf(end,a+start
 function harness(f=fixture()){
   const saved=[];
   const state={screen:'subjectHome',currentSubject:'synthetic',appMode:'pastpaper',topics:[],curriculumRoute:{placementId:'place_one'}};
-  const ctx={state,SUBJECTS:{},SUPABASE_URL:'https://synthetic.invalid',window:{
+  const ctx={setTimeout,clearTimeout,AbortController,state,SUBJECTS:{},SUPABASE_URL:'https://synthetic.invalid',window:{
     _devV2Transport:f.transport,MoraPublishedContent:globalThis.MoraPublishedContent,MoraPublishedMenu:globalThis.MoraPublishedMenu,
     MoraV2Attempt:globalThis.MoraV2Attempt,MoraCurriculum:{getModuleEntries:()=>f.authored,getModuleInfo:()=>({label:'Synthetic module'})},
     dbLoadV2History:async()=>({answers:[]}),
@@ -406,4 +406,54 @@ test('one-unit offline action downloads original sources sequentially and stops 
   const prior=group.sources[0].savedVersionId;await h.ctx.saveRemoteUnitSources(group);
   assert.equal(downloads.length,1);assert.equal(group.sources[0].savedVersionId,prior);
   assert.match(h.state.remoteCatalog.downloadError,/previous copy was kept/);
+});
+
+
+function deliveryClock(ctx){
+ const timers=new Map();let id=0;
+ ctx.setTimeout=(fn,ms)=>{assert.equal(ms,30000);timers.set(++id,fn);return id;};ctx.clearTimeout=id=>timers.delete(id);
+ return {expire(){for(const [id,fn] of [...timers]){timers.delete(id);fn();}},get size(){return timers.size;}};
+}
+const deliveryTick=()=>new Promise(setImmediate);
+
+test('stalled delivery listings reach catalog retry and a fresh request recovers without late replacement',async()=>{
+ const h=harness(),clock=deliveryClock(h.ctx),ordinary=h.ctx.window._devV2Transport;let release;
+ h.ctx.window._devV2Transport=()=>new Promise(r=>release=r);
+ const loading=h.ctx.loadRemoteCatalog();await deliveryTick();clock.expire();await loading;
+ assert.equal(h.state.remoteCatalog.status,'error');assert.equal(clock.size,0);
+ h.ctx.window._devV2Transport=ordinary;await h.ctx.loadRemoteCatalog();const recovered=h.state.remoteCatalog;
+ assert.equal(recovered.status,'ready');release({entries:[]});await deliveryTick();assert.equal(h.state.remoteCatalog,recovered);
+});
+
+test('delivery deadlines include headers and JSON/binary bodies, abort fetch and clear timers',async()=>{
+ for(const phase of ['headers','json','binary']){
+  let signal,release;const ctx={URL,Uint8Array,AbortController,window:{},SUPABASE_URL:'https://synthetic.invalid',
+   fetch:async(_url,options)=>{signal=options.signal;if(phase==='headers')return new Promise(r=>release=r);
+    return {ok:true,json:()=>new Promise(r=>release=r),arrayBuffer:()=>new Promise(r=>release=r)};}};
+  const clock=deliveryClock(ctx);vm.createContext(ctx);vm.runInContext(section('async function publishedContentTransport(', 'window.MoraPublishedContentTransport='),ctx);
+  const pending=ctx.publishedContentTransport(phase==='binary'?'asset':'list',{});await deliveryTick();clock.expire();
+  await assert.rejects(pending,/PUBLISHED_CONTENT_TIMEOUT/);assert.equal(signal.aborted,true);assert.equal(clock.size,0);
+  release(phase==='headers'?{ok:true,json:async()=>({})}:phase==='binary'?new ArrayBuffer(0):{});await deliveryTick();
+ }
+});
+
+test('timed-out downloads leave saving state, keep prior saved metadata and allow retry',async()=>{
+ const h=harness();await h.ctx.loadRemoteCatalog();const row=h.state.remoteCatalog.entries[0],ordinary=h.ctx.window._devV2Transport;
+ row.savedVersionId='earlier_saved';row.cached=false;const clock=deliveryClock(h.ctx);
+ h.ctx.window.MoraPublishedCache={download:async(scope,transport)=>({versionId:(await transport('head',scope)).versionId})};
+ h.ctx.window._devV2Transport=()=>new Promise(()=>{});
+ const pending=h.ctx.downloadRemoteEntry(row.id,row.bucket);await deliveryTick();assert.equal(row.downloading,true);
+ clock.expire();await pending;assert.equal(row.downloading,false);assert.equal(row.savedVersionId,'earlier_saved');
+ assert.match(h.state.remoteCatalog.downloadError,/previous copy was kept/);
+ h.ctx.window._devV2Transport=ordinary;await h.ctx.downloadRemoteEntry(row.id,row.bucket);
+ assert.equal(row.cached,true);assert.equal(row.downloading,false);assert.equal(clock.size,0);
+});
+
+
+test('unavailable or loading source catalogs never expose a stale multi-unit start shortcut',async()=>{
+ const h=harness();await h.ctx.loadRemoteCatalog();h.state.remoteCatalog.selectedUnitIds=[1,2];
+ for(const status of ['error','loading']){
+  h.state.remoteCatalog.status=status;
+  assert.doesNotMatch(h.ctx.renderRemoteSubjectHome(),/data-remote-start-selected/);
+ }
 });

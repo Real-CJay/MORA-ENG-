@@ -62,7 +62,7 @@ async function environment(){
   });if(loseAck&&name==='save_v2_progress_operation'){loseAck=false;return {error:Error('SYNTHETIC_ACK_LOST')};}return {data};}catch(error){return {error};}
  }};
  const published=require('./published-menu-fixture.cjs').fixture();
- const c={indexedDB,navigator:{onLine:true},crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,URL,Blob,structuredClone,setTimeout,clearTimeout,console,
+ const c={AbortController,indexedDB,navigator:{onLine:true},crypto:webcrypto,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,URL,Blob,structuredClone,setTimeout,clearTimeout,console,
   localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)},
   Event:class{constructor(type){this.type=type;}},authGeneration:1,_navigationEpoch:0,_learningSnapshotCache:null,_learningSnapshotRequest:0,SUPABASE_URL:'https://synthetic.invalid',
   getUserId:()=>owner,isGuest:()=>!owner,dbRun:async(_label,build)=>build(),_sb:client,SUBJECTS:require('./curriculum-fixture.cjs').subjects(),

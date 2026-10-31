@@ -31,7 +31,7 @@ test('missing V2 tables allow an empty structured history, but partial migration
   assert.ok(from>=0&&to>from);
   let calls=0,partial=false;
   const query=()=>new Proxy({}, {get:(_target,key)=>key==='then'?undefined:()=>query()});
-  const ctx={getUserId:()=> 'account_a',authGeneration:1,_sb:{from:()=>query()},
+  const ctx={setTimeout,clearTimeout,getUserId:()=> 'account_a',authGeneration:1,_sb:{from:()=>query()},
     dbRun:async()=>({error:{code:++calls===1&&partial?'42501':'PGRST205'}}),
     window:{MoraProgressOutbox:{pending:async()=>[]}},Date};
   vm.createContext(ctx);vm.runInContext(auth.slice(from,to),ctx);
