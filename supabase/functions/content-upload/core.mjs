@@ -71,7 +71,7 @@ export function configuredUploadOrigins(primary, preview, local) {
   return [...new Set(origins)];
 }
 
-export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, listDrafts, lifecycle, publicationStatus, scopeStatus, publish, storage, inventory, validateImage, allowV2Publication = false }) {
+export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, listDrafts, lifecycle, publicationStatus, scopeStatus, publish, storage, inventory, validateImage, allowV2Publication = false, registerGrading = null }) {
   return async request => {
     const origin = request.headers.get('origin');
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' };
@@ -161,6 +161,12 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
         if (!checked.diagnostics.publicationEligible) throw new UploadError('PUBLICATION_PREVIEW_ONLY',409);
         if (checked.diagnostics.contentFormat === 'v2' && !allowV2Publication) throw new UploadError('V2_PUBLICATION_DISABLED',409);
         result = await publish(actor, input.payload.operationId, input.payload.draftId, input.payload.expectedRevision);
+        if(registerGrading){
+          // Publication has committed. A grading failure must not claim it was
+          // rolled back. Retrying the same publication also retries key setup.
+          try{await registerGrading(draft,checked);result={...result,gradingStatus:'ready'};}
+          catch{result={...result,gradingStatus:'pending'};}
+        }
       } else {
         result = await rpc(input.action, input.payload);
         if (input.action === 'reserve' && result.state === 'reserved') result = { ...result, ...await storage.ticket(result) };

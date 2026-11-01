@@ -2,6 +2,9 @@ import { AwsClient } from 'aws4fetch';
 import { createHandler, configuredUploadOrigins, UploadError } from './core.mjs';
 import { createStorage } from './r2.mjs';
 import inventory from './bundled-ids.json' with { type: 'json' };
+import '../../../js/question_runtime.js';
+import '../../../js/app_smart.js';
+import '../../../js/grading_contract.js';
 
 const env = name => Deno.env.get(name);
 const base = env('SUPABASE_URL');
@@ -12,6 +15,18 @@ async function jsonFetch(path, options) {
 }
 // Initialization fails closed when deployment secrets are absent.
 const handler = createHandler({
+  registerGrading:env('OFFLINE_GRADING_ENABLED')==='true'?async(draft,checked)=>{
+    await globalThis.MoraSmart.prepare(checked.questions);
+    const keys=checked.questions.map(q=>({versionId:q.body?draft.draftId:globalThis.MoraSmart.version(q),
+      question:globalThis.MoraGradingContract.project(q)}));
+    const key=env('SUPABASE_SERVICE_ROLE_KEY');
+    for(let start=0;start<keys.length;start+=50){
+      const {response}=await jsonFetch('/rest/v1/rpc/register_grading_questions',{
+        method:'POST',headers:{Authorization:`Bearer ${key}`,apikey:key,'Content-Type':'application/json'},
+        body:JSON.stringify({p_module_key:checked.manifest.moduleKey,p_keys:keys.slice(start,start+50)})});
+      if(!response.ok)throw Error('GRADING_REGISTRATION_FAILED');
+    }
+  }:null,
   inventory,
   // The default in core.mjs remains off; only this reviewed deployment opts in.
   // Every publish still revalidates the immutable draft and requires admin auth.

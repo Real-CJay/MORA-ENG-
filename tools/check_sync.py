@@ -17,6 +17,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # Fixed commands: the manifest cannot inject executable shell commands.
 TESTS = {
+    'offline-regrading': ['node', '--test', 'tests/regrading.test.cjs'],
     'smart': ['node', '--test', 'tests/smart.test.cjs', 'tests/smart-database.test.cjs'],
     'curriculum-content-metadata': ['node', '--test', 'tests/curriculum-content-metadata.test.cjs'],
     'curriculum-content-ui': ['node', '--test', 'tests/curriculum-content-ui.test.cjs'],
@@ -167,7 +168,7 @@ def run_check(root, name):
         timeout = 180 if name == 'content-validation' else 60
         result = subprocess.run(command, cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
         output = result.stdout + result.stderr
-        count = re.search(r'(?:Ran (\d+) tests?|(?:#|ℹ) tests (\d+))', output)
+        count = re.search(r'(?:Ran (\d+) tests?|(?:#|â„¹) tests (\d+))', output)
         return {'name': name, 'status': 'PASS' if result.returncode == 0 else 'FAIL',
                 'reason': 'DEPENDENCY_MISSING' if 'ModuleNotFoundError:' in output else None,
                 'tests': int(next(v for v in count.groups() if v)) if count else None,

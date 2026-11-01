@@ -98,7 +98,7 @@ test('a newly queued Smart completion prevents an earlier read from restoring st
 test('bundled completion snapshots its own answers before asynchronous save and records canonical history',async()=>{
  const {api,c}=harness();await api.load('synthetic');let release;
  const q={id:'q',opts:['A','B'],ans:1};
- c.window={MoraSmart:api};c.state={results:[{question:q,selected:0,correct:false}]};c.dbSaveSession=()=>new Promise(r=>release=r);
+ c.window={MoraSmart:api};c.state={questions:[q],results:[{id:q.id,question:q,selected:0,correct:false}]};c.dbSaveSession=()=>new Promise(r=>release=r);
  const app=fs.readFileSync(require('node:path').join(__dirname,'../quiz_app.js'),'utf8');
  vm.runInContext(app.slice(app.indexOf('async function saveCompletedQuizSession('),app.indexOf('function canonicalAnswer(')),c);
  const saving=c.saveCompletedQuizSession('synthetic','pastpaper',0,1,5,0,{userId:null,smartOperationId:randomUUID(),occurredAt:new Date().toISOString()});

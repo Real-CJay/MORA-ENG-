@@ -10,7 +10,7 @@
   }return value;}
   function create(options) {
     const {moduleKey,contentVersionId,ownerId,questions,sources=[],questionVersions=null,mode='practice',now=()=>Date.now(),
-      saveAnswer,saveSession,saveSmart=null,operationId=()=>crypto.randomUUID()}=options||{};
+      saveAnswer,saveSession,saveSmart=null,saveRegrade=null,operationId=()=>crypto.randomUUID()}=options||{};
     if(!Object.hasOwn(options||{},'ownerId')||!validId(moduleKey)||!validId(contentVersionId)||
       (ownerId!==null&&!validId(ownerId))||
       !['practice','exam'].includes(mode)||
@@ -18,7 +18,7 @@
       !Array.isArray(sources)||sources.length>100||
       (questionVersions!==null&&(typeof questionVersions!=='object'||Array.isArray(questionVersions)))||
       typeof now!=='function'||typeof saveAnswer!=='function'||typeof saveSession!=='function'||
-      (saveSmart!==null&&typeof saveSmart!=='function'))
+      (saveSmart!==null&&typeof saveSmart!=='function')||(saveRegrade!==null&&typeof saveRegrade!=='function'))
       throw Error('INVALID_V2_ATTEMPT');
     const items=freeze(copy(questions)),pinnedSources=freeze(copy(sources)),
       pinnedVersions=questionVersions===null?null:freeze(copy(questionVersions)),
@@ -38,7 +38,9 @@
     if(!Number.isFinite(startedAt))throw Error('INVALID_V2_ATTEMPT');
     let pausedAt=null,pausedMs=0,completedAt=null,result=null,inFlight=null,sessionSaved=false;
     const sessionOperationId=operationId(),smartOperationId=saveSmart?operationId():null;
-    let smartSaved=false;
+    const regradeOperationId=saveRegrade?operationId():null;
+    let smartSaved=false,regradeSaved=false;
+    if(saveRegrade&&!validId(regradeOperationId))throw Error('INVALID_V2_ATTEMPT');
     if(!validId(sessionOperationId)||(saveSmart&&!validId(smartOperationId)))throw Error('INVALID_V2_ATTEMPT');
     const elapsedAt=time=>Math.min(86400,Math.max(0,Math.floor((time-startedAt-pausedMs-(pausedAt===null?0:time-pausedAt))/1000)));
     const state=()=>result?'complete':pausedAt!==null?'paused':'active';
@@ -129,6 +131,13 @@
               sources:copy(pinnedSources)});
           if(acknowledged!==sessionOperationId)throw Error('V2_SAVE_NOT_QUEUED');
           sessionSaved=true;
+        }
+        if(saveRegrade&&!regradeSaved){
+          const acknowledged=await saveRegrade(moduleKey,mode,result.answers,result.timeTaken,
+            {operationId:regradeOperationId,sessionId:sessionOperationId,
+              occurredAt:new Date(completedAt).toISOString(),userId:ownerId});
+          if(ownerId&&acknowledged!==regradeOperationId)throw Error('V2_SAVE_NOT_QUEUED');
+          regradeSaved=true;
         }
         if(saveSmart&&!smartSaved){
           const answers=items.flatMap(q=>{

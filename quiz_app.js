@@ -1,5 +1,7 @@
 window.MoraSmart?.configure({client:_sb,outbox:()=>window.MoraProgressOutbox,userId:getUserId,
   generation:()=>authGeneration,guestId:getGuestId});
+window.MoraRegrading?.configure({client:_sb,outbox:()=>window.MoraProgressOutbox,userId:getUserId,
+  generation:()=>authGeneration});
 // quiz_app.js — Application logic, state, renderers
 
 // Helper: get current subject registry entry
@@ -955,8 +957,14 @@ function saveExamAnswer(subject, questionId, selected, correct, metadata) {
 }
 
 async function saveCompletedQuizSession(subject, appMode, score, total, timeTaken, countdownLimit, metadata) {
+  const gradingResults=state.questions.map(question=>{
+    const result=state.results.find(r=>r.id===question.id);
+    return {question:structuredClone(question),selected:result?.selected??-1};
+  });
   const results=state.results.filter(r=>r.selected>=0).map(r=>({question:structuredClone(r.question),correct:!!r.correct}));
-  await dbSaveSession(subject, appMode, score, total, timeTaken, countdownLimit, metadata);
+  const sessionId=await dbSaveSession(subject, appMode, score, total, timeTaken, countdownLimit, metadata);
+  if(window.MoraRegrading&&metadata.userId)await window.MoraRegrading.bundled(subject,appMode,gradingResults,timeTaken,
+    {...metadata,operationId:metadata.regradeOperationId,sessionId});
   if(window.MoraSmart&&metadata.smartOperationId){
     await window.MoraSmart.prepare(results.map(r=>r.question));
     await window.MoraSmart.record(subject,results.map(r=>({questionId:r.question.id,
@@ -974,7 +982,8 @@ function savedAnswerIndex(q, history) {
 }
 
 function saveAttemptMetadata() {
-  return { userId: state.attemptUserId, occurredAt: new Date().toISOString(), answerFormat: 'canonical-v1',smartOperationId:state.smartOperationId };
+  return { userId: state.attemptUserId, occurredAt: new Date().toISOString(), answerFormat: 'canonical-v1',smartOperationId:state.smartOperationId,
+    regradeOperationId:crypto.randomUUID() };
 }
 
 function reportSaveFailure(error) {
@@ -3888,6 +3897,7 @@ function renderResults() {
     </div>
     <h2 style="color:${grade.color};font-size:${isTargetMode?'2.8rem':'1.8rem'};margin-bottom:0.3rem;">${grade.label}</h2>
     <p>${grade.msg}</p>
+    <p class="muted">Device score. After syncing, Quiz History shows the server-regraded score. Time remains self-reported.</p>
     ${isTargetMode ? `
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:1rem 0 0.5rem;font-size:0.78rem;">
       <span style="padding:3px 10px;border-radius:100px;background:#1a0a0a;border:1px solid #5a1a1a;color:#f87171;">F &lt;35%</span>
@@ -6709,7 +6719,8 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
       mode,
       saveAnswer: window.dbSaveV2Answer, 
       saveSession: window.dbSaveV2Session,
-      saveSmart:window.MoraSmart?window.MoraSmart.record:null
+      saveSmart:window.MoraSmart?window.MoraSmart.record:null,
+      saveRegrade:window.MoraRegrading?.published||null
     });
     
     state.questions = retryQuestions;
@@ -6796,7 +6807,8 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
       mode,
       saveAnswer: window.dbSaveV2Answer,
       saveSession: window.dbSaveV2Session,
-      saveSmart:window.MoraSmart?window.MoraSmart.record:null
+      saveSmart:window.MoraSmart?window.MoraSmart.record:null,
+      saveRegrade:window.MoraRegrading?.published||null
     });
     state.v2Scope = scope;
     state.v2Entry = entry;
@@ -6873,7 +6885,8 @@ async function startV2HistoryRetry(detail){
       contentVersionId:entry.versionId,sources:v2AttemptSources(entry,scope),
       questionVersions:v2QuestionVersions(entry,questions),
       ownerId:ownerAtStart==='guest'?null:ownerAtStart,questions,mode:'practice',
-      saveAnswer:window.dbSaveV2Answer,saveSession:window.dbSaveV2Session});
+      saveAnswer:window.dbSaveV2Answer,saveSession:window.dbSaveV2Session,
+      saveRegrade:window.MoraRegrading?.published||null});
     state.v2ReturnScreen='history';
     state.questions=questions;
     state.quizStartTime=Date.now();
@@ -7103,6 +7116,7 @@ function renderV2Results() {
   return `
     <div class="res-card">
       <div class="res-title">Quiz Complete</div>
+      <p>Device score. After syncing, Quiz History shows the server-regraded score. Manual work and time remain self-reported.</p>
       ` + (grade ? `<div class="res-grade" style="color: ${grade.color}">${grade.label}</div>` : '') + `
       ` + autoScore + `
       ` + manualScore + `

@@ -7,6 +7,27 @@ let f;
 before(async () => { f = await fixture(); });
 after(async () => { await f?.db.close(); });
 
+test('grading registration failure reports committed publication and retries the same publication receipt',async()=>{
+ const local=await fixture();
+ try{
+  const files=await packageFiles();
+  const draft=await local.manage(local.admin,'begin',{operationId:randomUUID(),moduleKey:'synthetic'});
+  const manifest=JSON.parse(new TextDecoder().decode(files['manifest.json']));manifest.versionId=draft.draftId;
+  await local.put(draft,'manifest.json',encode(manifest),'manifest');await local.put(draft,'sample.json',files['sample.json']);
+  await local.call('validate',{draftId:draft.draftId});
+  let registration=0;
+  const handler=local.core.createHandler({origins:[],authenticate:async()=>local.admin,manage:local.manage,
+   storage:local.storage,inventory:{version:1,ids:{}},publish:local.publish,
+   registerGrading:async(serverDraft,checked)=>{registration++;assert.equal(serverDraft.draftId,draft.draftId);
+    assert.equal(checked.questions[0].ans,1);if(registration===1)throw Error('private failure');}});
+  const payload={operationId:randomUUID(),draftId:draft.draftId,expectedRevision:0};
+  const send=()=>handler(new Request('http://synthetic.test/upload',{method:'POST',headers:{Authorization:'Bearer synthetic','Content-Type':'application/json'},body:JSON.stringify({action:'publish',payload})}));
+  const first=await(await send()).json();assert.equal(first.gradingStatus,'pending');
+  assert.equal((await local.publicationStatus(local.admin,'synthetic')).activeDraftId,draft.draftId);
+  const retry=await(await send()).json();assert.equal(retry.gradingStatus,'ready');assert.equal(retry.revision,first.revision);
+ }finally{await local.db.close();}
+});
+
 async function validatedDraft(mutate = () => {}) {
   const files = await packageFiles(null, mutate);
   const draft = await f.manage(f.admin, 'begin', { operationId: randomUUID(), moduleKey: 'synthetic' });

@@ -60,14 +60,21 @@
       // Other tabs may also replay. Server receipts make this safe; deletes are per ID.
       do {
         queuedDuringFlush = false;
-        const operations = (await pending(owner)).sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+        const operations = (await pending(owner)).sort((a,b)=>
+          Number(a.type==='regrade_attempt')-Number(b.type==='regrade_attempt')||a.occurredAt.localeCompare(b.occurredAt));
         for (const operation of operations) {
           if (currentUser() !== owner || !navigator.onLine) return false;
           let timer;
           let acknowledgement;
           try{acknowledgement=await Promise.race([sendOperation(operation),new Promise((_,reject)=>{
             timer=setTimeout(()=>reject(Error('Progress sync timed out. Retry when online.')),10000);
-          })]);}finally{clearTimeout(timer);}
+          })]);}catch(error){
+            // Regrading is independent of personal save receipts. An inactive
+            // backend or unavailable historical key must not block other saves.
+            // Keep the answers and immutable ID for a later explicit retry.
+            if(operation.type==='regrade_attempt')continue;
+            throw error;
+          }finally{clearTimeout(timer);}
           if (acknowledgement?.operationId !== operation.operationId) throw new Error('Save was not acknowledged');
           await transaction('operations', 'readwrite', store => store.delete(operation.operationId));
         }

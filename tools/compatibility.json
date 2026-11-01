@@ -28,6 +28,46 @@
   ],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "offline-regrading": {
+      "revision": 1,
+      "paths": [
+        "docs/offline-score-integrity.md",
+        "docs/master-plan.md",
+        "js/app_regrading.js",
+        "js/grading_contract.js",
+        "js/question_runtime.js",
+        "js/app_progress_outbox.js",
+        "js/app_v2_attempt.js",
+        "auth.js",
+        "quiz_app.js",
+        "index.html",
+        "service-worker.js",
+        "supabase/config.toml",
+        "supabase/functions/offline-grade/*",
+        "supabase/functions/content-upload/core.mjs",
+        "supabase/functions/content-upload/index.js",
+        "js/app_content_upload.js",
+        "supabase/migrations/*_offline_server_regrading.sql",
+        "tools/grading_keys.cjs",
+        "tools/build_grading_registry.py",
+        "tests/regrading.test.cjs",
+        "tools/check_sync.py",
+        "tools/compatibility.json"
+      ],
+      "tests": [
+        "offline-regrading",
+        "v2-progress",
+        "v2-attempt",
+        "v2-responses",
+        "runtime",
+        "offline",
+        "content-uploads",
+        "content-validation",
+        "sync"
+      ],
+      "manual": "Use the isolated synthetic offline/regrading fixture: queue wrong answers, retain after reload, sync to isolated server/database, inspect History labels and server score, reload twice and verify one result. Backend activation, trusted real-key registration and hosted/device acceptance remain separate and unauthorized; no competitive timing or human-answer honesty is claimed."
+    }
+,
     "mobile-planning": {
       "revision": 1,
       "paths": [

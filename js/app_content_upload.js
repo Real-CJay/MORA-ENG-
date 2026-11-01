@@ -268,7 +268,8 @@
   async function publishValidated(s) {
     if (s.busy || !s.validated || !s.publication || s.publicationEligible === false) return;
     if (!s.preview) { s.message='Load and test the verified preview first.'; draw(s); return; }
-    if (!window.confirm('Publish this exact validated version publicly? Once deployed, students can access this free paper immediately.')) return;
+    if (!window.confirm(s.gradingPending?'Retry server grading setup for this published version?':
+      'Publish this exact validated version publicly? Once deployed, students can access this free paper immediately.')) return;
     const receipt = s.plan.receipt;
     if (!receipt.publication) {
       receipt.publication = { operationId: crypto.randomUUID(), draftId: s.draftId, expectedRevision: s.publication.revision };
@@ -280,6 +281,8 @@
       const result = await rpc(s, 'publish', { draftId: p.draftId, operationId: p.operationId, expectedRevision: p.expectedRevision });
       s.publication = await rpc(s, 'publishStatus', destination(s));
       s.message = 'Published revision ' + result.revision + '. Previous versions remain available for recovery.';
+      s.gradingPending=result.gradingStatus==='pending';
+      if(s.gradingPending)s.message+=' Server grading setup is pending. Students’ answers will remain queued for regrading.';
     } catch (error) {
       if (current(s) && error.code === 'CONTENT_PUBLICATION_CONFLICT') {
         try { s.publication = await rpc(s, 'publishStatus', destination(s)); } catch (_) {}
@@ -393,6 +396,7 @@
         const active = s.publication.activeDraftId === s.draftId;
         section.append(node('p', active ? 'This validated version is public at revision ' + s.publication.revision + '.' : 'Current public revision: ' + s.publication.revision + '. This draft is still private.'));
         if (!active && s.publicationEligible !== false) section.append(button('Publish publicly', () => publishValidated(s)));
+        if(active&&s.gradingPending)section.append(button('Retry server grading setup',()=>publishValidated(s)));
       }
     }
     if(s.validated && s.publicationRolloutDisabled) section.append(node('p','V2 public release is paused during rollout. Private testing remains available.'));

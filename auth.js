@@ -461,6 +461,13 @@ async function dbLoadAnswerHistory(subject) {
 
 async function dbSendProgressOperation(operation) {
   if (getUserId() !== operation.userId) throw new Error('Progress belongs to another account');
+  if(operation.type==='regrade_attempt'){
+    const {data,error}=await _sb.functions.invoke('offline-grade',{body:{operation}});
+    if(error)throw error;
+    if(data?.operationId!==operation.operationId||data.status!=='server_regraded')throw Error('Regrading was not acknowledged');
+    if(getUserId()===operation.userId){_learningSnapshotRequest++;_learningSnapshotCache=null;}
+    return data;
+  }
   const rpc = operation.type==='smart_attempt' ? 'save_smart_progress_operation' : ['v2_answer','v2_session'].includes(operation.type)
     ? 'save_v2_progress_operation' : 'save_progress_operation';
   const { data, error } = await _sb.rpc(rpc, { operation });
@@ -501,6 +508,7 @@ async function dbSaveAnswer(subject, questionId, selected, correct, metadata = {
 // ── Save quiz session on completion ──────────────────────────────────────────
 async function dbSaveSession(subject, appMode, score, total, timeTaken, countdownLimit, metadata = {}) {
   const owner = Object.prototype.hasOwnProperty.call(metadata, 'userId') ? metadata.userId : getUserId();
+  let sessionOperationId;
   if (!owner) {
     const sessions = getGuestSessions();
     sessions.push({
@@ -513,9 +521,10 @@ async function dbSaveSession(subject, appMode, score, total, timeTaken, countdow
     localStorage.setItem(GUEST_COMPLETED_KEY, String(guestCompletedCount() + 1));
     dbSyncGuestAnalytics().catch(() => {});
   } else {
-    await queueProgress('session', { subject, appMode, score, total, timeTaken, countdownLimit }, { ...metadata, userId: owner });
+    sessionOperationId=await queueProgress('session', { subject, appMode, score, total, timeTaken, countdownLimit }, { ...metadata, userId: owner });
   }
   window.dispatchEvent(new Event('mora-quiz-completed'));
+  return sessionOperationId;
 }
 
 // V2 personal progress is separate from legacy scores and public leaderboards.
@@ -714,7 +723,9 @@ async function dbLoadHistory(limit = 30) {
         const row = v2SessionRow(op);
         if (!v2.some(item=>item.operation_id===row.operation_id)) v2.push(row);
       }
-      return combine(legacyRes.data||[],v2);
+      const rows=combine(legacyRes.data||[],v2);
+      const graded=window.MoraRegrading?await window.MoraRegrading.overlay(rows,owner):rows;
+      current();return graded;
     })(),new Promise((_,reject)=>{
       timer=setTimeout(()=>{active=false;reject(Error('History request timed out. Retry when you are online.'));},10000);
     })]);
@@ -1155,6 +1166,7 @@ async function renderHistory() {
             <div style="font-weight:600;font-size:0.92rem;">` + MoraAppHelpers.escapeHTML(typeof SUBJECTS !== 'undefined' && SUBJECTS[s.module_key] ? SUBJECTS[s.module_key].label : s.module_key) + ` (V2)</div>
             <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
               ` + modeStr + ` &nbsp;&middot;&nbsp; ` + scoreText + `
+              <div>` + (typeof MoraRegrading!=='undefined'?MoraRegrading.label(s):'Device-reported · not server-regraded') + `</div>
             </div>
           </div>
           <div style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap;">` + dateStr + `</div>
@@ -1182,9 +1194,10 @@ async function renderHistory() {
       <div style="font-size:1.6rem;font-weight:700;color:${color};font-family:'DM Mono',monospace;
                   min-width:52px;text-align:center;">${pct}%</div>
       <div style="flex:1;min-width:120px;">
-        <div style="font-weight:600;font-size:0.92rem;">${subjectLabel}</div>
+        <div style="font-weight:600;font-size:0.92rem;">${MoraAppHelpers.escapeHTML(subjectLabel)}</div>
         <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
           ${modeStr} &nbsp;&middot;&nbsp; ${s.score}/${s.total} correct
+          <div>${typeof MoraRegrading!=='undefined'?MoraRegrading.label(s):'Device-reported · not server-regraded'}</div>
         </div>
       </div>
       <div style="text-align:right;font-size:0.78rem;color:var(--text-muted);">
@@ -1896,7 +1909,7 @@ async function dbLoadLearningSnapshot(force = false) {
       const pending = await window.MoraProgressOutbox?.pending(owner) || [];
       checkCurrent();
       const [sessionsRes, perfRes, answersRes, achRes, v2Res] = await Promise.all([
-        dbRun('learning sessions', () => _sb.from('quiz_sessions').select('subject, app_mode, score, total, time_taken, countdown_limit, completed_at').eq('user_id', owner).order('completed_at', { ascending:false }).limit(5000)),
+        dbRun('learning sessions', () => _sb.from('quiz_sessions').select('*').eq('user_id', owner).order('completed_at', { ascending:false }).limit(5000)),
         dbRun('learning performance', () => _sb.from('question_performance').select('subject, question_id, correct_count, incorrect_count').eq('user_id', owner).limit(20000)),
         dbRun('learning answers', () => _sb.from('answer_history').select('subject, question_id, selected, correct, answered_at').eq('user_id', owner).order('answered_at', { ascending:false }).limit(25)),
         dbRun('learning achievements', () => _sb.from('user_achievements').select('*').eq('user_id', owner)),
@@ -1909,7 +1922,9 @@ async function dbLoadLearningSnapshot(force = false) {
         // are not evidence of zero progress and must not sync achievement changes.
         throw new Error('Progress could not be loaded. Retry when you are online.');
       }
-      const sessions = lpMergeLearningSessions(sessionsRes.data || [], v2Res.data || [], pending, owner);
+      let sessions = lpMergeLearningSessions(sessionsRes.data || [], v2Res.data || [], pending, owner);
+      if(window.MoraRegrading)sessions=await window.MoraRegrading.overlay(sessions,owner);
+      checkCurrent();
       const snap = lpAggregateLearning(profile, sessions, perfRes.data || [], answersRes.data || [], achRes.data || []);
       checkCurrent();
       _learningSnapshotCache = snap;

@@ -9,13 +9,14 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-### Status at a glance — 2026-10-31
+### Status at a glance — 2026-11-01
 
 This is the current status. Superseded checkpoints are retained only in
 [the historical record](release-history-through-2026-10-29.md).
 
-- **Current work:** Stage 15 Android-first TWA feasibility planning, approved by
-  the owner. Stage 14 hosted release gates remain open; Stage 16–19 implementation
+- **Current work:** Owner-approved security follow-up: offline answers queued for
+  backend regrading, before continuing Android packaging. Stage 15 feasibility
+  evidence remains recorded. Stage 14 hosted release gates remain open; Stage 16–19 implementation
   has not begun. No public release is declared complete.
 - **Public app:** https://mora-eng.vercel.app — v114 / shell v122.
 - **Current release candidate:** https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard
@@ -23,7 +24,11 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v144 / shell v152. Home, Profile, Analytics and Statistics
+- **Local version:** v145 / shell v153. Offline regrading is prepared locally;
+  its migration, Edge function and trusted grading registry are not activated on
+  the hosted backend. Existing results remain device-reported until regraded.
+  See [offline score integrity](offline-score-integrity.md) for scope, activation
+  prerequisites, remaining limits and local verification. Home, Profile, Analytics and Statistics
   use the approved automatic-score/manual-work policy. Statistics now includes
   published attempts and reports read errors through Retry. History captures
   queued receipts before cloud reads and has a ten-second read deadline.

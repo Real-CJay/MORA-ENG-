@@ -55,16 +55,18 @@
       }
       return true;
     }
-    const used=new Set();
-    const visit=index=>{
-      if(index===required.length)return true;
+    // Maximum bipartite matching avoids factorial work on ambiguous numeric
+    // tolerances or repeated values, including adversarial server submissions.
+    const matched=new Map();
+    const visit=(index,seen)=>{
       for(let i=0;i<selected.length;i++){
-        if(used.has(i)||!same(selected[i],required[index]))continue;
-        used.add(i);if(visit(index+1))return true;used.delete(i);
+        if(seen.has(i)||!same(selected[i],required[index]))continue;
+        seen.add(i);
+        if(!matched.has(i)||visit(matched.get(i),seen)){matched.set(i,index);return true;}
       }
       return false;
     };
-    return visit(0);
+    return required.every((_,index)=>visit(index,new Set()));
   }
 
   function grade(question, response) {
