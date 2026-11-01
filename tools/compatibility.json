@@ -28,6 +28,12 @@
   ],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "metadata-security": {
+      "revision": 1,
+      "paths": ["quiz_app.js", "index.html", "service-worker.js", "tests/metadata-security*", "docs/metadata-security.md", "docs/security-hardening.md", "docs/master-plan.md", "tools/check_sync.py", "tools/compatibility.json"],
+      "tests": ["metadata-security", "security-hardening", "runtime", "samples", "sample-runtime", "content-validation", "published-content", "v2-catalog", "offline", "sync"],
+      "manual": "Use the local-only synthetic metadata harness. The frozen old checkpoint must increment the attack sentinel; practice/review/exam/browse/paper/directory repairs must keep it zero. Exercise offline, paper/reset, directory and image actions and verify original values survive, including quoted captions and safe formatting. No real content, progress, enrollment or hosted changes are authorized."
+    },
     "admin-security": {
       "revision": 1,
       "paths": ["auth.js", "js/app_admin_security.js", "js/app_admin_tabs.js", "js/app_curriculum_admin.js", "js/app_sample_explorer.js", "js/app_content_studio.js", "js/app_content_upload.js", "index.html", "service-worker.js", "supabase/functions/content-upload/admin-auth.mjs", "supabase/functions/content-upload/index.js", "supabase/migrations/*_admin_mfa_boundary.sql", "tests/admin-security*", "docs/security-hardening.md", "docs/admin-mfa.md", "docs/master-plan.md", "tools/check_sync.py", "tools/compatibility.json"],

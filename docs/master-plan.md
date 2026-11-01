@@ -24,7 +24,10 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v147 / shell v155. The local security batch adds inert labels,
+- **Local version:** v148 / shell v156. Legacy metadata now stays inert across
+  labels, cards, dialogs, image descriptions and action arguments; existing rich
+  formatting/scoring/storage identities remain. See [metadata security](metadata-security.md).
+  The preceding local security batch adds inert labels,
   account-pinned avatar completion, bounded/idempotent guest intake and compatible
   browser policies/vendor integrity. Its guest migration/API are not activated
   on the hosted app. Admin authenticator UI and matched SQL/Edge gates are prepared

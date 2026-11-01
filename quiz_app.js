@@ -336,20 +336,20 @@ function _offlineBtn(type, subjectKey, id) {
   if (isSyntheticDevSubject(subjectKey)) return '';
   const saved  = type === 'unit' ? isUnitOffline(subjectKey, id) : isPaperOffline(subjectKey, id);
   const safeId = String(id).replace(/[\s'"]/g, '-');
-  const idArg  = type === 'unit' ? id : `'${String(id).replace(/'/g, "\\'")}'`;
+  const args = `data-offline-type="${escapeHTML(type)}" data-offline-subject="${escapeHTML(subjectKey)}" data-offline-id="${escapeHTML(id)}"`;
   if (saved) {
     return `<div class="offline-action saved-offline-action">
       <span>
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
         Saved offline
       </span>
-      <button onclick="removeFromOffline('${type}','${subjectKey}',${idArg})"
+      <button ${args} onclick="removeFromOffline(this.dataset.offlineType,this.dataset.offlineSubject,this.dataset.offlineType==='unit'?Number(this.dataset.offlineId):this.dataset.offlineId)"
         style="background:none;border:none;color:var(--text-muted);font-size:0.7rem;cursor:pointer;font-family:inherit;padding:0;transition:color 0.13s;"
         onmouseover="this.style.color='#f87171'"
         onmouseout="this.style.color='var(--text-muted)'">Remove</button>
     </div>`;
   }
-  return `<button id="ol-btn-${type}-${subjectKey}-${safeId}" onclick="downloadForOffline('${type}','${subjectKey}',${idArg})"
+  return `<button id="${escapeHTML(`ol-btn-${type}-${subjectKey}-${safeId}`)}" ${args} onclick="downloadForOffline(this.dataset.offlineType,this.dataset.offlineSubject,this.dataset.offlineType==='unit'?Number(this.dataset.offlineId):this.dataset.offlineId)"
     class="offline-action save-offline-action"
     style="background:rgba(108,139,239,0.07);border-color:rgba(108,139,239,0.2);color:var(--accent-light);"
     onmouseover="this.style.background='rgba(108,139,239,0.13)';this.style.borderColor='rgba(108,139,239,0.4)'"
@@ -393,8 +393,8 @@ function renderSubjectLoading() {
   return `
     <div class="subject-loading-shell">
       <div class="subject-loading-card" style="--card-color:${s.color};--card-shadow:${s.color}22;">
-        <div class="subject-loading-icon" style="background:${s.colorBg};border-color:${s.color}55;color:${s.color};">${s.icon}</div>
-        <h2>${s.label}</h2>
+        <div class="subject-loading-icon" style="background:${s.colorBg};border-color:${s.color}55;color:${s.color};">${escapeHTML(s.icon)}</div>
+        <h2>${escapeHTML(s.label)}</h2>
         <p>${message}</p>
         ${retry}
       </div>
@@ -1459,19 +1459,20 @@ window.startFlaggedQuiz = startFlaggedQuiz;
 // ── Reset quiz progress for a unit or paper ───────────────────────────────────
 function confirmResetProgress(type, id, label) {
   // type: 'unit' | 'paper'   id: unitId | year string
+  if (type !== 'unit' && type !== 'paper') return;
   document.getElementById('resetProgressDlg')?.remove();
   document.body.insertAdjacentHTML('beforeend', `
     <div id="resetProgressDlg" class="guest-auth-overlay" onclick="if(event.target===this)document.getElementById('resetProgressDlg')?.remove()">
       <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:20px;padding:1.8rem 1.5rem;max-width:380px;width:calc(100% - 2rem);position:relative;">
         <button class="auth-close" onclick="document.getElementById('resetProgressDlg')?.remove()">×</button>
         <div style="font-size:0.68rem;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:var(--accent-light);margin-bottom:0.7rem;">Reset Progress</div>
-        <h2 style="font-size:1.05rem;margin-bottom:0.5rem;">Start ${label} over?</h2>
+        <h2 style="font-size:1.05rem;margin-bottom:0.5rem;">Start ${escapeHTML(label)} over?</h2>
         <p style="font-size:0.85rem;color:var(--text-muted);line-height:1.6;margin-bottom:1.2rem;">
           Your answer history for this ${type === 'unit' ? 'unit' : 'paper'} will be cleared so you can attempt it fresh.<br>
           <strong style="color:var(--text);">Your quiz statistics and scores are kept.</strong>
         </p>
         <div class="guest-auth-actions">
-          <button onclick="document.getElementById('resetProgressDlg')?.remove();doResetProgress('${type}','${String(id).replace(/'/g,"\\'")}','${label.replace(/'/g,"\\'")}')">Reset &amp; Start Fresh</button>
+          <button data-reset-type="${escapeHTML(type)}" data-reset-id="${escapeHTML(id)}" data-reset-label="${escapeHTML(label)}" onclick="document.getElementById('resetProgressDlg')?.remove();doResetProgress(this.dataset.resetType,this.dataset.resetId,this.dataset.resetLabel)">Reset &amp; Start Fresh</button>
           <button class="guest-primary" onclick="document.getElementById('resetProgressDlg')?.remove()">Keep Progress</button>
         </div>
       </div>
@@ -1619,7 +1620,7 @@ function showViewAllConfirm(token, title, backScreen) {
       <div class="guest-auth-card" role="dialog" aria-modal="true" style="max-width:380px;">
         <button class="auth-close" onclick="document.getElementById('viewAllConfirm')?.remove()">×</button>
         <div class="guest-auth-kicker">Full Paper</div>
-        <h2 style="font-size:1.15rem;margin-bottom:0.5rem;">${title}</h2>
+        <h2 style="font-size:1.15rem;margin-bottom:0.5rem;">${escapeHTML(title)}</h2>
         <p style="font-size:0.88rem;color:var(--text-muted);line-height:1.6;">
           Shows all <strong style="color:var(--text);">${n} question${n!==1?'s':''}</strong>.
           Tap <strong style="color:var(--text);">Show Answer</strong> next to any question to reveal its answer and explanation.
@@ -2293,7 +2294,7 @@ function _doRenderApp() {
       || (state.screen === 'targetHome' && state.categoryEntry === 'target');
     const backTarget = fromCategory ? 'categorySubjects' : 'subjectHome';
     const backLabel = fromCategory ? 'Subjects' : subj().label;
-    back.innerHTML = `<button class="btn-home" onclick="state.screen='${backTarget}';renderApp()">&larr; ${backLabel}</button>`;
+    back.innerHTML = `<button class="btn-home" onclick="state.screen='${backTarget}';renderApp()">&larr; ${escapeHTML(backLabel)}</button>`;
   } else if (state.screen === 'examQuiz') {
     back.innerHTML = `<button class="btn-home" onclick="confirmLeaveActiveQuiz()">&larr; Leave Exam</button>`;
   } else if (state.screen === 'quiz' || state.screen === 'results' || state.screen === 'allDone') {
@@ -3071,10 +3072,10 @@ function renderUnitChipPicker({ units, sourcePool, selected, answeredIds, toggle
       return `<button type="button"
         class="unit-chip ${isSelected ? 'selected' : ''} ${isEmpty ? 'disabled' : ''}"
         ${isEmpty ? 'disabled' : `onclick="${toggleFn}(${id})"`}
-        title="Unit ${String(id).padStart(2, '0')} · ${units[id]}">
+        title="Unit ${String(id).padStart(2, '0')} · ${escapeHTML(units[id])}">
         <span class="unit-chip-code">Unit ${String(id).padStart(2, '0')}</span>
-        <span class="unit-chip-title">${units[id]}</span>
-        <span class="unit-chip-meta">${isEmpty ? emptyLabel : `${done}/${uQs.length} answered`}</span>
+        <span class="unit-chip-title">${escapeHTML(units[id])}</span>
+        <span class="unit-chip-meta">${isEmpty ? escapeHTML(emptyLabel) : `${done}/${uQs.length} answered`}</span>
       </button>`;
     }).join('')}
   </div>`;
@@ -3100,7 +3101,7 @@ function renderTargetHome() {
 
   return `
   <div class="header" style="padding:2rem 0 1.5rem;">
-    <div class="header-badge" style="background:#10252d;border-color:#43d7ff44;color:#43d7ff;">${s.icon} ${s.label} - Target Questions</div>
+    <div class="header-badge" style="background:#10252d;border-color:#43d7ff44;color:#43d7ff;">${escapeHTML(s.icon)} ${escapeHTML(s.label)} - Target Questions</div>
     <h1 style="margin-bottom:0.5rem;">${targetModeLabel()}</h1>
     <p>${state.targetHardOnly ? `<span style="color:#f87171;font-weight:600;">${countText}</span>` : countText}</p>
   </div>
@@ -3769,7 +3770,7 @@ function renderQuiz() {
   const flatQuestionBodyHtml = `
     ${q.context ? `<div class="q-context"><pre>${cleanDisplayText(q.context)}</pre></div>` : ''}
     ${q.img ? `<div style="margin:0.8rem 0 1rem;text-align:center;">
-      <img src="${rootAssetPath(q.img)}" alt="${q.imgAlt||'Figure'}"
+      <img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}"
         style="max-width:100%;max-height:260px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:6px;cursor:zoom-in;"
         onclick="openImgViewer(this.src, this.alt, document.querySelector('.q-text')?.innerHTML || '')"
         title="Click to enlarge">
@@ -3802,10 +3803,10 @@ function renderQuiz() {
   <div class="q-card" style="--card-color:${subj().color};--card-shadow:${subj().color}22;">
     <div class="q-meta" style="position:relative;">
       ${isTargetMode ? `<span class="q-tag ${q.unit?unitClass(q.unit):''}">${modeMeta.label}</span>` : `<span class="q-tag ${unitClass(q.unit)}">${unitTag(q.unit)}</span>`}
-      ${!isTargetMode ? `<span class="q-tag">${q.year || 'Past Paper'}</span>` : ''}
+      ${!isTargetMode ? `<span class="q-tag">${escapeHTML(q.year || 'Past Paper')}</span>` : ''}
       ${q.hard ? `<span class="q-tag" style="background:#2b0808;border-color:#c0392b;color:#f87171;font-weight:700;letter-spacing:0.05em;font-size:0.78rem;">Hard</span>` : ''}
       ${answerHistory[q.id] && !state.answered ? `<span class="q-tag prev-answer-tag" style="background:${answerHistory[q.id].correct?'#0d2b1a':'#2b0d0d'};border-color:${answerHistory[q.id].correct?'#1a5c35':'#5c1a1a'};color:${answerHistory[q.id].correct?'var(--correct)':'var(--wrong)'};">${answerHistory[q.id].correct?'&#10003;':'&#10007;'} prev: ${cleanDisplayText(q.opts[savedAnswerIndex(q, answerHistory[q.id])] ?? 'unavailable (legacy answer)')}</span>` : ''}
-      ${window._appSettings?.flags_enabled !== false && !state.devBlockFixture ? `<button id="flag-${q.id}" class="flag-btn${isFlagged(state.currentSubject,q.id)?' flagged':''}" onclick="toggleFlagUI('${state.currentSubject}','${q.id}')" title="${isFlagged(state.currentSubject,q.id)?'Remove flag':'Flag for review'}">!</button>` : ''}
+      ${window._appSettings?.flags_enabled !== false && !state.devBlockFixture ? `<button id="flag-${escapeHTML(q.id)}" class="flag-btn${isFlagged(state.currentSubject,q.id)?' flagged':''}" data-subject="${escapeHTML(state.currentSubject)}" data-question-id="${escapeHTML(q.id)}" onclick="toggleFlagUI(this.dataset.subject,this.dataset.questionId)" title="${isFlagged(state.currentSubject,q.id)?'Remove flag':'Flag for review'}">!</button>` : ''}
     </div>
     ${questionBodyHtml}
     <div class="options">
@@ -3852,9 +3853,9 @@ function renderResults() {
         const blockRenderPlan = blockBridge?.prepareResultReviewQuestion?.(q, `results-review-${i}-${q.id || 'question'}`) || {};
         const blockRenderKey = escapeHTML(blockRenderPlan.key || '');
         const imageHtml = q.img ? `<div style="margin-bottom:0.5rem;text-align:center;">
-            <img src="${rootAssetPath(q.img)}" alt="${q.imgAlt||'Figure'}"
+            <img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}"
               style="max-width:100%;max-height:180px;border-radius:6px;border:1px solid var(--border);background:#fff;padding:4px;cursor:zoom-in;"
-              onclick="openImgViewer(this.src, this.alt, ${JSON.stringify(cleanDisplayText(q.text).replace(/\n/g,' '))})"
+              data-question-html="${escapeHTML(cleanDisplayText(q.text).replace(/\n/g,' '))}" onclick="openImgViewer(this.src,this.alt,this.dataset.questionHtml)"
               title="Click to enlarge">
           </div>` : '';
         const flatQuestionBodyHtml = `
@@ -3931,7 +3932,7 @@ function renderResults() {
             const p = Math.round(st.correct / st.total * 100);
             const col = p >= 70 ? '#4ade80' : p >= 50 ? '#fbbf24' : '#f87171';
             return '<div style="display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid var(--border);">'
-              + '<div style="font-size:0.8rem;color:var(--text);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + st.name + '</div>'
+              + '<div style="font-size:0.8rem;color:var(--text);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHTML(st.name) + '</div>'
               + '<div style="flex:2;background:var(--surface);border-radius:4px;height:6px;overflow:hidden;">'
               +   '<div style="height:100%;width:' + p + '%;background:' + col + ';border-radius:4px;transition:width 0.8s cubic-bezier(0.4,0,0.2,1);"></div>'
               + '</div>'
@@ -4325,10 +4326,10 @@ function renderCategorySubjects() {
     const arrow = empty ? '' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:' + statusColor + ';opacity:0.8;flex-shrink:0;"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
     return '<' + tag + href + ' ' + clickHandler + ' class="lp-tile' + (empty ? ' lp-tile-empty' : '') + '" style="--tile-color:' + statusColor + ';--tile-glow:' + statusColor + '14;">'
       + '<div class="lp-tile-top">'
-      +   '<div class="lp-tile-icon-wrap" style="background:' + s.color + '20;border:1.5px solid ' + s.color + '40;">' + s.icon + '</div>'
+      +   '<div class="lp-tile-icon-wrap" style="background:' + s.color + '20;border:1.5px solid ' + s.color + '40;">' + escapeHTML(s.icon) + '</div>'
       + '</div>'
-      + '<h3 class="lp-tile-title">' + s.label + '</h3>'
-      + '<p class="lp-tile-desc">' + s.desc + '</p>'
+      + '<h3 class="lp-tile-title">' + escapeHTML(s.label) + '</h3>'
+      + '<p class="lp-tile-desc">' + escapeHTML(s.desc) + '</p>'
       + '<div class="lp-tile-footer">'
       +   '<span class="lp-tile-status ' + statusClass + '" style="color:' + statusColor + ';">' + statusLabel + '</span>'
       +   arrow
@@ -4387,9 +4388,9 @@ function renderSubjectHome() {
 
   return `
   <div class="header" style="padding:2rem 0 1.5rem;">
-    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${s.icon} ${s.label}</div>
-    <h1 style="margin-bottom:0.5rem;">${s.label}</h1>
-    <p>${s.desc}</p>
+    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)}</div>
+    <h1 style="margin-bottom:0.5rem;">${escapeHTML(s.label)}</h1>
+    <p>${escapeHTML(s.desc)}</p>
   </div>
   <div class="quiz-mode-grid subject-mode-grid">
     ${cards}
@@ -4682,7 +4683,7 @@ function renderPastpaperHome() {
 
   return `
   <div class="header" style="padding:2rem 0 1.5rem;">
-    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${s.icon} ${s.label} - Unit-wise Papers</div>
+    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)} - Unit-wise Papers</div>
     <h1 style="margin-bottom:0.5rem;">Unit-wise Papers</h1>
     <p>Choose a question bank, then select the units you want.</p>
   </div>
@@ -4717,14 +4718,14 @@ function renderPaperHome() {
         const allDone = done === yQs.length && yQs.length > 0;
         const statusColor = allDone ? 'var(--correct)' : (done > 0 ? 'var(--accent-light)' : 'var(--text-muted)');
         const statusText  = allDone ? '&#10003; Completed' : (done > 0 ? done + ' answered' : 'Not started');
-        const yrSafe  = yr.replace(/'/g, "\\'");
+        const yrSafe  = escapeHTML(yr);
         const yrTitle = yr + ' Past Paper';
         // Wrapper: card on top, "Show Full Paper" button below — completely separate, no event conflict
         return '<div style="display:flex;flex-direction:column;gap:6px;">'
-          + '<div class="topic-card full-paper-card" onclick="startPaper(\'' + yrSafe + '\')" style="cursor:pointer;--card-color:' + s.color + ';--card-shadow:' + s.color + '22;margin-bottom:0;">'
+          + '<div class="topic-card full-paper-card" data-paper="' + yrSafe + '" onclick="startPaper(this.dataset.paper)" style="cursor:pointer;--card-color:' + s.color + ';--card-shadow:' + s.color + '22;margin-bottom:0;">'
           +   '<span class="tc-count">' + done + '/' + yQs.length + '</span>'
           +   '<div class="tc-icon">Paper</div>'
-          +   '<h3>' + yr + '</h3>'
+          +   '<h3>' + yrSafe + '</h3>'
           +   '<div class="paper-card-meta">' + yQs.length + ' questions</div>'
           +   '<div class="paper-card-progress">'
           +     '<div style="width:' + pct + '%;background:' + (allDone ? 'var(--correct)' : 'var(--accent)') + ';"></div>'
@@ -4732,13 +4733,13 @@ function renderPaperHome() {
           +   '<div class="paper-card-status" style="color:' + statusColor + ';">' + statusText + '</div>'
           + '</div>'
           + (done > 0
-              ? '<button onclick="confirmResetProgress(\'paper\',\'' + yrSafe + '\',\'' + yr + ' Past Paper\')"'
+              ? '<button data-paper="' + yrSafe + '" data-label="' + escapeHTML(yrTitle) + '" onclick="confirmResetProgress(\'paper\',this.dataset.paper,this.dataset.label)"'
               +   ' style="width:100%;background:transparent;border:1px solid var(--border);border-radius:10px;color:var(--text-muted);font-size:0.78rem;padding:7px 0;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:5px;transition:background 0.15s,border-color 0.15s,color 0.15s;"'
               +   ' onmouseover="this.style.background=\'var(--surface)\';this.style.borderColor=\'#f87171\';this.style.color=\'#f87171\'"'
               +   ' onmouseout="this.style.background=\'transparent\';this.style.borderColor=\'var(--border)\';this.style.color=\'var(--text-muted)\'">Reset Progress</button>'
               : '')
           + '<div class="paper-card-actions">'
-          + '<button data-token="pastPaper_year_' + yrSafe + '" data-title="' + yr + ' Past Paper" data-back="paperHome"'
+          + '<button data-token="pastPaper_year_' + yrSafe + '" data-title="' + escapeHTML(yrTitle) + '" data-back="paperHome"'
           +   ' onclick="showViewAllConfirm(this.dataset.token,this.dataset.title,this.dataset.back)"'
           +   ' class="paper-secondary-action"'
           +   ' onmouseover="this.style.background=\'var(--surface)\';this.style.borderColor=\'' + s.color + '\';this.style.color=\'' + s.color + '\'"'
@@ -4753,7 +4754,7 @@ function renderPaperHome() {
 
   return `
   <div class="header">
-    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${s.icon} ${s.label} - Full Papers</div>
+    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)} - Full Papers</div>
     <h1>Full Past Papers</h1>
     <p>Tap a paper to start it</p>
   </div>
@@ -4796,7 +4797,7 @@ function renderAllDone() {
   <div style="text-align:center;padding:2rem 0 1rem;">
     <div style="font-size:3.5rem;margin-bottom:1rem;">🏆</div>
     <h1 style="margin-bottom:0.5rem;color:${s.color};">All Questions Completed!</h1>
-    <p style="color:var(--text-muted);margin-bottom:1.5rem;">You've answered every ${modeMeta.completionQuestionLabel} question in <strong style="color:${s.color};">${s.label}</strong>. Here's your complete record.</p>
+    <p style="color:var(--text-muted);margin-bottom:1.5rem;">You've answered every ${modeMeta.completionQuestionLabel} question in <strong style="color:${s.color};">${escapeHTML(s.label)}</strong>. Here's your complete record.</p>
     <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:1.5rem;">
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1rem 1.5rem;min-width:100px;">
         <div style="font-size:1.8rem;font-weight:700;color:${s.color};font-family:'DM Mono',monospace;">${answered.length}</div>
@@ -4871,7 +4872,7 @@ function renderDirectoryResults() {
       row.year || ''
     ].filter(Boolean).join(' · ');
     const imageButtonHtml = q.img
-      ? `<button class="directory-image-btn" onclick="openImgViewer('${rootAssetPath(q.img).replace(/'/g, "\\'")}')">Open image</button>`
+      ? `<button class="directory-image-btn" data-image="${escapeHTML(rootAssetPath(q.img))}" onclick="openImgViewer(this.dataset.image)">Open image</button>`
       : '';
     const flatQuestionBodyHtml = `
       ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${cleanDisplayText(q.context)}</pre></div>` : ''}
@@ -4889,7 +4890,7 @@ function renderDirectoryResults() {
       ? `<div class="directory-exp"><strong>Explanation</strong><br>${explanationBodyHtml}</div>`
       : '';
     return `<article class="directory-row ${open ? 'open' : ''}" style="--row-accent:${row.color};">
-      <button class="directory-row-head" onclick="toggleDirectoryQuestion('${row.id.replace(/'/g, "\\'")}')">
+      <button class="directory-row-head" data-record-id="${escapeHTML(row.id)}" onclick="toggleDirectoryQuestion(this.dataset.recordId)">
         <span class="directory-meta">${escapeHTML(meta)}</span>
         <strong>${renderTextBlock(q.text).slice(0, 260)}${String(q.text || '').length > 260 ? '...' : ''}</strong>
       </button>
@@ -4899,7 +4900,7 @@ function renderDirectoryResults() {
           `<div class="${i === q.ans ? 'correct' : ''}"><span>${String.fromCharCode(65+i)}</span>${renderTextBlock(opt)}</div>`
         ).join('')}</div>` : ''}
         ${explanationHtml}
-        <button class="directory-ask" onclick="askJanudaFromDirectory('${row.id.replace(/'/g, "\\'")}')">Ask Januda Ayya</button>
+        <button class="directory-ask" data-record-id="${escapeHTML(row.id)}" onclick="askJanudaFromDirectory(this.dataset.recordId)">Ask Januda Ayya</button>
       </div>` : ''}
     </article>`;
   }).join('') + (total > rows.length ? `<div class="directory-empty">Showing first ${rows.length} of ${total}. Narrow the search to see more.</div>` : '');
@@ -5377,19 +5378,19 @@ function renderExamQuiz() {
     const blockRenderKey = escapeHTML(blockRenderPlan.key || '');
     const flatQuestionBodyHtml = `
       ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${cleanDisplayText(q.context)}</pre></div>` : ''}
-      ${q.img ? `<div style="margin:0.5rem 0;text-align:center;"><img src="${rootAssetPath(q.img)}" alt="${q.imgAlt||'Figure'}" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:4px;cursor:zoom-in;" onclick="openImgViewer(this.src,this.alt,'')"></div>` : ''}
+      ${q.img ? `<div style="margin:0.5rem 0;text-align:center;"><img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:4px;cursor:zoom-in;" onclick="openImgViewer(this.src,this.alt,'')"></div>` : ''}
       <div>${formatQuestionText(q.text)}</div>
     `;
     const questionBodyHtml = blockRenderPlan.hasBody
       ? `<div class="q-text" data-mora-block-render="body" data-mora-block-scope="exam" data-mora-block-key="${blockRenderKey}" style="margin:0.6rem 0 0.9rem;font-size:0.9rem;line-height:1.6;">${flatQuestionBodyHtml}</div>`
       : `
       ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${cleanDisplayText(q.context)}</pre></div>` : ''}
-      ${q.img ? `<div style="margin:0.5rem 0;text-align:center;"><img src="${rootAssetPath(q.img)}" alt="${q.imgAlt||'Figure'}" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:4px;cursor:zoom-in;" onclick="openImgViewer(this.src,this.alt,'')"></div>` : ''}
+      ${q.img ? `<div style="margin:0.5rem 0;text-align:center;"><img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:4px;cursor:zoom-in;" onclick="openImgViewer(this.src,this.alt,'')"></div>` : ''}
       <div class="q-text" style="margin:0.6rem 0 0.9rem;font-size:0.9rem;line-height:1.6;">${formatQuestionText(q.text)}</div>
     `;
     const opts = q.opts.map((opt, oi) => {
       const sel = oi === selectedOpt;
-      return `<button class="exam-opt${sel?' exam-selected':''}" onclick="examSelectAnswer('${q.id}',${oi})">
+      return `<button class="exam-opt${sel?' exam-selected':''}" data-question-id="${escapeHTML(q.id)}" onclick="examSelectAnswer(this.dataset.questionId,${oi})">
         <span class="exam-opt-letter${sel?' sel':''}"> ${letters[oi]}</span>
         <span>${normalizePlainMathText(opt)}</span>
       </button>`;
@@ -5400,10 +5401,10 @@ function renderExamQuiz() {
       <div class="exam-q-meta">
         <span class="exam-q-num">Q${globalNum}</span>
         ${q.unit ? `<span class="q-tag ${unitClass(q.unit)}" style="font-size:0.7rem;">${unitTag(q.unit)}</span>` : ''}
-        ${q.year ? `<span class="q-tag" style="font-size:0.7rem;">${q.year}</span>` : ''}
+        ${q.year ? `<span class="q-tag" style="font-size:0.7rem;">${escapeHTML(q.year)}</span>` : ''}
         ${q.hard ? `<span class="q-tag" style="background:#1a0808;border-color:#5c1a1a;color:#f87171;font-size:0.7rem;">Hard</span>` : ''}
         ${selectedOpt >= 0 ? `<span style="margin-left:auto;background:#10152a;border:1px solid #304080;color:#8090c8;border-radius:6px;font-size:0.7rem;padding:2px 8px;font-family:'DM Mono',monospace;">✓ ${letters[selectedOpt]}</span>` : ''}
-        ${window._appSettings?.flags_enabled !== false && !state.devBlockFixture ? `<button id="eflag-${q.id}" class="flag-btn${isFlagged(state.currentSubject,q.id)?' flagged':''}" onclick="toggleFlagUI('${state.currentSubject}','${q.id}')" title="Flag for review" style="margin-left:${selectedOpt>=0?'4px':'auto'};">!</button>` : ''}
+        ${window._appSettings?.flags_enabled !== false && !state.devBlockFixture ? `<button id="eflag-${escapeHTML(q.id)}" class="flag-btn${isFlagged(state.currentSubject,q.id)?' flagged':''}" data-subject="${escapeHTML(state.currentSubject)}" data-question-id="${escapeHTML(q.id)}" onclick="toggleFlagUI(this.dataset.subject,this.dataset.questionId)" title="Flag for review" style="margin-left:${selectedOpt>=0?'4px':'auto'};">!</button>` : ''}
       </div>
       ${questionBodyHtml}
       <div class="exam-opts">${opts}</div>
@@ -5421,7 +5422,7 @@ function renderExamQuiz() {
     <div class="exam-header">
       <div class="exam-header-left">
         <span class="exam-badge">EXAM</span>
-        <span class="exam-subject">${s.label}</span>
+        <span class="exam-subject">${escapeHTML(s.label)}</span>
       </div>
       <div class="exam-header-right">
         <span class="exam-progress">${totalAnswered} / ${total} answered</span>
@@ -5467,7 +5468,7 @@ function renderViewAll() {
     const flatQuestionBodyHtml = `
       ${q.context ? `<div class="q-context" style="margin-bottom:0.7rem;"><pre>${cleanDisplayText(q.context)}</pre></div>` : ''}
       ${q.img ? `<div style="margin-bottom:0.8rem;text-align:center;">
-        <img src="${rootAssetPath(q.img)}" alt="${q.imgAlt||'Figure'}"
+        <img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}"
           style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:6px;cursor:zoom-in;"
           onclick="openImgViewer(this.src,this.alt,'')" title="Click to enlarge">
       </div>` : ''}
@@ -5518,7 +5519,7 @@ function renderViewAll() {
       <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:0.8rem;">
         <span style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-size:0.7rem;color:var(--text-muted);font-family:'DM Mono',monospace;padding:2px 8px;font-weight:600;">${i+1}</span>
         ${q.unit ? `<span class="q-tag ${unitClass(q.unit)}" style="font-size:0.7rem;">${unitTag(q.unit)}</span>` : ''}
-        ${q.year ? `<span class="q-tag" style="font-size:0.7rem;">${q.year}</span>` : ''}
+        ${q.year ? `<span class="q-tag" style="font-size:0.7rem;">${escapeHTML(q.year)}</span>` : ''}
         ${q.hard ? `<span class="q-tag" style="background:#2b0808;border-color:#c0392b;color:#f87171;font-size:0.7rem;">Hard</span>` : ''}
         ${seenBadge}
       </div>
@@ -5540,8 +5541,8 @@ function renderViewAll() {
 
   return `
   <div class="header" style="padding:1.8rem 0 1rem;">
-    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${s.icon} ${s.label}</div>
-    <h1 style="margin-bottom:0.3rem;">${title}</h1>
+    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)}</div>
+    <h1 style="margin-bottom:0.3rem;">${escapeHTML(title)}</h1>
     <p style="color:var(--text-muted);font-size:0.85rem;margin-bottom:${canStart?'1rem':'0'};">${qs.length} question${qs.length!==1?'s':''} · tap <strong style="color:var(--text);">Show Answer</strong> to reveal</p>
     ${canStart ? `<button onclick="startViewAllQuiz()"
       style="background:${s.color};color:#fff;border:none;border-radius:12px;padding:0.7rem 1.6rem;font-size:0.92rem;font-weight:700;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:8px;transition:opacity 0.15s;"
@@ -5593,7 +5594,7 @@ function renderHome() {
 
   return `
   <div class="header">
-    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${s.icon} ${s.label} - Past Paper</div>
+    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)} - Past Paper</div>
     <h1>Past Paper Quiz</h1>
     <p>Practice past exam questions with AI explanations</p>
   </div>
@@ -5611,7 +5612,7 @@ function renderHome() {
     <div class="unit-chip-actions">
       <button
         data-token="pastUnit_unit_${selectedActionUnit}"
-        data-title="${selectedActionLabel.replace(/"/g,'&quot;')}"
+        data-title="${escapeHTML(selectedActionLabel)}"
         data-back="home"
         onclick="showViewAllConfirm(this.dataset.token,this.dataset.title,this.dataset.back)">
         Show Selected Unit

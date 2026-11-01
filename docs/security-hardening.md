@@ -96,6 +96,13 @@ protection is also unchanged. Confirm supported plan/settings before activation.
 
 ## Local verification and manual checks
 
+Local v148 / shell v156 repairs additional legacy metadata-to-HTML/handler
+boundaries. The original synthetic browser reproduction executes injected image
+events; repaired practice, review, exam, browse, paper and directory views keep
+the sentinel at zero while preserving literal labels, action values and rich
+question formatting. See [metadata security](metadata-security.md) for scope and
+the reusable isolated check. No hosted activation is included.
+
 The next local batch, v147 / shell v155, prepares Admin → Security enrollment,
 step-up/expiry/recovery guidance and matching backend/Edge assurance gates.
 Enforcement defaults off; no hosted account or policy was changed. See
