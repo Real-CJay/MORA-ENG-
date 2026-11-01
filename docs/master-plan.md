@@ -24,11 +24,13 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v146 / shell v154. The local security batch adds inert labels,
+- **Local version:** v147 / shell v155. The local security batch adds inert labels,
   account-pinned avatar completion, bounded/idempotent guest intake and compatible
   browser policies/vendor integrity. Its guest migration/API are not activated
-  on the hosted app. Admin MFA enrollment/recovery and enforcement remain open;
-  see [security hardening](security-hardening.md). Offline regrading is prepared locally;
+  on the hosted app. Admin authenticator UI and matched SQL/Edge gates are prepared
+  locally and tested synthetically; actual enrollment/recovery and hosted MFA
+  activation remain open. Enforcement defaults off. See [admin MFA](admin-mfa.md)
+  and [security hardening](security-hardening.md). Offline regrading is prepared locally;
   its migration, Edge function and trusted grading registry are not activated on
   the hosted backend. Existing results remain device-reported until regraded.
   See [offline score integrity](offline-score-integrity.md) for scope, activation

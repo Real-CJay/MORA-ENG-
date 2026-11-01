@@ -5,7 +5,7 @@
   const VERSION = '85';
   let active = null;
   const authorized = () => typeof isAdmin === 'function' && isAdmin() &&
-    typeof getUserId === 'function' && !!getUserId();
+    typeof getUserId === 'function' && !!getUserId() && (!window.MoraAdminSecurity || window.MoraAdminSecurity.canAccess());
   const generation = () => typeof authGeneration === 'number' ? authGeneration : 0;
   function current(session) {
     return active === session && authorized() && session.owner === getUserId() &&

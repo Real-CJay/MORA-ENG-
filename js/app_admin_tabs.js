@@ -9,6 +9,7 @@
       session.owner === getUserId() && session.generation === generation();
   }
   function close() {
+    window.MoraAdminSecurity?.unmount();
     if(active) { active.root.replaceChildren(); active=null; }
     window.MoraSampleExplorer?.close();
     window.MoraCurriculumAdmin?.close();
@@ -36,7 +37,7 @@
     return `<section id="mora-admin-tabs">
       <header class="header"><div class="header-badge">Admin Dashboard</div><h1>Dashboard</h1></header>
       <div role="tablist" aria-label="Admin sections" style="display:flex;gap:8px;overflow-x:auto;padding:8px;background:var(--surface,#1a1d27);border-radius:8px;margin-bottom:16px;">
-        ${[['statistics','Statistics'],['samples','Sample bank'],['settings','Settings'],['curriculum','Curriculum'],['upload','Content Studio']].map(([id,label])=>
+        ${[['statistics','Statistics'],['security','Security'],['samples','Sample bank'],['settings','Settings'],['curriculum','Curriculum'],['upload','Content Studio']].map(([id,label])=>
           `<button type="button" role="tab" id="admin-tab-${id}" data-admin-tab="${id}" aria-controls="admin-panel" aria-selected="false" tabindex="-1" style="font:inherit;color:var(--text,#eef);background:transparent;border:0;border-radius:4px;white-space:nowrap;padding:10px 18px;cursor:pointer;">${label}</button>`).join('')}
       </div><div id="admin-panel" role="tabpanel" tabindex="0"></div>
     </section>`;
@@ -50,21 +51,27 @@
     const tabs=[...root.querySelectorAll('[data-admin-tab]')], panel=root.querySelector('#admin-panel');
     async function select(id) {
       if(!current(session)) { checkAccess(); return; }
-      if(window.MoraCurriculumAdmin?.canLeave()===false)return;
-      if(window.MoraContentStudio?.canLeave()===false)return;
-      if(window.MoraContentUploadAdmin?.canLeave()===false)return;
+      session.initialized=true;
+      const unlocked=!window.MoraAdminSecurity || window.MoraAdminSecurity.canAccess();
+      if(!unlocked) id='security';
+      if(unlocked && window.MoraCurriculumAdmin?.canLeave()===false)return;
+      if(unlocked && window.MoraContentStudio?.canLeave()===false)return;
+      if(unlocked && window.MoraContentUploadAdmin?.canLeave()===false)return;
+      window.MoraAdminSecurity?.unmount();
       window.MoraCurriculumAdmin?.close();
       window.MoraContentStudio?.close();
       window.MoraContentUploadAdmin?.close();
       selected=id; const request=++session.request;
       window.MoraSampleExplorer?.close(); panel.replaceChildren();
       for(const tab of tabs) {
+        tab.disabled=tab.dataset.adminTab!=='security'&&!unlocked;
         const on=tab.dataset.adminTab===id;
         tab.setAttribute('aria-selected',String(on)); tab.tabIndex=on?0:-1;
         tab.style.borderBottom=on?'3px solid #818cf8':'3px solid transparent';
       }
       panel.setAttribute('aria-labelledby','admin-tab-'+id);
       panel.removeAttribute('aria-busy');
+      if(id==='security') { window.MoraAdminSecurity?.mount(panel); return; }
       if(id==='samples') { window.MoraSampleExplorer.open({host:panel}); return; }
       if(id==='settings') { panel.innerHTML=renderAdminSettings(); return; }
       if(id==='curriculum') { window.MoraCurriculumAdmin.open({host:panel}); return; }
@@ -103,8 +110,21 @@
         event.preventDefault(); tabs[next].focus(); select(tabs[next].dataset.adminTab);
       });
     });
-    select(selected);
+    session.select=select;
+    if(window.MoraAdminSecurity) {
+      panel.textContent='Checking admin security…';
+      tabs.forEach(tab=>tab.disabled=true);
+      window.MoraAdminSecurity.refresh().then(()=>{
+        if(current(session)) select(selected);
+      });
+    } else select(selected);
   }
+  window.addEventListener('mora-admin-security-changed',()=>{
+    if(!active || !current(active) || !active.initialized)return;
+    const unlocked=window.MoraAdminSecurity.canAccess();
+    active.root.querySelectorAll('[data-admin-tab]').forEach(tab=>tab.disabled=tab.dataset.adminTab!=='security'&&!unlocked);
+    if(!unlocked && selected!=='security' && active.select) active.select('security');
+  });
   window.addEventListener('mora-auth-ready',checkAccess);
   window.addEventListener('popstate',checkAccess);
   window.MoraAdminTabs={render,mount,close,checkAccess};

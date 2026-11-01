@@ -4,7 +4,7 @@
   let active=null;
   const entities=['semesters','departments','streams','modules','department_identities','stream_identities'];
   const contentEntity=entity=>entity==='units'||entity==='papers';
-  const allowed=()=>typeof isAdmin==='function'&&isAdmin()&&!!getUserId();
+  const allowed=()=>typeof isAdmin==='function'&&isAdmin()&&!!getUserId()&&(!window.MoraAdminSecurity||window.MoraAdminSecurity.canAccess());
   const generation=()=>typeof authGeneration==='number'?authGeneration:0;
   const current=s=>active===s&&s.host.isConnected&&allowed()&&s.owner===getUserId()&&s.generation===generation();
   const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};

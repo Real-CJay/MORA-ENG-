@@ -1,6 +1,7 @@
 import { AwsClient } from 'aws4fetch';
 import { createHandler, configuredUploadOrigins, UploadError } from './core.mjs';
 import { createStorage } from './r2.mjs';
+import { createAdminAuthenticator } from './admin-auth.mjs';
 import inventory from './bundled-ids.json' with { type: 'json' };
 import '../../../js/question_runtime.js';
 import '../../../js/app_smart.js';
@@ -34,11 +35,7 @@ const handler = createHandler({
   origins: configuredUploadOrigins(env('UPLOAD_ALLOWED_ORIGINS'), env('UPLOAD_PREVIEW_ORIGIN'), env('UPLOAD_LOCAL_ORIGIN')),
   storage: createStorage({ AwsClient, account: env('R2_ACCOUNT_ID'), bucket: env('R2_PRIVATE_BUCKET'), accessKeyId: env('R2_ACCESS_KEY_ID'), secretAccessKey: env('R2_SECRET_ACCESS_KEY'),
     onIntegrityFailure: metadata => console.warn(JSON.stringify({ event: 'UPLOAD_INTEGRITY_METADATA', ...metadata })) }),
-  async authenticate(token) {
-    const { response, data } = await jsonFetch('/auth/v1/user', { headers: { Authorization: token, apikey: env('SUPABASE_ANON_KEY') } });
-    if (!response.ok || !data.id || data.is_anonymous) throw new UploadError('SIGN_IN_REQUIRED', 401);
-    return data.id;
-  },
+  authenticate: createAdminAuthenticator({ jsonFetch, anonKey: env('SUPABASE_ANON_KEY'), serviceKey: env('SUPABASE_SERVICE_ROLE_KEY') }),
   async manage(actor, action, payload) {
     const key = env('SUPABASE_SERVICE_ROLE_KEY');
     const { response, data } = await jsonFetch('/rest/v1/rpc/content_upload_manage', {

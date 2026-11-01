@@ -51,11 +51,22 @@ let _authRefreshInFlight = null;
 let _authRefreshLastAttempt = 0;   // timestamp of last refreshSession call
 let _authStateSubscribed = false;
 let authGeneration = 0;
+let _authMutationTail = Promise.resolve();
+// Serialize user-initiated account changes with MFA session adoption, including
+// across tabs in browsers with Web Locks. Background same-owner refresh remains SDK-managed.
+function runAuthMutation(work) {
+  if (typeof navigator !== 'undefined' && navigator.locks)
+    return navigator.locks.request('mora-account-mutation', work);
+  const next = _authMutationTail.then(work, work);
+  _authMutationTail = next.catch(() => {});
+  return next;
+}
 let _passwordRecoveryActive = false;
 const _recoveryLinkParams = new URLSearchParams(location.hash.slice(1));
 
 function setAuthUser(user) {
   if (authUser?.id !== user?.id) {
+    window.MoraAdminSecurity?.reset();
     window.MoraCurriculum?.invalidate();
     window.MoraSampleExplorer?.close();
     window.MoraAdminTabs?.close();
@@ -165,6 +176,7 @@ async function initAuth() {
       setTimeout(() => {
         if (generation !== authGeneration) return;
         refreshUserProfileInBackground(needsRender);
+        window.MoraAdminSecurity?.sessionChanged();
         if (needsRender && typeof loadCurrentSubjectHistory === 'function') {
           loadCurrentSubjectHistory().catch(() => {});
         }
@@ -399,24 +411,32 @@ async function dbImportGuestV2Progress() {
 
 // ── Sign up ───────────────────────────────────────────────────────────────────
 async function authSignUp(email, password, displayName) {
+  window.MoraAdminSecurity?.reset();
+  return runAuthMutation(async () => {
   const { data, error } = await _sb.auth.signUp({
     email, password,
     options: { data: { display_name: displayName } }
   });
   if (error) throw error;
   return data;
+  });
 }
 
 // ── Sign in ───────────────────────────────────────────────────────────────────
 async function authSignIn(email, password) {
+  window.MoraAdminSecurity?.reset();
+  return runAuthMutation(async () => {
   const { data, error } = await _sb.auth.signInWithPassword({ email, password });
   if (error) throw error;
   setAuthUser(data.user);
   return data;
+  });
 }
 
 // ── Sign out ──────────────────────────────────────────────────────────────────
 async function authSignOut() {
+  window.MoraAdminSecurity?.reset();
+  return runAuthMutation(async () => {
   const { error } = await _sb.auth.signOut();
   if (error) throw error;
   setAuthUser(null);
@@ -424,6 +444,7 @@ async function authSignOut() {
   state.screen = 'landing';
   renderApp();
   renderAuthPill();
+  });
 }
 
 // ── Password reset ────────────────────────────────────────────────────────────

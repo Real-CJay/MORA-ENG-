@@ -96,6 +96,13 @@ protection is also unchanged. Confirm supported plan/settings before activation.
 
 ## Local verification and manual checks
 
+The next local batch, v147 / shell v155, prepares Admin → Security enrollment,
+step-up/expiry/recovery guidance and matching backend/Edge assurance gates.
+Enforcement defaults off; no hosted account or policy was changed. See
+[admin MFA](admin-mfa.md) for the exact scope, isolated acceptance harness,
+activation prerequisites and trusted maintenance recovery procedure. The earlier
+MFA plan above remains an activation checklist, not a claim of hosted protection.
+
 Focused checks:
 
 ```powershell

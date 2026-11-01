@@ -5,7 +5,7 @@
   'use strict';
   let active = null;
 
-  const allowed = () => typeof isAdmin === 'function' && isAdmin() && !!getUserId();
+  const allowed = () => typeof isAdmin === 'function' && isAdmin() && !!getUserId() && (!window.MoraAdminSecurity || window.MoraAdminSecurity.canAccess());
   const generation = () => typeof authGeneration === 'number' ? authGeneration : 0;
   const current = s => active === s && s.host.isConnected && allowed() &&
     s.owner === getUserId() && s.generation === generation();

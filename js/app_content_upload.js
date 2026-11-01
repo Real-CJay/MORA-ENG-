@@ -3,7 +3,7 @@
   // The server independently revalidates each draft and authorizes publication.
   const publicV2Enabled = true;
   let active = null;
-  const allowed = () => typeof isAdmin === 'function' && isAdmin() && !!getUserId();
+  const allowed = () => typeof isAdmin === 'function' && isAdmin() && !!getUserId() && (!window.MoraAdminSecurity || window.MoraAdminSecurity.canAccess());
   const generation = () => typeof authGeneration === 'number' ? authGeneration : 0;
   const current = s => active === s && s.host.isConnected && allowed() && s.owner === getUserId() && s.generation === generation();
   const node = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };

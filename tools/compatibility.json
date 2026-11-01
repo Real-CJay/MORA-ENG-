@@ -28,6 +28,12 @@
   ],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "admin-security": {
+      "revision": 1,
+      "paths": ["auth.js", "js/app_admin_security.js", "js/app_admin_tabs.js", "js/app_curriculum_admin.js", "js/app_sample_explorer.js", "js/app_content_studio.js", "js/app_content_upload.js", "index.html", "service-worker.js", "supabase/functions/content-upload/admin-auth.mjs", "supabase/functions/content-upload/index.js", "supabase/migrations/*_admin_mfa_boundary.sql", "tests/admin-security*", "docs/security-hardening.md", "docs/admin-mfa.md", "docs/master-plan.md", "tools/check_sync.py", "tools/compatibility.json"],
+      "tests": ["admin-security", "security-hardening", "legacy-security", "curriculum-database", "curriculum-admin", "content-uploads", "content-validation", "content-studio", "sample-runtime", "runtime", "offline", "sync"],
+      "manual": "Run the local synthetic MFA harness; check setup, bad-code retry, successful verification, expiry, policy outages/recovery, unfinished-setup removal and delayed verification after account changes. Never enroll a real account during agent acceptance. Real enrollment/recovery and matched SQL/Edge activation require owner action; enforcement defaults off and no hosted change is authorized."
+    },
     "security-hardening": {
       "revision": 1,
       "paths": [
