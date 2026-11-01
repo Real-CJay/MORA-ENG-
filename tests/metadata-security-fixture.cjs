@@ -1,6 +1,7 @@
 // Synthetic sample data and actual classic render functions. No real bank reads.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const formatting=require('./formatting-fixture.cjs').environment();
 const attack='2026 " & \\ \' <img src="/tiny.svg" onload="window.__metadataSentinel+=1">';
 const alt='Diagram " onload="window.__metadataSentinel+=1" data-extra="';
 function section(source,start,end){const a=source.indexOf(start),b=source.indexOf(end,a+start.length);if(a<0||b<=a)throw Error('Missing source boundary: '+start);return source.slice(a,b);}
@@ -11,7 +12,7 @@ function harness(source=read('quiz_app.js'),malicious=true){
  const q={...sample,text:'A "quoted" x<sup>2</sup> and $y$',opts:['One','Two'],ans:0,unit:1,exp:'Synthetic explanation',year:label,img:'/tiny.svg',imgAlt:description};
  const subject={key:'synthetic',label,desc:label,icon:'📘',color:'#64748b',colorBg:'#182033',units:{1:label},pastUnit:[q],pastPaper:[q]};
  const row={id:'synthetic|'+label,subjectLabel:label,sourceLabel:'Synthetic paper',unit:1,year:label,color:'#64748b',q};
- const window={_appSettings:{flags_enabled:true}},state={currentSubject:'synthetic',current:0,questions:[q],results:[{question:q,selected:0,correct:true}],
+ const window={_appSettings:{flags_enabled:true},MoraFormatting:formatting.f},state={currentSubject:'synthetic',current:0,questions:[q],results:[{question:q,selected:0,correct:true}],
   score:1,showReview:true,answered:false,selected:-1,appMode:'pastpaper',topics:[1],countdownLimit:0,countdownRemaining:0,timerSeconds:10,
   examPages:[[q]],examCurrentPage:0,examAnswers:{},examPaperTitle:label,viewAllQuestions:[q],viewAllTitle:label,viewAllToken:'pastUnit_unit_1',directoryOpenId:row.id};
  const c={window,state,subj:()=>subject,answerHistory:{[q.id]:{selected:0,correct:true}},rootAssetPath:s=>s,

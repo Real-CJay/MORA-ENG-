@@ -13,6 +13,7 @@ import io
 import json
 import re
 import sys
+import subprocess
 from pathlib import Path
 
 import export_legacy_subjects as exporter
@@ -201,10 +202,27 @@ def main(argv=None):
     parser.add_argument("packs", nargs="*", help="JSON packs (schema checks only)")
     parser.add_argument("--root", type=Path, default=ROOT, help="Repository/image root")
     parser.add_argument("--live-repo", action="store_true", help="Validate registered live chunks, IDs, units and images")
+    parser.add_argument("--formatting-profile", action="store_true", help="Report fixed-code HTML formatting counts only; no question text")
     parser.add_argument("--max-issues", type=int, default=20, help="Output limit; counts/exit code always reflect all issues")
     args = parser.parse_args(argv)
-    if not args.packs and not args.live_repo:
+    if not args.packs and not args.live_repo and not args.formatting_profile:
         parser.error("provide JSON packs or --live-repo")
+    if args.formatting_profile:
+        try:
+            questions = []
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                for source in sorted((args.root / 'subject_data').glob('*.js')):
+                    _, chunk = exporter.extract_subject_chunk(source)
+                    for bucket in ('pastUnit', 'pastPaper', 'targetNormal', 'targetHard'):
+                        questions.extend(chunk.get(bucket, []))
+            result = subprocess.run(['node', str(ROOT / 'tools/audit_formatting.cjs')], input=json.dumps(questions),
+                                    capture_output=True, text=True, encoding='utf-8', timeout=60)
+            profile = json.loads(result.stdout)
+            print(json.dumps({'reportVersion': 1, 'formattingProfile': profile}, ensure_ascii=True))
+            return result.returncode
+        except Exception:
+            print(json.dumps({'reportVersion': 1, 'error': 'FORMATTING_PROFILE_UNAVAILABLE'}))
+            return 1
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         reports = [validate_file(path, args.root) for path in args.packs]
         if args.live_repo:

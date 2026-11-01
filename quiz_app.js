@@ -2149,6 +2149,7 @@ function renderMath() {
   renderMath._retryCount = 0;
   const target = document.getElementById('app');
   if (!target) return;
+  if (window.MoraFormatting) { window.MoraFormatting.renderMath(target); return; }
   renderMathInElement(target, {
     delimiters: [
       {left: '$$', right: '$$', display: true},
@@ -2157,7 +2158,7 @@ function renderMath() {
       {left: '\\[', right: '\\]', display: true}
     ],
     throwOnError: false,
-    output: 'html'
+    output: 'html', trust: false, maxExpand: 1000, maxSize: 30
   });
 }
 
@@ -3748,6 +3749,7 @@ var normalizePlainMathText = MoraAppHelpers.normalizePlainMathText;
 var formatQuestionText = MoraAppHelpers.formatQuestionText;
 var escapeHTML = MoraAppHelpers.escapeHTML;
 var renderTextBlock = MoraAppHelpers.renderTextBlock;
+var renderLegacyHTML = MoraAppHelpers.renderLegacyHTML;
 
 function renderQuiz() {
   if (state.v2Attempt) return renderV2Quiz();
@@ -3768,11 +3770,11 @@ function renderQuiz() {
   const blockRenderPlan = window.MoraQuestionRenderBridge?.prepareActiveQuestion?.(q) || {};
   const blockRenderKey = escapeHTML(blockRenderPlan.key || '');
   const flatQuestionBodyHtml = `
-    ${q.context ? `<div class="q-context"><pre>${cleanDisplayText(q.context)}</pre></div>` : ''}
+    ${q.context ? `<div class="q-context"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
     ${q.img ? `<div style="margin:0.8rem 0 1rem;text-align:center;">
       <img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}"
         style="max-width:100%;max-height:260px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:6px;cursor:zoom-in;"
-        onclick="openImgViewer(this.src, this.alt, document.querySelector('.q-text')?.innerHTML || '')"
+        data-question-html="${escapeHTML(cleanDisplayText(q.text))}" onclick="openImgViewer(this.src,this.alt,this.dataset.questionHtml)"
         title="Click to enlarge">
       <div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px;opacity:0.7;">Click image to enlarge</div>
     </div>` : ''}
@@ -3781,7 +3783,7 @@ function renderQuiz() {
   const questionBodyHtml = blockRenderPlan.hasBody
     ? `<div data-mora-block-render="body" data-mora-block-key="${blockRenderKey}">${flatQuestionBodyHtml}</div>`
     : flatQuestionBodyHtml;
-  const flatExplanationHtml = cleanDisplayText(q.exp);
+  const flatExplanationHtml = renderLegacyHTML(cleanDisplayText(q.exp));
   const explanationHtml = blockRenderPlan.hasExplanation
     ? `<div data-mora-block-render="explanation" data-mora-block-key="${blockRenderKey}">${flatExplanationHtml}</div>`
     : flatExplanationHtml;
@@ -3800,12 +3802,12 @@ function renderQuiz() {
   <div class="progress-bar-wrap">
     <div class="progress-bar-fill" style="transform:scaleX(${pct/100})"></div>
   </div>
-  <div class="q-card" style="--card-color:${subj().color};--card-shadow:${subj().color}22;">
+  <div class="q-card mora-math-scope" style="--card-color:${subj().color};--card-shadow:${subj().color}22;">
     <div class="q-meta" style="position:relative;">
       ${isTargetMode ? `<span class="q-tag ${q.unit?unitClass(q.unit):''}">${modeMeta.label}</span>` : `<span class="q-tag ${unitClass(q.unit)}">${unitTag(q.unit)}</span>`}
       ${!isTargetMode ? `<span class="q-tag">${escapeHTML(q.year || 'Past Paper')}</span>` : ''}
       ${q.hard ? `<span class="q-tag" style="background:#2b0808;border-color:#c0392b;color:#f87171;font-weight:700;letter-spacing:0.05em;font-size:0.78rem;">Hard</span>` : ''}
-      ${answerHistory[q.id] && !state.answered ? `<span class="q-tag prev-answer-tag" style="background:${answerHistory[q.id].correct?'#0d2b1a':'#2b0d0d'};border-color:${answerHistory[q.id].correct?'#1a5c35':'#5c1a1a'};color:${answerHistory[q.id].correct?'var(--correct)':'var(--wrong)'};">${answerHistory[q.id].correct?'&#10003;':'&#10007;'} prev: ${cleanDisplayText(q.opts[savedAnswerIndex(q, answerHistory[q.id])] ?? 'unavailable (legacy answer)')}</span>` : ''}
+      ${answerHistory[q.id] && !state.answered ? `<span class="q-tag prev-answer-tag" style="background:${answerHistory[q.id].correct?'#0d2b1a':'#2b0d0d'};border-color:${answerHistory[q.id].correct?'#1a5c35':'#5c1a1a'};color:${answerHistory[q.id].correct?'var(--correct)':'var(--wrong)'};">${answerHistory[q.id].correct?'&#10003;':'&#10007;'} prev: ${renderLegacyHTML(cleanDisplayText(q.opts[savedAnswerIndex(q, answerHistory[q.id])] ?? 'unavailable (legacy answer)'))}</span>` : ''}
       ${window._appSettings?.flags_enabled !== false && !state.devBlockFixture ? `<button id="flag-${escapeHTML(q.id)}" class="flag-btn${isFlagged(state.currentSubject,q.id)?' flagged':''}" data-subject="${escapeHTML(state.currentSubject)}" data-question-id="${escapeHTML(q.id)}" onclick="toggleFlagUI(this.dataset.subject,this.dataset.questionId)" title="${isFlagged(state.currentSubject,q.id)?'Remove flag':'Flag for review'}">!</button>` : ''}
     </div>
     ${questionBodyHtml}
@@ -3859,14 +3861,14 @@ function renderResults() {
               title="Click to enlarge">
           </div>` : '';
         const flatQuestionBodyHtml = `
-          ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${cleanDisplayText(q.context)}</pre></div>` : ''}
+          ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
           ${imageHtml}
-          <div>${cleanDisplayText(q.text).replace(/\n/g,' ')}</div>
+          <div>${renderLegacyHTML(cleanDisplayText(q.text).replace(/\n/g,' '))}</div>
         `;
         const questionBodyHtml = blockRenderPlan.hasBody
           ? `<div class="ri-q" data-mora-block-render="body" data-mora-block-scope="results-review" data-mora-block-key="${blockRenderKey}">${flatQuestionBodyHtml}</div>`
-          : `${imageHtml}<div class="ri-q">${cleanDisplayText(q.text).replace(/\n/g,' ')}</div>`;
-        const flatExplanationHtml = cleanDisplayText(q.exp || '');
+          : `${imageHtml}<div class="ri-q">${renderLegacyHTML(cleanDisplayText(q.text).replace(/\n/g,' '))}</div>`;
+        const flatExplanationHtml = renderLegacyHTML(cleanDisplayText(q.exp || ''));
         const explanationBodyHtml = blockRenderPlan.hasExplanation
           ? `<div data-mora-block-render="explanation" data-mora-block-scope="results-review" data-mora-block-key="${blockRenderKey}">${flatExplanationHtml}</div>`
           : flatExplanationHtml;
@@ -3874,7 +3876,7 @@ function renderResults() {
           ? `<div class="ri-exp" style="margin-top:0.55rem;color:var(--text-muted);font-size:0.84rem;line-height:1.55;"><strong style="color:var(--text);">Explanation</strong><br>${explanationBodyHtml}</div>`
           : '';
         return `
-        <div class="review-item ${r.correct?'correct-item':'wrong-item'}">
+        <div class="review-item mora-math-scope ${r.correct?'correct-item':'wrong-item'}">
           ${questionBodyHtml}
           <div class="ri-ans">
             ${r.correct
@@ -4875,7 +4877,7 @@ function renderDirectoryResults() {
       ? `<button class="directory-image-btn" data-image="${escapeHTML(rootAssetPath(q.img))}" onclick="openImgViewer(this.dataset.image)">Open image</button>`
       : '';
     const flatQuestionBodyHtml = `
-      ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${cleanDisplayText(q.context)}</pre></div>` : ''}
+      ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
       ${imageButtonHtml}
       <div>${renderTextBlock(q.text)}</div>
     `;
@@ -4889,10 +4891,10 @@ function renderDirectoryResults() {
     const explanationHtml = (q.exp || blockRenderPlan.hasExplanation)
       ? `<div class="directory-exp"><strong>Explanation</strong><br>${explanationBodyHtml}</div>`
       : '';
-    return `<article class="directory-row ${open ? 'open' : ''}" style="--row-accent:${row.color};">
+    return `<article class="directory-row mora-math-scope ${open ? 'open' : ''}" style="--row-accent:${row.color};">
       <button class="directory-row-head" data-record-id="${escapeHTML(row.id)}" onclick="toggleDirectoryQuestion(this.dataset.recordId)">
         <span class="directory-meta">${escapeHTML(meta)}</span>
-        <strong>${renderTextBlock(q.text).slice(0, 260)}${String(q.text || '').length > 260 ? '...' : ''}</strong>
+        <strong>${escapeHTML(cleanDisplayText(q.text).slice(0,260))}${String(q.text || '').length > 260 ? '...' : ''}</strong>
       </button>
       ${open ? `<div class="directory-detail">
         ${questionBodyHtml}
@@ -5377,14 +5379,14 @@ function renderExamQuiz() {
     const blockRenderPlan = blockBridge?.prepareExamQuestion?.(q, `exam-${globalNum}-${q.id || 'question'}`) || {};
     const blockRenderKey = escapeHTML(blockRenderPlan.key || '');
     const flatQuestionBodyHtml = `
-      ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${cleanDisplayText(q.context)}</pre></div>` : ''}
+      ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
       ${q.img ? `<div style="margin:0.5rem 0;text-align:center;"><img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:4px;cursor:zoom-in;" onclick="openImgViewer(this.src,this.alt,'')"></div>` : ''}
       <div>${formatQuestionText(q.text)}</div>
     `;
     const questionBodyHtml = blockRenderPlan.hasBody
       ? `<div class="q-text" data-mora-block-render="body" data-mora-block-scope="exam" data-mora-block-key="${blockRenderKey}" style="margin:0.6rem 0 0.9rem;font-size:0.9rem;line-height:1.6;">${flatQuestionBodyHtml}</div>`
       : `
-      ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${cleanDisplayText(q.context)}</pre></div>` : ''}
+      ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
       ${q.img ? `<div style="margin:0.5rem 0;text-align:center;"><img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:4px;cursor:zoom-in;" onclick="openImgViewer(this.src,this.alt,'')"></div>` : ''}
       <div class="q-text" style="margin:0.6rem 0 0.9rem;font-size:0.9rem;line-height:1.6;">${formatQuestionText(q.text)}</div>
     `;
@@ -5397,7 +5399,7 @@ function renderExamQuiz() {
     }).join('');
 
     return `
-    <div class="exam-q-card" id="eq-${q.id}">
+    <div class="exam-q-card mora-math-scope" id="eq-${escapeHTML(q.id)}">
       <div class="exam-q-meta">
         <span class="exam-q-num">Q${globalNum}</span>
         ${q.unit ? `<span class="q-tag ${unitClass(q.unit)}" style="font-size:0.7rem;">${unitTag(q.unit)}</span>` : ''}
@@ -5466,7 +5468,7 @@ function renderViewAll() {
     const blockRenderPlan = blockBridge?.prepareViewAllQuestion?.(q, `view-all-${i}-${q.id || 'question'}`) || {};
     const blockRenderKey = escapeHTML(blockRenderPlan.key || '');
     const flatQuestionBodyHtml = `
-      ${q.context ? `<div class="q-context" style="margin-bottom:0.7rem;"><pre>${cleanDisplayText(q.context)}</pre></div>` : ''}
+      ${q.context ? `<div class="q-context" style="margin-bottom:0.7rem;"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
       ${q.img ? `<div style="margin-bottom:0.8rem;text-align:center;">
         <img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}"
           style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:6px;cursor:zoom-in;"
@@ -5502,7 +5504,7 @@ function renderViewAll() {
       </div>`;
     }).join('');
 
-    const flatExplanationHtml = cleanDisplayText(q.exp || '');
+    const flatExplanationHtml = renderLegacyHTML(cleanDisplayText(q.exp || ''));
     const explanationBodyHtml = blockRenderPlan.hasExplanation
       ? `<div data-mora-block-render="explanation" data-mora-block-scope="view-all" data-mora-block-key="${blockRenderKey}">${flatExplanationHtml}</div>`
       : flatExplanationHtml;
@@ -5515,7 +5517,7 @@ function renderViewAll() {
       : '';
 
     return `
-    <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:1.3rem 1.4rem;margin-bottom:14px;">
+    <div class="mora-math-scope" style="background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:1.3rem 1.4rem;margin-bottom:14px;">
       <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:0.8rem;">
         <span style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-size:0.7rem;color:var(--text-muted);font-family:'DM Mono',monospace;padding:2px 8px;font-weight:600;">${i+1}</span>
         ${q.unit ? `<span class="q-tag ${unitClass(q.unit)}" style="font-size:0.7rem;">${unitTag(q.unit)}</span>` : ''}
@@ -5829,6 +5831,7 @@ function renderChatMessages() {
   function applyKatex() {
     if (typeof renderMathInElement === 'function') {
       try {
+        if(window.MoraFormatting){window.MoraFormatting.renderMath(body);return;}
         renderMathInElement(body, {
           delimiters: [
             {left: '$$', right: '$$', display: true},
@@ -5837,7 +5840,7 @@ function renderChatMessages() {
             {left: '\\[', right: '\\]', display: true}
           ],
           throwOnError: false,
-          errorColor: '#f87171'
+          errorColor: '#f87171', trust: false, maxExpand: 1000, maxSize: 30
         });
       } catch(e) {}
     }
@@ -6319,7 +6322,8 @@ let answerHistory = {};
 
     img.src = src;
     img.alt = alt || 'Figure';
-    qPanel.innerHTML = questionHTML || '';
+    qPanel.innerHTML = window.MoraFormatting ? window.MoraFormatting.html(questionHTML || '',true) : escapeHTML(questionHTML || '');
+    window.MoraFormatting?.renderMath(qPanel);
 
     _scale = 1; _tx = 0; _ty = 0; _qVisible = false;
     qPanel.style.display = 'none';

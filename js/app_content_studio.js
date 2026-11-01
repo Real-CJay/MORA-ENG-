@@ -510,6 +510,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     fullJson.placeholder='{"schemaVersion":2,"subject":"...","bucket":"pastUnit","stimuli":{},"images":{},"questions":[...]}';
     fullJson.style.cssText='display:block;width:100%;box-sizing:border-box;min-height:180px;padding:.75rem;background:#0f111a;color:#fff;border:1px solid #59678e;border-radius:6px;font-family:monospace;';
     fullJson.addEventListener('input',()=>{s.fullJsonText=fullJson.value;s.fullJsonErrors=[];scheduleWorkspace(s);});direct.append(fullJson);
+    window.MoraMathAuthoring?.mount({host:direct,textarea:fullJson,current:()=>current(s)});
     const importFull=btn('Validate full JSON & open cropping',()=>{
       if(working(s)||!s.catalog||!s.setup.entryId)return;
       const result=validateV2Pack(s.fullJsonText);
@@ -901,6 +902,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
     textarea.value=s.chunkDraft||'';
     textarea.addEventListener('input',()=>{s.chunkDraft=textarea.value;scheduleWorkspace(s);});
     inputSection.append(textarea);
+    window.MoraMathAuthoring?.mount({host:inputSection,textarea,current:()=>current(s)});
 
     const validateBtn = btn(s.replacingChunk===null?'Validate & Add Chunk':'Validate & Replace Selected Chunk', () => {
       if(working(s))return;

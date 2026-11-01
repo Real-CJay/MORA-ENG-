@@ -96,6 +96,15 @@ protection is also unchanged. Confirm supported plan/settings before activation.
 
 ## Local verification and manual checks
 
+Local v149 / shell v157 preserves rich question formatting through DOMPurify and
+a shared allowlist backed by a real HTML parser in local upload validation.
+Encoded executable links, event attributes, scripts, unsafe namespaces and CSS
+are blocked. The updated KaTeX renderer keeps trusted extensions disabled;
+Content Studio adds an offline searchable formula toolbar and preview. Source
+question bytes, score/progress keys and hosted configuration are unchanged.
+See [safe formatting](safe-formatting.md) for supported formatting, verification,
+dependency provenance and the remaining activation boundary.
+
 Local v148 / shell v156 repairs additional legacy metadata-to-HTML/handler
 boundaries. The original synthetic browser reproduction executes injected image
 events; repaired practice, review, exam, browse, paper and directory views keep
@@ -103,7 +112,7 @@ the sentinel at zero while preserving literal labels, action values and rich
 question formatting. See [metadata security](metadata-security.md) for scope and
 the reusable isolated check. No hosted activation is included.
 
-The next local batch, v147 / shell v155, prepares Admin → Security enrollment,
+The preceding local batch, v147 / shell v155, prepares Admin → Security enrollment,
 step-up/expiry/recovery guidance and matching backend/Edge assurance gates.
 Enforcement defaults off; no hosted account or policy was changed. See
 [admin MFA](admin-mfa.md) for the exact scope, isolated acceptance harness,

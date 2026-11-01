@@ -1,6 +1,9 @@
 import { sha256 } from './core.mjs';
 import { parseStrictJSON } from './strict-json.mjs';
 import '../../../js/content_schema.js';
+import '../../../vendor/format-parser/parser.min.js';
+import '../../../vendor/format-parser/entities.min.js';
+import '../../../js/safe_formatting.js';
 const schema = globalThis.MoraContentSchema;
 const encode = value => new TextEncoder().encode(JSON.stringify(value));
 const ID = /^[A-Za-z0-9_-]{1,120}$/;
@@ -9,7 +12,7 @@ const buckets = ['pastUnit','pastPaper','targetNormal','targetHard'];
 const object = x => x && typeof x === 'object' && !Array.isArray(x);
 const exact = (x, keys) => object(x) && Object.keys(x).every(k => keys.includes(k)) && keys.every(k => Object.hasOwn(x, k));
 const label = x => typeof x === 'string' && x.trim().length > 0 && x.length <= 120;
-const safeText = x => typeof x === 'string' && !/<\s*(?:script|iframe|object|embed|svg|math|style|link|meta)\b|\bon\w+\s*=|javascript\s*:/i.test(x);
+const safeText = x => typeof x === 'string' && globalThis.MoraFormatting.inspect(x).safe;
 export const assetFilename = a => `${a.assetId}.${{'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[a.mime] || 'invalid'}`;
 
 export async function validateDraft(draft, storage, options = {}) {

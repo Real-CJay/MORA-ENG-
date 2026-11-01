@@ -455,20 +455,22 @@
         if(p.attempt.state()==='complete')p.responseApi.checkAnswer();
         section.append(host);
       } else {
-      const field = node('fieldset'); field.append(node('legend', 'Question ' + (index + 1)), node('p', q.text));
-      if (q.context) field.append(node('p',q.context));
+      const rich=text=>{const n=node('div');if(window.MoraFormatting)n.innerHTML=window.MoraFormatting.html(text,true);else n.textContent=text;return n;};
+      const field = node('fieldset');field.className='mora-math-scope'; field.append(node('legend', 'Question ' + (index + 1)), rich(q.text));
+      if (q.context) field.append(rich(q.context));
       const ref = s.preview.manifest.questionImages[q.id];
       if (ref && s.preview.images[ref.assetId]) { const image = node('img'); image.src = s.preview.images[ref.assetId]; image.alt = ref.alt; image.style.maxWidth = '100%'; field.append(image); }
       let selected = -1;
-      q.opts.forEach((opt, i) => { const label = node('label'); const input = node('input'); input.type='radio'; input.name='upload-preview-'+index; input.addEventListener('change',()=>{selected=i;}); label.append(input,document.createTextNode(opt)); label.style.display='block'; field.append(label); });
+      q.opts.forEach((opt, i) => { const label = node('label'); const input = node('input'); input.type='radio'; input.name='upload-preview-'+index; input.addEventListener('change',()=>{selected=i;}); label.append(input,rich(opt)); label.style.display='block'; field.append(label); });
       const result = node('p'); result.setAttribute('role','status');
       field.append(button('Check answer',()=>{result.textContent=selected<0?'Choose an answer.':selected===q.ans?'Correct. Nothing saved.':'Incorrect. Nothing saved.';}),result);
-      if (q.exp) { const details=node('details');details.append(node('summary','Explanation'),node('p',q.exp));field.append(details); }
+      if (q.exp) { const details=node('details');details.append(node('summary','Explanation'),rich(q.exp));field.append(details); }
       section.append(field);
       }
     }
     s.host.append(section);
-    if (s.preview && typeof renderMathInElement === 'function') renderMathInElement(section,{throwOnError:false,delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}]});
+    if (s.preview && window.MoraFormatting) window.MoraFormatting.renderMath(section);
+    else if (s.preview && typeof renderMathInElement === 'function') renderMathInElement(section,{trust:false,maxExpand:1000,maxSize:30,throwOnError:false,delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}]});
   }
   function close() { if (active) { active.controller.abort(); release(active); active.host.replaceChildren(); active = null; } }
   function canLeave() { return !active?.busy || window.confirm('Stop this upload request and leave? You can retry the same files later.'); }

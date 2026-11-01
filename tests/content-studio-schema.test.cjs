@@ -112,17 +112,17 @@ test('math and table blocks render as untrusted math and text-only cells',async(
     appendChild(child){this.children.push(child);return child;}
     set innerHTML(_){throw Error('HTML_INSERTION_FORBIDDEN');}
   }
-  const mathOptions=[];
+  const mathOptions=[],inlineTargets=[];
   try{
     globalThis.document={createElement:tag=>new Element(tag)};
     globalThis.window={katex:{render:(_latex,_node,options)=>mathOptions.push(options)},
-      renderMathInElement:(_node,options)=>mathOptions.push(options)};
+      renderMathInElement:(node,options)=>{inlineTargets.push(node.tag);mathOptions.push(options);}};
     const host=new Element('host');
     renderer.renderBlock({type:'math',latex:'x^2=4'},host);
     renderer.renderBlock({type:'text',value:'$x^2$'},host);
     renderer.renderBlock({type:'table',header:true,
       rows:[['Name','Value'],['x','<img src=x onerror=alert(1)>']]},host);
-    assert.equal(mathOptions.length,2);
+    assert.deepEqual(inlineTargets,['p','table']);
     assert.ok(mathOptions.every(options=>options.trust===false));
     const cells=[];const walk=node=>{if(node.tag==='td'||node.tag==='th')cells.push(node);for(const child of node.children)walk(child);};
     walk(host);

@@ -1,0 +1,19 @@
+// stdin is parsed question data; stdout is fixed-code metadata only, never prose.
+require('../vendor/format-parser/parser.min.js');require('../vendor/format-parser/entities.min.js');
+const formatting=require('../js/safe_formatting.js');let input='';
+const cssNames=new Set(Object.keys(require('../tests/node_modules/css-tree').lexer.properties));
+process.stdin.setEncoding('utf8');process.stdin.on('data',s=>input+=s);process.stdin.on('end',()=>{
+ try{const rows=JSON.parse(input),report={questions:rows.length,fields:0,blockedFields:0,codes:{},tags:{},styles:{}};
+  const safeProperties=new Set('color background background-color font-size font-family font-weight font-style font-variant font-variant-numeric text-transform text-align vertical-align text-decoration text-decoration-line text-decoration-color text-decoration-style white-space width height max-width min-width max-height min-height font text-shadow mso-spacerun margin margin-top margin-right margin-bottom margin-left padding padding-top padding-right padding-bottom padding-left border border-top border-right border-bottom border-left border-collapse border-spacing border-radius line-height letter-spacing word-spacing text-indent display position float clear overflow overflow-wrap word-break object-fit list-style-type'.split(' '));
+  for(const row of rows)for(const text of [row.text,row.exp,row.context,...(row.opts||[])]){
+   if(typeof text!=='string')continue;report.fields++;const result=formatting.inspect(text);
+   if(!result.safe)report.blockedFields++;for(const code of result.codes)report.codes[code]=(report.codes[code]||0)+1;
+   const todo=[globalThis.MoraFormatParser.parseFragment(formatting.protectMath(text))];
+   while(todo.length){const n=todo.pop();if(n.tagName){const tag=formatting.tags.includes(n.tagName)?n.tagName:'other';report.tags[tag]=(report.tags[tag]||0)+1;
+    for(const a of n.attrs||[])if(a.name==='style')for(const d of a.value.split(';')){const key=d.split(':')[0].trim().toLowerCase();if(!key)continue;const name=safeProperties.has(key)||cssNames.has(key)?key:'other';report.styles[name]=(report.styles[name]||0)+1;}}
+    todo.push(...n.childNodes||[]);if(n.content)todo.push(n.content);
+   }
+  }
+  process.stdout.write(JSON.stringify(report));
+ }catch{process.stdout.write(JSON.stringify({error:'FORMATTING_PROFILE_UNAVAILABLE'}));process.exitCode=1;}
+});

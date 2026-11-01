@@ -1,12 +1,12 @@
 const CACHE_PREFIX = 'mora-quiz';
-const CACHE_VERSION = 'mora-quiz-v156';
+const CACHE_VERSION = 'mora-quiz-v157';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE   = `${CACHE_VERSION}-runtime`;
 // Subject data cache is not versioned; it survives app updates so downloaded
 // modules remain available offline even after the user gets a new app version.
 const SUBJECTS_CACHE  = `${CACHE_PREFIX}-subjects`;
 // This mirrors the cache-busting query currently used by index.html.
-const PRECACHE_ASSET_VERSION = '148';
+const PRECACHE_ASSET_VERSION = '149';
 // Integrity applies during installation as well as document script loading.
 const VENDOR_INTEGRITY = {
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js':'sha384-CLZeq1dk8+Uzrs7TVvBUdlFoV5F0DMqgRoeHa8g5wJcuPe5SkVfEvdxB0ZuzlnBQ',
@@ -35,6 +35,9 @@ const REQUIRED_APP_SHELL = [
   versionedAppAsset('/js/app_enrolled_dashboard.js'),
   versionedAppAsset('/auth.js'),
   versionedAppAsset('/js/app_progress_outbox.js'),
+  versionedAppAsset('/vendor/dompurify/purify.min.js'),
+  versionedAppAsset('/vendor/format-parser/entities.min.js'),
+  versionedAppAsset('/js/safe_formatting.js'),
   versionedAppAsset('/js/app_helpers.js'),
   versionedAppAsset('/js/app_subject_loader.js'),
   versionedAppAsset('/js/app_offline_cache.js'),
@@ -50,6 +53,8 @@ const REQUIRED_APP_SHELL = [
   versionedAppAsset('/js/app_content_studio.js'),
   versionedAppAsset('/js/app_studio_workspace.js'),
   versionedAppAsset('/js/content_schema.js'),
+  versionedAppAsset('/js/math_catalogue.js'),
+  versionedAppAsset('/js/app_math_authoring.js'),
   versionedAppAsset('/js/question_runtime.js'),
   versionedAppAsset('/js/app_v2_responses.js'),
   versionedAppAsset('/js/app_v2_attempt.js'),
@@ -65,9 +70,9 @@ const REQUIRED_APP_SHELL = [
   '/js/question_renderer.js',
   versionedAppAsset('/quiz_app.js'),
   versionedAppAsset('/pwa.js'),
-  '/vendor/katex/katex.min.css',
-  '/vendor/katex/katex.min.js',
-  '/vendor/katex/contrib/auto-render.min.js',
+  versionedAppAsset('/vendor/katex/katex.min.css'),
+  versionedAppAsset('/vendor/katex/katex.min.js'),
+  versionedAppAsset('/vendor/katex/contrib/auto-render.min.js'),
 ];
 
 const OPTIONAL_APP_SHELL = [

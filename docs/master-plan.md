@@ -24,7 +24,14 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v148 / shell v156. Legacy metadata now stays inert across
+- **Local version:** v149 / shell v157. Owner-approved rich formatting now passes
+  through a shared safe HTML policy; the local upload validator rejects encoded
+  script links and other executable markup. Content Studio has an offline,
+  searchable KaTeX toolbar (901 examples / 17 categories), common formula buttons
+  and live preview. KaTeX is locally updated to 0.19.1 with trusted extensions
+  disabled and per-question macro isolation. Raw question/scoring/storage identities
+  are preserved. See [safe formatting](safe-formatting.md) for limits and checks.
+  The preceding v148 repair keeps legacy metadata inert across
   labels, cards, dialogs, image descriptions and action arguments; existing rich
   formatting/scoring/storage identities remain. See [metadata security](metadata-security.md).
   The preceding local security batch adds inert labels,

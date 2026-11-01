@@ -83,6 +83,7 @@ function waitForTextMathRenderer() {
 
 function renderTextMath(node) {
   try {
+    if (window.MoraFormatting) { window.MoraFormatting.renderMath(node); return; }
     window.renderMathInElement(node, {
       delimiters: [
         { left: '$$', right: '$$', display: true },
@@ -91,7 +92,7 @@ function renderTextMath(node) {
         { left: '$', right: '$', display: false }
       ],
       throwOnError: false,
-      trust: false
+      trust: false, maxExpand: 1000, maxSize: 30
     });
   } catch {
     // Keep the original safe text if auto-render fails.
@@ -175,7 +176,7 @@ function renderMathBlock(block, parent) {
   function renderKatex() {
     if (!hasKatexRenderer()) return false;
     try {
-      window.katex.render(latex, wrapper, { displayMode, throwOnError: false, trust: false });
+      window.katex.render(latex, wrapper, window.MoraFormatting?.mathOptions({displayMode}) || { displayMode, throwOnError: false, trust: false, maxExpand: 1000, maxSize: 30 });
       return true;
     } catch {
       wrapper.textContent = latex;
@@ -262,6 +263,7 @@ function renderTableBlock(block, parent) {
   table.appendChild(tbody);
   scroll.appendChild(table);
   parent.appendChild(scroll);
+  renderTextMathIfAvailable(table);
 }
 
 export function renderBlock(block, parent, context = {}, options = {}) {
@@ -693,7 +695,7 @@ export function renderQuestion(container, question, context = {}, options = {}) 
   }
 
   const state = { answered: false, result: null, selfMark: null };
-  const root = createEl('article', 'mq-question');
+  const root = createEl('article', 'mq-question mora-math-scope');
   const localContext = { ...context, question };
 
   if (options.questionNumber !== undefined) {

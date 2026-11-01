@@ -83,6 +83,7 @@
         panel.innerHTML=html;
         if (typeof window.renderMathInElement === 'function') {
           setTimeout(() => {
+            if(window.MoraFormatting){window.MoraFormatting.renderMath(panel);return;}
             window.renderMathInElement(panel, {
               throwOnError: false, delimiters: [
                 {left: '$$', right: '$$', display: true}, {left: '\\[', right: '\\]', display: true},

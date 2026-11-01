@@ -45,9 +45,9 @@
       .replace(/[ \t]{2,}/g, ' ');
   }
 
-  function normalizePlainMathText(text) {
+  function normalizePlainMathSource(text) {
     text = cleanDisplayText(text);
-    if (text.includes('$')) return text;
+    if (text.includes('$') || text.includes('\\(') || text.includes('\\[')) return text;
     const sup = {
       '\u207B': '-', '\u207A': '+', '\u2070': '0',
       '\u00B9': '1', '\u00B2': '2', '\u00B3': '3',
@@ -96,20 +96,21 @@
   }
 
   function formatQuestionText(text) {
-    text = normalizePlainMathText(text);
-    const lines = text.split('\n');
-    if (lines.length === 1) {
-      return `<span class="q-intro">${text}</span>`;
-    }
-    const intro = lines[0];
-    const stmts = lines.slice(1);
-    const introHtml = `<span class="q-intro">${intro}</span>`;
-    const stmtHtml = stmts.map(line => {
-      if (!line.trim()) return '';
-      return `<span class="q-stmt-block">${line.trim()}</span>`;
-    }).join('');
-    return introHtml + stmtHtml;
+    text = normalizePlainMathSource(text);
+    const pattern = window.MoraFormatting?.mathPattern?.() || /\$\$[\s\S]*?\$\$|\$[^$]+\$/g;
+    if (/<\/?[a-z][^>]*>/i.test(text.replace(pattern,''))) return renderLegacyHTML(text);
+    let last=0,body='';
+    const lines=part=>part.replace(/\n/g,'</span><span class="q-stmt-block">');
+    text.replace(pattern,(math,offset)=>{body+=lines(text.slice(last,offset))+math;last=offset+math.length;return math;});
+    body+=lines(text.slice(last));
+    return renderLegacyHTML(`<span class="q-intro">${body}</span>`);
   }
+
+  function renderLegacyHTML(value) {
+    return window.MoraFormatting ? window.MoraFormatting.html(value,true) : escapeHTML(value);
+  }
+
+  function normalizePlainMathText(value) { return renderLegacyHTML(normalizePlainMathSource(value)); }
 
   function escapeHTML(value) {
     return String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -118,7 +119,7 @@
   }
 
   function renderTextBlock(value) {
-    return escapeHTML(cleanDisplayText(value)).replace(/\n/g, '<br>');
+    return formatQuestionText(value);
   }
 
   Object.assign(helpers, {
@@ -130,7 +131,8 @@
     formatNakedExponents,
     formatQuestionText,
     escapeHTML,
-    renderTextBlock
+    renderTextBlock,
+    renderLegacyHTML
   });
 
   Object.assign(window, {
@@ -142,6 +144,7 @@
     formatNakedExponents,
     formatQuestionText,
     escapeHTML,
-    renderTextBlock
+    renderTextBlock,
+    renderLegacyHTML
   });
 })();
