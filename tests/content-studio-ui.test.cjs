@@ -16,7 +16,7 @@ const all=e=>[e,...e.children.flatMap(all)],text=e=>all(e).map(x=>x.textContent)
 async function settle(host,label){for(let i=0;i<2000;i++){if(text(host).includes(label))return;await new Promise(setImmediate);}assert.fail(text(host));}
 function ui(receipts=new Map(),indexedDB,workspaceHooks){
  const host=new Element('div'),calls=[],copied=[],writes=[],catalog=structuredClone(f.catalog),c={console,DOMException,AbortController,crypto:webcrypto,Blob,File,TextEncoder,Uint8Array,URL,setTimeout,clearTimeout,structuredClone,indexedDB,
-  navigator:{onLine:true,clipboard:{writeText:async value=>{copied.push(value);}}},document:{createElement:t=>new Element(t),createTextNode:t=>Object.assign(new Element('#text'),{textContent:t})},
+  AbortSignal,navigator:{onLine:true,clipboard:{writeText:async value=>{copied.push(value);}}},document:{createElement:t=>new Element(t),createTextNode:t=>Object.assign(new Element('#text'),{textContent:t})},
   sessionStorage:{getItem:k=>receipts.get(k)||null,setItem:(k,v)=>receipts.set(k,v),removeItem:k=>receipts.delete(k)},
   owner:f.admin,admin:true,authGeneration:0,SUPABASE_URL:'http://local.test',SUPABASE_ANON:'synthetic',confirm:()=>true,handlers:{}};
  c.window=c;c.getUserId=()=>c.owner;c.isAdmin=()=>c.admin;c.addEventListener=(n,fn)=>(c.handlers[n]||=[]).push(fn);c.removeEventListener=()=>{};
@@ -37,6 +37,9 @@ function ui(receipts=new Map(),indexedDB,workspaceHooks){
  }};
  c.fetch=async(url,options)=>{
   if(options.signal.aborted)throw new DOMException('Aborted','AbortError');
+  if(String(url).endsWith('/pdf.worker.min.js')){
+    assert.match(options.integrity,/^sha384-/);return new Response('synthetic worker');
+  }
   if(options.method==='PUT'){
     const slot=await f.manage(f.admin,'slot',{uploadId:c.slot});
     if(f.objects.has(slot.objectKey))return new Response(null,{status:412});

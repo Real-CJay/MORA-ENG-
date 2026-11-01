@@ -15,7 +15,7 @@ This is the current status. Superseded checkpoints are retained only in
 [the historical record](release-history-through-2026-10-29.md).
 
 - **Current work:** Owner-approved security follow-up: offline answers queued for
-  backend regrading, before continuing Android packaging. Stage 15 feasibility
+  backend regrading plus client/guest/browser hardening, before continuing Android packaging. Stage 15 feasibility
   evidence remains recorded. Stage 14 hosted release gates remain open; Stage 16–19 implementation
   has not begun. No public release is declared complete.
 - **Public app:** https://mora-eng.vercel.app — v114 / shell v122.
@@ -24,7 +24,11 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v145 / shell v153. Offline regrading is prepared locally;
+- **Local version:** v146 / shell v154. The local security batch adds inert labels,
+  account-pinned avatar completion, bounded/idempotent guest intake and compatible
+  browser policies/vendor integrity. Its guest migration/API are not activated
+  on the hosted app. Admin MFA enrollment/recovery and enforcement remain open;
+  see [security hardening](security-hardening.md). Offline regrading is prepared locally;
   its migration, Edge function and trusted grading registry are not activated on
   the hosted backend. Existing results remain device-reported until regraded.
   See [offline score integrity](offline-score-integrity.md) for scope, activation

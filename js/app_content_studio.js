@@ -180,19 +180,32 @@
 
   // ── PDF.js Loader ───────────────────────────────────────────────────
   let pdfjsLoaded = false;
+  let pdfjsLoading=null;
   async function loadPdfJs() {
     if (pdfjsLoaded) return;
-    return new Promise((resolve, reject) => {
+    if(pdfjsLoading)return pdfjsLoading;
+    pdfjsLoading = new Promise((resolve, reject) => {
       const script = el('script');
       script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-      script.onload = () => {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        pdfjsLoaded = true;
-        resolve();
+      script.integrity='sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e';
+      script.crossOrigin='anonymous';
+      script.onload = async () => {
+        try{
+          // Worker() has no SRI option. Fetch verified bytes first, including on
+          // a first visit before a service worker controls this page.
+          const response=await fetch('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',{
+            integrity:'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2',
+            mode:'cors',credentials:'omit',signal:AbortSignal.timeout(15000)});
+          if(!response.ok)throw Error('PDF_ENGINE_UNAVAILABLE');
+          const bytes=await response.arrayBuffer();
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([bytes],{type:'application/javascript'}));
+          pdfjsLoaded = true;resolve();
+        }catch{reject(Error('PDF_ENGINE_UNAVAILABLE'));}
       };
-      script.onerror = reject;
+      script.onerror = ()=>reject(Error('PDF_ENGINE_UNAVAILABLE'));
       document.head.appendChild(script);
-    });
+    }).catch(error=>{pdfjsLoading=null;throw error;});
+    return pdfjsLoading;
   }
 
   // ── Tab 1: Setup & Chunking ─────────────────────────────────────────

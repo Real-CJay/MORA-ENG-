@@ -28,6 +28,34 @@
   ],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "security-hardening": {
+      "revision": 1,
+      "paths": [
+        "auth.js",
+        "index.html",
+        "service-worker.js",
+        "vercel.json",
+        "api/guest-analytics.js",
+        "js/app_content_studio.js",
+        "supabase/migrations/*_guest_analytics_intake.sql",
+        "tests/security-hardening.test.cjs",
+        "tests/content-studio-ui.test.cjs",
+        "docs/security-hardening.md",
+        "docs/master-plan.md",
+        "tools/check_sync.py",
+        "tools/compatibility.json"
+      ],
+      "tests": [
+        "security-hardening",
+        "guest-statistics",
+        "content-studio",
+        "runtime",
+        "offline",
+        "sync"
+      ],
+      "manual": "Use the isolated synthetic browser/API/SQL fixture for inert weak-area labels, deduped and rejected guest requests, real SRI blocking and verified PDF worker loading; confirm anti-framing through the companion origin. Real-account avatar switching, Vercel headers, quotas behind the actual proxy and MFA enrollment/recovery remain separate hosted acceptance; no activation or release is implied."
+    }
+,
     "offline-regrading": {
       "revision": 1,
       "paths": [

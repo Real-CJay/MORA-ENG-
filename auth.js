@@ -303,19 +303,26 @@ function guestAlreadyImported() {
   try { return localStorage.getItem(GUEST_IMPORTED_KEY) === getGuestId(); } catch(e) { return false; }
 }
 
+let _guestAnalyticsRetryAt=0;
 async function dbSaveGuestAnalyticsSession(session) {
   if (!session || session.analytics_sent) return false;
-  const { error } = await dbRun('dbSaveGuestAnalyticsSession', () => _sb.from('guest_quiz_sessions').insert({
-    guest_id: session.guest_id || getGuestId(),
-    subject: session.subject,
-    app_mode: session.app_mode,
-    score: session.score,
-    total: session.total,
-    time_taken: session.time_taken,
-    countdown_limit: session.countdown_limit,
-    completed_at: session.completed_at
-  }));
-  return !error;
+  if(Date.now()<_guestAnalyticsRetryAt)return false;
+  try{
+    const response=await fetch('/api/guest-analytics',{method:'POST',credentials:'same-origin',
+      signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json'},body:JSON.stringify({
+        operationId:session.local_id,guestId:session.guest_id||getGuestId(),subject:session.subject,
+        appMode:session.app_mode,score:session.score,total:session.total,timeTaken:session.time_taken,
+        countdownLimit:session.countdown_limit,completedAt:session.completed_at})});
+    if(!response.ok){
+      if(![400,409,413].includes(response.status)){
+        const seconds=Math.min(3600,Math.max(1,Number(response.headers.get('Retry-After'))||30));
+        _guestAnalyticsRetryAt=Date.now()+seconds*1000;
+      }
+      return false;
+    }
+    const data=await response.json();
+    return data?.operationId===session.local_id;
+  }catch{_guestAnalyticsRetryAt=Date.now()+30000;return false;}
 }
 
 async function dbSyncGuestAnalytics() {
@@ -323,6 +330,7 @@ async function dbSyncGuestAnalytics() {
   const sessions = getGuestSessions();
   let changed = false;
   for (const session of sessions) {
+    if(Date.now()<_guestAnalyticsRetryAt)break;
     if (!session.analytics_sent && await dbSaveGuestAnalyticsSession(session)) {
       session.analytics_sent = true;
       changed = true;
@@ -1671,6 +1679,8 @@ async function uploadProfileAvatar(input) {
     alert('Please sign in before uploading a profile picture.');
     return;
   }
+  const owner=getUserId(),generation=authGeneration;
+  const current=()=>getUserId()===owner&&authGeneration===generation;
   if (!file.type.startsWith('image/')) {
     alert('Please choose an image file.');
     input.value = '';
@@ -1683,10 +1693,12 @@ async function uploadProfileAvatar(input) {
   }
 
   const ext = (file.name.split('.').pop() || 'png').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'png';
-  const objectPath = `${getUserId()}/avatar-${Date.now()}.${ext}`;
+  const objectPath = `${owner}/avatar-${Date.now()}.${ext}`;
   const { error } = await _sb.storage
     .from('profile-avatars')
     .upload(objectPath, file, { cacheControl: '3600', upsert: true, contentType: file.type });
+
+  if(!current())return;
 
   if (error) {
     alert('Avatar upload is not ready yet. Create a Supabase Storage bucket named profile-avatars and allow users to upload their own folder.');
@@ -2212,10 +2224,15 @@ async function renderWeakAreasPage() {
   return `<div class="lp-page"><div class="lp-page-head"><div><h1>Weak Areas</h1><p>Built from question performance data</p></div></div>
     <div class="lp-two-col"><section class="lp-panel"><h2>Weak Subjects</h2>${renderAreaTable(s.weak.weakSubjects)}</section><section class="lp-panel"><h2>Weak Sections</h2>${renderAreaTable(s.weak.weakSections)}</section></div>
     <section class="lp-panel"><h2>Weak Subsections</h2>${renderAreaTable(s.weak.weakSubsections)}</section>
-    <section class="lp-panel"><h2>Frequently Missed Questions</h2>${s.weak.weakQuestions.length ? s.weak.weakQuestions.map(q => `<div class="lp-weak-q"><b>${lpEscape(q.unitLabel)}</b><p>${lpEscape(q.text).slice(0,180)}</p><span>${q.accuracy}% accuracy &middot; ${q.incorrect} incorrect &middot; ${q.attempts} attempts</span><button onclick="askJanudaAbout('${lpEscape(q.unitLabel)}')">Ask Januda</button></div>`).join('') : '<p class="muted">No missed questions yet.</p>'}</section>
+    <section class="lp-panel"><h2>Frequently Missed Questions</h2>${s.weak.weakQuestions.length ? s.weak.weakQuestions.map(q => `<div class="lp-weak-q"><b>${lpEscape(q.unitLabel)}</b><p>${lpEscape(q.text).slice(0,180)}</p><span>${q.accuracy}% accuracy &middot; ${q.incorrect} incorrect &middot; ${q.attempts} attempts</span><button type="button" data-ask-januda-area="${lpEscape(q.unitLabel)}">Ask Januda</button></div>`).join('') : '<p class="muted">No missed questions yet.</p>'}</section>
     <div class="lp-action-row"><button onclick="practiceWeakArea()">Practice Weak Questions</button><button onclick="retryIncorrectFromHistory()">Retry Incorrect Questions</button><button onclick="openJanudaChat()">Ask AI Tutor About Weak Areas</button></div>
   </div>`;
 }
+
+document.addEventListener('click',event=>{
+  const button=event.target.closest?.('[data-ask-januda-area]');
+  if(button)askJanudaAbout(button.getAttribute('data-ask-januda-area'));
+});
 
 function practiceWeakArea() {
   state.screen = 'landing';
