@@ -123,14 +123,29 @@
   return Object.assign(Object.create(null),{delimiters:delimiters.map(x=>({...x})),throwOnError:false,strict:'ignore',output:'htmlAndMathml',
    maxExpand:1000,maxSize:30,macros:Object.create(null)},extra,{trust:false});
  }
+ function clearMathFailure(host,kind){
+  for(const child of [...(host.children||[])])if(child.getAttribute?.('data-mora-math-warning')===kind)child.remove();
+ }
+ function mathFailure(host,kind='inline'){
+  clearMathFailure(host,kind);
+  const doc=host.ownerDocument||root.document;if(!doc?.createElement)return;
+  const note=doc.createElement('span');note.className='format-warning';note.setAttribute('role','note');
+  note.setAttribute('data-mora-math-warning',kind);note.style.display='block';
+  note.textContent='Some math could not be rendered. The original text is retained.';host.appendChild(note);
+ }
  function renderMath(host){
   if(!host||typeof root.renderMathInElement!=='function')return false;
   // Each question owns macro state; definitions cannot alter later questions.
   const scopes=[...(host.querySelectorAll?.('.mora-math-scope')||[])];
-  root.renderMathInElement(host,mathOptions({ignoredClasses:['katex','mora-math-scope']}));
-  for(const scope of scopes)root.renderMathInElement(scope,mathOptions({ignoredClasses:['katex','mora-math-scope']}));
-  return true;
+  const renderOne=target=>{
+   clearMathFailure(target,'inline');
+   try{root.renderMathInElement(target,mathOptions({ignoredClasses:['katex','katex-error','mora-math-scope','mq-math-display','mq-math-inline']}));return true;}
+   catch{mathFailure(target);return false;}
+  };
+  let complete=renderOne(host);
+  for(const scope of scopes)complete=renderOne(scope)&&complete;
+  return complete;
  }
- const api={html,inspect,protectMath,mathPattern,mathOptions,renderMath,attribute,styles,urlAllowed,tags:tags.slice()};
+ const api={html,inspect,protectMath,mathPattern,mathOptions,renderMath,mathFailure,attribute,styles,urlAllowed,tags:tags.slice()};
  root.MoraFormatting=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(globalThis);

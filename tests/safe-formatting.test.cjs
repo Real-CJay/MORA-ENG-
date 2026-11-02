@@ -90,3 +90,42 @@ test('valid V2 content accepts toolbar insertion and table equations without int
   assert.ok(host.querySelector('table .katex'));assert.equal(host.querySelector('img'),null);assert.ok(host.textContent.includes('<img src=x onerror=alert(1)>'));
  }finally{dom.window.close();}
 });
+
+test('a real KaTeX stack failure preserves safe question content and cannot stop the following question',()=>{
+ const {w,f,dom}=environment();try{
+  const host=w.document.createElement('div'),source='$'+'{'.repeat(2000)+'x'+'}'.repeat(2000)+'$';w.document.body.append(host);
+  host.innerHTML='<section class="mora-math-scope"><strong>Preserved</strong><table><tr><td>Cell</td></tr></table>'+f.html(source)+
+   '<button>Answer</button></section><section class="mora-math-scope">$x^2$</section>';
+  const first=host.children[0],next=host.children[1],button=first.querySelector('button');let actions=0;button.addEventListener('click',()=>actions++);
+  assert.equal(f.renderMath(host),false);assert.ok(first.textContent.includes(source));assert.ok(first.querySelector('strong'));assert.ok(first.querySelector('table'));
+  assert.equal(first.querySelectorAll('[data-mora-math-warning="inline"]').length,1);assert.ok(next.querySelector('.katex'));button.click();assert.equal(actions,1);
+  assert.equal(f.renderMath(host),false);assert.equal(first.querySelectorAll('[data-mora-math-warning="inline"]').length,1);
+  first.replaceChildren(w.document.createTextNode('$y^2$'));assert.equal(f.renderMath(host),true);assert.ok(first.querySelector('.katex'));assert.equal(first.querySelector('.format-warning'),null);
+ }finally{dom.window.close();}
+});
+
+test('V2 math blocks show a safe failure notice once without rerendering a loaded failing engine',async()=>{
+ const {w,f,dom}=environment();try{
+  w.eval(read('js/question_renderer.js').replace(/^export /gm,''));const host=w.document.createElement('div');w.document.body.append(host);
+  const render=w.katex.render,source='{'.repeat(2000)+'x'+'}'.repeat(2000);let calls=0;
+  w.katex.render=(...args)=>{calls++;return render(...args);};
+  w.renderBlock({type:'math',latex:source},host);await Promise.resolve();assert.equal(calls,1);assert.ok(host.textContent.includes(source));
+  assert.equal(host.querySelectorAll('[data-mora-math-warning="block"]').length,1);
+  f.renderMath(host);assert.equal(host.querySelectorAll('[data-mora-math-warning="block"]').length,1);
+  w.renderBlock({type:'math',latex:'x^2'},host);assert.ok(host.querySelector('.katex'));
+ }finally{dom.window.close();}
+});
+
+test('parent render passes keep one failure notice per V2 text/table block and leave failed typed math literal',()=>{
+ const {w,f,dom}=environment();try{
+  w.eval(read('js/question_renderer.js').replace(/^export /gm,''));const host=w.document.createElement('div'),article=w.document.createElement('article');
+  article.className='mora-math-scope';host.append(article);w.document.body.append(host);const source='$'+'{'.repeat(2000)+'x'+'}'.repeat(2000)+'$';
+  w.renderBlock({type:'text',value:source},article);w.renderBlock({type:'table',rows:[[source]]},article);
+  const typed=w.document.createElement('div');typed.className='mq-math-display';typed.textContent='$y^2$';f.mathFailure(typed,'block');article.append(typed);
+  assert.equal(host.querySelectorAll('[data-mora-math-warning]').length,3);
+  assert.equal(f.renderMath(host),false);assert.equal(host.querySelectorAll('[data-mora-math-warning]').length,3);assert.equal(typed.querySelector('.katex'),null);assert.ok(typed.textContent.includes('$y^2$'));
+  assert.equal(f.renderMath(host),false);assert.equal(host.querySelectorAll('[data-mora-math-warning]').length,3);
+  const paragraph=article.querySelector('.mq-text-block');paragraph.replaceChildren(w.document.createTextNode('$x^2$'));f.renderMath(host);
+  assert.equal(paragraph.querySelector('[data-mora-math-warning]'),null);assert.ok(paragraph.querySelector('.katex'));assert.equal(host.querySelectorAll('[data-mora-math-warning]').length,2);
+ }finally{dom.window.close();}
+});

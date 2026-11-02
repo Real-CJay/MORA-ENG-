@@ -13,7 +13,7 @@ require('../js/content_schema.js').validate(pack);
 const saveButton='<button id="save-offline">Save synthetic demo offline</button><p id="offline-status" role="status"></p>';
 const saveScript=`<script>document.getElementById('save-offline').onclick=async()=>{const status=document.getElementById('offline-status');try{await navigator.serviceWorker.register('/fixture-worker.js');await navigator.serviceWorker.ready;status.textContent='Synthetic formatting demo ready offline.';}catch{status.textContent='Offline preparation failed.';}};</script>`;
 function studio(){return curriculum.html().replace('</head>',style+scripts+'</head>').replace('<div id="host">',
- '<p><a href="/formatting-check">Open synthetic formatting/security demo</a></p>'+saveButton+'<button id="load-synthetic">Load synthetic JSON into the open editor</button><div id="host">')
+ '<p><a href="/formatting-check">Open synthetic formatting/security demo</a> · <a href="/formatting-recovery">Open synthetic math recovery check</a></p>'+saveButton+'<button id="load-synthetic">Load synthetic JSON into the open editor</button><div id="host">')
  .replace('</body>',`<script>document.getElementById('load-synthetic').onclick=()=>{const field=[...document.querySelectorAll('textarea')].find(t=>t.name==='full_json')||[...document.querySelectorAll('textarea')].find(t=>t.placeholder.includes('schemaVersion'));if(field){field.value=${safeJSON(JSON.stringify(pack,null,2))};field.dispatchEvent(new Event('input',{bubbles:true}));const pos=field.value.indexOf('Insert here: ')+13;field.setSelectionRange(pos,pos);field.focus();}};</script>`+saveScript+'</body>');}
 function demo(view){
  const f=harness(undefined,false),q=f.q;q.text='<p style="text-align:center"><strong>Rich text</strong> · x<sup>2</sup> · H<sub>2</sub>O</p><table style="border-collapse:collapse"><tr><th colspan="2">Synthetic values</th></tr><tr><td>A</td><td>B</td></tr></table>'+
@@ -29,13 +29,29 @@ function demo(view){
   window.openImgViewer=()=>{};window.toggleFlagUI=()=>{};window.toggleDirectoryQuestion=()=>{};window.askJanudaFromDirectory=()=>{};</script>`+
   (view==='v2'?`<script type="module">import {renderQuestion} from '/js/question_renderer.js';const content=document.getElementById('content'),pack=${safeJSON(v2Pack)};renderQuestion(content,pack.questions[0],pack,{locked:true});${proof}</script>`:'');
 }
+function recovery(){
+ return '<!doctype html><meta charset="utf-8"><title>Synthetic math failure recovery</title>'+style+scripts+
+  '<style>body{font:17px system-ui;max-width:960px;margin:24px auto;padding:16px}section,article{border:1px solid #94a3b8;margin:12px 0;padding:12px}.raw-source,#typed-bad{white-space:nowrap;overflow:auto;max-width:100%}button{padding:10px;margin:6px}.format-warning{display:block;color:#92400e}#recovery-proof{padding:12px;background:#eff6ff}</style>'+
+  '<h1>Synthetic math failure recovery</h1><p>Real KaTeX and renderer code. Synthetic content only; no backend or progress saves.</p><p id="recovery-proof">Checking…</p>'+
+  '<main id="legacy"><section class="mora-math-scope"><strong>Legacy question: formatting and actions stay usable</strong><p id="bad-source" class="raw-source"></p><button id="answer-test">Try answer action</button><span id="action-status">Actions: 0</span></section>'+
+  '<section class="mora-math-scope">Following question: <span>\\(x^2\\)</span></section></main>'+
+  '<article id="typed"><strong>V2 typed math failure</strong><div id="typed-bad"></div><p>Following V2 formula:</p><div id="typed-good"></div></article>'+
+  '<button id="render-again">Rerender</button><button id="recover">Replace failed formulas</button>'+saveButton+saveScript+
+  `<script type="module">import {renderBlock} from '/js/question_renderer.js';
+  const source='{'.repeat(6000)+'x'+'}'.repeat(6000),legacy=document.getElementById('legacy'),typed=document.getElementById('typed'),bad=document.getElementById('bad-source'),typedBad=document.getElementById('typed-bad');
+  bad.textContent='$'+source+'$';renderBlock({type:'math',latex:source},typedBad);renderBlock({type:'math',latex:'x^2'},document.getElementById('typed-good'));
+  function run(){MoraFormatting.renderMath(legacy);MoraFormatting.renderMath(typed);document.getElementById('recovery-proof').textContent='Warnings: '+document.querySelectorAll('[data-mora-math-warning]').length+' · rendered equations: '+document.querySelectorAll('.katex').length;}
+  let actions=0;document.getElementById('answer-test').onclick=()=>{document.getElementById('action-status').textContent='Actions: '+(++actions);};
+  document.getElementById('render-again').onclick=run;document.getElementById('recover').onclick=()=>{bad.textContent='$y^2$';typedBad.replaceChildren();renderBlock({type:'math',latex:'y^2'},typedBad);run();};run();</script>`;
+}
 const fonts=fs.readdirSync(path.join(root,'vendor/katex/fonts')).filter(x=>x.endsWith('.woff2')).map(x=>'/vendor/katex/fonts/'+x);
-const cacheURLs=['/','/formatting-check',...['practice','review','exam','browse','directory','v2'].map(x=>'/formatting-check?view='+x),...assets,...fonts];
-const worker=`const CACHE='synthetic-safe-formatting-v149';self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(${JSON.stringify(cacheURLs)})).then(()=>self.skipWaiting())));self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));self.addEventListener('fetch',event=>event.respondWith(fetch(event.request).catch(()=>caches.match(event.request))));`;
+const cacheURLs=['/','/formatting-check','/formatting-recovery',...['practice','review','exam','browse','directory','v2'].map(x=>'/formatting-check?view='+x),...assets,...fonts];
+const worker=`const CACHE='synthetic-safe-formatting-v150';self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(${JSON.stringify(cacheURLs)})).then(()=>self.skipWaiting())));self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));self.addEventListener('fetch',event=>event.respondWith(fetch(event.request).catch(()=>caches.match(event.request))));`;
 http.createServer((req,res)=>{try{
  const url=new URL(req.url,'http://127.0.0.1:4253');res.setHeader('Cache-Control','no-store');
  if(url.pathname==='/'){res.setHeader('Content-Type','text/html');res.end(studio());return;}
  if(url.pathname==='/formatting-check'){res.setHeader('Content-Type','text/html');res.end(demo(url.searchParams.get('view')));return;}
+ if(url.pathname==='/formatting-recovery'){res.setHeader('Content-Type','text/html');res.end(recovery());return;}
  if(url.pathname==='/fixture-worker.js'){res.setHeader('Content-Type','text/javascript');res.end(worker);return;}
  const pathname=decodeURIComponent(url.pathname),file=path.resolve(root,'.'+pathname);
  if(!file.startsWith(root+path.sep)||!assets.includes(pathname)&&!fonts.includes(pathname)){res.writeHead(404).end();return;}

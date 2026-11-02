@@ -180,7 +180,11 @@ function renderMathBlock(block, parent) {
       return true;
     } catch {
       wrapper.textContent = latex;
-      return false;
+      if (window.MoraFormatting?.mathFailure) window.MoraFormatting.mathFailure(wrapper, 'block');
+      else wrapper.appendChild(createEl('span', 'format-warning', 'Some math could not be rendered. The original text is retained.'));
+      // A loaded renderer failed; preserve the fallback instead of retrying it
+      // immediately through the library-readiness promise.
+      return true;
     }
   }
 
@@ -233,7 +237,7 @@ export function renderCodeBlock(block, options = {}) {
 function renderTableBlock(block, parent) {
   const rows = Array.isArray(block?.rows) ? block.rows : [];
   const scroll = createEl('div', 'mq-table-scroll');
-  const table = createEl('table', 'mq-table');
+  const table = createEl('table', 'mq-table mora-math-scope');
   const useHeader = Boolean(block?.header) && rows.length > 0;
   const bodyRows = useHeader ? rows.slice(1) : rows;
 
@@ -269,7 +273,7 @@ function renderTableBlock(block, parent) {
 export function renderBlock(block, parent, context = {}, options = {}) {
   if (block === null || block === undefined) return;
   if (typeof block === 'string' || typeof block === 'number') {
-    const paragraph = createEl('p', 'mq-text-block');
+    const paragraph = createEl('p', 'mq-text-block mora-math-scope');
     paragraph.textContent = String(block);
     renderTextMathIfAvailable(paragraph);
     parent.appendChild(paragraph);
@@ -278,7 +282,7 @@ export function renderBlock(block, parent, context = {}, options = {}) {
 
   const type = block.type;
   if (type === 'text') {
-    const paragraph = createEl(block.inline ? 'span' : 'p', 'mq-text-block');
+    const paragraph = createEl(block.inline ? 'span' : 'p', 'mq-text-block mora-math-scope');
     paragraph.textContent = getBlockText(block);
     renderTextMathIfAvailable(paragraph);
     parent.appendChild(paragraph);

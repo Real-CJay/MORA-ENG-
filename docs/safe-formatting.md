@@ -2,7 +2,8 @@
 
 Owner-approved local security follow-up, 2026-11-01: preserve rich formatting,
 provide a formula/symbol toolbar, and prevent executable question markup.
-Local package: v149 / shell v157. Nothing in this work deploys, pushes, changes
+Local package: v150 / shell v158 (original formatting/toolbar checkpoint v149).
+Nothing in this work deploys, pushes, changes
 hosted settings or migrates saved questions, scores or progress.
 
 ## What authors can use
@@ -66,6 +67,26 @@ The matching Edge validator is prepared locally; the hosted endpoint and older
 public clients have not received this patch. This is defense against executable
 content, not a claim that the entire application is impossible to compromise.
 
+### Renderer failure containment — v150, 2026-11-02
+
+A synthetic expression with 2000 nested groups caused a real KaTeX RangeError
+despite `maxExpand:1000`, aborting the following question's rendering. The shared
+autorender now catches unexpected failures per question scope, retains the safe
+source/formatting/actions and appends one generic notice. Later question scopes
+still render. Retrying cannot duplicate notices; replacing the source and
+rerendering clears the inline notice. V2 math blocks similarly keep a source
+fallback and notice, without immediately retrying a loaded failing renderer.
+Later autorender passes preserve the V2 block notice until that block is replaced.
+V2 text/table blocks own separate autorender scopes so parent passes cannot
+duplicate their notices. Already rendered/error output and typed math wrappers
+are skipped during autorender, keeping a typed failure's raw source literal.
+
+This contains exceptions; it does not provide a hard CPU deadline for expensive
+valid expressions. KaTeX's [security options](https://katex.org/docs/security.html)
+cover expansion loops, visual size and trusted extensions, not complete worker
+isolation. No new formula-length/nesting policy, scoring behavior or stored
+question data is introduced in this follow-up.
+
 ## Pinned dependencies and provenance
 
 - KaTeX **0.19.1**, DOMPurify **3.4.17**, parse5 **8.0.1**.
@@ -116,3 +137,12 @@ draft in the same way. Insert a formula, wait for the existing autosave status,
 reload/Restore and validate. Do not upload/publish during this check. Existing
 workspace persistence suites cover the input handler; a live account round-trip
 is outside the synthetic browser fixture's scope.
+
+For failure recovery, open `http://127.0.0.1:4253/formatting-recovery` while the
+fixture server runs. Expect two warnings and two rendered equations, retaining
+rich labels and the raw failed source. Click **Try answer action**, then
+**Rerender**: the action count becomes one and warnings stay at two. Click
+**Replace failed formulas**: expect zero warnings and four equations. This uses
+actual KaTeX failures for legacy and V2 math, synthetic content and no saves.
+The browser fixture uses 6000 nested groups because browser and Node stack limits
+differ; the focused Node regression reproduces the failure with 2000 groups.

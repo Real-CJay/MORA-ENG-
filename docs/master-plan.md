@@ -9,7 +9,7 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-### Status at a glance — 2026-11-01
+### Status at a glance — 2026-11-02
 
 This is the current status. Superseded checkpoints are retained only in
 [the historical record](release-history-through-2026-10-29.md).
@@ -24,7 +24,11 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v149 / shell v157. Owner-approved rich formatting now passes
+- **Local version:** v150 / shell v158. Unexpected KaTeX failures now stay within
+  their question and show a safe source-retained notice; following questions
+  continue rendering. V2 math blocks retain the same fallback without immediately
+  retrying a failed loaded engine. No new formula restrictions or data changes.
+  The preceding v149 rich-formatting repair passes
   through a shared safe HTML policy; the local upload validator rejects encoded
   script links and other executable markup. Content Studio has an offline,
   searchable KaTeX toolbar (901 examples / 17 categories), common formula buttons
