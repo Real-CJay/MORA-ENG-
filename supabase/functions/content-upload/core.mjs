@@ -57,7 +57,11 @@ export function controlJSON(text) {
 }
 
 export function configuredUploadOrigins(primary, preview, local) {
-  const origins = (primary || '').split(',').map(x => x.trim()).filter(Boolean);
+  const origins = (primary || '').split(',').map(x => x.trim()).filter(exact => {
+    try { const u = new URL(exact); return u.origin === exact && (u.protocol === 'https:' ||
+      u.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(u.hostname)); }
+    catch { return false; }
+  });
   for (const exact of (preview || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 4)) {
     try {
       const url = new URL(exact);
@@ -87,63 +91,76 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
       const token = request.headers.get('authorization');
       if (!/^Bearer [^\s]+$/.test(token || '')) throw new UploadError('SIGN_IN_REQUIRED', 401);
       const actor = await authenticate(token);
+      const ensureAccess = async () => {
+        if (await authenticate(token) !== actor) throw new UploadError('SIGN_IN_REQUIRED', 401);
+      };
+      const privileged = async (operation, ...args) => { await ensureAccess(); return operation(...args); };
+      // Storage/validation can be slow. Recheck the exact original bearer on
+      // both sides, before releasing bytes/tickets or continuing a mutation.
+      const checkedStorage = Object.create(storage || null);
+      for (const name of ['read','exists','ticket','remove']) if (typeof storage?.[name] === 'function') {
+        checkedStorage[name] = async (...args) => {
+          await ensureAccess(); const value = await storage[name](...args); await ensureAccess(); return value;
+        };
+      }
       const input = controlJSON(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBytes(request.body, 262144)));
       if (Object.keys(input).sort().join(',') !== 'action,payload' || !input.payload || typeof input.payload !== 'object') throw new UploadError('INVALID_INPUT');
       if (!['begin', 'reserve', 'status', 'complete', 'validate', 'preview', 'listDrafts', 'hideDraft', 'restoreDraft', 'deleteDraft', 'publishStatus', 'publish'].includes(input.action)) throw new UploadError('INVALID_ACTION');
       const rpc = async (action, payload) => {
-        const result = await manage(actor, action, payload);
+        const result = await privileged(manage, actor, action, payload);
         if (result?.error) throw new UploadError(result.error, result.error === 'UPLOAD_RATE_LIMIT' ? 429 : 409);
         return result;
       };
       let result;
       if (input.action === 'complete') {
         const slot = await rpc('slot', input.payload);
-        const bytes = await storage.read(slot);
+        const bytes = await checkedStorage.read(slot);
         if (bytes.length !== slot.bytes || await sha256(bytes) !== slot.sha256) throw new UploadError('UPLOAD_INTEGRITY', 409);
         result = await rpc('stored', { uploadId: slot.uploadId, bytes: bytes.length, sha256: slot.sha256 });
       } else if (input.action === 'preview') {
         const slot = await rpc('slot', input.payload);
         const draft = await rpc('status', { draftId: slot.draftId });
         if (draft.state !== 'validated') throw new UploadError('UPLOAD_NOT_VALIDATED', 409);
-        const bytes = await storage.read(slot);
+        const bytes = await checkedStorage.read(slot);
         if (bytes.length !== slot.bytes || await sha256(bytes) !== slot.sha256) throw new UploadError('UPLOAD_INTEGRITY', 409);
         await rpc('slot', input.payload); // Recheck access after slow storage read.
+        await ensureAccess();
         return new Response(bytes, { headers: { ...headers, 'Content-Type': slot.mime, 'X-Content-Type-Options': 'nosniff' } });
       } else if (input.action === 'validate') {
         if (Object.keys(input.payload).join(',') !== 'draftId') throw new UploadError('INVALID_INPUT');
         await rpc('status', {draftId:input.payload.draftId});
-        const draft = await freeze(actor, input.payload.draftId);
+        const draft = await privileged(freeze, actor, input.payload.draftId);
         if (draft.error) throw new UploadError(draft.error, 429);
         const { validateDraft } = await import('./validation.mjs');
-        const v = await validateDraft(draft, storage, { inventory, validateImage });
-        result = await setDiagnostics(actor, draft.draftId, draft.validationToken, v.state, v.manifestHash, v.diagnostics);
+        const v = await validateDraft(draft, checkedStorage, { inventory, validateImage });
+        result = await privileged(setDiagnostics, actor, draft.draftId, draft.validationToken, v.state, v.manifestHash, v.diagnostics);
       } else if (['hideDraft','restoreDraft','deleteDraft'].includes(input.action)) {
         if (Object.keys(input.payload).join(',') !== 'draftId' || typeof input.payload.draftId !== 'string') throw new UploadError('INVALID_INPUT');
         if (!lifecycle) throw new UploadError('UPLOAD_MANAGEMENT_UNAVAILABLE',503);
         if (input.action !== 'deleteDraft') {
-          result = await lifecycle(actor,input.action === 'hideDraft' ? 'hide' : 'restore',input.payload.draftId);
+          result = await privileged(lifecycle, actor,input.action === 'hideDraft' ? 'hide' : 'restore',input.payload.draftId);
         } else {
-          const removal = await lifecycle(actor,'startDelete',input.payload.draftId);
+          const removal = await privileged(lifecycle, actor,'startDelete',input.payload.draftId);
           if (removal.deleted) result = { draftId: removal.draftId, deleted: true };
           else if (!removal.ready) result = { draftId: removal.draftId, deleted: false, deleteAfter: removal.deleteAfter };
           else {
             // Keys originate in the owner-checked database operation, never input.
             // Remove at most four objects at once; a failed batch keeps its tombstone.
             for (let i=0;i<removal.uploads.length;i+=4) await Promise.all(removal.uploads.slice(i,i+4).map(slot=>
-              storage.remove({objectKey:`drafts/${removal.draftId}/${slot.uploadId}`})));
-            result = await lifecycle(actor,'finishDelete',removal.draftId);
+              checkedStorage.remove({objectKey:`drafts/${removal.draftId}/${slot.uploadId}`})));
+            result = await privileged(lifecycle, actor,'finishDelete',removal.draftId);
           }
         }
       } else if (input.action === 'listDrafts') {
         if (Object.keys(input.payload).length !== 0) throw new UploadError('INVALID_INPUT');
-        result = await listDrafts(actor);
+        result = await privileged(listDrafts, actor);
       } else if (input.action === 'publishStatus') {
         if (Object.hasOwn(input.payload,'placementId')) {
           if (Object.keys(input.payload).sort().join(',') !== 'bucket,entryId,moduleKey,placementId' || Object.values(input.payload).some(v=>typeof v!=='string')) throw new UploadError('INVALID_INPUT');
-          result = await scopeStatus(actor,input.payload);
+          result = await privileged(scopeStatus, actor,input.payload);
         } else {
           if (Object.keys(input.payload).join(',') !== 'moduleKey' || typeof input.payload.moduleKey !== 'string') throw new UploadError('INVALID_INPUT');
-          result = await publicationStatus(actor, input.payload.moduleKey);
+          result = await privileged(publicationStatus, actor, input.payload.moduleKey);
         }
       } else if (input.action === 'publish') {
         if (Object.keys(input.payload).sort().join(',') !== 'draftId,expectedRevision,operationId'
@@ -152,15 +169,15 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
         const draft = await rpc('status', { draftId: input.payload.draftId });
         if (draft.state !== 'validated') throw new UploadError('PUBLICATION_NOT_VALIDATED', 409);
         for (let i = 0; i < draft.uploads.length; i += 8) {
-          await Promise.all(draft.uploads.slice(i, i + 8).map(slot => storage.exists({ ...slot, objectKey: `drafts/${draft.draftId}/${slot.uploadId}` })));
+          await Promise.all(draft.uploads.slice(i, i + 8).map(slot => checkedStorage.exists({ ...slot, objectKey: `drafts/${draft.draftId}/${slot.uploadId}` })));
         }
         // Never rely on an older, more permissive validation receipt at release.
         const { validateDraft } = await import('./validation.mjs');
-        const checked = await validateDraft(draft, storage, { inventory, validateImage });
+        const checked = await validateDraft(draft, checkedStorage, { inventory, validateImage });
         if (checked.state !== 'validated') throw new UploadError('PUBLICATION_NOT_VALIDATED',409);
         if (!checked.diagnostics.publicationEligible) throw new UploadError('PUBLICATION_PREVIEW_ONLY',409);
         if (checked.diagnostics.contentFormat === 'v2' && !allowV2Publication) throw new UploadError('V2_PUBLICATION_DISABLED',409);
-        result = await publish(actor, input.payload.operationId, input.payload.draftId, input.payload.expectedRevision);
+        result = await privileged(publish, actor, input.payload.operationId, input.payload.draftId, input.payload.expectedRevision);
         if(registerGrading){
           // Publication has committed. A grading failure must not claim it was
           // rolled back. Retrying the same publication also retries key setup.
@@ -169,8 +186,11 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
         }
       } else {
         result = await rpc(input.action, input.payload);
-        if (input.action === 'reserve' && result.state === 'reserved') result = { ...result, ...await storage.ticket(result) };
+        if (input.action === 'reserve' && result.state === 'reserved') result = { ...result, ...await checkedStorage.ticket(result) };
       }
+      // A committed publication still returns its idempotent receipt. Revocation
+      // cannot undo that commit; private read responses must pass a fresh check.
+      if (input.action !== 'publish') await ensureAccess();
       const { objectKey: _privateKey, ...publicResult } = result;
       return reply(publicResult);
     } catch (error) {

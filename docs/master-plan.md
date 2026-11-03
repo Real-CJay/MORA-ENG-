@@ -32,6 +32,11 @@ This is the current status. Superseded checkpoints are retained only in
   Input/output limits affect display only; stored questions, scoring, keys,
   progress and hosted services remain unchanged. See [safe formatting](safe-formatting.md)
   for deadlines, evidence and remaining browser/memory limits.
+  A further local backend/security batch rechecks admin authorization around slow
+  private work, hardens grading intake/limiter handling and deployment exclusions,
+  and adds runtime/history credential checks. Hosted inspection was read-only;
+  MFA/regrading/public activation remain pending. Frontend version is unchanged.
+  See [security precautions](security-boundary-review.md) for evidence and holds.
   The preceding v150 contains unexpected KaTeX failures within their question.
   The preceding v149 rich-formatting repair passes
   through a shared safe HTML policy; the local upload validator rejects encoded

@@ -1,17 +1,18 @@
 // Delivery and upload share the explicitly configured local/preview origins.
 // Keep delivery-specific production origins additive, without host wildcards.
 export function configuredDeliveryOrigins(upload, delivery, preview, local) {
-  const origins = [upload, delivery].filter(Boolean).join(',').split(',').map(x => x.trim()).filter(Boolean);
+  // Remain independent of the private upload validator and its image decoders.
+  const origins = [upload, delivery].filter(Boolean).join(',').split(',').map(x => x.trim()).filter(exact => {
+    try { const u = new URL(exact); return u.origin === exact && (u.protocol === 'https:' ||
+      u.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(u.hostname)); }
+    catch { return false; }
+  });
   for (const exact of (preview || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 4)) {
-    try {
-      const url = new URL(exact);
-      if (url.protocol === 'https:' && url.origin === exact) origins.push(exact);
-    } catch { /* Invalid optional preview origin stays denied. */ }
+    try { const u = new URL(exact); if (u.protocol === 'https:' && u.origin === exact) origins.push(exact); }
+    catch { /* Invalid optional preview origin stays denied. */ }
   }
-  try {
-    const url = new URL(local);
-    if (url.protocol === 'http:' && url.hostname === 'localhost' && url.origin === local) origins.push(local);
-  } catch { /* Invalid optional local origin stays denied. */ }
+  try { const u = new URL(local); if (u.protocol === 'http:' && u.hostname === 'localhost' && u.origin === local) origins.push(local); }
+  catch { /* Invalid optional local origin stays denied. */ }
   return [...new Set(origins)];
 }
 
@@ -22,9 +23,11 @@ export class DeliveryError extends Error {
 export function createHandler({ origins, resolve, storage }) {
   return async function handler(req) {
     const origin = req.headers.get('Origin') || '';
-    const isAllowed = origins.includes(origin) || origins.includes('*');
+    const isAllowed = origins.includes(origin);
     const corsHeaders = {
       'Vary': 'Origin',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
       ...(isAllowed && origin ? { 'Access-Control-Allow-Origin': origin } : {}),
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
       'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

@@ -35,7 +35,8 @@ function ui(receipts=new Map(),indexedDB,workspaceHooks){
   if(c.loseWrite){c.loseWrite=false;throw Error('Lost acknowledgement');}
   return catalog.revision;
  }};
- c.fetch=async(url,options)=>{
+ const pendingFetches=new Set();
+ const simulatedFetch=async(url,options)=>{
   if(options.signal.aborted)throw new DOMException('Aborted','AbortError');
   if(String(url).endsWith('/pdf.worker.min.js')){
     assert.match(options.integrity,/^sha384-/);return new Response('synthetic worker');
@@ -46,10 +47,17 @@ function ui(receipts=new Map(),indexedDB,workspaceHooks){
     f.objects.set(slot.objectKey,new Uint8Array(await options.body.arrayBuffer()));return new Response();
   }
   const input=JSON.parse(options.body);calls.push(input);if(c.hold)await c.hold;
-  const response=await f.handler(new Request(url,options));
-  if(input.action==='reserve'&&response.ok)c.slot=(await response.clone().json()).uploadId;
+  let response=await f.handler(new Request(url,options));
+  if(input.action==='reserve'&&response.ok){
+    // Model a completed HTTP response without leaving a cloned stream branch
+    // alive when the UI deliberately discards a late account's response.
+    const data=await response.json();c.slot=data.uploadId;
+    response=Response.json(data,{status:response.status,headers:response.headers});
+  }
   if(input.action===c.lose){c.lose=null;throw Error('Lost acknowledgement');}return response;
  };
+ c.fetch=(...args)=>{const task=simulatedFetch(...args);pendingFetches.add(task);task.then(()=>pendingFetches.delete(task),()=>pendingFetches.delete(task));return task;};
+ const drain=async()=>{while(pendingFetches.size)await Promise.allSettled([...pendingFetches]);};
  vm.createContext(c);vm.runInContext('const _sb={auth:{getSession:async()=>({data:{session:{access_token:owner,user:{id:owner}}}})}};',c);
  for(const file of ['curriculum_content_metadata.js','content_schema.js','app_content_upload.js',...(indexedDB?['app_studio_workspace.js']:[]),'app_content_studio.js']){
   if(file==='app_content_studio.js'&&workspaceHooks){const original=c.MoraStudioWorkspace;
@@ -65,7 +73,7 @@ function ui(receipts=new Map(),indexedDB,workspaceHooks){
   const pack={schemaVersion:2,subject:'math',bucket:'pastUnit',stimuli:{},images:{},questions:[{id:'studio_ui_question',source:{order:1,qno:'1'},type:'mcq',unit:1,body:[{type:'text',value:'Choose two.'}],options:[{label:'a',body:[{type:'text',value:'One'}]},{label:'b',body:[{type:'text',value:'Two'}]}],answer:{mode:'single',value:'b'}}]};
   mutate(pack);all(host).find(x=>x.tag==='textarea').value='```json\n'+JSON.stringify(pack)+'\n```';click('Validate & Add Chunk');
  }
- return {c,host,calls,copied,writes,catalog,click,select,input,assemble,receipts};
+ return {c,host,calls,copied,writes,catalog,click,select,input,assemble,receipts,drain};
 }
 test('cropper supports touch, mouse and pen at scaled coordinates and cancels interrupted drags',async()=>{
  const u=ui();await u.assemble(pack=>{pack.images.synthetic_figure={src:'synthetic_figure.png'};pack.questions[0].body.push({type:'image',assetId:'synthetic_figure'});});
@@ -380,10 +388,11 @@ test('account change while Studio upload is delayed clears UI and ignores the la
  for(let i=0;i<1000&&!u.calls.length;i++)await new Promise(setImmediate);assert.equal(u.calls.length,1);
  u.c.admin=false;u.c.owner=f.student;u.c.authGeneration++;for(const fn of u.c.handlers['mora-auth-ready'])fn();release();
  for(let i=0;i<30;i++)await new Promise(setImmediate);assert.equal(u.host.children.length,0);assert.equal(u.calls.length,1);
+ await u.drain();
 });
 test('Studio upload timeout exposes an explicit retry and never starts another operation automatically',async()=>{
  const u=ui();await u.assemble();u.click('Merge & Save to Studio');u.click('5. Private Testing');
  u.c.setTimeout=(fn,ms)=>setTimeout(fn,ms===30000?10:ms);let release;u.c.hold=new Promise(r=>release=r);
  u.click('Upload Private Draft');await settle(u.host,'Request timed out');assert.equal(u.calls.length,1);
- assert.ok(text(u.host).includes('Retry same draft'));u.c.MoraContentStudio.close();release();
+ assert.ok(text(u.host).includes('Retry same draft'));u.c.MoraContentStudio.close();release();await u.drain();
 });

@@ -1,4 +1,4 @@
-import {createHandler,GradingError} from './core.mjs';
+import {createHandler,GradingError,checkGradingRate} from './core.mjs';
 import {configuredDeliveryOrigins} from '../content-delivery/core.mjs';
 const env=name=>Deno.env.get(name),base=env('SUPABASE_URL'),key=env('SUPABASE_SERVICE_ROLE_KEY');
 async function rpc(name,body){
@@ -23,7 +23,7 @@ Deno.serve(createHandler({
     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('offline-grade:'+owner));
     const hex=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
     const result=await rpc('consume_rate_limit',{bucket_key:'user:'+hex,window_ms:60000,max_requests:60});
-    if(result.limited)throw new GradingError('GRADING_RATE_LIMITED',429);
+    checkGradingRate(result);
   },
   resolve:(moduleKey,refs)=>rpc('resolve_grading_questions',{p_module_key:moduleKey,p_refs:refs}),
   save:(owner,operation,summary)=>rpc('save_regraded_attempt',{p_actor:owner,p_operation:operation,p_summary:summary})

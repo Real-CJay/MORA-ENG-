@@ -69,6 +69,8 @@ response collections can retain normal personal history but fail regrading queue
 validation. Full large-payload chunking is not implemented. Historical status
 reads cover up to 10,000 combined sessions in bounded parallel batches.
 
+Local security follow-up (2026-11-03) adds strict duplicate/depth JSON rejection, JSON content-type enforcement, a same-owner reauthentication before commit and fail-closed limiter-receipt validation. Receipt/scoring/storage identities are unchanged; activation remains pending. See [security precautions](security-boundary-review.md).
+
 ## Trusted grading registry
 
 Registration is a service-only operation. Never accept a browser's question key

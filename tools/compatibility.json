@@ -28,6 +28,12 @@
   ],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "security-boundaries": {
+      "revision": 1,
+      "paths": [".vercelignore", "supabase/functions/content-upload/core.mjs", "supabase/functions/content-delivery/core.mjs", "supabase/functions/offline-grade/*", "supabase/functions/content-upload/admin-auth.mjs", "supabase/functions/content-upload/strict-json.mjs", "tests/security-boundaries*", "tests/regrading.test.cjs", "tools/audit_release_security.cjs", "docs/security-boundary-review.md", "docs/security-hardening.md", "docs/admin-mfa.md", "docs/offline-score-integrity.md", "docs/master-plan.md", "tools/check_sync.py", "tools/compatibility.json"],
+      "tests": ["security-boundaries", "release-security", "admin-security", "security-hardening", "legacy-security", "content-delivery", "content-uploads", "content-validation", "content-studio", "offline-regrading", "sync"],
+      "manual": "Run the local security-boundaries harness on 127.0.0.1:4257 and click Run all security probes. Expect seven passes: permitted preview 200; revoked preview 403; malformed rate receipt 503; duplicate JSON 400; forged grading keys 400; valid wrong-answer grading 200/0-of-1; wildcard origin 403. Actual handlers use synthetic Auth/storage/keys only. Hosted inspection is metadata-only; activation, real MFA enrollment/recovery and public writes are not authorized."
+    },
     "safe-formatting": {
       "revision": 3,
       "paths": ["js/math_protocol.js", "js/math_worker.js", "js/math_worker_client.js", "tests/math-worker*", "tests/content-studio-schema.test.cjs", "js/safe_formatting.js", "js/math_catalogue.js", "js/app_math_authoring.js", "js/app_helpers.js", "js/question_renderer.js", "quiz_app.js", "js/app_content_upload.js", "js/app_content_studio.js", "js/app_admin_tabs.js", "js/app_sample_explorer.js", "index.html", "service-worker.js", "supabase/functions/content-upload/validation.mjs", "vendor/dompurify/*", "vendor/format-parser/*", "vendor/formatting-provenance.json", "vendor/katex/*", "tests/formatting*", "tests/safe-formatting.test.cjs", "tests/metadata-security-fixture.cjs", "tests/package*.json", "tools/vendor_formatting.cjs", "tools/build_math_catalogue.cjs", "tools/audit_formatting.cjs", "tools/validate_content_safe.py", "docs/safe-formatting.md", "docs/security-hardening.md", "docs/master-plan.md", "tools/check_sync.py", "tools/compatibility.json"],

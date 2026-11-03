@@ -39,6 +39,8 @@ assurance, role, session and factor before any privileged action. A valid servic
 credential alone cannot convey the original user's assurance. Policy lookup
 failure blocks uploads rather than falling back to the old behavior.
 
+Local security follow-up (2026-11-03): upload handlers revalidate the same original bearer around slow storage and before privileged operations/private read responses. This closes the demonstrated mid-read revocation gap. Committed publication receipts remain retryable; already-issued tickets expire normally. These checks are separate provider calls, not an atomic cross-provider transaction. See [security precautions](security-boundary-review.md).
+
 The UI locks privileged tabs for missing verification, token expiry and policy
 read failures. A specifically missing status RPC on an older backend preserves
 the previous password-level behavior and clearly reports enforcement as

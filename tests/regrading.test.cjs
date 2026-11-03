@@ -47,7 +47,7 @@ test('real migrations + real grader reject fabricated scores, privilege bypasses
   const handler=createHandler({origins:['http://localhost'],authenticate:async()=>user,limit:async()=>{},
    resolve:(m,refs)=>asRole(db,'service_role',()=>call('resolve_grading_questions',[m,JSON.stringify(refs)])),
    save:(actor,op,summary)=>asRole(db,'service_role',()=>call('save_regraded_attempt',[actor,JSON.stringify(op),JSON.stringify(summary)]))});
-  const send=(operation,extra={})=>handler(new Request('http://localhost/grade',{method:'POST',headers:{Authorization:'Bearer synthetic',Origin:'http://localhost'},body:JSON.stringify({operation,...extra})}));
+  const send=(operation,extra={})=>handler(new Request('http://localhost/grade',{method:'POST',headers:{Authorization:'Bearer synthetic',Origin:'http://localhost','Content-Type':'application/json'},body:JSON.stringify({operation,...extra})}));
   const op=makeOp();
   const fake={userId:user,operationId:op.payload.sessionId,type:'session',occurredAt:op.occurredAt,
    payload:{subject:'demo',appMode:'pastpaper',score:10000,total:10000,timeTaken:0,countdownLimit:0}};
@@ -189,7 +189,7 @@ test('endpoint rejects missing auth, forged keys, duplicate questions, unsafe or
  const {createHandler}=await import('../supabase/functions/offline-grade/core.mjs');
  const handler=createHandler({origins:['http://localhost'],authenticate:async()=>user,limit:async()=>{},
   resolve:async()=>[{versionId:version,question}],save:async()=>{throw Error('private-key-must-not-leak');}});
- const request=(body,headers={Authorization:'Bearer test'})=>new Request('http://localhost/',{method:'POST',headers,body:JSON.stringify(body)});
+ const request=(body,headers={Authorization:'Bearer test'})=>new Request('http://localhost/',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
  assert.equal((await handler(request({operation:makeOp()},{}))).status,401);
  assert.equal((await handler(request({operation:makeOp()},{Authorization:'Bearer test',Origin:'https://evil.invalid'}))).status,403);
  const duplicate=makeOp();duplicate.payload.answers.push(duplicate.payload.answers[0]);

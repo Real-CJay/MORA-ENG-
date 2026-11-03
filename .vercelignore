@@ -1,6 +1,36 @@
 # Local/dev helpers
 start.bat
 README.md
+.local-reports/
+.env
+.env.*
+.vercel/
+.git/
+.codex/
+node_modules/
+.venv/
+scratch/
+__pycache__/
+*.pyc
+# Private signing/database/browser artifacts never belong in a static release.
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.db
+*.har
+*.trace
+auth-state*.json
+storage-state*.json
+playwright-report/
+test-results/
+apply_fixes.js
+cropTab*.js
+fix_*.js
+run_test.js
+test_*.js
 
 # Netlify-only files
 _headers

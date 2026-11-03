@@ -1,5 +1,7 @@
 # Local security hardening
 
+Latest local follow-up, 2026-11-03: [security precautions and activation status](security-boundary-review.md). It repairs in-flight private authorization, grading intake/limiter handling and release exclusions, and records read-only hosted inspection. Frontend assets remain v151 / shell v159; no hosted activation occurred.
+
 Owner-approved batch: 2026-11-01. Local runtime v146 / shell v154. No deployment,
 hosted SQL, hosted configuration, account enrollment or public release is included.
 The preceding v145 offline regrading work is checkpointed at de92e6a.
