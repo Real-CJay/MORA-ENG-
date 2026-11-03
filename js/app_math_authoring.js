@@ -57,16 +57,20 @@
   const label=node('label','LaTeX expression'),input=node('textarea');input.setAttribute('aria-label','LaTeX expression');input.value='\\frac{a}{b}';input.rows=3;
   input.style.cssText='display:block;width:100%;box-sizing:border-box;font-family:monospace;';label.append(input);box.append(label);
   const displayLabel=node('label'),display=node('input');display.type='checkbox';display.checked=true;displayLabel.append(display,document.createTextNode(' Display equation on its own line'));box.append(displayLabel);
-  const preview=node('div'),status=node('p'),button=node('button','Insert equation into JSON');preview.setAttribute('aria-label','Equation preview');status.setAttribute('role','status');
+  const preview=node('div'),status=node('p'),button=node('button','Insert equation into JSON');preview.className='mora-math-output';preview.setAttribute('aria-label','Equation preview');status.setAttribute('role','status');
   preview.style.cssText='padding:1rem;overflow:auto;min-height:3rem;';button.type='button';box.append(preview,button,status);
   const link=node('a','KaTeX supported-functions reference');link.href='https://katex.org/docs/supported.html';link.target='_blank';link.rel='noopener noreferrer';box.append(link);host.append(box);
-  let ready=false,timer;
-  function render(){
-   if(!valid())return;ready=false;preview.replaceChildren();
-   try{if(!root.katex?.render)throw Error('The equation renderer is not ready. Reopen the toolbar to retry.');
-    root.katex.render(input.value,preview,root.MoraFormatting.mathOptions({displayMode:display.checked,throwOnError:true}));ready=true;status.textContent='Preview ready. Insert into a text or math string; validate the JSON afterward.';
-   }catch(error){preview.textContent=input.value;status.textContent='Could not render this expression. '+String(error.message||'Check its syntax.');}
-   button.disabled=!ready;
+  let ready=false,timer,generation=0;
+  function invalidate(){ready=false;button.disabled=true;generation++;}
+  async function render(){
+   if(!valid())return;invalidate();const token=generation,latex=input.value,displayMode=display.checked;
+   status.textContent='Rendering preview…';
+   const result=await root.MoraFormatting.renderExpression(preview,latex,{displayMode,strict:true,
+    current:()=>valid()&&token===generation&&input.value===latex&&display.checked===displayMode});
+   if(!valid()||token!==generation)return;
+   ready=result.status==='OK';button.disabled=!ready;
+   status.textContent=ready?'Preview ready. Insert into a text or math string; validate the JSON afterward.':
+    'Could not render this expression within the display limits. Check its syntax or simplify it; the source is retained.';
   }
   function filter(build=false){
    if(build!==true&&!valid())return;const q=search.value.trim().toLowerCase(),rows=all.filter(x=>(category.value==='All functions'||x.category===category.value)&&
@@ -79,7 +83,7 @@
   }
   search.addEventListener('input',filter);category.addEventListener('change',filter);
   list.addEventListener('change',()=>{if(!valid())return;input.value=list.value;render();});
-  input.addEventListener('input',()=>{ready=false;button.disabled=true;clearTimeout(timer);timer=setTimeout(render,120);});display.addEventListener('change',render);box.addEventListener('toggle',()=>{if(box.open)render();});
+  input.addEventListener('input',()=>{invalidate();clearTimeout(timer);timer=setTimeout(render,120);});display.addEventListener('change',render);box.addEventListener('toggle',()=>{if(box.open)render();});
   button.addEventListener('click',()=>{
    if(!valid()||!ready)return;
    try{const result=insert(textarea.value,textarea.selectionStart,textarea.selectionEnd,input.value,display.checked);
@@ -87,7 +91,7 @@
     textarea.focus();status.textContent='Equation inserted into the draft. Validate the JSON to apply it.';
    }catch(error){status.textContent=error.message;}
   });
-  filter(true);render();return {close:()=>{clearTimeout(timer);box.remove();}};
+  filter(true);render();return {close:()=>{invalidate();clearTimeout(timer);box.remove();}};
  }
  const api={mount,insert,targetString};root.MoraMathAuthoring=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(globalThis);

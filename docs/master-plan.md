@@ -9,7 +9,7 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-### Status at a glance — 2026-11-02
+### Status at a glance — 2026-11-03
 
 This is the current status. Superseded checkpoints are retained only in
 [the historical record](release-history-through-2026-10-29.md).
@@ -24,10 +24,15 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v150 / shell v158. Unexpected KaTeX failures now stay within
-  their question and show a safe source-retained notice; following questions
-  continue rendering. V2 math blocks retain the same fallback without immediately
-  retrying a failed loaded engine. No new formula restrictions or data changes.
+- **Local version:** v151 / shell v159. Owner-approved math CPU protection now
+  compiles legacy/V2 formulas, previews and toolbar expressions in a bounded
+  same-origin classic worker pool. Slow/oversized/unavailable jobs keep safe
+  source with a warning; stale account/route/target results are discarded.
+  The worker and protocol are required versioned offline shell assets.
+  Input/output limits affect display only; stored questions, scoring, keys,
+  progress and hosted services remain unchanged. See [safe formatting](safe-formatting.md)
+  for deadlines, evidence and remaining browser/memory limits.
+  The preceding v150 contains unexpected KaTeX failures within their question.
   The preceding v149 rich-formatting repair passes
   through a shared safe HTML policy; the local upload validator rejects encoded
   script links and other executable markup. Content Studio has an offline,

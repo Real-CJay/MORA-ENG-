@@ -133,19 +133,88 @@
   note.setAttribute('data-mora-math-warning',kind);note.style.display='block';
   note.textContent='Some math could not be rendered. The original text is retained.';host.appendChild(note);
  }
- function renderMath(host){
-  if(!host||typeof root.renderMathInElement!=='function')return false;
-  // Each question owns macro state; definitions cannot alter later questions.
-  const scopes=[...(host.querySelectorAll?.('.mora-math-scope')||[])];
-  const renderOne=target=>{
-   clearMathFailure(target,'inline');
-   try{root.renderMathInElement(target,mathOptions({ignoredClasses:['katex','katex-error','mora-math-scope','mq-math-display','mq-math-inline']}));return true;}
-   catch{mathFailure(target);return false;}
-  };
-  let complete=renderOne(host);
-  for(const scope of scopes)complete=renderOne(scope)&&complete;
-  return complete;
+ const pending=new WeakMap();
+ const ignoredTags=new Set(['SCRIPT','NOSCRIPT','STYLE','TEXTAREA','PRE','CODE','OPTION']);
+ const ignoredClasses=['katex','katex-error','mora-math-scope','mora-math-output','mq-math-display','mq-math-inline'];
+ function collectMath(target){
+  const records=[],expressions=[];let size=0,visited=0;
+  function walk(parent){
+   for(let node=parent.firstChild;node;){
+    if(++visited>10000)throw Error('LIMIT');
+    if(node.nodeType===3){
+     const nodes=[];let text='';
+     while(node?.nodeType===3){nodes.push(node);text+=node.textContent;node=node.nextSibling;}
+     size+=text.length;if(size>131072)throw Error('LIMIT');
+     const parts=root.MoraMathProtocol.split(text);
+     if(parts.some(p=>p.latex!==undefined)){
+      for(const part of parts)if(part.latex!==undefined){part.index=expressions.length;expressions.push({latex:part.latex,displayMode:part.displayMode});}
+      if(expressions.length>64)throw Error('LIMIT');records.push({nodes,text,parent,parts});
+     }
+    }else{
+     const next=node.nextSibling;
+     if(node.nodeType===1&&!ignoredTags.has(node.tagName)&&!ignoredClasses.some(c=>node.classList.contains(c))&&!node.hasAttribute('data-mora-math-warning'))walk(node);
+     node=next;
+    }
+   }
+  }
+  walk(target);return {records,expressions};
  }
- const api={html,inspect,protectMath,mathPattern,mathOptions,renderMath,mathFailure,attribute,styles,urlAllowed,tags:tags.slice()};
+ function recordsCurrent(records){return records.every(({nodes,text,parent})=>nodes.every((n,i)=>n.parentNode===parent&&(!i||nodes[i-1].nextSibling===n))&&nodes.map(n=>n.textContent).join('')===text);}
+ function renderOne(target){
+  const previous=pending.get(target);if(previous?.current())return previous.promise;
+  previous?.cancel();clearMathFailure(target,'inline');
+  if(!root.MoraMathProtocol||!root.MoraMathWorker){mathFailure(target);return Promise.resolve(false);}
+  let data;try{data=collectMath(target);}catch{mathFailure(target);return Promise.resolve(false);}
+  if(!data.expressions.length)return Promise.resolve(true);
+  const ownerCurrent=root.MoraMathWorker.captureOwner();
+  const current=()=>ownerCurrent()&&target.isConnected&&recordsCurrent(data.records);
+  let job,cancelled=false;const state={current,cancel:()=>{cancelled=true;job?.cancel();}};pending.set(target,state);
+  // V2 renderers assemble detached question trees and attach them synchronously.
+  // Start in the next microtask, then require a connected/current target.
+  state.promise=Promise.resolve().then(()=>{
+   if(cancelled||!current())return {status:'CANCELLED'};
+   job=root.MoraMathWorker.submit(data.expressions,{current});return job.promise;
+  }).then(result=>{
+   if(pending.get(target)!==state||!current()||result.status==='CANCELLED')return false;
+   if(result.status!=='OK'){mathFailure(target);return false;}
+   for(const record of data.records){
+    const fragment=target.ownerDocument.createDocumentFragment();
+    for(const part of record.parts){
+     if(part.latex===undefined)fragment.appendChild(target.ownerDocument.createTextNode(part.text));
+     else{const span=target.ownerDocument.createElement('span');span.innerHTML=result.output[part.index];fragment.appendChild(span);}
+    }
+    record.parent.insertBefore(fragment,record.nodes[0]);for(const node of record.nodes)node.remove();
+   }
+   return true;
+  }).finally(()=>{if(pending.get(target)===state)pending.delete(target);});
+  return state.promise;
+ }
+ function renderMath(host){
+  if(!host)return Promise.resolve(false);
+  const scopes=[host,...(host.querySelectorAll?.('.mora-math-scope')||[])];
+  // Directory/review pages may contain many questions. Feed them gradually
+  // instead of overflowing the bounded worker queue with one page scan.
+  let cursor=0,complete=true;
+  const run=async()=>{while(cursor<scopes.length){const target=scopes[cursor++];complete=(await renderOne(target))&&complete;}};
+  const typed=[...(host.querySelectorAll?.('.mq-math-display,.mq-math-inline')||[])].map(node=>pending.get(node)?.promise).filter(Boolean);
+  return Promise.all([run(),run(),...typed]).then(()=>complete);
+ }
+ function renderExpression(host,latex,{displayMode=true,strict=false,current:external=()=>true}={}){
+  pending.get(host)?.cancel();host.textContent=latex;
+  const ownerCurrent=root.MoraMathWorker?.captureOwner()||(()=>true);
+  const source=host.firstChild,current=()=>ownerCurrent()&&host.isConnected&&host.firstChild===source&&host.textContent===latex&&external();
+  if(!root.MoraMathWorker){mathFailure(host,'block');return Promise.resolve({status:'UNAVAILABLE'});}
+  let job,cancelled=false;const state={current,cancel:()=>{cancelled=true;job?.cancel();}};pending.set(host,state);
+  state.promise=Promise.resolve().then(()=>{
+   if(cancelled||!current())return {status:'CANCELLED'};
+   job=root.MoraMathWorker.submit([{latex,displayMode}],{current,strict});return job.promise;
+  }).then(result=>{
+   if(pending.get(host)!==state||!current()||result.status==='CANCELLED')return {status:'CANCELLED'};
+   if(result.status==='OK')host.innerHTML=result.output[0];else mathFailure(host,'block');
+   return result;
+  }).finally(()=>{if(pending.get(host)===state)pending.delete(host);});
+  return state.promise;
+ }
+ const api={html,inspect,protectMath,mathPattern,mathOptions,renderMath,renderExpression,mathFailure,attribute,styles,urlAllowed,tags:tags.slice()};
  root.MoraFormatting=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(globalThis);

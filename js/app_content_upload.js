@@ -470,7 +470,6 @@
     }
     s.host.append(section);
     if (s.preview && window.MoraFormatting) window.MoraFormatting.renderMath(section);
-    else if (s.preview && typeof renderMathInElement === 'function') renderMathInElement(section,{trust:false,maxExpand:1000,maxSize:30,throwOnError:false,delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}]});
   }
   function close() { if (active) { active.controller.abort(); release(active); active.host.replaceChildren(); active = null; } }
   function canLeave() { return !active?.busy || window.confirm('Stop this upload request and leave? You can retry the same files later.'); }

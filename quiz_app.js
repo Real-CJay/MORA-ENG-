@@ -1,3 +1,4 @@
+window.MoraMathWorker?.configureOwner(()=>[getUserId(),authGeneration,_navigationEpoch].join('|'));
 window.MoraSmart?.configure({client:_sb,outbox:()=>window.MoraProgressOutbox,userId:getUserId,
   generation:()=>authGeneration,guestId:getGuestId});
 window.MoraRegrading?.configure({client:_sb,outbox:()=>window.MoraProgressOutbox,userId:getUserId,
@@ -2138,28 +2139,8 @@ window.confirmRouteLeaveQuiz = confirmRouteLeaveQuiz;
 window.cancelRouteLeaveQuiz = cancelRouteLeaveQuiz;
 
 function renderMath() {
-  if (typeof renderMathInElement !== 'function') {
-    if (!renderMath._retryCount) renderMath._retryCount = 0;
-    if (renderMath._retryCount < 12) {
-      renderMath._retryCount++;
-      setTimeout(renderMath, 180);
-    }
-    return;
-  }
-  renderMath._retryCount = 0;
   const target = document.getElementById('app');
-  if (!target) return;
-  if (window.MoraFormatting) { window.MoraFormatting.renderMath(target); return; }
-  renderMathInElement(target, {
-    delimiters: [
-      {left: '$$', right: '$$', display: true},
-      {left: '$', right: '$', display: false},
-      {left: '\\(', right: '\\)', display: false},
-      {left: '\\[', right: '\\]', display: true}
-    ],
-    throwOnError: false,
-    output: 'html', trust: false, maxExpand: 1000, maxSize: 30
-  });
+  if (target) window.MoraFormatting?.renderMath(target);
 }
 
 let revealObserver = null;
@@ -2432,7 +2413,7 @@ function _doRenderApp() {
     app.classList.add('app-view-enter');
   }
   applyScrollReveal();
-  // Format bundled quiz maths before its first paint. V2 blocks format
+  // Schedule bounded worker math. V2 blocks format
   // themselves during hydration; a second whole-app scan only makes them jump.
   if (state.screen === 'quiz' && !state.v2Attempt) renderMath();
   else if (!(state.v2Attempt && ['quiz','examQuiz'].includes(state.screen))) setTimeout(renderMath, 120);
@@ -5829,21 +5810,7 @@ function renderChatMessages() {
   }
   // Render LaTeX inside chat — retry robustly after DOM paint
   function applyKatex() {
-    if (typeof renderMathInElement === 'function') {
-      try {
-        if(window.MoraFormatting){window.MoraFormatting.renderMath(body);return;}
-        renderMathInElement(body, {
-          delimiters: [
-            {left: '$$', right: '$$', display: true},
-            {left: '$', right: '$', display: false},
-            {left: '\\(', right: '\\)', display: false},
-            {left: '\\[', right: '\\]', display: true}
-          ],
-          throwOnError: false,
-          errorColor: '#f87171', trust: false, maxExpand: 1000, maxSize: 30
-        });
-      } catch(e) {}
-    }
+    window.MoraFormatting?.renderMath(body);
   }
   requestAnimationFrame(() => {
     applyKatex();

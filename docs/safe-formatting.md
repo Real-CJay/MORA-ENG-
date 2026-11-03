@@ -2,7 +2,7 @@
 
 Owner-approved local security follow-up, 2026-11-01: preserve rich formatting,
 provide a formula/symbol toolbar, and prevent executable question markup.
-Local package: v150 / shell v158 (original formatting/toolbar checkpoint v149).
+Local package: v151 / shell v159 (original formatting/toolbar checkpoint v149).
 Nothing in this work deploys, pushes, changes
 hosted settings or migrates saved questions, scores or progress.
 
@@ -81,11 +81,66 @@ V2 text/table blocks own separate autorender scopes so parent passes cannot
 duplicate their notices. Already rendered/error output and typed math wrappers
 are skipped during autorender, keeping a typed failure's raw source literal.
 
-This contains exceptions; it does not provide a hard CPU deadline for expensive
+At v150 this contained exceptions; it did not provide a hard CPU deadline for expensive
 valid expressions. KaTeX's [security options](https://katex.org/docs/security.html)
 cover expansion loops, visual size and trusted extensions, not complete worker
-isolation. No new formula-length/nesting policy, scoring behavior or stored
-question data is introduced in this follow-up.
+isolation. No formula-length/nesting policy, scoring behavior or stored
+question data was introduced in that checkpoint. The approved v151 limits follow.
+
+### Background math — v151, approved and implemented locally 2026-11-03
+
+All existing shared math surfaces use `js/math_worker_client.js` and the static
+classic `js/math_worker.js`. The worker imports pinned KaTeX and the shared
+`js/math_protocol.js`; it receives only expressions, display flags, a strict-preview
+flag and a job number. Auth tokens, questions, answers and progress are not sent.
+Rich HTML still passes through the existing sanitizer on the page. There is no
+synchronous compilation fallback if Worker/CSP/assets are unavailable.
+
+- Two worker slots, at most 64 waiting jobs. Queue wait is limited to 30 seconds;
+  startup to five seconds; computation to two seconds after the worker is ready.
+  A timed-out worker is terminated and later work gets a new worker. There is no
+  automatic retry loop. Large review scans feed scopes gradually into the pool.
+- Maximum 8192 UTF-16 source characters per expression, 64 expressions and 131072
+  source characters per scope/job, and 256 KiB aggregate UTF-8 output per job.
+  Over-budget jobs retain original safe source and one generic notice. Question
+  data is not truncated, rewritten or rejected from storage by these display limits.
+- Same-scope macros share a fresh null-prototype dictionary; other questions/jobs
+  and separate V2 typed blocks cannot inherit it. Trust/expansion/visual-size
+  settings are fixed in the worker, never accepted from question metadata.
+- Requests capture account/navigation ownership and exact current source nodes.
+  Disconnected, edited or superseded targets cannot receive old results or
+  warnings. V2 detached-tree construction starts jobs on the next microtask, after
+  synchronous attachment. Only math text containers change; controls/listeners
+  remain. Pending/invalid/expired toolbar previews cannot insert an old expression.
+- Protocol, client, worker and KaTeX are required version-matched shell assets.
+  Existing response CSP covers the document and worker; no policy was weakened.
+
+The content-safe profile processed the 840 bundled questions / 5718 rich fields:
+3063 delimited expressions, maximum 261 source characters, conservative maximum
+45 expressions and 100030 output bytes per question. Zero input/output-limit
+scopes and zero renderer failures were found. This covers bundled fields only;
+held exports/figures were not inspected. It is not an academic or visual review.
+The worker also renders all 901 public catalogue examples successfully.
+
+Workers allow stalled compilation to be stopped without blocking the UI. They
+are not a hard process-memory sandbox, and browser timer throttling means the
+clock is not a real-time guarantee. Output bounds apply after compilation; they
+do not prevent every temporary allocation. DOM insertion/layout, HTML parsing
+and formula scanning still run on the page with their separate display bounds.
+Physical-phone deadline calibration and hosted acceptance remain unclaimed.
+The content-validation suite runs its files sequentially: its parallel PGlite/Node
+processes exhausted host memory during verification; all 57 assertions passed
+when run sequentially. No application limit was raised to accommodate the runner.
+Standalone authored short-note pages are outside this quiz/preview/toolbar batch.
+
+Local native-browser acceptance passed online and after caching/stopping the
+fixture server/cold reopening: actual two-second termination, advancing UI
+heartbeat and working action button, following/recovered math, stale-result
+rejection, paused-Finish with retained answer and one synthetic persistence
+receipt, rich practice/review/exam/browse/directory/V2 formatting, Setup/chunk
+preview behavior, and an offline Studio matrix preview. The fixture uses real
+renderers/worker/attempt code and mocked persistence; no live account round-trip,
+real score write, publication or phone-authoring test is claimed.
 
 ## Pinned dependencies and provenance
 
@@ -106,9 +161,9 @@ The current trust settings do not depend on inherited object properties.
 
 ```powershell
 npm ci --prefix tests --ignore-scripts
-node --test tests/safe-formatting.test.cjs
+node --test tests/safe-formatting.test.cjs tests/math-worker.test.cjs
 python -B tools/validate_content_safe.py --formatting-profile
-python -B tools/check_sync.py --base HEAD --all --reviewed --inventory --output .local-reports/v149-safe-formatting-sync.json
+python -B tools/check_sync.py --base HEAD --all --reviewed --inventory --output .local-reports/v151-math-worker-sync.json
 node tests/formatting-harness.cjs
 ```
 
@@ -142,7 +197,14 @@ For failure recovery, open `http://127.0.0.1:4253/formatting-recovery` while the
 fixture server runs. Expect two warnings and two rendered equations, retaining
 rich labels and the raw failed source. Click **Try answer action**, then
 **Rerender**: the action count becomes one and warnings stay at two. Click
-**Replace failed formulas**: expect zero warnings and four equations. This uses
-actual KaTeX failures for legacy and V2 math, synthetic content and no saves.
-The browser fixture uses 6000 nested groups because browser and Node stack limits
-differ; the focused Node regression reproduces the failure with 2000 groups.
+**Replace failed formulas**: expect zero warnings and four equations. At v151 the 6000 nested groups exceed the approved source limit, so both
+legacy and V2 source fallbacks are deterministic rather than dependent on browser
+stack depth. This uses synthetic content and no saves.
+
+Open `http://127.0.0.1:4253/math-worker-check` and click **Run integrated acceptance**,
+then **Try UI action** during the stall. Expect TIMEOUT, an advancing heartbeat,
+recovery OK and true results for stale ownership, paused-Finish and one synthetic
+session. The deliberately stalled worker exists only behind a fixture query;
+production worker code has no stall switch. Cache using **Save synthetic demo
+offline**, wait for ready, stop the fixture server, reload and repeat. Open the
+cached Studio fixture and Matrix preview as well. Do not upload/publish anything.

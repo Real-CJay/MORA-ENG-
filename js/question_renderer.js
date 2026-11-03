@@ -28,86 +28,12 @@ function getAnswerMode(question) {
   return null;
 }
 
-const KATEX_READY_TIMEOUT_MS = 2500;
-let katexRenderReadyPromise = null;
-let textMathReadyPromise = null;
-
-function hasKatexRenderer() {
-  return typeof window !== 'undefined'
-    && window.katex
-    && typeof window.katex.render === 'function';
-}
-
 function hasTextMathRenderer() {
-  return typeof window !== 'undefined'
-    && typeof window.renderMathInElement === 'function';
+  return typeof window !== 'undefined' && typeof window.MoraFormatting?.renderMath === 'function';
 }
-
-function waitForRenderer(predicate) {
-  if (typeof window === 'undefined') return Promise.resolve(false);
-  if (predicate()) return Promise.resolve(true);
-
-  return new Promise(resolve => {
-    const start = Date.now();
-    const interval = window.setInterval(() => {
-      if (predicate()) {
-        window.clearInterval(interval);
-        resolve(true);
-      } else if (Date.now() - start >= KATEX_READY_TIMEOUT_MS) {
-        window.clearInterval(interval);
-        resolve(false);
-      }
-    }, 50);
-  });
-}
-
-function waitForKatexRenderer() {
-  if (hasKatexRenderer()) return Promise.resolve(true);
-  if (!katexRenderReadyPromise) {
-    katexRenderReadyPromise = waitForRenderer(hasKatexRenderer).finally(() => {
-      if (!hasKatexRenderer()) katexRenderReadyPromise = null;
-    });
-  }
-  return katexRenderReadyPromise;
-}
-
-function waitForTextMathRenderer() {
-  if (hasTextMathRenderer()) return Promise.resolve(true);
-  if (!textMathReadyPromise) {
-    textMathReadyPromise = waitForRenderer(hasTextMathRenderer).finally(() => {
-      if (!hasTextMathRenderer()) textMathReadyPromise = null;
-    });
-  }
-  return textMathReadyPromise;
-}
-
-function renderTextMath(node) {
-  try {
-    if (window.MoraFormatting) { window.MoraFormatting.renderMath(node); return; }
-    window.renderMathInElement(node, {
-      delimiters: [
-        { left: '$$', right: '$$', display: true },
-        { left: '\\[', right: '\\]', display: true },
-        { left: '\\(', right: '\\)', display: false },
-        { left: '$', right: '$', display: false }
-      ],
-      throwOnError: false,
-      trust: false, maxExpand: 1000, maxSize: 30
-    });
-  } catch {
-    // Keep the original safe text if auto-render fails.
-  }
-}
-
 function renderTextMathIfAvailable(node) {
-  if (hasTextMathRenderer()) {
-    renderTextMath(node);
-    return;
-  }
-
-  waitForTextMathRenderer().then(available => {
-    if (available) renderTextMath(node);
-  });
+  if (hasTextMathRenderer()) window.MoraFormatting.renderMath(node);
+  // If the required worker client is unavailable, retain safe source.
 }
 
 function resolveImage(block, context) {
@@ -173,29 +99,14 @@ function renderMathBlock(block, parent) {
   const wrapper = createEl(displayMode ? 'div' : 'span', displayMode ? 'mq-math-display' : 'mq-math-inline');
   const latex = getLatex(block);
 
-  function renderKatex() {
-    if (!hasKatexRenderer()) return false;
-    try {
-      window.katex.render(latex, wrapper, window.MoraFormatting?.mathOptions({displayMode}) || { displayMode, throwOnError: false, trust: false, maxExpand: 1000, maxSize: 30 });
-      return true;
-    } catch {
-      wrapper.textContent = latex;
-      if (window.MoraFormatting?.mathFailure) window.MoraFormatting.mathFailure(wrapper, 'block');
-      else wrapper.appendChild(createEl('span', 'format-warning', 'Some math could not be rendered. The original text is retained.'));
-      // A loaded renderer failed; preserve the fallback instead of retrying it
-      // immediately through the library-readiness promise.
-      return true;
-    }
-  }
-
-  if (!renderKatex()) {
-    wrapper.textContent = latex;
-    waitForKatexRenderer().then(available => {
-      if (available) renderKatex();
-    });
-  }
+  wrapper.textContent = latex;
 
   parent.appendChild(wrapper);
+  if (window.MoraFormatting?.renderExpression) {
+    window.MoraFormatting.renderExpression(wrapper, latex, {displayMode});
+  } else {
+    wrapper.appendChild(createEl('span', 'format-warning', 'Some math could not be rendered. The original text is retained.'));
+  }
 }
 
 export function renderCodeBlock(block, options = {}) {

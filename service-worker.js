@@ -1,12 +1,12 @@
 const CACHE_PREFIX = 'mora-quiz';
-const CACHE_VERSION = 'mora-quiz-v158';
+const CACHE_VERSION = 'mora-quiz-v159';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE   = `${CACHE_VERSION}-runtime`;
 // Subject data cache is not versioned; it survives app updates so downloaded
 // modules remain available offline even after the user gets a new app version.
 const SUBJECTS_CACHE  = `${CACHE_PREFIX}-subjects`;
 // This mirrors the cache-busting query currently used by index.html.
-const PRECACHE_ASSET_VERSION = '150';
+const PRECACHE_ASSET_VERSION = '151';
 // Integrity applies during installation as well as document script loading.
 const VENDOR_INTEGRITY = {
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js':'sha384-CLZeq1dk8+Uzrs7TVvBUdlFoV5F0DMqgRoeHa8g5wJcuPe5SkVfEvdxB0ZuzlnBQ',
@@ -37,6 +37,9 @@ const REQUIRED_APP_SHELL = [
   versionedAppAsset('/js/app_progress_outbox.js'),
   versionedAppAsset('/vendor/dompurify/purify.min.js'),
   versionedAppAsset('/vendor/format-parser/entities.min.js'),
+  versionedAppAsset('/js/math_protocol.js'),
+  versionedAppAsset('/js/math_worker_client.js'),
+  versionedAppAsset('/js/math_worker.js'),
   versionedAppAsset('/js/safe_formatting.js'),
   versionedAppAsset('/js/app_helpers.js'),
   versionedAppAsset('/js/app_subject_loader.js'),

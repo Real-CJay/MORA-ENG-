@@ -115,15 +115,16 @@ test('math and table blocks render as untrusted math and text-only cells',async(
   const mathOptions=[],inlineTargets=[];
   try{
     globalThis.document={createElement:tag=>new Element(tag)};
-    globalThis.window={katex:{render:(_latex,_node,options)=>mathOptions.push(options)},
-      renderMathInElement:(node,options)=>{inlineTargets.push(node.tag);mathOptions.push(options);}};
+    globalThis.window={MoraFormatting:{
+      renderExpression:(node,latex,options)=>{assert.equal(latex,'x^2=4');mathOptions.push(options);},
+      renderMath:node=>{inlineTargets.push(node.tag);}}};
     const host=new Element('host');
     renderer.renderBlock({type:'math',latex:'x^2=4'},host);
     renderer.renderBlock({type:'text',value:'$x^2$'},host);
     renderer.renderBlock({type:'table',header:true,
       rows:[['Name','Value'],['x','<img src=x onerror=alert(1)>']]},host);
     assert.deepEqual(inlineTargets,['p','table']);
-    assert.ok(mathOptions.every(options=>options.trust===false));
+    assert.equal(mathOptions.length,1);assert.equal(mathOptions[0].displayMode,true);
     const cells=[];const walk=node=>{if(node.tag==='td'||node.tag==='th')cells.push(node);for(const child of node.children)walk(child);};
     walk(host);
     assert.equal(cells.at(-1).textContent,'<img src=x onerror=alert(1)>');

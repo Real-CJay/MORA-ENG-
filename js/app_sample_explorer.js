@@ -52,14 +52,9 @@
       }
     }
     copy(template.content, parent);
-    if (typeof window.renderMathInElement === 'function') {
-      if(window.MoraFormatting){window.MoraFormatting.renderMath(parent);return;}
-      window.renderMathInElement(parent, {throwOnError:false, delimiters:[
-        {left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},
-        {left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}
-      ]});
-    }
+    window.MoraFormatting?.renderMath(parent);
   }
+
   function sampleImage(src) {
     const value = String(src || '').replace(/^\//, '');
     if (!/^IMAGES\/__samples\/[A-Za-z0-9_-]+\.(svg|png|webp|jpg)$/.test(value)) return '';

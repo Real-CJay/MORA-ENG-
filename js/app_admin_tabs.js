@@ -81,17 +81,9 @@
         const html=await renderAdminStatistics();
         if(!current(session) || request!==session.request) return;
         panel.innerHTML=html;
-        if (typeof window.renderMathInElement === 'function') {
-          setTimeout(() => {
-            if(window.MoraFormatting){window.MoraFormatting.renderMath(panel);return;}
-            window.renderMathInElement(panel, {
-              throwOnError: false, delimiters: [
-                {left: '$$', right: '$$', display: true}, {left: '\\[', right: '\\]', display: true},
-                {left: '\\(', right: '\\)', display: false}, {left: '$', right: '$', display: false}
-              ]
-            });
-          }, 40);
-        }
+        setTimeout(() => {
+          if(current(session) && request===session.request) window.MoraFormatting?.renderMath(panel);
+        }, 40);
       } catch (_) {
         if(!current(session) || request!==session.request) return;
         panel.textContent='Could not load statistics. ';
