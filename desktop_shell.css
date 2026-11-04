@@ -1,37 +1,41 @@
 /* Demo 02 desktop shell. Mobile keeps the existing navigation. */
 .desktop-main-nav,.desktop-section-nav,#desktopSessionNav{display:none}
 @media(min-width:1000px){
+ @font-face{font-family:'Mora Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('/vendor/inter/InterVariable.woff2') format('woff2')}
+ body[data-desktop-app=true] .nav-bar,body[data-desktop-app=true] .nav-bar.nav-compact{background:#fff!important;padding:0 max(30px,calc((100vw - 1000px)/2))!important;gap:0!important;border-color:#eee!important;box-shadow:none!important;backdrop-filter:none!important}
+ body[data-desktop-app=true] .nav-bar.nav-compact>div:first-child{max-height:none;opacity:1;pointer-events:auto;overflow:visible;transform:none;min-height:62px}
+ body[data-desktop-app=true] .nav-bar::before,body[data-desktop-app=true] .nav-bar::after{display:none!important}
  .nav-bar,.nav-bar.nav-compact{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid #eee;padding:0 max(30px,calc((100vw - 1000px)/2));gap:0;min-height:62px;box-shadow:none;color:#252627}
  .nav-bar>div:first-child{min-height:62px;gap:35px}
  .nav-brand{flex-shrink:0;gap:7px}.mora-brand-symbol{color:#4e60f7}
- .nav-title{font:700 26px/34px 'Segoe UI',Arial,sans-serif;letter-spacing:-1px}.nav-title em{display:none}
+ .nav-title{font:700 26px/34px 'Mora Inter',Arial,sans-serif;letter-spacing:-1px}.nav-title em{display:none}
  .nav-title strong,.nav-bar .nav-title{color:#252627!important}
  .desktop-main-nav{display:flex;align-items:stretch;align-self:stretch;gap:25px;margin-right:auto}
  .desktop-main-nav[hidden],.desktop-section-nav[hidden],#desktopSessionNav[hidden]{display:none}
- .desktop-main-nav button{border:0;border-bottom:2px solid transparent;background:transparent;color:#777;font:400 12px/18px 'Segoe UI',Arial,sans-serif;padding:0;cursor:pointer}
+ .desktop-main-nav button{border:0;border-bottom:2px solid transparent;background:transparent;color:#777;font:400 16px/24px 'Mora Inter',Arial,sans-serif;padding:0;cursor:pointer}
  .desktop-main-nav button[aria-current=page]{color:#252627;border-bottom-color:#333}
  .desktop-main-nav button:hover,.desktop-section-nav button:hover{color:#4e60f7}
  .desktop-section-nav{display:flex;align-items:center;gap:23px;flex-wrap:wrap;min-height:44px;max-width:900px;margin:auto;border-bottom:1px solid #eee}
  body[data-desktop-screen=analytics] .desktop-section-nav{max-width:830px}
- .desktop-section-nav button{padding:13px 0;border:0;background:transparent;color:#888;font:400 11px/18px 'Segoe UI',Arial,sans-serif;cursor:pointer}
+ .desktop-section-nav button{padding:13px 0;border:0;background:transparent;color:#888;font:400 14px/22px 'Mora Inter',Arial,sans-serif;cursor:pointer}
  .desktop-section-nav button[aria-current=page]{color:#252627;box-shadow:inset 0 -2px #333}
  .desktop-main-nav button:hover,.desktop-section-nav button:hover{color:#4e60f7}
  .desktop-main-nav button:focus-visible,.desktop-section-nav button:focus-visible,#desktopSessionNav button:focus-visible{outline:2px solid #4e60f7;outline-offset:4px}
  .account-pill,.account-pill:hover{background:#fff!important;border:1px solid #e5e5e5!important;box-shadow:none!important;color:#333!important;min-height:30px;padding:3px 9px}
- .account-avatar{background:#f5f5f6!important;border:1px solid #ddd!important;box-shadow:none!important;color:#555!important;width:25px;height:25px;font:600 11px 'Segoe UI',sans-serif}
- .account-name{color:#333!important;font:400 11px 'Segoe UI',sans-serif}
+ .account-avatar{background:#f5f5f6!important;border:1px solid #ddd!important;box-shadow:none!important;color:#555!important;width:25px;height:25px;font:600 11px 'Mora Inter',Arial,sans-serif}
+ .account-name{color:#333!important;font:400 14px 'Mora Inter',Arial,sans-serif}
  #themeToggleBtn,.nav-bar #nav-back{display:none!important}
- .nav-bar .auth-signin-btn{background:#fff!important;color:#555!important;border-color:#e5e5e5!important;box-shadow:none!important;font:400 11px 'Segoe UI',sans-serif}
+ .nav-bar .auth-signin-btn{background:#fff!important;color:#555!important;border-color:#e5e5e5!important;box-shadow:none!important;font:400 14px 'Mora Inter',Arial,sans-serif}
  #app.app-view-enter{animation:none}#app .reveal-item{opacity:1;transform:none;transition:none}
  .mora-session .nav-bar{display:none!important}
  #desktopSessionNav:not([hidden]){display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;height:64px;padding:0 26px;background:#fff;z-index:100;color:#777}
- .demo-session-exit{background:none;border:0;color:#888;font:300 29px/1 'Segoe UI',sans-serif;padding:8px;cursor:pointer}
+ .demo-session-exit{background:none;border:0;color:#888;font:300 29px/1 'Mora Inter',Arial,sans-serif;padding:8px;cursor:pointer}
  .demo-session-navigation{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:390px;max-width:50vw}
- .demo-session-navigation button{background:#fff;color:#777;border:0;width:28px;height:30px;padding:0;font:400 17px 'Segoe UI',sans-serif;cursor:pointer}
+ .demo-session-navigation button{background:#fff;color:#777;border:0;width:28px;height:30px;padding:0;font:400 17px 'Mora Inter',Arial,sans-serif;cursor:pointer}
  .demo-session-navigation button:disabled{opacity:.22;cursor:default}
  .demo-session-meter{flex:1;height:5px;background:#e9e9e9;border-radius:10px;overflow:hidden}
  .demo-session-meter i{display:block;height:100%;background:#30bf67;border-radius:10px}
- .demo-session-info{display:flex;align-items:center;gap:15px;font:400 11px 'Segoe UI',sans-serif}
- .demo-session-timer{display:inline-flex;align-items:center;gap:8px!important;color:#555!important;font:400 11px 'Segoe UI',sans-serif!important;letter-spacing:0!important}
- .demo-session-timer button{padding:5px 10px!important;background:#fff!important;color:#555!important;border:1px solid #ddd!important;border-radius:5px!important;box-shadow:none!important;font:400 11px 'Segoe UI',sans-serif!important}
+ .demo-session-info{display:flex;align-items:center;gap:15px;font:400 14px 'Mora Inter',Arial,sans-serif}
+ .demo-session-timer{display:inline-flex;align-items:center;gap:8px!important;color:#555!important;font:400 14px 'Mora Inter',Arial,sans-serif!important;letter-spacing:0!important}
+ .demo-session-timer button{padding:5px 10px!important;background:#fff!important;color:#555!important;border:1px solid #ddd!important;border-radius:5px!important;box-shadow:none!important;font:400 14px 'Mora Inter',Arial,sans-serif!important}
 }

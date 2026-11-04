@@ -9,7 +9,7 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-### Status at a glance — 2026-11-04
+### Status at a glance — 2026-11-05
 
 This is the current status. Superseded checkpoints are retained only in
 [the historical record](release-history-through-2026-10-29.md).
@@ -26,7 +26,12 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v157 / shell v165. Demo 02 typography, compact Home, semester
+- **Local version:** v159 / shell v167. The owner's typography correction bundles
+  Inter 4.1 offline, increases desktop text sizes, fixes the dark/collapsing scroll
+  header and replaces missed inline Admin styles. Legacy desktop practice now
+  selects an ungraded option before Check invokes the existing grading/save
+  handler, with pause locks and a fixed question frame. Mobile remains deferred.
+  Demo 02 Home, semester
   catalogue, module/paper entry, session frame, results, You activity and account/admin
   components share the white/neutral/blue desktop system. You uses real calendar
   filters, with automatic scores and manual work separate; detailed analytics remain

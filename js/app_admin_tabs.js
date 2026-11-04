@@ -21,6 +21,7 @@
   window.switchAdminStatsTab = function(id) {
     document.querySelectorAll('.stats-panel').forEach(p => p.style.display = 'none');
     document.querySelectorAll('.admin-stats-tabs button').forEach(b => {
+      b.setAttribute('aria-pressed','false');
       b.style.background = 'transparent';
       b.style.color = 'var(--text)';
     });
@@ -28,6 +29,7 @@
     if(panel) panel.style.display = 'block';
     const btn = document.getElementById('tab-btn-' + id);
     if(btn) {
+      btn.setAttribute('aria-pressed','true');
       btn.style.background = '#818cf8';
       btn.style.color = '#fff';
     }

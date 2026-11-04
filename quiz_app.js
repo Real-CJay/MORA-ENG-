@@ -474,6 +474,7 @@ function pauseTimer() {
   const timerEl = document.getElementById('quiz-timer');
   if (btn) { btn.textContent = 'Resume'; btn.title = 'Resume timer'; }
   if (timerEl) timerEl.style.opacity = '0.45';
+  window.MoraDesktopUI?.mountStudySurface();
   if (state.v2Attempt) renderApp();
 }
 
@@ -487,6 +488,7 @@ function resumeTimer() {
   const timerEl = document.getElementById('quiz-timer');
   if (btn) { btn.textContent = 'Pause'; btn.title = 'Pause timer'; }
   if (timerEl) timerEl.style.opacity = '';
+  window.MoraDesktopUI?.mountStudySurface();
   if (state.v2Attempt) renderApp();
 }
 
@@ -1015,8 +1017,9 @@ function revealPracticeAnswer(q, idx) {
   return true;
 }
 
-function selectAnswer(idx) {
+function selectAnswer(idx, desktopCommit = false) {
   if (state.answered || state.examSubmitted || state.screen !== 'quiz') return;
+  if(!desktopCommit&&window.MoraDesktopUI?.chooseLegacyAnswer(idx))return;
   state.answered = true;
   state.selected = idx;
   const q = state.questions[state.current];
@@ -1035,6 +1038,7 @@ function selectAnswer(idx) {
   if (!revealPracticeAnswer(q, idx)) renderApp();
   window.MoraDesktopShell?.refreshSession();
   window.MoraDesktopShell?.mountSessionControls();
+  window.MoraDesktopUI?.mountStudySurface();
   if (!state.devBlockFixture) maybeNudgeJanuda();
 }
 
@@ -1132,8 +1136,8 @@ window.showShortcutsPanel = showShortcutsPanel;
       return;
     }
 
-    // Let native V2 buttons handle Enter/Space, including Pause and Finish.
-    if (state.v2Attempt && e.target.closest?.('button') && ['Enter', ' '].includes(e.key)) return;
+    // Let native quiz buttons handle Enter/Space, including Check, Pause and Finish.
+    if ((state.v2Attempt||window.MoraDesktopUI?.isDesktop()) && e.target.closest?.('button') && ['Enter', ' '].includes(e.key)) return;
     if (state.v2Attempt && state.timerPaused && e.key !== ' ') {
       if (['Enter', 'Backspace'].includes(e.key)) e.preventDefault();
       return;
@@ -1151,6 +1155,8 @@ window.showShortcutsPanel = showShortcutsPanel;
       return;
     }
 
+    if(e.key==='Enter'&&!state.answered&&window.MoraDesktopUI?.commitLegacyAnswer()){e.preventDefault();return;}
+    if(e.key==='Backspace'&&!state.v2Attempt&&window.MoraDesktopUI?.isDesktop()){e.preventDefault();return;}
     // Enter → next question
     if (e.key === 'Enter' && state.answered) {
       e.preventDefault();
@@ -2436,6 +2442,7 @@ function _doRenderApp() {
   }
   window.MoraDesktopShell?.mountSessionControls();
   window.MoraDesktopUI?.mountPageBack(state.screen);
+  window.MoraDesktopUI?.mountStudySurface();
   applyScrollReveal();
   // Schedule bounded worker math. V2 blocks format
   // themselves during hydration; a second whole-app scan only makes them jump.
@@ -5011,12 +5018,12 @@ function lookupQuestion(questionId) {
 function _adminToggle(key, currentVal, label, hint) {
   const on = currentVal === true || currentVal === 'true';
   return `
-  <div style="display:flex;align-items:center;justify-content:space-between;padding:0.9rem 0;border-bottom:1px solid #1e2235;">
+  <div class="admin-setting-row" style="display:flex;align-items:center;justify-content:space-between;padding:0.9rem 0;border-bottom:1px solid #1e2235;">
     <div>
-      <div style="font-size:0.88rem;font-weight:600;color:var(--text);">${label}</div>
-      ${hint ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">${hint}</div>` : ''}
+      <div class="admin-setting-label" style="font-size:0.88rem;font-weight:600;color:var(--text);">${label}</div>
+      ${hint ? `<div class="admin-setting-hint" style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">${hint}</div>` : ''}
     </div>
-    <button onclick="adminToggleSetting('${key}',${!on})" style="
+    <button type="button" role="switch" aria-checked="${on}" onclick="adminToggleSetting('${key}',${!on})" style="
       width:46px;height:26px;border-radius:13px;border:none;cursor:pointer;
       background:${on?'#4ade80':'#2e3348'};position:relative;transition:background 0.2s;flex-shrink:0;">
       <span style="position:absolute;top:3px;${on?'right:3px':'left:3px'};width:20px;height:20px;border-radius:50%;background:#fff;transition:left 0.2s,right 0.2s;display:block;"></span>
@@ -5033,16 +5040,16 @@ function _adminCheckboxGroup(key, currentArr, options, label, hint) {
       ${lbl}
     </label>`).join('');
   return `
-  <div style="padding:0.9rem 0;border-bottom:1px solid #1e2235;">
-    <div style="font-size:0.88rem;font-weight:600;color:var(--text);margin-bottom:4px;">${label}</div>
-    ${hint ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:8px;">${hint}</div>` : ''}
+  <div class="admin-setting-row" style="padding:0.9rem 0;border-bottom:1px solid #1e2235;">
+    <div class="admin-setting-label" style="font-size:0.88rem;font-weight:600;color:var(--text);margin-bottom:4px;">${label}</div>
+    ${hint ? `<div class="admin-setting-hint" style="font-size:0.74rem;color:var(--text-muted);margin-bottom:8px;">${hint}</div>` : ''}
     <div style="display:flex;flex-wrap:wrap;gap:4px;">${checks}</div>
   </div>`;
 }
 
 function _adminWeightInput(key, val, label) {
-  return `<div style="background:#111320;border:1px solid #1e2235;border-radius:10px;padding:8px 10px;">
-    <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">${label}</div>
+  return `<div class="admin-setting-card" style="background:#111320;border:1px solid #1e2235;border-radius:10px;padding:8px 10px;">
+    <div class="admin-setting-hint" style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">${label}</div>
     <input type="number" min="0" max="10" step="1" value="${Number(val)}"
       onchange="adminSaveNumberSetting('${key}',this.value)"
       style="width:100%;background:transparent;border:none;color:var(--text);font-size:1.1rem;font-weight:700;font-family:'DM Mono',monospace;text-align:center;outline:none;">
@@ -5058,7 +5065,7 @@ window.adminSaveNumberSetting = adminSaveNumberSetting;
 function renderAdminSettings() {
   const cfg = window._appSettings || {};
   return `
-  <div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:2rem;">
+  <div class="admin-surface" style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:2rem;">
     <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;display:flex;align-items:center;gap:10px;">
       <div style="font-size:0.85rem;font-weight:600;color:var(--text);">App Settings</div>
       <div style="font-size:0.72rem;color:var(--text-muted);">Changes apply immediately for all users</div>
@@ -5189,9 +5196,9 @@ async function renderAdminStatistics() {
     ? Math.round(overview.total_correct / overview.total_questions * 100) : 0;
 
   function statCard(val, lbl, color) {
-    return `<div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;padding:1.1rem 1.3rem;text-align:center;flex:1;min-width:120px;">
-      <div style="font-size:1.7rem;font-weight:700;color:${color};font-family:'DM Mono',monospace;">${val}</div>
-      <div style="font-size:0.75rem;color:var(--text-muted);margin-top:3px;">${lbl}</div>
+    return `<div class="admin-metric" style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;padding:1.1rem 1.3rem;text-align:center;flex:1;min-width:120px;">
+      <div class="admin-metric-value" style="font-size:1.7rem;font-weight:700;color:${color};font-family:'DM Mono',monospace;">${val}</div>
+      <div class="admin-metric-label" style="font-size:0.75rem;color:var(--text-muted);margin-top:3px;">${lbl}</div>
     </div>`;
   }
 
@@ -5239,8 +5246,8 @@ async function renderAdminStatistics() {
     const label = new Date(d.day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;">
       <div style="font-size:9px;color:var(--text-muted);font-family:'DM Mono',monospace;">${d.quizzes}</div>
-      <div style="width:100%;background:#1e2235;border-radius:4px;height:60px;display:flex;align-items:flex-end;">
-        <div style="width:100%;height:${h}px;background:#5a6ef0;border-radius:3px 3px 0 0;min-height:2px;transition:height 0.6s;"></div>
+      <div class="admin-activity-track" style="width:100%;background:#1e2235;border-radius:4px;height:60px;display:flex;align-items:flex-end;">
+        <div class="admin-activity-fill" style="width:100%;height:${h}px;background:#5a6ef0;border-radius:3px 3px 0 0;min-height:2px;transition:height 0.6s;"></div>
       </div>
       <div style="font-size:9px;color:var(--text-muted);font-family:'DM Mono',monospace;transform:rotate(-40deg);transform-origin:top center;margin-top:4px;">${label}</div>
     </div>`;
@@ -5250,11 +5257,12 @@ async function renderAdminStatistics() {
   const thStyle = 'padding:8px 12px;text-align:left;font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #2e3348;';
 
   return `
+  <section class="admin-statistics">
   <div class="admin-stats-tabs" style="display:flex;gap:8px;margin-bottom:1rem;border-bottom:1px solid #2e3348;padding-bottom:12px;overflow-x:auto;">
-    <button onclick="window.switchAdminStatsTab('overview')" id="tab-btn-overview" style="background:#818cf8;color:#fff;border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Overview</button>
-    <button onclick="window.switchAdminStatsTab('users')" id="tab-btn-users" style="background:transparent;color:var(--text);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Users</button>
-    <button onclick="window.switchAdminStatsTab('missed')" id="tab-btn-missed" style="background:transparent;color:var(--text);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Most Missed</button>
-    <button onclick="window.switchAdminStatsTab('guests')" id="tab-btn-guests" style="background:transparent;color:var(--text);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Guests</button>
+    <button onclick="window.switchAdminStatsTab('overview')" type="button" aria-pressed="true" id="tab-btn-overview" style="background:#818cf8;color:#fff;border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Overview</button>
+    <button onclick="window.switchAdminStatsTab('users')" type="button" aria-pressed="false" id="tab-btn-users" style="background:transparent;color:var(--text);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Users</button>
+    <button onclick="window.switchAdminStatsTab('missed')" type="button" aria-pressed="false" id="tab-btn-missed" style="background:transparent;color:var(--text);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Most Missed</button>
+    <button onclick="window.switchAdminStatsTab('guests')" type="button" aria-pressed="false" id="tab-btn-guests" style="background:transparent;color:var(--text);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Guests</button>
   </div>
 
   <div id="stats-panel-overview" class="stats-panel" style="display:block;">
@@ -5267,7 +5275,7 @@ async function renderAdminStatistics() {
       ${statCard(overview.quizzes_today, 'Today', '#f9a8d4')}
     </div>
     ${activityDays.length > 0 ? `
-    <div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;padding:1.2rem 1.3rem;margin-bottom:1.5rem;">
+    <div class="admin-surface" style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;padding:1.2rem 1.3rem;margin-bottom:1.5rem;">
       <div style="font-size:0.82rem;font-weight:600;color:var(--text);margin-bottom:1rem;">Quiz Activity - Last 14 Days</div>
       <div style="display:flex;gap:4px;align-items:flex-end;padding-bottom:24px;">${activityBars}</div>
       <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">Numbers above bars = quizzes completed that day</div>
@@ -5276,7 +5284,7 @@ async function renderAdminStatistics() {
 
   <div id="stats-panel-users" class="stats-panel" style="display:none;">
     ${users.length > 0 ? `
-    <div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
+    <div class="admin-surface" style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
       <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;display:flex;justify-content:space-between;align-items:baseline;">
         <div style="font-size:0.85rem;font-weight:600;color:var(--text);">All Users</div>
         <div style="font-size:0.75rem;color:var(--text-muted);">${users.length} registered</div>
@@ -5300,7 +5308,7 @@ async function renderAdminStatistics() {
 
   <div id="stats-panel-missed" class="stats-panel" style="display:none;">
     ${missed.length > 0 ? `
-    <div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
+    <div class="admin-surface" style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
       <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;">
         <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Most Missed Questions</div>
         <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Globally lowest accuracy (min. 2 attempts)</div>
@@ -5337,7 +5345,7 @@ async function renderAdminStatistics() {
       const gAcc = guests.total_questions > 0 ? Math.round(guests.total_correct / guests.total_questions * 100) : 0;
       const convRate = guests.total_guests > 0 ? Math.round(guests.converted / guests.total_guests * 100) : 0;
       return guests.total_guests > 0 ? `
-      <div style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
+      <div class="admin-surface" style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
         <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;display:flex;align-items:center;gap:8px;">
           <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Guest Users</div>
           <div style="font-size:0.72rem;color:var(--text-muted);">Unregistered visitors</div>
@@ -5355,7 +5363,8 @@ async function renderAdminStatistics() {
         </div>
       </div>` : '<div style="color:var(--text-muted);text-align:center;padding:2rem;">No guest statistics available.</div>';
     })()}
-  </div>`;
+  </div></section>
+  `;
 }
 
 // ── View All Questions (browse mode) ─────────────────────────────────────────
@@ -6976,6 +6985,7 @@ function revealV2Navigation() {
   const nav = document.querySelector('#app .v2-question-nav');
   if (!nav || (state.screen !== 'quiz' && state.screen !== 'examQuiz')) return false;
   nav.querySelector('#btnCheck')?.remove();
+  window.MoraDesktopUI?.mountStudySurface();
   if (nav.querySelector('.next, .v2-finish-attempt')) return true;
   const button = document.createElement('button');
   if (state.current < state.questions.length - 1) {
@@ -7083,6 +7093,7 @@ function hydrateV2Question() {
     state.v2RenderedQuestionId = q.id;
     window.MoraDesktopUI?.mountFigures(host);
     if (state.answered && mode === 'practice') state.v2ResponseApi.checkAnswer();
+    window.MoraDesktopUI?.mountStudySurface();
     if (state.timerPaused) for (const control of host.querySelectorAll('input,select,textarea,button')) control.disabled = true;
   };
   const showError = () => {

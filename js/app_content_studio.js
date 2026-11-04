@@ -151,11 +151,15 @@
   // ── Helpers ──────────────────────────────────────────────────────────
   const el = (tag, text) => {
     const e = document.createElement(tag);
+    if(['input','select','textarea'].includes(tag))e.className=(e.className||'')+' studio-ui-control';
+    if(tag==='pre')e.className=(e.className||'')+' studio-ui-source';
     if (text !== undefined) e.textContent = text;
     return e;
   };
   function btn(text, action, opts) {
     const b = el('button', text);
+    b.className=(b.className||'')+' studio-ui-button';
+    if(opts?.style?.includes('#818cf8'))b.className=(b.className||'')+' studio-ui-primary';
     b.type = 'button';
     if (opts?.disabled) b.disabled = true;
     if (opts?.style) b.setAttribute('style', opts.style);
@@ -392,6 +396,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
 
     // Form
     const formGrid = el('div');
+    formGrid.className=(formGrid.className||'')+' studio-ui-surface';
     formGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1rem;background:var(--surface,#1a1d27);padding:1rem;border:1px solid #2e3348;border-radius:8px;margin-bottom:2rem;';
 
     container.append(btn(s.loading?'Loading…':'Retry / refresh curriculum',()=>loadCatalog(s),{disabled:s.loading||navigator.onLine===false}));
@@ -417,6 +422,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
       for(const row of f.rows){const option=el('option',row.label+(row.status?' ['+row.status+']':''));option.value=row.id;input.append(option);}
       input.disabled=s.loading||working(s)||!!f.disabled;
 
+      input.className=(input.className||'')+' studio-ui-surface';
       input.style.cssText = 'width: 100%; padding: 0.5rem; background: #0f111a; border: 1px solid #2e3348; border-radius: 4px; color: #fff;';
       input.value = s.selection[f.id];
 
@@ -481,12 +487,14 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
             input.placeholder='Automatic: '+nextUnitNumber(s,e.placementId);
           }else input.maxLength=120;
           input.value=e.key;input.disabled=working(s)||e.needsReview||!canEdit;
+          input.className=(input.className||'')+' studio-ui-surface';
           input.style.cssText='display:block;width:100%;box-sizing:border-box;margin-top:.25rem;padding:.55rem;background:#0f111a;color:#fff;border:1px solid #59678e;border-radius:6px;';
           input.addEventListener('input',()=>{e.key=e.entity==='units'?(input.value===''?'':Number(input.value)):input.value;});
           label.append(input);form.append(label);
           if(e.entity==='units')form.append(el('p','Leave blank to assign the next number automatically.'));
         }else form.append(el('p',keyName+': '+e.key+' (fixed; only the name can change)'));
         const nameLabel=el('label','Display name'),name=el('input');name.name='entry_label';name.maxLength=120;name.value=e.label;
+        name.className=(name.className||'')+' studio-ui-surface';
         name.style.cssText='display:block;width:100%;box-sizing:border-box;margin-top:.25rem;padding:.55rem;background:#0f111a;color:#fff;border:1px solid #59678e;border-radius:6px;';
         name.disabled=working(s)||e.needsReview||!canEdit;name.addEventListener('input',()=>{e.label=name.value;});nameLabel.append(name);form.append(nameLabel);
         if(!e.create&&e.originalLabel!==e.label)form.append(el('p','Current saved name: '+e.originalLabel));
@@ -508,6 +516,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     direct.append(el('p','Select the destination above, paste the full question pack, then validate and go straight to Guided Cropping. This does not upload or publish it.'));
     const fullJson=el('textarea');fullJson.name='full_json';fullJson.value=s.fullJsonText;
     fullJson.placeholder='{"schemaVersion":2,"subject":"...","bucket":"pastUnit","stimuli":{},"images":{},"questions":[...]}';
+    fullJson.className=(fullJson.className||'')+' studio-ui-surface';
     fullJson.style.cssText='display:block;width:100%;box-sizing:border-box;min-height:180px;padding:.75rem;background:#0f111a;color:#fff;border:1px solid #59678e;border-radius:6px;font-family:monospace;';
     fullJson.addEventListener('input',()=>{s.fullJsonText=fullJson.value;s.fullJsonErrors=[];scheduleWorkspace(s);});direct.append(fullJson);
     window.MoraMathAuthoring?.mount({host:direct,textarea:fullJson,current:()=>current(s)});
@@ -535,6 +544,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
 
     const promptText = getChunkingPrompt(s.setup);
     const pre = el('pre', promptText);
+    pre.className=(pre.className||'')+' studio-ui-surface';
     pre.style.cssText = 'background: #0f111a; border: 1px solid #2e3348; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: 0.85rem; white-space: pre-wrap;';
     container.append(pre);
 
@@ -731,6 +741,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
     importSection.append(importDesc);
 
     const textarea = el('textarea');
+    textarea.className=(textarea.className||'')+' studio-ui-surface';
     textarea.style.cssText = 'width: 100%; min-height: 120px; background: #0f111a; border: 1px solid #2e3348; border-radius: 8px; padding: 0.75rem; color: #fff; font-family: monospace; font-size: 0.85rem;';
     textarea.placeholder = '[{"chunk":1,"questions":"1-10","questionTypes":["mcq"],"blockTypes":["text","code"],"answerModes":["single"]}]';
     textarea.value=s.analysisDraft||((s.chunkAnalysis?.length)?JSON.stringify(s.chunkAnalysis,null,2):'');
@@ -770,6 +781,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
     const masterText = getMasterPrompt(s.setup, s.catalog);
     const missingUnits = s.setup.bucket === 'pastPaper' && registeredUnits(s.setup, s.catalog).length === 0;
     const masterPre = el('pre', masterText);
+    masterPre.className=(masterPre.className||'')+' studio-ui-surface';
     masterPre.style.cssText = 'background: #0f111a; border: 1px solid #2e3348; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: 0.8rem; white-space: pre-wrap; max-height: 400px; overflow-y: auto;';
     masterSection.append(masterPre);
 
@@ -795,6 +807,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
 
       s.chunkAnalysis.forEach(chunk => {
         const card = el('div');
+        card.className=(card.className||'')+' studio-ui-surface';
         card.style.cssText = 'background: #1a1d27; border: 1px solid #2e3348; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;';
 
         const title = el('strong', `Chunk ${chunk.chunk}: Questions ${chunk.questions}`);
@@ -808,6 +821,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
 
         const instructionText = getChunkInstruction(s.setup, chunk, s.catalog);
         const pre = el('pre', instructionText);
+        pre.className=(pre.className||'')+' studio-ui-surface';
         pre.style.cssText = 'background: #0f111a; border: 1px solid #2e3348; padding: 0.75rem; border-radius: 4px; font-size: 0.8rem; white-space: pre-wrap; margin: 0.5rem 0;';
         card.append(pre);
 
@@ -897,6 +911,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
     inputSection.append(inputDesc);
 
     const textarea = el('textarea');
+    textarea.className=(textarea.className||'')+' studio-ui-surface';
     textarea.style.cssText = 'width: 100%; min-height: 200px; background: #0f111a; border: 1px solid #2e3348; border-radius: 8px; padding: 0.75rem; color: #fff; font-family: monospace; font-size: 0.82rem;';
     textarea.placeholder = '{"schemaVersion":2,"subject":"cs","bucket":"pastUnit","stimuli":{},"images":{},"questions":[...]}';
     textarea.value=s.chunkDraft||'';
@@ -945,6 +960,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
 
       s.validatedChunks.forEach((chunk, idx) => {
         const card = el('div');
+        card.className=(card.className||'')+' studio-ui-surface';
         card.style.cssText = `background: #1a1d27; border: 1px solid ${chunk.valid ? '#22c55e' : '#f87171'}; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;`;
 
         const header = el('div');
@@ -1034,6 +1050,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
         // Export merged JSON
         if (s.mergedPack) {
           const exportSection = el('div');
+          exportSection.className=(exportSection.className||'')+' studio-ui-surface';
           exportSection.style.cssText = 'margin-top: 1rem; padding: 1rem; background: #1a1d27; border: 1px solid #22c55e; border-radius: 8px;';
           exportSection.append(el('strong', `✓ Merged Pack: ${s.mergedPack.questions.length} questions`));
           const exportBtn = btn('Copy Merged JSON', async () => {
@@ -1094,6 +1111,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
 
     const left = el('div');
     left.className = 'studio-crop-editor';
+    left.className=(left.className||'')+' studio-ui-surface';
     left.style.cssText = 'background: #1a1d27; border: 1px solid #2e3348; border-radius: 8px; padding: 1rem;';
     
     const fileRow = el('div');
@@ -1137,6 +1155,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
     cropControls.style.display = 'none';
     const assignSelect = el('select');
     assignSelect.setAttribute('aria-label', 'Image to assign this crop to');
+    assignSelect.className=(assignSelect.className||'')+' studio-ui-surface';
     assignSelect.style.cssText = 'padding:0.5rem; background:#0f111a; color:#fff; border:1px solid #2e3348; border-radius:4px;';
     required.forEach(r => {
       const opt = el('option', `${r.assetId} (${r.context})`);
@@ -1158,6 +1177,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
       let allDone = true;
       required.forEach(r => {
         const item = el('div');
+        item.className=(item.className||'')+' studio-ui-surface';
         item.style.cssText = 'background:#1a1d27; border:1px solid #2e3348; border-radius:8px; padding:0.75rem;';
         const title = el('div', r.assetId);
         title.style.fontWeight = 'bold';
@@ -1466,6 +1486,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
   // ── Main Draw ───────────────────────────────────────────────────────
   function drawTabMenu(s) {
     const nav = el('div');
+    nav.className='studio-step-tabs';
     nav.style = 'display:flex;gap:8px;margin-bottom:1.5rem;border-bottom:1px solid #2e3348;padding-bottom:12px;overflow-x:auto;';
     const tabs = [
       { id: 'setup', label: '1. Setup' },
@@ -1481,7 +1502,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
         disabled:working(s),
         style: `padding:8px 16px;border-radius:6px;border:none;cursor:pointer;font-weight:600;background:${isSelected ? '#818cf8' : 'transparent'};color:${isSelected ? '#fff' : 'var(--text)'};white-space:nowrap;`
       });
-      nav.append(b);
+      b.setAttribute('aria-pressed',String(isSelected));nav.append(b);
     });
     return nav;
   }

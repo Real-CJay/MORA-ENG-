@@ -3,7 +3,7 @@ const {JSDOM}=require('jsdom');
 function fixture(){
  const dom=new JSDOM('<body><nav id="desktopMainNav"></nav><nav id="desktopSectionNav"></nav><div id="desktopSessionNav" hidden></div><div id="nav-back"><button id="original-exit">Back</button></div><div id="app"></div></body>');
  let desktop=true,renders=0;const visits=[];
- dom.window.matchMedia=()=>({matches:desktop,addEventListener(){}});
+ dom.window.matchMedia=()=>({get matches(){return desktop},addEventListener(){}});
  const c={window:dom.window,document:dom.window.document,state:{screen:'analytics'},navigateDesktopPage:id=>visits.push(id),renderApp:()=>renders++};
  vm.createContext(c);for(const file of ['app_desktop_ui','app_desktop_shell'])vm.runInContext(fs.readFileSync('js/'+file+'.js','utf8'),c);
  return {dom,c,ui:c.window.MoraDesktopUI,shell:c.window.MoraDesktopShell,visits,renders:()=>renders,setDesktop:v=>desktop=v,paint:html=>c.document.getElementById('app').innerHTML=html};
@@ -51,8 +51,10 @@ test('actual session adapter preserves resume numbering and engine-specific navi
 test('desktop CSS parses and required offline assets match the document version',()=>{
  const css=require('css-tree');for(const file of ['desktop_ui.css','desktop_shell.css']){const errors=[];css.parse(fs.readFileSync(file,'utf8'),{onParseError:e=>errors.push(e)});assert.equal(errors.length,0,file);}
  const html=fs.readFileSync('index.html','utf8'),worker=fs.readFileSync('service-worker.js','utf8');
- for(const asset of ['desktop_ui.css','desktop_shell.css','js/app_desktop_ui.js','js/app_desktop_shell.js','js/app_desktop_home.js']){assert(html.includes('/'+asset+'?v=157'),asset);assert(worker.includes("versionedAppAsset('/"+asset+"')"),asset)}
+ for(const asset of ['desktop_ui.css','desktop_shell.css','js/app_desktop_ui.js','js/app_desktop_shell.js','js/app_desktop_home.js']){assert(html.includes('/'+asset+'?v=159'),asset);assert(worker.includes("versionedAppAsset('/"+asset+"')"),asset)}
  assert(!html.includes('desktop_study.css'));assert(!worker.includes('desktop_study.css'));
+ const font=fs.readFileSync('vendor/inter/InterVariable.woff2');assert.equal(font.subarray(0,4).toString(),'wOF2');
+ assert(worker.includes("'/vendor/inter/InterVariable.woff2'"));assert(html.includes('href="/vendor/inter/InterVariable.woff2" as="font"'));assert(fs.readFileSync('vendor/inter/LICENSE.txt','utf8').includes('SIL OPEN FONT LICENSE'));
 });
 test('figure enlargement delegates the original image without changing content or duplicating controls',()=>{
  const f=fixture();try{const calls=[];f.c.openImgViewer=(...args)=>calls.push(args);
@@ -62,6 +64,32 @@ test('figure enlargement delegates the original image without changing content o
  }finally{f.dom.window.close()}
 });
 test('native acceptance harness compiles the actual extracted action scripts',()=>{
- const html=require('./desktop-ui-harness.cjs').html();for(const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g))assert.doesNotThrow(()=>new vm.Script(script[1]));
+ const harness=require('./desktop-ui-harness.cjs'),html=harness.html();for(const page of [html,harness.adminHTML()])for(const script of page.matchAll(/<script>([\s\S]*?)<\/script>/g))assert.doesNotThrow(()=>new vm.Script(script[1]));
  assert(html.includes('function hydrateV2Review()'));assert(!html.includes('supabase.co'));
+});
+test('desktop legacy selection waits for Check and invokes original grading/save exactly once',()=>{
+ const f=fixture();try{let grades=0,saves=0;const q={id:'__dev_synthetic_choice',opts:['First','Second'],ans:1};
+ Object.assign(f.c.state,{screen:'quiz',current:0,questions:[q,{...q,id:'__dev_synthetic_next'}],results:[],answered:false,selected:-1,score:0,attemptUserId:null});
+ Object.assign(f.c,{getUserId:()=>null,canonicalAnswer:(_,index)=>index,answerHistory:{},saveAttemptMetadata:()=>({}),savePracticeAnswer:async()=>{saves++},reportSaveFailure(){},maybeNudgeJanuda(){},revealPracticeAnswer:()=>true});
+ f.c.window.MoraQuestionRuntime={grade:(_,index)=>{grades++;return {correct:Number(index)===1}}};
+ const app=fs.readFileSync('quiz_app.js','utf8');vm.runInContext(app.slice(app.indexOf('function selectAnswer('),app.indexOf('function next()')),f.c);
+ f.paint('<div class="q-card"><div class="options"><button class="opt-btn">First</button><button class="opt-btn">Second</button></div></div>');f.ui.mountStudySurface();
+ assert(f.c.document.querySelector('.demo-check-answer').disabled);f.c.selectAnswer(0);f.c.selectAnswer(1);assert.equal(grades,0);assert.equal(saves,0);assert.equal(f.c.state.answered,false);assert.equal(f.c.state.results.length,0);
+ assert.equal(f.c.document.querySelectorAll('.demo-selected').length,1);f.c.document.querySelector('.demo-check-answer').click();
+ assert.equal(grades,1);assert.equal(saves,1);assert.equal(f.c.state.score,1);assert.equal(f.c.state.results.length,1);assert.equal(f.c.document.body.dataset.desktopFeedback,'correct');
+ assert.equal(f.ui.commitLegacyAnswer(),false);assert.equal(saves,1);
+ }finally{f.dom.window.close()}
+});
+test('paused or stale pending desktop choices cannot grade a later question; mobile retains direct answers',()=>{
+ const f=fixture();try{let commits=0;f.c.selectAnswer=()=>commits++;const q={opts:['A','B']};Object.assign(f.c.state,{screen:'quiz',current:0,questions:[q,{...q}],results:[],answered:false});
+ f.paint('<div class="q-card"><button class="opt-btn">A</button><button class="opt-btn">B</button></div>');f.ui.chooseLegacyAnswer(1);f.c.state.timerPaused=true;assert.equal(f.ui.commitLegacyAnswer(),false);
+ f.c.state.timerPaused=false;f.c.state.current=1;assert.equal(f.ui.commitLegacyAnswer(),false);assert.equal(commits,0);f.setDesktop(false);assert.equal(f.ui.chooseLegacyAnswer(0),false);
+ }finally{f.dom.window.close()}
+});
+test('compact explanation preserves the original formatted DOM and reveals it only after Check',()=>{
+ const f=fixture();try{const q={opts:['A'],ans:0};Object.assign(f.c.state,{screen:'quiz',current:0,questions:[q],results:[],answered:false});
+ f.paint('<div class="q-card"><button class="opt-btn">A</button><div class="explanation"><strong>Correct</strong><span><sup>2</sup> Original formatted explanation</span></div></div>');
+ const original=f.c.document.querySelector('.explanation');f.ui.mountStudySurface();assert.equal(original.closest('details').hidden,true);assert.equal(original.closest('details').open,false);
+ f.c.state.answered=true;f.c.state.selected=0;f.ui.mountStudySurface();assert.equal(original.closest('details').hidden,false);assert.equal(f.c.document.querySelector('.explanation'),original);assert.equal(original.querySelector('sup').textContent,'2');assert.equal(f.c.document.querySelectorAll('.demo-explanation-details').length,1);
+ }finally{f.dom.window.close()}
 });

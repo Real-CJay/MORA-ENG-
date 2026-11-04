@@ -35,6 +35,7 @@
         "desktop_shell.css",
         "desktop_study.css",
         "desktop_ui.css",
+        "vendor/inter/*",
         "js/app_desktop_ui.js",
         "tests/desktop-ui.test.cjs",
         "tests/desktop-ui-harness.cjs",

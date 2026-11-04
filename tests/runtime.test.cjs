@@ -106,7 +106,7 @@ test('exam completion renders immediately, saves once, and snapshots subject',as
 test('timer uses elapsed time, excludes pause, and submits exam at expiry',()=>{
   let now=10000,tick,submitted=0;
   const state={screen:'examQuiz',countdownLimit:5};
-  const ctx={state,Date:{now:()=>now},setInterval:fn=>{tick=fn;return 1},clearInterval(){},setTimeout(){},formatTime:String,playAlarm(){},submitExamPaper(){submitted++;state.screen='results'},finishQuizAttempt(){throw Error('wrong mode')},document:{getElementById:()=>null,createElement:()=>({style:{},remove(){}}),body:{appendChild(){}}}};
+  const ctx={state,window:{},Date:{now:()=>now},setInterval:fn=>{tick=fn;return 1},clearInterval(){},setTimeout(){},formatTime:String,playAlarm(){},submitExamPaper(){submitted++;state.screen='results'},finishQuizAttempt(){throw Error('wrong mode')},document:{getElementById:()=>null,createElement:()=>({style:{},remove(){}}),body:{appendChild(){}}}};
   vm.runInNewContext(section(app,'function startTimer()', 'function getAnsweredQuestionIds('),ctx);
   ctx.startTimer(); now+=2000;ctx.pauseTimer();now+=10000;ctx.resumeTimer();now+=3000;tick();
   assert.equal(state.timerSeconds,5);assert.equal(submitted,1);assert.equal(state.countdownRemaining,0);

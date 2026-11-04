@@ -5,6 +5,59 @@
  const num=value=>Number.isFinite(Number(value))?Math.max(0,Number(value)):0;
  const media=window.matchMedia('(min-width: 1000px)');
  const activityView={period:'Week',offset:0};
+ let legacyChoice=null;
+ let visibleQuestion=null;
+ function legacyContext(){
+  if(!media.matches||typeof state==='undefined'||state.screen!=='quiz'||state.v2Attempt)return null;
+  return {question:state.questions?.[state.current],results:state.results};
+ }
+ function currentChoice(){const c=legacyContext();return c&&legacyChoice?.question===c.question&&legacyChoice?.results===c.results?legacyChoice:null;}
+ function chooseLegacyAnswer(index){
+  const c=legacyContext();if(!c)return false;
+  if(state.answered||state.timerPaused||!Number.isInteger(index)||index<0||index>=(c.question?.opts?.length||0))return true;
+  legacyChoice={...c,index};mountStudySurface();return true;
+ }
+ function commitLegacyAnswer(){
+  const choice=currentChoice();if(!choice||state.answered||state.timerPaused)return false;
+  if(typeof selectAnswer==='function')selectAnswer(choice.index,true);return true;
+ }
+ function mountStudySurface(){
+  const active=media.matches&&typeof state!=='undefined'&&['quiz','examQuiz'].includes(state.screen);
+  const question=active?(state.screen==='examQuiz'&&!state.v2Attempt?state.examPages?.[state.examCurrentPage]:state.questions?.[state.current]):null;
+  if(question!==visibleQuestion){const host=document.getElementById('app');if(host)host.scrollTop=0;visibleQuestion=question;}
+  const c=legacyContext(),card=document.querySelector('#app .q-card');
+  if(!c){legacyChoice=null;delete document.body.dataset.desktopFeedback;
+   if(media.matches&&typeof state!=='undefined'&&state.v2Attempt&&['quiz','examQuiz'].includes(state.screen)&&state.answered){
+    const result=document.querySelector('#v2-question-host .mq-result');
+    if(result?.classList.contains('mq-result-correct'))document.body.dataset.desktopFeedback='correct';
+    else if(result?.classList.contains('mq-result-incorrect'))document.body.dataset.desktopFeedback='wrong';
+   }return;
+  }
+  if(!card)return;
+  const choice=currentChoice();if(!choice)legacyChoice=null;
+  const explanation=card.querySelector('.explanation');
+  if(explanation){let details=explanation.closest('.demo-explanation-details');
+   if(!details){details=document.createElement('details');details.className='demo-explanation-details';
+    const summary=document.createElement('summary');summary.textContent='Explanation';details.append(summary);explanation.before(details);details.append(explanation);
+   }details.hidden=!state.answered;
+  }
+  let footer=card.querySelector('.demo-legacy-footer');
+  if(!footer){footer=document.createElement('div');footer.className='demo-legacy-footer';
+   const feedback=document.createElement('div');feedback.className='demo-answer-status';feedback.setAttribute('role','status');
+   const check=document.createElement('button');check.type='button';check.className='demo-check-answer';check.textContent='Check';check.addEventListener('click',commitLegacyAnswer);
+   footer.append(feedback,check);card.append(footer);
+  }
+  const check=footer.querySelector('.demo-check-answer');check.hidden=!!state.answered;check.disabled=!choice||!!state.timerPaused;
+  for(const [index,button]of [...card.querySelectorAll('.opt-btn')].entries()){
+   button.classList.toggle('demo-selected',!state.answered&&choice?.index===index);button.setAttribute('aria-pressed',String(state.answered?state.selected===index:choice?.index===index));
+   button.disabled=!!state.answered||!!state.timerPaused;
+  }
+  const status=footer.querySelector('.demo-answer-status');status.replaceChildren();
+  if(state.answered){const correct=state.selected===c.question.ans;document.body.dataset.desktopFeedback=correct?'correct':'wrong';
+   const title=document.createElement('strong');title.textContent=correct?'Correct':'Not quite';
+   const detail=document.createElement('span');detail.textContent='Your answer has been checked.';status.append(title,detail);
+  }else delete document.body.dataset.desktopFeedback;
+ }
  const art='<svg viewBox="0 0 80 80" fill="none" aria-hidden="true"><circle cx="40" cy="40" r="33" fill="#f0f2ff"/><path d="M13 54h53v9H13z" fill="#5362ed"/><path d="M19 51V25h12v26m17 0V25h12v26" fill="#9ba9ff"/><path d="M12 22h55v8H12z" fill="#3848cf"/><path d="M40 7v31m-7-8 7 9 7-9" stroke="#495af5" stroke-width="6"/></svg>';
  const mathArt='<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33" fill="#f0f2ff"/><path d="M14 57V15h15v23l23-23h15L40 43h27v14Z" fill="#495af5"/><path d="M14 15h15v23L14 54Z" fill="#9ba9ff"/></svg>';
  function artwork(key){return /math|matrix|vector|analysis/i.test(key||'')?mathArt:art;}
@@ -68,5 +121,5 @@
   }
  });
  media.addEventListener?.('change',()=>{if(typeof renderApp==='function')renderApp()});
- window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,renderActivity,modulePage,paperPage,periodRange,aggregate,mountPageBack,mountFigures};
+ window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,renderActivity,modulePage,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface};
 })();
