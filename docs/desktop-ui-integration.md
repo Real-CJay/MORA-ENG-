@@ -1,87 +1,93 @@
 # Desktop UI integration — local only
 
-Owner approved integration on 2026-11-04, following the theme 02 prototype and
-Brilliant reference recordings. This supplements the master roadmap without
-renumbering stages. Mobile work, introductory animations and animation polish
-are deferred. No release, push or hosted configuration change is authorised.
+Owner-approved demo 02 / Paper integration, 2026-11-04. This supplements the
+master roadmap without renumbering it. Desktop light mode comes first. Mobile,
+introductory animation and motion/sound polish remain deferred. No push,
+deployment or hosted configuration change is authorised.
 
-## Completed foundation: shared shell
+## Current implementation
 
-- Home / Modules / You navigation, with Admin immediately after You only when
-  the existing admin-role check permits it. Role is rechecked before navigating.
-- Modules links to the existing catalog; its section navigation also exposes
-  enrolled My Modules. You links to existing Activity/analytics, History,
-  Statistics, Weak areas, Achievements, Leaderboard and Profile routes.
-- Buttons delegate through the existing active-attempt leave guard. Existing
-  Studio/curriculum unsaved-work guards and backend admin checks remain owners.
-- Auth-pill updates refresh role-dependent navigation, including account changes.
-- Practice and exams hide ordinary section/main navigation, preserving the
-  existing session exit/back controls. Full session redesign is a later batch.
-- A desktop-only white/grey/blue header shell at widths >=1000px; saved theme preference
-  and existing narrow-screen styling are retained. Desktop theme switch is hidden
-  while the initial white desktop direction is being integrated.
-- New stylesheet and classic script are required offline assets. v152 / shell v160 (foundation checkpoint fc46037).
+Local v157 / shell v165 replaces the accumulated desktop study overrides with
+`desktop_ui.css`, alongside the shared header in `desktop_shell.css`. Both apply
+at widths >=1000px. The original narrow-screen views and saved theme remain.
+Segoe UI, white/neutral surfaces, fine borders, blue actions and compact spacing
+follow demo 02 and the Paper foundations. Correct/retry feedback retains semantic
+green/yellow; source figures and authored formatting are not recoloured.
 
-This is the foundation, not a claim that every page matches the prototype yet.
-No prototype fixtures, pretend analytics, sound state or sample attempts are
-imported into live pages. Database, score and enrollment storage are unchanged.
+- Home uses the demo's 690px two-column composition. The module shortcut comes
+  from confirmed semester/module enrollment; weekly days come from actual saved
+  sessions. Unknown, failed and confirmed-empty reads remain distinct. No fake
+  resumable lesson, sample attempt or demo question enters account progress.
+- Modules retains semester-first selection, enrollment and actual data attributes.
+  Catalogue modules expand into a topic shelf. Module and paper entry use the
+  demo's summary/paper columns, including published menus and real loading/errors.
+- Home / Modules / You share the 62px header. Admin appears immediately after
+  You only when the existing role check allows it, and rechecks access on click.
+  Existing account/admin actions and detailed analytics remain available.
+- You uses actual completed history for Week/Month/Year views and calendar
+  navigation. Attempts, automatically graded accuracy, time and manual work are
+  distinct. Available saved history is the limit; missing history is not invented.
+  Detailed subject/section/subsection tables remain under Detailed analytics.
+- Practice/exams use the compact exit/progress/arrow header and fixed actions.
+  Timers and pause controls are the original DOM controls, moved without duplicate
+  IDs. Resizing back to the narrow layout restores their original location.
+  Buttons delegate to existing engine permissions. Legacy practice has no safe
+  Previous implementation, so its arrow stays disabled. Resume numbering is kept.
+- V2 images gain an Enlarge figure button using the existing image viewer.
+  Question formatting, code/math fonts, manual responses, scoring, Smart priority,
+  save policies and paused-Finish behavior retain their original owners.
+- Quit uses Keep learning / Quit presentation but preserves the app's existing
+  warning and real leave policy. The prototype's reset/unlimited-retry behavior
+  is not imported. Account, results, settings and Admin use the shared components;
+  forms and backend security checks retain their established handlers.
+- New classic scripts/styles are required versioned offline shell assets. Deleted
+  `desktop_study.css` is removed from the document and required cache list.
 
-## Current batch: light desktop Home and Modules
+Design reference: [Paper design system](https://app.paper.design/file/01M6JG68P2DBXS08HS62BF8XDS/p-1-0).
+Seven complete boards were reviewed. The Admin/account board contains only its
+intro/header; the weekly Paper MCP quota prevented further canvas work. Local
+implementation uses the authored foundations and original demo source. This is
+not a claim that every existing specialised Admin form was drawn in Paper.
 
-v154 / shell v162 adds a compact Home presentation over the existing landing
-progress/enrollment service. It preserves unknown/loading/error/confirmed-empty
-states, automatic accuracy and separate manual work. The main action opens enrolled
-modules when semester membership is confirmed; otherwise it opens the catalog.
-There is no invented resumable attempt, fake weekly activity or prototype content.
+## Check locally
 
-Home, enrolled modules, semester-first catalog and existing module/paper/setup
-views use scoped white/neutral/blue surfaces at desktop widths. Existing route,
-filter, enrollment, download and start handlers remain intact. Account/admin and
-attempt/result bodies are not restyled in this batch. The previous rendering is
-used below 1000px; resizing Home crosses the presentation breakpoint without
-changing account preferences or progress. Figure content is not recoloured.
+Run the normal static app server on port 4173, then open
+http://localhost:4173/ at desktop width >=1000px. If the old worker controls the
+tab, use its New version available -> Refresh action.
 
-Manual check: open the normal local app on Home at >=1000px, then Modules ->
-Browse modules -> select a semester, and My modules -> open a module -> papers.
-Expect white surfaces, readable neutral text and blue actions. Confirm joined vs
-unjoined controls and real loading/errors. Do not start/inspect real questions
-for maintenance acceptance: use the synthetic harness for question transitions.
-Switch to You: it retains its existing body until the next account design batch.
+1. Home: expect compact white cards, Segoe UI, real membership/progress states and
+   an enrolled-module shortcut where confirmed. No fabricated Continue attempt.
+2. Modules -> Browse modules -> choose a semester -> expand a module -> Open
+   module. Check My modules too. Open paper/unit menus and use Back; the same
+   selected semester/module and existing download/start actions remain.
+3. You -> Week/Month/Year -> previous/next period. Check date labels and real
+   empty periods, manual work separate, then Detailed analytics. Visit History,
+   Statistics and Profile; their normal controls remain.
+4. For synthetic question acceptance, run `node tests/desktop-ui-harness.cjs`
+   and open http://127.0.0.1:4262/. Choose Practice; select a wrong answer, Check,
+   use the top Next arrow; select the correct answer, Check, Finish. Expect 1/2
+   and one in-memory session after Continue. Start Exam; answer, navigate, Pause,
+   confirm locks and usable Finish; finish while paused. Answers are retained.
+   This fixture uses actual renderer/attempt/action functions, synthetic content
+   and memory-only receipts. It makes no hosted writes.
+5. On the normal app, http://127.0.0.1:4173/?devBlockFixture=1 opens the existing
+   synthetic legacy block fixture. Check its formatting/figure, exit -> Keep
+   learning, answer, results and Quit. Do not use real papers for maintenance QA.
+6. Admin styling uses the same tokens. For isolated curriculum/Studio controls,
+   use http://127.0.0.1:4262/admin. Live role loss/account isolation remains
+   covered by the established security tests; no real admin mutations are needed.
+7. Resize across 1000px: existing mobile navigation/timer returns, with one timer
+   ID. Cache the shell and reopen offline; desktop scripts/styles must be present.
 
-## Remaining approved implementation sequence
+## Verification boundaries
 
-1. Home and curriculum/module/paper presentation with real loading, empty/error
-   and enrollment states. Respect Semester -> optional department/stream -> module.
-2. Shared question/results presentation in legacy and V2: short session progress,
-   permitted Previous/Next, fixed actions, images and quit confirmation. Preserve
-   manual grading, exam locking, Smart priority and real save/exit semantics.
-   The demo's unlimited retries/reset-on-quit are not production policies.
-3. You activity layout and profile/settings presentation over current data and
-   handlers. Automatic scores and manual work remain separate. Do not invent
-   date filters or computed values unsupported by the available data.
-4. Integrated desktop acceptance, including browser performance, accessibility,
-   auth isolation and offline/update recovery. Mobile follows owner acceptance.
+Desktop DOM tests cover role order/loss, guard delegation, calendar boundaries,
+manual-only accuracy, malicious labels, timer uniqueness, stale-arrow permissions,
+resume numbering and asset registration. The affected compatibility batch covers
+runtime, save/history, formatting, security, enrollment and offline contracts.
+Native checks cover the desktop compositions and synthetic session transitions.
+They do not establish a finished mobile redesign, every real Admin workflow,
+phone authoring or activation of deferred hosted security changes.
 
-## Manual acceptance
-
-Use the normal local app server (not the standalone port 4260 demo), at a desktop
-width >=1000px. Reload once to obtain v152 assets.
-
-1. As guest/student expect Home, Modules, You, with no Admin tab. Open Modules,
-   switch My modules/Browse modules and confirm normal sign-in/enrollment states.
-2. Open You and each section. Existing pages must load, report errors truthfully,
-   retain profile actions and use their existing routes.
-3. With an authorised admin account, expect Admin immediately after You. Open it
-   and exercise existing tabs. Sign out/switch to a student: Admin must disappear.
-   Hidden navigation is not the backend security boundary.
-4. Start a synthetic practice/exam. Main tabs disappear and existing exit controls
-   remain usable. Cancel leaving: attempt retained; confirm leaving: existing policy.
-5. Check narrow screens retain the existing controls and theme choice. No mobile
-   redesign is asserted. Check browser zoom and keyboard focus on desktop tabs.
-6. After shell caching, reopen offline and confirm the navigation assets load.
-
-Automated coverage: desktop-shell tests exercise real DOM buttons, role loss,
-route delegation, section/current state and session visibility. Existing runtime,
-admin-security, enrollment, history and offline suites provide behavioural coverage.
-Native browser acceptance remains separately required; stub/DOM tests do not
-prove visual layout, browser cache activation or real-account behaviour.
+Motion/sound and first-time animation polishing remain deferred. The standalone
+port 4260 prototype is a design reference, not the main application or a release.

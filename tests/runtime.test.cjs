@@ -217,7 +217,7 @@ test('paused V2 question locks all answer controls and refuses delayed self-mark
   const attempt={getAnswer:()=>null,state:()=> 'paused',setAnswer:()=>{writes++;},selfAssess:()=>{writes++;}};
   const entry={images:{},stimuli:{},questionAssets:()=>[]};
   const state={screen:'quiz',timerPaused:true,current:0,questions:[q],v2Attempt:attempt,v2Entry:entry,answered:true};
-  const ctx={state,document:{getElementById:()=>host},renderer:{renderQuestion:(_host,_q,_data,opts)=>{options=opts;return {
+  const ctx={state,window:{},document:{getElementById:()=>host},renderer:{renderQuestion:(_host,_q,_data,opts)=>{options=opts;return {
     checkAnswer:()=>{controls.push({disabled:false});}
   };}}};
   vm.createContext(ctx);vm.runInContext(section(app,'let v2QuestionRenderer', 'function renderV2Results()'),ctx);
@@ -504,7 +504,7 @@ test('Analytics labels retain their calendar date in timezones west of UTC',asyn
  const original=process.env.TZ;
  try{
   process.env.TZ='America/New_York';const c=learningAggregateHarness();
-  Object.assign(c,{isGuest:()=>false,lpEscape:String,lpSubjectIcon:()=>'*',formatTime:String});
+  Object.assign(c,{window:{},isGuest:()=>false,lpEscape:String,lpSubjectIcon:()=>'*',formatTime:String});
   const snapshot=c.lpAggregateLearning({},[{subject:'synthetic',score:1,total:2,completed_at:'2026-10-30T12:00:00Z'}],[],[],[]);
   c.dbLoadLearningSnapshot=async()=>snapshot;
   vm.runInContext(section(auth,'function lpScoreLabel(', 'function lpSubjectLabel(')+section(auth,'function lpMetricCards(', 'async function renderProfilePage(')+section(auth,'async function renderAnalyticsPage(', 'async function renderWeakAreasPage('),c);

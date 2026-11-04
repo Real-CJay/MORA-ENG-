@@ -2218,6 +2218,8 @@ Object.assign(window, {
 async function renderAnalyticsPage() {
   if (isGuest()) return lpSignInPrompt('Analytics need an account');
   const s = await dbLoadLearningSnapshot();
+  if(window.MoraDesktopUI?.isDesktop())return window.MoraDesktopUI.renderActivity(s,{subjectLabel:lpSubjectLabel,formatTime})+
+    '<details class="demo-activity-details"><summary>Detailed analytics</summary><section class="lp-panel"><h2>Subject analytics</h2>'+renderSubjectAnalyticsTable(Object.values(s.bySubject))+'</section><div class="lp-two-col"><section class="lp-panel"><h2>Section analytics</h2>'+renderAreaTable(Object.values(s.bySection).slice(0,12))+'</section><section class="lp-panel"><h2>Subsection analytics</h2>'+renderAreaTable(Object.values(s.bySubsection).slice(0,12))+'</section></div></details>';
   const subjects = Object.values(s.bySubject).sort((a,b)=>b.attempted-a.attempted);
   return `<div class="lp-page"><div class="lp-page-head"><div><h1>Study Analytics</h1><p>Performance trends and subject breakdowns</p><p>Accuracy uses automatically graded questions. Manual work is tracked separately. Detailed section breakdowns currently cover bundled quizzes.</p></div></div>
     ${lpMetricCards([{val:lpScoreLabel(s.totals.accuracy),lbl:'Accuracy'}, {val:s.totals.totalQuestions,lbl:'Automatically graded questions'}, ...(s.totals.manualTotal?[{val:s.totals.manualCompleted+' / '+s.totals.manualTotal,lbl:'Manual work completed'}]:[]), {val:lpScoreLabel(s.totals.averageScore),lbl:'Average score'}, {val:formatTime(s.totals.totalStudyTime),lbl:'Study time'}])}

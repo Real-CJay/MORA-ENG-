@@ -32,6 +32,7 @@
     if (!main || !secondary) return;
     const screen = context.screen;
     const session = ['quiz','examQuiz','quizLoading'].includes(screen);
+    document.body.dataset.desktopApp = 'true';
     document.body.dataset.desktopScreen = screen;
     document.body.dataset.desktopStudy = String(screen === 'landing' || modules.includes(screen));
     document.body.classList.toggle('mora-session',session);
@@ -44,7 +45,29 @@
     secondary.replaceChildren(...sections.map(id => button(id,destinations[id],id===screen)));
     main.hidden = session;
     secondary.hidden = session || !sections.length;
+    refreshSession();
+  }
+  function refreshSession(){
+    const root=document.getElementById('desktopSessionNav');if(!root)return;
+    if(window.matchMedia && !window.matchMedia('(min-width: 1000px)').matches){root.hidden=true;root.replaceChildren();return;}
+    const preservedTimer=root.querySelector('.demo-session-timer');
+    const data=context?.readSession?.();root.hidden=!data;if(!data){root.replaceChildren();return;}
+    const exit=document.createElement('button');exit.type='button';exit.textContent='×';exit.setAttribute('aria-label','Exit session');exit.className='demo-session-exit';exit.onclick=()=>context?.readSession?.()?.exit?.();
+    const controls=document.createElement('div');controls.className='demo-session-navigation';
+    const arrow=(direction,label)=>{const button=document.createElement('button');button.type='button';button.textContent=direction==='previous'?'←':'→';button.setAttribute('aria-label',label);button.disabled=!!data[direction+'Disabled'];button.onclick=()=>{const current=context?.readSession?.();if(current&&!current[direction+'Disabled'])current[direction]?.()};return button};
+    const meter=document.createElement('div');meter.className='demo-session-meter';meter.setAttribute('role','progressbar');meter.setAttribute('aria-label','Session progress');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax',String(data.total||1));meter.setAttribute('aria-valuenow',String(data.index||0));
+    const fill=document.createElement('i');fill.style.width=(data.total?Math.min(100,data.index/data.total*100):0)+'%';meter.append(fill);
+    controls.append(arrow('previous','Previous question'),meter,arrow('next','Next question'));
+    const info=document.createElement('div');info.className='demo-session-info';info.textContent=data.total?(data.index+1)+' / '+data.total:'Loading…';
+    if(preservedTimer)info.prepend(preservedTimer);
+    root.replaceChildren(exit,controls,info);
+  }
+  function mountSessionControls(){
+    if(!window.matchMedia?.('(min-width: 1000px)').matches)return;
+    const root=document.getElementById('desktopSessionNav');if(!root||root.hidden)return;
+    const timer=document.querySelector('#app #quiz-timer')?.parentElement;
+    if(timer){timer.classList.add('demo-session-timer');root.querySelector('.demo-session-timer')?.remove();root.querySelector('.demo-session-info')?.prepend(timer);}
   }
   function sync(value) { context = value; refresh(); }
-  window.MoraDesktopShell = {sync,refresh};
+  window.MoraDesktopShell = {sync,refresh,refreshSession,mountSessionControls};
 })();

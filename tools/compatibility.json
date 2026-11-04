@@ -29,11 +29,15 @@
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
     "desktop-shell": {
-      "revision": 1,
+      "revision": 2,
       "paths": [
         "js/app_desktop_shell.js",
         "desktop_shell.css",
         "desktop_study.css",
+        "desktop_ui.css",
+        "js/app_desktop_ui.js",
+        "tests/desktop-ui.test.cjs",
+        "tests/desktop-ui-harness.cjs",
         "js/app_desktop_home.js",
         "tests/desktop-home.test.cjs",
         "tests/desktop-shell.test.cjs",

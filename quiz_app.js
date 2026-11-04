@@ -1033,6 +1033,8 @@ function selectAnswer(idx) {
     savePracticeAnswer(state.currentSubject, q.id, selected, correct, saveAttemptMetadata()).catch(reportSaveFailure);
   }
   if (!revealPracticeAnswer(q, idx)) renderApp();
+  window.MoraDesktopShell?.refreshSession();
+  window.MoraDesktopShell?.mountSessionControls();
   if (!state.devBlockFixture) maybeNudgeJanuda();
 }
 
@@ -2062,11 +2064,11 @@ function confirmLeaveActiveQuiz() {
       <div class="guest-auth-card guest-confirm-card" role="dialog" aria-modal="true">
         <button class="auth-close" onclick="cancelRouteLeaveQuiz()">×</button>
         <div class="guest-auth-kicker">Active quiz</div>
-        <h2>Leave this quiz?</h2>
+        <h2>Are you sure?</h2>
         <p>Your current attempt will stop. Answer history already submitted will stay, but this running quiz will end.</p>
         <div class="guest-auth-actions">
-          <button class="guest-primary" onclick="confirmRouteLeaveQuiz()">Leave quiz</button>
-          <button class="primary" onclick="cancelRouteLeaveQuiz()">Stay here</button>
+          <button class="primary" onclick="cancelRouteLeaveQuiz()">Keep learning</button>
+          <button class="guest-primary" onclick="confirmRouteLeaveQuiz()">Quit</button>
         </div>
       </div>
     </div>
@@ -2207,7 +2209,7 @@ async function loadCurrentSubjectHistory() {
 function settleBlockRenderHydration(hydration) {
   if (hydration?.then) {
     hydration.then(rendered => {
-      if (rendered) setTimeout(renderMath, 0);
+      if (rendered) { window.MoraDesktopUI?.mountFigures(document.getElementById('app')); setTimeout(renderMath, 0); }
     });
   }
 }
@@ -2248,6 +2250,20 @@ function renderApp() {
     _doRenderApp();
   });
 }
+function getDesktopSessionState() {
+  if (!['quiz','examQuiz','quizLoading'].includes(state.screen)) return null;
+  const exam=state.screen==='examQuiz',v2=!!state.v2Attempt;
+  const index=exam&&!v2?state.examCurrentPage||0:state.current||0;
+  const total=exam&&!v2?state.examPages?.length||0:state.questions?.length||0;
+  const paused=!!state.timerPaused;
+  const offset=!exam&&!v2?state.resumeOffset||0:0;
+  return {index:index+offset,total:total+offset,previousDisabled:paused||index===0||(!exam&&!v2),
+    nextDisabled:paused||index>=total-1||(!exam&&!state.answered),
+    previous:()=>{if(v2)window.prevQuestion();else if(exam)examGoToPage(-1)},
+    next:()=>{if(v2)window.nextQuestion();else if(exam)examGoToPage(1);else next()},
+    exit:()=>{const button=document.querySelector('#nav-back button');if(button)button.click();else navigateDesktopPage('landing')}};
+}
+
 function navigateDesktopPage(screen) {
   if (isActiveQuizScreen()) { requestLeaveActiveQuizToScreen(screen); return; }
   state.screen = screen;
@@ -2255,7 +2271,7 @@ function navigateDesktopPage(screen) {
 }
 function _doRenderApp() {
   syncRouteFromState();
-  window.MoraDesktopShell?.sync({screen:state.screen, readAdmin:()=>typeof isAdmin==='function' && isAdmin(), navigate:navigateDesktopPage});
+  window.MoraDesktopShell?.sync({screen:state.screen, readAdmin:()=>typeof isAdmin==='function' && isAdmin(), navigate:navigateDesktopPage,readSession:getDesktopSessionState});
   const app = document.getElementById('app');
   const back = document.getElementById('nav-back');
   const animateView = state.screen !== 'quiz';
@@ -2418,6 +2434,8 @@ function _doRenderApp() {
     void app.offsetWidth;
     app.classList.add('app-view-enter');
   }
+  window.MoraDesktopShell?.mountSessionControls();
+  window.MoraDesktopUI?.mountPageBack(state.screen);
   applyScrollReveal();
   // Schedule bounded worker math. V2 blocks format
   // themselves during hydration; a second whole-app scan only makes them jump.
@@ -4143,7 +4161,15 @@ function renderLanding() {
     ? '<div style="margin:0 auto 1rem;max-width:1120px;padding:10px 12px;border:1px solid #7f1d1d;border-radius:8px;background:rgba(127,29,29,0.18);color:#fca5a5;font-size:0.85rem;">' + escapeHTML(state.curriculumError) + '</div>'
     : '';
 
+  let desktopSuggestedModule=null;
+  const desktopEnrollment=window.MoraEnrollments?.snapshot();
+  if (window.MoraDesktopHome?.isDesktop() && curriculumReady && window.MoraEnrolledDashboard && desktopEnrollment?.status==='ready' && semesterEnrollment?.status==='ready') {
+    const candidates=window.MoraEnrolledDashboard.build(desktopEnrollment,{getSemesters,getDepartments,getStreams,getModules},semesterEnrollment);
+    const candidate=candidates.find(m=>m.locations.some(l=>l.available));
+    if(candidate)desktopSuggestedModule={key:candidate.key,label:candidate.label,location:candidate.locations.find(l=>l.available)};
+  }
   if (window.MoraDesktopHome?.isDesktop()) return window.MoraDesktopHome.render({
+    sessions:learningSnapshot?.sessions||null,suggestedModule:desktopSuggestedModule,
     signedIn, name:typeof getDisplayName==='function'?getDisplayName():'Student',
     progressUnknown, answered:totalAnswered, accuracy:globalPct, streak, progressNotice,
     manualTotal:learningSnapshot?.totals?.manualTotal||0,
@@ -4384,6 +4410,7 @@ function renderSubjectHome() {
               : noPaper && !noUnitwise ? unitwiseCard + paperCard
               : unitwiseCard + paperCard;
 
+  if(window.MoraDesktopUI?.isDesktop())return window.MoraDesktopUI.modulePage({label:s.label,description:s.desc,cards});
   return `
   <div class="header" style="padding:2rem 0 1.5rem;">
     <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)}</div>
@@ -4403,6 +4430,7 @@ function renderRemoteSubjectHome() {
   if(!info)return '<p role="alert">This module is unavailable.</p>';
   const view=state.remoteCatalog?.view;
   const practiceTitle={units:'Past Paper Questions',targetNormal:'Normal Target Questions',targetHard:'Hard Target Questions'}[view];
+  if(window.MoraDesktopUI?.isDesktop()&&!practiceTitle)return window.MoraDesktopUI.modulePage({label:info.label,description:info.desc||'Choose a paper or practice mode.',cards:renderRemoteModeMenu()});
   return '<div class="header"><div class="header-badge" style="'+remoteMenuPresentation().style+'color:var(--card-color);border-color:var(--card-color);">'+
     escapeHTML(info.label)+'</div><h1>'+escapeHTML(practiceTitle||info.label)+'</h1><p>'+escapeHTML(practiceTitle?
       'Practice by unit using verified published questions.':info.desc||'')+'</p></div>'+
@@ -4750,6 +4778,7 @@ function renderPaperHome() {
           + '</div>';
       }).join('');
 
+  if(window.MoraDesktopUI?.isDesktop())return window.MoraDesktopUI.paperPage({label:s.label,cards:paperCards});
   return `
   <div class="header">
     <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)} - Full Papers</div>
@@ -6959,6 +6988,8 @@ function revealV2Navigation() {
     button.addEventListener('click', () => finishQuizAttempt(true));
   }
   nav.append(button);
+  window.MoraDesktopShell?.refreshSession();
+  window.MoraDesktopShell?.mountSessionControls();
   return true;
 }
 
@@ -7050,6 +7081,7 @@ function hydrateV2Question() {
       }
     });
     state.v2RenderedQuestionId = q.id;
+    window.MoraDesktopUI?.mountFigures(host);
     if (state.answered && mode === 'practice') state.v2ResponseApi.checkAnswer();
     if (state.timerPaused) for (const control of host.querySelectorAll('input,select,textarea,button')) control.disabled = true;
   };
@@ -7177,6 +7209,7 @@ function hydrateV2Review() {
         // checkAnswer() will apply standard visual correct/wrong markers to options if auto-graded.
         api.checkAnswer();
         api.showExplanation();
+        window.MoraDesktopUI?.mountFigures(host);
       })
       .catch(err => {
         if (state.screen === 'results' && document.getElementById('v2-review-item-' + i) === host)
