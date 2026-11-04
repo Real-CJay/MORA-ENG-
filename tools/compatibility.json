@@ -28,6 +28,32 @@
   ],
   "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "desktop-shell": {
+      "revision": 1,
+      "paths": [
+        "js/app_desktop_shell.js",
+        "desktop_shell.css",
+        "tests/desktop-shell.test.cjs",
+        "docs/desktop-ui-integration.md",
+        "index.html",
+        "quiz_app.js",
+        "auth.js",
+        "service-worker.js",
+        "tools/check_sync.py",
+        "tools/compatibility.json",
+        "docs/master-plan.md"
+      ],
+      "tests": [
+        "desktop-shell",
+        "runtime",
+        "admin-security",
+        "curriculum-runtime",
+        "semester-enrollment",
+        "offline",
+        "sync"
+      ],
+      "manual": "Follow docs/desktop-ui-integration.md: desktop role-specific tabs, section routes, practice/exam exit guards, account-switch removal of Admin, narrow-screen preservation and offline shell activation. Native browser acceptance required separately."
+    },
     "security-boundaries": {
       "revision": 1,
       "paths": [".vercelignore", "supabase/functions/content-upload/core.mjs", "supabase/functions/content-delivery/core.mjs", "supabase/functions/offline-grade/*", "supabase/functions/content-upload/admin-auth.mjs", "supabase/functions/content-upload/strict-json.mjs", "tests/security-boundaries*", "tests/regrading.test.cjs", "tools/audit_release_security.cjs", "docs/security-boundary-review.md", "docs/security-hardening.md", "docs/admin-mfa.md", "docs/offline-score-integrity.md", "docs/master-plan.md", "tools/check_sync.py", "tools/compatibility.json"],

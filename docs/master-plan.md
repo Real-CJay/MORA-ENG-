@@ -9,22 +9,26 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-### Status at a glance — 2026-11-03
+### Status at a glance — 2026-11-04
 
 This is the current status. Superseded checkpoints are retained only in
 [the historical record](release-history-through-2026-10-29.md).
 
-- **Current work:** Owner-approved security follow-up: offline answers queued for
-  backend regrading plus client/guest/browser hardening, before continuing Android packaging. Stage 15 feasibility
-  evidence remains recorded. Stage 14 hosted release gates remain open; Stage 16–19 implementation
-  has not begun. No public release is declared complete.
+- **Current work:** Owner-approved desktop UI integration, local only. The shared
+  navigation/shell batch introduces Home / Modules / You / Admin with role-aware
+  Admin access. Intro animations and animation polish are deferred; mobile follows
+  desktop approval. See [desktop integration](desktop-ui-integration.md) for the
+  implementation sequence and verification limits. Stage 14 hosted gates remain
+  open; this does not renumber the roadmap or activate deferred backend security.
 - **Public app:** https://mora-eng.vercel.app — v114 / shell v122.
 - **Current release candidate:** https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard
   — protected preview v130 / shell v138, runtime `88c213b`. This is historical hosted evidence; use the local app for ongoing development. Earlier preview URLs are historical test deployments.
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v151 / shell v159. Owner-approved math CPU protection now
+- **Local version:** v152 / shell v160. The desktop shell adds role-aware navigation
+  and a white/neutral/blue foundation using existing routes and leave guards.
+  The preceding v151 / shell v159 math CPU protection
   compiles legacy/V2 formulas, previews and toolbar expressions in a bounded
   same-origin classic worker pool. Slow/oversized/unavailable jobs keep safe
   source with a warning; stale account/route/target results are discarded.

@@ -1,0 +1,48 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const {JSDOM}=require('jsdom');
+const source=fs.readFileSync('js/app_desktop_shell.js','utf8');
+function harness(){
+ const dom=new JSDOM('<body><nav id="desktopMainNav"></nav><nav id="desktopSectionNav"></nav></body>');
+ const c={window:dom.window,document:dom.window.document};vm.createContext(c);vm.runInContext(source,c);
+ let admin=false;const visits=[];
+ const sync=screen=>c.window.MoraDesktopShell.sync({screen,readAdmin:()=>admin,navigate:id=>visits.push(id)});
+ const labels=id=>[...c.document.getElementById(id).children].map(n=>n.textContent);
+ return {dom,c,sync,visits,labels,setAdmin:v=>{admin=v}};
+}
+test('main navigation uses real destinations, with Admin immediately after You only for admins',()=>{
+ const h=harness();try{h.sync('landing');assert.deepEqual(h.labels('desktopMainNav'),['Home','Modules','You']);
+ h.setAdmin(true);h.c.window.MoraDesktopShell.refresh();assert.deepEqual(h.labels('desktopMainNav'),['Home','Modules','You','Admin']);
+ h.c.document.querySelector('[data-desktop-destination=admin]').click();assert.deepEqual(h.visits,['admin']);
+ h.setAdmin(false);h.c.window.MoraDesktopShell.refresh();assert.deepEqual(h.labels('desktopMainNav'),['Home','Modules','You']);}finally{h.dom.window.close()}
+});
+test('a previously rendered Admin button rechecks the role before invoking navigation',()=>{
+ const h=harness();try{h.setAdmin(true);h.sync('landing');const stale=h.c.document.querySelector('[data-desktop-destination=admin]');
+ h.setAdmin(false);stale.click();assert.equal(h.visits.length,0);assert.equal(h.c.document.querySelector('[data-desktop-destination=admin]'),null);}finally{h.dom.window.close()}
+});
+test('module and You sections preserve destinations and current-page labels',()=>{
+ const h=harness();try{h.sync('history');assert.equal(h.c.document.querySelector('#desktopMainNav [aria-current=page]').textContent,'You');
+ assert.equal(h.c.document.querySelector('#desktopSectionNav [aria-current=page]').textContent,'History');
+ h.c.document.querySelector('[data-desktop-destination=profile]').click();assert.deepEqual(h.visits,['profile']);
+ h.sync('dashboard');assert.deepEqual(h.labels('desktopSectionNav'),['My modules','Browse modules']);
+ h.c.document.querySelector('[data-desktop-destination=enrollmentCatalog]').click();assert.equal(h.visits.at(-1),'enrollmentCatalog');}finally{h.dom.window.close()}
+});
+test('active practice and exams hide ordinary navigation; returning restores it',()=>{
+ const h=harness();try{for(const screen of ['quiz','examQuiz','quizLoading']){h.sync(screen);assert.equal(h.c.document.getElementById('desktopMainNav').hidden,true);assert.equal(h.c.document.getElementById('desktopSectionNav').hidden,true);assert(h.c.document.body.classList.contains('mora-session'))}
+ h.sync('analytics');assert.equal(h.c.document.getElementById('desktopMainNav').hidden,false);assert(!h.c.document.body.classList.contains('mora-session'));}finally{h.dom.window.close()}
+});
+test('shell controls delegate to the existing guarded leave path and role refresh is part of auth rendering',()=>{
+ const app=fs.readFileSync('quiz_app.js','utf8'),auth=fs.readFileSync('auth.js','utf8');
+ assert.match(app,/MoraDesktopShell\?\.sync\(\{screen:state\.screen,[^\n]*navigate:navigateDesktopPage/);
+ const last=auth.slice(auth.lastIndexOf('function renderAuthPill()'));
+ assert.match(last,/MoraDesktopShell\?\.refresh\(\)/);
+});
+
+test('ordinary navigation is immediate; active attempts use the existing confirmation guard',()=>{
+ const app=fs.readFileSync('quiz_app.js','utf8');
+ const fn=app.slice(app.indexOf('function navigateDesktopPage('),app.indexOf('function _doRenderApp()'));
+ let active=false,renders=0;const calls=[],state={screen:'landing'};
+ const c={state,isActiveQuizScreen:()=>active,requestLeaveActiveQuizToScreen:id=>calls.push(id),renderApp:()=>renders++};
+ vm.createContext(c);vm.runInContext(fn,c);c.navigateDesktopPage('analytics');assert.equal(state.screen,'analytics');assert.equal(renders,1);assert.equal(calls.length,0);
+ active=true;state.screen='quiz';c.navigateDesktopPage('landing');assert.equal(state.screen,'quiz');assert.deepEqual(calls,['landing']);assert.equal(renders,1);
+});

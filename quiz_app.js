@@ -2248,8 +2248,14 @@ function renderApp() {
     _doRenderApp();
   });
 }
+function navigateDesktopPage(screen) {
+  if (isActiveQuizScreen()) { requestLeaveActiveQuizToScreen(screen); return; }
+  state.screen = screen;
+  renderApp();
+}
 function _doRenderApp() {
   syncRouteFromState();
+  window.MoraDesktopShell?.sync({screen:state.screen, readAdmin:()=>typeof isAdmin==='function' && isAdmin(), navigate:navigateDesktopPage});
   const app = document.getElementById('app');
   const back = document.getElementById('nav-back');
   const animateView = state.screen !== 'quiz';

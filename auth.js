@@ -985,6 +985,7 @@ async function dbAdminResetUserHistory(userId) {
 
 // Renders the small pill in the nav bar
 function renderAuthPill() {
+  window.MoraDesktopShell?.refresh();
   const container = document.getElementById('authPill');
   if (!container) return;
   if (isGuest()) {
@@ -1457,6 +1458,7 @@ async function bootAuth() {
 // Premium nav account controls. These intentionally override the early simple
 // definitions above while keeping the same public function names.
 function renderAuthPill() {
+  window.MoraDesktopShell?.refresh();
   const container = document.getElementById('authPill');
   if (!container) return;
   if (isGuest()) {
