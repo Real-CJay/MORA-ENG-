@@ -15,8 +15,8 @@ This is the current status. Superseded checkpoints are retained only in
 [the historical record](release-history-through-2026-10-29.md).
 
 - **Current work:** Owner-approved desktop UI integration, local only. The shared
-  navigation/shell batch introduces Home / Modules / You / Admin with role-aware
-  Admin access. Intro animations and animation polish are deferred; mobile follows
+  navigation/shell is checkpointed; current work converts Home and Modules to
+  the light desktop design using real progress/enrollment and existing handlers. Intro animations and animation polish are deferred; mobile follows
   desktop approval. See [desktop integration](desktop-ui-integration.md) for the
   implementation sequence and verification limits. Stage 14 hosted gates remain
   open; this does not renumber the roadmap or activate deferred backend security.
@@ -26,8 +26,9 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v152 / shell v160. The desktop shell adds role-aware navigation
-  and a white/neutral/blue foundation using existing routes and leave guards.
+- **Local version:** v154 / shell v162. Home and Modules use the approved light
+  desktop surfaces and actual progress/enrollment states. The preceding v152
+  shared shell adds role-aware navigation using existing routes and leave guards.
   The preceding v151 / shell v159 math CPU protection
   compiles legacy/V2 formulas, previews and toolbar expressions in a bounded
   same-origin classic worker pool. Slow/oversized/unavailable jobs keep safe

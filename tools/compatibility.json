@@ -33,6 +33,9 @@
       "paths": [
         "js/app_desktop_shell.js",
         "desktop_shell.css",
+        "desktop_study.css",
+        "js/app_desktop_home.js",
+        "tests/desktop-home.test.cjs",
         "tests/desktop-shell.test.cjs",
         "docs/desktop-ui-integration.md",
         "index.html",

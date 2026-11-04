@@ -33,6 +33,7 @@
     const screen = context.screen;
     const session = ['quiz','examQuiz','quizLoading'].includes(screen);
     document.body.dataset.desktopScreen = screen;
+    document.body.dataset.desktopStudy = String(screen === 'landing' || modules.includes(screen));
     document.body.classList.toggle('mora-session',session);
     const active = group(screen);
     main.replaceChildren(button('landing','Home',active==='home'),

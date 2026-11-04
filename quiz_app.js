@@ -4143,6 +4143,15 @@ function renderLanding() {
     ? '<div style="margin:0 auto 1rem;max-width:1120px;padding:10px 12px;border:1px solid #7f1d1d;border-radius:8px;background:rgba(127,29,29,0.18);color:#fca5a5;font-size:0.85rem;">' + escapeHTML(state.curriculumError) + '</div>'
     : '';
 
+  if (window.MoraDesktopHome?.isDesktop()) return window.MoraDesktopHome.render({
+    signedIn, name:typeof getDisplayName==='function'?getDisplayName():'Student',
+    progressUnknown, answered:totalAnswered, accuracy:globalPct, streak, progressNotice,
+    manualTotal:learningSnapshot?.totals?.manualTotal||0,
+    manualCompleted:learningSnapshot?.totals?.manualCompleted||0,
+    semesterStatus:semesterEnrollment?.status, semesterCount:curriculumSelection.semesters.length,
+    semestersLoading, semesterError:semesterEnrollment?.error||'', semesterCards, curriculumErrorHtml
+  });
+
   return '<div class="lp-hero">'
     + '<div class="lp-hero-glow"></div>'
     + '<div class="lp-hero-grid"></div>'

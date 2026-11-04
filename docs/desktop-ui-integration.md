@@ -5,7 +5,7 @@ Brilliant reference recordings. This supplements the master roadmap without
 renumbering stages. Mobile work, introductory animations and animation polish
 are deferred. No release, push or hosted configuration change is authorised.
 
-## Current implementation batch: shared shell
+## Completed foundation: shared shell
 
 - Home / Modules / You navigation, with Admin immediately after You only when
   the existing admin-role check permits it. Role is rechecked before navigating.
@@ -20,11 +20,33 @@ are deferred. No release, push or hosted configuration change is authorised.
 - A desktop-only white/grey/blue header shell at widths >=1000px; saved theme preference
   and existing narrow-screen styling are retained. Desktop theme switch is hidden
   while the initial white desktop direction is being integrated.
-- New stylesheet and classic script are required offline assets. v152 / shell v160.
+- New stylesheet and classic script are required offline assets. v152 / shell v160 (foundation checkpoint fc46037).
 
 This is the foundation, not a claim that every page matches the prototype yet.
 No prototype fixtures, pretend analytics, sound state or sample attempts are
 imported into live pages. Database, score and enrollment storage are unchanged.
+
+## Current batch: light desktop Home and Modules
+
+v154 / shell v162 adds a compact Home presentation over the existing landing
+progress/enrollment service. It preserves unknown/loading/error/confirmed-empty
+states, automatic accuracy and separate manual work. The main action opens enrolled
+modules when semester membership is confirmed; otherwise it opens the catalog.
+There is no invented resumable attempt, fake weekly activity or prototype content.
+
+Home, enrolled modules, semester-first catalog and existing module/paper/setup
+views use scoped white/neutral/blue surfaces at desktop widths. Existing route,
+filter, enrollment, download and start handlers remain intact. Account/admin and
+attempt/result bodies are not restyled in this batch. The previous rendering is
+used below 1000px; resizing Home crosses the presentation breakpoint without
+changing account preferences or progress. Figure content is not recoloured.
+
+Manual check: open the normal local app on Home at >=1000px, then Modules ->
+Browse modules -> select a semester, and My modules -> open a module -> papers.
+Expect white surfaces, readable neutral text and blue actions. Confirm joined vs
+unjoined controls and real loading/errors. Do not start/inspect real questions
+for maintenance acceptance: use the synthetic harness for question transitions.
+Switch to You: it retains its existing body until the next account design batch.
 
 ## Remaining approved implementation sequence
 
