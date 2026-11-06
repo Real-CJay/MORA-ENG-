@@ -5,6 +5,10 @@ master roadmap without renumbering it. Desktop light mode comes first. Mobile,
 introductory animation and motion/sound polish remain deferred. No push,
 deployment or hosted configuration change is authorised.
 
+Shared visual rules now live in [DESIGN.md](../DESIGN.md); use the
+[design workflow](design-workflow.md) for model/skill guidance and reference
+status. This implementation record does not confer owner visual approval.
+
 ## Current implementation
 
 Local v159 / shell v167 replaces the accumulated desktop study overrides with
@@ -73,7 +77,7 @@ Run the normal static app server on port 4173, then open
 http://localhost:4173/ at desktop width >=1000px. If the old worker controls the
 tab, use its New version available -> Refresh action.
 
-1. Home: expect compact white cards, Segoe UI, real membership/progress states and
+1. Home: expect compact white cards, bundled Mora Inter, real membership/progress states and
    an enrolled-module shortcut where confirmed. No fabricated Continue attempt.
 2. Modules -> Browse modules -> choose a semester -> expand a module -> Open
    module. Check My modules too. Open paper/unit menus and use Back; the same
