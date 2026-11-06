@@ -9,20 +9,22 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-### Status at a glance — 2026-11-05
+### Status at a glance — 2026-11-06
 
 This is the current status. Superseded checkpoints are retained only in
 [the historical record](release-history-through-2026-10-29.md).
 
-- **Current work:** Owner-approved desktop UI integration, local only. The shared
-  navigation/shell is checkpointed; the current batch applies demo 02 / Paper
-  presentation across desktop pages using real progress/enrollment and existing handlers. Intro animations and animation polish are deferred; mobile follows
-  desktop approval. See [desktop integration](desktop-ui-integration.md) for the
-  implementation sequence and verification limits. Stage 14 hosted gates remain
-  open; this does not renumber the roadmap or activate deferred backend security.
-- **Public app:** https://mora-eng.vercel.app — v114 / shell v122.
-- **Current release candidate:** https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard
-  — protected preview v130 / shell v138, runtime `88c213b`. This is historical hosted evidence; use the local app for ongoing development. Earlier preview URLs are historical test deployments.
+- **Current work:** Owner requested restoration of the last checkpoint before
+  DESIGN.md and then public publication. Revert commit `5308790` restores the
+  tracked tree of `6c2c7d5`; the restored frontend is now public. Desktop remains
+  the current design scope; mobile and animation polish remain deferred. Stage
+  14's remaining hosted gates are open; no backend security activation is claimed.
+- **Public app:** https://mora-eng.vercel.app — v159 / shell v167, runtime
+  `6c2c7d5`, released from `5308790` on 2026-11-06.
+- **Released deployment:** https://mora-46z8dwjrv-januparansindu-6726s-projects.vercel.app
+  — production build promoted after staging verification. Its inspection URL
+  and the secondary automatic alias retain Vercel protection; use the public
+  address above. Earlier preview URLs are historical test deployments.
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.

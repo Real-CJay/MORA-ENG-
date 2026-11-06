@@ -1,4 +1,4 @@
-# Current release checklist — 2026-10-31
+# Current release checklist — 2026-11-06
 
 Stage 14 remains open. This checklist adds no deployment approval.
 
@@ -6,19 +6,58 @@ Stage 14 remains open. This checklist adds no deployment approval.
 
 | Purpose | Link | Version |
 | --- | --- | --- |
-| Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v114 / shell v122 |
-| Review the candidate | [Staged My Modules](https://mora-o4rnhgydb-januparansindu-6726s-projects.vercel.app/dashboard) | v130 / shell v138 |
-| Local development | Your local development server | v144 / shell v152; account, enrollment, published-menu and attempt-review recovery |
+| Public app | [mora-eng.vercel.app](https://mora-eng.vercel.app) | v159 / shell v167; restored pre-DESIGN checkpoint |
+| Released build inspection | [Production deployment](https://mora-46z8dwjrv-januparansindu-6726s-projects.vercel.app/) | Same build; Vercel protection retained |
+| Local development | Your local development server | v159 / shell v167; runtime `6c2c7d5`, revert `5308790` |
 
-Smart implementation is local only; its backend migration has not been applied
-to the connected hosted database. See [Smart practice](smart-practice.md).
+Smart frontend code is included, but its backend migration has not been applied
+to the connected hosted database. Signed-in Smart remains unavailable; ordinary
+saving retains compatibility. See [Smart practice](smart-practice.md).
 
 Latest local maintenance: [2026-10-31 framework bug audit](2026-10-31-framework-bug-audit.md).
-Account/enrollment/published-menu repairs are local only. Synthetic browser acceptance
-is recorded in the audit; hosted release gates remain open.
+Account/enrollment/published-menu frontend repairs are included in the restored
+release. Synthetic browser acceptance is recorded in the audit; remaining hosted
+acceptance and backend activation gates stay open.
 
 Older previews are historical evidence, not alternative current candidates.
 The staging browser may be signed into a disposable test student.
+
+## Restored frontend release — 2026-11-06
+
+The owner explicitly requested reverting to the last Git checkpoint before
+DESIGN.md, followed by public publication. Commit `5308790` restores the complete
+tracked tree of `6c2c7d5`; documentation below records the subsequent release.
+No Git push was performed. Runtime assets are v159 / shell v167.
+
+The exact 260-file CLI upload was assembled from the restored checkpoint,
+excluding the same 12 held Mechanics figures and all private/development paths.
+All 42 compatibility suites passed against the restored source. The staged
+production build `dpl_GnMduBU2A8Yu5CZR2ZWQj6nsZx7j` passed 77 asset, route,
+header, API-method and exclusion checks, then was promoted without rebuilding.
+Native staged browsing loaded the semester catalogue and published CS menus.
+The public root returned the byte-exact restored index without authentication;
+native desktop inspection confirmed white surfaces, bundled Inter and v159.
+
+Only DELIVERY_ALLOWED_ORIGINS changed on Supabase: the exact staging origin and
+existing secondary Vercel alias were appended after checking the previous value's
+digest. All earlier origins and every other setting digest were preserved;
+12 allowed/denied preflight checks passed. Vercel protection remains enabled on
+the deployment/secondary alias; the main public address is unprotected as before.
+
+No SQL migration, Edge-code deployment, authenticator enrollment, scoring-key
+registration, content publication or hosted security-policy activation occurred.
+Smart history, regrading and admin-policy RPCs remain absent on the hosted
+backend, so their 404s are not fixed by this frontend release. Device scores stay
+unverified; new guest telemetry remains local until its matched service activates.
+Fresh signed-in persistence, phone and offline/reconnect acceptance are not
+reclaimed as tested by this release; prior accepted evidence retains its scope.
+
+Evidence: `.local-reports/public-pre-design-2026-11-06/`. To check the release,
+open https://mora-eng.vercel.app at desktop width >=1000px; use New version
+available -> Refresh when offered, then Home -> Modules -> Browse modules ->
+Semester 1 -> expand Computer Science -> Open module. Expect the white desktop
+shell and existing published menu counts, with no CORS error. Do not start real
+questions for maintenance QA.
 
 ## Accepted work — do not repeat without a relevant change
 
