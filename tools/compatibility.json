@@ -26,7 +26,7 @@
     "vendor/highlight/github-dark.min.css",
     "vendor/highlight/highlight.min.js"
   ],
-  "reviewPaths": ["AGENTS.md", "DESIGN.md", ".agents/skills/mora-design/*", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
+  "reviewPaths": ["AGENTS.md", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
     "desktop-shell": {
       "revision": 2,
@@ -43,9 +43,6 @@
         "tests/desktop-home.test.cjs",
         "tests/desktop-shell.test.cjs",
         "docs/desktop-ui-integration.md",
-        "DESIGN.md",
-        ".agents/skills/mora-design/*",
-        "docs/design-workflow.md",
         "index.html",
         "quiz_app.js",
         "auth.js",

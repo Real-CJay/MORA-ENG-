@@ -5,13 +5,9 @@ master roadmap without renumbering it. Desktop light mode comes first. Mobile,
 introductory animation and motion/sound polish remain deferred. No push,
 deployment or hosted configuration change is authorised.
 
-Shared visual rules now live in [DESIGN.md](../DESIGN.md); use the
-[design workflow](design-workflow.md) for model/skill guidance and reference
-status. This implementation record does not confer owner visual approval.
-
 ## Current implementation
 
-Local v161 / shell v169 replaces the accumulated desktop study overrides with
+Local v159 / shell v167 replaces the accumulated desktop study overrides with
 `desktop_ui.css`, alongside the shared header in `desktop_shell.css`. Both apply
 at widths >=1000px. The original narrow-screen views and saved theme remain.
 Bundled Inter 4.1, white/neutral surfaces, fine borders, blue actions and spacing
@@ -62,20 +58,6 @@ green/yellow; source figures and authored formatting are not recoloured.
 - New classic scripts/styles are required versioned offline shell assets. Deleted
   `desktop_study.css` is removed from the document and required cache list.
 
-The 2026-11-06 reference correction compacts desktop semester membership into an
-expandable section, keeping join/leave/enrollment/retry handlers and placement
-attributes. Enroll actions align with module headers and shelves retain their
-expand/collapse indicator. Home semester cards and You activity components share
-the Paper density. V2 question type/choice controls now follow the 16px study
-system, figure captions and enlargement share one white footer, and block/code
-content no longer inherits the old tinted/dark question surface. Legacy image
-questions place the stem before the existing figure/viewer. V2 practice Check is
-disabled until a choice is selected and while paused; explanations are compact
-expandable sections and semantic feedback reaches the existing Next/Finish action.
-Code/pseudocode is plain by default with a per-block, unsaved optional coloring
-control. It only creates text nodes/spans, retains complete source, and bounds
-coloring work. No grading, save, curriculum data, auth or backend policy changed.
-
 Design reference: [Paper design system](https://app.paper.design/file/01M6JG68P2DBXS08HS62BF8XDS/p-1-0).
 Seven complete boards were reviewed. Paper's MCP quota was checked again on
 2026-11-05: basic file information was readable, but font/tree/edit tooling still
@@ -91,7 +73,7 @@ Run the normal static app server on port 4173, then open
 http://localhost:4173/ at desktop width >=1000px. If the old worker controls the
 tab, use its New version available -> Refresh action.
 
-1. Home: expect compact white cards, bundled Mora Inter, real membership/progress states and
+1. Home: expect compact white cards, Segoe UI, real membership/progress states and
    an enrolled-module shortcut where confirmed. No fabricated Continue attempt.
 2. Modules -> Browse modules -> choose a semester -> expand a module -> Open
    module. Check My modules too. Open paper/unit menus and use Back; the same
@@ -117,11 +99,6 @@ tab, use its New version available -> Refresh action.
    metric cards/tables should be white, values neutral and the active underline
    visible. Do not click Reset or publish test content. Live role loss/account isolation remains
    covered by the established security tests; no real admin mutations are needed.
-   The synthetic fixture's Home / Modules / You tabs now exercise the real desktop
-   render helpers with in-memory sample data. In Practice, question 2 includes
-   Python and pseudocode blocks: expect plain text initially, then Code colors
-   on/off without a changed answer, changed indentation or source mutation. Copy
-   continues using the original source. Unknown/oversized snippets stay plain.
 7. Resize across 1000px: existing mobile navigation/timer returns, with one timer
    ID. Cache the shell and reopen offline; desktop scripts/styles must be present.
 

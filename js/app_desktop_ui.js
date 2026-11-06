@@ -27,27 +27,13 @@
   if(question!==visibleQuestion){const host=document.getElementById('app');if(host)host.scrollTop=0;visibleQuestion=question;}
   const c=legacyContext(),card=document.querySelector('#app .q-card');
   if(!c){legacyChoice=null;delete document.body.dataset.desktopFeedback;
-   if(media.matches&&typeof state!=='undefined'&&state.v2Attempt&&['quiz','examQuiz'].includes(state.screen)){
-    const check=document.querySelector('#app #btnCheck'),options=[...document.querySelectorAll('#v2-question-host .mq-option input')];
-    if(check&&options.length)check.disabled=!!state.timerPaused||!options.some(input=>input.checked);
-   }
    if(media.matches&&typeof state!=='undefined'&&state.v2Attempt&&['quiz','examQuiz'].includes(state.screen)&&state.answered){
     const result=document.querySelector('#v2-question-host .mq-result');
     if(result?.classList.contains('mq-result-correct'))document.body.dataset.desktopFeedback='correct';
     else if(result?.classList.contains('mq-result-incorrect'))document.body.dataset.desktopFeedback='wrong';
-    const explanation=document.querySelector('#v2-question-host .mq-explanation');
-    if(explanation&&!explanation.closest('.demo-explanation-details')){
-     const details=document.createElement('details');details.className='demo-explanation-details';const summary=document.createElement('summary');summary.textContent='Explanation';details.append(summary);explanation.before(details);details.append(explanation);
-    }
    }return;
   }
   if(!card)return;
-  const stem=card.querySelector(':scope > .q-text'),legacyImage=card.querySelector(':scope > div > img[data-question-html]');
-  if(stem&&legacyImage){
-   const figure=legacyImage.parentElement;figure.classList.add('demo-legacy-figure');figure.before(stem);
-   const caption=figure.querySelector('div');
-   if(caption&&!caption.querySelector('button')){const button=document.createElement('button');button.type='button';button.className='demo-enlarge-legacy';button.textContent='Enlarge figure ↗';button.addEventListener('click',()=>legacyImage.click());caption.replaceChildren(button);}
-  }
   const choice=currentChoice();if(!choice)legacyChoice=null;
   const explanation=card.querySelector('.explanation');
   if(explanation){let details=explanation.closest('.demo-explanation-details');
@@ -117,53 +103,10 @@
  }
  function mountFigures(root){
   if(!media.matches||!root)return;
-  mountCodeBlocks(root);
   for(const figure of root.querySelectorAll('.mq-image-block')){
    if(!figure.querySelector('img.mq-image')||figure.querySelector('[data-demo-enlarge]'))continue;
    const button=document.createElement('button');button.type='button';button.className='demo-enlarge-figure';button.dataset.demoEnlarge='';button.textContent='Enlarge figure ↗';
    button.addEventListener('click',()=>{const img=figure.querySelector('img.mq-image');if(img&&typeof openImgViewer==='function')openImgViewer(img.currentSrc||img.src,img.alt,'')});figure.append(button);
-  }
- }
- // Coloring only creates text nodes and spans; it never parses or executes source.
- const codeWords=new Set('as async await break case catch class const continue def default delete do elif else end endif endfor endwhile except export false False finally for from function if import in input int let new none None not null of or output pass print raise return static super switch this throw true True try typeof var void while with yield AND OR NOT THEN ELSE IF FOR WHILE RETURN INPUT OUTPUT BEGIN END'.split(' '));
- function colorCode(source,language){
-  if(source.length>32768)return null;
-  const python=/^(python|py|pseudocode)$/i.test(language);
-  const pattern=python?/(#[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+(?:\.\d+)?\b|[A-Za-z_$][\w$]*)/g:/(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|[A-Za-z_$][\w$]*)/g;
-  const fragment=document.createDocumentFragment();let end=0,count=0;
-  for(const match of source.matchAll(pattern)){
-   if(++count>2000)return null;
-   fragment.append(document.createTextNode(source.slice(end,match.index)));
-   const value=match[0];let kind='';
-   if(value.startsWith('//')||value.startsWith('/*')||(python&&value.startsWith('#')))kind='comment';
-   else if(/^["'`]/.test(value))kind='string';
-   else if(/^\d/.test(value))kind='number';
-   else if(codeWords.has(value))kind='keyword';
-   else if(/^\s*\(/.test(source.slice(match.index+value.length)))kind='function';
-   if(kind){const span=document.createElement('span');span.className='demo-code-'+kind;span.textContent=value;fragment.append(span)}
-   else fragment.append(document.createTextNode(value));
-   end=match.index+value.length;
-  }
-  fragment.append(document.createTextNode(source.slice(end)));return fragment;
- }
- function mountCodeBlocks(root){
-  if(!media.matches||!root)return;
-  for(const block of root.querySelectorAll('.mq-code-block')){
-   const code=block.querySelector('pre code'),toolbar=block.querySelector('.mq-code-toolbar');
-   if(!code||!toolbar||toolbar.querySelector('[data-demo-code-colors]'))continue;
-   const source=code.textContent,language=(block.querySelector('.mq-code-language')?.textContent||'').trim();
-   const supported=/^(javascript|js|typescript|ts|python|py|java|c|cpp|c\+\+|csharp|c#|pseudocode)$/i.test(language);
-   const toggle=document.createElement('button');toggle.type='button';toggle.className='demo-code-colors';toggle.dataset.demoCodeColors='';toggle.textContent='Code colors: off';toggle.setAttribute('aria-pressed','false');
-   if(!supported||source.length>32768){toggle.disabled=true;toggle.title='Plain source retained. Coloring is available for supported snippets up to 32,768 characters.';}
-   toggle.addEventListener('click',event=>{
-    event.preventDefault();event.stopPropagation();
-    const enabled=toggle.getAttribute('aria-pressed')==='true';
-    if(enabled){code.textContent=source;toggle.textContent='Code colors: off';toggle.setAttribute('aria-pressed','false');return;}
-    const colored=colorCode(source,language);
-    if(!colored){toggle.disabled=true;toggle.title='Plain source retained: snippet exceeds the coloring limit.';return;}
-    code.replaceChildren(colored);toggle.textContent='Code colors: on';toggle.setAttribute('aria-pressed','true');
-   });
-   toolbar.insertBefore(toggle,toolbar.querySelector('.mq-copy-button'));
   }
  }
  document.addEventListener('click',event=>{
@@ -177,9 +120,6 @@
    if(typeof renderApp==='function')renderApp();
   }
  });
- document.addEventListener('change',event=>{
-  if(event.target.closest?.('#v2-question-host .mq-option'))mountStudySurface();
- });
  media.addEventListener?.('change',()=>{if(typeof renderApp==='function')renderApp()});
- window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,renderActivity,modulePage,paperPage,periodRange,aggregate,mountPageBack,mountFigures,mountCodeBlocks,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface};
+ window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,renderActivity,modulePage,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface};
 })();

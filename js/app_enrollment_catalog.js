@@ -133,14 +133,6 @@
     const pickDepartment=data.departments.length&&!data.departmentId;
     const canJoin=!pickDepartment&&['server','cache'].includes(data.status?.source);
     const join=data.semester?`<div class="lp-action-row"><button type="button" class="btn-home" data-semester-toggle="${escape(data.semesterId)}" data-semester-action="${joined?'remove':'add'}" ${pending||(!ready&&se.status!=='guest')||(!joined&&!canJoin)?'disabled':''}>${pending?'Saving…':se.status==='guest'?'Sign in to join semester':joined?'Leave semester':'Join '+escape(data.semester.label)}</button></div>`:'';
-    if(window.MoraDesktopUI?.isDesktop())return `<main class="enrollment-catalog demo-catalog"><header class="demo-catalog-heading"><div><h1>Browse modules</h1><p>Choose a semester to find its papers and topic practice.</p></div><div aria-label="Semesters">${semesterChoices}</div></header>
-      ${se.error?`<p role="status">${escape(se.error)} <button type="button" data-semester-retry>Retry</button></p>`:''}
-      ${enrollment?.error?`<p role="status">${escape(enrollment.error)} <button type="button" data-enrollment-retry>Retry enrollment</button></p>`:''}
-      ${data.semester?`<details class="demo-catalog-membership" ${joined?'':'open'}><summary>${escape(data.semester.label)} · ${joined?'Joined':'Choose your enrollment'}</summary>
-        ${data.departments.length?'<h3>Department</h3>'+choices(data.departments,data.departmentId,'data-enrollment-department',joined):''}
-        ${data.streams.length?'<h3>Stream</h3><button type="button" data-enrollment-stream="" '+(joined?'disabled':'')+'>Common modules</button>'+choices(data.streams,data.streamId,'data-enrollment-stream',joined):''}
-        <p>${joined?'Your module selections and quiz progress are kept when you leave. Leave this semester before changing department or stream.':'Join this semester, then select your modules. Automatic modules can be removed.'}</p>${join}</details>
-        ${pickDepartment?'<p>Choose a department to see its modules.</p>':`<div class="lp-tile-grid">${data.modules.map(item=>moduleCard(item,enrollment||{status:'loading',ids:[],pending:[]},se)).join('')||'<p>No published modules in this semester selection.</p>'}</div>`}`:'<p>Choose a semester to browse its modules.</p>'}</main>`;
     return `<div class="lp-page enrollment-catalog"><div class="lp-page-head"><div><h1>Browse Modules</h1><p>Choose a semester, join it, then select your modules. Automatic modules can be removed.</p></div></div>
       ${se.error?`<p role="status">${escape(se.error)} <button type="button" data-semester-retry>Retry</button></p>`:''}
       ${enrollment?.error?`<p role="status">${escape(enrollment.error)} <button type="button" data-enrollment-retry>Retry enrollment</button></p>`:''}

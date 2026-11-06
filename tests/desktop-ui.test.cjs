@@ -51,7 +51,7 @@ test('actual session adapter preserves resume numbering and engine-specific navi
 test('desktop CSS parses and required offline assets match the document version',()=>{
  const css=require('css-tree');for(const file of ['desktop_ui.css','desktop_shell.css']){const errors=[];css.parse(fs.readFileSync(file,'utf8'),{onParseError:e=>errors.push(e)});assert.equal(errors.length,0,file);}
  const html=fs.readFileSync('index.html','utf8'),worker=fs.readFileSync('service-worker.js','utf8');
- for(const asset of ['desktop_ui.css','desktop_shell.css','js/app_desktop_ui.js','js/app_desktop_shell.js','js/app_desktop_home.js']){assert(html.includes('/'+asset+'?v=161'),asset);assert(worker.includes("versionedAppAsset('/"+asset+"')"),asset)}
+ for(const asset of ['desktop_ui.css','desktop_shell.css','js/app_desktop_ui.js','js/app_desktop_shell.js','js/app_desktop_home.js']){assert(html.includes('/'+asset+'?v=159'),asset);assert(worker.includes("versionedAppAsset('/"+asset+"')"),asset)}
  assert(!html.includes('desktop_study.css'));assert(!worker.includes('desktop_study.css'));
  const font=fs.readFileSync('vendor/inter/InterVariable.woff2');assert.equal(font.subarray(0,4).toString(),'wOF2');
  assert(worker.includes("'/vendor/inter/InterVariable.woff2'"));assert(html.includes('href="/vendor/inter/InterVariable.woff2" as="font"'));assert(fs.readFileSync('vendor/inter/LICENSE.txt','utf8').includes('SIL OPEN FONT LICENSE'));
@@ -92,42 +92,4 @@ test('compact explanation preserves the original formatted DOM and reveals it on
  const original=f.c.document.querySelector('.explanation');f.ui.mountStudySurface();assert.equal(original.closest('details').hidden,true);assert.equal(original.closest('details').open,false);
  f.c.state.answered=true;f.c.state.selected=0;f.ui.mountStudySurface();assert.equal(original.closest('details').hidden,false);assert.equal(f.c.document.querySelector('.explanation'),original);assert.equal(original.querySelector('sup').textContent,'2');assert.equal(f.c.document.querySelectorAll('.demo-explanation-details').length,1);
  }finally{f.dom.window.close()}
-});
-
-test('optional code colors preserve source exactly, stay inert and mount only once',()=>{
- const f=fixture();try{
- const source='def example():\n    return "<img src=x onerror=evil()>" # comment\nprint(42)';
- f.paint('<div class="mq-code-block"><div class="mq-code-toolbar"><span class="mq-code-language">python</span><button class="mq-copy-button">Copy</button></div><pre><code></code></pre></div>');
- const code=f.c.document.querySelector('code');code.textContent=source;f.ui.mountCodeBlocks(f.c.document.getElementById('app'));f.ui.mountCodeBlocks(f.c.document.getElementById('app'));
- const toggle=f.c.document.querySelector('[data-demo-code-colors]');assert.equal(toggle.getAttribute('aria-pressed'),'false');assert.equal(code.children.length,0);assert.equal(f.c.document.querySelectorAll('[data-demo-code-colors]').length,1);
- toggle.click();assert.equal(toggle.getAttribute('aria-pressed'),'true');assert.equal(code.textContent,source);assert(code.querySelector('.demo-code-keyword'));assert.equal(code.querySelector('img'),null);
- toggle.click();assert.equal(code.textContent,source);assert.equal(code.children.length,0);assert.equal(toggle.getAttribute('aria-pressed'),'false');
- }finally{f.dom.window.close()}
-});
-
-test('V2 choice Check follows real selection and pause state without changing answers',()=>{
- const f=fixture();try{Object.assign(f.c.state,{screen:'quiz',v2Attempt:{},answered:false,timerPaused:false});
- f.paint('<div id="v2-question-host"><label class="mq-option"><input type="radio" name="answer" value="a">A</label></div><button id="btnCheck">Check</button>');
- const input=f.c.document.querySelector('input'),check=f.c.document.getElementById('btnCheck');f.ui.mountStudySurface();assert(check.disabled);
- input.checked=true;input.dispatchEvent(new f.dom.window.Event('change',{bubbles:true}));assert(!check.disabled);assert.equal(f.c.state.answered,false);
- f.c.state.timerPaused=true;f.ui.mountStudySurface();assert(check.disabled);assert(input.checked);f.c.state.timerPaused=false;f.ui.mountStudySurface();assert(!check.disabled);
- }finally{f.dom.window.close()}
-});
-
-test('legacy figure follows the stem and its enlargement retains the original viewer action',()=>{
- const f=fixture();try{Object.assign(f.c.state,{screen:'quiz',questions:[{opts:['A'],ans:0}],current:0,results:[],answered:false});let opened=0;
- f.paint('<div class="q-card"><div><img data-question-html="Original" alt="Synthetic"><div>Old hint</div></div><div class="q-text">Original stem</div><button class="opt-btn">A</button></div>');
- const image=f.c.document.querySelector('img');image.onclick=()=>opened++;f.ui.mountStudySurface();f.ui.mountStudySurface();
- assert.equal(f.c.document.querySelector('.q-card').firstElementChild.className,'q-text');assert.equal(f.c.document.querySelectorAll('.demo-enlarge-legacy').length,1);f.c.document.querySelector('.demo-enlarge-legacy').click();assert.equal(opened,1);assert.equal(image.dataset.questionHtml,'Original');
- }finally{f.dom.window.close()}
-});
-
-test('unknown, oversized and excessive-token code keeps complete plain source',()=>{
- for(const [language,source]of [['unknown','plain source'],['python','x'.repeat(32769)],['python','a '.repeat(2100)]]){
-  const f=fixture();try{f.paint('<div class="mq-code-block"><div class="mq-code-toolbar"><span class="mq-code-language"></span></div><pre><code></code></pre></div>');
-   f.c.document.querySelector('.mq-code-language').textContent=language;const code=f.c.document.querySelector('code');code.textContent=source;f.ui.mountCodeBlocks(f.c.document.getElementById('app'));
-   const toggle=f.c.document.querySelector('[data-demo-code-colors]');toggle.click();assert(toggle.disabled);assert.equal(code.textContent,source);assert.equal(code.children.length,0);
-  }finally{f.dom.window.close()}
- }
- const f=fixture();try{f.setDesktop(false);f.paint('<div class="mq-code-block"><div class="mq-code-toolbar"></div><pre><code>print(1)</code></pre></div>');f.ui.mountCodeBlocks(f.c.document.getElementById('app'));assert.equal(f.c.document.querySelector('[data-demo-code-colors]'),null)}finally{f.dom.window.close()}
 });

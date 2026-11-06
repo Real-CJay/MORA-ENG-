@@ -1,4 +1,0 @@
-interface:
-  display_name: "Mora Design Fidelity"
-  short_description: "Match Mora screens to the approved design system"
-  default_prompt: "Use $mora-design to implement or review the assigned Mora screen against DESIGN.md and its approved reference frames."
