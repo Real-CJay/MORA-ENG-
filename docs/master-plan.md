@@ -9,7 +9,7 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
-### Status at a glance — 2026-11-05
+### Status at a glance — 2026-11-06
 
 This is the current status. Superseded checkpoints are retained only in
 [the historical record](release-history-through-2026-10-29.md).
@@ -26,7 +26,12 @@ This is the current status. Superseded checkpoints are retained only in
 - **Built and verified:** curriculum administration, published paper/unit menus,
   Studio recovery, semester/module enrollment, account isolation, quiz controls,
   progress/history and offline recovery within their recorded test scopes.
-- **Local version:** v159 / shell v167. The owner's typography correction bundles
+- **Local version:** v161 / shell v169. The Paper reference correction compacts
+  desktop module membership controls, aligns figure captions/actions, removes old
+  V2 code/tinted surfaces, and matches question controls and feedback to the shared
+  design. Code/pseudocode starts plain with optional bounded per-block coloring;
+  this display choice is not persisted. See [desktop integration](desktop-ui-integration.md).
+  The preceding owner's typography correction bundles
   Inter 4.1 offline, increases desktop text sizes, fixes the dark/collapsing scroll
   header and replaces missed inline Admin styles. Legacy desktop practice now
   selects an ungraded option before Check invokes the existing grading/save

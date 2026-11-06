@@ -26,7 +26,7 @@ colors:
   code-function: "#4876d6"
   code-string: "#c96765"
   code-number: "#aa0982"
-  code-comment: "#989fb1"
+  code-comment: "#687184"
 typography:
   page-title: {fontFamily: Mora Inter, fontSize: 28px, fontWeight: 700, lineHeight: 36px}
   home-greeting: {fontFamily: Mora Inter, fontSize: 22px, fontWeight: 700, lineHeight: 30px}
@@ -235,10 +235,15 @@ changing its appearance; it does not strip code formatting or edit source text.
 Colored mode follows the optional Night Owl Light direction. Both modes retain
 identical text, whitespace, indentation, reading order and answer controls.
 
-Design recommendation: place a small, clearly labeled Code colors on/off control
-in the code-block header. Its exact component, preference persistence and any
-scope beyond question display need their implementation task; this document does
-not add a setting, storage key or a working toggle to the current app.
+The local v161 implementation places a small Code colors on/off control in each
+supported code-block header. It starts off on each new render and is not a saved
+account preference. Basic lexical coloring supports declared JavaScript/TypeScript,
+Python, C/C++/C#/Java and explicitly labeled pseudocode; it is not a full language
+parser. Unsupported snippets remain plain. Coloring is bounded to 32,768 characters
+and 2,000 tokens; oversized source remains complete and readable. Comments use a
+darker neutral than the pale reference to improve readability. No code executes.
+Preference persistence or extending the control beyond question displays needs
+its own implementation scope; no storage key was added.
 
 Label an actual language when supplied; label pseudocode as Pseudocode. Do not
 guess a programming language or invent syntax categories for ambiguous pseudocode.

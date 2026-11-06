@@ -10,6 +10,18 @@ async function environment(){
 const semester=(...ids)=>({status:'ready',ids,pending:[],records:ids.map(semester_id=>({semester_id,department_id:semester_id==='sem2'?'mechanical':null,stream_id:semester_id==='sem2'?'mechatronics':null}))});
 const modules=(...ids)=>({status:'ready',ids,pending:[],error:''});
 
+test('desktop catalogue compacts membership without losing placement, enrollment or retry controls',async()=>{
+ const {c,source}=await environment();c.MoraDesktopUI={isDesktop:()=>true,artwork:()=>'<svg aria-hidden="true"></svg>'};
+ const {JSDOM}=require('jsdom');
+ const dom=new JSDOM(c.MoraEnrollmentCatalog.renderSemester({semesterId:'sem1'},source,modules('math'),semester('sem1')));
+ try{const d=dom.window.document;assert(d.querySelector('.demo-catalog-heading [data-enrollment-semester="sem1"]'));
+  assert.equal(d.querySelector('.demo-catalog-membership').open,false);assert(d.querySelector('[data-semester-action="remove"]'));
+  assert(d.querySelector('[data-curriculum-semester="sem1"][data-curriculum-module]'));assert(d.querySelector('[data-enrollment-toggle]'));
+ }finally{dom.window.close()}
+ const waiting=new JSDOM(c.MoraEnrollmentCatalog.renderSemester({semesterId:'sem1'},source,modules(),semester()));
+ try{assert.equal(waiting.window.document.querySelector('.demo-catalog-membership').open,true);assert(waiting.window.document.querySelector('[data-semester-action="add"]'))}finally{waiting.window.close()}
+});
+
 test('home distinguishes pending authentication and membership from confirmed empty enrollment',()=>{
  const app=read('quiz_app.js'),c={SUBJECTS:{},state:{},localStorage:{getItem:()=>null},
   isLoggedIn:()=>false,curriculumHelpersReady:()=>true,escapeHTML:String,
