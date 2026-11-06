@@ -20,6 +20,13 @@ colors:
   retry-text: "#866a0b"
   retry-surface: "#fff7d9"
   retry-action: "#f4ce47"
+  code-surface: "#fbfbfb"
+  code-text: "#403f53"
+  code-keyword: "#994cc3"
+  code-function: "#4876d6"
+  code-string: "#c96765"
+  code-number: "#aa0982"
+  code-comment: "#989fb1"
 typography:
   page-title: {fontFamily: Mora Inter, fontSize: 28px, fontWeight: 700, lineHeight: 36px}
   home-greeting: {fontFamily: Mora Inter, fontSize: 22px, fontWeight: 700, lineHeight: 30px}
@@ -51,6 +58,7 @@ components:
   question-choice-selected: {backgroundColor: "{colors.selected}", textColor: "{colors.text}"}
   check-action: {backgroundColor: "{colors.action-neutral}", textColor: "{colors.on-primary}", width: 220px, rounded: "{rounded.pill}"}
   admin-metric: {backgroundColor: "{colors.surface}", textColor: "{colors.text}", typography: "{typography.metric}", rounded: "{rounded.panel}"}
+  code-plain: {backgroundColor: "{colors.code-surface}", textColor: "{colors.code-text}", rounded: "{rounded.control}"}
 ---
 
 # Mora design reference
@@ -76,6 +84,35 @@ redesign, dark-mode redesign, lessons and motion/sound polish remain deferred.
 Brilliant's educational app is the interaction inspiration; brilliant.design is
 a candidate canvas tool. Neither supplies Mora's fonts or proprietary artwork.
 
+### Reference provenance
+
+The [Paper canvas](https://app.paper.design/file/01M6JG68P2DBXS08HS62BF8XDS/p-1-0)
+contributes the foundations, Home, Modules, paper entry, focused question, You and
+state compositions through its saved 2026-11-04 handoff. It is part of this design
+reference, not a separate discarded direction. Its earlier Segoe UI/smaller type
+and narrower Home were superseded by the owner's typography corrections. Its
+Admin/account board was partial. Paper Desktop was not running during the
+2026-11-06 reference check, so the live canvas was not reread or updated.
+
+Owner-supplied recordings were visually reviewed through sampled frames on
+2026-11-06. They establish composition and state differences, not measured
+animation durations, sound levels or permission to add lessons/interactive tasks.
+Originals are under `C:/Users/LENOVO/Pictures/`:
+
+| File / useful interval | Design evidence to retain |
+| --- | --- |
+| `Qs.mp4`, approximately 00:35-01:45 | Focused question/figure grouping, short top progress track, choice grids and fixed Check/Continue area. |
+| `Quit.mp4`, approximately 00:00-00:03 | Centered white dialog, grey backdrop, prominent Keep learning and secondary Quit. |
+| `Right Wrong.mp4`, approximately 00:09-00:24 | Yellow retry versus green success, accompanying text and action states. |
+| `YOU page.mp4`, approximately 00:05-00:20 | Activity hierarchy, period navigation, metrics/chart and scrolling. |
+| `Behaviour 1.mp4`, approximately 00:07-00:22 | Expandable catalogue shelves and module/detail composition. |
+| `Behaviour 2.mp4`, approximately 00:09-00:30 | Feedback, question navigation and quit overlay within the study frame. |
+
+The two owner-supplied Night Owl Light screenshots dated 2026-11-06 establish
+the preferred optional code-color direction. They do not make editor sidebars,
+file tabs, minimaps, diagnostics or editor chrome part of Mora. These attachments
+and local video paths are references, not a portable committed asset archive.
+
 ## Colors
 
 Use clean white surfaces, neutral text and borders, and blue for primary actions
@@ -84,8 +121,18 @@ rainbow metric values, glass effects or decorative gradients.
 
 Green and yellow are deliberate exceptions for correct/retry feedback, not brand
 decoration. The current session completion meter is green. Do not spread either
-color into Home, module shelves or neutral figure captions. Authored figures,
-syntax highlighting and mathematical content keep their meaningful colors.
+color into Home, module shelves or neutral figure captions. Authored figures and
+mathematical content keep meaningful colors. Code/pseudocode syntax colors are
+off by default; the optional mode below is a separate, code-only exception.
+
+Optional code coloring follows the supplied Night Owl Light direction: near-white
+ground, dark neutral base text, purple keywords, blue functions, muted red strings
+and magenta numbers. The named `code-*` tokens anchor that direction using the
+[upstream light theme](https://github.com/sdras/night-owl-vscode-theme/blob/main/themes/Night%20Owl-Light-color-theme.json).
+Its full language-specific token rules are richer than this small shared palette;
+do not claim every token matches the screenshots exactly. Check optional colors
+for readability, especially pale comments, before accepting an implementation.
+Do not import the editor's teal buttons or other chrome colors into Mora's UI.
 
 The tokens above name recurring roles, not every existing CSS declaration.
 Secondary text is a readable neutral; do not copy faint placeholder text into
@@ -104,6 +151,12 @@ to 22px/700, featured module title to 28px/700 and Admin metrics to 32px/700.
 Do not restore the earlier 12px navigation or Segoe UI canvas typography.
 Compare line height, weight, width and wrapping as well as font size.
 Do not apply the UI font to code, KaTeX or authored scientific notation.
+
+Code and pseudocode use a readable monospace family, preserved indentation and
+line breaks. The supplied images do not establish an exact font family; retain
+the existing legitimate code font until a dedicated code sample is approved.
+Ligatures, italics and decorative token treatments must not obscure punctuation,
+operators or identifiers. Line numbers belong only where they aid the question.
 
 ## Layout
 
@@ -148,7 +201,7 @@ canvas component's proportions rather than restyling each instance independently
 | Navigation | Role-aware ordering, active underline, scroll state, existing routes/guards | Dark compact bar, disappearing first row, duplicate session timers |
 | Home / Modules | Real enrollment and progress; semester-first browsing, expand/open/enroll actions | Invented lessons, fake resumable attempts, decorative dashboard counters |
 | Practice / Exam | Existing grading and permissions; pending selection, Check, next, pause, Finish and guarded exit | Prototype scoring/retry policy or made-up Previous capability |
-| Question content | Math, code, tables, context, original figures and viewer | UI font overriding math/code; tinted captions; stretched/cropped scientific figures |
+| Question content | Math, code, pseudocode, tables, context, original figures and viewer; syntax colors off by default with an optional colored view | UI font overriding math/code; forced highlighting; tinted captions; stretched/cropped scientific figures |
 | Feedback / Dialogs | Green correct, yellow retry, restrained arrival; reduced-motion support; real quit warning | Importing demo sound/shake/reset logic without its separately approved scope |
 | You / Results | Actual history, time and automatic accuracy; manual work separately | Treating manual-only work as zero accuracy; replacing real data with demo statistics |
 | Admin / Studio | Neutral panels and metric values, underline tabs, readable white fields, existing privileged actions | Legacy dark inline cards, colored monospace statistics, obsolete button themes |
@@ -161,6 +214,58 @@ Map the design component to an existing implementation selector/function before
 editing. Reuse the shared presentation where possible. If an old component owns
 required behavior, adapt its presentation or preserve its handler; retaining that
 behavior does not justify retaining its old visual treatment.
+
+### Image-based questions
+
+Keep the stem, associated figure/reference material and answers clearly grouped.
+Use white, untextured figure surfaces, preserve intrinsic aspect ratio, and retain
+figure labels/captions where needed to understand the question. Never crop a
+diagram or shrink important labels merely to fit the default question column.
+Dense/wide figures need an approved wider presentation or the existing Enlarge
+figure viewer. Fit the image initially; preserve original detail for inspection.
+Loading/unavailable images need a truthful message and existing recovery action;
+a blank frame is not a valid completed question. Multiple figures keep their
+authored order. Do not recolor answer-bearing diagrams to match the UI palette.
+
+### Code and pseudocode questions
+
+The owner direction is **syntax colors off by default**, while retaining an option
+to turn them on. Plain mode uses one dark text color without token-color spans
+changing its appearance; it does not strip code formatting or edit source text.
+Colored mode follows the optional Night Owl Light direction. Both modes retain
+identical text, whitespace, indentation, reading order and answer controls.
+
+Design recommendation: place a small, clearly labeled Code colors on/off control
+in the code-block header. Its exact component, preference persistence and any
+scope beyond question display need their implementation task; this document does
+not add a setting, storage key or a working toggle to the current app.
+
+Label an actual language when supplied; label pseudocode as Pseudocode. Do not
+guess a programming language or invent syntax categories for ambiguous pseudocode.
+If a trustworthy highlighter is unavailable, render the complete plain source.
+Read-only snippets remain read-only, are never executed, and continue through the
+existing safe formatting boundary. Keep syntax coloring separate from answer
+correctness and from the UI's green/yellow feedback.
+
+Wide code uses horizontal scrolling within its own block rather than breaking
+significant lines or overflowing the page. A selected design may offer wrapping
+where whitespace semantics are preserved. Long code must not cover the fixed
+answer actions; the question frame still scrolls independently. Answer choices
+containing code need enough width for legibility rather than a forced two-column
+layout at all costs.
+
+### Remaining reference samples
+
+Before declaring the question family visually complete, review synthetic examples
+covering a tall diagram, a wide/dense figure, multiple figures, long code, nested
+pseudocode, code inside answer choices, and mixed image/math/table content. Include
+plain/colored code states, selected/checked answers, paused state, and image-load
+failure. Existing normal text questions alone cannot establish these layouts.
+
+Still useful: one approved dense Admin/Studio form and explicit empty/loading/
+error states. Exact motion/sound treatment remains deferred; sampled video frames
+do not establish audio or frame-by-frame timing. These are reference gaps, not
+permission to add new content or make application changes in this document batch.
 
 ## Do's and Don'ts
 
