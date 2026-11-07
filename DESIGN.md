@@ -1,0 +1,360 @@
+# Mora design contract
+
+Revision 1 · 2026-11-07 · documentation and tooling only.
+
+This is the visual contract for future Mora UI work. It does not change the app,
+approve a screen implementation, activate features or authorize a release.
+The current runtime remains the restored `6c2c7d5` implementation, released from
+`5308790` as v159 / shell v167. It is an implementation baseline, not proof that
+every screen is visually accepted. Do not resurrect the rejected `91842f8` UI.
+
+## 1. Authority and reference status
+
+Resolve design decisions in this order:
+
+1. The owner's explicit current request and corrections.
+2. A screen/state specifically approved by the owner, with its reference ID.
+3. This contract and its [machine-readable rules](docs/design/contract.json).
+4. The selected [Gemini specification](docs/design/references/gemini-source.txt),
+   interpreted through the decisions below.
+5. The archived Paper compositions and video extracts in the
+   [reference register](docs/design/references.json).
+6. Existing code, as behavioral evidence only.
+
+Newer code, a passing test, a recent screenshot or generated canvas is **not** an
+approved visual reference. Do not silently rewrite this contract to accommodate
+implementation drift. A new owner direction should update the specific decision
+and affected reference status, rather than accumulating conflicting alternatives.
+
+The owner selected Gemini's visual direction. No new complete screen created
+under this revision has yet received owner visual approval. Paper screenshots
+are owner-supplied composition references; their small Segoe UI typography and
+old tokens are superseded by this revision. Contact sheets are behavior references,
+not pixel-measurement targets. The live Paper file is optional access, not the
+only copy of the reference. See [quality workflow](docs/design/QUALITY.md).
+
+## 2. Intent: premium, calm and precise
+
+Mora serves university students working through papers, topic questions, diagrams,
+mathematics and code. Premium means a coherent type hierarchy, generous but useful
+space, crisp controls, dependable states and careful content alignment. It does
+not mean decorative gradients, colored metric tiles, a different font on each
+page or an extra card around every piece of text.
+
+The content is the visual focus. Keep a pure white page, neutral supporting
+surfaces and a restrained blue action color. Green/yellow communicate evaluated
+answers or genuine status. They are not background decoration or module identity.
+Keep the experience mature; do not import children's rewards or artificial locks.
+Use Mora's own wordmark/icons, not copied Brilliant artwork or proprietary fonts.
+
+### Resolved differences from Gemini
+
+| Gemini input | Mora decision |
+| --- | --- |
+| Plus Jakarta Sans / Inter alternatives | One UI family: bundled Mora Inter. No automatic substitution to another design family. |
+| White canvas and tactile controls | Adopt. Restrained solid bottom lips on primary actions and answer controls; ordinary cards remain quiet. |
+| Purple/teal semester badges, cyan accents, green activity banner | Exclude from ordinary UI. The clean palette is a strict owner requirement. |
+| Two gold/yellow values | One retry token: `#FFC800`. Semantic warning gold does not become a general accent. |
+| White text on bright green Continue | Use dark ink on bright green for readable normal-size text. Do not retain a low-contrast pairing for fidelity. |
+| Modules -> lessons, locked zigzag nodes | Keep Semester -> optional department/stream -> Module -> quiz modes -> questions. Lessons, prerequisites and pathway nodes are future work. |
+| XP, leagues, fake recent module switcher | Omit unless backed by an existing, authorized feature and actual data. Never fabricate progress. |
+| Incorrect -> unlimited Try again | Feedback styling only. Existing practice/exam grading, retries, save rules and navigation remain authoritative. |
+| Quit loses progress and XP | Copy must describe the actual leave/save policy. Never invent a loss warning or promise that everything is saved. |
+| AI mascot drawer and encouragement feed | Januda/AI repair and new tutor behavior remain deferred. Existing access must not cover essential controls. |
+| Animated launch trail and screen effects | Future enhancement. No gradient trail; no animation work is authorized by this document. |
+| Tailwind utility examples and new routes | Design examples only. Keep static classic HTML/CSS/JS and existing route handlers. |
+
+## 3. Tokens: role, value and limits
+
+The JSON contract is the canonical token-value source. These values are targets
+for a future scoped implementation; they are not claims about today's CSS.
+
+| Token | Value | Allowed use |
+| --- | --- | --- |
+| `canvas` | `#FFFFFF` | Page, fixed/scrolled headers, player, dialogs, figures, code toolbar |
+| `surface` | `#F7F7F8` | Module troughs, quiet grouped controls |
+| `elevated` | `#EFEFF1` | Neutral hover/disabled treatment |
+| `ink` | `#191919` | Headings, body, options, bright semantic buttons |
+| `secondary` | `#666666` | Readable descriptions and captions |
+| `muted` | `#999999` | Disabled/decorative information only; not essential body text |
+| `border` | `#E5E5E5` | Decorative card outlines/dividers |
+| `borderStrong` | `#CCCCCC` | Hovered card outlines |
+| `inputBorder` | `#8A8A8A` | Essential input outlines where the boundary needs 3:1 contrast |
+| `action` | `#3B5BFF` | Primary action/focus/selected border/chart bars |
+| `actionLip` | `#253ECC` | Solid lower edge on blue tactile buttons |
+| `selected` | `#EEF2FF` | Local selected-option tint; not a page wash |
+| `check` | `#262626` | Active Check and Keep learning |
+| `correct` | `#28CC75` | Evaluated correct state and Continue |
+| `correctLip` | `#1FA85E` | Green tactile lower edge |
+| `correctSurface` | `#E9FBF0` | Evaluated answer surface |
+| `correctInk` | `#14532D` | Readable correct status text on white/tinted surfaces |
+| `retry` | `#FFC800` | Retry action / evaluated incorrect state |
+| `retryLip` | `#D99B00` | Yellow tactile lower edge |
+| `retrySurface` | `#FFF8E5` | Local incorrect-answer feedback |
+| `danger` | `#B91C1C` | Readable destructive text and true errors |
+| `codeSurface` | `#FBFBFB` | Code content only |
+| `codeInk` | `#403F53` | Default uncolored code |
+| `codeKeyword` | `#994CC3` | Optional syntax keyword |
+| `codeFunction` | `#3866C2` | Optional syntax function name |
+| `codeString` | `#A64545` | Optional syntax string |
+| `codeNumber` | `#AA0982` | Optional syntax number |
+| `codeComment` | `#687184` | Optional syntax comment |
+
+Modal backdrop: `rgba(0,0,0,0.45)`. Focus ring: 2px action blue with 2px offset.
+Never remove visible keyboard focus to resemble a screenshot.
+
+**Forbidden ordinary UI treatments:** black/navy page or header, inherited glass,
+ambient glows, gradients, warm/olive/green neutral surfaces, colored statistics,
+random semester palettes, monospaced body labels and colored caption footers.
+This applies to selected, scrolled, loading, modal and nested Admin states too.
+Authored diagrams, math, syntax colors when enabled and real feedback are explicit
+content/semantic exceptions; do not recolor academic figures to force compliance.
+
+Text must meet 4.5:1 for normal text or 3:1 for genuinely large text. Essential
+control boundaries/focus need 3:1. Decorative separators are not inputs. Use
+secondary rather than muted ink for meaningful captions. Charts and answers must
+also communicate status through text/shape, not color alone.
+
+## 4. Typography and physical scale
+
+Use bundled `Mora Inter`, then `Arial, sans-serif` as a failure fallback. Verify
+the actual font loaded; a CSS font-family declaration alone is insufficient.
+Do not install or switch to Plus Jakarta Sans, DM Sans or a new font during an
+implementation pass. A future font change needs an explicit reference update.
+
+| Role | Size / line height | Weight | Tracking |
+| --- | --- | --- | --- |
+| Home/page greeting | 28 / 35px | 700 | -0.02em |
+| Module/semester heading | 24 / 31px | 700 | -0.015em |
+| Featured module title | 28 / 35px | 700 | -0.02em |
+| Question prompt | 18 / 27px | 600 | -0.01em |
+| Body/context | 16 / 26px | 400 | normal |
+| Answer | 16 / 23px | 600 | normal |
+| Navigation | 16 / 24px | 500; 600 active | normal |
+| Button | 15 / 20px | 700 | 0.01em |
+| Module card label | 14 / 20px | 600 | normal |
+| Caption/helper | 14 / 21px | 400 | normal |
+| Short code/semester tag | 11 / 14px | 700 | 0.06em |
+| Analytics numeral | 32 / 36px | 800 | -0.02em |
+| Code/pseudocode | 14 / 24px | 400 | normal |
+
+Use tabular numerals for timers and aligned statistics. Do not enlarge every
+label or shrink the entire UI to force a composition to fit. Math keeps the
+existing safe KaTeX serif fonts; code uses `ui-monospace, Consolas, monospace`.
+JetBrains Mono/Fira Code are not assumed installed or bundled. There must be no
+network font dependency in the offline-critical shell.
+
+Spacing scale: 4, 8, 12, 16, 20, 24, 28, 32, 48, 64px. Ordinary corners 12px,
+support cards 16px, large feature cards 20px, dialogs 20px, action pills fully
+rounded. Avoid choosing new radii/gaps ad hoc for neighboring controls.
+
+## 5. Layout and screen compositions
+
+### Shared desktop shell
+
+- Main header 64px high, white and opaque in every scroll state, 1px bottom
+  border. Inner width 1200px; side padding 24px. No shrinking into a dark strip.
+- Wordmark left; Home, Modules, You in that order. Existing authorized Admin
+  appears immediately after You, never for guests/students. Role checks remain.
+- Active tab has a dark underline flush to the bottom border; do not underline
+  both a parent and an unrelated destination. Keep the existing account control.
+- Do not add XP/streak pills, install banners or a second floating navigation
+  system merely because the reference has one. Existing functions remain reachable.
+- Normal page content: max-width 1040px with 24px side padding. At 1024px the
+  composition must adapt inside the viewport, not create horizontal page scroll.
+
+Current implementation only applies the desktop presentation at >=1000px. Below
+that, old narrow views can return. This is a known coverage boundary, not a new
+approved visual design. Always record the user's actual viewport and zoom. Never
+inspect a wide screenshot then claim a narrow in-app panel is corrected. Mobile
+design remains deferred; a later implementation cannot silently change that scope.
+
+### Home — `paper-home`
+
+28px greeting followed by a calm two-column composition: 340px activity card,
+remaining space for one featured module, 28px gap. Below 1120px use a proportional
+left column without squeezing the featured title into awkward wrapping.
+
+Activity card: white, 16px radius, 20px padding; practice days/calendar and actual
+available activity. Feature card: white, 20px radius, 32px padding; module icon,
+semester tag, module title, real context and one full-width blue action (48px).
+Use only real enrolled modules/resumable attempts. An Open module shortcut must
+not masquerade as a saved unfinished attempt. Loading, unavailable and confirmed
+empty membership have different text/actions. Keep semester access below the hero.
+
+### Modules and semesters — `paper-modules`
+
+Semester-first navigation with actual department/stream choices where applicable.
+Visible semester selector, membership/enrollment controls and accurate module list.
+Use calm accordion rows and a `surface` trough containing white module tiles.
+Tile visual box 148x156px, 16px radius, 12px padding, 60px icon; title below, max two
+lines. Expand/collapse indication must agree with the real state. Horizontal
+overflow is confined to a deliberately scrollable trough, not the whole page.
+
+Do not introduce sequential locks, connector paths, fabricated module codes,
+pinning, prerequisites or reorder real curriculum data to mimic the reference.
+Keep My modules / Browse modules and join/leave/opt-out/retry controls functional.
+Use realistic synthetic 0/1/many-module cases, not just one convenient sample.
+
+### Module / paper entry — `paper-module-entry`
+
+1040px two-column composition, 48px gap: left summary up to 360px, right actual
+paper/topic choices. Summary may stick at 96px only while it fits the viewport.
+Module icon, title, description and semester remain on the left. Existing mode,
+paper and unit controls remain on the right. Blue primary action 48px high.
+Use the visual rhythm of Gemini's pathway without importing lesson/node behavior.
+Content counts, availability, downloads and Coming soon states remain truthful.
+Loading must resolve into content, empty or actionable failure; never a fake zero.
+
+### You / analytics — `paper-you`
+
+White/neutral summary; no green weekly banner. Existing activity/history/weak
+areas/achievements/leaderboard/profile destinations remain accessible. Calendar
+Week/Month/Year navigation, three comparable KPI cards (attempts, automatic
+accuracy, time), blue activity chart, manual work separately and module progress.
+32px metric numerals, neutral labels, 24px panel padding. Do not invent XP,
+completion percentages or lesson completion. Missing data is not zero activity.
+Manual-only work has no artificial accuracy percentage. Real period labels and
+empty/error/offline states are part of the composition, not follow-up polish.
+
+### Admin and account/secondary pages
+
+No complete Admin frame is approved. Derive candidate compositions from these
+foundations and existing workflow controls, and label the inference for review.
+Do not label a header-only canvas as a complete Admin design.
+
+Cover Statistics sub-tabs, Security, Sample bank, Settings, Curriculum, Studio,
+dialogs, tables, validators, previews, upload/crop states and destructive controls
+when their surfaces are assigned. White metric cards, neutral numerals, Inter
+labels, blue active indication. Keep dense authoring tools usable; do not hide
+capabilities to obtain a cleaner screenshot. Auth and pending/error states must
+retain actual guarantees. Styling cannot repair missing backend services.
+
+## 6. Universal question player
+
+Target compositions: `paper-question` and `paper-states`; videos inform behavior.
+The main Home/Modules/You bar is replaced during an active session by a persistent
+white session header, not by an empty page. It contains Exit at left, compact
+Previous/progress/Next cluster centered, and existing timer/Pause/count at right.
+Never move these offscreen or duplicate timer IDs. Do not add an XP counter.
+
+Header 64px. Progress track 180–320px wide, 8px high, neutral track and semantic
+green fill only for real answered progress. Total cluster <=440px. Arrows have
+accessible names; their enabled state comes from the existing session engine.
+Do not enable Previous in a mode that cannot safely navigate backward.
+
+Question column max-width 640px. Readable 18px prompt, 16px supporting text,
+20px prompt/figure spacing. Long questions scroll in the designated content area;
+Exit, Pause and the bottom action stay reachable at 1440x900 and 1024x768.
+No tinted nested renderer panel or old theme surrounding the new shell.
+
+### Image questions, tables and formulas
+
+- Preserve authored ordering, equation/figure labels, units and image aspect
+  ratio. Never crop to fill or apply decorative tint/filter to a question image.
+- A figure has a white wrapper, optional fine neutral border and 12px corners.
+  Max display height 440px; wide/tall source stays legible through Enlarge.
+- Caption and Enlarge figure share one **white** footer row. Original image/viewer
+  semantics remain, with keyboard access and focus restored when closing.
+- Missing images have a neutral explanatory fallback and leave question controls
+  usable. Enlarged views must support labels, diagrams and scanned paper figures.
+- Tables have neutral rules and local horizontal scrolling. Math retains safe
+  rendering, source fallback, wrapping and the existing worker bounds.
+
+### Code and pseudocode
+
+White toolbar, `codeSurface` body, `codeInk` plain source. Preserve line breaks,
+indentation, literal symbols and copy output exactly. Horizontal overflow belongs
+inside the code block. Never treat pseudocode or pasted code as executable HTML.
+
+The owner's preference is **syntax colors off by default**, with an explicit
+optional control. The restored runtime does not implement the rolled-back toggle;
+this document records its desired future behavior, not permission to rebuild it.
+Use one shared component when authorized. Do not persist a preference or change
+storage/session shape without a separate instruction. Unknown languages/large
+snippets stay readable and plain; highlighting must be bounded and not execute
+source or bypass sanitization.
+
+The optional code tokens follow the supplied Night Owl Light examples. The
+function and string roles use deeper colors for readable normal-size text on
+`codeSurface`. Apply these colors exclusively to source tokens when enabled.
+
+### Answer components
+
+Short single/multiple choice: two equal columns, 12px gap. Long text, code, tables
+or complex math: one column. White options, 1.5px border and 3px solid bottom lip,
+12px corners, min-height 56px, padding 14px 20px. A/B markers remain quiet and
+aligned. Whole choice is operable by pointer/keyboard with genuine input semantics.
+Selected-before-check: local selected tint, blue border, blue bottom lip, dark ink.
+Correct: green semantic treatment and explicit Correct/check indication.
+Incorrect: yellow/amber semantic treatment and explicit Incorrect/Try again text.
+No color alone, invisible input focus or shared height that clips rich answers.
+
+Existing numeric/text/matching/manual inputs keep their response ownership. Input
+minimum height 42px; units outside the editable field; visible label and focus.
+Manual work never becomes automatically correct because it received a green CTA.
+Drag/token builders and inline formula editors remain proposals until authorized.
+
+### Check, feedback, pause and completion
+
+| Visible state | Presentation | Behavior boundary |
+| --- | --- | --- |
+| Unanswered | Disabled neutral Check, 220x46px pill | No answer receipt or score mutation |
+| Pending answer | Dark Check with solid lower edge | Selection is ungraded; existing Check handler owns submission |
+| Correct practice response | Green feedback, dark-ink Continue; optional existing explanation | Preserve actual grading and next permissions |
+| Incorrect practice response | Yellow feedback; Try again only where the mode already permits it | Never silently add unlimited retries or alter Smart difficulty |
+| Exam response | Neutral selection/navigation, no correctness reveal before submission | Existing exam policy wins |
+| Paused | Clear paused state; locked answers/check/navigation | Existing Resume and usable paused-Finish remain |
+| Save pending/failed | Accurate queued/error/retry status | Not a false Synced or Saved claim |
+| Complete | Existing result/history/receipt behavior | No extra session, fake rewards or score recalculation |
+
+Bottom actions occupy one stable row. Check is 220px; paired secondary help up
+to 110px with a primary action of 180–220px. Content cannot sit behind the action row. Use the
+existing explanation, not newly generated hints/AI. If a behavioral owner prevents
+the exact reference action, expose the limitation; do not write around the engine.
+
+## 7. Dialogs, motion and loading
+
+Quit dialog: 400px maximum width, 20px radius, 28px/24px padding, neutral backdrop,
+20px title, actual-policy copy, dark Keep learning, readable destructive Quit.
+Focus enters the dialog, keyboard dismissal follows policy and focus returns.
+Quit and direct navigation use the existing save/leave guard.
+
+Motion tokens for a later authorized pass: press 100ms / 2px translation; state
+color 150ms; dialog enter 200ms / exit 160ms with <=8px translation; accordion 250ms;
+progress 350ms. Prefer opacity/transform; no recurring layout work, box-shadow
+animation or global transitions on every element. Reduced motion removes travel,
+shake and nonessential waits. Never delay a cached route to show an animation.
+
+Correct chime/retry sound, subtle shake and descending Mora M are reference
+behaviors, not part of this tools-only update. When authorized, sound is optional,
+user-gesture initiated, audible at a balanced level and independent of scoring.
+No mascot/gradient launch trail. Loading must report real pending work and always
+resolve to a usable outcome/retry, regardless of animation or sound availability.
+
+## 8. Implementation discipline and quality gates
+
+Read the [Mora design skill](.agents/skills/mora-design/SKILL.md) and
+[quality workflow](docs/design/QUALITY.md) for each assigned UI batch.
+
+1. Identify all affected render paths and CSS owners, including inline styles,
+   higher-specificity rules, scroll classes, V2/legacy and Admin sub-tabs.
+2. Name the visual reference IDs, target sizes/states and behavior owners before
+   editing. Reference gaps produce a labeled candidate, not an invented approval.
+3. Use shared tokens/components. Replace assigned old treatments; do not append
+   another broad override theme or import a screenshot's unrelated features.
+4. Inspect real native-browser rendering using synthetic content at both desktop
+   sizes, loaded fonts and matching zoom. Include the actual user viewport.
+5. Compare composition, typography/wrapping, white/neutral palette, figure/code
+   treatment and action states. Review complete page families, not a hero alone.
+6. Run regressions and the evidence gate. Unresolved visual findings mean the
+   affected surface is incomplete even if every behavioral test passes.
+7. Present the whole batch for owner review with screenshots and exact local
+   navigation. Owner acceptance, test success and deployment are separate facts.
+
+`python -B tools/check_design.py` validates the design tooling and archived
+references. `--tools-only --base 93ab711` checks this task's tracked change scope.
+`--evidence <report.json>` checks future visual evidence completeness, not beauty
+or owner approval. No capture, website access, runtime rewrite or deployment is
+performed by the tool. A screenshot or review assertion can still be wrong; the
+owner must be able to inspect the actual before/reference/after comparison.

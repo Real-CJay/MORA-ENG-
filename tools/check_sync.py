@@ -17,6 +17,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # Fixed commands: the manifest cannot inject executable shell commands.
 TESTS = {
+    'design-contract': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_design_contract.py'],
     'desktop-shell': ['node', '--test', 'tests/desktop-shell.test.cjs', 'tests/desktop-home.test.cjs', 'tests/desktop-ui.test.cjs'],
     'security-boundaries': ['node', '--test', '--test-concurrency=1', 'tests/security-boundaries.test.cjs'],
     'release-security': ['node', 'tools/audit_release_security.cjs', '--runtime-history'],

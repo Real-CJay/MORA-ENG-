@@ -1,0 +1,157 @@
+{
+  "revision": 1,
+  "paperFile": "https://app.paper.design/file/01M6JG68P2DBXS08HS62BF8XDS/p-1-0",
+  "liveCanvasInspectedThisStage": false,
+  "approvedFrames": [],
+  "rejectedImplementation": "91842f8",
+  "references": [
+    {
+      "id": "gemini-source",
+      "path": "docs/design/references/gemini-source.txt",
+      "sha256": "1d62a7c736241ac38b095af8a3faf73645207c02714445ccddfcd641bfba9c99",
+      "status": "owner-selected-design-input",
+      "use": "Original unmodified specification. DESIGN.md resolves conflicts; no feature authorization."
+    },
+    {
+      "id": "paper-foundations",
+      "path": "docs/design/references/paper-foundations.png",
+      "sha256": "93c3fd0a63106127605434fb96f59726cbc65d131a5bc59618d088c2f1fc12c3",
+      "status": "composition-reference",
+      "use": "Owner-supplied Paper composition. Earlier Segoe font, scale and tokens are superseded by DESIGN.md revision 1.",
+      "pixels": [
+        901,
+        563
+      ]
+    },
+    {
+      "id": "paper-home",
+      "path": "docs/design/references/paper-home.png",
+      "sha256": "50e2ef1c34fac51bc6d56e4556c4e87e18b7b68050cc14fbb471b45e0e166217",
+      "status": "composition-reference",
+      "use": "Owner-supplied Paper composition. Earlier Segoe font, scale and tokens are superseded by DESIGN.md revision 1.",
+      "pixels": [
+        901,
+        563
+      ]
+    },
+    {
+      "id": "paper-modules",
+      "path": "docs/design/references/paper-modules.png",
+      "sha256": "33478ba7e707390b37e5719772f18b1a19e0bb48d2a0817e1e84750a1d144e4d",
+      "status": "composition-reference",
+      "use": "Owner-supplied Paper composition. Earlier Segoe font, scale and tokens are superseded by DESIGN.md revision 1.",
+      "pixels": [
+        901,
+        563
+      ]
+    },
+    {
+      "id": "paper-module-entry",
+      "path": "docs/design/references/paper-module-entry.png",
+      "sha256": "d12eeb94b05cf8868ce3d0b6a3d94f51bfd7be48f8c5ec51c459feb49754d918",
+      "status": "composition-reference",
+      "use": "Owner-supplied Paper composition. Earlier Segoe font, scale and tokens are superseded by DESIGN.md revision 1.",
+      "pixels": [
+        901,
+        563
+      ]
+    },
+    {
+      "id": "paper-question",
+      "path": "docs/design/references/paper-question.png",
+      "sha256": "ff1cb2a6782c978660fb71ce038202a1c001b4140e4050ff066dfec794833b1f",
+      "status": "composition-reference",
+      "use": "Owner-supplied Paper composition. Earlier Segoe font, scale and tokens are superseded by DESIGN.md revision 1.",
+      "pixels": [
+        901,
+        563
+      ]
+    },
+    {
+      "id": "paper-you",
+      "path": "docs/design/references/paper-you.png",
+      "sha256": "8557862a0d18871c0a47ea9b532e451cbe50b748034dbcfd62d79ffd64aae9d9",
+      "status": "composition-reference",
+      "use": "Owner-supplied Paper composition. Earlier Segoe font, scale and tokens are superseded by DESIGN.md revision 1.",
+      "pixels": [
+        901,
+        642
+      ]
+    },
+    {
+      "id": "paper-states",
+      "path": "docs/design/references/paper-states.png",
+      "sha256": "b302b1c342fb7ec3ca43ee4f3127e4477b5bbe4ddc5905f53c250e5b9a75b9b8",
+      "status": "composition-reference",
+      "use": "Owner-supplied Paper composition. Earlier Segoe font, scale and tokens are superseded by DESIGN.md revision 1.",
+      "pixels": [
+        901,
+        582
+      ]
+    },
+    {
+      "id": "code-single",
+      "path": "docs/design/references/code-single.png",
+      "sha256": "b9017b8195b5f1115bf58427bce1dcb9eaf4eb24bc77744324f78a8faaf36d58",
+      "status": "owner-preference",
+      "use": "Night Owl Light-inspired optional syntax color preference; colors off by default, contrast corrections apply.",
+      "pixels": [
+        675,
+        486
+      ]
+    },
+    {
+      "id": "code-multi",
+      "path": "docs/design/references/code-multi.png",
+      "sha256": "5b17793aab5d6e0e49a6a87476f82887109db3a2126c40ff8dde90d3e9ca3544",
+      "status": "owner-preference",
+      "use": "Night Owl Light-inspired optional syntax color preference; colors off by default, contrast corrections apply.",
+      "pixels": [
+        1481,
+        921
+      ]
+    },
+    {
+      "id": "video-behaviour-1",
+      "path": "docs/design/references/video-behaviour-1.jpg",
+      "sha256": "41f507a1827d5a6c60748146e32db4cf28a31fc3617ba18af44b9a974b441752",
+      "status": "behavior-reference",
+      "use": "Contact sheet from previously inspected owner-provided recording, not a pixel-perfect layout or feature-approval reference."
+    },
+    {
+      "id": "video-behaviour-2",
+      "path": "docs/design/references/video-behaviour-2.jpg",
+      "sha256": "8750c30b3da773f58f330aa9e170c79dfab6fa00924e96198f9678fba2b96038",
+      "status": "behavior-reference",
+      "use": "Contact sheet from previously inspected owner-provided recording, not a pixel-perfect layout or feature-approval reference."
+    },
+    {
+      "id": "video-questions",
+      "path": "docs/design/references/video-questions.jpg",
+      "sha256": "8d09e12fbfc72676889771d2e687be544b5483b2aa70f0e1acbdb6c0aaca324c",
+      "status": "behavior-reference",
+      "use": "Contact sheet from previously inspected owner-provided recording, not a pixel-perfect layout or feature-approval reference."
+    },
+    {
+      "id": "video-quit",
+      "path": "docs/design/references/video-quit.jpg",
+      "sha256": "965dedda46c44aac1b86bcd14aea3cc2fdac5f35b5b57c49a1a1457aa2fd3ca3",
+      "status": "behavior-reference",
+      "use": "Contact sheet from previously inspected owner-provided recording, not a pixel-perfect layout or feature-approval reference."
+    },
+    {
+      "id": "video-feedback",
+      "path": "docs/design/references/video-feedback.jpg",
+      "sha256": "84b86adc703c7e7efe09ac12308183ff2e99558e4d5ae808748d079deaf15a7e",
+      "status": "behavior-reference",
+      "use": "Contact sheet from previously inspected owner-provided recording, not a pixel-perfect layout or feature-approval reference."
+    },
+    {
+      "id": "video-you",
+      "path": "docs/design/references/video-you.jpg",
+      "sha256": "c5131300e6a34a60ecc9b01692225ce36d21ce344a768f6abadde7a1f432f4f4",
+      "status": "behavior-reference",
+      "use": "Contact sheet from previously inspected owner-provided recording, not a pixel-perfect layout or feature-approval reference."
+    }
+  ]
+}

@@ -124,6 +124,15 @@ Do not mix structural UI, feature UI, renderer work, data import, performance wo
 
 Do not do broad theme/polish changes unless the current stage is specifically a UI polish stage.
 
+For Mora design work, read `DESIGN.md` and the project skill at
+`.agents/skills/mora-design/SKILL.md`. Use the archived reference IDs and their
+recorded status. Current code/tests are not visual approval. Documentation/tooling
+requests must not change the UI. For authorized UI work, follow
+`docs/design/QUALITY.md`: inspect native rendering, the actual viewport and
+affected states; run the design/evidence checks and compatibility checks.
+Do not claim app-wide fidelity from wide-desktop-only evidence, or change a
+design reference to excuse an implementation mismatch.
+
 ## Save/Progress Guardrails
 
 Do not change progress key strategy, storage shape, Supabase logic, auth logic, or save/session behavior unless explicitly instructed.

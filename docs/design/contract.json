@@ -1,0 +1,270 @@
+{
+  "revision": 1,
+  "status": "design-target-not-implemented-by-this-stage",
+  "runtimeBaseline": "93ab711",
+  "runtimeCheckpoint": "6c2c7d5",
+  "tokens": {
+    "canvas": "#FFFFFF",
+    "surface": "#F7F7F8",
+    "elevated": "#EFEFF1",
+    "ink": "#191919",
+    "secondary": "#666666",
+    "muted": "#999999",
+    "border": "#E5E5E5",
+    "borderStrong": "#CCCCCC",
+    "inputBorder": "#8A8A8A",
+    "action": "#3B5BFF",
+    "actionLip": "#253ECC",
+    "selected": "#EEF2FF",
+    "check": "#262626",
+    "correct": "#28CC75",
+    "correctLip": "#1FA85E",
+    "correctSurface": "#E9FBF0",
+    "correctInk": "#14532D",
+    "retry": "#FFC800",
+    "retryLip": "#D99B00",
+    "retrySurface": "#FFF8E5",
+    "danger": "#B91C1C",
+    "codeSurface": "#FBFBFB",
+    "codeInk": "#403F53",
+    "codeKeyword": "#994CC3",
+    "codeFunction": "#3866C2",
+    "codeString": "#A64545",
+    "codeNumber": "#AA0982",
+    "codeComment": "#687184"
+  },
+  "contrastPairs": [
+    [
+      "ink",
+      "canvas",
+      4.5
+    ],
+    [
+      "secondary",
+      "canvas",
+      4.5
+    ],
+    [
+      "canvas",
+      "action",
+      4.5
+    ],
+    [
+      "canvas",
+      "check",
+      4.5
+    ],
+    [
+      "ink",
+      "correct",
+      4.5
+    ],
+    [
+      "correctInk",
+      "correctSurface",
+      4.5
+    ],
+    [
+      "ink",
+      "retry",
+      4.5
+    ],
+    [
+      "danger",
+      "canvas",
+      4.5
+    ],
+    [
+      "inputBorder",
+      "canvas",
+      3
+    ],
+    [
+      "action",
+      "canvas",
+      3
+    ],
+    [
+      "codeInk",
+      "codeSurface",
+      4.5
+    ],
+    [
+      "codeKeyword",
+      "codeSurface",
+      4.5
+    ],
+    [
+      "codeFunction",
+      "codeSurface",
+      4.5
+    ],
+    [
+      "codeString",
+      "codeSurface",
+      4.5
+    ],
+    [
+      "codeNumber",
+      "codeSurface",
+      4.5
+    ],
+    [
+      "codeComment",
+      "codeSurface",
+      4.5
+    ]
+  ],
+  "font": {
+    "family": "Mora Inter",
+    "asset": "vendor/inter/InterVariable.woff2"
+  },
+  "viewports": [
+    [
+      1440,
+      900
+    ],
+    [
+      1024,
+      768
+    ]
+  ],
+  "surfaces": {
+    "shell": {
+      "references": [
+        "paper-foundations",
+        "paper-home",
+        "paper-states"
+      ],
+      "cases": [
+        "ready",
+        "scroll",
+        "saved-theme",
+        "role-change"
+      ]
+    },
+    "home": {
+      "references": [
+        "paper-home"
+      ],
+      "cases": [
+        "ready",
+        "guest",
+        "loading",
+        "empty",
+        "error"
+      ]
+    },
+    "modules": {
+      "references": [
+        "paper-modules"
+      ],
+      "cases": [
+        "ready",
+        "expanded",
+        "many-modules",
+        "empty",
+        "loading",
+        "error",
+        "membership"
+      ]
+    },
+    "module-entry": {
+      "references": [
+        "paper-module-entry"
+      ],
+      "cases": [
+        "ready",
+        "long-title",
+        "loading",
+        "empty",
+        "error"
+      ]
+    },
+    "question": {
+      "references": [
+        "paper-question",
+        "paper-states"
+      ],
+      "cases": [
+        "ready",
+        "pending",
+        "correct",
+        "incorrect",
+        "paused-finish",
+        "exam",
+        "long-content",
+        "image",
+        "image-missing",
+        "code-plain",
+        "math-table",
+        "legacy-v2",
+        "quit"
+      ]
+    },
+    "you": {
+      "references": [
+        "paper-you"
+      ],
+      "cases": [
+        "ready",
+        "period-change",
+        "empty",
+        "error",
+        "manual-only"
+      ]
+    },
+    "admin": {
+      "references": [
+        "paper-foundations"
+      ],
+      "cases": [
+        "ready",
+        "inner-tabs",
+        "form-dialog",
+        "long-table",
+        "preview",
+        "error",
+        "role-loss"
+      ]
+    },
+    "account": {
+      "references": [
+        "paper-foundations",
+        "paper-you"
+      ],
+      "cases": [
+        "ready",
+        "form-dialog",
+        "loading",
+        "error"
+      ]
+    }
+  },
+  "roles": [
+    "guest",
+    "student",
+    "admin"
+  ],
+  "reviewDimensions": [
+    "composition",
+    "typography",
+    "palette",
+    "content",
+    "controls",
+    "behavior"
+  ],
+  "toolsOnlyPaths": [
+    "AGENTS.md",
+    "DESIGN.md",
+    ".vercelignore",
+    "tools/check_design.py",
+    "tools/tests/test_design_contract.py",
+    "tools/check_sync.py",
+    "tools/compatibility.json"
+  ],
+  "toolsOnlyPrefixes": [
+    "docs/design/",
+    ".agents/skills/mora-design/"
+  ]
+}

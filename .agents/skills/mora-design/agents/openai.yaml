@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mora design fidelity"
+  short_description: "Keep Mora UI aligned with its visual contract"
+  default_prompt: "Use $mora-design to work against DESIGN.md and verify the assigned Mora screen family without design drift."

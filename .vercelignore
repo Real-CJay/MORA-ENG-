@@ -45,6 +45,8 @@ tools/
 docs/
 AI exports/
 AGENTS.md
+DESIGN.md
+.agents/
 
 # Source/archive files that are not needed by the web app
 *.pdf
