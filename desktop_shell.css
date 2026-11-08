@@ -1,7 +1,7 @@
 /* Demo 02 desktop shell. Mobile keeps the existing navigation. */
+@font-face{font-family:'Mora Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('/vendor/inter/InterVariable.woff2') format('woff2')}
 .desktop-main-nav,.desktop-section-nav,#desktopSessionNav{display:none}
 @media(min-width:1000px){
- @font-face{font-family:'Mora Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('/vendor/inter/InterVariable.woff2') format('woff2')}
  body[data-desktop-app=true] .nav-bar,body[data-desktop-app=true] .nav-bar.nav-compact{background:#fff!important;padding:0 max(30px,calc((100vw - 1000px)/2))!important;gap:0!important;border-color:#eee!important;box-shadow:none!important;backdrop-filter:none!important}
  body[data-desktop-app=true] .nav-bar.nav-compact>div:first-child{max-height:none;opacity:1;pointer-events:auto;overflow:visible;transform:none;min-height:62px}
  body[data-desktop-app=true] .nav-bar::before,body[data-desktop-app=true] .nav-bar::after{display:none!important}

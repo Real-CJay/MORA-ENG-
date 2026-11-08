@@ -10,9 +10,8 @@ Stage 14 remains open. This checklist adds no deployment approval.
 | Released build inspection | [Production deployment](https://mora-46z8dwjrv-januparansindu-6726s-projects.vercel.app/) | Same build; Vercel protection retained |
 | Local development | Your local development server | v159 / shell v167; runtime `6c2c7d5`, revert `5308790` |
 
-Smart frontend code is included, but its backend migration has not been applied
-to the connected hosted database. Signed-in Smart remains unavailable; ordinary
-saving retains compatibility. See [Smart practice](smart-practice.md).
+Hosted Smart history was activated on 2026-11-08 by applying migration
+`20261031164514`. See [Smart practice](smart-practice.md) for verification.
 
 Latest local maintenance: [2026-10-31 framework bug audit](2026-10-31-framework-bug-audit.md).
 Account/enrollment/published-menu frontend repairs are included in the restored
@@ -46,8 +45,8 @@ the deployment/secondary alias; the main public address is unprotected as before
 
 No SQL migration, Edge-code deployment, authenticator enrollment, scoring-key
 registration, content publication or hosted security-policy activation occurred.
-Smart history, regrading and admin-policy RPCs remain absent on the hosted
-backend, so their 404s are not fixed by this frontend release. Device scores stay
+Smart history, regrading and admin-policy RPCs were absent at the time of the
+frontend release. The later Smart migration is recorded above. Device scores stay
 unverified; new guest telemetry remains local until its matched service activates.
 Fresh signed-in persistence, phone and offline/reconnect acceptance are not
 reclaimed as tested by this release; prior accepted evidence retains its scope.

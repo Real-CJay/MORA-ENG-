@@ -5018,15 +5018,13 @@ function lookupQuestion(questionId) {
 function _adminToggle(key, currentVal, label, hint) {
   const on = currentVal === true || currentVal === 'true';
   return `
-  <div class="admin-setting-row" style="display:flex;align-items:center;justify-content:space-between;padding:0.9rem 0;border-bottom:1px solid #1e2235;">
+  <div class="admin-setting-row admin-setting-switch-row">
     <div>
-      <div class="admin-setting-label" style="font-size:0.88rem;font-weight:600;color:var(--text);">${label}</div>
-      ${hint ? `<div class="admin-setting-hint" style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">${hint}</div>` : ''}
+      <div class="admin-setting-label">${label}</div>
+      ${hint ? `<div class="admin-setting-hint">${hint}</div>` : ''}
     </div>
-    <button type="button" role="switch" aria-checked="${on}" onclick="adminToggleSetting('${key}',${!on})" style="
-      width:46px;height:26px;border-radius:13px;border:none;cursor:pointer;
-      background:${on?'#4ade80':'#2e3348'};position:relative;transition:background 0.2s;flex-shrink:0;">
-      <span style="position:absolute;top:3px;${on?'right:3px':'left:3px'};width:20px;height:20px;border-radius:50%;background:#fff;transition:left 0.2s,right 0.2s;display:block;"></span>
+    <button type="button" class="mora-admin-switch" role="switch" aria-label="${label}" aria-checked="${on}" onclick="adminToggleSetting('${key}',${!on})">
+      <span aria-hidden="true"></span>
     </button>
   </div>`;
 }
@@ -5034,17 +5032,16 @@ function _adminToggle(key, currentVal, label, hint) {
 function _adminCheckboxGroup(key, currentArr, options, label, hint) {
   const arr = Array.isArray(currentArr) ? currentArr : [];
   const checks = options.map(([val, lbl]) => `
-    <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;color:var(--text-muted);cursor:pointer;margin-right:16px;">
-      <input type="checkbox" ${arr.includes(val)?'checked':''} onchange="adminToggleArraySetting('${key}','${val}',this.checked)"
-        style="accent-color:#6c8bef;width:15px;height:15px;">
+    <label>
+      <input type="checkbox" ${arr.includes(val)?'checked':''} onchange="adminToggleArraySetting('${key}','${val}',this.checked)">
       ${lbl}
     </label>`).join('');
   return `
-  <div class="admin-setting-row" style="padding:0.9rem 0;border-bottom:1px solid #1e2235;">
-    <div class="admin-setting-label" style="font-size:0.88rem;font-weight:600;color:var(--text);margin-bottom:4px;">${label}</div>
-    ${hint ? `<div class="admin-setting-hint" style="font-size:0.74rem;color:var(--text-muted);margin-bottom:8px;">${hint}</div>` : ''}
-    <div style="display:flex;flex-wrap:wrap;gap:4px;">${checks}</div>
-  </div>`;
+  <fieldset class="admin-setting-row admin-setting-options">
+    <legend class="admin-setting-label">${label}</legend>
+    ${hint ? `<div class="admin-setting-hint">${hint}</div>` : ''}
+    <div>${checks}</div>
+  </fieldset>`;
 }
 
 function _adminWeightInput(key, val, label) {
@@ -5065,12 +5062,11 @@ window.adminSaveNumberSetting = adminSaveNumberSetting;
 function renderAdminSettings() {
   const cfg = window._appSettings || {};
   return `
-  <div class="admin-surface" style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:2rem;">
-    <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;display:flex;align-items:center;gap:10px;">
-      <div style="font-size:0.85rem;font-weight:600;color:var(--text);">App Settings</div>
-      <div style="font-size:0.72rem;color:var(--text-muted);">Changes apply immediately for all users</div>
-    </div>
-    <div style="padding:0 1.2rem 0.5rem;">
+  <section class="mora-admin-settings">
+    <h2 class="mora-admin-page-title">Settings</h2>
+    <p class="mora-admin-description">Changes apply immediately for all users.</p>
+    <div class="mora-admin-grid admin-settings-grid">
+    <section class="mora-admin-card"><h3>Quiz experience</h3>
       ${_adminToggle('exam_mode_enabled', cfg.exam_mode_enabled ?? true,
           'Exam Mode',
           'Show the Practice / Exam mode picker before starting a past paper quiz')}
@@ -5084,6 +5080,7 @@ function renderAdminSettings() {
       ${_adminToggle('flags_enabled', cfg.flags_enabled ?? true,
           'Question Flags',
           'Allow users to flag questions for later review')}
+    </section><div class="mora-admin-stack"><section class="mora-admin-card"><h3>Leaderboard</h3>
       ${_adminToggle('leaderboard_public', cfg.leaderboard_public ?? true,
           'Public Leaderboard',
           'Show leaderboard to all users (including guests)')}
@@ -5092,13 +5089,13 @@ function renderAdminSettings() {
           'Overall leaderboard counts',
           'Full Papers are excluded by default. The separate Past Paper Accuracy board always uses unit-wise past paper quizzes.')}
 
-      <div style="padding:0.9rem 0 0.3rem;border-bottom:1px solid #1e2235;">
-        <div style="font-size:0.88rem;font-weight:600;color:var(--text);margin-bottom:4px;">Smart practice</div>
+      </section><section class="mora-admin-card">
+        <div class="mora-admin-card-heading"><h3>Smart Practice</h3><span class="mora-admin-status">Read-only</span></div>
         <p>Wrong answers add 2 difficulty points, up to 10. Correct answers reduce difficulty by 30%.
         Priority is 1 + difficulty; unseen questions have priority 5. Mistake history is retained.</p>
-      </div>
+      </section></div>
     </div>
-  </div>`;
+  </section>`;
 }
 
 function adminConfirmResetHistory(userId, displayName) {

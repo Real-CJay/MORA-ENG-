@@ -51,11 +51,11 @@ starts with future completed attempts.
 
 ## Availability and verification limits
 
-The migration `20261031164514_smart_personal_progress.sql` is prepared and verified
-only in isolated PGlite tests. It has NOT been applied to the connected hosted
-Supabase project. Signed-in Smart remains unavailable against that backend until
-an explicitly authorized migration is applied. Guest Smart works locally. Ordinary
-saving remains usable without Smart database support. No push or deployment.
+The hosted Supabase project applied `20261031164514_smart_personal_progress.sql`
+on 2026-11-08. The migration history records the original version. Hosted checks
+confirmed that the authenticated role can read its history, anonymous REST reads
+are denied, and row access is restricted to the owner. Isolated PGlite tests
+cover cross-account isolation and duplicate saves.
 
 Reads have a ten-second deadline. A module read reaching 1,000 Smart attempts is
 marked incomplete/unavailable rather than claiming a complete score. Pagination
@@ -93,8 +93,7 @@ difficulty 7 and priority 8. Do not use synthetic questions in real student quiz
 For signed-in acceptance use an isolated backend with the new migration applied:
 complete attempts, reconnect after offline queueing, reload with the same account,
 then switch accounts. Original counts should survive exactly once and remain
-invisible to the other account. Production activation requires a future explicit
-owner request; these instructions authorize no hosted changes.
+invisible to the other account. Use the isolated backend for test writes.
 
 
 ## Integration recovery follow-up - local v144

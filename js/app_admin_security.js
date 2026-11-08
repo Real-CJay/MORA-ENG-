@@ -58,15 +58,20 @@
     if (admin()) { state = { phase: 'idle' }; notify(); refresh(); } else reset();
   }
   function render() {
-    return '<section id="mora-admin-security"><h2>Admin security</h2>' +
-      '<p data-policy role="status">Checking backend policy…</p>' +
-      '<p>Use an authenticator app for a second verification step. Keep a secure backup of your authenticator. ' +
-      'Enrolling it changes your account and signs out other sessions after verification.</p>' +
-      '<p>Before enforcement is enabled, confirm backup access and a secured Supabase project owner who can restore access. ' +
-      'Password reset does not remove MFA. This app has no recovery bypass.</p>' +
-      '<div data-factors></div><button type="button" data-enroll>Add authenticator</button> ' +
-      '<button type="button" data-refresh>Refresh security status</button>' +
-      '<div data-setup></div><p data-message role="status" aria-live="polite"></p></section>';
+    return '<section id="mora-admin-security"><h2 class="mora-admin-page-title">Security</h2>' +
+      '<p class="mora-admin-description">Manage authenticator access and review the backend policy.</p>' +
+      '<div class="mora-admin-grid admin-security-grid"><section class="mora-admin-card">' +
+      '<h3>Authenticator</h3><p>Use an authenticator app for a second verification step.</p>' +
+      '<div data-factors></div><button type="button" data-enroll>Add authenticator</button>' +
+      '<div data-setup></div><p data-message role="status" aria-live="polite"></p>' +
+      '<p>Enrollment signs out other sessions after verification.</p></section>' +
+      '<div class="mora-admin-stack"><section class="mora-admin-card"><h3>Backend policy</h3>' +
+      '<span class="mora-admin-status is-pending" data-verdict>Checking policy</span>' +
+      '<p data-policy role="status">Checking backend policy…</p></section>' +
+      '<section class="mora-admin-card"><h3>Recovery and status</h3>' +
+      '<p>Keep secure backup access to your authenticator. Password reset does not remove MFA.</p>' +
+      '<p>Before enforcement, confirm that a secured Supabase project owner can restore access. The app has no recovery bypass.</p>' +
+      '<button type="button" data-refresh>Refresh security status</button></section></div></div></section>';
   }
   async function mount(host) {
     unmount();
@@ -83,6 +88,15 @@
         'Backend policy is not installed or cannot be confirmed. Authenticator enrollment is optional; enforcement is not confirmed.' :
         !state.required ? 'Backend enforcement is disabled. Enrollment alone does not enforce admin MFA.' :
         canAccess() ? 'Second factor verified. Admin tools are available.' : 'Backend requires a second factor. Verify below to unlock admin tools.';
+      const badge = find('[data-verdict]');
+      const [label, tone] = state.phase === 'error' ? ['Admin tools locked', 'blocked'] :
+        state.phase === 'expired' ? ['Session expired', 'blocked'] :
+        state.phase !== 'ready' ? ['Checking policy', 'pending'] :
+        !state.installed ? ['Policy unconfirmed', 'pending'] :
+        !state.required ? ['Enforcement disabled', 'pending'] :
+        canAccess() ? ['Verified', 'ready'] : ['Verification required', 'pending'];
+      badge.textContent = label;
+      badge.className = 'mora-admin-status is-' + tone;
     }
     s.update = status;
     // Isolate MFA SDK writes until owner/generation are checked. The main auth
@@ -120,7 +134,7 @@
       const input = document.createElement('input'); input.type = 'text'; input.inputMode = 'numeric';
       input.autocomplete = 'one-time-code'; input.pattern = '[0-9]{6}'; input.maxLength = 6; input.required = true;
       label.appendChild(input); form.appendChild(label);
-      const submit = document.createElement('button'); submit.type = 'submit'; submit.textContent = 'Verify authenticator'; form.appendChild(submit);
+      const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'mora-admin-primary'; submit.textContent = 'Verify authenticator'; form.appendChild(submit);
       form.addEventListener('submit', event => {
         event.preventDefault();
         if (!current(s) || s.busy) return;

@@ -51,7 +51,8 @@ test('actual session adapter preserves resume numbering and engine-specific navi
 test('desktop CSS parses and required offline assets match the document version',()=>{
  const css=require('css-tree');for(const file of ['desktop_ui.css','desktop_shell.css']){const errors=[];css.parse(fs.readFileSync(file,'utf8'),{onParseError:e=>errors.push(e)});assert.equal(errors.length,0,file);}
  const html=fs.readFileSync('index.html','utf8'),worker=fs.readFileSync('service-worker.js','utf8');
- for(const asset of ['desktop_ui.css','desktop_shell.css','js/app_desktop_ui.js','js/app_desktop_shell.js','js/app_desktop_home.js']){assert(html.includes('/'+asset+'?v=159'),asset);assert(worker.includes("versionedAppAsset('/"+asset+"')"),asset)}
+ const version=worker.match(/PRECACHE_ASSET_VERSION\s*=\s*'([0-9]+)'/)?.[1];assert.ok(version);
+ for(const asset of ['desktop_ui.css','desktop_shell.css','js/app_desktop_ui.js','js/app_desktop_shell.js','js/app_desktop_home.js']){assert(html.includes('/'+asset+'?v='+version),asset);assert(worker.includes("versionedAppAsset('/"+asset+"')"),asset)}
  assert(!html.includes('desktop_study.css'));assert(!worker.includes('desktop_study.css'));
  const font=fs.readFileSync('vendor/inter/InterVariable.woff2');assert.equal(font.subarray(0,4).toString(),'wOF2');
  assert(worker.includes("'/vendor/inter/InterVariable.woff2'"));assert(html.includes('href="/vendor/inter/InterVariable.woff2" as="font"'));assert(fs.readFileSync('vendor/inter/LICENSE.txt','utf8').includes('SIL OPEN FONT LICENSE'));

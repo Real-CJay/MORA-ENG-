@@ -37,11 +37,11 @@
   function render() {
     if(!allowed()) return '<p>Access denied.</p>';
     return `<section id="mora-admin-tabs">
-      <header class="header"><div class="header-badge">Admin Dashboard</div><h1>Dashboard</h1></header>
-      <div role="tablist" aria-label="Admin sections" style="display:flex;gap:8px;overflow-x:auto;padding:8px;background:var(--surface,#1a1d27);border-radius:8px;margin-bottom:16px;">
+      <h1 class="mora-admin-title">Admin dashboard</h1>
+      <div class="mora-admin-tabstrip"><div role="tablist" aria-label="Admin sections" class="mora-admin-tabs">
         ${[['statistics','Statistics'],['security','Security'],['samples','Sample bank'],['settings','Settings'],['curriculum','Curriculum'],['upload','Content Studio']].map(([id,label])=>
-          `<button type="button" role="tab" id="admin-tab-${id}" data-admin-tab="${id}" aria-controls="admin-panel" aria-selected="false" tabindex="-1" style="font:inherit;color:var(--text,#eef);background:transparent;border:0;border-radius:4px;white-space:nowrap;padding:10px 18px;cursor:pointer;">${label}</button>`).join('')}
-      </div><div id="admin-panel" role="tabpanel" tabindex="0"></div>
+          `<button type="button" role="tab" id="admin-tab-${id}" data-admin-tab="${id}" aria-controls="admin-panel" aria-selected="false" tabindex="-1">${label}</button>`).join('')}
+      </div></div><div id="admin-panel" role="tabpanel" tabindex="0"></div>
     </section>`;
   }
   function mount() {
@@ -69,7 +69,6 @@
         tab.disabled=tab.dataset.adminTab!=='security'&&!unlocked;
         const on=tab.dataset.adminTab===id;
         tab.setAttribute('aria-selected',String(on)); tab.tabIndex=on?0:-1;
-        tab.style.borderBottom=on?'3px solid #818cf8':'3px solid transparent';
       }
       panel.setAttribute('aria-labelledby','admin-tab-'+id);
       panel.removeAttribute('aria-busy');
@@ -82,7 +81,7 @@
       try {
         const html=await renderAdminStatistics();
         if(!current(session) || request!==session.request) return;
-        panel.innerHTML=html;
+        panel.innerHTML='<h2 class="mora-admin-page-title">Statistics</h2>'+html;
         setTimeout(() => {
           if(current(session) && request===session.request) window.MoraFormatting?.renderMath(panel);
         }, 40);

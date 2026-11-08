@@ -45,6 +45,20 @@
  body[data-desktop-app=true] #routeLeaveQuizPrompt .guest-primary{background:#fff!important;color:#c64879!important;border:0;box-shadow:none}
  body[data-desktop-app=true] button:focus-visible,body[data-desktop-app=true] summary:focus-visible,body[data-desktop-app=true] a:focus-visible{outline:2px solid #4e60f7;outline-offset:3px}
  /* Home: the demo's compact two-column composition, populated from account data. */
+ /* The legacy Light canvas is !important; keep it out of this desktop view. */
+ body[data-desktop-app=true][data-desktop-screen=landing]{background:#fff!important}
+ body[data-desktop-app=true][data-desktop-screen=landing]::before{content:none}
+ body[data-desktop-app=true][data-desktop-screen=landing] .nav-bar {
+   background:#fff!important;
+   transition-property:padding,border-color;
+ }
+ body[data-desktop-app=true][data-desktop-screen=landing] .nav-bar :is(.pwa-install-nav,.account-pill,.auth-signin-btn) {
+   background:#fff!important;
+   border-color:#e5e5e5!important;
+   box-shadow:none!important;
+   color:#333!important;
+   transition-property:transform,border-color,color;
+ }
  body[data-desktop-app=true] #app .study-home{max-width:860px;margin:10px auto 0}
  .study-home h1{font-size:22px!important;font-weight:600!important;margin:0 0 44px}
  .study-home-heading>span{display:none}
@@ -53,7 +67,7 @@
  .study-home-note{font-size:12px;color:#888;margin:12px 0}.demo-home-rule{height:3px;width:110px;background:#eee;margin:16px auto 22px}
  .study-primary{display:block;width:100%;padding:9px 20px;text-align:center;cursor:pointer;font-weight:600}
  .study-home-grid{display:grid;grid-template-columns:300px minmax(0,536px);gap:24px;align-items:start}
- .study-home-activity{padding:20px;border:1px solid #eee;border-radius:8px}
+ .study-home-activity{padding:20px;border:1px solid #eee;border-radius:8px;background:#fff}
  .study-home-activity>strong{font-size:40px}.study-home-activity>strong small{font-size:14px;font-weight:400;color:#888}
  .study-home-activity .demo-home-week{display:flex;justify-content:space-between;margin-top:20px}
  .demo-home-week>div{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:#888}
@@ -61,7 +75,7 @@
  .demo-home-week b.done{background:#4e60f7;color:#fff}.demo-home-week b.today{background:#fff;box-shadow:inset 0 0 0 1px #4e60f7;color:#4e60f7}
  .demo-home-totals{display:flex;flex-direction:column;align-items:center;padding:25px 0;font-size:16px}.demo-home-totals>span{font-size:14px;color:#999;margin-top:5px}
  .study-home-metrics{display:grid;gap:10px}.study-home-metric{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:#888}.study-home-metric strong{color:#252627;font-weight:600}
- .study-home-continue{border:1px solid #e1e2e6;border-radius:9px;padding:0 20px 15px;text-align:center}
+ .study-home-continue{border:1px solid #e1e2e6;border-radius:9px;padding:0 20px 15px;text-align:center;background:#fff}
  .study-home-continue>.study-home-art{display:block;width:100px;height:100px;margin:-29px auto 12px}
  .demo-art svg{display:block;width:100%;height:100%}
  body[data-desktop-app=true] #app .study-home-continue h2{font-size:28px;line-height:36px;font-weight:700;margin:0}
@@ -124,9 +138,6 @@
  body[data-desktop-app=true] #app .lp-avatar-choice{background:#fff;border-color:#eee;color:#777;border-radius:7px;box-shadow:none}
  body[data-desktop-app=true] #app :is(.results,.res-card){max-width:650px;margin:25px auto;padding:30px;text-align:center;animation:none;background:#fff;box-shadow:none}
  body[data-desktop-app=true] #app :is(.score-ring,.grade-msg,.res-grade){background:none;box-shadow:none}.res-title{font-size:28px;font-weight:600}
- body[data-desktop-app=true] #app #mora-admin-tabs>[role=tablist]{background:#fff!important;border-color:#eee!important;border-radius:0!important}
- body[data-desktop-app=true] #app [data-admin-tab]{color:#777!important;font-size:16px!important;border-radius:0!important}
- body[data-desktop-app=true] #app [data-admin-tab][aria-selected=true]{color:#252627!important;background:#fff!important;box-shadow:inset 0 -2px #333}
  body[data-desktop-app=true] #app :is(.q-tag,.opt-letter){background:#f7f7f8!important;border-color:#eee!important;color:#777!important;font-family:'Mora Inter',Arial,sans-serif}
  body.mora-session[data-desktop-app=true] #app .q-meta{justify-content:center}
  body.mora-session[data-desktop-app=true] #app .q-progress-bar,body.mora-session[data-desktop-app=true] #app .q-count{display:none}
@@ -185,15 +196,12 @@
  body[data-desktop-app=true] #admin-panel .admin-metric{padding:22px 16px!important;text-align:left!important}
  body[data-desktop-app=true] #admin-panel .admin-metric-value{font:700 32px/40px 'Mora Inter',Arial,sans-serif!important;color:#171717!important;font-variant-numeric:tabular-nums}
  body[data-desktop-app=true] #admin-panel .admin-metric-label{font:400 13px/20px 'Mora Inter',Arial,sans-serif!important;color:#666!important;margin-top:8px!important}
- body[data-desktop-app=true] #app #mora-admin-tabs>.header h1{font:700 28px/36px 'Mora Inter',Arial,sans-serif!important}
  body[data-desktop-app=true] #admin-panel .admin-stats-tabs{border-color:#e5e5e5!important;gap:24px!important;padding-bottom:0!important}
  body[data-desktop-app=true] #admin-panel .admin-stats-tabs button{background:#fff!important;color:#666!important;box-shadow:none!important;border-radius:0!important;padding:12px 0!important;font:500 15px/24px 'Mora Inter',Arial,sans-serif!important;border-bottom:2px solid transparent!important}
  body[data-desktop-app=true] #admin-panel .admin-stats-tabs button[aria-pressed=true]{color:#171717!important;border-bottom-color:#171717!important}
  body[data-desktop-app=true] #admin-panel .admin-statistics :is(th,td){font-family:'Mora Inter',Arial,sans-serif!important;border-color:#eee!important}
  body[data-desktop-app=true] #admin-panel .admin-statistics td{color:#333!important;font-size:14px!important}
  body[data-desktop-app=true] #admin-panel .admin-statistics tr{border-color:#eee!important}
- body[data-desktop-app=true] #admin-panel [role=switch]{background:#ddd!important}
- body[data-desktop-app=true] #admin-panel [role=switch][aria-checked=true]{background:#4e60f7!important}
  /* The focused question surface uses selection -> Check, then the existing Next. */
  body.mora-session[data-desktop-app=true] #app .q-text{font:400 16px/28px 'Mora Inter',Arial,sans-serif!important;color:#252627}
  body.mora-session[data-desktop-app=true] #app .q-context{background:#f7f7f8!important;border:1px solid #eee!important;border-radius:6px!important;box-shadow:none!important;color:#444!important;margin:20px 0 24px}
@@ -230,9 +238,217 @@
  body.mora-session[data-desktop-app=true][data-desktop-feedback=correct] #app .next-btn{background:#28bd60!important;color:#fff!important}
  body.mora-session[data-desktop-app=true][data-desktop-feedback=wrong] #app .next-btn{background:#f4ce47!important;color:#574710!important}
  .demo-explanation-details{margin:18px 0}.demo-explanation-details>summary{display:inline-flex;list-style:none;padding:6px 12px;border:1px solid #ddd;border-radius:20px;font-size:13px;color:#666;cursor:pointer}.demo-explanation-details>summary::-webkit-details-marker{display:none}
- body[data-desktop-app=true] #admin-panel .admin-setting-row{border-color:#eee!important}
- body[data-desktop-app=true] #admin-panel .admin-setting-label{font:500 16px/24px 'Mora Inter',Arial,sans-serif!important;color:#333!important}
- body[data-desktop-app=true] #admin-panel .admin-setting-hint{font:400 13px/20px 'Mora Inter',Arial,sans-serif!important;color:#666!important}
  body[data-desktop-app=true] #admin-panel .admin-setting-card input{font-family:'Mora Inter',Arial,sans-serif!important;color:#252627!important}
  @media(prefers-reduced-motion:no-preference){.demo-answer-status{animation:mora-feedback-arrive .2s ease-out}@keyframes mora-feedback-arrive{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}}
+}
+
+/* Admin shell and panel design, based on the reviewed Pencil candidates. */
+body[data-desktop-screen=admin], #mora-admin-tabs {
+  --admin-cap: clamp(1160px, 88.695652vw - 117.21739px, 1568px);
+  --admin-ink: #191919;
+  --admin-secondary: #666;
+  --admin-border: #e5e5e5;
+  --admin-surface: #f7f7f8;
+  --admin-blue: #3b5bff;
+  --admin-selected: #eef2ff;
+}
+body[data-desktop-screen=admin] {
+  --bg:#fff; --surface:#fff; --surface2:var(--admin-surface);
+  --text:var(--admin-ink); --text-muted:var(--admin-secondary);
+  --text2:var(--admin-secondary); --border:var(--admin-border);
+}
+body[data-desktop-app=true][data-desktop-screen=admin] { background:#fff!important; }
+body[data-desktop-app=true][data-desktop-screen=admin]::before { content:none; }
+body[data-desktop-app=true][data-desktop-screen=admin] #app {
+  width:100%; max-width:none; margin:0; padding:0 0 64px;
+}
+#mora-admin-tabs { background:#fff; color:var(--admin-ink); font:400 14px/20px 'Mora Inter',Arial,sans-serif; }
+.mora-admin-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.mora-admin-tabstrip { background:#fff; box-shadow:inset 0 -1px var(--admin-border); }
+.mora-admin-tabs, #mora-admin-tabs #admin-panel {
+  box-sizing:border-box; width:min(100%, var(--admin-cap)); margin-inline:auto; padding-inline:24px;
+}
+.mora-admin-tabs { display:flex; gap:28px; min-height:52px; overflow-x:auto; }
+.mora-admin-tabs [role=tab] {
+  flex:none; height:52px; display:inline-flex; align-items:center; padding:0; border:0;
+  background:transparent; color:var(--admin-secondary); white-space:nowrap;
+  font:500 14px/20px 'Mora Inter',Arial,sans-serif; cursor:pointer;
+}
+.mora-admin-tabs [role=tab]:disabled { opacity:.6; cursor:default; }
+.mora-admin-tabs [role=tab][aria-selected=true] {
+  color:var(--admin-blue); font-weight:600; box-shadow:inset 0 -2px var(--admin-blue);
+}
+.mora-admin-tabs [role=tab]:focus-visible { outline:2px solid var(--admin-blue); outline-offset:-3px; }
+#mora-admin-tabs #admin-panel { padding-top:24px; }
+#mora-admin-tabs #admin-panel .mora-admin-page-title {
+  margin:0; font:700 24px/30px 'Mora Inter',Arial,sans-serif; color:var(--admin-ink)!important;
+}
+#admin-panel .mora-admin-description { margin:4px 0 20px; color:var(--admin-secondary); }
+#admin-panel .mora-admin-grid { display:grid; grid-template-columns:minmax(0, 7fr) minmax(0, 5fr); gap:24px; align-items:start; }
+#admin-panel .admin-settings-grid { grid-template-columns:minmax(0, 56fr) minmax(0, 44fr); }
+#admin-panel .mora-admin-stack { display:grid; gap:16px; min-width:0; }
+#admin-panel .mora-admin-card,
+#admin-panel #mora-curriculum-admin :is(.ca-tree,.ca-editor),
+#admin-panel #mora-sample-explorer :is(nav,article) {
+  box-sizing:border-box; min-width:0; background:#fff; border:1px solid var(--admin-border);
+  border-radius:12px; padding:20px; color:var(--admin-ink);
+}
+#admin-panel .mora-admin-card h3 { margin:0; font-size:17px; line-height:24px; font-weight:600; }
+#admin-panel .mora-admin-card p { margin:8px 0 12px; color:var(--admin-secondary); max-width:66ch; }
+#admin-panel .mora-admin-card-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#admin-panel :is(.mora-admin-status,.sample-badge) {
+  display:inline-flex; align-items:center; min-height:24px; box-sizing:border-box; padding:2px 8px;
+  border:0; border-radius:6px; background:#efeff1; color:var(--admin-secondary); font:600 12px/20px 'Mora Inter',Arial,sans-serif;
+}
+#admin-panel :is(.mora-admin-status,.sample-badge).is-ready { background:#e9fbf0; color:#14532d; }
+#admin-panel :is(.mora-admin-status,.sample-badge).is-pending { background:#fef3c7; color:#92400e; }
+#admin-panel :is(.mora-admin-status,.sample-badge).is-blocked { background:#fef2f2; color:#b91c1c; }
+#admin-panel :is(.mora-admin-card,#mora-curriculum-admin,#mora-sample-explorer) button:not([role=switch]) {
+  box-sizing:border-box; min-height:40px; margin:0; padding:9px 12px;
+  border:1px solid var(--admin-border); border-radius:8px; background:#fff;
+  color:var(--admin-ink); font:600 14px/20px 'Mora Inter',Arial,sans-serif; cursor:pointer;
+}
+#admin-panel :is(.mora-admin-card,#mora-curriculum-admin,#mora-sample-explorer) button:disabled { opacity:.55; cursor:default; }
+#admin-panel :is(.mora-admin-card,#mora-curriculum-admin,#mora-sample-explorer) :is(button,input,select,textarea,summary):focus-visible {
+  outline:2px solid var(--admin-blue); outline-offset:2px;
+}
+#admin-panel :is(.mora-admin-card,#mora-curriculum-admin,#mora-sample-explorer) button:is(.mora-admin-primary,.ca-primary),
+#admin-panel #mora-sample-explorer .sample-actions button:first-child {
+  background:var(--admin-blue); border-color:var(--admin-blue); color:#fff; box-shadow:inset 0 -3px #253ecc;
+}
+#admin-panel #mora-curriculum-admin button.ca-danger { color:#b91c1c; }
+#mora-admin-security [data-factors] { margin:16px 0; padding-top:12px; border-top:1px solid var(--admin-border); }
+#mora-admin-security form { display:flex; flex-wrap:wrap; align-items:end; gap:8px 12px; margin-block:12px; }
+#mora-admin-security form label { display:grid; gap:4px; }
+#mora-admin-security form input {
+  width:min(100%, 266px); min-height:40px; padding:8px 12px; border:1px solid #8a8a8a;
+  border-radius:6px; background:#fff; color:var(--admin-ink); font:inherit;
+}
+#mora-admin-security [data-setup] img { display:block; max-width:100%; height:auto; }
+#mora-admin-security [data-setup] code { overflow-wrap:anywhere; }
+#admin-panel .admin-setting-row { min-width:0; margin:0; padding:14px 0; border:0; border-bottom:1px solid var(--admin-border); }
+#admin-panel .admin-setting-row:last-child { border-bottom:0; }
+#admin-panel .admin-setting-switch-row { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+#admin-panel .admin-setting-label { color:var(--admin-ink); font-weight:600; }
+#admin-panel .admin-setting-hint { margin-top:4px; color:var(--admin-secondary); font-size:13px; max-width:66ch; }
+#admin-panel .admin-setting-options { margin-top:12px; }
+#admin-panel .admin-setting-options legend { padding:0; }
+#admin-panel .admin-setting-options label { display:flex; align-items:center; gap:8px; margin-top:6px; }
+#admin-panel .admin-setting-options input { margin:0; width:16px; height:16px; accent-color:var(--admin-blue); }
+#admin-panel .mora-admin-switch {
+  flex:none; position:relative; width:44px; height:24px; padding:0; border:1px solid #8a8a8a;
+  border-radius:99px; background:#efeff1; cursor:pointer;
+}
+#admin-panel .mora-admin-switch[aria-checked=true] { background:var(--admin-blue); border-color:var(--admin-blue); }
+#admin-panel .mora-admin-switch span {
+  position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#fff;
+}
+#admin-panel .mora-admin-switch[aria-checked=true] span { left:auto; right:2px; }
+#admin-panel #mora-sample-explorer { padding:0; border:0; border-radius:0; background:#fff; line-height:20px; }
+#admin-panel #mora-sample-explorer .sample-layout { grid-template-columns:clamp(240px, 25%, 330px) minmax(0,1fr); }
+#admin-panel #mora-sample-explorer h2 { margin:0; font-size:24px; line-height:30px; font-weight:700; }
+#admin-panel #mora-sample-explorer .sample-folder { margin:0; padding-left:12px; border:0; }
+#admin-panel #mora-sample-explorer nav summary { min-height:32px; padding:6px 0; }
+#admin-panel #mora-sample-explorer nav button { min-height:32px; padding:6px 8px; border:0; font-size:13px; }
+#admin-panel #mora-sample-explorer nav button[aria-pressed=true],
+#admin-panel #mora-sample-explorer .sample-option:has(input:checked) {
+  background:var(--admin-selected); color:#253ecc; border-color:var(--admin-blue); box-shadow:none;
+}
+#admin-panel #mora-sample-explorer article p:not(.sample-badge) { max-width:75ch; }
+#admin-panel #mora-sample-explorer fieldset>label { margin:8px 0; }
+#admin-panel #mora-sample-explorer fieldset:has(.sample-choices) { padding:0; border:0; }
+#admin-panel #mora-sample-explorer .sample-choices {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px;
+}
+#admin-panel #mora-curriculum-admin .ca-layout { grid-template-columns:clamp(260px, 35%, 440px) minmax(0, 1fr); }
+#admin-panel #mora-curriculum-admin .ca-toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+#admin-panel #mora-curriculum-admin .ca-toolbar p { margin-bottom:0; }
+#admin-panel #mora-curriculum-admin > [role=status]:empty { margin:0; }
+#admin-panel #mora-curriculum-admin .ca-tree h3 { padding-bottom:12px; border-bottom:1px solid var(--admin-border); margin-bottom:4px; }
+#admin-panel #mora-curriculum-admin .ca-folder { border:0; padding:0; margin:0; }
+#admin-panel #mora-curriculum-admin .ca-folder .ca-folder { border:0; padding:0; margin-left:16px; }
+#admin-panel #mora-curriculum-admin summary {
+  display:flex; align-items:center; gap:8px; min-height:40px; margin:4px 0; padding:6px 8px;
+  border-radius:6px; color:var(--admin-ink); list-style:none;
+}
+#admin-panel #mora-curriculum-admin summary::-webkit-details-marker { display:none; }
+#admin-panel #mora-curriculum-admin summary::before { content:'›'; flex:0 0 10px; color:var(--admin-secondary); }
+#admin-panel #mora-curriculum-admin .ca-folder[open]>summary::before { content:'⌄'; }
+#admin-panel #mora-curriculum-admin summary .mora-admin-status { flex:none; margin-left:auto; }
+#admin-panel #mora-curriculum-admin .ca-tree .ca-folder:has(>.ca-placement-actions [aria-pressed=true])>summary { background:var(--admin-surface); }
+#admin-panel #mora-curriculum-admin .ca-tree .ca-record,
+#admin-panel #mora-curriculum-admin .ca-placement-actions button {
+  min-height:32px; padding:5px 8px; border:0; background:transparent;
+  color:var(--admin-secondary); box-shadow:none; font-weight:500;
+}
+#admin-panel #mora-curriculum-admin .ca-tree .ca-record { margin-left:18px; width:calc(100% - 18px); }
+#admin-panel #mora-curriculum-admin .ca-tree .ca-record.ca-selected { background:var(--admin-surface); color:var(--admin-ink); }
+#admin-panel #mora-curriculum-admin .ca-placement-actions { display:flex; flex-wrap:wrap; gap:0 8px; padding-left:24px; }
+#admin-panel #mora-curriculum-admin .ca-placement-actions button:hover { text-decoration:underline; }
+#admin-panel #mora-curriculum-admin .ca-tree>[data-create=semesters] { margin-top:8px; }
+#admin-panel #mora-curriculum-admin .ca-editor p { max-width:72ch; }
+#admin-panel #mora-curriculum-admin .ca-editor :is(input,select,textarea) { max-width:min(100%, 480px); }
+#admin-panel #mora-curriculum-admin .ca-editor input[type=number] { max-width:132px; }
+#admin-panel #mora-curriculum-admin .ca-editor input[type=checkbox] {
+  display:inline-block; width:16px; height:16px; margin:0 0 0 8px; vertical-align:middle; accent-color:var(--admin-blue);
+}
+#admin-panel .admin-statistics { margin-top:20px; }
+body[data-desktop-app=true][data-desktop-screen=admin] .nav-bar,
+body[data-desktop-app=true][data-desktop-screen=admin] .nav-bar.nav-compact {
+  padding:0!important; gap:0!important; background:#fff!important; border:0!important;
+  box-shadow:inset 0 -1px #e5e5e5!important; backdrop-filter:none!important;
+  transition-property:padding,border-color;
+}
+body[data-desktop-app=true][data-desktop-screen=admin] .nav-bar::before,
+body[data-desktop-app=true][data-desktop-screen=admin] .nav-bar::after { display:none!important; }
+body[data-desktop-app=true][data-desktop-screen=admin] .nav-bar>div:first-child {
+  box-sizing:border-box; width:min(100%,var(--admin-cap))!important; min-height:64px;
+  max-height:none; padding-inline:24px; margin-inline:auto; gap:28px;
+  opacity:1; transform:none; overflow:visible; pointer-events:auto;
+}
+body[data-desktop-screen=admin] .nav-brand { flex:none; }
+body[data-desktop-screen=admin] .mora-brand-symbol { color:var(--admin-blue); }
+body[data-desktop-screen=admin] .nav-title { font:800 26px/32px 'Mora Inter',Arial,sans-serif; }
+body[data-desktop-screen=admin] .nav-title strong { color:var(--admin-ink)!important; }
+body[data-desktop-screen=admin] .account-pill {
+  min-height:42px; padding:4px 12px 4px 4px; border:1px solid #e5e5e5!important;
+}
+body[data-desktop-screen=admin] .nav-bar :is(.pwa-install-nav,.account-pill,.auth-signin-btn) {
+  background:#fff!important; border-color:#e5e5e5!important; box-shadow:none!important; color:var(--admin-ink)!important;
+  transition-property:transform,border-color,color;
+}
+body[data-desktop-screen=admin] .account-avatar {
+  width:32px; height:32px; background:var(--admin-surface)!important; color:var(--admin-ink)!important;
+  border-color:var(--admin-border)!important; box-shadow:none!important;
+}
+body[data-desktop-screen=admin] .account-name { color:var(--admin-ink)!important; font:600 14px/20px 'Mora Inter',Arial,sans-serif; }
+body[data-desktop-screen=admin] .nav-title em,
+body[data-desktop-screen=admin] #themeToggleBtn,
+body[data-desktop-screen=admin] #nav-back { display:none!important; }
+body[data-desktop-screen=admin] .desktop-main-nav:not([hidden]) { display:flex; align-self:stretch; gap:28px; margin-right:auto; }
+body[data-desktop-screen=admin] .desktop-main-nav button {
+  display:inline-flex; align-items:center; padding:0; border:0; background:transparent;
+  color:var(--admin-secondary); font:500 14px/20px 'Mora Inter',Arial,sans-serif; cursor:pointer;
+}
+body[data-desktop-screen=admin] .desktop-main-nav button[aria-current=page] {
+  color:var(--admin-blue); font-weight:600; box-shadow:inset 0 -2px var(--admin-blue);
+}
+@media (max-width:619px) {
+  body[data-desktop-app=true][data-desktop-screen=admin] .nav-bar>div:first-child {
+    display:grid!important; grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:64px 44px; gap:0 12px;
+  }
+  body[data-desktop-screen=admin] .desktop-main-nav:not([hidden]) {
+    grid-column:1/-1; grid-row:2; min-width:0; margin-right:0; overflow-x:auto;
+  }
+  body[data-desktop-screen=admin] .nav-bar>div:first-child>div:last-child { grid-column:2; grid-row:1; }
+}
+@media (max-width:760px) {
+  .mora-admin-tabs { gap:24px; }
+  body[data-desktop-app=true][data-desktop-screen=admin] .nav-bar>div:first-child { column-gap:16px; }
+  body[data-desktop-screen=admin] .desktop-main-nav:not([hidden]) { gap:18px; }
+}
+@media (max-width:800px) {
+  #admin-panel :is(.mora-admin-grid,#mora-curriculum-admin .ca-layout,#mora-sample-explorer .sample-layout) { grid-template-columns:minmax(0,1fr); }
+  #admin-panel #mora-sample-explorer .sample-choices { grid-template-columns:minmax(0,1fr); }
 }

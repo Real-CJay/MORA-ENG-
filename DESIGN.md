@@ -272,7 +272,7 @@ screen-by-screen review.
 | Admin tabs | White, 52px high, flush beneath the primary header with zero gap. Use Inter at 14px with a 20px line height in both navigation rows. Center the Admin tab text line with 16px above and below. |
 | Horizontal tab gaps | Use 28px between tabs in each row above 760px. From 620px to 760px, use 18px between primary links and 24px between Admin tabs. |
 | Selection and dividers | Both rows have a full-width 1px `border` divider. The active Admin label and active section label use `action` blue with a 2px underline drawn over the divider, outside the text layout. Inactive labels use `secondary`. |
-| Shared left edge | Use one centered container rule for the Admin header, tab strip and workspace, 1160px maximum including 24px side padding. The wordmark, first Admin tab, workspace title and workflow rail align on its content edge. If tabs need horizontal scrolling, keep it inside the tab strip and keep the active tab reachable. |
+| Shared left edge | Use one centered container for the Admin header, tab strip and workspace with 24px side padding. Its cap, including padding, grows from 1160px at a 1440px viewport to 1568px at 1900px. This gives a 1520px content area and 200px side gutters at 1920px. The wordmark, first Admin tab, title and workflow rail align on the content edge. Keep any horizontal tab scrolling inside the tab strip. |
 | Content Studio banner | Start 24px below the Admin bar. Use a compact 24px bold H1 and a 14px subtitle with a 4px gap. Leave 20px between the banner and the workspace grid. |
 | Active step heading | Keep the 20px bold H2 inside the editor column. Put its 13px context line 2px below, then leave 16px from the heading block to the editor card. |
 

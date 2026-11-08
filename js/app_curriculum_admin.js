@@ -133,22 +133,26 @@
     if(!current(s))return;
     s.host.replaceChildren();
     const section=node('section');section.id='mora-curriculum-admin';
-    section.append(node('h2','Curriculum'),node('p','Choose a semester or module below to edit it. A module can appear in several folders without copying its questions.'));
+    const title=node('h2','Curriculum');title.className='mora-admin-page-title';
+    const description=node('p','Manage semester structure, shared modules and where they appear.');description.className='mora-admin-description';
+    const toolbar=node('header');toolbar.className='ca-toolbar';
+    const intro=node('div');intro.append(title,description);toolbar.append(intro);
+    section.append(toolbar);
     const status=node('p',s.loading?'Loading curriculum…':s.message);status.setAttribute('role','status');section.append(status);
-    const retry=button(s.needsReload?'Reload and review':'Retry / refresh',()=>{if(s.draft&&!s.needsReload&&!canLeave())return;load(s,!!s.draft);});retry.disabled=s.loading||s.pending;section.append(retry);
+    const retry=button(s.needsReload?'Reload and review':'Retry / refresh',()=>{if(s.draft&&!s.needsReload&&!canLeave())return;load(s,!!s.draft);});retry.disabled=s.loading||s.pending;toolbar.append(retry);
     if(navigator.onLine===false)section.append(node('p','Offline: writes disabled. Drafts are kept only while this interface stays open.'));
     if(s.catalog){
       const layout=node('div');layout.className='ca-layout';
       const tree=node('nav');tree.setAttribute('aria-label','Curriculum hierarchy');tree.className='ca-tree';
       tree.append(node('h3','Browse curriculum'));
-      const folder=(parent,key,label)=>{const el=node('details');el.className='ca-folder';el.open=s.expanded.has(key);el.addEventListener('toggle',()=>{if(el.open)s.expanded.add(key);else s.expanded.delete(key);});el.append(node('summary',label));parent.append(el);return el;};
+      const folder=(parent,key,label,status)=>{const el=node('details');el.className='ca-folder';el.open=s.expanded.has(key);el.addEventListener('toggle',()=>{if(el.open)s.expanded.add(key);else s.expanded.delete(key);});const summary=node('summary',label);if(status){const badge=node('span',status[0].toUpperCase()+status.slice(1));badge.className='mora-admin-status is-'+({published:'ready',draft:'pending',archived:'blocked'}[status]);summary.append(badge);}el.append(summary);parent.append(el);return el;};
       const item=(parent,e,r)=>{const owner=e==='modules'&&r.department_identity_id?record(s,'department_identities',r.department_identity_id)?.label:null;const b=button(r.label+' ['+r.status+']'+(e==='modules'?' — '+(owner?'Department: '+owner:r.content_kind==='none'?'Shared · No content':'Shared · Bundled content'):''),()=>edit(s,e,r));b.dataset.record=r.id;b.dataset.entity=e;b.classList.add('ca-record');selectStyle(s,b,e,r.id);parent.append(b);};
       const add=(parent,text,e,id)=>{const b=button(text,()=>edit(s,e,null,id));b.dataset.create=e;if(id)b.dataset.parent=id;b.disabled=s.pending||s.loading||navigator.onLine===false;parent.append(b);};
       const placements=(parent,sem,dep,stream)=>{
         for(const p of s.catalog.placements.filter(p=>p.semester_id===sem&&(p.department_id||null)===dep&&(p.stream_id||null)===stream)){
-          const m=s.catalog.modules.find(m=>m.id===p.module_id);if(m){const line=folder(parent,'placement-'+p.id,m.label+' ['+p.status+']');line.classList.add('ca-appearance');
-            const actions=node('div');const badge=node('span',p.status);badge.className='ca-badge';actions.append(badge);
-            const manage=button('Manage appearance',()=>edit(s,'placements',p));manage.dataset.placement=p.id;manage.setAttribute('aria-label','Manage '+m.label+' in '+locationLabel(s,p));selectStyle(s,manage,'placements',p.id);line.append(manage);
+          const m=s.catalog.modules.find(m=>m.id===p.module_id);if(m){const line=folder(parent,'placement-'+p.id,m.label,p.status);line.classList.add('ca-appearance');
+            const actions=node('div');actions.className='ca-placement-actions';
+            const manage=button('Manage appearance',()=>edit(s,'placements',p));manage.dataset.placement=p.id;manage.setAttribute('aria-label','Manage '+m.label+' in '+locationLabel(s,p));selectStyle(s,manage,'placements',p.id);
             const shared=button(m.department_identity_id?'Edit department module':'Edit shared module',()=>edit(s,'modules',m));shared.setAttribute('aria-label','Edit module '+m.label);actions.append(manage,shared);line.append(actions);
             if(s.catalog.contentMetadataVersion===2)for(const [type,title] of [['units','Units'],['papers','Past papers']]){
               const group=folder(line,type+'-'+p.id,title);for(const row of s.catalog[type].filter(r=>r.placement_id===p.id))item(group,type,row);
@@ -161,9 +165,8 @@
         }
         if(s.catalog.semesters.find(r=>r.id===sem)?.status!=='archived'&&(!dep||s.catalog.departments.find(r=>r.id===dep)?.status!=='archived')&&(!stream||s.catalog.streams.find(r=>r.id===stream)?.status!=='archived'))add(parent,'Place existing module','placements',{semester_id:sem,department_id:dep,stream_id:stream});
       };
-      add(tree,'New semester','semesters');
       for(const sem of s.catalog.semesters){
-        const f=folder(tree,sem.id,sem.label+' ['+sem.status+']');item(f,'semesters',sem);placements(f,sem.id,null,null);
+        const f=folder(tree,sem.id,sem.label,sem.status);item(f,'semesters',sem);placements(f,sem.id,null,null);
         if(sem.kind==='departmental'&&sem.status!=='archived')add(f,'Link department','departments',sem.id);
         for(const dep of s.catalog.departments.filter(d=>d.semester_id===sem.id)){
           const g=folder(f,dep.id,dep.label+' ['+dep.status+']');item(g,'departments',dep);placements(g,sem.id,dep.id,null);
@@ -181,6 +184,7 @@
         if(identity.status!=='archived')add(f,'New shared stream','stream_identities',identity.id);
         for(const stream of s.catalog.stream_identities.filter(r=>r.department_identity_id===identity.id))item(f,'stream_identities',stream);
       }
+      add(tree,'New semester','semesters');
       layout.append(tree);
       if(s.draft){const d=s.draft,form=node('form');form.className='ca-editor';
         const contentPlacement=contentEntity(d.entity)&&record(s,'placements',d.parent||d.row?.placement_id);

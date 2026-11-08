@@ -103,7 +103,8 @@
     node('p', breadcrumb, panel).className = 'sample-breadcrumb';
     const title = node('h3', question.id.replace(/^__dev_synthetic_(preview_)?/, '').replaceAll('_', ' '), panel);
     title.tabIndex = -1;
-    node('p', live ? 'Live-compatible · synthetic only' : 'Preview-only · not supported for live imports', panel).className = 'sample-badge';
+    node('p', live ? 'Live-compatible · synthetic only' : 'Preview-only · not supported for live imports', panel).className =
+      'sample-badge mora-admin-status ' + (live ? 'is-ready' : 'is-blocked');
     const coverage = Object.entries(session.bank.catalog.coverage).filter(([,ids]) => ids.includes(question.id)).map(([name]) => name);
     if (live) {
       if (question.context) rich(question.context, node('div', undefined, panel));
@@ -116,9 +117,11 @@
       }
       const form = node('fieldset', undefined, panel);
       node('legend', 'Try an answer — nothing is saved', form);
+      const choices = session.host ? node('div', undefined, form) : form;
+      if (choices !== form) choices.className = 'sample-choices';
       let selected = null;
       const radios = question.opts.map((option, index) => {
-        const label = node('label', undefined, form);
+        const label = node('label', undefined, choices);
         label.className = 'sample-option';
         const radio = node('input', undefined, label);
         radio.type = 'radio'; radio.name = 'sample-answer'; radio.value = String(index);
@@ -203,8 +206,10 @@
         for(const input of inputs)for(const option of input.options)option.disabled=!!option.value&&option.value!==input.value&&chosen.has(option.value);
       });
     } else if (mode === 'single' || mode === 'multiple') {
+      const choices = session.host ? node('div', undefined, form) : form;
+      if (choices !== form) choices.className = 'sample-choices';
       for (const option of question.options || []) {
-        const label = node('label', undefined, form); label.className = 'sample-option';
+        const label = node('label', undefined, choices); label.className = 'sample-option';
         const input = node('input', undefined, label);
         input.type = mode === 'single' ? 'radio' : 'checkbox';
         input.name = 'sample-preview-answer'; input.value = String(option.label);
