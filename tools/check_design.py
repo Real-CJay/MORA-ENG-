@@ -53,6 +53,7 @@ def runtime_fingerprint(root):
     paths = sorted(p for p in paths if p and (
         (p.startswith(('js/', 'api/')) and p.endswith('.js')) or
         (p.startswith('vendor/') and not p.endswith(('.md', '.txt'))) or
+        (p.startswith('assets/mora-design/') and p.endswith('.webp')) or
         ('/' not in p and p.endswith(('.html', '.css', '.js')))))
     entries = []
     for name in paths:

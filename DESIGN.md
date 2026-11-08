@@ -80,7 +80,7 @@ for a future scoped implementation; they are not claims about today's CSS.
 | `border` | `#E5E5E5` | Decorative card outlines/dividers |
 | `borderStrong` | `#CCCCCC` | Hovered card outlines |
 | `inputBorder` | `#8A8A8A` | Essential input outlines where the boundary needs 3:1 contrast |
-| `action` | `#3B5BFF` | Primary action/focus/selected border/chart bars and active Admin navigation |
+| `action` | `#3B5BFF` | Primary action, focus, selected form controls and chart bars |
 | `actionLip` | `#253ECC` | Solid lower edge on blue tactile buttons |
 | `selected` | `#EEF2FF` | Local selected-option tint; not a page wash |
 | `check` | `#262626` | Active Check and Keep learning |
@@ -130,7 +130,7 @@ implementation pass. A future font change needs an explicit reference update.
 | Question prompt | 18 / 27px | 600 | -0.01em |
 | Body/context | 16 / 26px | 400 | normal |
 | Answer | 16 / 23px | 600 | normal |
-| Navigation | 16 / 24px | 500; 600 active | normal |
+| Primary navigation (desktop) | 16 / 24px | 500 | normal |
 | Button | 15 / 20px | 700 | 0.01em |
 | Module card label | 14 / 20px | 600 | normal |
 | Caption/helper | 14 / 21px | 400 | normal |
@@ -179,12 +179,15 @@ Verify these rules with the loaded font and rendered dimensions in the
 
 ### Shared desktop shell
 
-- Main header 64px high, white and opaque in every scroll state, 1px bottom
-  border. Inner width 1200px; side padding 24px. No shrinking into a dark strip.
-- Wordmark left; Home, Modules, You in that order. Existing authorized Admin
-  appears immediately after You, never for guests/students. Role checks remain.
-- Active learner tab has a dark underline flush to the bottom border. When
-  Admin is active, use the [Admin navigation rules](#admin-navigation-and-spacing).
+- Main header 64px high, white and opaque in every scroll state. Use a 1px
+  `#E5E5E5` divider and a quiet neutral shadow. Inner width 1200px with 24px
+  minimum side padding.
+- Use the supplied geometric crest and MORA wordmark as one lockup. Its display
+  width is 140px on desktop and 110px on narrow screens. Use a light rendering
+  on the legacy dark mobile header. Home, Modules, You and authorized Admin use
+  16px outline glyphs with an 8px icon-to-label gap on desktop.
+- Active primary and Admin section tabs use black text and a 2px black underline.
+  Keep inactive labels `#666666` and draw the underline outside the text layout.
   Mark only the current destination and its actual parent section. Keep the
   existing account control.
 - Do not add XP/streak pills, install banners or a second floating navigation
@@ -194,22 +197,25 @@ Verify these rules with the loaded font and rendered dimensions in the
 
 Current implementation only applies the desktop presentation at >=1000px. Below
 that, old narrow views can return. This is a known coverage boundary, not a new
-approved visual design. Always record the user's actual viewport and zoom. Never
-inspect a wide screenshot then claim a narrow in-app panel is corrected. Mobile
-design remains deferred; a later implementation cannot silently change that scope.
+  approved visual design. Record the user's actual viewport and zoom. Compare
+  native mobile captures for each UI batch using the quality workflow.
 
 ### Home — `paper-home`
 
 28px greeting followed by a calm two-column composition: 340px activity card,
-remaining space for one featured module, 28px gap. Below 1120px use a proportional
+remaining space for Explore modules, 28px gap. Below 1120px use a proportional
 left column without squeezing the featured title into awkward wrapping.
 
-Activity card: white, 16px radius, 20px padding; practice days/calendar and actual
-available activity. Feature card: white, 20px radius, 32px padding; module icon,
-semester tag, module title, real context and one full-width blue action (48px).
-Use only real enrolled modules/resumable attempts. An Open module shortcut must
-not masquerade as a saved unfinished attempt. Loading, unavailable and confirmed
-empty membership have different text/actions. Keep semester access below the hero.
+Activity card: white, 16px radius, 24px padding and confirmed activity. Feature
+card: white, 20px radius, 32px padding and a permanent **Explore modules** heading
+with one 48px **Browse modules** action. Keep wide, horizontal semester rows
+below the hero. Start cold loads with a white static skeleton and reveal the
+resolved view together. Keep confirmed same-account content through refreshes.
+Unavailable and confirmed empty membership get different text and actions.
+
+Module artwork uses the supplied illustrations only in designated module image
+slots. Keep card surfaces neutral. The six local images cover Mathematics,
+Computer Science, Fluid Mechanics, Electrical, Material Science and Mechanics.
 
 ### Modules and semesters — `paper-modules`
 
@@ -269,9 +275,9 @@ screen-by-screen review.
 | Element | Rule |
 | --- | --- |
 | Primary header | White, 64px high on one row at widths of 620px and above. Keep the wordmark, Home / Modules / You / Admin, and account control vertically centered. Below 620px, allow the primary links to wrap onto a second row. |
-| Admin tabs | White, 52px high, flush beneath the primary header with zero gap. Use Inter at 14px with a 20px line height in both navigation rows. Center the Admin tab text line with 16px above and below. |
+| Admin tabs | White, 52px high, flush beneath the primary header. Use Inter at 14px with a 20px line height in the lower row and in the narrow primary row. Center the lower tab text line with 16px above and below. |
 | Horizontal tab gaps | Use 28px between tabs in each row above 760px. From 620px to 760px, use 18px between primary links and 24px between Admin tabs. |
-| Selection and dividers | Both rows have a full-width 1px `border` divider. The active Admin label and active section label use `action` blue with a 2px underline drawn over the divider, outside the text layout. Inactive labels use `secondary`. |
+| Selection and dividers | Both rows have a full-width 1px `border` divider. The active Admin label and active section label use black text with a 2px black underline drawn over the divider, outside the text layout. Inactive labels use `secondary`. |
 | Shared left edge | Use one centered container for the Admin header, tab strip and workspace with 24px side padding. Its cap, including padding, grows from 1160px at a 1440px viewport to 1568px at 1900px. This gives a 1520px content area and 200px side gutters at 1920px. The wordmark, first Admin tab, title and workflow rail align on the content edge. Keep any horizontal tab scrolling inside the tab strip. |
 | Content Studio banner | Start 24px below the Admin bar. Use a compact 24px bold H1 and a 14px subtitle with a 4px gap. Leave 20px between the banner and the workspace grid. |
 | Active step heading | Keep the 20px bold H2 inside the editor column. Put its 13px context line 2px below, then leave 16px from the heading block to the editor card. |

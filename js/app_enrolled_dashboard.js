@@ -61,7 +61,7 @@
           <button type="button" class="btn-home" data-semester-toggle="${escape(semester.id)}" data-semester-action="remove" ${semesterEnrollment.pending.includes(semester.id)?'disabled':''}>Leave semester</button></div>
           <div class="lp-tile-grid">${selected.map(module=>{
             const location=module.locations.find(l=>l.semesterId===semester.id);
-            return `<article class="lp-tile enrolled-module" data-enrolled-module="${escape(module.key)}"><h3>${escape(module.label)}</h3>
+            return `<article class="lp-tile enrolled-module" data-enrolled-module="${escape(module.key)}">${desktopArt(module)}<h3>${escape(module.label)}</h3>
             ${location.available?`<button type="button" class="btn-home" data-curriculum-module="${escape(module.key)}" data-curriculum-semester="${escape(semester.id)}" data-curriculum-department="${escape(location.departmentId)}" data-curriculum-stream="${escape(location.streamId)}">Open module</button>`:'<p>No questions yet</p>'}
             ${module.locations.some(l=>l.semesterId!==semester.id)?'<p>Unenrolling also removes this shared module from your other semesters. Quiz progress is kept.</p>':''}
             <button type="button" class="enrollment-action" data-enrollment-toggle="${escape(module.key)}" data-enrollment-action="remove" aria-label="Unenroll ${escape(module.label)}" ${enrollment.pending?.includes(module.key)?'disabled':''}>Unenroll</button></article>`;
@@ -76,11 +76,15 @@
     return frame(`${catalogStatus.source === 'cache'?'<p role="status">Showing cached curriculum. Availability may have changed.</p>':''}
       <div class="lp-action-row">${browse}</div><section aria-label="Enrolled modules" class="lp-tile-grid">${modules.map(module => {
         const color=/^#[0-9a-fA-F]{6}$/.test(module.color)?module.color:'#6c8bef';
-        return `<article class="lp-tile enrolled-module" data-enrolled-module="${escape(module.key)}" style="--tile-color:${color}"><h2 class="lp-tile-title">${escape(module.label)}</h2>
+        return `<article class="lp-tile enrolled-module" data-enrolled-module="${escape(module.key)}" style="--tile-color:${color}">${desktopArt(module)}<h2 class="lp-tile-title">${escape(module.label)}</h2>
           <div class="enrolled-module-locations">${module.locations.map(location => location.available
             ? `<button type="button" class="btn-home" data-curriculum-module="${escape(module.key)}" data-curriculum-semester="${escape(location.semesterId)}" data-curriculum-department="${escape(location.departmentId)}" data-curriculum-stream="${escape(location.streamId)}">Open: ${escape(location.label)}</button>`
             : `<p>${escape(location.label)} — No questions yet</p>`).join('')}</div></article>`;
       }).join('')}</section>`);
+  }
+  function desktopArt(module) {
+    const ui = window.MoraDesktopUI;
+    return ui?.isDesktop() ? '<span class="enrolled-module-art">'+ui.moduleArtwork(module.key,module.label)+'</span>' : '';
   }
   window.MoraEnrolledDashboard = {build,render};
 })();

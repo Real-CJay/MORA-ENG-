@@ -36,7 +36,11 @@ sticky/compact header rules and alternate legacy/V2 paths before choosing edits.
 The current desktop breakpoint is 1000px. Capture 1440x900 and 1024x768 at 100%
 zoom and record the real current viewport separately. A narrow browser pane can
 show the old layout even when wide desktop screenshots pass. Do not report this
-as app-wide fidelity. No mobile redesign is authorized by this workflow.
+as app-wide fidelity. For every UI batch, also capture and compare the affected
+flow in a native browser at 390×844 and 360×800 CSS pixels with mobile/touch
+emulation. Record the theme and any intentional differences from desktop.
+Keep mobile captures as supplemental evidence while the desktop gate checks
+desktop-specific tokens. This workflow does not authorize mobile redesigns.
 
 Use genuine browser screenshots, not HTML mockups presented as application proof.
 Use synthetic question data and memory-only receipts; do not read academic banks

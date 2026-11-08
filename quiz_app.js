@@ -2276,8 +2276,16 @@ function navigateDesktopPage(screen) {
   renderApp();
 }
 function _doRenderApp() {
+  const desktopLanding = state.screen === 'landing' && window.MoraDesktopHome?.isDesktop();
+  // Auth can render before the router owns navigation. Keep the initial shell
+  // in place while starting Home reads, and let deep links choose their own view.
+  if (desktopLanding && !_routerReady && canUseAppHistory()) {
+    if ('homeStartup' in document.documentElement.dataset) renderLanding();
+    return;
+  }
   syncRouteFromState();
   window.MoraDesktopShell?.sync({screen:state.screen, readAdmin:()=>typeof isAdmin==='function' && isAdmin(), navigate:navigateDesktopPage,readSession:getDesktopSessionState});
+  delete document.documentElement.dataset.homeStartup;
   const app = document.getElementById('app');
   const back = document.getElementById('nav-back');
   const animateView = state.screen !== 'quiz';
@@ -2329,7 +2337,9 @@ function _doRenderApp() {
   }
 
   if (state.screen === 'landing') {
-    app.innerHTML = renderLanding();
+    const html = renderLanding();
+    if (desktopLanding) window.MoraDesktopHome.mount(app, html);
+    else app.innerHTML = html;
     if (_landingAnimDone) {
       app.classList.add('landing-no-anim');
     } else {
@@ -4135,6 +4145,7 @@ function renderLanding() {
     ? ensureCurriculumHomeSelection()
     : { semesters: [], semesterId: '', departmentId: '', departments: null };
   const semesterEnrollment=window.MoraSemesterEnrollments?.snapshot();
+  const desktopHome = window.MoraDesktopHome?.isDesktop() ? window.MoraDesktopHome : null;
   const semestersLoading = (typeof authReady !== 'undefined' && !authReady)
     || !semesterEnrollment || ['idle', 'loading'].includes(semesterEnrollment.status)
     || (semesterEnrollment.status === 'guest' && isLoggedIn())
@@ -4149,6 +4160,8 @@ function renderLanding() {
       const tag = isUnavailable ? 'div' : 'button';
       const disabledAttr = isUnavailable ? ' aria-disabled="true"' : ' type="button" data-curriculum-semester="' + escapeHTML(semester.id) + '"';
       const status = isUnavailable ? 'Unavailable' : (active ? 'Selected' : 'Enrolled');
+      if (desktopHome) return desktopHome.semesterRow({id:semester.id,label:semester.label||semester.id,
+        description:semester.type==='common'?'Common modules for all students.':'Department or stream modules.',status,unavailable:isUnavailable});
       const statusClass = isUnavailable ? 'status-coming-soon' : (active ? 'status-progress' : 'status-available');
       const statusColor = isUnavailable ? 'var(--text-muted)' : (active ? 'var(--accent-light)' : '#4ade80');
       return '<' + tag + disabledAttr + ' class="lp-tile' + (isUnavailable ? ' lp-tile-empty' : '') + '" style="--tile-color:var(--accent);--tile-glow:rgba(127,163,255,0.14);text-align:left;font-family:inherit;">'
@@ -4168,21 +4181,17 @@ function renderLanding() {
     ? '<div style="margin:0 auto 1rem;max-width:1120px;padding:10px 12px;border:1px solid #7f1d1d;border-radius:8px;background:rgba(127,29,29,0.18);color:#fca5a5;font-size:0.85rem;">' + escapeHTML(state.curriculumError) + '</div>'
     : '';
 
-  let desktopSuggestedModule=null;
-  const desktopEnrollment=window.MoraEnrollments?.snapshot();
-  if (window.MoraDesktopHome?.isDesktop() && curriculumReady && window.MoraEnrolledDashboard && desktopEnrollment?.status==='ready' && semesterEnrollment?.status==='ready') {
-    const candidates=window.MoraEnrolledDashboard.build(desktopEnrollment,{getSemesters,getDepartments,getStreams,getModules},semesterEnrollment);
-    const candidate=candidates.find(m=>m.locations.some(l=>l.available));
-    if(candidate)desktopSuggestedModule={key:candidate.key,label:candidate.label,location:candidate.locations.find(l=>l.available)};
-  }
-  if (window.MoraDesktopHome?.isDesktop()) return window.MoraDesktopHome.render({
-    sessions:learningSnapshot?.sessions||null,suggestedModule:desktopSuggestedModule,
+  if (desktopHome) return desktopHome.render({
+    ownerKey:JSON.stringify([progressGeneration,progressOwner,signedIn]),
+    pending:semestersLoading || (progressUnknown && progress.status !== 'error'),
+    unavailable:progress.status==='error' || semesterEnrollment?.status==='error',
+    sessions:learningSnapshot?.sessions||null,
     signedIn, name:typeof getDisplayName==='function'?getDisplayName():'Student',
     progressUnknown, answered:totalAnswered, accuracy:globalPct, streak, progressNotice,
     manualTotal:learningSnapshot?.totals?.manualTotal||0,
     manualCompleted:learningSnapshot?.totals?.manualCompleted||0,
     semesterStatus:semesterEnrollment?.status, semesterCount:curriculumSelection.semesters.length,
-    semestersLoading, semesterError:semesterEnrollment?.error||'', semesterCards, curriculumErrorHtml
+    semesterError:semesterEnrollment?.error||'', semesterCards, curriculumError:state.curriculumError
   });
 
   return '<div class="lp-hero">'
@@ -4301,7 +4310,8 @@ function renderCurriculumModules() {
       : ' data-curriculum-module="' + escapeHTML(module.key) + '" data-curriculum-semester="' + escapeHTML(selection.semesterId) + '" data-curriculum-department="' + escapeHTML(selection.departmentId || '') + '" data-curriculum-stream="' + escapeHTML(selection.streamId || '') + '"';
     return '<' + tag + href + moduleAttrs + ' class="lp-tile' + (empty ? ' lp-tile-empty' : '') + '" style="--tile-color:' + module.color + ';--tile-glow:' + module.color + '14;">'
       + '<div class="lp-tile-top">'
-      +   '<div class="lp-tile-icon-wrap" style="background:' + iconBg + ';border:1.5px solid ' + iconBorder + ';">' + module.icon + '</div>'
+      +   '<div class="lp-tile-icon-wrap" style="background:' + iconBg + ';border:1.5px solid ' + iconBorder + ';">'
+      +     (window.MoraDesktopUI?.isDesktop() ? window.MoraDesktopUI.moduleArtwork(module.key,module.label) : module.icon) + '</div>'
       + '</div>'
       + '<h3 class="lp-tile-title">' + escapeHTML(module.label || module.key) + '</h3>'
       + '<p class="lp-tile-desc">' + escapeHTML(module.desc || '') + '</p>'
@@ -4417,7 +4427,7 @@ function renderSubjectHome() {
               : noPaper && !noUnitwise ? unitwiseCard + paperCard
               : unitwiseCard + paperCard;
 
-  if(window.MoraDesktopUI?.isDesktop())return window.MoraDesktopUI.modulePage({label:s.label,description:s.desc,cards});
+  if(window.MoraDesktopUI?.isDesktop())return window.MoraDesktopUI.modulePage({key:s.key||state.currentSubject,label:s.label,description:s.desc,cards});
   return `
   <div class="header" style="padding:2rem 0 1.5rem;">
     <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)}</div>
@@ -4437,7 +4447,7 @@ function renderRemoteSubjectHome() {
   if(!info)return '<p role="alert">This module is unavailable.</p>';
   const view=state.remoteCatalog?.view;
   const practiceTitle={units:'Past Paper Questions',targetNormal:'Normal Target Questions',targetHard:'Hard Target Questions'}[view];
-  if(window.MoraDesktopUI?.isDesktop()&&!practiceTitle)return window.MoraDesktopUI.modulePage({label:info.label,description:info.desc||'Choose a paper or practice mode.',cards:renderRemoteModeMenu()});
+  if(window.MoraDesktopUI?.isDesktop()&&!practiceTitle)return window.MoraDesktopUI.modulePage({key:state.currentSubject,label:info.label,description:info.desc||'Choose a paper or practice mode.',cards:renderRemoteModeMenu()});
   return '<div class="header"><div class="header-badge" style="'+remoteMenuPresentation().style+'color:var(--card-color);border-color:var(--card-color);">'+
     escapeHTML(info.label)+'</div><h1>'+escapeHTML(practiceTitle||info.label)+'</h1><p>'+escapeHTML(practiceTitle?
       'Practice by unit using verified published questions.':info.desc||'')+'</p></div>'+
@@ -4785,7 +4795,7 @@ function renderPaperHome() {
           + '</div>';
       }).join('');
 
-  if(window.MoraDesktopUI?.isDesktop())return window.MoraDesktopUI.paperPage({label:s.label,cards:paperCards});
+  if(window.MoraDesktopUI?.isDesktop())return window.MoraDesktopUI.paperPage({key:s.key||state.currentSubject,label:s.label,cards:paperCards});
   return `
   <div class="header">
     <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)} - Full Papers</div>

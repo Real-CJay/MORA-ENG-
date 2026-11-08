@@ -1,25 +1,39 @@
 /* Demo 02 desktop shell. Mobile keeps the existing navigation. */
 @font-face{font-family:'Mora Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('/vendor/inter/InterVariable.woff2') format('woff2')}
 .desktop-main-nav,.desktop-section-nav,#desktopSessionNav{display:none}
+.nav-brand {
+  flex:none; padding:0; border:0; background:none; cursor:pointer;
+}
+.nav-brand:focus-visible { outline:2px solid #3b5bff; outline-offset:4px; }
+.mora-brand-logo { display:block; width:110px; height:auto; }
+html[data-theme=dark] body:not([data-desktop-screen=admin]) .mora-brand-logo { filter:brightness(0) invert(1); }
+.mora-nav-icon { display:block; flex:none; }
 @media(min-width:1000px){
- body[data-desktop-app=true] .nav-bar,body[data-desktop-app=true] .nav-bar.nav-compact{background:#fff!important;padding:0 max(30px,calc((100vw - 1000px)/2))!important;gap:0!important;border-color:#eee!important;box-shadow:none!important;backdrop-filter:none!important}
- body[data-desktop-app=true] .nav-bar.nav-compact>div:first-child{max-height:none;opacity:1;pointer-events:auto;overflow:visible;transform:none;min-height:62px}
+ :is(body[data-desktop-app=true],html[data-home-startup] body) .nav-bar,
+ :is(body[data-desktop-app=true],html[data-home-startup] body) .nav-bar.nav-compact {
+   background:#fff!important; padding:0 max(24px,calc((100vw - 1200px)/2))!important;
+   gap:0!important; border:0!important; box-shadow:inset 0 -1px #e5e5e5,0 2px 8px #0000000f!important;
+   backdrop-filter:none!important; transition:none;
+ }
+ body[data-desktop-app=true] .nav-bar.nav-compact>div:first-child{max-height:none;opacity:1;pointer-events:auto;overflow:visible;transform:none}
  body[data-desktop-app=true] .nav-bar::before,body[data-desktop-app=true] .nav-bar::after{display:none!important}
- .nav-bar,.nav-bar.nav-compact{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid #eee;padding:0 max(30px,calc((100vw - 1000px)/2));gap:0;min-height:62px;box-shadow:none;color:#252627}
- .nav-bar>div:first-child{min-height:62px;gap:35px}
- .nav-brand{flex-shrink:0;gap:7px}.mora-brand-symbol{color:#4e60f7}
- .nav-title{font:700 26px/34px 'Mora Inter',Arial,sans-serif;letter-spacing:-1px}.nav-title em{display:none}
- .nav-title strong,.nav-bar .nav-title{color:#252627!important}
- .desktop-main-nav{display:flex;align-items:stretch;align-self:stretch;gap:25px;margin-right:auto}
+ .nav-bar>div:first-child { min-height:64px; gap:32px; }
+ .mora-brand-logo { width:140px; }
+ html[data-theme=dark][data-home-startup] .mora-brand-logo,
+ html[data-theme=dark] body[data-desktop-app=true]:not([data-desktop-screen=admin]) .mora-brand-logo { filter:none; }
+ .desktop-main-nav{display:flex;align-items:stretch;align-self:stretch;gap:28px;margin-right:auto}
  .desktop-main-nav[hidden],.desktop-section-nav[hidden],#desktopSessionNav[hidden]{display:none}
- .desktop-main-nav button{border:0;border-bottom:2px solid transparent;background:transparent;color:#777;font:400 16px/24px 'Mora Inter',Arial,sans-serif;padding:0;cursor:pointer}
- .desktop-main-nav button[aria-current=page]{color:#252627;border-bottom-color:#333}
- .desktop-main-nav button:hover,.desktop-section-nav button:hover{color:#4e60f7}
+ .desktop-main-nav button {
+   display:inline-flex; align-items:center; gap:8px; border:0; background:transparent;
+   color:#666; font:500 16px/24px 'Mora Inter',Arial,sans-serif; letter-spacing:0; padding:0; cursor:pointer;
+ }
+ .desktop-main-nav button[aria-current=page] { color:#000; box-shadow:inset 0 -2px #000; }
  .desktop-section-nav{display:flex;align-items:center;gap:23px;flex-wrap:wrap;min-height:44px;max-width:900px;margin:auto;border-bottom:1px solid #eee}
  body[data-desktop-screen=analytics] .desktop-section-nav{max-width:830px}
  .desktop-section-nav button{padding:13px 0;border:0;background:transparent;color:#888;font:400 14px/22px 'Mora Inter',Arial,sans-serif;cursor:pointer}
  .desktop-section-nav button[aria-current=page]{color:#252627;box-shadow:inset 0 -2px #333}
- .desktop-main-nav button:hover,.desktop-section-nav button:hover{color:#4e60f7}
+ .desktop-main-nav button:hover{color:#000}
+ .desktop-section-nav button:hover{color:#4e60f7}
  .desktop-main-nav button:focus-visible,.desktop-section-nav button:focus-visible,#desktopSessionNav button:focus-visible{outline:2px solid #4e60f7;outline-offset:4px}
  .account-pill,.account-pill:hover{background:#fff!important;border:1px solid #e5e5e5!important;box-shadow:none!important;color:#333!important;min-height:30px;padding:3px 9px}
  .account-avatar{background:#f5f5f6!important;border:1px solid #ddd!important;box-shadow:none!important;color:#555!important;width:25px;height:25px;font:600 11px 'Mora Inter',Arial,sans-serif}

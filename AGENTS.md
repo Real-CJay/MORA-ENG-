@@ -132,6 +132,8 @@ requests must not change the UI. For authorized UI work, follow
 affected states; run the design/evidence checks and compatibility checks.
 Do not claim app-wide fidelity from wide-desktop-only evidence, or change a
 design reference to excuse an implementation mismatch.
+Compare native mobile renders for every UI batch, including desktop-only
+changes. Use the mobile review widths in `docs/design/QUALITY.md`.
 
 ## Save/Progress Guardrails
 

@@ -61,6 +61,20 @@
  const art='<svg viewBox="0 0 80 80" fill="none" aria-hidden="true"><circle cx="40" cy="40" r="33" fill="#f0f2ff"/><path d="M13 54h53v9H13z" fill="#5362ed"/><path d="M19 51V25h12v26m17 0V25h12v26" fill="#9ba9ff"/><path d="M12 22h55v8H12z" fill="#3848cf"/><path d="M40 7v31m-7-8 7 9 7-9" stroke="#495af5" stroke-width="6"/></svg>';
  const mathArt='<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33" fill="#f0f2ff"/><path d="M14 57V15h15v23l23-23h15L40 43h27v14Z" fill="#495af5"/><path d="M14 15h15v23L14 54Z" fill="#9ba9ff"/></svg>';
  function artwork(key){return /math|matrix|vector|analysis/i.test(key||'')?mathArt:art;}
+ const moduleArtNames = new Map(Object.entries({
+  math:'mathematics', maths:'mathematics', mathematics:'mathematics',
+  cs:'computer-science', computing:'computer-science', 'computer-science':'computer-science', computerscience:'computer-science',
+  fluid:'fluid-mechanics', 'fluid-mechanics':'fluid-mechanics', 'fluid-dynamics':'fluid-mechanics',
+  electrical:'electrical', 'electrical-engineering':'electrical',
+  materials:'material-science', 'material-science':'material-science', 'materials-science':'material-science',
+  mechanics:'mechanics', 'statics-and-dynamics':'mechanics'
+ }));
+ function moduleArtwork(key, label) {
+  const normalize = value => String(value||'').trim().toLowerCase().replace(/[\s_]+/g,'-').replace(/^sem\d+-/,'');
+  const slug = moduleArtNames.get(normalize(key)) || moduleArtNames.get(normalize(label));
+  if (!slug) return artwork(key || label);
+  return '<img class="mora-module-art" src="/assets/mora-design/v1/'+slug+'.webp" width="256" height="256" alt="" decoding="async">';
+ }
  function periodRange(period,offset=0,now=new Date()){
   const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());let end;
   if(period==='Week'){start.setDate(start.getDate()-(start.getDay()+6)%7+offset*7);end=new Date(start);end.setDate(end.getDate()+7);}
@@ -88,11 +102,11 @@
   const metric=(t,v)=>'<div class="demo-metric"><span>'+t+'</span><strong>'+escape(v)+'</strong></div>';
   return '<main class="demo-you"><h1>Your study activity</h1><section class="demo-summary"><div><h2>Weekly summary</h2><p>You practised on '+week.days.size+' '+(week.days.size===1?'day':'days')+' this week.</p></div><span class="demo-summary-mark">M</span></section><div class="demo-periods"><div role="group" aria-label="Activity period">'+['Week','Month','Year'].map(p=>'<button type="button" data-demo-period="'+p+'" aria-pressed="'+(activityView.period===p)+'">'+p+'</button>').join('')+'</div><div class="demo-range"><button type="button" data-demo-period-shift="-1" aria-label="Previous period">‹</button><span>'+escape(dateText)+'</span><button type="button" data-demo-period-shift="1" aria-label="Next period" '+(activityView.offset>=0?'disabled':'')+'>›</button></div></div><div class="demo-metrics">'+metric('Completed attempts',a.attempts)+metric('Automatic accuracy',a.accuracy===null?'—':a.accuracy+'%')+metric('Study time',clock(a.time))+'</div><section class="demo-chart"><h2>Questions practised</h2><p>'+a.total+' automatically graded questions</p><div class="demo-bars" role="img" aria-label="'+escape(labels.map((t,i)=>t+': '+bars[i]).join(', '))+'">'+labels.map((t,i)=>'<div><span>'+ (bars[i]||'')+'</span><i style="height:'+Math.round(bars[i]/max*110)+'px"></i><small>'+t+'</small></div>').join('')+'</div>'+(a.rows.length?'':'<p>No activity in this period.</p>')+'</section><div class="demo-manual"><span>Manual work completed</span><b>'+a.manualDone+' / '+a.manual+'</b><small>Separate from automatic scores</small></div><section class="demo-module-progress"><h2>Your module progress</h2>'+Object.values(a.subjects).map(s=>'<div class="demo-module-row"><span class="demo-art">'+artwork(s.subject)+'</span><div><strong>'+escape(label(s.subject))+'</strong><small>'+s.total+' questions · '+s.attempts+' completed attempts</small></div><span>'+(s.total?Math.round(s.correct/s.total*100)+'%':'—')+'</span><button type="button" data-demo-route="history" aria-label="Open quiz history">→</button></div>').join('')+(a.rows.length?'':'<p class="demo-muted">Completed practice will appear here.</p>')+'</section><p class="demo-muted demo-caption">Accuracy includes automatically graded work only. Manual work and reported time stay separate. Activity reflects available saved history.</p></main>';
  }
- function modulePage({label,description,cards}){
-  return '<main class="demo-paper-page"><button type="button" class="demo-back" data-demo-back>← Back</button><div class="demo-paper-columns"><aside class="demo-module-info"><div class="demo-art">'+artwork(label)+'</div><h1>'+escape(label)+'</h1><p>'+escape(description)+'</p></aside><section class="demo-paper-options"><div class="demo-section-label">PAPERS & PRACTICE</div><div class="demo-mode-options">'+cards+'</div></section></div></main>';
+ function modulePage({key,label,description,cards}){
+  return '<main class="demo-paper-page"><button type="button" class="demo-back" data-demo-back>← Back</button><div class="demo-paper-columns"><aside class="demo-module-info"><div class="demo-art">'+moduleArtwork(key,label)+'</div><h1>'+escape(label)+'</h1><p>'+escape(description)+'</p></aside><section class="demo-paper-options"><div class="demo-section-label">PAPERS & PRACTICE</div><div class="demo-mode-options">'+cards+'</div></section></div></main>';
  }
- function paperPage({label,cards}){
-  return '<main class="demo-paper-page"><button type="button" class="demo-back" data-demo-route="subjectHome">← Back to module</button><div class="demo-paper-columns"><aside class="demo-module-info"><span class="demo-art">'+artwork(label)+'</span><h1>'+escape(label)+'</h1><p>Full past papers. Choose a paper to practise, review or save offline.</p></aside><section class="demo-paper-options"><div class="demo-section-label">PAST PAPERS</div><div class="demo-paper-cards">'+cards+'</div><button type="button" class="demo-primary" onclick="startAllPapers()">Start all papers →</button></section></div></main>';
+ function paperPage({key,label,cards}){
+  return '<main class="demo-paper-page"><button type="button" class="demo-back" data-demo-route="subjectHome">← Back to module</button><div class="demo-paper-columns"><aside class="demo-module-info"><span class="demo-art">'+moduleArtwork(key,label)+'</span><h1>'+escape(label)+'</h1><p>Full past papers. Choose a paper to practise, review or save offline.</p></aside><section class="demo-paper-options"><div class="demo-section-label">PAST PAPERS</div><div class="demo-paper-cards">'+cards+'</div><button type="button" class="demo-primary" onclick="startAllPapers()">Start all papers →</button></section></div></main>';
  }
  function mountPageBack(screen){
   if(!media.matches||!['home','targetHome','viewAll','subjectHome','pastpaperHome','curriculumModules','allDone'].includes(screen))return;
@@ -121,5 +135,5 @@
   }
  });
  media.addEventListener?.('change',()=>{if(typeof renderApp==='function')renderApp()});
- window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,renderActivity,modulePage,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface};
+ window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,moduleArtwork,renderActivity,modulePage,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface};
 })();

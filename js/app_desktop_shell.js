@@ -9,14 +9,23 @@
   const you = ['analytics','history','stats','weakAreas','achievements','leaderboards','profile'];
   const modules = ['dashboard','enrollmentCatalog','curriculumModules','subjectHome','categorySubjects',
     'pastpaperHome','paperHome','home','targetHome','viewAll','questionDirectory'];
+  const navIcons = {
+    landing: '<path d="M2 7.4 8 2l6 5.4V14H9.8V9.5H6.2V14H2z"/>',
+    enrollmentCatalog: '<rect x="1.7" y="5" width="9.2" height="9.1" rx="1.2"/><path d="m4.1 9.7 1.4 1.4L8.4 8M5.2 3.5l.2-.7a1.3 1.3 0 0 1 1.6-.9l6 1.7a1.3 1.3 0 0 1 .9 1.6l-1.5 5.1"/>',
+    analytics: '<circle cx="8" cy="4.4" r="2.6"/><path d="M1.8 14a6.2 6.2 0 0 1 12.4 0z"/>',
+    admin: '<path d="M8 1.6 13.3 4v4.2c0 2.4-1.6 4.4-5.3 6.2-3.7-1.8-5.3-3.8-5.3-6.2V4z"/><path d="m5.7 8 1.5 1.5 3.1-3.1"/>'
+  };
   let context = null;
   function group(screen) {
     return you.includes(screen) ? 'you' : screen === 'admin' ? 'admin' : modules.includes(screen) ? 'modules' : 'home';
   }
   function allowedAdmin() { return context?.readAdmin?.() === true; }
-  function button(screen, label, active) {
+  function button(screen, label, active, primary = false) {
     const node = document.createElement('button');
     node.type = 'button'; node.textContent = label;
+    if (primary && navIcons[screen]) {
+      node.insertAdjacentHTML('afterbegin', '<svg class="mora-nav-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+navIcons[screen]+'</svg>');
+    }
     node.dataset.desktopDestination = screen;
     if (active) node.setAttribute('aria-current','page');
     node.addEventListener('click', () => {
@@ -37,13 +46,15 @@
     document.body.dataset.desktopStudy = String(screen === 'landing' || modules.includes(screen));
     document.body.classList.toggle('mora-session',session);
     const active = group(screen);
-    main.replaceChildren(button('landing','Home',active==='home'),
-      button('enrollmentCatalog','Modules',active==='modules'),
-      button('analytics','You',active==='you'));
-    if (allowedAdmin()) main.appendChild(button('admin','Admin',active==='admin'));
+    const focusedDestination = main.contains(document.activeElement) ? document.activeElement.dataset.desktopDestination : '';
+    main.replaceChildren(button('landing','Home',active==='home',true),
+      button('enrollmentCatalog','Modules',active==='modules',true),
+      button('analytics','You',active==='you',true));
+    if (allowedAdmin()) main.appendChild(button('admin','Admin',active==='admin',true));
     const sections = active === 'you' ? you : active === 'modules' ? ['dashboard','enrollmentCatalog'] : [];
     secondary.replaceChildren(...sections.map(id => button(id,destinations[id],id===screen)));
     main.hidden = session;
+    if (focusedDestination && !session) [...main.children].find(node=>node.dataset.desktopDestination===focusedDestination)?.focus({preventScroll:true});
     secondary.hidden = session || !sections.length;
     refreshSession();
   }

@@ -4,6 +4,8 @@ function fixture(){
  const dom=new JSDOM('<body></body>');let membership={status:'loading',ids:[]},signed=false;
  const c={document:dom.window.document,window:{matchMedia:()=>({matches:true,addEventListener(){}})},
   SUBJECTS:{},state:{screen:'landing'},authReady:false,authGeneration:0,
+  _learningSnapshotCache:{totals:{totalQuestions:0,totalCorrect:0,accuracy:null,currentStreak:0}},
+  getUserId:()=>signed?'synthetic-student':null,
   localStorage:{getItem:()=>null},isLoggedIn:()=>signed,curriculumHelpersReady:()=>true,
   ensureCurriculumHomeSelection:()=>({semesters:[{id:'sem1',label:'Synthetic semester'}]}),isArchived:()=>false,
   escapeHTML:v=>String(v).replace(/</g,'&lt;').replace(/"/g,'&quot;'),getDisplayName:()=>'<img src=x onerror=alert(1)>',
@@ -11,23 +13,39 @@ function fixture(){
  const visits=[];c.window.MoraSemesterEnrollments={snapshot:()=>membership};
  vm.createContext(c);vm.runInContext(fs.readFileSync('js/app_desktop_home.js','utf8'),c);
  const app=fs.readFileSync('quiz_app.js','utf8');vm.runInContext(app.slice(app.indexOf('function renderLanding()'),app.indexOf('function renderEnrollmentCatalog()')),c);
- return {c,dom,visits,setMembership:v=>{membership=v},signIn:()=>{signed=true;c.authReady=true},paint:()=>{const html=c.renderLanding();dom.window.document.body.innerHTML=html;return html}};
+ return {c,dom,visits,setMembership:v=>{membership=v},signIn:()=>{signed=true;c.authReady=true;c.authGeneration++},paint:()=>{const html=c.renderLanding();dom.window.document.body.innerHTML=html;return html}};
 }
 test('real desktop landing retains pending and error states instead of reporting zero enrollments',()=>{
- const f=fixture();try{let html=f.paint();assert.match(html,/Loading your semesters/);assert.doesNotMatch(html,/0 enrolled/);
+ const f=fixture();try{let html=f.paint();assert.match(html,/Loading Home/);assert.doesNotMatch(html,/0 enrolled|Explore modules/);
  f.c.authReady=true;f.setMembership({status:'error',ids:[],error:'Membership unavailable'});html=f.paint();assert.match(html,/Unavailable/);assert.match(html,/Membership unavailable/);
  f.signIn();f.setMembership({status:'ready',ids:[]});assert.match(f.paint(),/0 enrolled/);assert.match(f.paint(),/Join a semester/);
  f.setMembership({status:'ready',ids:['sem1']});html=f.paint();assert.match(html,/1 enrolled/);assert.match(html,/Synthetic semester/);assert.match(html,/data-curriculum-semester="sem1"/);}finally{f.dom.window.close()}
 });
-test('real desktop landing escapes account labels and uses the guarded real module action',()=>{
+test('desktop Home escapes account labels and keeps Explore modules after enrollment resolves',()=>{
  const f=fixture();try{f.signIn();f.setMembership({status:'ready',ids:['sem1']});const html=f.paint();assert(!html.includes('<img src=x'));assert.match(html,/&lt;img/);
- f.dom.window.document.querySelector('[data-desktop-home-route=dashboard]').click();assert.deepEqual(f.visits,['dashboard']);
- const b=f.dom.window.document.createElement('button');b.dataset.desktopHomeRoute='admin';f.dom.window.document.body.appendChild(b);b.click();assert.deepEqual(f.visits,['dashboard']);}finally{f.dom.window.close()}
+ f.c.window.MoraEnrollments={snapshot:()=>({status:'ready'})};
+ f.c.window.MoraEnrolledDashboard={build:()=>[{label:'Mathematics',key:'math',locations:[{available:true}]}]};
+ assert.match(f.paint(),/Explore modules/);assert.doesNotMatch(f.paint(),/Mathematics/);
+ f.dom.window.document.querySelector('[data-desktop-home-route=enrollmentCatalog]').click();assert.deepEqual(f.visits,['enrollmentCatalog']);
+ const b=f.dom.window.document.createElement('button');b.dataset.desktopHomeRoute='admin';f.dom.window.document.body.appendChild(b);b.click();assert.deepEqual(f.visits,['enrollmentCatalog']);}finally{f.dom.window.close()}
 });
-test('snapshot scoring and manual work stay distinct; unknown progress stays unknown',()=>{
- const f=fixture();try{f.signIn();f.c._learningSnapshotCache={totals:{totalQuestions:12,totalCorrect:9,accuracy:75,currentStreak:2,manualTotal:3,manualCompleted:1}};
+test('same-account refresh keeps confirmed Home and an account change clears it',()=>{
+ const f=fixture();try{f.signIn();f.setMembership({status:'ready',ids:['sem1']});f.c._learningSnapshotCache={totals:{totalQuestions:12,totalCorrect:9,accuracy:75,currentStreak:2,manualTotal:3,manualCompleted:1}};
  let html=f.paint();assert.match(html,/75%/);assert.match(html,/Manual work: 1 \/ 3/);assert.doesNotMatch(html,/Exam Readiness|instant AI/);
- f.c._learningSnapshotCache=null;html=f.paint();const metrics=f.dom.window.document.querySelectorAll('.study-home-metric strong');assert([...metrics].every(n=>n.textContent==='—'));}finally{f.dom.window.close()}
+ f.c._learningSnapshotCache=null;f.setMembership({status:'loading',ids:[]});assert.equal(f.paint(),html);
+ f.c.authGeneration++;assert.match(f.paint(),/Loading Home/);assert.doesNotMatch(f.paint(),/75%|Manual work/);
+ f.setMembership({status:'ready',ids:[]});f.c.state.landingProgress.status='error';
+ assert.match(f.paint(),/Progress is unavailable/);assert.doesNotMatch(f.paint(),/75%/);}finally{f.dom.window.close()}
+});
+test('pre-router desktop render starts Home reads without mounting a view on a deep link',()=>{
+ const app=fs.readFileSync('quiz_app.js','utf8');
+ const start=app.indexOf('function _doRenderApp()'), end=app.indexOf('  syncRouteFromState();',start);
+ const calls=[], c={state:{screen:'landing'},window:{MoraDesktopHome:{isDesktop:()=>true}},_routerReady:false,
+  canUseAppHistory:()=>true,document:{documentElement:{dataset:{homeStartup:''}}},renderLanding:()=>calls.push('home')};
+ vm.createContext(c);vm.runInContext(app.slice(start,end)+'calls.push("mount");}',Object.assign(c,{calls}));
+ c._doRenderApp();assert.deepEqual(calls,['home']);
+ delete c.document.documentElement.dataset.homeStartup;c._doRenderApp();assert.deepEqual(calls,['home']);
+ c._routerReady=true;c._doRenderApp();assert.deepEqual(calls,['home','mount']);
 });
 test('light study flag is restricted to Home and module screens, not account/admin/attempt screens',()=>{
  const dom=new JSDOM('<body><nav id="desktopMainNav"></nav><nav id="desktopSectionNav"></nav></body>');

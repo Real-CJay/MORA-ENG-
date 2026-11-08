@@ -41,6 +41,7 @@
         "desktop_shell.css",
         "desktop_study.css",
         "desktop_ui.css",
+        "assets/mora-design/*",
         "vendor/inter/*",
         "js/app_desktop_ui.js",
         "tests/desktop-ui.test.cjs",
