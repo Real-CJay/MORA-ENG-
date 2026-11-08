@@ -16,10 +16,67 @@
     admin: '<path d="M8 1.6 13.3 4v4.2c0 2.4-1.6 4.4-5.3 6.2-3.7-1.8-5.3-3.8-5.3-6.2V4z"/><path d="m5.7 8 1.5 1.5 3.1-3.1"/>'
   };
   let context = null;
+  let headerMenu = null;
   function group(screen) {
     return you.includes(screen) ? 'you' : screen === 'admin' ? 'admin' : modules.includes(screen) ? 'modules' : 'home';
   }
   function allowedAdmin() { return context?.readAdmin?.() === true; }
+  function mountHeaderMenu() {
+    const root = document.getElementById('moraHeaderMenu');
+    if (!root || headerMenu) return;
+    const toggle = root.querySelector('.mora-menu-toggle');
+    const panel = root.querySelector('.mora-menu-panel');
+    const signedInGroup = root.querySelector('[data-menu-signed-in]');
+    const logout = root.querySelector('[data-menu-logout]');
+    const dialog = document.getElementById('moraHeaderPlaceholder');
+    const title = dialog.querySelector('h2');
+    function close(restoreFocus = false) {
+      panel.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) toggle.focus({preventScroll:true});
+    }
+    toggle.addEventListener('click', () => {
+      if (!panel.hidden) return close(true);
+      panel.hidden = false;
+      toggle.setAttribute('aria-expanded', 'true');
+      panel.querySelector('button').focus();
+    });
+    panel.addEventListener('click', event => {
+      const item = event.target.closest('[data-menu-placeholder]');
+      if (!item) return;
+      close(true);
+      title.textContent = item.dataset.menuPlaceholder;
+      dialog.showModal();
+    });
+    logout.addEventListener('click', async () => {
+      if (signedInGroup.hidden || logout.disabled) return;
+      logout.disabled = true;
+      close(true);
+      try {
+        await authSignOut();
+      } catch (error) {
+        showAuthToast(error.message);
+      } finally {
+        logout.disabled = false;
+      }
+    });
+    document.addEventListener('click', event => {
+      if (!panel.hidden && !root.contains(event.target)) close(panel.contains(document.activeElement));
+    });
+    root.addEventListener('focusout', event => {
+      if (event.relatedTarget && !root.contains(event.relatedTarget)) close();
+    });
+    root.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !panel.hidden) {
+        event.preventDefault();
+        close(true);
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (!panel.hidden && !root.getClientRects().length) close();
+    });
+    headerMenu = {close, signedInGroup, dialog};
+  }
   function button(screen, label, active, primary = false) {
     const node = document.createElement('button');
     node.type = 'button'; node.textContent = label;
@@ -41,6 +98,15 @@
     if (!main || !secondary) return;
     const screen = context.screen;
     const session = ['quiz','examQuiz','quizLoading'].includes(screen);
+    mountHeaderMenu();
+    if (headerMenu) {
+      const guest = typeof isGuest !== 'function' || isGuest();
+      if (headerMenu.signedInGroup.hidden !== guest || document.body.dataset.desktopScreen !== screen) {
+        headerMenu.close();
+        if (headerMenu.dialog.open) headerMenu.dialog.close();
+      }
+      headerMenu.signedInGroup.hidden = guest;
+    }
     document.body.dataset.desktopApp = 'true';
     document.body.dataset.desktopScreen = screen;
     document.body.dataset.desktopStudy = String(screen === 'landing' || modules.includes(screen));

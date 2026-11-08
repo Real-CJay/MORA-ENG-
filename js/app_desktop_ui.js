@@ -75,6 +75,10 @@
   if (!slug) return artwork(key || label);
   return '<img class="mora-module-art" src="/assets/mora-design/v1/'+slug+'.webp" width="256" height="256" alt="" decoding="async">';
  }
+ function semesterArtwork(id) {
+  const match = /^sem([1-8])$/.exec(id);
+  return match ? '<img class="mora-semester-art" src="/assets/mora-design/v1/semester-'+match[1]+'.webp" width="216" height="100" alt="" decoding="async">' : '';
+ }
  function periodRange(period,offset=0,now=new Date()){
   const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());let end;
   if(period==='Week'){start.setDate(start.getDate()-(start.getDay()+6)%7+offset*7);end=new Date(start);end.setDate(end.getDate()+7);}
@@ -135,5 +139,5 @@
   }
  });
  media.addEventListener?.('change',()=>{if(typeof renderApp==='function')renderApp()});
- window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,moduleArtwork,renderActivity,modulePage,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface};
+ window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,moduleArtwork,semesterArtwork,renderActivity,modulePage,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface};
 })();

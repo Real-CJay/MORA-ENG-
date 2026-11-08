@@ -85,18 +85,18 @@
 </script>
 <script>
   if (location.protocol === 'http:' || location.protocol === 'https:') {
-    document.write('<link rel="manifest" href="/manifest.json?v=164">');
+    document.write('<link rel="manifest" href="/manifest.json?v=165">');
   }
 </script>
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
-<link rel="stylesheet" href="/quiz_style.css?v=164">
-<link rel="stylesheet" href="/desktop_shell.css?v=164">
+<link rel="stylesheet" href="/quiz_style.css?v=165">
+<link rel="stylesheet" href="/desktop_shell.css?v=165">
 <link rel="preload" href="/vendor/inter/InterVariable.woff2" as="font" type="font/woff2" crossorigin media="(min-width:1000px)">
-<link rel="stylesheet" href="/desktop_ui.css?v=164">
-<link rel="stylesheet" href="/vendor/katex/katex.min.css?v=164">
-<script defer src="/vendor/katex/katex.min.js?v=164"></script>
-<script defer src="/vendor/katex/contrib/auto-render.min.js?v=164"></script>
+<link rel="stylesheet" href="/desktop_ui.css?v=165">
+<link rel="stylesheet" href="/vendor/katex/katex.min.css?v=165">
+<script defer src="/vendor/katex/katex.min.js?v=165"></script>
+<script defer src="/vendor/katex/contrib/auto-render.min.js?v=165"></script>
 </head>
 <body>
 
@@ -109,8 +109,18 @@
     <!-- Auth pill Ã¯Â¿Â½ populated by renderAuthPill() -->
     <div style="display:flex;align-items:center;gap:10px;">
       <button id="themeToggleBtn" class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle theme"></button>
-      <button id="pwaInstallNavBtn" class="pwa-install-nav" onclick="pwaPromptInstall()" style="display:none;">Install</button>
+      <button id="pwaInstallNavBtn" class="pwa-install-nav" type="button" onclick="pwaPromptInstall()" style="display:none;"><span class="mora-header-icon mora-install-icon" aria-hidden="true"></span>Install</button>
       <div id="authPill" style="display:flex;align-items:center;"></div>
+      <div class="mora-header-menu" id="moraHeaderMenu">
+        <button type="button" class="mora-menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="moraHeaderMenuPanel">
+          <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+        </button>
+        <div class="mora-menu-panel" id="moraHeaderMenuPanel" hidden>
+          <div><button type="button" data-menu-placeholder="Settings">Settings</button></div>
+          <div><button type="button" data-menu-placeholder="About">About</button><button type="button" data-menu-placeholder="Help">Help</button></div>
+          <div data-menu-signed-in hidden><button type="button" data-menu-logout>Log out</button></div>
+        </div>
+      </div>
     </div>
   </div>
   <div id="nav-back"></div>
@@ -123,6 +133,14 @@
     <button onclick="splitZoomApp(0,true)" title="Reset zoom" style="background:none;border:none;color:var(--text-muted);font-size:0.7rem;cursor:pointer;padding:0 2px;font-family:'DM Mono',monospace;opacity:0.7;">-</button>
   </div>
 </div>
+
+<dialog id="moraHeaderPlaceholder" class="mora-header-dialog" aria-labelledby="moraHeaderPlaceholderTitle">
+  <form method="dialog">
+    <h2 id="moraHeaderPlaceholderTitle"></h2>
+    <p>Coming soon.</p>
+    <button type="submit" autofocus>Close</button>
+  </form>
+</dialog>
 
 <nav id="desktopSectionNav" class="desktop-section-nav" aria-label="Section navigation" hidden></nav>
 <div id="desktopSessionNav" hidden></div>
@@ -263,53 +281,53 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js" integrity="sha384-CLZeq1dk8+Uzrs7TVvBUdlFoV5F0DMqgRoeHa8g5wJcuPe5SkVfEvdxB0ZuzlnBQ" crossorigin="anonymous"></script>
-<script src="/quiz_data.js?v=164"></script>
-<script src="/js/curriculum_registry.js?v=164"></script>
-<script src="/js/curriculum_module_adapter.js?v=164"></script>
-<script src="/js/app_enrollment_catalog.js?v=164"></script>
-<script src="/js/app_enrollments.js?v=164"></script>
-<script src="/js/app_semester_enrollments.js?v=164"></script>
-<script src="/js/app_enrolled_dashboard.js?v=164"></script>
-<script src="/auth.js?v=164"></script>
-<script src="/js/app_progress_outbox.js?v=164"></script>
-<script src="/vendor/dompurify/purify.min.js?v=164"></script>
-<script src="/vendor/format-parser/entities.min.js?v=164"></script>
-<script src="/js/math_protocol.js?v=164"></script>
-<script src="/js/math_worker_client.js?v=164"></script>
-<script src="/js/safe_formatting.js?v=164"></script>
-<script src="/js/app_helpers.js?v=164"></script>
-<script src="/js/app_subject_loader.js?v=164"></script>
-<script src="/js/app_offline_cache.js?v=164"></script>
-<script src="/js/app_directory_data.js?v=164"></script>
-<script src="/js/app_quiz_utils.js?v=164"></script>
-<script src="/js/app_transition_helpers.js?v=164"></script>
-<script src="/js/app_subject_helpers.js?v=164"></script>
-<script src="/js/app_question_render_bridge.js?v=164"></script>
-<script src="/js/app_sample_explorer.js?v=164"></script>
-<script src="/js/curriculum_content_metadata.js?v=164"></script>
-<script src="/js/app_curriculum_admin.js?v=164"></script>
-<script src="/js/question_runtime.js?v=164"></script>
-<script src="/js/app_v2_responses.js?v=164"></script>
-<script src="/js/app_v2_attempt.js?v=164"></script>
-<script src="/js/app_published_content.js?v=164"></script>
-<script src="/js/app_smart.js?v=164"></script>
-<script src="/js/app_regrading.js?v=164"></script>
-<script src="/js/app_published_menu.js?v=164"></script>
-<script src="/js/app_v2_history_review.js?v=164"></script>
-<script src="/js/app_published_cache.js?v=164"></script>
-<script src="/js/app_content_upload.js?v=164"></script>
-<script src="/js/content_schema.js?v=164"></script>
-<script src="/js/math_catalogue.js?v=164"></script>
-<script src="/js/app_math_authoring.js?v=164"></script>
-<script src="/js/app_studio_workspace.js?v=164"></script>
-<script src="/js/app_content_studio.js?v=164"></script>
-<script src="/js/app_admin_security.js?v=164"></script>
-<script src="/js/app_admin_tabs.js?v=164"></script>
-<script src="/js/app_chat_controls.js?v=164"></script>
-<script src="/js/app_desktop_shell.js?v=164"></script>
-<script src="/js/app_desktop_ui.js?v=164"></script>
-<script src="/js/app_desktop_home.js?v=164"></script>
-<script src="/quiz_app.js?v=164"></script>
-<script src="/pwa.js?v=164"></script>
+<script src="/quiz_data.js?v=165"></script>
+<script src="/js/curriculum_registry.js?v=165"></script>
+<script src="/js/curriculum_module_adapter.js?v=165"></script>
+<script src="/js/app_enrollment_catalog.js?v=165"></script>
+<script src="/js/app_enrollments.js?v=165"></script>
+<script src="/js/app_semester_enrollments.js?v=165"></script>
+<script src="/js/app_enrolled_dashboard.js?v=165"></script>
+<script src="/auth.js?v=165"></script>
+<script src="/js/app_progress_outbox.js?v=165"></script>
+<script src="/vendor/dompurify/purify.min.js?v=165"></script>
+<script src="/vendor/format-parser/entities.min.js?v=165"></script>
+<script src="/js/math_protocol.js?v=165"></script>
+<script src="/js/math_worker_client.js?v=165"></script>
+<script src="/js/safe_formatting.js?v=165"></script>
+<script src="/js/app_helpers.js?v=165"></script>
+<script src="/js/app_subject_loader.js?v=165"></script>
+<script src="/js/app_offline_cache.js?v=165"></script>
+<script src="/js/app_directory_data.js?v=165"></script>
+<script src="/js/app_quiz_utils.js?v=165"></script>
+<script src="/js/app_transition_helpers.js?v=165"></script>
+<script src="/js/app_subject_helpers.js?v=165"></script>
+<script src="/js/app_question_render_bridge.js?v=165"></script>
+<script src="/js/app_sample_explorer.js?v=165"></script>
+<script src="/js/curriculum_content_metadata.js?v=165"></script>
+<script src="/js/app_curriculum_admin.js?v=165"></script>
+<script src="/js/question_runtime.js?v=165"></script>
+<script src="/js/app_v2_responses.js?v=165"></script>
+<script src="/js/app_v2_attempt.js?v=165"></script>
+<script src="/js/app_published_content.js?v=165"></script>
+<script src="/js/app_smart.js?v=165"></script>
+<script src="/js/app_regrading.js?v=165"></script>
+<script src="/js/app_published_menu.js?v=165"></script>
+<script src="/js/app_v2_history_review.js?v=165"></script>
+<script src="/js/app_published_cache.js?v=165"></script>
+<script src="/js/app_content_upload.js?v=165"></script>
+<script src="/js/content_schema.js?v=165"></script>
+<script src="/js/math_catalogue.js?v=165"></script>
+<script src="/js/app_math_authoring.js?v=165"></script>
+<script src="/js/app_studio_workspace.js?v=165"></script>
+<script src="/js/app_content_studio.js?v=165"></script>
+<script src="/js/app_admin_security.js?v=165"></script>
+<script src="/js/app_admin_tabs.js?v=165"></script>
+<script src="/js/app_chat_controls.js?v=165"></script>
+<script src="/js/app_desktop_shell.js?v=165"></script>
+<script src="/js/app_desktop_ui.js?v=165"></script>
+<script src="/js/app_desktop_home.js?v=165"></script>
+<script src="/quiz_app.js?v=165"></script>
+<script src="/pwa.js?v=165"></script>
 </body>
 </html>

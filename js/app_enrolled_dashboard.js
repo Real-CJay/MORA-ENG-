@@ -56,7 +56,7 @@
       const modules=build(enrollment,source,semesterEnrollment);
       return frame(`${semesterEnrollment.error?`<p role="status">${escape(semesterEnrollment.error)}</p>`:''}${browse}${groups.map(semester=>{
         const selected=modules.filter(m=>m.locations.some(l=>l.semesterId===semester.id));
-        return `<section class="lp-section" data-enrolled-semester="${escape(semester.id)}"><h2>${escape(semester.label)}</h2>
+        return `<section class="lp-section" data-enrolled-semester="${escape(semester.id)}"><h2 class="mora-semester-heading">${window.MoraDesktopUI?.semesterArtwork?.(semester.id)||''}${escape(semester.label)}</h2>
           <div class="lp-action-row"><button type="button" class="btn-home" data-semester-add-modules="${escape(semester.id)}">Add modules</button>
           <button type="button" class="btn-home" data-semester-toggle="${escape(semester.id)}" data-semester-action="remove" ${semesterEnrollment.pending.includes(semester.id)?'disabled':''}>Leave semester</button></div>
           <div class="lp-tile-grid">${selected.map(module=>{

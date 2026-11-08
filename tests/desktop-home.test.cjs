@@ -37,6 +37,22 @@ test('same-account refresh keeps confirmed Home and an account change clears it'
  f.setMembership({status:'ready',ids:[]});f.c.state.landingProgress.status='error';
  assert.match(f.paint(),/Progress is unavailable/);assert.doesNotMatch(f.paint(),/75%/);}finally{f.dom.window.close()}
 });
+test('a completed session marks the same weekday that contributes to the Home practice count',()=>{
+ const f=fixture();
+ try {
+  vm.runInContext(fs.readFileSync('js/app_desktop_ui.js','utf8'),f.c);
+  f.signIn();
+  f.setMembership({status:'ready',ids:[]});
+  const {start}=f.c.window.MoraDesktopUI.periodRange('Week');
+  const monday=new Date(start.getTime()+60*60*1000);
+  f.c._learningSnapshotCache.sessions=[{completed_at:monday.toISOString(),total:1,score:1,subject:'math'}];
+  f.paint();
+  assert.equal(f.dom.window.document.querySelector('.demo-home-count strong').textContent,'1');
+  const done=f.dom.window.document.querySelectorAll('.demo-home-week .done');
+  assert.equal(done.length,1);
+  assert.equal(done[0].parentElement.getAttribute('aria-label'),'Monday: practiced');
+ } finally { f.dom.window.close(); }
+});
 test('pre-router desktop render starts Home reads without mounting a view on a deep link',()=>{
  const app=fs.readFileSync('quiz_app.js','utf8');
  const start=app.indexOf('function _doRenderApp()'), end=app.indexOf('  syncRouteFromState();',start);

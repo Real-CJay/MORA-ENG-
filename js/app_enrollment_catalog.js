@@ -127,7 +127,7 @@
   function renderSemester(filters,source,enrollment,semesterEnrollment){
     const data=buildSemester(filters,source,semesterEnrollment),se=semesterEnrollment||{status:'loading',ids:[],pending:[]};
     const choices=(rows,selected,attribute,locked=false)=>`<div class="enrollment-filter" role="group">${rows.map(r=>
-      `<button type="button" ${attribute}="${escape(r.id)}" aria-pressed="${selected===r.id}" ${locked?'disabled':''}>${escape(r.label)}</button>`).join('')}</div>`;
+      `<button type="button" ${attribute}="${escape(r.id)}" aria-pressed="${selected===r.id}" ${locked?'disabled':''}>${attribute==='data-enrollment-semester'?window.MoraDesktopUI?.semesterArtwork?.(r.id)||'':''}${escape(r.label)}</button>`).join('')}</div>`;
     const semesterChoices=choices(data.semesters,data.semesterId,'data-enrollment-semester');
     const pending=se.pending?.includes(data.semesterId),ready=se.status==='ready',joined=!!data.joined;
     const pickDepartment=data.departments.length&&!data.departmentId;

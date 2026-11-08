@@ -4166,7 +4166,7 @@ function renderLanding() {
       const statusColor = isUnavailable ? 'var(--text-muted)' : (active ? 'var(--accent-light)' : '#4ade80');
       return '<' + tag + disabledAttr + ' class="lp-tile' + (isUnavailable ? ' lp-tile-empty' : '') + '" style="--tile-color:var(--accent);--tile-glow:rgba(127,163,255,0.14);text-align:left;font-family:inherit;">'
         + '<div class="lp-tile-top">'
-        +   '<div class="lp-tile-icon-wrap" style="background:rgba(127,163,255,0.14);border:1.5px solid rgba(127,163,255,0.32);">S' + escapeHTML(String(semester.id || '').replace(/^sem/i, '') || '1') + '</div>'
+        +   '<div class="lp-tile-icon-wrap" style="background:rgba(127,163,255,0.14);border:1.5px solid rgba(127,163,255,0.32);">' + (window.MoraDesktopUI?.semesterArtwork?.(semester.id) || 'S' + escapeHTML(String(semester.id || '').replace(/^sem/i, '') || '1')) + '</div>'
         + '</div>'
         + '<h3 class="lp-tile-title">' + escapeHTML(semester.label || semester.id) + '</h3>'
         + '<p class="lp-tile-desc">' + (semester.type === 'common' ? 'Common modules for all students.' : 'Department or stream modules.') + '</p>'

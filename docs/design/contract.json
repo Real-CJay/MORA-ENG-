@@ -134,6 +134,8 @@
       "references": [
         "paper-foundations",
         "paper-home",
+        "owner-header-menu",
+        "owner-header-icons",
         "paper-states"
       ],
       "cases": [
@@ -145,7 +147,8 @@
     },
     "home": {
       "references": [
-        "paper-home"
+        "paper-home",
+        "owner-home-activity"
       ],
       "cases": [
         "ready",

@@ -188,8 +188,14 @@ Verify these rules with the loaded font and rendered dimensions in the
   16px outline glyphs with an 8px icon-to-label gap on desktop.
 - Active primary and Admin section tabs use black text and a 2px black underline.
   Keep inactive labels `#666666` and draw the underline outside the text layout.
-  Mark only the current destination and its actual parent section. Keep the
-  existing account control.
+  Mark only the current destination and its actual parent section.
+- Where You is visible, use the three-line menu from `owner-header-menu` in
+  place of the signed-in account pill. Use a white panel with quiet separators
+  and shadow. Settings, About and Help open same-page placeholders. Signed-in
+  users can log out from the menu and export offline recovery from Profile.
+- Use the two supplied 18px glyphs from `owner-header-icons` beside the labels
+  for Sign in and Install. Use the hero's bold Inter for guest Sign in and
+  the navigation's medium Inter for Install. Match glyph color to the label.
 - Do not add XP/streak pills, install banners or a second floating navigation
   system merely because the reference has one. Existing functions remain reachable.
 - Normal page content: max-width 1040px with 24px side padding. At 1024px the
@@ -209,7 +215,10 @@ for each UI batch using the quality workflow.
 remaining space for Explore modules, 28px gap. Below 1120px use a proportional
 left column without squeezing the featured title into awkward wrapping.
 
-Activity card: white, 16px radius, 24px padding and confirmed activity. Feature
+Activity card: white, 16px radius and 24px padding. Follow
+`owner-home-activity` for the stacked heading, weekday markers, crest divider,
+totals with a bar icon and quiet tinted action. Show only confirmed weekly
+markers. Feature
 card: white, 20px radius, 32px padding and a permanent **Explore modules** heading
 with one 48px **Browse modules** action. Keep wide, horizontal semester rows
 below the hero. Start cold loads with a white static skeleton and reveal the
@@ -224,6 +233,9 @@ Computer Science, Fluid Mechanics, Electrical, Material Science and Mechanics.
 
 Semester-first navigation with actual department/stream choices where applicable.
 Visible semester selector, membership/enrollment controls and accurate module list.
+Use the eight supplied semester lockups beside the readable labels in student
+Home, Browse Modules and My modules. Their colors are artwork, independent
+of enrollment and availability states.
 Use calm accordion rows and a `surface` trough containing white module tiles.
 Tile visual box 148x156px, 16px radius, 12px padding, 60px icon; title below, max two
 lines. Expand/collapse indication must agree with the real state. Horizontal

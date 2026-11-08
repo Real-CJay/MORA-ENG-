@@ -6,6 +6,39 @@
   "rejectedImplementation": "91842f8",
   "references": [
     {
+      "id": "owner-home-activity",
+      "path": "docs/design/references/owner-home-activity.png",
+      "sha256": "21203dbeb09cd1a76f8a5ccaf9188c690cd5e8223112dfd5a789dad852462dcf",
+      "status": "owner-selected-design-input",
+      "use": "Home practice days card composition. Use the app’s real activity and current layout.",
+      "pixels": [
+        1024,
+        696
+      ]
+    },
+    {
+      "id": "owner-header-menu",
+      "path": "docs/design/references/owner-header-menu.png",
+      "sha256": "04229a2bb9de19ce51ee6952a51329225dbc82ea61eb843746f39546c29816bc",
+      "status": "owner-selected-design-input",
+      "use": "Header dropdown composition. Use the four owner-selected menu items and omit other reference features.",
+      "pixels": [
+        1920,
+        993
+      ]
+    },
+    {
+      "id": "owner-header-icons",
+      "path": "docs/design/references/owner-header-icons.png",
+      "sha256": "8500f3ab812000523c6402e1c5a940b23ce70b2368895022ba4aba712ea8fe9d",
+      "status": "owner-selected-design-input",
+      "use": "Latest transparent icon pair. Person and check for Sign in, arrow and tray for Install.",
+      "pixels": [
+        2172,
+        724
+      ]
+    },
+    {
       "id": "studio-hybrid",
       "path": "docs/design/references/studio-hybrid.png",
       "sha256": "95ca0d70e3876e349efa0f7582a2fea0a52756ff8a6ab677c7bcd5d0f4593714",

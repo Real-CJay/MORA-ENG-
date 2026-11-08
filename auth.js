@@ -1463,7 +1463,8 @@ function renderAuthPill() {
   if (!container) return;
   if (isGuest()) {
     container.innerHTML = `
-      <button class="auth-signin-btn" onclick="showAuthModal('login')">
+      <button type="button" class="auth-signin-btn" onclick="showAuthModal('login')">
+        <span class="mora-header-icon mora-signin-icon" aria-hidden="true"></span>
         Sign in
       </button>`;
     return;
@@ -2002,9 +2003,19 @@ async function renderDashboard() {
     getDisplayName(),window.MoraSemesterEnrollments?.snapshot());
 }
 
+function renderRecoveryExport() {
+  return '<section class="lp-panel"><h2>Offline recovery</h2><button type="button" class="btn-home" onclick="downloadProgressRecovery()">Export offline recovery copy</button></section>';
+}
+
 async function renderProfilePage() {
   if (isGuest()) return lpSignInPrompt('Profile is saved online');
-  const s = await dbLoadLearningSnapshot(true);
+  let s;
+  try {
+    s = await dbLoadLearningSnapshot(true);
+  } catch (error) {
+    return `<div class="lp-page"><h1>Profile</h1><p role="alert">Could not load profile. ${lpEscape(error.message)}</p>
+      <button type="button" class="btn-home" onclick="renderApp()">Retry</button>${renderRecoveryExport()}</div>`;
+  }
   const t = s.totals;
   const avatarButtons = LEARNING_AVATARS.map(a => {
     const previewProfile = {
@@ -2054,6 +2065,7 @@ async function renderProfilePage() {
       </div>
       <button class="primary" onclick="saveProfileSettings()">Save Profile</button>
     </section>
+    ${renderRecoveryExport()}
   </div>`;
 }
 
@@ -2107,9 +2119,9 @@ const PROFILE_TUTORIAL_STEPS = [
   {
     title: 'Badges and achievements',
     text: 'Badges live in the Achievements page. They unlock as you complete quizzes, build streaks, and master subjects.',
-    selector: '.account-pill',
+    selector: '#profileIdentityPanel',
     action: () => {
-      if (typeof showAuthToast === 'function') showAuthToast('Open Account > Achievements to see your badges');
+      if (typeof showAuthToast === 'function') showAuthToast('Open Achievements to see your badges');
     }
   }
 ];
@@ -2140,7 +2152,7 @@ function maybeShowProfileTutorial() {
 }
 
 function startProfileTutorial() {
-  if (_profileTutorialActive || hasSeenProfileTutorial()) return;
+  if (_profileTutorialActive || hasSeenProfileTutorial() || !document.getElementById('profileIdentityPanel')) return;
   _profileTutorialActive = true;
   if (typeof lockTutorialInteraction === 'function') lockTutorialInteraction();
   _profileTutorialStep = 0;
