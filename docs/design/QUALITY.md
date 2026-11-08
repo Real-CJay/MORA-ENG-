@@ -33,10 +33,12 @@ families rather than asking the owner to approve one small control at a time.
 Inspect inline styles, body/theme classes, old card selectors, renderer defaults,
 sticky/compact header rules and alternate legacy/V2 paths before choosing edits.
 
-The current desktop breakpoint is 1000px. Capture 1440x900 and 1024x768 at 100%
-zoom and record the real current viewport separately. A narrow browser pane can
-show the old layout even when wide desktop screenshots pass. Do not report this
-as app-wide fidelity. For every UI batch, also capture and compare the affected
+Most learner screens use the 1000px desktop breakpoint. Capture 1440x900 and
+1024x768 at 100% zoom and record the real current viewport separately. For a
+split-window or zoomed desktop report, resize the same loaded browser tab to
+the reported CSS viewport. Check Home with both fine and coarse pointer
+settings, including 499px and 500px. Use 938px and 548px as additional checks
+for narrow Home or the Studio workflow. For every UI batch, capture and compare the affected
 flow in a native browser at 390×844 and 360×800 CSS pixels with mobile/touch
 emulation. Record the theme and any intentional differences from desktop.
 Keep mobile captures as supplemental evidence while the desktop gate checks

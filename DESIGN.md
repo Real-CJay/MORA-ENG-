@@ -195,10 +195,13 @@ Verify these rules with the loaded font and rendered dimensions in the
 - Normal page content: max-width 1040px with 24px side padding. At 1024px the
   composition must adapt inside the viewport, not create horizontal page scroll.
 
-Current implementation only applies the desktop presentation at >=1000px. Below
-that, old narrow views can return. This is a known coverage boundary, not a new
-  approved visual design. Record the user's actual viewport and zoom. Compare
-  native mobile captures for each UI batch using the quality workflow.
+Most learner views use the 1000px desktop breakpoint. Home uses the updated
+layout from 500px upward regardless of pointer or hover support. Below 500px,
+it keeps that layout if a fine pointer and hover are available. Home stays in
+two columns down to 720px, then stacks Explore modules above activity. Its main
+navigation wraps below 620px. Touch-only viewports below 500px use the phone
+Home. Record the actual viewport and zoom and compare native mobile captures
+for each UI batch using the quality workflow.
 
 ### Home — `paper-home`
 
@@ -281,6 +284,15 @@ screen-by-screen review.
 | Shared left edge | Use one centered container for the Admin header, tab strip and workspace with 24px side padding. Its cap, including padding, grows from 1160px at a 1440px viewport to 1568px at 1900px. This gives a 1520px content area and 200px side gutters at 1920px. The wordmark, first Admin tab, title and workflow rail align on the content edge. Keep any horizontal tab scrolling inside the tab strip. |
 | Content Studio banner | Start 24px below the Admin bar. Use a compact 24px bold H1 and a 14px subtitle with a 4px gap. Leave 20px between the banner and the workspace grid. |
 | Active step heading | Keep the 20px bold H2 inside the editor column. Put its 13px context line 2px below, then leave 16px from the heading block to the editor card. |
+
+Use `studio-hybrid` for Content Studio. Keep the six numbered steps in a 172px
+left rail with a quiet divider and a blue selected step. In Validate & Merge,
+place the editor beside a 276px details column for the real validation summary,
+merge destination and local draft. Below 1100 CSS px stack details under the
+editor. Below 620 CSS px put the steps in two columns above it. Pin the workflow
+below the Admin header while scrolling any step. On a short viewport the workflow
+can scroll internally. Keep JSON scrolling inside the editor and retain the
+existing validation, recovery and release controls.
 
 Measure row heights, line boxes and gaps in CSS pixels. The underline and
 divider sit outside the label's layout, so selection must not move the label.

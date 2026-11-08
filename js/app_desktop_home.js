@@ -5,7 +5,7 @@
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
   }[c]));
   const number = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)).toLocaleString() : '—';
-  const desktop = window.matchMedia('(min-width: 1000px)');
+  const desktop = window.matchMedia('(min-width: 500px), (any-hover: hover) and (any-pointer: fine)');
   const placeholder = document.querySelector('#app > [data-home-loading]')?.outerHTML ||
     '<section class="study-home study-home-skeleton" data-home-loading aria-busy="true"><p role="status">Loading Home…</p></section>';
   const mounted = new WeakMap();
@@ -62,10 +62,11 @@
     if (data.pending) return confirmed || placeholder;
     const html = '<main class="study-home"><header class="study-home-heading"><h1>'+
       escape(data.signedIn?'Welcome back, '+data.name+'.':'Your study space.')+'</h1></header>'+
-      '<div class="study-home-grid">'+activity(data)+
+      '<div class="study-home-grid">'+
       '<section class="study-home-continue"><div class="study-home-art">'+exploreArt+'</div>'+
       '<h2>Explore modules</h2><p>Find your semester, then choose a module for past papers and topic practice.</p>'+
-      '<button type="button" class="study-primary" data-desktop-home-route="enrollmentCatalog">Browse modules</button></section></div>'+
+      '<button type="button" class="study-primary" data-desktop-home-route="enrollmentCatalog">Browse modules</button></section>'+
+      activity(data)+'</div>'+
       (data.curriculumError?'<p class="study-home-notice" role="alert">'+escape(data.curriculumError)+'</p>':'')+
       semesterSection(data)+'</main>';
     if (!data.unavailable) confirmed = html;

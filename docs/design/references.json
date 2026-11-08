@@ -6,6 +6,14 @@
   "rejectedImplementation": "91842f8",
   "references": [
     {
+      "id": "studio-hybrid",
+      "path": "docs/design/references/studio-hybrid.png",
+      "sha256": "95ca0d70e3876e349efa0f7582a2fea0a52756ff8a6ab677c7bcd5d0f4593714",
+      "status": "owner-selected-design-input",
+      "use": "Reviewed Content Studio layout. Use the workflow rail, editor, and summary composition with the current Mora header and real authoring controls.",
+      "pixels": [1024, 768]
+    },
+    {
       "id": "gemini-source",
       "path": "docs/design/references/gemini-source.txt",
       "sha256": "1d62a7c736241ac38b095af8a3faf73645207c02714445ccddfcd641bfba9c99",

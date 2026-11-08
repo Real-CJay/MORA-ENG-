@@ -228,6 +228,10 @@
         "role-loss"
       ]
     },
+    "studio": {
+      "references": ["studio-hybrid"],
+      "cases": ["ready", "invalid", "validated", "recovery"]
+    },
     "account": {
       "references": [
         "paper-foundations",

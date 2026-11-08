@@ -4,6 +4,11 @@
 (function () {
   'use strict';
   let active = null;
+  const steps = [
+    ['setup', 'Setup'], ['prompts', 'Master Prompts'], ['validate', 'Validate & Merge'],
+    ['crop', 'Guided Cropping'], ['test', 'Private Testing'], ['release', 'Public Release']
+  ];
+  const chooseDestinationNotice = 'Choose a unit or past paper. Draft entries are available to admins only.';
 
   const allowed = () => typeof isAdmin === 'function' && isAdmin() && !!getUserId() && (!window.MoraAdminSecurity || window.MoraAdminSecurity.canAccess());
   const generation = () => typeof authGeneration === 'number' ? authGeneration : 0;
@@ -123,7 +128,7 @@
     const box=el('details');box.open=!!s.workspaceDrawerOpen;box.addEventListener('toggle',()=>{s.workspaceDrawerOpen=box.open;});
     box.append(el('summary','Local workspace recovery'));
     const status=el('p',s.workspaceMessage||'Local recovery saves to this browser/device only.');status.setAttribute('role','status');
-    s.workspaceStatusNode=status;panel.append(status,box);
+    s.workspaceStatusNode=status;panel.append(el('h4','Local draft'),status,box);
     box.append(el('p','Not cloud backup or encrypted storage. Other users of this browser profile may access device data. PDFs and unsaved Curriculum edits are not saved. Limits: 64 MiB per workspace; crops must meet upload limits.'));
     box.append(action('Save now',()=>saveWorkspace(s),{disabled:working(s)||s.restoring||s.workspaceSaving||s.workspaceConflict}));
     box.append(action('Save as new workspace',()=>{
@@ -233,7 +238,7 @@
       if(!current(s))return;
       s.catalog=window.MoraCurriculumContent.validate(data,true);updateSetup(s);
       if(s.entryEditor?.needsReview)reconcileEntryEditor(s);
-      else s.message='Choose a unit or past paper. Draft entries are available to admins only.';
+      else s.message=chooseDestinationNotice;
     }catch(e){if(current(s)){s.catalog=null;updateSetup(s);s.message=e.message==='CONTENT_METADATA_REQUIRED'?'The units/papers database update is required. Apply the reviewed migration before using these selectors.':'Could not load curriculum. Check connectivity and choose Retry.';}}
     finally{clearTimeout(timer);if(current(s)){s.loading=false;draw(s);}}
   }
@@ -899,24 +904,52 @@ If all units can be assigned from the source, return corrected complete JSON onl
   // ── Tab 3: Validate & Merge ─────────────────────────────────────────
   function drawValidateTab(s) {
     const container = el('div');
-    container.style.cssText = 'max-width: 900px;';
-    container.append(el('h3', '3. Validate & Merge'));
+    container.className = 'studio-validation';
 
     // Chunk JSON input
     const inputSection = el('div');
-    inputSection.style.cssText = 'margin-bottom: 2rem;';
-    inputSection.append(el('h4', 'Paste Chunk JSON'));
-    const inputDesc = el('p', 'Paste the JSON output from Claude for one chunk. Each chunk is validated independently, then merged.');
-    inputDesc.style.cssText = 'font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;';
-    inputSection.append(inputDesc);
+    inputSection.className = 'studio-panel studio-editor-panel';
+    const label = el('label', 'Schema V2 JSON');
+    label.htmlFor = 'studio-chunk-json';
+    inputSection.append(label, el('p', 'Paste or edit one chunk below. Validate each chunk before merging.'));
 
     const textarea = el('textarea');
-    textarea.className=(textarea.className||'')+' studio-ui-surface';
-    textarea.style.cssText = 'width: 100%; min-height: 200px; background: #0f111a; border: 1px solid #2e3348; border-radius: 8px; padding: 0.75rem; color: #fff; font-family: monospace; font-size: 0.82rem;';
+    textarea.id = 'studio-chunk-json';
+    textarea.wrap = 'off';
+    textarea.spellcheck = false;
     textarea.placeholder = '{"schemaVersion":2,"subject":"cs","bucket":"pastUnit","stimuli":{},"images":{},"questions":[...]}';
     textarea.value=s.chunkDraft||'';
-    textarea.addEventListener('input',()=>{s.chunkDraft=textarea.value;scheduleWorkspace(s);});
-    inputSection.append(textarea);
+    const editor = el('div');
+    editor.className = 'studio-json-editor';
+    const gutter = el('div');
+    gutter.className = 'studio-json-gutter';
+    gutter.setAttribute('aria-hidden', 'true');
+    const numbers = el('span');
+    gutter.append(numbers);
+    const lineHeight = 20;
+    let lineCount = 1;
+    function drawNumbers() {
+      const scroll = textarea.scrollTop || 0;
+      const first = Math.floor(scroll / lineHeight);
+      numbers.textContent = Array.from({length:Math.max(0,Math.min(24,lineCount-first))},(_,i)=>first+i+1).join('\n');
+      numbers.style.transform = `translateY(${-scroll % lineHeight}px)`;
+    }
+    function updateNumbers() {
+      lineCount = 1;
+      const value = textarea.value;
+      for (let i = value.indexOf('\n'); i !== -1; i = value.indexOf('\n', i + 1)) lineCount++;
+      drawNumbers();
+    }
+    textarea.addEventListener('input',()=>{
+      s.chunkDraft=textarea.value;
+      updateNumbers();
+      updateValidationStatus(s);
+      scheduleWorkspace(s);
+    });
+    textarea.addEventListener('scroll', drawNumbers);
+    updateNumbers();
+    editor.append(gutter,textarea);
+    inputSection.append(editor);
     window.MoraMathAuthoring?.mount({host:inputSection,textarea,current:()=>current(s)});
 
     const validateBtn = btn(s.replacingChunk===null?'Validate & Add Chunk':'Validate & Replace Selected Chunk', () => {
@@ -946,13 +979,16 @@ If all units can be assigned from the source, return corrected complete JSON onl
       }
       draw(s);
     }, { style: 'margin-top: 0.5rem; padding: 0.5rem 1rem; background: #818cf8; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;' });
-    inputSection.append(validateBtn);
+    const actions = el('div');
+    actions.className = 'studio-editor-actions';
+    actions.append(validateBtn);
+    inputSection.append(actions);
     container.append(inputSection);
 
     // Validated chunks list
     if (s.validatedChunks.length > 0) {
       const listSection = el('div');
-      listSection.style.cssText = 'border-top: 1px solid #2e3348; padding-top: 1.5rem; margin-bottom: 2rem;';
+      listSection.className = 'studio-panel studio-chunks';
 
       const validCount = s.validatedChunks.filter(c => c.valid).length;
       const totalQ = s.validatedChunks.filter(c => c.valid).reduce((n, c) => n + c.result.questions.length, 0);
@@ -960,14 +996,13 @@ If all units can be assigned from the source, return corrected complete JSON onl
 
       s.validatedChunks.forEach((chunk, idx) => {
         const card = el('div');
-        card.className=(card.className||'')+' studio-ui-surface';
-        card.style.cssText = `background: #1a1d27; border: 1px solid ${chunk.valid ? '#22c55e' : '#f87171'}; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;`;
+        card.className = 'studio-chunk';
 
         const header = el('div');
-        header.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
+        header.className = 'studio-chunk-heading';
         const range=chunk.valid?` · source ${window.MoraContentSchema.questionOrder(chunk.result.pack.questions[0])}–${window.MoraContentSchema.questionOrder(chunk.result.pack.questions.at(-1))}`:'';
         const title = el('strong', `Upload ${chunk.index}${range}: ${chunk.valid ? '✓ Valid' : '✗ Errors'} (${chunk.result.questions.length} Q)`);
-        title.style.color = chunk.valid ? '#22c55e' : '#f87171';
+        title.className = chunk.valid ? 'studio-good-ink' : 'studio-error-ink';
         header.append(title);
         header.append(btn('Edit / replace',()=>{if(working(s))return;s.replacingChunk=idx;s.chunkDraft=chunk.rawText;draw(s);},{style:'font-size:0.72rem;'}));
         header.append(btn('Remove', () => {
@@ -984,7 +1019,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
           errList.style.cssText = 'margin-top: 0.5rem; font-size: 0.8rem;';
           errList.append(el('strong', 'Errors:'));
           const ul = el('ul');
-          ul.style.cssText = 'margin: 0.25rem 0; padding-left: 1.5rem; color: #f87171;';
+          ul.className = 'studio-error-list';
           chunk.result.errors.forEach(e => { const li = el('li', e); ul.append(li); });
           errList.append(ul);
 
@@ -1009,7 +1044,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
           warnList.style.cssText = 'margin-top: 0.5rem; font-size: 0.8rem;';
           warnList.append(el('strong', `Warnings (${chunk.result.warnings.length}):`));
           const ul = el('ul');
-          ul.style.cssText = 'margin: 0.25rem 0; padding-left: 1.5rem; color: #eab308;';
+          ul.className = 'studio-warning-list';
           chunk.result.warnings.slice(0, 10).forEach(w => { ul.append(el('li', w)); });
           if (chunk.result.warnings.length > 10) ul.append(el('li', `… and ${chunk.result.warnings.length - 10} more`));
           warnList.append(ul);
@@ -1028,7 +1063,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
       }
       if (validCount >= 1 && validCount === s.validatedChunks.length) {
         const mergeSection = el('div');
-        mergeSection.style.cssText = 'border-top: 1px solid #2e3348; padding-top: 1.5rem;';
+        mergeSection.className = 'studio-panel';
         mergeSection.append(el('h4', 'Merge Valid Chunks'));
         const mergeDesc = el('p', `Merge all ${validCount} valid chunk(s) into one source-ordered pack (${totalQ} questions total).`);
         mergeDesc.style.cssText = 'font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;';
@@ -1484,26 +1519,76 @@ If all units can be assigned from the source, return corrected complete JSON onl
   }
 
   // ── Main Draw ───────────────────────────────────────────────────────
+  function updateValidationStatus(s) {
+    const node = s.validationStatusNode;
+    if (!node) return;
+    const chunks = s.validatedChunks;
+    const invalid = chunks.some(chunk => !chunk.valid);
+    const ready = !invalid && !s.chunkDraft.trim() && (s.mergedPack || chunks.length);
+    node.className = 'studio-validation-status '+(invalid?'studio-status-error':ready?'studio-status-good':'studio-status-pending');
+    node.textContent = invalid ? 'Resolve validation errors' : ready ?
+      (s.mergedPack ? '✓ Merged pack ready' : '✓ Checks passed') : 'Check required';
+  }
+
+  function studioDestination(s) {
+    if (!s.catalog || !s.setup.entryId) return [];
+    const choices = window.MoraCurriculumContent.options(s.catalog, s.selection);
+    const label = (list,id) => list.find(row=>row.id===id)?.label;
+    return [label(choices.semesters,s.selection.semesterId),label(choices.modules,s.selection.moduleKey),
+      label(choices.entries,s.setup.entryId)||s.setup.unitOrPaper].filter(Boolean);
+  }
+
+  function drawStageDetails(s,destination) {
+    const details = el('aside');
+    details.className = 'studio-details';
+    if (s.tab === 'validate') {
+      const summary = el('section');
+      summary.className = 'studio-panel';
+      s.validationStatusNode = el('p');
+      s.validationStatusNode.setAttribute('role','status');
+      updateValidationStatus(s);
+      const valid = s.validatedChunks.filter(chunk=>chunk.valid);
+      const total = valid.reduce((count,chunk)=>count+chunk.result.questions.length,0);
+      summary.append(el('h4','Validation summary'),s.validationStatusNode,
+        el('p',`${valid.length} of ${s.validatedChunks.length} chunks valid · ${total} questions`));
+      const target = el('section');
+      target.className = 'studio-panel';
+      target.append(el('h4','Merge destination'),el('p',destination.length?destination.join(' · '):'Choose a unit or past paper in Setup.'));
+      details.append(summary,target);
+    } else s.validationStatusNode = null;
+    details.append(drawWorkspace(s));
+    return details;
+  }
+
   function drawTabMenu(s) {
-    const nav = el('div');
-    nav.className='studio-step-tabs';
-    nav.style = 'display:flex;gap:8px;margin-bottom:1.5rem;border-bottom:1px solid #2e3348;padding-bottom:12px;overflow-x:auto;';
-    const tabs = [
-      { id: 'setup', label: '1. Setup' },
-      { id: 'prompts', label: '2. Master Prompts' },
-      { id: 'validate', label: '3. Validate & Merge' },
-      { id: 'crop', label: '4. Guided Cropping' },
-      { id: 'test', label: '5. Private Testing' },
-      { id: 'release', label: '6. Public Release' }
-    ];
-    tabs.forEach(t => {
-      const isSelected = s.tab === t.id;
-      const b = btn(t.label, () => { if(working(s))return; s.tab = t.id; draw(s); }, {
-        disabled:working(s),
-        style: `padding:8px 16px;border-radius:6px;border:none;cursor:pointer;font-weight:600;background:${isSelected ? '#818cf8' : 'transparent'};color:${isSelected ? '#fff' : 'var(--text)'};white-space:nowrap;`
-      });
-      b.setAttribute('aria-pressed',String(isSelected));nav.append(b);
+    const nav = el('nav');
+    nav.className = 'studio-workflow';
+    nav.setAttribute('aria-label','Paper workflow');
+    const list = el('ol');
+    steps.forEach(([id,label],i) => {
+      const name = `${i+1}. ${label}`;
+      const b = btn(name, () => {
+        if (working(s) || s.tab === id) return;
+        const intro = s.host.querySelector('.studio-intro');
+        const pastIntro = window.scrollY > 0 &&
+          intro.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(nav).top);
+        s.tab = id;
+        draw(s);
+        if (pastIntro) s.host.querySelector('.studio-intro').scrollIntoView({block:'start',behavior:'instant'});
+        s.host.querySelector('#studio-step-'+id)?.focus({preventScroll:true});
+      }, {disabled:working(s),id:'studio-step-'+id});
+      b.className = 'studio-step';
+      b.setAttribute('aria-label',name);
+      if (s.tab === id) b.setAttribute('aria-current','step');
+      const number = el('span',String(i+1));
+      number.className = 'studio-step-number';
+      number.setAttribute('aria-hidden','true');
+      b.replaceChildren(number,el('span',label));
+      const item = el('li');
+      item.append(b);
+      list.append(item);
     });
+    nav.append(el('h3','Paper workflow'),list);
     return nav;
   }
 
@@ -1512,17 +1597,28 @@ If all units can be assigned from the source, return corrected complete JSON onl
     s.host.replaceChildren();
     const section = el('section');
     section.id = 'mora-content-studio';
-    section.append(el('h2', 'Content Studio (Schema V2)'));
-    section.append(drawWorkspace(s));
-
-    if (s.message) {
-      const msg = el('p', s.message);
-      msg.setAttribute('role', 'status');
-      msg.style.color = s.message.includes('fail') || s.message.includes('error') ? '#f87171' : 'var(--text-muted)';
-      section.append(msg);
+    const intro = el('header');
+    intro.className = 'studio-intro';
+    intro.append(el('h2','Content Studio'),el('p','Prepare a paper for private testing and release.'));
+    section.append(intro);
+    const layout = el('div');
+    layout.className = 'studio-layout';
+    const stage = el('div');
+    stage.className = 'studio-stage';
+    const destination = studioDestination(s);
+    if (s.tab === 'validate') {
+      const heading = el('header');
+      heading.className = 'studio-stage-heading';
+      heading.append(el('h3','Validate & Merge'),el('p',destination.join(' · ')||'Validate chunks and assemble a paper.'));
+      stage.append(heading);
     }
 
-    section.append(drawTabMenu(s));
+    if (s.message && (s.tab==='setup' || s.message!==chooseDestinationNotice)) {
+      const msg = el('p', s.message);
+      msg.setAttribute('role', 'status');
+      msg.className = 'studio-message';
+      stage.append(msg);
+    }
 
     let content;
     if (s.tab === 'setup') content = drawSetupTab(s);
@@ -1533,7 +1629,12 @@ If all units can be assigned from the source, return corrected complete JSON onl
     else if (s.tab === 'release') content = drawReleaseTab(s);
 
     content.inert=!!s.restoring;
-    section.append(content);
+    const stageGrid = el('div');
+    stageGrid.className = 'studio-stage-grid'+(s.tab==='validate'?' studio-stage-with-summary':'');
+    stageGrid.append(content,drawStageDetails(s,destination));
+    stage.append(stageGrid);
+    layout.append(drawTabMenu(s),stage);
+    section.append(layout);
     s.host.append(section);
     workspaceStatus(s);
     scheduleWorkspace(s);

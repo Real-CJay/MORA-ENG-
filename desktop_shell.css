@@ -53,3 +53,44 @@ html[data-theme=dark] body:not([data-desktop-screen=admin]) .mora-brand-logo { f
  .demo-session-timer{display:inline-flex;align-items:center;gap:8px!important;color:#555!important;font:400 14px 'Mora Inter',Arial,sans-serif!important;letter-spacing:0!important}
  .demo-session-timer button{padding:5px 10px!important;background:#fff!important;color:#555!important;border:1px solid #ddd!important;border-radius:5px!important;box-shadow:none!important;font:400 14px 'Mora Inter',Arial,sans-serif!important}
 }
+
+/* A narrow desktop Home keeps its desktop navigation. */
+@media (500px <= width < 1000px), (width < 1000px) and (any-hover:hover) and (any-pointer:fine) {
+  :is(html[data-home-startup] body,body[data-desktop-screen=landing]) .nav-bar,
+  :is(html[data-home-startup] body,body[data-desktop-screen=landing]) .nav-bar.nav-compact {
+    background:#fff!important; padding:0 16px!important; gap:0!important; border:0!important;
+    box-shadow:inset 0 -1px #e5e5e5,0 2px 8px #0000000f!important; backdrop-filter:none!important;
+  }
+  :is(html[data-home-startup] body,body[data-desktop-screen=landing]) .nav-bar>div:first-child {
+    gap:20px; min-height:64px; max-height:none; opacity:1; pointer-events:auto;
+    overflow:visible; transform:none; transition:none;
+  }
+  :is(html[data-home-startup] body,body[data-desktop-screen=landing]) .nav-bar::before,
+  :is(html[data-home-startup] body,body[data-desktop-screen=landing]) .nav-bar::after { display:none!important; }
+  :is(html[data-home-startup] body,body[data-desktop-screen=landing]) :is(#themeToggleBtn,#nav-back) { display:none!important; }
+  html[data-theme=dark][data-home-startup] .mora-brand-logo,
+  html[data-theme=dark] body[data-desktop-screen=landing] .mora-brand-logo { filter:none; }
+  body[data-desktop-screen=landing] .desktop-main-nav:not([hidden]) {
+    display:flex; align-self:stretch; align-items:stretch; min-width:0; gap:18px; margin-right:auto; overflow-x:auto;
+  }
+  body[data-desktop-screen=landing] .desktop-main-nav button {
+    display:inline-flex; align-items:center; gap:6px; flex:none; padding:0;
+    border:0; background:transparent; color:#666; cursor:pointer;
+    font:500 14px/20px 'Mora Inter',Arial,sans-serif;
+  }
+  body[data-desktop-screen=landing] .desktop-main-nav button[aria-current=page] { color:#000; box-shadow:inset 0 -2px #000; }
+  body[data-desktop-screen=landing] .desktop-main-nav button:focus-visible { outline:2px solid #3b5bff; outline-offset:-2px; }
+  body[data-desktop-screen=landing] .nav-bar .account-name {
+    color:#333!important; max-width:100px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+}
+@media (500px <= width < 620px), (width < 620px) and (any-hover:hover) and (any-pointer:fine) {
+  :is(html[data-home-startup] body,body[data-desktop-screen=landing]) .nav-bar>div:first-child {
+    display:grid!important; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:52px 44px; gap:0 8px;
+  }
+  body[data-desktop-screen=landing] .desktop-main-nav:not([hidden]) { grid-row:2; grid-column:1/-1; margin-right:0; }
+  :is(html[data-home-startup] body,body[data-desktop-screen=landing]) .nav-bar>div:first-child>div:last-child {
+    grid-row:1; grid-column:2;
+  }
+  body[data-desktop-screen=landing] .nav-bar .account-name { max-width:64px; }
+}
