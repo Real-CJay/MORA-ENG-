@@ -58,7 +58,7 @@ Minimum comparison checklist:
 | Composition | Content width, column ratio, alignment, header, action position |
 | Palette | White page/header in regular and scrolled states; semantic-only tints |
 | Content | Figure ratio/caption/enlarge; code indentation/plain default; math/table overflow |
-| Controls | Visible focus, selected/disabled/paused states, genuine input semantics |
+| Controls | Visible focus, selected/disabled/paused states, genuine input semantics, [vertical alignment](#vertical-alignment-checks) |
 | Data states | Loading vs confirmed empty vs error; real retry; manual vs automatic scores |
 | Ownership | Existing route/grader/save/leave/auth controls remain the only behavior owners |
 
@@ -66,6 +66,24 @@ Reject a capture if its pixels are clipped by a tool viewport mismatch, fonts
 have not loaded, a loading/skeleton state is substituted for ready UI, or the
 browser is displaying cached old assets. Resolve the version/viewport first;
 do not edit the reference or runtime merely to excuse an invalid capture.
+
+### Vertical alignment checks
+
+For each affected control family, use a fresh load with the current stylesheet
+and measure one group of neighboring controls. Record their rendered heights,
+label line heights, top and bottom insets, and the gap between controls. Allow up
+to 1 CSS pixel for rounding. Compare the normal state with applicable focus,
+selected, disabled and loading states and confirm that the labels stay aligned.
+
+Include a long label and an icon where the control supports them. Check the
+reported viewport and zoom and both sides of any breakpoint that changes the
+row. Confirm that wrapped labels fit, focus is visible, and actions are reachable
+without horizontal page scrolling.
+
+For the Admin header, use the [Admin navigation and spacing
+rules](../../DESIGN.md#admin-navigation-and-spacing) as a worked example.
+Capture both rows at 650px and 680px and check the transitions at 619px/620px
+and 760px/761px. Check the flush join, shared left edge and centered tab labels.
 
 ## Executable gates
 

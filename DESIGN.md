@@ -1,6 +1,6 @@
 # Mora design contract
 
-Revision 1 · 2026-11-07 · documentation and tooling only.
+Revision 1 · updated 2026-11-08 · documentation and tooling only.
 
 This is the visual contract for future Mora UI work. It does not change the app,
 approve a screen implementation, activate features or authorize a release.
@@ -80,7 +80,7 @@ for a future scoped implementation; they are not claims about today's CSS.
 | `border` | `#E5E5E5` | Decorative card outlines/dividers |
 | `borderStrong` | `#CCCCCC` | Hovered card outlines |
 | `inputBorder` | `#8A8A8A` | Essential input outlines where the boundary needs 3:1 contrast |
-| `action` | `#3B5BFF` | Primary action/focus/selected border/chart bars |
+| `action` | `#3B5BFF` | Primary action/focus/selected border/chart bars and active Admin navigation |
 | `actionLip` | `#253ECC` | Solid lower edge on blue tactile buttons |
 | `selected` | `#EEF2FF` | Local selected-option tint; not a page wash |
 | `check` | `#262626` | Active Check and Keep learning |
@@ -148,6 +148,33 @@ Spacing scale: 4, 8, 12, 16, 20, 24, 28, 32, 48, 64px. Ordinary corners 12px,
 support cards 16px, large feature cards 20px, dialogs 20px, action pills fully
 rounded. Avoid choosing new radii/gaps ad hoc for neighboring controls.
 
+### Vertical alignment for controls
+
+Use these rules for buttons, tabs, chips, segmented controls, and the text inside
+fields. Apply them in design frames and in the browser.
+
+- **Size the control and its label separately.** Define a minimum control height,
+  the label line height, and equal top and bottom insets. Center the full text
+  line box inside the control. For example, a 40px control with a 20px label has
+  10px from each outer edge to the line box. Measure the line box because the
+  visible letter shapes vary with the text.
+- **Align neighboring controls as a group.** Use a shared centerline for
+  single-line controls in the same row, including icon-and-text controls. Give
+  peer controls the same height and spacing tokens. Keep the gap between controls
+  separate from the padding inside them.
+- **Keep geometry steady across states.** Place underlines, focus rings, and
+  decorative borders outside text layout, or reserve their space in every
+  state. Hover, focus, selection, disabled and loading states should preserve the
+  control height and label alignment. Any intentional press movement follows
+  the tactile control rules.
+- **Make room at narrow widths.** Tighten the gaps between controls or wrap the
+  row at a defined breakpoint. If a label wraps, let the control grow and center
+  the whole text block with equal top and bottom insets. Keep labels and actions
+  reachable at the supported widths and zoom levels.
+
+Verify these rules with the loaded font and rendered dimensions in the
+[quality checklist](docs/design/QUALITY.md#vertical-alignment-checks).
+
 ## 5. Layout and screen compositions
 
 ### Shared desktop shell
@@ -156,8 +183,10 @@ rounded. Avoid choosing new radii/gaps ad hoc for neighboring controls.
   border. Inner width 1200px; side padding 24px. No shrinking into a dark strip.
 - Wordmark left; Home, Modules, You in that order. Existing authorized Admin
   appears immediately after You, never for guests/students. Role checks remain.
-- Active tab has a dark underline flush to the bottom border; do not underline
-  both a parent and an unrelated destination. Keep the existing account control.
+- Active learner tab has a dark underline flush to the bottom border. When
+  Admin is active, use the [Admin navigation rules](#admin-navigation-and-spacing).
+  Mark only the current destination and its actual parent section. Keep the
+  existing account control.
 - Do not add XP/streak pills, install banners or a second floating navigation
   system merely because the reference has one. Existing functions remain reachable.
 - Normal page content: max-width 1040px with 24px side padding. At 1024px the
@@ -229,6 +258,30 @@ when their surfaces are assigned. White metric cards, neutral numerals, Inter
 labels, blue active indication. Keep dense authoring tools usable; do not hide
 capabilities to obtain a cleaner screenshot. Auth and pending/error states must
 retain actual guarantees. Styling cannot repair missing backend services.
+
+#### Admin navigation and spacing
+
+The owner reviewed the local Content Studio hybrid using Kite's header as the
+comparison. These rules define the Admin shell and Content Studio heading
+hierarchy for future scoped UI work. The complete Admin interiors still need
+screen-by-screen review.
+
+| Element | Rule |
+| --- | --- |
+| Primary header | White, 64px high on one row at widths of 620px and above. Keep the wordmark, Home / Modules / You / Admin, and account control vertically centered. Below 620px, allow the primary links to wrap onto a second row. |
+| Admin tabs | White, 52px high, flush beneath the primary header with zero gap. Use Inter at 14px with a 20px line height in both navigation rows. Center the Admin tab text line with 16px above and below. |
+| Horizontal tab gaps | Use 28px between tabs in each row above 760px. From 620px to 760px, use 18px between primary links and 24px between Admin tabs. |
+| Selection and dividers | Both rows have a full-width 1px `border` divider. The active Admin label and active section label use `action` blue with a 2px underline drawn over the divider, outside the text layout. Inactive labels use `secondary`. |
+| Shared left edge | Use one centered container rule for the Admin header, tab strip and workspace, 1160px maximum including 24px side padding. The wordmark, first Admin tab, workspace title and workflow rail align on its content edge. If tabs need horizontal scrolling, keep it inside the tab strip and keep the active tab reachable. |
+| Content Studio banner | Start 24px below the Admin bar. Use a compact 24px bold H1 and a 14px subtitle with a 4px gap. Leave 20px between the banner and the workspace grid. |
+| Active step heading | Keep the 20px bold H2 inside the editor column. Put its 13px context line 2px below, then leave 16px from the heading block to the editor card. |
+
+Measure row heights, line boxes and gaps in CSS pixels. The underline and
+divider sit outside the label's layout, so selection must not move the label.
+Compare fresh browser renders at 650px and 680px, at 619px and 620px around the
+wrap point, at the actual reported viewport and zoom, and at the standard
+desktop sizes. See the [quality workflow](docs/design/QUALITY.md) for the
+evidence to record.
 
 ## 6. Universal question player
 
