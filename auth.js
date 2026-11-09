@@ -2000,7 +2000,7 @@ async function renderDashboard() {
   if (!window.MoraEnrolledDashboard) return '<p role="status">Your modules are unavailable. Reload and try again.</p>';
   return window.MoraEnrolledDashboard.render(window.MoraEnrollments?.snapshot(),
     {getSemesters,getDepartments,getStreams,getModules,getStatus:()=>window.MoraCurriculum?.getStatus()},
-    getDisplayName(),window.MoraSemesterEnrollments?.snapshot());
+    getDisplayName(),window.MoraSemesterEnrollments?.snapshot(),getUserId());
 }
 
 function renderRecoveryExport() {

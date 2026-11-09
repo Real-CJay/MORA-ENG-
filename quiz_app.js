@@ -2872,7 +2872,13 @@ document.addEventListener('click', event => {
     } else if (catalogFilter.hasAttribute('data-enrollment-semester')) {
       const id=catalogFilter.getAttribute('data-enrollment-semester')||'';
       if (id && !model.semesters.some(s=>s.id===id)) return;
-      state.enrollmentSemester=id;state.enrollmentDepartment='';state.enrollmentStream='';
+      const isCard=catalogFilter.classList.contains('modules-semester-toggle');
+      state.enrollmentSemester=isCard&&id===state.enrollmentSemester?'':id;
+      state.enrollmentDepartment='';state.enrollmentStream='';
+      writeRouteForCurrentState(true);renderApp();
+      if(isCard) [...document.querySelectorAll('.modules-semester-toggle[data-enrollment-semester]')]
+        .find(button=>button.dataset.enrollmentSemester===id)?.focus({preventScroll:true});
+      return;
     } else {
       const id=catalogFilter.getAttribute('data-enrollment-stream')||'';
       if (id && !model.streams.some(s=>s.id===id)) return;
@@ -2887,6 +2893,12 @@ document.addEventListener('click', event => {
     event.preventDefault();window.MoraEnrollments?.refresh();return;
   }
   const semesterAdd=event.target.closest?.('[data-semester-add-modules]');
+  if (state.screen==='enrollmentCatalog' && event.target.closest?.('[data-catalog-sign-in]')) {
+    showAuthModal('login');return;
+  }
+  if (state.screen==='enrollmentCatalog' && event.target.closest?.('[data-catalog-curriculum-retry]')) {
+    window.MoraCurriculum?.refresh();return;
+  }
   if(semesterAdd){event.preventDefault();state.enrollmentSemester=semesterAdd.getAttribute('data-semester-add-modules');state.enrollmentDepartment='';state.enrollmentStream='';state.screen='enrollmentCatalog';renderApp();return;}
   const semesterToggle=event.target.closest?.('[data-semester-toggle]');
   if(semesterToggle&&['enrollmentCatalog','dashboard'].includes(state.screen)){
@@ -4430,6 +4442,7 @@ function renderSubjectHome() {
   if(window.MoraDesktopUI?.isDesktop())return window.MoraDesktopUI.modulePage({key:s.key||state.currentSubject,label:s.label,description:s.desc,cards});
   return `
   <div class="header" style="padding:2rem 0 1.5rem;">
+    <span class="compact-module-art">${window.MoraDesktopUI?.moduleArtwork?.(s.key||state.currentSubject,s.label)||''}</span>
     <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)}</div>
     <h1 style="margin-bottom:0.5rem;">${escapeHTML(s.label)}</h1>
     <p>${escapeHTML(s.desc)}</p>
@@ -4448,7 +4461,8 @@ function renderRemoteSubjectHome() {
   const view=state.remoteCatalog?.view;
   const practiceTitle={units:'Past Paper Questions',targetNormal:'Normal Target Questions',targetHard:'Hard Target Questions'}[view];
   if(window.MoraDesktopUI?.isDesktop()&&!practiceTitle)return window.MoraDesktopUI.modulePage({key:state.currentSubject,label:info.label,description:info.desc||'Choose a paper or practice mode.',cards:renderRemoteModeMenu()});
-  return '<div class="header"><div class="header-badge" style="'+remoteMenuPresentation().style+'color:var(--card-color);border-color:var(--card-color);">'+
+  const artwork=practiceTitle?'':'<span class="compact-module-art">'+(window.MoraDesktopUI?.moduleArtwork?.(state.currentSubject,info.label)||'')+'</span>';
+  return '<div class="header">'+artwork+'<div class="header-badge" style="'+remoteMenuPresentation().style+'color:var(--card-color);border-color:var(--card-color);">'+
     escapeHTML(info.label)+'</div><h1>'+escapeHTML(practiceTitle||info.label)+'</h1><p>'+escapeHTML(practiceTitle?
       'Practice by unit using verified published questions.':info.desc||'')+'</p></div>'+
     renderRemoteModeMenu();

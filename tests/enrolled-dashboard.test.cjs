@@ -60,7 +60,7 @@ test('semester-wide shared placements use valid department routes and deduplicat
 });
 test('production dashboard wrapper renders account enrollment without reading or writing progress',async()=>{
   const e=await environment(),auth=read('auth.js');
-  e.c.getDisplayName=()=> 'Student';e.c.MoraEnrollments={snapshot:()=>ready(['fluid'])};
+  e.c.getDisplayName=()=> 'Student';e.c.getUserId=()=> 'synthetic-student';e.c.MoraEnrollments={snapshot:()=>ready(['fluid'])};
   e.c.dbLoadLearningSnapshot=()=>{throw Error('Dashboard must not load global progress');};
   vm.runInContext(auth.slice(auth.indexOf('async function renderDashboard()'),auth.indexOf('async function renderProfilePage()')),e.c);
   const html=await e.c.renderDashboard();assert.match(html,/Synthetic fluid/);assert.doesNotMatch(html,/Synthetic math/);

@@ -1,4 +1,4 @@
-/* Demo 02 desktop shell. Mobile keeps the existing navigation. */
+/* Shared shell. The module library also uses it at phone widths. */
 @font-face{font-family:'Mora Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('/vendor/inter/InterVariable.woff2') format('woff2')}
 .desktop-main-nav,.desktop-section-nav,#desktopSessionNav{display:none}
 .nav-brand {
@@ -8,6 +8,70 @@
 .mora-brand-logo { display:block; width:110px; height:auto; }
 html[data-theme=dark] body:not([data-desktop-screen=admin]) .mora-brand-logo { filter:brightness(0) invert(1); }
 .mora-nav-icon { display:block; flex:none; }
+body[data-module-library=true] .desktop-section-nav:not([hidden]) {
+  display:flex; gap:24px; max-width:none; width:min(976px,calc(100% - 64px));
+  min-height:44px; margin:auto; border-bottom:1px solid #eee;
+}
+body[data-module-library=true] .desktop-section-nav button {
+  padding:10px 0; border:0; background:transparent; color:#626a7e;
+  font:500 14px/20px 'Mora Inter',Arial,sans-serif; cursor:pointer;
+}
+body[data-module-library=true] .desktop-section-nav button[aria-current=page] {
+  color:#17191f; box-shadow:inset 0 -2px #17191f;
+}
+@media (width < 1000px) {
+  body[data-module-library=true] .nav-bar,
+  body[data-module-library=true] .nav-bar.nav-compact {
+    padding:0 16px!important; border:0!important; gap:0!important;
+    background:#fff!important; box-shadow:inset 0 -1px #e5e5e5,0 2px 8px #0000000f!important;
+    backdrop-filter:none!important; will-change:auto;
+    --header-menu-display:block; --header-account-display:none;
+  }
+  body[data-module-library=true] .nav-bar>div:first-child {
+    min-height:64px; max-height:none; opacity:1; pointer-events:auto;
+    overflow:visible; transform:none; gap:20px;
+  }
+  body[data-module-library=true] .nav-bar::before,
+  body[data-module-library=true] .nav-bar::after,
+  body[data-module-library=true] :is(#nav-back,#themeToggleBtn) { display:none!important; }
+  html[data-theme=dark] body[data-module-library=true] .mora-brand-logo { filter:none; }
+  body[data-module-library=true] .desktop-main-nav:not([hidden]) {
+    display:flex; align-items:stretch; align-self:stretch; gap:18px; margin-right:auto;
+    min-width:0; overflow-x:auto;
+  }
+  body[data-module-library=true] .desktop-main-nav button {
+    display:inline-flex; align-items:center; gap:6px; flex:none; padding:0; border:0;
+    background:transparent; color:#626a7e; cursor:pointer;
+    font:500 14px/20px 'Mora Inter',Arial,sans-serif;
+  }
+  body[data-module-library=true] .desktop-main-nav button[aria-current=page] { color:#17191f; box-shadow:inset 0 -2px #17191f; }
+  body[data-module-library=true] .nav-bar :is(.pwa-install-nav,.auth-signin-btn) {
+    background:#fff!important; color:#333!important; border-color:#e5e5e5!important; box-shadow:none!important;
+  }
+}
+@media (620px <= width < 700px) {
+  body[data-module-library=true] .nav-bar>div:first-child { gap:10px; }
+  body[data-module-library=true] .desktop-main-nav:not([hidden]) { gap:12px; }
+}
+@media (width < 620px) {
+  body[data-module-library=true] .desktop-section-nav:not([hidden]) { width:min(398px,calc(100% - 32px)); }
+  body[data-module-library=true] .desktop-main-nav:not([hidden]) {
+    position:fixed; inset:auto 0 0; z-index:2; width:min(100%,430px);
+    height:calc(84px + env(safe-area-inset-bottom,0px)); margin:0 auto;
+    padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));
+    display:grid; grid-auto-flow:column; grid-auto-columns:1fr; align-items:center;
+    gap:4px; border-top:1px solid #eef0f4; background:#fff;
+  }
+  body[data-module-library=true] .desktop-main-nav button {
+    flex-direction:column; justify-content:center; justify-self:center;
+    width:min(100%,80px); min-height:56px; border-radius:20px;
+    font-size:11px; line-height:14px;
+  }
+  body[data-module-library=true] .desktop-main-nav .mora-nav-icon { width:24px; height:24px; }
+  body[data-module-library=true] .desktop-main-nav button[aria-current=page] {
+    background:#eef2ff; color:#334afa; box-shadow:none;
+  }
+}
 .nav-bar .mora-header-icon {
   display:block; flex:none; width:18px; height:18px;
   background:currentColor; mask:var(--header-icon) center/contain no-repeat;

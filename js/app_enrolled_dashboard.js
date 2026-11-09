@@ -4,6 +4,33 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
   })[char]);
+  let expansionKey = '';
+  let expandedSemesters = new Map();
+
+  function loadExpansion(owner) {
+    const key = owner ? 'mora.modules.expanded.'+owner : '';
+    if (key===expansionKey) return;
+    expansionKey = key;
+    expandedSemesters.clear();
+    if (!key) return;
+    try {
+      expandedSemesters = new Map(JSON.parse(window.sessionStorage.getItem(key)||'[]'));
+    } catch (_) { /* A blocked tab still keeps its choices in memory. */ }
+  }
+
+  window.document?.addEventListener('click', event=>{
+    const toggle = event.target.closest?.('[data-dashboard-semester]');
+    if (!toggle) return;
+    const panel = document.getElementById(toggle.getAttribute('aria-controls'));
+    if (!panel) return;
+    const open = toggle.getAttribute('aria-expanded')!=='true';
+    expandedSemesters.set(toggle.dataset.dashboardSemester,open);
+    try {
+      if (expansionKey) window.sessionStorage.setItem(expansionKey,JSON.stringify([...expandedSemesters]));
+    } catch (_) { /* The current view still reflects the choice. */ }
+    toggle.setAttribute('aria-expanded',String(open));
+    panel.hidden = !open;
+  });
 
   function build(enrollment, source, semesterEnrollment) {
     const selected = new Set(enrollment.ids || []), modules = new Map(), seen = new Set();
@@ -35,38 +62,42 @@
     return [...modules.values()];
   }
 
-  function render(enrollment, source, displayName, semesterEnrollment) {
+  function render(enrollment, source, displayName, semesterEnrollment, owner) {
+    loadExpansion(owner);
     const browse = '<button type="button" class="btn-home" data-dashboard-catalog>Browse modules</button>';
     const retry = '<button type="button" class="btn-home" data-dashboard-enrollment-retry>Retry</button>';
-    const frame = body => `<div class="lp-page enrolled-dashboard"><div class="lp-page-head"><div><h1>My Modules</h1>
-      <p>${escape(displayName)}, continue with a module you enrolled in.</p></div></div>${body}</div>`;
-    if (enrollment?.status === 'guest') return frame('<div class="lp-empty"><h2>Sign in to view your modules</h2><p>You can browse and practice free quizzes as a guest.</p><button type="button" class="primary" data-dashboard-sign-in>Sign in</button>'+browse+'</div>');
+    const frame = body => `<div class="modules-page enrolled-dashboard"><div class="modules-intro"><h1>My Modules</h1>
+      <p>${escape(displayName)}, continue learning from your enrolled semesters and modules.</p></div>${body}</div>`;
+    if (enrollment?.status === 'guest') return frame('<div class="lp-empty"><h2>Sign in to view your modules</h2><p>You can browse and practice free quizzes as a guest.</p><div class="lp-action-row"><button type="button" class="btn-home" data-dashboard-sign-in>Sign in</button>'+browse+'</div></div>');
     if (!enrollment || ['idle','loading'].includes(enrollment.status)) return frame('<p role="status">Loading your enrolled modules…</p>');
-    if (enrollment.status !== 'ready') return frame(`<div class="lp-empty"><h2>Could not load your modules</h2><p role="status">${escape(enrollment.error || 'Please retry when you are online.')}</p>${retry}${browse}</div>`);
+    if (enrollment.status !== 'ready') return frame(`<div class="lp-empty"><h2>Could not load your modules</h2><p role="status">${escape(enrollment.error || 'Please retry when you are online.')}</p><div class="lp-action-row">${retry}${browse}</div></div>`);
     if(semesterEnrollment){
       if(semesterEnrollment.status!=='ready')return frame(`<p role="status">${escape(semesterEnrollment.error||'Loading your semesters…')} <button type="button" data-semester-retry>Retry</button></p>`);
       const catalogStatus=source.getStatus?.();
+      const curriculumActions=`<div class="lp-action-row"><button type="button" class="btn-home" data-dashboard-curriculum-retry>Retry curriculum</button>${browse}</div>`;
       if(!['server','cache'].includes(catalogStatus?.source))return frame(catalogStatus?.loading
         ? '<p role="status">Loading published curriculum…</p>'
-        : '<p role="status">Published curriculum is unavailable.</p><button type="button" data-dashboard-curriculum-retry>Retry curriculum</button>'+browse);
+        : '<p role="status">Published curriculum is unavailable.</p>'+curriculumActions);
       const groups=source.getSemesters().filter(s=>s.active!==false&&semesterEnrollment.ids.includes(s.id));
       if(!groups.length)return frame(semesterEnrollment.ids.length
-        ? '<p role="status">Your enrolled semesters are currently unavailable.</p><button type="button" data-dashboard-curriculum-retry>Retry curriculum</button>'+browse
+        ? '<p role="status">Your enrolled semesters are currently unavailable.</p>'+curriculumActions
         : '<div class="lp-empty"><h2>Join a semester to see your modules</h2><p>Your existing module selections and quiz progress are kept.</p>'+browse+'</div>');
       const modules=build(enrollment,source,semesterEnrollment);
-      return frame(`${semesterEnrollment.error?`<p role="status">${escape(semesterEnrollment.error)}</p>`:''}${browse}${groups.map(semester=>{
+      const {semesterCard,moduleTile}=window.MoraEnrollmentCatalog;
+      return frame(`${semesterEnrollment.error?`<p role="status">${escape(semesterEnrollment.error)}</p>`:''}<div class="modules-semesters">${groups.map((semester,index)=>{
         const selected=modules.filter(m=>m.locations.some(l=>l.semesterId===semester.id));
-        return `<section class="lp-section" data-enrolled-semester="${escape(semester.id)}"><h2 class="mora-semester-heading">${window.MoraDesktopUI?.semesterArtwork?.(semester.id)||''}${escape(semester.label)}</h2>
-          <div class="lp-action-row"><button type="button" class="btn-home" data-semester-add-modules="${escape(semester.id)}">Add modules</button>
+        const body = `<div class="lp-action-row modules-semester-options"><button type="button" class="btn-home" data-semester-add-modules="${escape(semester.id)}">Add modules</button>
           <button type="button" class="btn-home" data-semester-toggle="${escape(semester.id)}" data-semester-action="remove" ${semesterEnrollment.pending.includes(semester.id)?'disabled':''}>Leave semester</button></div>
-          <div class="lp-tile-grid">${selected.map(module=>{
+          ${selected.length?`<div class="modules-grid">${selected.map(module=>{
             const location=module.locations.find(l=>l.semesterId===semester.id);
-            return `<article class="lp-tile enrolled-module" data-enrolled-module="${escape(module.key)}">${desktopArt(module)}<h3>${escape(module.label)}</h3>
-            ${location.available?`<button type="button" class="btn-home" data-curriculum-module="${escape(module.key)}" data-curriculum-semester="${escape(semester.id)}" data-curriculum-department="${escape(location.departmentId)}" data-curriculum-stream="${escape(location.streamId)}">Open module</button>`:'<p>No questions yet</p>'}
-            ${module.locations.some(l=>l.semesterId!==semester.id)?'<p>Unenrolling also removes this shared module from your other semesters. Quiz progress is kept.</p>':''}
-            <button type="button" class="enrollment-action" data-enrollment-toggle="${escape(module.key)}" data-enrollment-action="remove" aria-label="Unenroll ${escape(module.label)}" ${enrollment.pending?.includes(module.key)?'disabled':''}>Unenroll</button></article>`;
-          }).join('')||'<p>No modules selected in this semester. Choose Add modules.</p>'}</div></section>`;
-      }).join('')}`);
+            const saving=enrollment.pending?.includes(module.key);
+            const action=`<button type="button" class="enrollment-action" data-enrollment-toggle="${escape(module.key)}" data-enrollment-action="remove" aria-label="Unenroll ${escape(module.label)}" ${saving?'disabled':''}>${saving?'Saving…':'Unenroll'}</button>`;
+            const note=module.locations.some(l=>l.semesterId!==semester.id)?'Unenrolling also removes this shared module from your other semesters. Quiz progress is kept.':'';
+            return moduleTile({key:module.key,label:module.label,location,action,note,enrolled:true});
+          }).join('')}</div>`:'<p>No modules selected in this semester. Choose Add modules.</p>'}`;
+        return semesterCard(semester,{open:expandedSemesters.get(semester.id)??(index===0),count:selected.length,
+          id:'my-semester-'+escape(semester.id),toggle:`data-dashboard-semester="${escape(semester.id)}"`,body,enrolled:true});
+      }).join('')}</div>`);
     }
     if (!enrollment.ids.length) return frame('<div class="lp-empty"><h2>You haven’t enrolled in any modules yet</h2><p>Browse published modules to choose what you want to study.</p>'+browse+'</div>');
     const catalogStatus = source.getStatus();

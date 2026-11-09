@@ -124,27 +124,105 @@
     return {semesters,semester,semesterId,departments,departmentId,streams,streamId,joined,
       common:modules,groups:[],modules,status:source.getStatus?.()};
   }
+
+  const outlineIcons = {
+    mechanics: ['yellow', '<path d="M9 18h6M10 22h4M8.1 14.2a6 6 0 1 1 7.8 0c-.6.5-.9 1.1-.9 1.8H9c0-.7-.3-1.3-.9-1.8Z"/>'],
+    cs: ['purple', '<path d="m8 6-6 6 6 6m8-12 6 6-6 6"/>'],
+    electrical: ['orange', '<path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/>'],
+    fluid: ['blue', '<path d="M2 8c3 0 3-2 5-2s2 2 5 2 3-2 5-2 2 2 5 2M2 13c3 0 3-2 5-2s2 2 5 2 3-2 5-2 2 2 5 2M2 18c3 0 3-2 5-2s2 2 5 2 3-2 5-2 2 2 5 2"/>'],
+    materials: ['emerald', '<path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5M3 7l9 5v10"/>'],
+    math: ['pink', '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 17h1c1 0 1.5-.6 1.7-1.6l1.6-6.8C12.5 7.6 13 7 14 7h2M8 11h7"/>']
+  };
+  const artworkKeys = {
+    'statics-and-dynamics':'mechanics', 'computer-science':'cs', computerscience:'cs', computing:'cs',
+    'electrical-engineering':'electrical', 'fluid-mechanics':'fluid', 'fluid-dynamics':'fluid',
+    'material-science':'materials', 'materials-science':'materials', maths:'math', mathematics:'math'
+  };
+  const normalizeArtKey = value => String(value||'').trim().toLowerCase().replace(/[\s_]+/g,'-');
+  const chevron = '<svg class="modules-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+  function moduleTile({key,label,location,action,note='',enrolled=false}) {
+    const normalized = normalizeArtKey(key);
+    const labelKey = normalizeArtKey(label);
+    const artKey = [normalized,artworkKeys[normalized],labelKey,artworkKeys[labelKey]]
+      .find(candidate=>Object.hasOwn(outlineIcons,candidate));
+    const [tone, glyph] = artKey ? outlineIcons[artKey] : ['neutral','<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>'];
+    const name = escape(label||key);
+    const tag = location.available?'button':'div';
+    const route = location.available
+      ? `type="button" data-curriculum-module="${escape(key)}" data-curriculum-semester="${escape(location.semesterId)}" data-curriculum-department="${escape(location.departmentId)}" data-curriculum-stream="${escape(location.streamId)}"`
+      : '';
+    return `<article class="modules-tile${enrolled?' enrolled-module':''}" ${enrolled?`data-enrolled-module="${escape(key)}"`:''}>
+      <${tag} class="modules-tile-entry" ${route}>
+        <span class="modules-outline modules-outline--${tone}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyph}</svg></span>
+        <span class="modules-tile-copy"><strong>${name}</strong><small>${location.available?'Papers &amp; practice':'No questions yet'}</small></span>
+        ${location.available?chevron:''}
+      </${tag}>
+      <div class="modules-tile-actions">${note?`<p>${escape(note)}</p>`:''}${action}</div>
+    </article>`;
+  }
+  function semesterCard(semester,{open,id,toggle,count,body,enrolled=false}) {
+    const art = window.MoraDesktopUI?.semesterArtwork?.(semester.id) || '';
+    const subtitle = count===null?'Choose a department':count+' '+(count===1?'module':'modules');
+    return `<section class="modules-semester" ${enrolled?`data-enrolled-semester="${escape(semester.id)}"`:''}>
+      <h2><button type="button" class="modules-semester-toggle" ${toggle} aria-expanded="${open}" aria-controls="${id}" aria-labelledby="${id}-label" aria-describedby="${id}-count">
+        ${art}<span class="modules-semester-copy"><strong id="${id}-label">${escape(semester.label||semester.id)}</strong><small id="${id}-count">${subtitle}</small></span><span class="modules-semester-arrow">${chevron}</span>
+      </button></h2>
+      <div class="modules-semester-body" id="${id}" ${open?'':'hidden'}>${body}</div>
+    </section>`;
+  }
+  function browseTile(item,enrollment,se) {
+    const {module,semesterId,departmentId,streamId}=item;
+    const label = module.label||module.key;
+    const enrolled = enrollment.ids.includes(module.key);
+    const saving = enrollment.pending.includes(module.key);
+    const ready = enrollment.status==='ready';
+    const guest = enrollment.status==='guest';
+    const joined = se.status==='ready' && se.ids.includes(semesterId);
+    const actionLabel = saving?'Saving…':guest?'Sign in to enroll':!ready?'Enrollment unavailable':
+      enrolled?'Unenroll':!joined?'Join semester first':'Enroll';
+    const action = guest
+      ? '<button type="button" class="enrollment-action" data-catalog-sign-in>Sign in to enroll</button>'
+      : `<button type="button" class="enrollment-action" data-enrollment-toggle="${escape(module.key)}"
+        data-enrollment-action="${enrolled?'remove':'add'}" ${!ready||saving||(!enrolled&&!joined)?'disabled':''}
+        aria-label="${escape(actionLabel+' '+label)}">${actionLabel}</button>`;
+    return moduleTile({key:module.key,label,location:{semesterId,departmentId,streamId,available:module.available!==false||!!module.remoteCandidate},
+      action,note:module.autoEnroll?'Automatic enrollment · removable':item.streamLabel});
+  }
+
   function renderSemester(filters,source,enrollment,semesterEnrollment){
     const data=buildSemester(filters,source,semesterEnrollment),se=semesterEnrollment||{status:'loading',ids:[],pending:[]};
     const choices=(rows,selected,attribute,locked=false)=>`<div class="enrollment-filter" role="group">${rows.map(r=>
-      `<button type="button" ${attribute}="${escape(r.id)}" aria-pressed="${selected===r.id}" ${locked?'disabled':''}>${attribute==='data-enrollment-semester'?window.MoraDesktopUI?.semesterArtwork?.(r.id)||'':''}${escape(r.label)}</button>`).join('')}</div>`;
-    const semesterChoices=choices(data.semesters,data.semesterId,'data-enrollment-semester');
+      `<button type="button" ${attribute}="${escape(r.id)}" aria-pressed="${selected===r.id}" ${locked?'disabled':''}>${escape(r.label)}</button>`).join('')}</div>`;
     const pending=se.pending?.includes(data.semesterId),ready=se.status==='ready',joined=!!data.joined;
     const pickDepartment=data.departments.length&&!data.departmentId;
     const canJoin=!pickDepartment&&['server','cache'].includes(data.status?.source);
     const join=data.semester?`<div class="lp-action-row"><button type="button" class="btn-home" data-semester-toggle="${escape(data.semesterId)}" data-semester-action="${joined?'remove':'add'}" ${pending||(!ready&&se.status!=='guest')||(!joined&&!canJoin)?'disabled':''}>${pending?'Saving…':se.status==='guest'?'Sign in to join semester':joined?'Leave semester':'Join '+escape(data.semester.label)}</button></div>`:'';
-    return `<div class="lp-page enrollment-catalog"><div class="lp-page-head"><div><h1>Browse Modules</h1><p>Choose a semester, join it, then select your modules. Automatic modules can be removed.</p></div></div>
-      ${se.error?`<p role="status">${escape(se.error)} <button type="button" data-semester-retry>Retry</button></p>`:''}
-      ${enrollment?.error?`<p role="status">${escape(enrollment.error)} <button type="button" data-enrollment-retry>Retry enrollment</button></p>`:''}
-      <section class="lp-section"><h2 class="lp-section-title">Semesters</h2>${semesterChoices||'<p>No published semesters are available.</p>'}</section>
-      ${data.semester?`<section class="lp-section"><h2 class="lp-section-title">${escape(data.semester.label)}</h2>
+    const content = `
+      <div class="modules-semester-options">
         ${data.departments.length?'<h3>Department</h3>'+choices(data.departments,data.departmentId,'data-enrollment-department',joined):''}
         ${data.streams.length?'<h3>Stream</h3><button type="button" data-enrollment-stream="" '+(joined?'disabled':'')+'>Common modules</button>'+choices(data.streams,data.streamId,'data-enrollment-stream',joined):''}
         ${joined?'<p>Semester joined. Leave it before changing your department or stream. Your module selections and quiz progress will be kept.</p>':''}
-        ${join}${pickDepartment?'<p>Choose a department to see its modules.</p>':
-          `<div class="lp-tile-grid">${data.modules.map(item=>moduleCard(item,enrollment||{status:'loading',ids:[],pending:[]},se)).join('')||'<p>No published modules in this semester selection.</p>'}</div>`}
-      </section>`:'<p>Choose a semester to browse its modules.</p>'}</div>`;
+        ${join}
+      </div>
+      ${pickDepartment?'<p>Choose a department to see its modules.</p>':
+        data.modules.length?`<div class="modules-grid">${data.modules.map(item=>browseTile(item,enrollment||{status:'loading',ids:[],pending:[]},se)).join('')}</div>`:
+        '<p>No published modules in this semester selection.</p>'}`;
+    const cards = data.semesters.map(semester=>{
+      const open = semester.id===data.semesterId;
+      const model = open?data:buildSemester({semesterId:semester.id},source,se);
+      const count = model.departments.length&&!model.departmentId?null:model.modules.length;
+      return semesterCard(semester,{open,count,id:'browse-semester-'+escape(semester.id),
+        toggle:`data-enrollment-semester="${escape(semester.id)}" aria-pressed="${open}"`,body:open?content:''});
+    }).join('');
+    const published = ['server','cache'].includes(data.status?.source);
+    const curriculumNotice = data.status?.loading&&!published?'<p role="status">Loading published curriculum…</p>':
+      !published||data.status?.error?`<p role="status">${cards?'Showing available offline curriculum.':'Published curriculum is unavailable.'}
+        <button type="button" class="btn-home" data-catalog-curriculum-retry>Retry curriculum</button></p>`:'';
+    return `<div class="modules-page enrollment-catalog"><div class="modules-intro"><h1>Browse Modules</h1><p>Choose a semester, join it, then select your modules. Automatic modules can be removed.</p></div>
+      ${se.error?`<p role="status">${escape(se.error)} <button type="button" data-semester-retry>Retry</button></p>`:''}
+      ${enrollment?.error?`<p role="status">${escape(enrollment.error)} <button type="button" data-enrollment-retry>Retry enrollment</button></p>`:''}
+      ${curriculumNotice}<div class="modules-semesters">${cards||(curriculumNotice?'':'<p>No published semesters are available.</p>')}</div></div>`;
   }
   // Keep the earlier pure helpers available to older tooling; the app uses the semester-first view.
-  window.MoraEnrollmentCatalog={build,render,buildSemester,renderSemester};
+  window.MoraEnrollmentCatalog={build,render,buildSemester,renderSemester,semesterCard,moduleTile};
 })();

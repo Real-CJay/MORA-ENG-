@@ -110,6 +110,7 @@
     document.body.dataset.desktopApp = 'true';
     document.body.dataset.desktopScreen = screen;
     document.body.dataset.desktopStudy = String(screen === 'landing' || modules.includes(screen));
+    document.body.dataset.moduleLibrary = String(screen==='dashboard'||screen==='enrollmentCatalog');
     document.body.classList.toggle('mora-session',session);
     const active = group(screen);
     const focusedDestination = main.contains(document.activeElement) ? document.activeElement.dataset.desktopDestination : '';

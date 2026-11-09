@@ -160,7 +160,9 @@
     },
     "modules": {
       "references": [
-        "paper-modules"
+        "paper-modules",
+        "owner-modules-desktop",
+        "owner-modules-mobile"
       ],
       "cases": [
         "ready",

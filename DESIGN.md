@@ -229,17 +229,28 @@ Module artwork uses the supplied illustrations only in designated module image
 slots. Keep card surfaces neutral. The six local images cover Mathematics,
 Computer Science, Fluid Mechanics, Electrical, Material Science and Mechanics.
 
-### Modules and semesters — `paper-modules`
+### Modules and semesters — `owner-modules-desktop` and `owner-modules-mobile`
 
 Semester-first navigation with actual department/stream choices where applicable.
 Visible semester selector, membership/enrollment controls and accurate module list.
 Use the eight supplied semester lockups beside the readable labels in student
 Home, Browse Modules and My modules. Their colors are artwork, independent
 of enrollment and availability states.
-Use calm accordion rows and a `surface` trough containing white module tiles.
-Tile visual box 148x156px, 16px radius, 12px padding, 60px icon; title below, max two
-lines. Expand/collapse indication must agree with the real state. Horizontal
-overflow is confined to a deliberately scrollable trough, not the whole page.
+My Modules and Browse Modules share the same semester and module cards. On
+desktop, cap the layout at 1040px with 32px side gutters and 80px after the
+introduction. Use 28px semester corners and 20px module corners and padding.
+The grid has two columns, 24px column gaps, 16px row gaps, and 56px icon tiles.
+Below 620px, use a 430px cap, 16px card gutters, 48px after the introduction,
+24px semester corners, 18px module corners, 12px grid gaps and padding, and
+40px icon tiles. At 360px, use tighter padding, smaller icons, and wrap titles.
+Keep action buttons below each module's entry button.
+
+Semester artwork uses S1 `#334AFA`, S2 `#29CC57`, S3 `#FFC107`, S4
+`#9C51FA`, S5 `#FF7139`, S6 `#00BCD4`, S7 `#EC4899`, and S8 `#5C32FF`.
+Use the mockups' tinted outline icons in the two module grids. Full-color
+illustrations appear on the module landing screen, including on phones.
+The compact Modules screens use the 84px bottom navigation plus the safe
+area. Keep Modules active and derive Admin visibility from the current role.
 
 Do not introduce sequential locks, connector paths, fabricated module codes,
 pinning, prerequisites or reorder real curriculum data to mimic the reference.

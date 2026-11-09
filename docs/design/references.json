@@ -6,6 +6,20 @@
   "rejectedImplementation": "91842f8",
   "references": [
     {
+      "id": "owner-modules-desktop",
+      "path": "docs/design/references/owner-modules-desktop.tsx",
+      "sha256": "68b21efe01153fc1d2dacff50ad145c20b3e4e49c051dc42a728e48f464590cc",
+      "status": "owner-selected-design-input",
+      "use": "Desktop Modules dimensions, card hierarchy, and outline artwork."
+    },
+    {
+      "id": "owner-modules-mobile",
+      "path": "docs/design/references/owner-modules-mobile.tsx",
+      "sha256": "196094228a884506207c91fdef8942597ecb21acae9787fd62a9119d1b67116c",
+      "status": "owner-selected-design-input",
+      "use": "Phone Modules dimensions, two-column cards, and bottom navigation."
+    },
+    {
       "id": "owner-home-activity",
       "path": "docs/design/references/owner-home-activity.png",
       "sha256": "21203dbeb09cd1a76f8a5ccaf9188c690cd5e8223112dfd5a789dad852462dcf",
