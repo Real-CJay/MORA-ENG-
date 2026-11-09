@@ -196,6 +196,8 @@ Verify these rules with the loaded font and rendered dimensions in the
 - Use the two supplied 18px glyphs from `owner-header-icons` beside the labels
   for Sign in and Install. Use the hero's bold Inter for guest Sign in and
   the navigation's medium Inter for Install. Match glyph color to the label.
+  Home, the Modules lists and their study menus share the white Install pill
+  with a neutral border and no shadow.
 - Do not add XP/streak pills, install banners or a second floating navigation
   system merely because the reference has one. Existing functions remain reachable.
 - Normal page content: max-width 1040px with 24px side padding. At 1024px the
@@ -251,6 +253,9 @@ Use the mockups' tinted outline icons in the two module grids. Full-color
 illustrations appear on the module landing screen, including on phones.
 The compact Modules screens use the 84px bottom navigation plus the safe
 area. Keep Modules active and derive Admin visibility from the current role.
+Use a 52px Modules switcher directly under the header. Center both labels in
+the row and use medium Inter at 16px/24px on desktop and 14px/20px below 1000px.
+Overlay the 2px black active indicator on the divider.
 
 Do not introduce sequential locks, connector paths, fabricated module codes,
 pinning, prerequisites or reorder real curriculum data to mimic the reference.
@@ -266,6 +271,11 @@ paper and unit controls remain on the right. Blue primary action 48px high.
 Use the visual rhythm of Gemini's pathway without importing lesson/node behavior.
 Content counts, availability, downloads and Coming soon states remain truthful.
 Loading must resolve into content, empty or actionable failure; never a fake zero.
+Use the white canvas from first paint for Modules and study-menu deep links,
+including with the saved dark preference. Show a quiet, destination-shaped
+placeholder while the first view's data is pending. Reveal the whole view
+together once its visible local artwork and Inter are ready, with a 1.5-second
+limit for asset fallbacks. Use the existing error, offline and retry outcomes.
 
 ### You / analytics — `paper-you`
 

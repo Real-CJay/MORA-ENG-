@@ -10,8 +10,14 @@
 <meta name="apple-mobile-web-app-title" content="Mora Quiz">
 <title>Mora Quiz</title>
 <script>
-  if (/^\/(?:index\.html)?$/.test(location.pathname) && !location.hash.startsWith('#subject-') && !new URLSearchParams(location.search).has('devBlockFixture')) {
-    document.documentElement.dataset.homeStartup = '';
+  if (!new URLSearchParams(location.search).has('devBlockFixture')) {
+    const path = location.pathname;
+    const root = /^\/(?:index\.html)?$/.test(path);
+    const dataset = document.documentElement.dataset;
+    if (/^\/(catalog|dashboard)\/?$/.test(path)) dataset.studyStartup = 'modules';
+    else if (/^\/(?:semester|subjects)\/[^/]+|^\/(?:past-papers|target-quiz)\/?$/.test(path) ||
+        (root && location.hash.startsWith('#subject-'))) dataset.studyStartup = 'topic';
+    else if (root) dataset.homeStartup = '';
   }
 </script>
 <script>
@@ -85,18 +91,18 @@
 </script>
 <script>
   if (location.protocol === 'http:' || location.protocol === 'https:') {
-    document.write('<link rel="manifest" href="/manifest.json?v=166">');
+    document.write('<link rel="manifest" href="/manifest.json?v=167">');
   }
 </script>
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
-<link rel="stylesheet" href="/quiz_style.css?v=166">
-<link rel="stylesheet" href="/desktop_shell.css?v=166">
+<link rel="stylesheet" href="/quiz_style.css?v=167">
+<link rel="stylesheet" href="/desktop_shell.css?v=167">
 <link rel="preload" href="/vendor/inter/InterVariable.woff2" as="font" type="font/woff2" crossorigin media="(min-width:1000px)">
-<link rel="stylesheet" href="/desktop_ui.css?v=166">
-<link rel="stylesheet" href="/vendor/katex/katex.min.css?v=166">
-<script defer src="/vendor/katex/katex.min.js?v=166"></script>
-<script defer src="/vendor/katex/contrib/auto-render.min.js?v=166"></script>
+<link rel="stylesheet" href="/desktop_ui.css?v=167">
+<link rel="stylesheet" href="/vendor/katex/katex.min.css?v=167">
+<script defer src="/vendor/katex/katex.min.js?v=167"></script>
+<script defer src="/vendor/katex/contrib/auto-render.min.js?v=167"></script>
 </head>
 <body>
 
@@ -159,9 +165,29 @@
   <div class="study-home-grid" aria-hidden="true"><div></div><div></div></div>
   <div class="study-home-skeleton-semester" aria-hidden="true"></div>
 </section></div>
+<template id="studyLoadingTemplate">
+  <section class="study-menu-loading" data-study-loading aria-busy="true">
+    <p class="study-menu-status" role="status"></p>
+    <div class="study-menu-title-placeholder" aria-hidden="true"></div>
+    <div class="study-menu-card-placeholder" aria-hidden="true"></div>
+    <div class="study-menu-card-placeholder" aria-hidden="true"></div>
+  </section>
+</template>
 <script>
-  if ('homeStartup' in document.documentElement.dataset) {
+  const initialStudyLayout = document.documentElement.dataset.studyStartup;
+  if (initialStudyLayout) {
+    const loading = document.getElementById('studyLoadingTemplate').content.cloneNode(true);
+    loading.firstElementChild.dataset.studyLoading = initialStudyLayout;
+    loading.querySelector('[role="status"]').textContent = initialStudyLayout === 'modules' ? 'Loading modules…' : 'Loading study options…';
+    document.getElementById('app').replaceChildren(loading);
+  }
+  if (initialStudyLayout || 'homeStartup' in document.documentElement.dataset) {
     setTimeout(() => {
+      if (document.documentElement.dataset.studyStartup) {
+        const placeholder = document.querySelector('#app > [data-study-loading]');
+        if (placeholder) placeholder.outerHTML = '<section class="study-menu-load-error"><h1>Could not load this page</h1><p role="alert">Check your connection and try again.</p><button type="button" onclick="location.reload()">Retry</button></section>';
+        return;
+      }
       const placeholder = document.querySelector('#app > [data-home-loading]');
       if (!placeholder || !matchMedia('(min-width: 500px), (any-hover: hover) and (any-pointer: fine)').matches) return;
       placeholder.className = 'study-home study-home-start-error';
@@ -281,53 +307,53 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js" integrity="sha384-CLZeq1dk8+Uzrs7TVvBUdlFoV5F0DMqgRoeHa8g5wJcuPe5SkVfEvdxB0ZuzlnBQ" crossorigin="anonymous"></script>
-<script src="/quiz_data.js?v=166"></script>
-<script src="/js/curriculum_registry.js?v=166"></script>
-<script src="/js/curriculum_module_adapter.js?v=166"></script>
-<script src="/js/app_enrollment_catalog.js?v=166"></script>
-<script src="/js/app_enrollments.js?v=166"></script>
-<script src="/js/app_semester_enrollments.js?v=166"></script>
-<script src="/js/app_enrolled_dashboard.js?v=166"></script>
-<script src="/auth.js?v=166"></script>
-<script src="/js/app_progress_outbox.js?v=166"></script>
-<script src="/vendor/dompurify/purify.min.js?v=166"></script>
-<script src="/vendor/format-parser/entities.min.js?v=166"></script>
-<script src="/js/math_protocol.js?v=166"></script>
-<script src="/js/math_worker_client.js?v=166"></script>
-<script src="/js/safe_formatting.js?v=166"></script>
-<script src="/js/app_helpers.js?v=166"></script>
-<script src="/js/app_subject_loader.js?v=166"></script>
-<script src="/js/app_offline_cache.js?v=166"></script>
-<script src="/js/app_directory_data.js?v=166"></script>
-<script src="/js/app_quiz_utils.js?v=166"></script>
-<script src="/js/app_transition_helpers.js?v=166"></script>
-<script src="/js/app_subject_helpers.js?v=166"></script>
-<script src="/js/app_question_render_bridge.js?v=166"></script>
-<script src="/js/app_sample_explorer.js?v=166"></script>
-<script src="/js/curriculum_content_metadata.js?v=166"></script>
-<script src="/js/app_curriculum_admin.js?v=166"></script>
-<script src="/js/question_runtime.js?v=166"></script>
-<script src="/js/app_v2_responses.js?v=166"></script>
-<script src="/js/app_v2_attempt.js?v=166"></script>
-<script src="/js/app_published_content.js?v=166"></script>
-<script src="/js/app_smart.js?v=166"></script>
-<script src="/js/app_regrading.js?v=166"></script>
-<script src="/js/app_published_menu.js?v=166"></script>
-<script src="/js/app_v2_history_review.js?v=166"></script>
-<script src="/js/app_published_cache.js?v=166"></script>
-<script src="/js/app_content_upload.js?v=166"></script>
-<script src="/js/content_schema.js?v=166"></script>
-<script src="/js/math_catalogue.js?v=166"></script>
-<script src="/js/app_math_authoring.js?v=166"></script>
-<script src="/js/app_studio_workspace.js?v=166"></script>
-<script src="/js/app_content_studio.js?v=166"></script>
-<script src="/js/app_admin_security.js?v=166"></script>
-<script src="/js/app_admin_tabs.js?v=166"></script>
-<script src="/js/app_chat_controls.js?v=166"></script>
-<script src="/js/app_desktop_shell.js?v=166"></script>
-<script src="/js/app_desktop_ui.js?v=166"></script>
-<script src="/js/app_desktop_home.js?v=166"></script>
-<script src="/quiz_app.js?v=166"></script>
-<script src="/pwa.js?v=166"></script>
+<script src="/quiz_data.js?v=167"></script>
+<script src="/js/curriculum_registry.js?v=167"></script>
+<script src="/js/curriculum_module_adapter.js?v=167"></script>
+<script src="/js/app_enrollment_catalog.js?v=167"></script>
+<script src="/js/app_enrollments.js?v=167"></script>
+<script src="/js/app_semester_enrollments.js?v=167"></script>
+<script src="/js/app_enrolled_dashboard.js?v=167"></script>
+<script src="/auth.js?v=167"></script>
+<script src="/js/app_progress_outbox.js?v=167"></script>
+<script src="/vendor/dompurify/purify.min.js?v=167"></script>
+<script src="/vendor/format-parser/entities.min.js?v=167"></script>
+<script src="/js/math_protocol.js?v=167"></script>
+<script src="/js/math_worker_client.js?v=167"></script>
+<script src="/js/safe_formatting.js?v=167"></script>
+<script src="/js/app_helpers.js?v=167"></script>
+<script src="/js/app_subject_loader.js?v=167"></script>
+<script src="/js/app_offline_cache.js?v=167"></script>
+<script src="/js/app_directory_data.js?v=167"></script>
+<script src="/js/app_quiz_utils.js?v=167"></script>
+<script src="/js/app_transition_helpers.js?v=167"></script>
+<script src="/js/app_subject_helpers.js?v=167"></script>
+<script src="/js/app_question_render_bridge.js?v=167"></script>
+<script src="/js/app_sample_explorer.js?v=167"></script>
+<script src="/js/curriculum_content_metadata.js?v=167"></script>
+<script src="/js/app_curriculum_admin.js?v=167"></script>
+<script src="/js/question_runtime.js?v=167"></script>
+<script src="/js/app_v2_responses.js?v=167"></script>
+<script src="/js/app_v2_attempt.js?v=167"></script>
+<script src="/js/app_published_content.js?v=167"></script>
+<script src="/js/app_smart.js?v=167"></script>
+<script src="/js/app_regrading.js?v=167"></script>
+<script src="/js/app_published_menu.js?v=167"></script>
+<script src="/js/app_v2_history_review.js?v=167"></script>
+<script src="/js/app_published_cache.js?v=167"></script>
+<script src="/js/app_content_upload.js?v=167"></script>
+<script src="/js/content_schema.js?v=167"></script>
+<script src="/js/math_catalogue.js?v=167"></script>
+<script src="/js/app_math_authoring.js?v=167"></script>
+<script src="/js/app_studio_workspace.js?v=167"></script>
+<script src="/js/app_content_studio.js?v=167"></script>
+<script src="/js/app_admin_security.js?v=167"></script>
+<script src="/js/app_admin_tabs.js?v=167"></script>
+<script src="/js/app_chat_controls.js?v=167"></script>
+<script src="/js/app_desktop_shell.js?v=167"></script>
+<script src="/js/app_desktop_ui.js?v=167"></script>
+<script src="/js/app_desktop_home.js?v=167"></script>
+<script src="/quiz_app.js?v=167"></script>
+<script src="/pwa.js?v=167"></script>
 </body>
 </html>

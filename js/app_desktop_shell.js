@@ -9,6 +9,11 @@
   const you = ['analytics','history','stats','weakAreas','achievements','leaderboards','profile'];
   const modules = ['dashboard','enrollmentCatalog','curriculumModules','subjectHome','categorySubjects',
     'pastpaperHome','paperHome','home','targetHome','viewAll','questionDirectory'];
+  const topicMenus = ['subjectHome','categorySubjects','pastpaperHome','paperHome','home','targetHome'];
+  function studyMenu(screen) {
+    if (screen === 'dashboard' || screen === 'enrollmentCatalog') return 'modules';
+    return topicMenus.includes(screen) ? 'topic' : '';
+  }
   const navIcons = {
     landing: '<path d="M2 7.4 8 2l6 5.4V14H9.8V9.5H6.2V14H2z"/>',
     enrollmentCatalog: '<rect x="1.7" y="5" width="9.2" height="9.1" rx="1.2"/><path d="m4.1 9.7 1.4 1.4L8.4 8M5.2 3.5l.2-.7a1.3 1.3 0 0 1 1.6-.9l6 1.7a1.3 1.3 0 0 1 .9 1.6l-1.5 5.1"/>',
@@ -110,7 +115,9 @@
     document.body.dataset.desktopApp = 'true';
     document.body.dataset.desktopScreen = screen;
     document.body.dataset.desktopStudy = String(screen === 'landing' || modules.includes(screen));
-    document.body.dataset.moduleLibrary = String(screen==='dashboard'||screen==='enrollmentCatalog');
+    const layout = studyMenu(screen);
+    document.body.dataset.studyMenu = layout;
+    document.body.dataset.moduleLibrary = String(layout==='modules');
     document.body.classList.toggle('mora-session',session);
     const active = group(screen);
     const focusedDestination = main.contains(document.activeElement) ? document.activeElement.dataset.desktopDestination : '';
@@ -147,5 +154,5 @@
     if(timer){timer.classList.add('demo-session-timer');root.querySelector('.demo-session-timer')?.remove();root.querySelector('.demo-session-info')?.prepend(timer);}
   }
   function sync(value) { context = value; refresh(); }
-  window.MoraDesktopShell = {sync,refresh,refreshSession,mountSessionControls};
+  window.MoraDesktopShell = {sync,refresh,refreshSession,mountSessionControls,studyMenu};
 })();

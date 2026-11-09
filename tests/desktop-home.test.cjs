@@ -56,8 +56,8 @@ test('a completed session marks the same weekday that contributes to the Home pr
 test('pre-router desktop render starts Home reads without mounting a view on a deep link',()=>{
  const app=fs.readFileSync('quiz_app.js','utf8');
  const start=app.indexOf('function _doRenderApp()'), end=app.indexOf('  syncRouteFromState();',start);
- const calls=[], c={state:{screen:'landing'},window:{MoraDesktopHome:{isDesktop:()=>true}},_routerReady:false,
-  canUseAppHistory:()=>true,document:{documentElement:{dataset:{homeStartup:''}}},renderLanding:()=>calls.push('home')};
+ const calls=[], c={state:{screen:'landing'},window:{MoraDesktopHome:{isDesktop:()=>true}},_routerReady:false,_pendingStudyEntry:null,
+  canUseAppHistory:()=>true,document:{body:{dataset:{}},documentElement:{dataset:{homeStartup:''}}},renderLanding:()=>calls.push('home')};
  vm.createContext(c);vm.runInContext(app.slice(start,end)+'calls.push("mount");}',Object.assign(c,{calls}));
  c._doRenderApp();assert.deepEqual(calls,['home']);
  delete c.document.documentElement.dataset.homeStartup;c._doRenderApp();assert.deepEqual(calls,['home']);

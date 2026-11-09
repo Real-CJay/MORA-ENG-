@@ -65,15 +65,20 @@ test('production dashboard wrapper renders account enrollment without reading or
   vm.runInContext(auth.slice(auth.indexOf('async function renderDashboard()'),auth.indexOf('async function renderProfilePage()')),e.c);
   const html=await e.c.renderDashboard();assert.match(html,/Synthetic fluid/);assert.doesNotMatch(html,/Synthetic math/);
 });
-test('dashboard refreshes enrollment once per navigation or account generation',()=>{
+test('Modules views wait for enrollment and avoid duplicate reads',()=>{
   const app=read('quiz_app.js');
-  const start=app.indexOf("else if (state.screen === 'dashboard')");
-  const branch=app.slice(start,app.indexOf("else if (state.screen === 'profile')",start)).replace(/^else if/,'if');
-  let refreshes=0;
-  const c={state:{screen:'dashboard'},_navigationEpoch:1,authGeneration:1,_dashboardEnrollmentRefreshKey:'',
-    window:{MoraEnrollments:{refresh:()=>refreshes++}},app:{innerHTML:''},renderAsyncPage(){},renderDashboard(){}};
-  vm.createContext(c);vm.runInContext('function drawDashboard(){'+branch+'}',c);
-  c.drawDashboard();c.drawDashboard();assert.equal(refreshes,1);
-  c._navigationEpoch++;c.drawDashboard();assert.equal(refreshes,2);
-  c.authGeneration++;c.drawDashboard();assert.equal(refreshes,3);
+  const start=app.indexOf("  if (studyLayout === 'modules')");
+  const branch=app.slice(start,app.indexOf("  if (state.screen === 'landing')",start));
+  const pending=app.slice(app.indexOf('function enrollmentReadPending('),app.indexOf('function renderAsyncPage('));
+  let status='idle',refreshes=0,loading=0,commits=0;
+  const c={state:{screen:'enrollmentCatalog'},studyLayout:'modules',_navigationEpoch:1,authGeneration:1,_moduleEnrollmentRefreshKey:'',
+    window:{MoraEnrollments:{snapshot:()=>({status}),refresh:()=>{refreshes++;status='loading';}}},
+    app:{},showStudyMenuLoading(){loading++;},commitStudyMenu(){commits++;},
+    renderEnrollmentCatalog(){},renderDashboard(){},renderAsyncPage(html,commit){commit(html);}};
+  vm.createContext(c);vm.runInContext(pending+'function drawModules(){'+branch+'}',c);
+  c.drawModules();c.drawModules();assert.equal(refreshes,1);assert.equal(loading,2);assert.equal(commits,0);
+  status='ready';c.drawModules();assert.equal(commits,1);
+  c.state.screen='dashboard';c._navigationEpoch++;c.drawModules();assert.equal(refreshes,2);
+  c.authGeneration++;c.drawModules();assert.equal(refreshes,2);
+  status='error';c.drawModules();assert.equal(commits,2);
 });

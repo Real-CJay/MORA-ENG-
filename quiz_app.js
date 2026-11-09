@@ -282,18 +282,6 @@ var formatTime = MoraQuizUtils.formatTime;
 var unitClass = MoraQuizUtils.unitClass;
 var clampQuestionCount = MoraQuizUtils.clampQuestionCount;
 
-const MoraTransitionHelpers = window.MoraTransitionHelpers;
-if (!MoraTransitionHelpers) {
-  throw new Error('MoraTransitionHelpers must load before quiz_app.js');
-}
-var SUBJECT_TRANSITIONS = MoraTransitionHelpers.SUBJECT_TRANSITIONS;
-var TRANSITION_SEEN_KEY = MoraTransitionHelpers.TRANSITION_SEEN_KEY;
-var hasSeenTransition = MoraTransitionHelpers.hasSeenTransition;
-var markTransitionSeen = MoraTransitionHelpers.markTransitionSeen;
-var wait = MoraTransitionHelpers.wait;
-var preloadImage = MoraTransitionHelpers.preloadImage;
-var preloadSubjectTransitionAssets = MoraTransitionHelpers.preloadSubjectTransitionAssets;
-
 const MoraSubjectHelpers = window.MoraSubjectHelpers;
 if (!MoraSubjectHelpers) {
   throw new Error('MoraSubjectHelpers must load before quiz_app.js');
@@ -2183,8 +2171,70 @@ function applyScrollReveal() {
 let _renderScheduled = false;
 let _renderEpoch = 0;
 let _navigationEpoch = 0, _navigationKey = '', _subjectEntryEpoch = 0;
-let _dashboardEnrollmentRefreshKey = '';
+let _moduleEnrollmentRefreshKey = '';
 let _historyLoadEpoch = 0;
+let _pendingStudyEntry = null;
+
+function showStudyMenuLoading(app, layout) {
+  if (app.firstElementChild?.dataset.studyLoading === layout) return;
+  const loading = document.getElementById('studyLoadingTemplate').content.cloneNode(true);
+  loading.firstElementChild.dataset.studyLoading = layout;
+  loading.querySelector('[role="status"]').textContent = layout === 'modules' ? 'Loading modules…' : 'Loading study options…';
+  app.replaceChildren(loading);
+}
+
+const studyMenuAssets = new Map();
+function studyMenuAsset(key, load) {
+  if (!studyMenuAssets.has(key)) {
+    const asset = {status:'loading'};
+    studyMenuAssets.set(key, asset);
+    let timer;
+    asset.ready = Promise.race([
+      Promise.resolve().then(load),
+      new Promise(resolve => { timer = setTimeout(() => resolve(false), 1500); })
+    ]).then(ok => { asset.status = ok ? 'ready' : 'failed'; },
+      () => { asset.status = 'failed'; }).finally(() => clearTimeout(timer));
+  }
+  return studyMenuAssets.get(key);
+}
+
+function commitStudyMenu(app, layout, html) {
+  const markup = document.createElement('template');
+  markup.innerHTML = html;
+  const artwork = [...markup.content.querySelectorAll('img:is(.mora-module-art,.mora-semester-art)')]
+    .filter(img => !img.closest('[hidden]'))
+    .map(img => {
+      const asset = studyMenuAsset(img.src, () => {
+        const image = new Image();
+        image.src = img.src;
+        return image.decode().then(() => true);
+      });
+      return {img, asset};
+    });
+  const assets = artwork.map(({asset}) => asset);
+  if (document.fonts && !document.fonts.check('500 16px "Mora Inter"')) {
+    assets.push(studyMenuAsset('Mora Inter', () => document.fonts.load('500 16px "Mora Inter"')));
+  }
+  const epoch = _renderEpoch, generation = authGeneration;
+  const commit = () => {
+    if (epoch !== _renderEpoch || generation !== authGeneration) return;
+    for (const {img, asset} of artwork) {
+      if (asset.status !== 'failed') continue;
+      if (img.classList.contains('mora-module-art')) img.outerHTML = window.MoraDesktopUI?.artwork(state.currentSubject) || '';
+      else img.remove();
+    }
+    app.replaceChildren(markup.content);
+    finishAppRender(app, false);
+  };
+  const pending = assets.filter(asset => asset.status === 'loading');
+  if (!pending.length) return commit();
+  showStudyMenuLoading(app, layout);
+  Promise.all(pending.map(asset => asset.ready)).then(commit);
+}
+
+function enrollmentReadPending(service) {
+  return ['idle','loading'].includes(service?.snapshot()?.status);
+}
 
 function renderAsyncPage(promise, commit) {
   const epoch = _renderEpoch, generation = authGeneration, screen = state.screen;
@@ -2272,23 +2322,38 @@ function getDesktopSessionState() {
 
 function navigateDesktopPage(screen) {
   if (isActiveQuizScreen()) { requestLeaveActiveQuizToScreen(screen); return; }
+  if (_pendingStudyEntry) {
+    _pendingStudyEntry = null;
+    _subjectEntryEpoch++;
+  }
   state.screen = screen;
   renderApp();
 }
 function _doRenderApp() {
   const desktopLanding = state.screen === 'landing' && window.MoraDesktopHome?.isDesktop();
+  if (_pendingStudyEntry?.()) {
+    document.body.dataset.studyEntryLoading = '';
+    showStudyMenuLoading(document.getElementById('app'), 'topic');
+    return;
+  }
+  _pendingStudyEntry = null;
+  delete document.body.dataset.studyEntryLoading;
   // Auth can render before the router owns navigation. Keep the initial shell
   // in place while starting Home reads, and let deep links choose their own view.
   if (desktopLanding && !_routerReady && canUseAppHistory()) {
     if ('homeStartup' in document.documentElement.dataset) renderLanding();
     return;
   }
+  const startup = document.documentElement.dataset.studyStartup;
+  if (startup && !_routerReady && canUseAppHistory()) return;
   syncRouteFromState();
   window.MoraDesktopShell?.sync({screen:state.screen, readAdmin:()=>typeof isAdmin==='function' && isAdmin(), navigate:navigateDesktopPage,readSession:getDesktopSessionState});
   delete document.documentElement.dataset.homeStartup;
+  delete document.documentElement.dataset.studyStartup;
   const app = document.getElementById('app');
   const back = document.getElementById('nav-back');
   const animateView = state.screen !== 'quiz';
+  const studyLayout = window.MoraDesktopShell?.studyMenu?.(state.screen);
   if (app) app.classList.remove('app-view-enter');
   if (state.screen === 'landing') {
     back.innerHTML = '';
@@ -2324,7 +2389,8 @@ function _doRenderApp() {
 
   if (app && needsBundledSubjectData(state.screen,state.v2Attempt) &&
       !isSubjectLoaded(state.currentSubject)) {
-    app.innerHTML = renderSubjectLoading();
+    if (getSubjectLoadError(state.currentSubject) || !studyLayout) app.innerHTML = renderSubjectLoading();
+    else showStudyMenuLoading(app, studyLayout);
     if (getSubjectLoadError(state.currentSubject)) return;
     ensureSubjectData(state.currentSubject)
       .then(() => {
@@ -2334,6 +2400,40 @@ function _doRenderApp() {
         if (screenNeedsSubjectData(state.screen)) renderApp();
       });
     return;
+  }
+
+  if (studyLayout === 'topic') {
+    const remote = state.remoteCatalog;
+    if (state.screen === 'subjectHome' && state.curriculumRoute?.placementId &&
+        (remote?.placementId !== state.curriculumRoute.placementId || remote.status === 'loading' ||
+          (['units','targetNormal','targetHard'].includes(remote.view) && remote.progressStatus === 'loading'))) {
+      return showStudyMenuLoading(app, studyLayout);
+    }
+    const renderMenu = {
+      subjectHome:renderSubjectHome, categorySubjects:renderCategorySubjects,
+      pastpaperHome:renderPastpaperHome, paperHome:renderPaperHome, home:renderHome, targetHome:renderTargetHome
+    }[state.screen];
+    return commitStudyMenu(app, studyLayout, renderMenu());
+  }
+
+  if (studyLayout === 'modules') {
+    const mine = state.screen === 'dashboard';
+    const services = [window.MoraEnrollments,window.MoraSemesterEnrollments];
+    const refreshKey = `${_navigationEpoch}:${authGeneration}`;
+    if (_moduleEnrollmentRefreshKey !== refreshKey) {
+      _moduleEnrollmentRefreshKey = refreshKey;
+      for (const service of services) {
+        const status = service?.snapshot()?.status;
+        if (status === 'idle' || (mine && status !== 'loading')) service?.refresh();
+      }
+    }
+    const catalog = window.MoraCurriculum?.getStatus();
+    if (services.some(enrollmentReadPending) || (catalog?.loading && !['server','cache'].includes(catalog.source))) {
+      return showStudyMenuLoading(app, studyLayout);
+    }
+    const commit = html => commitStudyMenu(app, studyLayout, html);
+    if (mine) return renderAsyncPage(renderDashboard(), commit);
+    return commit(renderEnrollmentCatalog());
   }
 
   if (state.screen === 'landing') {
@@ -2348,13 +2448,6 @@ function _doRenderApp() {
     }
   }
   else if (state.screen === 'curriculumModules') app.innerHTML = renderCurriculumModules();
-  else if (state.screen === 'enrollmentCatalog') app.innerHTML = renderEnrollmentCatalog();
-  else if (state.screen === 'subjectHome') app.innerHTML = renderSubjectHome();
-  else if (state.screen === 'categorySubjects') app.innerHTML = renderCategorySubjects();
-  else if (state.screen === 'pastpaperHome') app.innerHTML = renderPastpaperHome();
-  else if (state.screen === 'paperHome') app.innerHTML = renderPaperHome();
-  else if (state.screen === 'home') app.innerHTML = renderHome();
-  else if (state.screen === 'targetHome') app.innerHTML = renderTargetHome();
   else if (state.screen === 'quiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderQuiz();
   else if (state.screen === 'results') app.innerHTML = state.v2Attempt ? renderV2Results() : renderResults();
   else if (state.screen === 'allDone') app.innerHTML = renderAllDone();
@@ -2365,16 +2458,6 @@ function _doRenderApp() {
   else if (state.screen === 'stats') {
     app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
     renderAsyncPage(renderStats(), html => { app.innerHTML = html; applyScrollReveal(); });
-  }
-  else if (state.screen === 'dashboard') {
-    const refreshKey = `${_navigationEpoch}:${authGeneration}`;
-    if (_dashboardEnrollmentRefreshKey !== refreshKey) {
-      _dashboardEnrollmentRefreshKey = refreshKey;
-      window.MoraEnrollments?.refresh();
-      window.MoraSemesterEnrollments?.refresh();
-    }
-    app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
-    renderAsyncPage(renderDashboard(), html => { app.innerHTML = html; applyScrollReveal(); });
   }
   else if (state.screen === 'profile') {
     app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
@@ -2416,7 +2499,7 @@ function _doRenderApp() {
   else if (state.screen === 'examQuiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderExamQuiz();
   else if (state.screen === 'quizLoading') app.innerHTML = '<p role="status">Loading verified questions…</p>';
   else if (state.screen === 'viewAll') app.innerHTML = renderViewAll();
-  if (['landing','curriculumModules','enrollmentCatalog'].includes(state.screen)) {
+  if (['landing','curriculumModules'].includes(state.screen)) {
     const catalogStatus = window.MoraCurriculum?.getStatus();
     if (catalogStatus?.error) {
       const notice=document.createElement('div');notice.setAttribute('role','status');
@@ -2428,6 +2511,10 @@ function _doRenderApp() {
       const notice=document.createElement('p');notice.setAttribute('role','alert');notice.textContent=state.curriculumError;app.prepend(notice);
     }
   }
+  finishAppRender(app, animateView);
+}
+
+function finishAppRender(app, animateView) {
     if (state.v2Attempt && (state.screen === 'quiz' || state.screen === 'examQuiz')) hydrateV2Question();
   if (state.v2Attempt && state.screen === 'results' && state.showReview) hydrateV2Review();
   let blockRenderHydration = null;
@@ -2533,15 +2620,17 @@ function enterSubjectMode(subjectKey, destination = 'subjectHome', options = {})
     renderApp();
     return;
   }
+  // Capture the navigation generation after the placement chosen by the caller
+  // has been recorded. The current route owns the shell while the menu loads.
+  renderApp();
   const entryEpoch = ++_subjectEntryEpoch, navigationEpoch = _navigationEpoch, generation = authGeneration;
   const entryIsCurrent = () => entryEpoch === _subjectEntryEpoch && navigationEpoch === _navigationEpoch && generation === authGeneration;
   const finish = () => {
     if (!entryIsCurrent()) return;
+    _pendingStudyEntry = null;
     if (!SUBJECTS[subjectKey] || subjectTotalCount(subjectKey) === 0) {
-      if (state.screen !== 'landing' && state.screen !== 'curriculumModules') {
-        state.curriculumError = 'This module has no available questions yet.';
-        renderApp();
-      }
+      state.curriculumError = 'This module has no available questions yet.';
+      renderApp();
       return;
     }
     state.currentSubject = subjectKey;
@@ -2569,23 +2658,14 @@ function enterSubjectMode(subjectKey, destination = 'subjectHome', options = {})
     finish();
     return;
   }
+  _pendingStudyEntry = entryIsCurrent;
   const loadData = ensureSubjectData(subjectKey).catch(() => null);
   const loadHistory = dbLoadAnswerHistory(subjectKey)
     .then(h => { if (entryIsCurrent()) answerHistory = h; })
     .catch(() => { if (entryIsCurrent()) answerHistory = {}; });
   if (typeof dbLoadFlags === 'function')       dbLoadFlags(subjectKey).catch(() => {});
   if (typeof dbLoadPerformance === 'function') dbLoadPerformance(subjectKey).catch(() => {});
-  const splash = SUBJECT_TRANSITIONS[subjectKey];
-  if (!splash || hasSeenTransition(subjectKey)) {
-    Promise.allSettled([loadData, loadHistory]).finally(finish);
-    return;
-  }
-  markTransitionSeen(subjectKey);
-  Promise.race([preloadImage(rootAssetPath(splash.image)), wait(900)]).finally(() => {
-    if (!entryIsCurrent()) return;
-    showSubjectTransition(splash);
-    setTimeout(() => Promise.allSettled([loadData, loadHistory]).finally(finish), 240);
-  });
+  Promise.allSettled([loadData, loadHistory]).finally(finish);
 }
 
 window.enterSubject = enterSubject;
@@ -2915,7 +2995,10 @@ document.addEventListener('click', event => {
     event.preventDefault();
     if (dashboardAction.hasAttribute('data-dashboard-catalog')) { state.screen='enrollmentCatalog';renderApp(); }
     else if (dashboardAction.hasAttribute('data-dashboard-sign-in')) showAuthModal('login');
-    else if (dashboardAction.hasAttribute('data-dashboard-enrollment-retry')) window.MoraEnrollments?.refresh();
+    else if (dashboardAction.hasAttribute('data-dashboard-enrollment-retry')) {
+      window.MoraEnrollments?.refresh();
+      if (window.MoraSemesterEnrollments?.snapshot().status === 'error') window.MoraSemesterEnrollments.refresh();
+    }
     else window.MoraCurriculum?.refresh();
     return;
   }
@@ -3070,26 +3153,6 @@ document.addEventListener('click', event => {
 
   renderApp();
 });
-
-function showSubjectTransition(config) {
-  document.getElementById('subjectTransition')?.remove();
-  const overlay = document.createElement('div');
-  overlay.id = 'subjectTransition';
-  overlay.className = 'subject-transition-overlay';
-  overlay.innerHTML = `
-    <div class="subject-transition-card">
-      <div class="subject-transition-title">${config.title}</div>
-      <img class="subject-transition-img" src="${rootAssetPath(config.image)}" alt="${config.title}" loading="eager" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
-      <div class="subject-transition-fallback" style="display:none;">Add image: ${config.image}</div>
-      ${config.caption ? `<div class="subject-transition-caption">${config.caption}</div>` : ''}
-    </div>
-  `;
-  document.body.appendChild(overlay);
-  setTimeout(() => overlay.classList.add('closing'), 1650);
-  setTimeout(() => {
-    overlay.remove();
-  }, 2000);
-}
 
 function renderUnitChipPicker({ units, sourcePool, selected, answeredIds, toggleFn, accent, emptyLabel = 'Coming soon' }) {
   const unitIds = Object.keys(units).map(Number).sort((a, b) => {

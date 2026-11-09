@@ -42,7 +42,8 @@ test('ordinary navigation is immediate; active attempts use the existing confirm
  const app=fs.readFileSync('quiz_app.js','utf8');
  const fn=app.slice(app.indexOf('function navigateDesktopPage('),app.indexOf('function _doRenderApp()'));
  let active=false,renders=0;const calls=[],state={screen:'landing'};
- const c={state,isActiveQuizScreen:()=>active,requestLeaveActiveQuizToScreen:id=>calls.push(id),renderApp:()=>renders++};
+ const c={state,_pendingStudyEntry:()=>true,_subjectEntryEpoch:4,isActiveQuizScreen:()=>active,requestLeaveActiveQuizToScreen:id=>calls.push(id),renderApp:()=>renders++};
  vm.createContext(c);vm.runInContext(fn,c);c.navigateDesktopPage('analytics');assert.equal(state.screen,'analytics');assert.equal(renders,1);assert.equal(calls.length,0);
+ assert.equal(c._pendingStudyEntry,null);assert.equal(c._subjectEntryEpoch,5);
  active=true;state.screen='quiz';c.navigateDesktopPage('landing');assert.equal(state.screen,'quiz');assert.deepEqual(calls,['landing']);assert.equal(renders,1);
 });
