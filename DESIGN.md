@@ -311,6 +311,12 @@ Content counts, availability, downloads and Coming soon states remain truthful.
 The locally verified study menus use the [white canvas and startup
 behavior](#loading-and-recovery). The composition dimensions above remain targets.
 
+The module landing uses the reviewed winding path with raised platforms and a
+sticky action dock. Topic Mastery groups real unit and target practice. Exam
+Archives uses plain year headings with separate platforms for distinct batches.
+Start, practice setup, and paper actions use the existing study flows. The mascot
+artwork and behavior are reviewed separately in the local mascot lab.
+
 ### You / analytics — `paper-you`
 
 White/neutral summary; no green weekly banner. Existing activity/history/weak

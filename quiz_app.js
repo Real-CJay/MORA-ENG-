@@ -2515,6 +2515,7 @@ function _doRenderApp() {
 }
 
 function finishAppRender(app, animateView) {
+  window.MoraDesktopUI?.mountModulePath?.(app);
     if (state.v2Attempt && (state.screen === 'quiz' || state.screen === 'examQuiz')) hydrateV2Question();
   if (state.v2Attempt && state.screen === 'results' && state.showReview) hydrateV2Review();
   let blockRenderHydration = null;
@@ -2859,7 +2860,9 @@ document.addEventListener('click', event => {
     if(!['home','unitwise','papers','units','targets','targetNormal','targetHard'].includes(view)||!state.remoteCatalog)return;
     state.remoteCatalog.view=view;
     if(['units','targetNormal','targetHard'].includes(view)){
-      state.remoteCatalog.selectedUnitIds=remoteMenuUnits().filter(u=>u.questionCount).map(u=>u.unitKey);
+      const units=remoteMenuUnits().filter(u=>u.questionCount).map(u=>u.unitKey);
+      const unit=Number(remoteView.getAttribute('data-path-unit'));
+      state.remoteCatalog.selectedUnitIds=units.includes(unit)?[unit]:units;
       state.remoteCatalog.practiceMode='standard';state.remoteCatalog.practiceCount=20;
       loadRemotePracticeProgress();
     }
@@ -3132,13 +3135,15 @@ document.addEventListener('click', event => {
   } else if (action === 'targetHome') {
     state.categoryEntry = '';
     state.appMode = 'target';
-    state.targetHardOnly = false;
+    state.targetHardOnly = actionEl.hasAttribute('data-path-hard');
     state.topics = Object.keys(SUBJECTS[state.currentSubject].units).map(Number);
     state.screen = 'targetHome';
   } else if (action === 'pastpaperUnits') {
     state.categoryEntry = '';
     state.appMode = 'pastpaper';
-    state.topics = Object.keys(SUBJECTS[state.currentSubject].units).map(Number);
+    const units = Object.keys(SUBJECTS[state.currentSubject].units).map(Number);
+    const unit = Number(actionEl.getAttribute('data-path-unit'));
+    state.topics = units.includes(unit) ? [unit] : units;
     state.screen = 'home';
   } else if (action === 'fullPapers') {
     state.categoryEntry = '';
@@ -4471,6 +4476,30 @@ function renderCategorySubjects() {
 function renderSubjectHome() {
   if (isRemoteModule()) return renderRemoteSubjectHome();
   const s = subj();
+  if(window.MoraDesktopUI?.modulePath){
+    const key=s.key||state.currentSubject;
+    const action=(attributes,label)=>`<button type="button" class="mora-path-action" ${attributes}>${label}</button>`;
+    const units=Object.entries(s.units).map(([id,label])=>{
+      const pool=getPastUnitPoolByUnit(id,s);
+      return {key:id,label,count:pool.length,completed:pool.every(q=>Object.hasOwn(answerHistory,q.id)),
+        actions:action(`data-nav-action="pastpaperUnits" data-path-unit="${Number(id)}"`,'Open unit practice')};
+    }).filter(item=>item.count);
+    const targets=[['Normal Target Questions',s.targetNormal,''],['Hard Target Questions',s.targetHard,'data-path-hard']]
+      .filter(([,pool])=>pool.length).map(([label,pool,variant])=>({key:label,label,count:pool.length,
+        actions:action(`data-nav-action="targetHome" ${variant}`,'Open target practice')}));
+    const papers=[...new Set(s.pastPaper.map(q=>q.year))].map(year=>{
+      const pool=getPastPaperPoolByYear(year,s);
+      return {key:year,year,label:year||'Past paper',count:pool.length,completed:pool.every(q=>Object.hasOwn(answerHistory,q.id)),
+        actions:action(`data-paper="${escapeHTML(year)}" onclick="startPaper(this.dataset.paper)"`,'Start paper')};
+    });
+    const published=state.curriculumRoute?.placementId&&state.curriculumRoute.placementId===state.remoteCatalog?.placementId&&
+      (state.remoteCatalog.entries?.length||state.remoteCatalog.status==='error');
+    return window.MoraDesktopUI.modulePath({key,placement:state.curriculumRoute?.placementId,label:s.label,description:s.desc,
+      mastery:[{title:'Unit-wise past papers',items:units},{title:'Additional practice',items:targets}],papers,
+      notice:published?'<details class="mora-path-notice"><summary>Published quizzes</summary>'+renderRemoteCatalogCards()+'</details>':'',
+      practiceActions:units.length?action('data-nav-action="pastpaperUnits"','Set up mixed practice'):'',
+      archiveActions:papers.length?action('data-nav-action="fullPapers"','All paper actions and downloads'):''});
+  }
   const unitwiseCount = subjectCount(s.key, 'pastUnit') + subjectCount(s.key, 'allTarget');
   const paperCount = subjectCount(s.key, 'pastPaper');
   const noUnitwise = unitwiseCount === 0;
@@ -4522,6 +4551,26 @@ function renderRemoteSubjectHome() {
   const info=window.MoraCurriculum?.getModuleInfo(state.currentSubject,route?.placementId);
   if(!info)return '<p role="alert">This module is unavailable.</p>';
   const view=state.remoteCatalog?.view;
+  const catalog=state.remoteCatalog;
+  if(window.MoraDesktopUI?.modulePath&&(!view||view==='home')&&['ready','offline'].includes(catalog?.status)){
+    const action=(attributes,label)=>`<button type="button" class="mora-path-action" ${attributes}>${label}</button>`;
+    const unitGroup=(bucket,dest)=>window.MoraPublishedMenu.unitGroups(catalog.entries,catalog.authored,bucket)
+      .filter(unit=>unit.questionCount).map(unit=>({key:`${bucket}:${unit.unitKey}`,label:unit.label,count:unit.questionCount,
+        actions:action(`data-remote-view="${dest}" data-path-unit="${unit.unitKey}"`,'Open unit practice')}));
+    const authoredPapers=new Map((catalog.authored?.papers||[]).map(paper=>[paper.id,paper.paper_key]));
+    const papers=catalog.entries.filter(item=>item.bucket==='pastPaper').map(item=>({key:item.id,
+      year:authoredPapers.get(item.id),label:item.label,count:item.questionCount,
+      actions:action(`data-remote-entry="${escapeHTML(item.id)}" data-remote-bucket="pastPaper"`,'Start paper')}));
+    const units=unitGroup('pastUnit','units');
+    return window.MoraDesktopUI.modulePath({key:state.currentSubject,placement:route?.placementId,label:info.label,description:info.desc||'',papers,
+      mastery:[{title:'Unit-wise past papers',items:units},{title:'Normal target practice',items:unitGroup('targetNormal','targetNormal')},
+        {title:'Hard target practice',items:unitGroup('targetHard','targetHard')}],
+      notice:(catalog.status==='offline'?'<p class="mora-path-notice" role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
+        (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
+        (!catalog.entries.length&&catalog.status==='ready'?'<p class="mora-path-notice"><button type="button" data-remote-retry>Refresh published content</button></p>':''),
+      practiceActions:units.length?action('data-remote-view="units"','Set up mixed practice'):'',
+      archiveActions:papers.length?action('data-remote-view="papers"','All paper actions and downloads'):''});
+  }
   const practiceTitle={units:'Past Paper Questions',targetNormal:'Normal Target Questions',targetHard:'Hard Target Questions'}[view];
   if(window.MoraDesktopUI?.isDesktop()&&!practiceTitle)return window.MoraDesktopUI.modulePage({key:state.currentSubject,label:info.label,description:info.desc||'Choose a paper or practice mode.',cards:renderRemoteModeMenu()});
   const artwork=practiceTitle?'':'<span class="compact-module-art">'+(window.MoraDesktopUI?.moduleArtwork?.(state.currentSubject,info.label)||'')+'</span>';

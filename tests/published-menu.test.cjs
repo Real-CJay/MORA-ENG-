@@ -42,6 +42,19 @@ test('automatic menu uses all four published buckets, source years, unit members
   h.state.remoteCatalog.view='targetHard';assert.deepEqual(Array.from(h.ctx.remoteMenuUnits(),g=>g.questionCount),[0,1,0]);
   assert.equal(h.ctx.SUBJECTS.synthetic,undefined);
 });
+test('published module path uses verified counts, authored year and existing entry actions',async()=>{
+  const h=harness();await h.ctx.loadRemoteCatalog();
+  let path;
+  h.ctx.window.MoraDesktopUI={modulePath:value=>{path=value;return 'synthetic path';}};
+  assert.equal(h.ctx.renderRemoteSubjectHome(),'synthetic path');
+  assert.deepEqual(Array.from(path.mastery[0].items,item=>item.count),[2,1]);
+  assert.match(path.mastery[0].items[0].actions,/data-remote-view="units" data-path-unit="1"/);
+  assert.equal(path.papers.length,2);
+  assert.equal(new Set(Array.from(path.papers,paper=>paper.key)).size,2);
+  assert(path.papers.some(paper=>String(paper.year).includes('2025')));
+  assert.match(path.papers[0].actions,/data-remote-entry="[^" ]+" data-remote-bucket="pastPaper"/);
+  assert.match(path.archiveActions,/data-remote-view="papers"/);
+});
 test('new modules and every menu level inherit safe colour-coded cards',async()=>{
   const h=harness();
   h.ctx.window.MoraCurriculum.getModuleInfo=()=>({label:'Synthetic new module',color:'#a78bfa'});

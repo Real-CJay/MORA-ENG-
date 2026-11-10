@@ -41,6 +41,28 @@ test('session arrows recheck engine permissions and preserve the unique live tim
  f.c.document.querySelector('[aria-label="Exit session"]').click();assert.equal(exit,1);
  f.setDesktop(false);f.shell.refreshSession();f.paint('<span id="quiz-timer">Mobile timer</span>');assert.equal(f.c.document.getElementById('desktopSessionNav').hidden,true);assert.equal(f.c.document.querySelectorAll('#quiz-timer').length,1);}finally{f.dom.window.close()}
 });
+test('module path preserves batch identity, switches modes and restores selection after render',()=>{
+ const f=fixture();try{
+  const app=f.c.document.getElementById('app');
+  const papers=[
+   {key:'batch-a',year:'Batch A (2025)',label:'Batch A',count:1,actions:'<button data-paper="a">Start A</button>'},
+   {key:'batch-b',year:'Batch B (2025)',label:'Batch B',count:2,actions:'<button data-paper="b">Start B</button>'},
+   {key:'ambiguous',year:'2024/2025',label:'Other paper',count:3,actions:'<button>Start other</button>'}];
+  const paint=()=>{
+   f.paint(f.ui.modulePath({key:'math',label:'Synthetic module',mastery:[],papers}));
+   f.ui.mountModulePath(app);
+  };
+  paint();
+  assert.deepEqual([...app.querySelectorAll('[data-path-pane=archives] .mora-path-group h3')].map(el=>el.textContent),['2025','Other papers']);
+  app.querySelector('[data-path-key=batch-b]').click();
+  paint();
+  assert.equal(app.querySelector('[data-path-key=batch-b]').getAttribute('aria-pressed'),'true');
+  assert.equal(app.querySelector('[data-path-actions]:not([hidden]) button').dataset.paper,'b');
+  assert.match(app.querySelector('.mora-path-dock [data-path-count]').textContent,/2 questions/);
+  app.querySelector('[data-path-mode=mastery]').click();
+  assert.match(app.querySelector('[data-path-pane]:not([hidden])').textContent,/No unit practice/);
+ }finally{f.dom.window.close()}
+});
 test('actual session adapter preserves resume numbering and engine-specific navigation limits',()=>{
  const app=fs.readFileSync('quiz_app.js','utf8'),fn=app.slice(app.indexOf('function getDesktopSessionState()'),app.indexOf('function navigateDesktopPage('));
  const state={screen:'quiz',current:1,questions:[{}, {}, {}],resumeOffset:20,answered:false},c={state,window:{},document:{querySelector:()=>null},navigateDesktopPage(){}};vm.createContext(c);vm.runInContext(fn,c);
