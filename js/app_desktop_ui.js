@@ -115,6 +115,7 @@
  };
  const pathChoices = new Map();
  let pathResize;
+ let releasePathScroll;
  function paperGroups(papers){
   const years = new Map();
   for(const paper of papers){
@@ -129,7 +130,7 @@
  function pathPlatform(completed, paper){
   const glyph = completed?'m-8 0 5 5 11-11':paper?'M-7-9H3l4 4V9H-7ZM3-9v4h4M-3 1h6m-6 4h6':'M-9 6h7l2 3 2-3h7V-7H3L0-4l-3-3h-6ZM0-4V9';
   return `<span class="mora-path-footprint"><svg class="mora-path-platform" viewBox="0 0 142 100" aria-hidden="true" focusable="false">
-   <ellipse cx="72" cy="78" rx="59" ry="11" fill="#19191916"/><ellipse class="mora-path-ring" cx="71" cy="60" rx="65" ry="33"/>
+   <ellipse cx="72" cy="78" rx="59" ry="11" fill="#19191916"/>
    <path class="mora-path-edge" d="M15 53h112v11c0 15-25 27-56 27S15 79 15 64Z"/><path class="mora-path-facet" d="M15 57 36 65l-4 16q-17-7-17-17Zm82 16 30-16v7q0 11-22 20Z"/>
    <ellipse class="mora-path-face" cx="71" cy="53" rx="56" ry="29"/><ellipse class="mora-path-rim" cx="71" cy="48" rx="47" ry="23"/>
    <ellipse class="mora-path-center" cx="71" cy="47" rx="37" ry="17"/><ellipse class="mora-path-shine" cx="71" cy="47" rx="42" ry="20" pathLength="152"/>
@@ -150,14 +151,46 @@
     }).join('')}</ol></div></section>`).join('');
    return `<div data-path-pane="${mode}" hidden>${sections||`<p class="mora-path-empty">${empty}</p>`}${secondary?`<div class="mora-path-secondary">${secondary}</div>`:''}${index?`<section class="mora-path-dock" aria-label="Selected study item"><div aria-live="polite"><h3 data-path-title></h3><p data-path-count></p></div>${actions.join('')}</section>`:''}</div>`;
   };
-  return `<main class="mora-module-path" data-module-path="${escape(placement||key)}" style="--path-accent:${accent};--path-deep:${deep}"><button type="button" class="demo-back mora-path-back" data-demo-back>← Back</button><div class="mora-path-layout"><aside class="mora-path-info"><div>${moduleArtwork(key,label)}</div><h1>${escape(label)}</h1><p>${escape(description)}</p><dl><div><dt>Practice options</dt><dd>${mastery.reduce((sum,group)=>sum+group.items.length,0)}</dd></div><div><dt>Complete papers</dt><dd>${papers.length}</dd></div></dl></aside><section class="mora-path-study" aria-label="Learning Path"><div class="mora-path-modes" role="group" aria-label="Study mode"><button type="button" data-path-mode="mastery" aria-pressed="false">Topic Mastery</button><button type="button" data-path-mode="archives" aria-pressed="false">Exam Archives</button></div>${notice}${pane(mastery,'mastery',practiceActions,'No unit practice or additional questions are available yet.')}${pane(paperGroups(papers),'archives',archiveActions,'No complete papers are available yet.')}</section></div></main>`;
+  const metric = (caption,value,icon) => `<div><dt>${caption}</dt><dd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${value}</dd></div>`;
+  const stats = metric('Practice options',mastery.reduce((sum,group)=>sum+group.items.length,0),'M3 5h5a4 4 0 0 1 4 3 4 4 0 0 1 4-3h5v13h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3zM12 8v12')+
+   metric('Complete papers',papers.length,'M6 3h8l4 4v14H6zM14 3v5h4m-9 4h6m-6 4h6');
+  return `<main class="mora-module-path" data-module-path="${escape(placement||key)}" style="--path-accent:${accent};--path-deep:${deep}"><div class="mora-path-back-slot"><button type="button" class="demo-back mora-path-back" data-demo-back aria-label="Back"><span aria-hidden="true">←</span><span class="mora-path-back-label">Back</span></button></div><div class="mora-path-layout"><aside class="mora-path-info"><div>${moduleArtwork(key,label)}</div><h1>${escape(label)}</h1><p>${escape(description)}</p><dl>${stats}</dl></aside><section class="mora-path-study" aria-label="Learning Path"><div class="mora-path-modes" role="group" aria-label="Study mode"><button type="button" data-path-mode="mastery" aria-pressed="false">Topic Mastery</button><button type="button" data-path-mode="archives" aria-pressed="false">Exam Archives</button></div>${notice}${pane(mastery,'mastery',practiceActions,'No unit practice or additional questions are available yet.')}${pane(paperGroups(papers),'archives',archiveActions,'No complete papers are available yet.')}</section></div></main>`;
  }
  function mountModulePath(app){
   pathResize?.disconnect();
+  releasePathScroll?.();
+  releasePathScroll=undefined;
   const page = app?.querySelector('[data-module-path]');
   if(!page)return;
   const panes = [...page.querySelectorAll('[data-path-pane]')];
   const modes = [...page.querySelectorAll('[data-path-mode]')];
+  const layout = page.querySelector('.mora-path-layout');
+  const modeBar = page.querySelector('.mora-path-modes');
+  const nav = document.querySelector('.nav-bar');
+  let scrollFrame;
+  function updatePins(){
+   const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0))+8;
+   const pinned = layout.getBoundingClientRect().top<=top;
+   const height = modeBar.offsetHeight;
+   page.style.setProperty('--path-pin',`${top}px`);
+   page.style.setProperty('--path-mode-height',`${height}px`);
+   page.toggleAttribute('data-path-scrolled',pinned);
+   if(pane?.dataset.pathPane==='mastery'){
+    const edge = modeBar.getBoundingClientRect().bottom+10;
+    for(const heading of pane.querySelectorAll('.mora-path-group h3')){
+     heading.toggleAttribute('data-path-heading-passed',pinned&&heading.getBoundingClientRect().top<edge-1);
+    }
+   }
+  }
+  const onScroll = () => {
+   if(scrollFrame!==undefined)return;
+   scrollFrame=window.requestAnimationFrame(()=>{scrollFrame=undefined;updatePins();});
+  };
+  window.addEventListener('scroll',onScroll,{passive:true});
+  releasePathScroll=()=>{
+   window.removeEventListener('scroll',onScroll);
+   if(scrollFrame!==undefined)window.cancelAnimationFrame(scrollFrame);
+  };
   const memory = pathChoices.get(page.dataset.modulePath) || {};
   pathChoices.set(page.dataset.modulePath,memory);
   let pane;
@@ -188,11 +221,15 @@
    for(const button of modes)button.setAttribute('aria-pressed',String(button.dataset.pathMode===mode));
    const nodes=[...pane.querySelectorAll('[data-path-node]')];
    select(nodes.find(button=>button.dataset.pathKey===memory[mode])||nodes[0]);
+   updatePins();
    draw();
   }
   switchMode(memory.mode||(panes[0].querySelector('[data-path-node]')||!panes[1].querySelector('[data-path-node]')?'mastery':'archives'));
   if(typeof ResizeObserver==='function'){
-   pathResize=new ResizeObserver(draw);pathResize.observe(page);
+   pathResize=new ResizeObserver(()=>{updatePins();draw();});
+   pathResize.observe(page);
+   pathResize.observe(modeBar);
+   if(nav)pathResize.observe(nav);
   }
   page.addEventListener('click',event=>{
    const mode=event.target.closest('[data-path-mode]');
@@ -204,8 +241,12 @@
    if(!pane.contains(event.target)||event.target.closest('.mora-path-dock'))return;
    const dock=pane.querySelector('.mora-path-dock');
    if(!dock)return;
-   const overlap=event.target.getBoundingClientRect().bottom+8-dock.getBoundingClientRect().top;
-   if(overlap>0)window.scrollBy(0,overlap);
+   const target=event.target.getBoundingClientRect();
+   const heading=event.target.closest('.mora-path-group')?.querySelector('h3');
+   const top=Math.max(modeBar.getBoundingClientRect().bottom,heading?.getBoundingClientRect().bottom||0)+8;
+   const below=target.bottom+8-dock.getBoundingClientRect().top;
+   if(target.top<top)window.scrollBy(0,target.top-top);
+   else if(below>0)window.scrollBy(0,below);
   });
  }
  function paperPage({key,label,cards}){

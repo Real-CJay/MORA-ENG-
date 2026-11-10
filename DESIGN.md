@@ -314,6 +314,10 @@ behavior](#loading-and-recovery). The composition dimensions above remain target
 The module landing uses the reviewed winding path with raised platforms and a
 sticky action dock. Topic Mastery groups real unit and target practice. Exam
 Archives uses plain year headings with separate platforms for distinct batches.
+Keep the mode switcher and current Topic Mastery section heading in view while
+the path scrolls. At the top of the module box, collapse Back to a quiet outlined
+arrow with an accessible label. Show summary counts inline with their icons.
+Use pill-shaped dock actions and subtle module-color elevation on the dock.
 Start, practice setup, and paper actions use the existing study flows. The mascot
 artwork and behavior are reviewed separately in the local mascot lab.
 
