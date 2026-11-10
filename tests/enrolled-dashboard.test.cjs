@@ -20,7 +20,9 @@ test('dashboard joins enrollment IDs to published placements once per module, pr
     assert.equal(resolved.dataKey,'math');
   }
   const html=e.api.render(ready(['math']),e.source,'Student <A>');
-  assert.match(html,/Student &lt;A&gt;/);assert.equal((html.match(/data-enrolled-module=/g)||[]).length,1);
+  assert.doesNotMatch(html,/Student|continue learning/);
+  assert.match(html,/<h1>My Modules<\/h1>\s*<button [^>]+data-dashboard-catalog>Browse modules<\/button>/);
+  assert.equal((html.match(/data-enrolled-module=/g)||[]).length,1);
   assert.doesNotMatch(html,/Synthetic fluid|Synthetic materials|Synthetic mechanics/);
   assert.match(html,/data-curriculum-stream="mechatronics"/);
   const next=fixture.identitySnapshot();next.revision=2;

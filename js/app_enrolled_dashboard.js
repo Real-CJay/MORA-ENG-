@@ -62,50 +62,51 @@
     return [...modules.values()];
   }
 
-  function render(enrollment, source, displayName, semesterEnrollment, owner) {
+  function render(enrollment, source, _displayName, semesterEnrollment, owner) {
     loadExpansion(owner);
     const browse = '<button type="button" class="btn-home" data-dashboard-catalog>Browse modules</button>';
     const retry = '<button type="button" class="btn-home" data-dashboard-enrollment-retry>Retry</button>';
-    const frame = body => `<div class="modules-page enrolled-dashboard"><div class="modules-intro"><h1>My Modules</h1>
-      <p>${escape(displayName)}, continue learning from your enrolled semesters and modules.</p></div>${body}</div>`;
-    if (enrollment?.status === 'guest') return frame('<div class="lp-empty"><h2>Sign in to view your modules</h2><p>You can browse and practice free quizzes as a guest.</p><div class="lp-action-row"><button type="button" class="btn-home" data-dashboard-sign-in>Sign in</button>'+browse+'</div></div>');
+    const frame = body => `<div class="modules-page enrolled-dashboard"><div class="modules-intro modules-title-row"><h1>My Modules</h1>
+      ${browse}</div>${body}</div>`;
+    if (enrollment?.status === 'guest') return frame('<div class="lp-empty"><h2>Sign in to view your modules</h2><p>You can browse and practice free quizzes as a guest.</p><div class="lp-action-row"><button type="button" class="btn-home" data-dashboard-sign-in>Sign in</button></div></div>');
     if (!enrollment || ['idle','loading'].includes(enrollment.status)) return frame('<p role="status">Loading your enrolled modules…</p>');
-    if (enrollment.status !== 'ready') return frame(`<div class="lp-empty"><h2>Could not load your modules</h2><p role="status">${escape(enrollment.error || 'Please retry when you are online.')}</p><div class="lp-action-row">${retry}${browse}</div></div>`);
+    if (enrollment.status !== 'ready') return frame(`<div class="lp-empty"><h2>Could not load your modules</h2><p role="status">${escape(enrollment.error || 'Please retry when you are online.')}</p><div class="lp-action-row">${retry}</div></div>`);
     if(semesterEnrollment){
       if(semesterEnrollment.status!=='ready')return frame(`<p role="status">${escape(semesterEnrollment.error||'Loading your semesters…')} <button type="button" data-semester-retry>Retry</button></p>`);
       const catalogStatus=source.getStatus?.();
-      const curriculumActions=`<div class="lp-action-row"><button type="button" class="btn-home" data-dashboard-curriculum-retry>Retry curriculum</button>${browse}</div>`;
+      const curriculumActions='<div class="lp-action-row"><button type="button" class="btn-home" data-dashboard-curriculum-retry>Retry curriculum</button></div>';
       if(!['server','cache'].includes(catalogStatus?.source))return frame(catalogStatus?.loading
         ? '<p role="status">Loading published curriculum…</p>'
         : '<p role="status">Published curriculum is unavailable.</p>'+curriculumActions);
       const groups=source.getSemesters().filter(s=>s.active!==false&&semesterEnrollment.ids.includes(s.id));
       if(!groups.length)return frame(semesterEnrollment.ids.length
         ? '<p role="status">Your enrolled semesters are currently unavailable.</p>'+curriculumActions
-        : '<div class="lp-empty"><h2>Join a semester to see your modules</h2><p>Your existing module selections and quiz progress are kept.</p>'+browse+'</div>');
+        : '<div class="lp-empty"><h2>Join a semester to see your modules</h2><p>Your existing module selections and quiz progress are kept.</p></div>');
       const modules=build(enrollment,source,semesterEnrollment);
       const {semesterCard,moduleTile}=window.MoraEnrollmentCatalog;
       return frame(`${semesterEnrollment.error?`<p role="status">${escape(semesterEnrollment.error)}</p>`:''}<div class="modules-semesters">${groups.map((semester,index)=>{
         const selected=modules.filter(m=>m.locations.some(l=>l.semesterId===semester.id));
-        const body = `<div class="lp-action-row modules-semester-options"><button type="button" class="btn-home" data-semester-add-modules="${escape(semester.id)}">Add modules</button>
-          <button type="button" class="btn-home" data-semester-toggle="${escape(semester.id)}" data-semester-action="remove" ${semesterEnrollment.pending.includes(semester.id)?'disabled':''}>Leave semester</button></div>
-          ${selected.length?`<div class="modules-grid">${selected.map(module=>{
+        const leaving = semesterEnrollment.pending.includes(semester.id);
+        const actions = `<button type="button" class="btn-home" data-semester-add-modules="${escape(semester.id)}">Add modules</button>
+          <button type="button" class="btn-home" data-semester-toggle="${escape(semester.id)}" data-semester-action="remove" ${leaving?'disabled':''}>${leaving?'Saving…':'Leave semester'}</button>`;
+        const body = selected.length?`<div class="modules-grid">${selected.map(module=>{
             const location=module.locations.find(l=>l.semesterId===semester.id);
             const saving=enrollment.pending?.includes(module.key);
             const action=`<button type="button" class="enrollment-action" data-enrollment-toggle="${escape(module.key)}" data-enrollment-action="remove" aria-label="Unenroll ${escape(module.label)}" ${saving?'disabled':''}>${saving?'Saving…':'Unenroll'}</button>`;
             const note=module.locations.some(l=>l.semesterId!==semester.id)?'Unenrolling also removes this shared module from your other semesters. Quiz progress is kept.':'';
             return moduleTile({key:module.key,label:module.label,location,action,note,enrolled:true});
-          }).join('')}</div>`:'<p>No modules selected in this semester. Choose Add modules.</p>'}`;
+          }).join('')}</div>`:'<p>No modules selected in this semester. Choose Add modules.</p>';
         return semesterCard(semester,{open:expandedSemesters.get(semester.id)??(index===0),count:selected.length,
-          id:'my-semester-'+escape(semester.id),toggle:`data-dashboard-semester="${escape(semester.id)}"`,body,enrolled:true});
+          id:'my-semester-'+escape(semester.id),toggle:`data-dashboard-semester="${escape(semester.id)}"`,actions,body,enrolled:true});
       }).join('')}</div>`);
     }
-    if (!enrollment.ids.length) return frame('<div class="lp-empty"><h2>You haven’t enrolled in any modules yet</h2><p>Browse published modules to choose what you want to study.</p>'+browse+'</div>');
+    if (!enrollment.ids.length) return frame('<div class="lp-empty"><h2>You haven’t enrolled in any modules yet</h2><p>Browse published modules to choose what you want to study.</p></div>');
     const catalogStatus = source.getStatus();
-    if (!['server','cache'].includes(catalogStatus?.source)) return frame('<div class="lp-empty"><h2>Published curriculum is unavailable</h2><p role="status">Retry the curriculum before opening enrolled modules.</p><button type="button" class="btn-home" data-dashboard-curriculum-retry>Retry curriculum</button>'+browse+'</div>');
+    if (!['server','cache'].includes(catalogStatus?.source)) return frame('<div class="lp-empty"><h2>Published curriculum is unavailable</h2><p role="status">Retry the curriculum before opening enrolled modules.</p><button type="button" class="btn-home" data-dashboard-curriculum-retry>Retry curriculum</button></div>');
     const modules = build(enrollment,source);
-    if (!modules.length) return frame(`<div class="lp-empty"><h2>Your enrolled modules are currently unavailable</h2><p>Browse published modules to choose what you want to study.</p>${browse}</div>`);
+    if (!modules.length) return frame('<div class="lp-empty"><h2>Your enrolled modules are currently unavailable</h2><p>Browse published modules to choose what you want to study.</p></div>');
     return frame(`${catalogStatus.source === 'cache'?'<p role="status">Showing cached curriculum. Availability may have changed.</p>':''}
-      <div class="lp-action-row">${browse}</div><section aria-label="Enrolled modules" class="lp-tile-grid">${modules.map(module => {
+      <section aria-label="Enrolled modules" class="lp-tile-grid">${modules.map(module => {
         const color=/^#[0-9a-fA-F]{6}$/.test(module.color)?module.color:'#6c8bef';
         return `<article class="lp-tile enrolled-module" data-enrolled-module="${escape(module.key)}" style="--tile-color:${color}">${desktopArt(module)}<h2 class="lp-tile-title">${escape(module.label)}</h2>
           <div class="enrolled-module-locations">${module.locations.map(location => location.available

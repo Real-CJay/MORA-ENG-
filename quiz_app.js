@@ -2976,6 +2976,12 @@ document.addEventListener('click', event => {
     event.preventDefault();window.MoraEnrollments?.refresh();return;
   }
   const semesterAdd=event.target.closest?.('[data-semester-add-modules]');
+  if (state.screen==='enrollmentCatalog' && event.target.closest?.('[data-catalog-dashboard]') &&
+      !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    navigateDesktopPage('dashboard');
+    return;
+  }
   if (state.screen==='enrollmentCatalog' && event.target.closest?.('[data-catalog-sign-in]')) {
     showAuthModal('login');return;
   }
@@ -4497,7 +4503,7 @@ function renderSubjectHome() {
     return window.MoraDesktopUI.modulePath({key,placement:state.curriculumRoute?.placementId,label:s.label,description:s.desc,
       mastery:[{title:'Unit-wise past papers',items:units},{title:'Additional practice',items:targets}],papers,
       notice:published?'<details class="mora-path-notice"><summary>Published quizzes</summary>'+renderRemoteCatalogCards()+'</details>':'',
-      practiceActions:units.length?action('data-nav-action="pastpaperUnits"','Set up mixed practice'):'',
+      practiceActions:units.length?action('data-nav-action="pastpaperUnits"','Mixed practice'):'',
       archiveActions:papers.length?action('data-nav-action="fullPapers"','All paper actions and downloads'):''});
   }
   const unitwiseCount = subjectCount(s.key, 'pastUnit') + subjectCount(s.key, 'allTarget');
@@ -4568,7 +4574,7 @@ function renderRemoteSubjectHome() {
       notice:(catalog.status==='offline'?'<p class="mora-path-notice" role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
         (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
         (!catalog.entries.length&&catalog.status==='ready'?'<p class="mora-path-notice"><button type="button" data-remote-retry>Refresh published content</button></p>':''),
-      practiceActions:units.length?action('data-remote-view="units"','Set up mixed practice'):'',
+      practiceActions:units.length?action('data-remote-view="units"','Mixed practice'):'',
       archiveActions:papers.length?action('data-remote-view="papers"','All paper actions and downloads'):''});
   }
   const practiceTitle={units:'Past Paper Questions',targetNormal:'Normal Target Questions',targetHard:'Hard Target Questions'}[view];

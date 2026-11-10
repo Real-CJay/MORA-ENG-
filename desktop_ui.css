@@ -439,6 +439,8 @@ body #app:has(>[data-study-loading]) { max-width:none; margin:0; padding:0; }
 .study-menu-title-placeholder,.study-menu-card-placeholder { background:#f0f0f1; border-radius:20px; }
 .study-menu-title-placeholder { width:min(240px,65%); height:40px; margin-bottom:80px; }
 .study-menu-card-placeholder { min-height:124px; margin-bottom:24px; }
+:is([data-study-loading=modules],[data-module-library=true] .study-menu-load-error) { padding-top:40px; }
+[data-study-loading=modules] .study-menu-title-placeholder { margin-bottom:32px; }
 :is(html[data-study-startup=topic] body,body[data-study-menu=topic],body[data-study-entry-loading]) .study-menu-loading { max-width:900px; }
 :is(html[data-study-startup=topic] body,body[data-study-menu=topic],body[data-study-entry-loading]) .study-menu-title-placeholder { margin-bottom:40px; }
 .study-menu-load-error button { padding:8px 16px; border:1px solid #ddd; border-radius:8px; background:#fff; color:#252627; font:inherit; cursor:pointer; }
@@ -446,18 +448,21 @@ body[data-study-menu=topic] #app {
   --surface:#fff; --surface2:#f7f7f8; --border:#e5e5e5; --text:#252627; --text-muted:#666;
   font-family:'Mora Inter',Arial,sans-serif; color:#252627;
 }
-body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%); max-width:none; padding-top:8px; }
-.mora-module-path { --path-rim:color-mix(in srgb,var(--path-accent) 40%,white); --path-tint:color-mix(in srgb,var(--path-accent) 11%,white); --path-pin:72px; --path-study-pin:var(--path-pin); --path-mode-height:56px; padding:0 8px 32px; color:#191919; }
+body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%); max-width:none; padding-top:32px; }
+.mora-module-path { --path-rim:color-mix(in srgb,var(--path-accent) 40%,white); --path-tint:color-mix(in srgb,var(--path-accent) 11%,white); --path-pin:80px; --path-study-pin:var(--path-pin); --path-toolbar-height:56px; --path-heading-offset:calc(var(--path-toolbar-height) + 12px); --path-summary-offset:0px; padding:0 8px 32px; color:#191919; }
+.mora-module-path[data-path-mode-view=mastery]:has(.mora-path-group h3) { --path-summary-offset:var(--path-heading-offset); }
 .mora-module-path [hidden] { display:none!important; }
 .mora-module-path :is(button,summary):focus-visible { outline:2px solid #3b5bff; outline-offset:3px; }
 .mora-path-back-slot { position:sticky; top:var(--path-pin); z-index:6; width:max-content; height:44px; margin-bottom:4px; }
-.mora-path-back { display:inline-flex; min-width:40px; height:40px; align-items:center; justify-content:center; gap:7px; margin:0; padding:0; border:1px solid transparent; border-radius:50%; background:transparent; color:#666; font:500 14px/20px 'Mora Inter',Arial,sans-serif; cursor:pointer; }
-.mora-path-back [aria-hidden=true] { font-size:19px; }
-.mora-module-path[data-path-scrolled] .mora-path-back { width:40px; margin:8px 0 0 8px; border-color:#d3d7de; background:#fff; color:#454545; }
+.mora-path-back { display:inline-flex; min-width:44px; height:44px; align-items:center; justify-content:center; gap:7px; margin:0; padding:0; border:0; border-radius:50%; background:transparent; color:#666; font:500 14px/20px 'Mora Inter',Arial,sans-serif; cursor:pointer; }
+.mora-path-back svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+.mora-module-path[data-path-scrolled] .mora-path-back-slot { top:calc(var(--path-pin) + var(--path-summary-offset)); }
+.mora-module-path[data-path-scrolled] .mora-path-back { width:44px; margin:4px 0 0 4px; color:#454545; }
+.mora-module-path[data-path-scrolled] .mora-path-back svg { stroke-width:2.5; }
 .mora-module-path[data-path-scrolled] .mora-path-back-label { display:none; }
 .mora-path-back:hover { color:#191919; }
 .mora-path-layout { display:grid; grid-template-columns:minmax(210px,.86fr) minmax(0,1fr); gap:clamp(24px,4vw,56px); align-items:start; }
-.mora-path-info { position:sticky; top:var(--path-pin); min-width:0; padding:48px clamp(20px,3vw,34px) clamp(20px,3vw,34px); border:1px solid #d3d7de; border-radius:24px; background:#fff; box-shadow:0 4px 18px #1e2d4b0d; }
+.mora-path-info { position:sticky; top:calc(var(--path-pin) + var(--path-summary-offset)); min-width:0; margin-top:var(--path-summary-offset); padding:48px clamp(20px,3vw,34px) clamp(20px,3vw,34px); border:1px solid #d3d7de; border-radius:24px; background:#fff; box-shadow:0 4px 18px #1e2d4b0d; }
 .mora-path-info > div > :is(img,svg) { display:block; width:128px; height:128px; object-fit:contain; margin:0 0 20px; }
 .mora-path-info h1 { font-size:30px; line-height:1.18; letter-spacing:-.025em; color:#191919; }
 .mora-path-info p { max-width:40ch; margin:12px 0 0; color:#666; }
@@ -467,15 +472,15 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-info dd { display:flex; align-items:center; gap:5px; margin:0; color:#191919; font-size:14px; font-weight:650; }
 .mora-path-info dd svg { width:16px; height:16px; fill:none; stroke:var(--path-deep); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .mora-path-study { min-width:0; }
-.mora-path-modes { position:sticky; top:var(--path-study-pin); z-index:5; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:5px; border:1px solid #e5e5e5; border-radius:16px; background:#f7f7f8; }
-.mora-module-path[data-path-scrolled] .mora-path-modes { box-shadow:0 -8px #fff,0 10px #fff; }
+.mora-path-toolbar { position:sticky; top:var(--path-study-pin); z-index:5; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px 10px; background:#fff; }
+.mora-module-path[data-path-scrolled] .mora-path-toolbar { box-shadow:0 -16px #fff,0 12px #fff; }
+.mora-path-modes { display:grid; flex:1 1 250px; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:5px; border:1px solid #e5e5e5; border-radius:16px; background:#f7f7f8; }
 .mora-path-modes button { min-height:44px; padding:6px; border:1px solid transparent; border-radius:11px; background:transparent; font:600 14px/20px 'Mora Inter',Arial,sans-serif; color:#666; cursor:pointer; }
 .mora-path-modes button[aria-pressed=true] { border-color:var(--path-rim); background:var(--path-tint); color:var(--path-deep); }
-.mora-path-group { margin:24px 0 0; }
+.mora-path-group { margin:12px 0 0; }
 .mora-path-group h3 { display:grid; place-items:center; min-height:60px; margin:0; padding:8px 12px; border:2px solid var(--path-rim); border-radius:18px; box-shadow:0 4px 0 var(--path-rim); text-align:center; font-size:16px; }
-[data-path-pane=mastery] .mora-path-group h3 { position:sticky; top:calc(var(--path-study-pin) + var(--path-mode-height) + 10px); z-index:4; background:#fff; }
+[data-path-pane=mastery] .mora-path-group h3 { position:sticky; top:calc(var(--path-study-pin) + var(--path-heading-offset)); z-index:4; background:#fff; }
 [data-path-heading-passed] { opacity:0; }
-[data-path-pane=archives] .mora-path-group h3 { display:block; min-height:0; padding:0; border:0; border-radius:0; box-shadow:none; text-align:left; }
 .mora-path-track { position:relative; isolation:isolate; }
 .mora-path-track ol { margin:8px 0 0; padding:0; list-style:none; }
 .mora-path-track li { padding:0 8px 0 var(--bend,15%); }
@@ -505,6 +510,8 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-dock p,.mora-path-empty,.mora-path-notice { margin:4px 0; color:#666; font-size:14px; }
 .mora-path-empty,.mora-path-notice,.mora-path-secondary { margin-top:18px; }
 .mora-path-action { min-height:44px; padding:8px 14px; border:1px solid #ddd; border-radius:12px; background:#fff; color:#191919; font:650 14px/20px 'Mora Inter',Arial,sans-serif; cursor:pointer; }
+.mora-path-mixed .mora-path-action { border-radius:999px; color:var(--path-deep); }
+.mora-path-mixed .mora-path-action:hover { background:var(--path-tint); border-color:var(--path-rim); }
 .mora-path-secondary .mora-path-action { display:inline-flex; align-items:center; gap:12px; border-color:var(--path-rim); border-radius:999px; background:var(--path-tint); color:var(--path-deep); }
 .mora-path-secondary .mora-path-action::after { content:'→' / ''; font-size:17px; }
 .mora-path-dock .mora-path-action { width:100%; min-height:52px; border:0; border-radius:999px; background:var(--path-deep); color:#fff; box-shadow:inset 0 -4px #19191935,0 3px 15px color-mix(in srgb,var(--path-accent) 23%,transparent); }
@@ -517,12 +524,12 @@ body:has(.mora-module-path) .nav-bar #nav-back { display:none!important; }
   .mora-path-platform { width:106px; height:78px; }
 }
 @media(max-width:660px){
+  body[data-study-menu=topic] #app:has(.mora-module-path) { padding-top:20px; }
   .mora-module-path { --path-study-pin:calc(var(--path-pin) + 48px); padding:0 0 24px; }
-  .mora-path-back { min-width:44px; height:44px; }
-  .mora-module-path[data-path-scrolled] .mora-path-back-slot { width:100%; background:#fff; box-shadow:0 -8px #fff; }
+  .mora-module-path[data-path-scrolled] .mora-path-back-slot { top:var(--path-pin); width:100%; background:#fff; box-shadow:0 -16px #fff; }
   .mora-module-path[data-path-scrolled] .mora-path-back { margin:2px 0 0 2px; }
   .mora-path-layout { grid-template-columns:minmax(0,1fr); gap:20px; }
-  .mora-path-info { position:static; padding:16px; }
+  .mora-path-info { position:static; margin-top:0; padding:16px; }
   .mora-path-info > div > :is(img,svg) { float:right; width:72px; height:72px; margin:0 0 8px 10px; }
   .mora-path-info h1 { font-size:24px; }
   .mora-path-info dl { clear:both; column-gap:12px; margin-top:12px; padding-top:10px; }
@@ -572,13 +579,16 @@ body[data-study-menu=topic] #app [data-remote-retry] {
 }
 body[data-module-library=true] #app { max-width:none; margin:0; padding:0; }
 .modules-page {
-  max-width:1040px; margin:0 auto; padding:64px 32px 128px; color:#17191f;
+  max-width:1040px; margin:0 auto; padding:40px 32px 128px; color:#17191f;
   font:400 16px/24px 'Mora Inter',Arial,sans-serif;
 }
-.modules-intro { margin-bottom:80px; }
+.modules-intro { margin-bottom:32px; }
+.modules-title-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
+.modules-return { display:inline-flex; align-items:center; min-height:44px; margin-bottom:8px; color:#555; font-size:14px; text-decoration:underline; text-underline-offset:3px; }
 body[data-module-library=true] #app .modules-intro h1 {
   margin:0 0 6px; font:700 32px/40px 'Mora Inter',Arial,sans-serif; letter-spacing:-.02em;
 }
+body[data-module-library=true] #app .modules-title-row h1 { margin:0; }
 .modules-intro p,.modules-semester-copy small,.modules-tile-copy small { color:#626a7e; }
 body[data-module-library=true] #app .modules-page :is(.btn-home,.enrollment-action,.enrollment-filter button,[data-enrollment-stream],[data-semester-retry],[data-enrollment-retry]) {
   display:inline-flex; align-items:center; justify-content:center; min-height:36px; width:auto;
@@ -586,6 +596,9 @@ body[data-module-library=true] #app .modules-page :is(.btn-home,.enrollment-acti
   font:500 13px/18px 'Mora Inter',Arial,sans-serif; padding:6px 10px!important; box-shadow:none!important; cursor:pointer;
 }
 .modules-page button:disabled { cursor:default; opacity:.68; }
+body[data-module-library=true] #app .modules-page :is(.modules-semester-actions .btn-home,.modules-tile-actions .enrollment-action,.modules-title-row .btn-home) {
+  min-height:44px; max-width:100%; border-radius:999px; text-align:center; overflow-wrap:anywhere;
+}
 .modules-page .enrollment-filter { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 12px; }
 body[data-module-library=true] #app .modules-page .enrollment-filter button[aria-pressed=true] { background:#eef2ff!important; color:#263db9!important; border-color:#aab8fb!important; }
 .modules-page>p[role=status] { margin:0 0 16px; }
@@ -598,43 +611,45 @@ body[data-module-library=true] #app .modules-page .lp-empty {
   min-width:0; border:1px solid #e3e7ef; border-radius:28px; background:#fff;
   box-shadow:0 4px 18px rgba(30,45,75,.07);
 }
-.modules-semester:has(.modules-semester-toggle[aria-expanded=true]):not(:last-child) { margin-bottom:16px; }
+.modules-semester-head { display:flex; align-items:center; gap:16px; margin:0 24px; padding:16px 0; }
+.modules-semester-head:has(.modules-semester-toggle[aria-expanded=true]) { border-bottom:1px solid #eceef2; }
+.modules-semester-head h2 { flex:1; min-width:0; }
 .modules-semester h2 { margin:0; }
 .modules-semester-toggle {
-  display:flex; align-items:center; gap:24px; width:100%; padding:32px 32px 24px;
+  display:flex; align-items:center; gap:16px; width:100%; min-height:48px; padding:0;
   border:0; border-radius:inherit; background:transparent; color:#17191f; text-align:left; cursor:pointer;
   font:500 19px/26px 'Mora Inter',Arial,sans-serif;
 }
-.modules-semester-toggle[aria-expanded=false] { padding-block:40px; }
-.modules-semester-toggle .mora-semester-art { width:86px; }
-.modules-semester-copy { display:grid; flex:1; min-width:0; border-left:1px solid #e3e7ef; padding-left:24px; }
-.modules-semester-copy strong { font-weight:500; overflow-wrap:anywhere; }
+.modules-semester-toggle .mora-semester-art { width:72px; }
+.modules-semester-copy { display:grid; flex:1; min-width:0; }
+.modules-semester-copy strong { font-weight:650; overflow-wrap:anywhere; }
 .modules-semester-copy small { font:400 14px/20px 'Mora Inter',Arial,sans-serif; }
 .modules-chevron { width:20px; height:20px; flex:none; color:#626a7e; }
-.modules-semester-arrow { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:50%; background:#f1f4fa; }
+.modules-semester-arrow { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:50%; background:#f1f4fa; }
 .modules-semester-arrow .modules-chevron { color:#252a39; transform:rotate(90deg); }
 .modules-semester-toggle[aria-expanded=true] .modules-semester-arrow .modules-chevron { transform:rotate(-90deg); }
-.modules-semester-body { padding:0 32px 32px; }
+.modules-semester-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; max-width:45%; }
+.modules-semester-body { padding:16px 24px 24px; }
 .modules-semester-body[hidden] { display:none; }
-.modules-semester-options { margin:0 0 16px; }
+.modules-semester-options:has(> *) { margin:0 0 16px; }
 .modules-semester-options p { margin:8px 0; font-size:14px; }
-.modules-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 24px; padding-top:8px; }
+.modules-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 24px; }
 .enrolled-dashboard .enrolled-module.modules-tile,.modules-tile {
-  display:flex; flex-direction:column; align-items:stretch; gap:0; min-width:0;
+  display:flex; flex-direction:row; align-items:center; gap:8px; min-width:0; padding:12px 14px;
   border:1px solid #e3e7ef; border-radius:20px; background:#fff;
   box-shadow:0 2px 8px rgba(30,45,75,.055);
 }
 .modules-tile:has(button.modules-tile-entry:hover) { border-color:#b7c1d2; }
 .modules-tile-entry {
-  display:flex; align-items:center; gap:16px; width:100%; padding:20px;
+  display:flex; flex:1; min-width:0; min-height:44px; align-items:center; gap:12px; padding:0;
   border:0; border-radius:inherit; background:transparent; color:#17191f; text-align:left;
   font:600 15px/20px 'Mora Inter',Arial,sans-serif;
 }
 button.modules-tile-entry { cursor:pointer; }
-.modules-tile-copy { display:grid; flex:1; min-width:0; gap:4px; overflow-wrap:anywhere; }
+.modules-tile-copy { display:grid; flex:1; min-width:0; gap:2px; overflow-wrap:anywhere; }
 .modules-tile-copy strong { font-weight:600; }
 .modules-tile-copy small { font:400 13px/18px 'Mora Inter',Arial,sans-serif; }
-.modules-outline { display:grid; place-items:center; width:56px; height:56px; flex:none; border-radius:16px; color:#626a7e; background:#f3f5f8; }
+.modules-outline { display:grid; place-items:center; width:52px; height:52px; flex:none; border-radius:14px; color:#626a7e; background:#f3f5f8; }
 .modules-outline svg { width:24px; height:24px; }
 .modules-outline--yellow { color:#a16207; background:#fefce8; }
 .modules-outline--purple { color:#9333ea; background:#faf5ff; }
@@ -642,45 +657,50 @@ button.modules-tile-entry { cursor:pointer; }
 .modules-outline--blue { color:#3b82f6; background:#eff6ff; }
 .modules-outline--emerald { color:#059669; background:#ecfdf5; }
 .modules-outline--pink { color:#db2777; background:#fdf2f8; }
-.modules-tile-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:auto; padding:0 20px 12px; }
-.modules-tile-actions p { flex-basis:100%; font-size:12px; line-height:17px; color:#626a7e; }
-.modules-page button:focus-visible { outline:2px solid #3b5bff; outline-offset:2px; }
+.modules-tile-actions { flex:none; max-width:44%; }
+.modules-tile-copy .modules-tile-note { font-size:11px; line-height:16px; }
+.modules-page :is(button,a):focus-visible { outline:2px solid #3b5bff; outline-offset:2px; }
+
+@media (width < 768px) {
+  .modules-grid { grid-template-columns:minmax(0,1fr); }
+}
+@media (620px <= width < 1000px) {
+  .enrolled-dashboard .enrolled-module.modules-tile,.modules-tile { padding:12px; }
+  .modules-tile-entry { gap:8px; }
+  .modules-tile-entry .modules-chevron { width:16px; height:16px; }
+  .modules-outline { width:44px; height:44px; border-radius:12px; }
+}
 
 @media (width < 620px) {
   .study-menu-loading,.study-menu-load-error { max-width:430px; padding:48px 16px; }
   .study-menu-title-placeholder { margin-bottom:48px; }
-  .modules-page { max-width:430px; padding:16px 16px calc(156px + env(safe-area-inset-bottom,0px)); }
-  .modules-intro { margin-bottom:48px; padding-inline:8px; }
+  :is([data-study-loading=modules],[data-module-library=true] .study-menu-load-error) { padding-top:24px; }
+  [data-study-loading=modules] .study-menu-title-placeholder { margin-bottom:24px; }
+  .modules-page { max-width:430px; padding:24px 16px calc(156px + env(safe-area-inset-bottom,0px)); }
+  .modules-intro { margin-bottom:24px; }
   body[data-module-library=true] #app .modules-intro h1 { font-size:28px; line-height:35px; }
   .modules-intro p { font-size:15px; }
   .modules-semesters { gap:24px; }
   .modules-semester { border-radius:24px; }
-  .modules-semester:has(.modules-semester-toggle[aria-expanded=true]):not(:last-child) { margin-bottom:24px; }
-  .modules-semester-toggle { padding:24px 20px; gap:16px; font-size:17px; line-height:21px; }
-  .modules-semester-toggle[aria-expanded=false] { padding-block:28px; }
-  .modules-semester-toggle .mora-semester-art { width:72px; }
-  .modules-semester-arrow { width:36px; height:36px; }
-  .modules-semester-copy { padding-left:16px; }
+  .modules-semester-head { margin:0 12px; gap:8px; padding:12px 0; }
+  .modules-semester-toggle { gap:8px; font-size:16px; line-height:21px; }
+  .modules-semester-toggle .mora-semester-art { width:40px; }
+  .modules-semester-arrow { width:24px; height:24px; }
+  .modules-semester-arrow .modules-chevron { width:16px; height:16px; }
   .modules-semester-copy small { font-size:13px; }
-  .modules-semester-body { padding:0 16px 24px; }
-  .modules-grid { gap:12px; padding-top:0; }
-  .enrolled-dashboard .enrolled-module.modules-tile,.modules-tile { border-radius:18px; }
-  .modules-tile-entry { padding:12px; gap:6px; font-size:13.5px; line-height:17px; }
+  .modules-semester-actions { display:grid; justify-items:end; max-width:42%; }
+  .modules-semester-body { padding:12px; }
+  .modules-grid { gap:12px; }
+  .enrolled-dashboard .enrolled-module.modules-tile,.modules-tile { border-radius:18px; padding:10px; }
+  .modules-tile-entry { gap:8px; font-size:13.5px; line-height:17px; }
   .modules-tile-copy small { font-size:11px; line-height:15px; }
   .modules-tile .modules-chevron { width:14px; height:14px; }
   .modules-outline { width:40px; height:40px; border-radius:12px; }
   .modules-outline svg { width:20px; height:20px; }
-  .modules-tile-actions { padding:0 12px 12px; }
-  body[data-module-library=true] #app .modules-page .modules-tile-actions .enrollment-action { width:100%; min-height:44px; }
   body[data-module-library=true] .chat-toggle { bottom:calc(96px + env(safe-area-inset-bottom,0px))!important; }
 }
-@media (width <= 400px) {
-  .modules-tile-entry { position:relative; }
-  .modules-tile-entry .modules-chevron { position:absolute; right:8px; bottom:12px; }
-  .modules-tile-entry:has(.modules-chevron) .modules-tile-copy small { padding-right:10px; }
-}
 @media (width <= 370px) {
-  .modules-tile-entry { padding-inline:8px; gap:5px; }
+  .modules-tile-entry { gap:5px; }
   .modules-outline { width:32px; height:32px; border-radius:9px; }
   .modules-outline svg { width:18px; height:18px; }
   .modules-tile .modules-chevron { width:12px; height:12px; }

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const destinations = {
-    landing:'Home', dashboard:'My modules', enrollmentCatalog:'Browse modules',
+    landing:'Home', dashboard:'Modules',
     analytics:'Activity', history:'History', stats:'Statistics', weakAreas:'Weak areas',
     achievements:'Achievements', leaderboards:'Leaderboard', profile:'Profile', admin:'Admin'
   };
@@ -16,7 +16,7 @@
   }
   const navIcons = {
     landing: '<path d="M2 7.4 8 2l6 5.4V14H9.8V9.5H6.2V14H2z"/>',
-    enrollmentCatalog: '<rect x="1.7" y="5" width="9.2" height="9.1" rx="1.2"/><path d="m4.1 9.7 1.4 1.4L8.4 8M5.2 3.5l.2-.7a1.3 1.3 0 0 1 1.6-.9l6 1.7a1.3 1.3 0 0 1 .9 1.6l-1.5 5.1"/>',
+    dashboard: '<rect x="1.7" y="5" width="9.2" height="9.1" rx="1.2"/><path d="m4.1 9.7 1.4 1.4L8.4 8M5.2 3.5l.2-.7a1.3 1.3 0 0 1 1.6-.9l6 1.7a1.3 1.3 0 0 1 .9 1.6l-1.5 5.1"/>',
     analytics: '<circle cx="8" cy="4.4" r="2.6"/><path d="M1.8 14a6.2 6.2 0 0 1 12.4 0z"/>',
     admin: '<path d="M8 1.6 13.3 4v4.2c0 2.4-1.6 4.4-5.3 6.2-3.7-1.8-5.3-3.8-5.3-6.2V4z"/><path d="m5.7 8 1.5 1.5 3.1-3.1"/>'
   };
@@ -122,10 +122,10 @@
     const active = group(screen);
     const focusedDestination = main.contains(document.activeElement) ? document.activeElement.dataset.desktopDestination : '';
     main.replaceChildren(button('landing','Home',active==='home',true),
-      button('enrollmentCatalog','Modules',active==='modules',true),
+      button('dashboard','Modules',active==='modules',true),
       button('analytics','You',active==='you',true));
     if (allowedAdmin()) main.appendChild(button('admin','Admin',active==='admin',true));
-    const sections = active === 'you' ? you : active === 'modules' ? ['dashboard','enrollmentCatalog'] : [];
+    const sections = active === 'you' ? you : [];
     secondary.replaceChildren(...sections.map(id => button(id,destinations[id],id===screen)));
     main.hidden = session;
     if (focusedDestination && !session) [...main.children].find(node=>node.dataset.desktopDestination===focusedDestination)?.focus({preventScroll:true});

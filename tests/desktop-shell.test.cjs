@@ -24,8 +24,14 @@ test('module and You sections preserve destinations and current-page labels',()=
  const h=harness();try{h.sync('history');assert.equal(h.c.document.querySelector('#desktopMainNav [aria-current=page]').textContent,'You');
  assert.equal(h.c.document.querySelector('#desktopSectionNav [aria-current=page]').textContent,'History');
  h.c.document.querySelector('[data-desktop-destination=profile]').click();assert.deepEqual(h.visits,['profile']);
- h.sync('dashboard');assert.deepEqual(h.labels('desktopSectionNav'),['My modules','Browse modules']);
- h.c.document.querySelector('[data-desktop-destination=enrollmentCatalog]').click();assert.equal(h.visits.at(-1),'enrollmentCatalog');}finally{h.dom.window.close()}
+ for(const screen of ['dashboard','enrollmentCatalog','subjectHome']){
+  h.sync(screen);
+  assert.equal(h.c.document.getElementById('desktopSectionNav').hidden,true);
+  assert.deepEqual(h.labels('desktopSectionNav'),[]);
+  const modules=h.c.document.querySelector('#desktopMainNav [aria-current=page]');
+  assert.equal(modules.textContent,'Modules');
+  modules.click();assert.equal(h.visits.at(-1),'dashboard');
+ }}finally{h.dom.window.close()}
 });
 test('active practice and exams hide ordinary navigation; returning restores it',()=>{
  const h=harness();try{for(const screen of ['quiz','examQuiz','quizLoading']){h.sync(screen);assert.equal(h.c.document.getElementById('desktopMainNav').hidden,true);assert.equal(h.c.document.getElementById('desktopSectionNav').hidden,true);assert(h.c.document.body.classList.contains('mora-session'))}

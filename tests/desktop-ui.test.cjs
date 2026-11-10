@@ -45,21 +45,28 @@ test('module path preserves batch identity, switches modes and restores selectio
  const f=fixture();try{
   const app=f.c.document.getElementById('app');
   const papers=[
+   {key:'older',year:'2024',label:'2024 Batch C',count:1,actions:'<button>Start older</button>'},
    {key:'batch-a',year:'Batch A (2025)',label:'Batch A',count:1,actions:'<button data-paper="a">Start A</button>'},
    {key:'batch-b',year:'Batch B (2025)',label:'Batch B',count:2,actions:'<button data-paper="b">Start B</button>'},
    {key:'ambiguous',year:'2024/2025',label:'Other paper',count:3,actions:'<button>Start other</button>'}];
   const paint=()=>{
-   f.paint(f.ui.modulePath({key:'math',label:'Synthetic module',mastery:[],papers}));
+   f.paint(f.ui.modulePath({key:'math',label:'Synthetic module',mastery:[],papers,
+    practiceActions:'<button data-nav-action="pastpaperUnits">Mixed practice</button>'}));
    f.ui.mountModulePath(app);
   };
   paint();
-  assert.deepEqual([...app.querySelectorAll('[data-path-pane=archives] .mora-path-group h3')].map(el=>el.textContent),['2025','Other papers']);
+  const archives=app.querySelector('[data-path-pane=archives]');
+  assert.equal(archives.querySelectorAll('.mora-path-group').length,1);
+  assert.equal(archives.querySelector('.mora-path-group h3'),null);
+  assert.deepEqual([...archives.querySelectorAll('[data-path-node]')].map(el=>el.dataset.pathKey),['batch-a','batch-b','older','ambiguous']);
+  assert(app.querySelector('.mora-path-mixed').hidden);
   app.querySelector('[data-path-key=batch-b]').click();
   paint();
   assert.equal(app.querySelector('[data-path-key=batch-b]').getAttribute('aria-pressed'),'true');
   assert.equal(app.querySelector('[data-path-actions]:not([hidden]) button').dataset.paper,'b');
   assert.match(app.querySelector('.mora-path-dock [data-path-count]').textContent,/2 questions/);
   app.querySelector('[data-path-mode=mastery]').click();
+  assert.equal(app.querySelector('.mora-path-mixed').hidden,false);
   assert.match(app.querySelector('[data-path-pane]:not([hidden])').textContent,/No unit practice/);
  }finally{f.dom.window.close()}
 });

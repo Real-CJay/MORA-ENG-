@@ -116,7 +116,7 @@
  const pathChoices = new Map();
  let pathResize;
  let releasePathScroll;
- function paperGroups(papers){
+ function papersByYear(papers){
   const years = new Map();
   for(const paper of papers){
    const matches = [...new Set(String(paper.year ?? '').match(/\b(?:19|20)\d{2}\b/g))];
@@ -125,7 +125,7 @@
    years.get(year).push(paper);
   }
   return [...years].sort(([a],[b])=>a==='Other papers'?1:b==='Other papers'?-1:Number(b)-Number(a))
-   .map(([title,items])=>({title,items}));
+   .flatMap(([,items])=>items);
  }
  function pathPlatform(completed, paper){
   const glyph = completed?'m-8 0 5 5 11-11':paper?'M-7-9H3l4 4V9H-7ZM3-9v4h4M-3 1h6m-6 4h6':'M-9 6h7l2 3 2-3h7V-7H3L0-4l-3-3h-6ZM0-4V9';
@@ -144,17 +144,31 @@
    let index = 0;
    const actions = [];
    const sections = groups.filter(group=>group.items.length).map(({title,items})=>
-    `<section class="mora-path-group"><h3>${escape(title)}</h3><div class="mora-path-track">${items.length>1?'<svg class="mora-path-connector" aria-hidden="true"><path/></svg>':''}<ol>${items.map(item=>{
+    `<section class="mora-path-group" ${mode==='archives'?'aria-label="Complete papers"':''}>${mode==='mastery'?`<h3>${escape(title)}</h3>`:''}<div class="mora-path-track">${items.length>1?'<svg class="mora-path-connector" aria-hidden="true"><path/></svg>':''}<ol>${items.map(item=>{
      const id = index++;
+     const count = num(item.count);
      actions.push(`<div data-path-actions="${id}" hidden>${item.actions}</div>`);
-     return `<li data-path-bend="${id%4}"><button type="button" class="mora-path-node" data-path-node="${id}" data-path-key="${escape(item.key)}" data-path-title="${escape(item.label)}" data-path-count="${num(item.count)}" aria-pressed="false">${pathPlatform(item.completed,mode==='archives')}<span><strong>${escape(item.label)}</strong><small>${num(item.count)} questions</small>${item.completed?'<small class="mora-path-completed">✓ Completed</small>':''}</span></button></li>`;
+     return `<li data-path-bend="${id%4}"><button type="button" class="mora-path-node" data-path-node="${id}" data-path-key="${escape(item.key)}" data-path-title="${escape(item.label)}" data-path-count="${count}" aria-pressed="false">${pathPlatform(item.completed,mode==='archives')}<span><strong>${escape(item.label)}</strong><small>${count} ${count===1?'question':'questions'}</small>${item.completed?'<small class="mora-path-completed">✓ Completed</small>':''}</span></button></li>`;
     }).join('')}</ol></div></section>`).join('');
    return `<div data-path-pane="${mode}" hidden>${sections||`<p class="mora-path-empty">${empty}</p>`}${secondary?`<div class="mora-path-secondary">${secondary}</div>`:''}${index?`<section class="mora-path-dock" aria-label="Selected study item"><div aria-live="polite"><h3 data-path-title></h3><p data-path-count></p></div>${actions.join('')}</section>`:''}</div>`;
   };
   const metric = (caption,value,icon) => `<div><dt>${caption}</dt><dd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${value}</dd></div>`;
   const stats = metric('Practice options',mastery.reduce((sum,group)=>sum+group.items.length,0),'M3 5h5a4 4 0 0 1 4 3 4 4 0 0 1 4-3h5v13h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3zM12 8v12')+
    metric('Complete papers',papers.length,'M6 3h8l4 4v14H6zM14 3v5h4m-9 4h6m-6 4h6');
-  return `<main class="mora-module-path" data-module-path="${escape(placement||key)}" style="--path-accent:${accent};--path-deep:${deep}"><div class="mora-path-back-slot"><button type="button" class="demo-back mora-path-back" data-demo-back aria-label="Back"><span aria-hidden="true">←</span><span class="mora-path-back-label">Back</span></button></div><div class="mora-path-layout"><aside class="mora-path-info"><div>${moduleArtwork(key,label)}</div><h1>${escape(label)}</h1><p>${escape(description)}</p><dl>${stats}</dl></aside><section class="mora-path-study" aria-label="Learning Path"><div class="mora-path-modes" role="group" aria-label="Study mode"><button type="button" data-path-mode="mastery" aria-pressed="false">Topic Mastery</button><button type="button" data-path-mode="archives" aria-pressed="false">Exam Archives</button></div>${notice}${pane(mastery,'mastery',practiceActions,'No unit practice or additional questions are available yet.')}${pane(paperGroups(papers),'archives',archiveActions,'No complete papers are available yet.')}</section></div></main>`;
+  const orderedPapers = papersByYear(papers);
+  return `<main class="mora-module-path" data-module-path="${escape(placement||key)}" style="--path-accent:${accent};--path-deep:${deep}">
+    <div class="mora-path-back-slot"><button type="button" class="demo-back mora-path-back" data-demo-back aria-label="Back">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span class="mora-path-back-label">Back</span>
+    </button></div>
+    <div class="mora-path-layout"><aside class="mora-path-info"><div>${moduleArtwork(key,label)}</div><h1>${escape(label)}</h1><p>${escape(description)}</p><dl>${stats}</dl></aside>
+      <section class="mora-path-study" aria-label="Learning Path">
+        <div class="mora-path-toolbar"><div class="mora-path-modes" role="group" aria-label="Study mode">
+          <button type="button" data-path-mode="mastery" aria-pressed="false">Topic Mastery</button><button type="button" data-path-mode="archives" aria-pressed="false">Exam Archives</button>
+        </div>${practiceActions?`<div class="mora-path-mixed" hidden>${practiceActions}</div>`:''}</div>
+        ${notice}${pane(mastery,'mastery','','No unit practice or additional questions are available yet.')}
+        ${pane([{items:orderedPapers}],'archives',archiveActions,'No complete papers are available yet.')}
+      </section>
+    </div></main>`;
  }
  function mountModulePath(app){
   pathResize?.disconnect();
@@ -165,18 +179,19 @@
   const panes = [...page.querySelectorAll('[data-path-pane]')];
   const modes = [...page.querySelectorAll('[data-path-mode]')];
   const layout = page.querySelector('.mora-path-layout');
-  const modeBar = page.querySelector('.mora-path-modes');
+  const toolbar = page.querySelector('.mora-path-toolbar');
+  const mixed = page.querySelector('.mora-path-mixed');
   const nav = document.querySelector('.nav-bar');
   let scrollFrame;
   function updatePins(){
-   const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0))+8;
+   const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0))+16;
    const pinned = layout.getBoundingClientRect().top<=top;
-   const height = modeBar.offsetHeight;
+   const height = toolbar.offsetHeight;
    page.style.setProperty('--path-pin',`${top}px`);
-   page.style.setProperty('--path-mode-height',`${height}px`);
+   page.style.setProperty('--path-toolbar-height',`${height}px`);
    page.toggleAttribute('data-path-scrolled',pinned);
    if(pane?.dataset.pathPane==='mastery'){
-    const edge = modeBar.getBoundingClientRect().bottom+10;
+    const edge = toolbar.getBoundingClientRect().bottom+12;
     for(const heading of pane.querySelectorAll('.mora-path-group h3')){
      heading.toggleAttribute('data-path-heading-passed',pinned&&heading.getBoundingClientRect().top<edge-1);
     }
@@ -216,6 +231,8 @@
   }
   function switchMode(mode){
    memory.mode=mode;
+   page.dataset.pathModeView=mode;
+   if(mixed)mixed.hidden=mode!=='mastery';
    for(const candidate of panes)candidate.hidden=candidate.dataset.pathPane!==mode;
    pane=panes.find(candidate=>!candidate.hidden);
    for(const button of modes)button.setAttribute('aria-pressed',String(button.dataset.pathMode===mode));
@@ -228,7 +245,7 @@
   if(typeof ResizeObserver==='function'){
    pathResize=new ResizeObserver(()=>{updatePins();draw();});
    pathResize.observe(page);
-   pathResize.observe(modeBar);
+   pathResize.observe(toolbar);
    if(nav)pathResize.observe(nav);
   }
   page.addEventListener('click',event=>{
@@ -243,7 +260,7 @@
    if(!dock)return;
    const target=event.target.getBoundingClientRect();
    const heading=event.target.closest('.mora-path-group')?.querySelector('h3');
-   const top=Math.max(modeBar.getBoundingClientRect().bottom,heading?.getBoundingClientRect().bottom||0)+8;
+   const top=Math.max(toolbar.getBoundingClientRect().bottom,heading?.getBoundingClientRect().bottom||0)+8;
    const below=target.bottom+8-dock.getBoundingClientRect().top;
    if(target.top<top)window.scrollBy(0,target.top-top);
    else if(below>0)window.scrollBy(0,below);

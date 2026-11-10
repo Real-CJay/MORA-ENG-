@@ -203,7 +203,7 @@ Verify these rules with the loaded font and rendered dimensions in the
   16px outline glyphs with an 8px icon-to-label gap on desktop.
 - Center desktop navigation labels at 16px/24px in medium Inter. Use 14px/20px
   in the narrow primary row. See the [Modules layout](#modules-and-semesters--owner-modules-desktop-and-owner-modules-mobile)
-  for the switcher and phone bottom bar.
+  for compact navigation and the phone bottom bar.
 - Active primary and Admin section tabs use black text and a 2px black underline.
   Keep inactive labels `#666666` and draw the underline outside the text layout.
   Mark only the current destination and its actual parent section.
@@ -266,14 +266,16 @@ Use the eight supplied semester lockups beside the readable labels in student
 Home, Browse Modules and My modules. Their colors are artwork, independent
 of enrollment and availability states.
 My Modules and Browse Modules share the same semester and module cards. On
-desktop, cap the layout at 1040px with 32px side gutters and 80px after the
-introduction. Use 28px semester corners and 20px module corners and padding.
-The grid has two columns, 24px column gaps, 16px row gaps, and 56px icon tiles.
-Use the shared [card elevation](#card-and-install-elevation).
-Below 620px, use a 430px cap, 16px card gutters, 48px after the introduction,
-24px semester corners, 18px module corners, 12px grid gaps and padding, and
-40px icon tiles. At 360px, use tighter padding, smaller icons, and wrap titles.
-Keep action buttons below each module's entry button.
+desktop, cap the layout at 1040px with 32px side gutters. Leave 40px from the
+header to the page content and 32px after the title area. My Modules has a
+plain title beside Browse modules. Use 28px semester corners, 20px module
+corners, 52px icon tiles and the shared [card elevation](#card-and-install-elevation).
+Use two columns from 768px with 24px column gaps and 16px row gaps. Use one
+column below 768px. Below 620px, use a 430px cap, 16px outer gutters, 24px
+before and after the title area, 24px semester corners, 18px module corners,
+and 12px grid gaps. Use 40px icon tiles, decreasing to 32px at 370px and
+below. Wrap long labels. Put semester actions beside the disclosure and module
+actions beside the entry. Keep the actions separate and at least 44px high.
 
 Semester artwork uses S1 `#334AFA`, S2 `#29CC57`, S3 `#FFC107`, S4
 `#9C51FA`, S5 `#FF7139`, S6 `#00BCD4`, S7 `#EC4899`, and S8 `#5C32FF`.
@@ -281,12 +283,12 @@ Use the mockups' tinted outline icons in both module grids. Use a neutral outlin
 fallback for other modules. Show the full-color artwork on entry to a module,
 including on phones.
 
-**Navigation.** Put the 52px My modules / Browse modules switcher flush under
-the header. Use medium Inter at 16px/24px from 1000px and 14px/20px below it.
-Center each line in the row and overlay a 2px black active underline on the
-divider. Below 620px, both Modules lists use the white 84px bottom bar plus the
-phone safe area. Reserve that height below the content. Show Home, Modules, You
-and Admin when authorized. Mark Modules active with its local selected tint.
+**Navigation.** The main Modules link opens My Modules. Its title action
+opens Browse Modules, and Add modules opens Browse at the chosen semester.
+Browse has a Back to My Modules link. Below 620px, both lists use the white
+84px bottom bar plus the phone safe area. Reserve that height below the content.
+Show Home, Modules, You and Admin when authorized. Mark Modules active across
+the module routes.
 
 **Verified local behavior.** My Modules shows enrolled semesters and modules.
 Open the first enrolled semester by default and retain the student's expansion
@@ -297,7 +299,7 @@ existing Add modules, Leave semester and Unenroll actions where applicable.
 
 Do not introduce sequential locks, connector paths, fabricated module codes,
 pinning, prerequisites or reorder real curriculum data to mimic the reference.
-Keep My modules / Browse modules and join/leave/opt-out/retry controls functional.
+Keep join, leave, opt-out and retry controls functional.
 Use realistic synthetic 0/1/many-module cases, not just one convenient sample.
 
 ### Module / paper entry — `paper-module-entry`
@@ -313,10 +315,16 @@ behavior](#loading-and-recovery). The composition dimensions above remain target
 
 The module landing uses the reviewed winding path with raised platforms and a
 sticky action dock. Topic Mastery groups real unit and target practice. Exam
-Archives uses plain year headings with separate platforms for distinct batches.
-Keep the mode switcher and current Topic Mastery section heading in view while
-the path scrolls. At the top of the module box, collapse Back to a quiet outlined
-arrow with an accessible label. Show summary counts inline with their icons.
+Archives uses one continuous path ordered by year, newest first, with undated
+papers last. Each batch keeps its title and separate platform. Leave 32px
+below the main header before the path content, or 20px in the stacked layout.
+Keep the mode switcher visible during scroll. Put Mixed practice beside it
+when available in Topic Mastery and wrap the shortcut on narrower widths.
+In the two-column layout, pin the module card level with the current mastery
+banner, 12px below the sticky controls. Align the card with the mode controls
+in Exam Archives. At the top of the module box, collapse Back to a thicker
+borderless arrow with its accessible label and focus outline. Show summary
+counts inline with their icons.
 Use pill-shaped dock actions and subtle module-color elevation on the dock.
 Start, practice setup, and paper actions use the existing study flows. The mascot
 artwork and behavior are reviewed separately in the local mascot lab.

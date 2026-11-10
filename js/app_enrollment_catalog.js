@@ -154,19 +154,19 @@
     return `<article class="modules-tile${enrolled?' enrolled-module':''}" ${enrolled?`data-enrolled-module="${escape(key)}"`:''}>
       <${tag} class="modules-tile-entry" ${route}>
         <span class="modules-outline modules-outline--${tone}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyph}</svg></span>
-        <span class="modules-tile-copy"><strong>${name}</strong><small>${location.available?'Papers &amp; practice':'No questions yet'}</small></span>
+        <span class="modules-tile-copy"><strong>${name}</strong><small>${location.available?'Papers &amp; practice':'No questions yet'}</small>${note?`<small class="modules-tile-note">${escape(note)}</small>`:''}</span>
         ${location.available?chevron:''}
       </${tag}>
-      <div class="modules-tile-actions">${note?`<p>${escape(note)}</p>`:''}${action}</div>
+      ${action?`<div class="modules-tile-actions">${action}</div>`:''}
     </article>`;
   }
-  function semesterCard(semester,{open,id,toggle,count,body,enrolled=false}) {
+  function semesterCard(semester,{open,id,toggle,count,body,actions='',enrolled=false}) {
     const art = window.MoraDesktopUI?.semesterArtwork?.(semester.id) || '';
     const subtitle = count===null?'Choose a department':count+' '+(count===1?'module':'modules');
     return `<section class="modules-semester" ${enrolled?`data-enrolled-semester="${escape(semester.id)}"`:''}>
-      <h2><button type="button" class="modules-semester-toggle" ${toggle} aria-expanded="${open}" aria-controls="${id}" aria-labelledby="${id}-label" aria-describedby="${id}-count">
+      <div class="modules-semester-head"><h2><button type="button" class="modules-semester-toggle" ${toggle} aria-expanded="${open}" aria-controls="${id}" aria-labelledby="${id}-label" aria-describedby="${id}-count">
         ${art}<span class="modules-semester-copy"><strong id="${id}-label">${escape(semester.label||semester.id)}</strong><small id="${id}-count">${subtitle}</small></span><span class="modules-semester-arrow">${chevron}</span>
-      </button></h2>
+      </button></h2>${actions?`<div class="modules-semester-actions">${actions}</div>`:''}</div>
       <div class="modules-semester-body" id="${id}" ${open?'':'hidden'}>${body}</div>
     </section>`;
   }
@@ -196,13 +196,12 @@
     const pending=se.pending?.includes(data.semesterId),ready=se.status==='ready',joined=!!data.joined;
     const pickDepartment=data.departments.length&&!data.departmentId;
     const canJoin=!pickDepartment&&['server','cache'].includes(data.status?.source);
-    const join=data.semester?`<div class="lp-action-row"><button type="button" class="btn-home" data-semester-toggle="${escape(data.semesterId)}" data-semester-action="${joined?'remove':'add'}" ${pending||(!ready&&se.status!=='guest')||(!joined&&!canJoin)?'disabled':''}>${pending?'Saving…':se.status==='guest'?'Sign in to join semester':joined?'Leave semester':'Join '+escape(data.semester.label)}</button></div>`:'';
+    const join=data.semester?`<button type="button" class="btn-home" data-semester-toggle="${escape(data.semesterId)}" data-semester-action="${joined?'remove':'add'}" ${pending||(!ready&&se.status!=='guest')||(!joined&&!canJoin)?'disabled':''}>${pending?'Saving…':se.status==='guest'?'Sign in to join semester':joined?'Leave semester':'Join '+escape(data.semester.label)}</button>`:'';
     const content = `
       <div class="modules-semester-options">
         ${data.departments.length?'<h3>Department</h3>'+choices(data.departments,data.departmentId,'data-enrollment-department',joined):''}
         ${data.streams.length?'<h3>Stream</h3><button type="button" data-enrollment-stream="" '+(joined?'disabled':'')+'>Common modules</button>'+choices(data.streams,data.streamId,'data-enrollment-stream',joined):''}
         ${joined?'<p>Semester joined. Leave it before changing your department or stream. Your module selections and quiz progress will be kept.</p>':''}
-        ${join}
       </div>
       ${pickDepartment?'<p>Choose a department to see its modules.</p>':
         data.modules.length?`<div class="modules-grid">${data.modules.map(item=>browseTile(item,enrollment||{status:'loading',ids:[],pending:[]},se)).join('')}</div>`:
@@ -212,13 +211,13 @@
       const model = open?data:buildSemester({semesterId:semester.id},source,se);
       const count = model.departments.length&&!model.departmentId?null:model.modules.length;
       return semesterCard(semester,{open,count,id:'browse-semester-'+escape(semester.id),
-        toggle:`data-enrollment-semester="${escape(semester.id)}" aria-pressed="${open}"`,body:open?content:''});
+        toggle:`data-enrollment-semester="${escape(semester.id)}" aria-pressed="${open}"`,actions:open?join:'',body:open?content:''});
     }).join('');
     const published = ['server','cache'].includes(data.status?.source);
     const curriculumNotice = data.status?.loading&&!published?'<p role="status">Loading published curriculum…</p>':
       !published||data.status?.error?`<p role="status">${cards?'Showing available offline curriculum.':'Published curriculum is unavailable.'}
         <button type="button" class="btn-home" data-catalog-curriculum-retry>Retry curriculum</button></p>`:'';
-    return `<div class="modules-page enrollment-catalog"><div class="modules-intro"><h1>Browse Modules</h1><p>Choose a semester, join it, then select your modules. Automatic modules can be removed.</p></div>
+    return `<div class="modules-page enrollment-catalog"><div class="modules-intro"><a class="modules-return" href="/dashboard" data-catalog-dashboard>← Back to My Modules</a><h1>Browse Modules</h1><p>Choose a semester, join it, then select your modules. Automatic modules can be removed.</p></div>
       ${se.error?`<p role="status">${escape(se.error)} <button type="button" data-semester-retry>Retry</button></p>`:''}
       ${enrollment?.error?`<p role="status">${escape(enrollment.error)} <button type="button" data-enrollment-retry>Retry enrollment</button></p>`:''}
       ${curriculumNotice}<div class="modules-semesters">${cards||(curriculumNotice?'':'<p>No published semesters are available.</p>')}</div></div>`;
