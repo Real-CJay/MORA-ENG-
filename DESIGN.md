@@ -1,12 +1,26 @@
 # Mora design contract
 
-Revision 1 · updated 2026-11-08 · documentation and tooling only.
+Revision 1 · updated 2026-11-10 · design contract.
 
-This is the visual contract for future Mora UI work. It does not change the app,
-approve a screen implementation, activate features or authorize a release.
-The current runtime remains the restored `6c2c7d5` implementation, released from
-`5308790` as v159 / shell v167. It is an implementation baseline, not proof that
-every screen is visually accepted. Do not resurrect the rejected `91842f8` UI.
+Use this contract for scoped Mora UI work. The verified local baseline for this
+revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
+`5308790` was the historical rollback to the `6c2c7d5` implementation.
+
+## Core rules
+
+- Use bundled Mora Inter and neutral surfaces. Keep the updated Home, Admin,
+  Modules lists and study menus white, including with a saved dark preference.
+  Use color for actions, real states and designated artwork.
+- Center labels and icons on a shared line. Keep [borders, focus and active
+  underlines](#vertical-alignment-for-controls) from moving the label. Reuse
+  the [shared header](#shared-desktop-shell)
+  and the approved [card and Install elevation](#card-and-install-elevation).
+- Keep **Explore modules** on Home. Use the shared semester and module cards
+  in both Modules lists. Show the destination's [white loading
+  placeholder](#loading-and-recovery) until its first view is ready.
+- Use the reviewed [Admin shell and Studio workflow](#admin-navigation-and-spacing).
+  Treat the remaining [Admin interior designs](#admin-states-and-interior-targets)
+  as candidates where full-screen approval is pending.
 
 ## 1. Authority and reference status
 
@@ -21,17 +35,16 @@ Resolve design decisions in this order:
    [reference register](docs/design/references.json).
 6. Existing code, as behavioral evidence only.
 
-Newer code, a passing test, a recent screenshot or generated canvas is **not** an
-approved visual reference. Do not silently rewrite this contract to accommodate
-implementation drift. A new owner direction should update the specific decision
-and affected reference status, rather than accumulating conflicting alternatives.
+Apply owner-approved rules within their stated scope. Use verified local behavior
+as implementation evidence and label candidate layouts and measurements as design
+targets. Record whole-screen approval only after the owner accepts the exact
+screen and state. Update the specific decision and affected reference status when
+the owner changes direction. Keep the rejected `91842f8` UI out of the references.
 
-The owner selected Gemini's visual direction. No new complete screen created
-under this revision has yet received owner visual approval. Paper screenshots
-are owner-supplied composition references; their small Segoe UI typography and
-old tokens are superseded by this revision. Contact sheets are behavior references,
-not pixel-measurement targets. The live Paper file is optional access, not the
-only copy of the reference. See [quality workflow](docs/design/QUALITY.md).
+The owner selected Gemini's visual direction. Use the archived Paper screenshots
+for composition and this contract for typography and tokens. Use the contact
+sheets for behavior. The [quality workflow](docs/design/QUALITY.md) defines how
+to use archived references when the live Paper canvas is unavailable.
 
 ## 2. Intent: premium, calm and precise
 
@@ -42,8 +55,9 @@ not mean decorative gradients, colored metric tiles, a different font on each
 page or an extra card around every piece of text.
 
 The content is the visual focus. Keep a pure white page, neutral supporting
-surfaces and a restrained blue action color. Green/yellow communicate evaluated
-answers or genuine status. They are not background decoration or module identity.
+surfaces and a restrained blue action color. Green, yellow and red communicate
+evaluated answers or genuine status. The supplied semester lockups, module
+illustrations and tinted icon tiles carry their own artwork colors.
 Keep the experience mature; do not import children's rewards or artificial locks.
 Use Mora's own wordmark/icons, not copied Brilliant artwork or proprietary fonts.
 
@@ -53,7 +67,7 @@ Use Mora's own wordmark/icons, not copied Brilliant artwork or proprietary fonts
 | --- | --- |
 | Plus Jakarta Sans / Inter alternatives | One UI family: bundled Mora Inter. No automatic substitution to another design family. |
 | White canvas and tactile controls | Adopt. Restrained solid bottom lips on primary actions and answer controls; ordinary cards remain quiet. |
-| Purple/teal semester badges, cyan accents, green activity banner | Exclude from ordinary UI. The clean palette is a strict owner requirement. |
+| Purple/teal semester badges, cyan accents, green activity banner | Keep ordinary UI neutral. Limit identity colors to the supplied artwork and icon tiles. |
 | Two gold/yellow values | One retry token: `#FFC800`. Semantic warning gold does not become a general accent. |
 | White text on bright green Continue | Use dark ink on bright green for readable normal-size text. Do not retain a low-contrast pairing for fidelity. |
 | Modules -> lessons, locked zigzag nodes | Keep Semester -> optional department/stream -> Module -> quiz modes -> questions. Lessons, prerequisites and pathway nodes are future work. |
@@ -66,8 +80,9 @@ Use Mora's own wordmark/icons, not copied Brilliant artwork or proprietary fonts
 
 ## 3. Tokens: role, value and limits
 
-The JSON contract is the canonical token-value source. These values are targets
-for a future scoped implementation; they are not claims about today's CSS.
+The JSON contract is the canonical source for the base palette. Apply these
+tokens to the assigned surfaces and verify their rendered values during review.
+Use the scoped elevation and Admin status treatments below where specified.
 
 | Token | Value | Allowed use |
 | --- | --- | --- |
@@ -105,10 +120,10 @@ Never remove visible keyboard focus to resemble a screenshot.
 
 **Forbidden ordinary UI treatments:** black/navy page or header, inherited glass,
 ambient glows, gradients, warm/olive/green neutral surfaces, colored statistics,
-random semester palettes, monospaced body labels and colored caption footers.
+ad hoc semester palettes, monospaced body labels and colored caption footers.
 This applies to selected, scrolled, loading, modal and nested Admin states too.
-Authored diagrams, math, syntax colors when enabled and real feedback are explicit
-content/semantic exceptions; do not recolor academic figures to force compliance.
+Keep the original colors in supplied artwork, authored diagrams, math and optional
+syntax highlighting. Use semantic colors where they communicate actual state.
 
 Text must meet 4.5:1 for normal text or 3:1 for genuinely large text. Essential
 control boundaries/focus need 3:1. Decorative separators are not inputs. Use
@@ -186,6 +201,9 @@ Verify these rules with the loaded font and rendered dimensions in the
   width is 140px on desktop and 110px on narrow screens. Use a light rendering
   on the legacy dark mobile header. Home, Modules, You and authorized Admin use
   16px outline glyphs with an 8px icon-to-label gap on desktop.
+- Center desktop navigation labels at 16px/24px in medium Inter. Use 14px/20px
+  in the narrow primary row. See the [Modules layout](#modules-and-semesters--owner-modules-desktop-and-owner-modules-mobile)
+  for the switcher and phone bottom bar.
 - Active primary and Admin section tabs use black text and a 2px black underline.
   Keep inactive labels `#666666` and draw the underline outside the text layout.
   Mark only the current destination and its actual parent section.
@@ -196,8 +214,8 @@ Verify these rules with the loaded font and rendered dimensions in the
 - Use the two supplied 18px glyphs from `owner-header-icons` beside the labels
   for Sign in and Install. Use the hero's bold Inter for guest Sign in and
   the navigation's medium Inter for Install. Match glyph color to the label.
-  Home, the Modules lists and their study menus share the white Install pill
-  with a 1px `#D3D7DE` border and a static `0 1px 4px rgba(30, 45, 75, .08)` shadow.
+  Reuse the same white Install pill on Home, both Modules lists and the module,
+  topic, unit and paper menus. Preserve the existing visibility and prompt rules.
 - Do not add XP/streak pills, install banners or a second floating navigation
   system merely because the reference has one. Existing functions remain reachable.
 - Normal page content: max-width 1040px with 24px side padding. At 1024px the
@@ -211,6 +229,17 @@ navigation wraps below 620px. Touch-only viewports below 500px use the phone
 Home. Record the actual viewport and zoom and compare native mobile captures
 for each UI batch using the quality workflow.
 
+### Card and Install elevation
+
+| Surface | Approved treatment |
+| --- | --- |
+| Semester cards in both Modules lists | `0 4px 18px rgba(30, 45, 75, .07)` |
+| Module cards inside a semester | `0 2px 8px rgba(30, 45, 75, .055)` |
+| Shared white Install pill | `1px solid #D3D7DE` border and `0 1px 4px rgba(30, 45, 75, .08)` shadow |
+
+Keep the shadows static and preserve the card and control dimensions. The
+semester card has stronger elevation than its module cards.
+
 ### Home — `paper-home`
 
 28px greeting followed by a calm two-column composition: 340px activity card,
@@ -220,12 +249,10 @@ left column without squeezing the featured title into awkward wrapping.
 Activity card: white, 16px radius and 24px padding. Follow
 `owner-home-activity` for the stacked heading, weekday markers, crest divider,
 totals with a bar icon and quiet tinted action. Show only confirmed weekly
-markers. Feature
-card: white, 20px radius, 32px padding and a permanent **Explore modules** heading
-with one 48px **Browse modules** action. Keep wide, horizontal semester rows
-below the hero. Start cold loads with a white static skeleton and reveal the
-resolved view together. Keep confirmed same-account content through refreshes.
-Unavailable and confirmed empty membership get different text and actions.
+markers. The white feature card uses a 20px radius, 32px padding, a permanent
+**Explore modules** heading and one 48px **Browse modules** action. Keep this
+card through sign-in, enrollment and refresh. Keep wide, horizontal semester
+rows below the hero. Follow [loading and recovery](#loading-and-recovery).
 
 Module artwork uses the supplied illustrations only in designated module image
 slots. Keep card surfaces neutral. The six local images cover Mathematics,
@@ -242,8 +269,7 @@ My Modules and Browse Modules share the same semester and module cards. On
 desktop, cap the layout at 1040px with 32px side gutters and 80px after the
 introduction. Use 28px semester corners and 20px module corners and padding.
 The grid has two columns, 24px column gaps, 16px row gaps, and 56px icon tiles.
-Use a static `0 4px 18px rgba(30, 45, 75, .07)` shadow on semester cards
-and a lighter `0 2px 8px rgba(30, 45, 75, .055)` shadow on their module cards.
+Use the shared [card elevation](#card-and-install-elevation).
 Below 620px, use a 430px cap, 16px card gutters, 48px after the introduction,
 24px semester corners, 18px module corners, 12px grid gaps and padding, and
 40px icon tiles. At 360px, use tighter padding, smaller icons, and wrap titles.
@@ -251,13 +277,23 @@ Keep action buttons below each module's entry button.
 
 Semester artwork uses S1 `#334AFA`, S2 `#29CC57`, S3 `#FFC107`, S4
 `#9C51FA`, S5 `#FF7139`, S6 `#00BCD4`, S7 `#EC4899`, and S8 `#5C32FF`.
-Use the mockups' tinted outline icons in the two module grids. Full-color
-illustrations appear on the module landing screen, including on phones.
-The compact Modules screens use the 84px bottom navigation plus the safe
-area. Keep Modules active and derive Admin visibility from the current role.
-Use a 52px Modules switcher directly under the header. Center both labels in
-the row and use medium Inter at 16px/24px on desktop and 14px/20px below 1000px.
-Overlay the 2px black active indicator on the divider.
+Use the mockups' tinted outline icons in both module grids. Use a neutral outline
+fallback for other modules. Show the full-color artwork on entry to a module,
+including on phones.
+
+**Navigation.** Put the 52px My modules / Browse modules switcher flush under
+the header. Use medium Inter at 16px/24px from 1000px and 14px/20px below it.
+Center each line in the row and overlay a 2px black active underline on the
+divider. Below 620px, both Modules lists use the white 84px bottom bar plus the
+phone safe area. Reserve that height below the content. Show Home, Modules, You
+and Admin when authorized. Mark Modules active with its local selected tint.
+
+**Verified local behavior.** My Modules shows enrolled semesters and modules.
+Open the first enrolled semester by default and retain the student's expansion
+choices on same-account, same-tab reload. Browse Modules uses the selected
+published semester to control expansion, with department, stream and membership
+controls inside its card. Preserve deep links, accurate module counts and the
+existing Add modules, Leave semester and Unenroll actions where applicable.
 
 Do not introduce sequential locks, connector paths, fabricated module codes,
 pinning, prerequisites or reorder real curriculum data to mimic the reference.
@@ -266,18 +302,14 @@ Use realistic synthetic 0/1/many-module cases, not just one convenient sample.
 
 ### Module / paper entry — `paper-module-entry`
 
-1040px two-column composition, 48px gap: left summary up to 360px, right actual
-paper/topic choices. Summary may stick at 96px only while it fits the viewport.
+**Composition target.** Use a 1040px two-column layout with a 48px gap. The left
+summary is up to 360px wide and may stick at 96px while it fits the viewport.
 Module icon, title, description and semester remain on the left. Existing mode,
 paper and unit controls remain on the right. Blue primary action 48px high.
 Use the visual rhythm of Gemini's pathway without importing lesson/node behavior.
 Content counts, availability, downloads and Coming soon states remain truthful.
-Loading must resolve into content, empty or actionable failure; never a fake zero.
-Use the white canvas from first paint for Modules and study-menu deep links,
-including with the saved dark preference. Show a quiet, destination-shaped
-placeholder while the first view's data is pending. Reveal the whole view
-together once its visible local artwork and Inter are ready, with a 1.5-second
-limit for asset fallbacks. Use the existing error, offline and retry outcomes.
+The locally verified study menus use the [white canvas and startup
+behavior](#loading-and-recovery). The composition dimensions above remain targets.
 
 ### You / analytics — `paper-you`
 
@@ -292,16 +324,16 @@ empty/error/offline states are part of the composition, not follow-up polish.
 
 ### Admin and account/secondary pages
 
-No complete Admin frame is approved. Derive candidate compositions from these
-foundations and existing workflow controls, and label the inference for review.
-Do not label a header-only canvas as a complete Admin design.
+Use the reviewed Admin shell and the `studio-hybrid` layout input. The full
+Admin interiors remain candidates for screen-by-screen review. Keep the canvas
+white at supported widths, including with a saved dark preference.
 
 Cover Statistics sub-tabs, Security, Sample bank, Settings, Curriculum, Studio,
 dialogs, tables, validators, previews, upload/crop states and destructive controls
-when their surfaces are assigned. White metric cards, neutral numerals, Inter
-labels, blue active indication. Keep dense authoring tools usable; do not hide
-capabilities to obtain a cleaner screenshot. Auth and pending/error states must
-retain actual guarantees. Styling cannot repair missing backend services.
+when their surfaces are assigned. Use white metric cards, neutral numerals and
+Inter labels. Reserve blue for primary actions and local controls such as the
+selected Studio step. Keep authoring controls reachable and preserve existing
+authorization, verification and failure states.
 
 #### Admin navigation and spacing
 
@@ -312,7 +344,7 @@ screen-by-screen review.
 
 | Element | Rule |
 | --- | --- |
-| Primary header | White, 64px high on one row at widths of 620px and above. Keep the wordmark, Home / Modules / You / Admin, and account control vertically centered. Below 620px, allow the primary links to wrap onto a second row. |
+| Primary header | White, 64px high on one row at widths of 620px and above. Center the wordmark, Home / Modules / You / Admin, and current header actions vertically. Below 620px, allow the primary links to wrap onto a second row. |
 | Admin tabs | White, 52px high, flush beneath the primary header. Use Inter at 14px with a 20px line height in the lower row and in the narrow primary row. Center the lower tab text line with 16px above and below. |
 | Horizontal tab gaps | Use 28px between tabs in each row above 760px. From 620px to 760px, use 18px between primary links and 24px between Admin tabs. |
 | Selection and dividers | Both rows have a full-width 1px `border` divider. The active Admin label and active section label use black text with a 2px black underline drawn over the divider, outside the text layout. Inactive labels use `secondary`. |
@@ -322,12 +354,12 @@ screen-by-screen review.
 
 Use `studio-hybrid` for Content Studio. Keep the six numbered steps in a 172px
 left rail with a quiet divider and a blue selected step. In Validate & Merge,
-place the editor beside a 276px details column for the real validation summary,
-merge destination and local draft. Below 1100 CSS px stack details under the
-editor. Below 620 CSS px put the steps in two columns above it. Pin the workflow
-below the Admin header while scrolling any step. On a short viewport the workflow
-can scroll internally. Keep JSON scrolling inside the editor and retain the
-existing validation, recovery and release controls.
+place the editor beside a 276px details column for validation summary, merge
+destination and local draft. Below 1100 CSS px stack details under the editor.
+Below 620 CSS px put the steps in two columns above it. In the side-rail layout,
+keep the workflow pinned below both header rows when scrolling any step. Give
+the rail its own vertical scroll on short viewports. Keep JSON scrolling inside
+the editor and preserve the existing validation, recovery and release controls.
 
 Measure row heights, line boxes and gaps in CSS pixels. The underline and
 divider sit outside the label's layout, so selection must not move the label.
@@ -335,6 +367,33 @@ Compare fresh browser renders at 650px and 680px, at 619px and 620px around the
 wrap point, at the actual reported viewport and zoom, and at the standard
 desktop sizes. See the [quality workflow](docs/design/QUALITY.md) for the
 evidence to record.
+
+#### Admin states and interior targets
+
+Use labeled, glow-free status badges with dark semantic text on a pale fill.
+Keep action styling separate. For example, **Validate JSON** is blue and a
+successful check gets a green status badge.
+
+| State | Examples | Text | Fill |
+| --- | --- | --- | --- |
+| Ready | Published, Live-compatible, checks passed | `#14532D` | `#E9FBF0` |
+| Pending | Verification required, Draft | `#92400E` | `#FEF3C7` |
+| Blocked | Archived, Preview-only for live import, unavailable policy | `#B91C1C` | `#FEF2F2` |
+
+In Curriculum, use indentation and spacing to show hierarchy. Keep semester
+headings prominent, nest module rows beneath them, and indent **Manage
+appearance** and **Edit shared module** another level. Style these as quiet
+child actions with lighter visual weight. Use neutral text and a subtle neutral
+selected fill, with no branch lines. The Pencil candidate targets 48px between
+semester and module rows and 32px between stacked child actions. These are
+composition targets for visual review.
+
+Keep the four Statistics views and their existing controls. In candidate
+layouts, use neutral metric cards, a labeled activity chart and tables that
+scroll within their own panels. Security needs distinct verification and locked
+states. Sample bank distinguishes Live-compatible from Preview-only and shows
+empty folders explicitly. Settings groups existing controls by purpose, makes
+immediate changes clear and presents Smart Practice as read-only information.
 
 ## 6. Universal question player
 
@@ -373,11 +432,9 @@ White toolbar, `codeSurface` body, `codeInk` plain source. Preserve line breaks,
 indentation, literal symbols and copy output exactly. Horizontal overflow belongs
 inside the code block. Never treat pseudocode or pasted code as executable HTML.
 
-The owner's preference is **syntax colors off by default**, with an explicit
-optional control. The restored runtime does not implement the rolled-back toggle;
-this document records its desired future behavior, not permission to rebuild it.
-Use one shared component when authorized. Do not persist a preference or change
-storage/session shape without a separate instruction. Unknown languages/large
+The design target is **syntax colors off by default**, with an explicit optional
+control. Use one shared component when authorized. Do not persist a preference
+or change storage/session shape without a separate instruction. Unknown languages/large
 snippets stay readable and plain; highlighting must be bounded and not execute
 source or bypass sanitization.
 
@@ -438,6 +495,33 @@ user-gesture initiated, audible at a balanced level and independent of scoring.
 No mascot/gradient launch trail. Loading must report real pending work and always
 resolve to a usable outcome/retry, regardless of animation or sound availability.
 
+### Loading and recovery
+
+Use a white canvas from first paint on the updated Home, My Modules, Browse
+Modules and module, topic, unit and paper menus. Apply it on direct links,
+reloads and in-app navigation, including with a saved dark preference. While
+the first view is pending, show a quiet static placeholder shaped for the
+destination. Reveal the ready view together. The updated Home retains confirmed
+same-account content during a background refresh. Scope these rules to the
+listed routes and keep the quiz and exam player on its own loading path.
+
+- **Data readiness.** Home waits for the account state needed for its first
+  view. My Modules waits for confirmed enrollment. Browse Modules starts any
+  missing signed-in enrollment reads. Study menus wait for bundled data or
+  verified published choices, using the existing offline path where applicable.
+- **Asset readiness.** Modules lists and study menus give visible local artwork
+  and bundled Inter up to 1.5 seconds to load. Use the available artwork or font
+  fallback after failure or timeout. Reveal a cached ready view immediately.
+- **Recovery.** If the initial Home or study-route boot is still stalled after
+  20 seconds, replace the placeholder with an error and Retry. Once the app is
+  running, use the relevant data request's recovery path. Discard late results
+  after the student leaves the route or changes accounts.
+- **Outcomes.** Pending means a read is in flight. Confirmed empty means the
+  read succeeded and returned no matching content. Offline shows usable saved
+  content or explains its absence. A failed or unavailable read explains what
+  could not be checked and offers the existing retry action. Show zero only
+  when the data confirms it.
+
 ## 8. Implementation discipline and quality gates
 
 Read the [Mora design skill](.agents/skills/mora-design/SKILL.md) and
@@ -450,7 +534,8 @@ Read the [Mora design skill](.agents/skills/mora-design/SKILL.md) and
 3. Use shared tokens/components. Replace assigned old treatments; do not append
    another broad override theme or import a screenshot's unrelated features.
 4. Inspect real native-browser rendering using synthetic content at both desktop
-   sizes, loaded fonts and matching zoom. Include the actual user viewport.
+   sizes, loaded fonts and matching zoom. Include the actual user viewport and
+   compare native mobile renders at 390×844 and 360×800 CSS px for every UI batch.
 5. Compare composition, typography/wrapping, white/neutral palette, figure/code
    treatment and action states. Review complete page families, not a hero alone.
 6. Run regressions and the evidence gate. Unresolved visual findings mean the
@@ -459,7 +544,8 @@ Read the [Mora design skill](.agents/skills/mora-design/SKILL.md) and
    navigation. Owner acceptance, test success and deployment are separate facts.
 
 `python -B tools/check_design.py` validates the design tooling and archived
-references. `--tools-only --base 93ab711` checks this task's tracked change scope.
+references. `--tools-only --base <verified-checkpoint>` checks the tracked scope
+of a tools-only update against its starting checkpoint.
 `--evidence <report.json>` checks future visual evidence completeness, not beauty
 or owner approval. No capture, website access, runtime rewrite or deployment is
 performed by the tool. A screenshot or review assertion can still be wrong; the
