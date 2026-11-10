@@ -95,8 +95,8 @@ body[data-module-library=true] .desktop-section-nav:not([hidden]) { display:flex
   gap:8px; font:500 var(--header-label-size,14px)/var(--header-label-line,20px) 'Mora Inter',Arial,sans-serif;
 }
 :is(html[data-study-startup] body,html[data-home-startup] body,body[data-study-menu]:not([data-study-menu=""]),body[data-desktop-screen=landing]) .nav-bar .pwa-install-nav {
-  min-height:38px; padding:8px 13px; border:1px solid #e5e5e5!important;
-  background:#fff!important; color:#333!important; box-shadow:none!important;
+  min-height:38px; padding:8px 13px; border:1px solid #d3d7de!important;
+  background:#fff!important; color:#333!important; box-shadow:0 1px 4px rgba(30,45,75,.08)!important;
   transition-property:transform,border-color,color;
 }
 :is(html[data-study-startup] body,body[data-study-menu=topic]) .nav-bar,

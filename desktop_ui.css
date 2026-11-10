@@ -504,7 +504,7 @@ body[data-module-library=true] #app .modules-page .lp-empty {
 .modules-semesters { display:grid; gap:32px; }
 .modules-semester {
   min-width:0; border:1px solid #e3e7ef; border-radius:28px; background:#fff;
-  box-shadow:0 4px 24px #1e2d4b08;
+  box-shadow:0 4px 18px rgba(30,45,75,.07);
 }
 .modules-semester:has(.modules-semester-toggle[aria-expanded=true]):not(:last-child) { margin-bottom:16px; }
 .modules-semester h2 { margin:0; }
@@ -527,7 +527,11 @@ body[data-module-library=true] #app .modules-page .lp-empty {
 .modules-semester-options { margin:0 0 16px; }
 .modules-semester-options p { margin:8px 0; font-size:14px; }
 .modules-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 24px; padding-top:8px; }
-.enrolled-dashboard .enrolled-module.modules-tile,.modules-tile { display:flex; flex-direction:column; align-items:stretch; gap:0; min-width:0; border:1px solid #e3e7ef; border-radius:20px; background:#fff; }
+.enrolled-dashboard .enrolled-module.modules-tile,.modules-tile {
+  display:flex; flex-direction:column; align-items:stretch; gap:0; min-width:0;
+  border:1px solid #e3e7ef; border-radius:20px; background:#fff;
+  box-shadow:0 2px 8px rgba(30,45,75,.055);
+}
 .modules-tile:has(button.modules-tile-entry:hover) { border-color:#b7c1d2; }
 .modules-tile-entry {
   display:flex; align-items:center; gap:16px; width:100%; padding:20px;

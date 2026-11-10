@@ -197,7 +197,7 @@ Verify these rules with the loaded font and rendered dimensions in the
   for Sign in and Install. Use the hero's bold Inter for guest Sign in and
   the navigation's medium Inter for Install. Match glyph color to the label.
   Home, the Modules lists and their study menus share the white Install pill
-  with a neutral border and no shadow.
+  with a 1px `#D3D7DE` border and a static `0 1px 4px rgba(30, 45, 75, .08)` shadow.
 - Do not add XP/streak pills, install banners or a second floating navigation
   system merely because the reference has one. Existing functions remain reachable.
 - Normal page content: max-width 1040px with 24px side padding. At 1024px the
@@ -242,6 +242,8 @@ My Modules and Browse Modules share the same semester and module cards. On
 desktop, cap the layout at 1040px with 32px side gutters and 80px after the
 introduction. Use 28px semester corners and 20px module corners and padding.
 The grid has two columns, 24px column gaps, 16px row gaps, and 56px icon tiles.
+Use a static `0 4px 18px rgba(30, 45, 75, .07)` shadow on semester cards
+and a lighter `0 2px 8px rgba(30, 45, 75, .055)` shadow on their module cards.
 Below 620px, use a 430px cap, 16px card gutters, 48px after the introduction,
 24px semester corners, 18px module corners, 12px grid gaps and padding, and
 40px icon tiles. At 360px, use tighter padding, smaller icons, and wrap titles.
