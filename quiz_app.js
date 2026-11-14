@@ -145,7 +145,7 @@ function getQuizModeMeta(mode = state.appMode) {
 }
 
 function getQuizModeSetupScreen(mode = state.appMode) {
-  return getQuizModeMeta(mode).setupScreen;
+  return state.pathAttempt ? 'subjectHome' : getQuizModeMeta(mode).setupScreen;
 }
 
 function quizModeAdminOptions(keys) {
@@ -165,6 +165,7 @@ function isActiveQuizScreen(screen = state.screen) {
 }
 
 function resetQuizAttemptState() {
+  state.pathAttempt = null;
   state.smartOperationId=window.MoraSmart?crypto.randomUUID():null;
   state.v2Entry?.release?.();
   state.v2Entry = null;
@@ -852,7 +853,7 @@ function startDevBlockRendererFixture() {
   renderApp();
 }
 
-function startQuiz(onlyWrong = false) {
+function startQuiz(onlyWrong = false, pathAttempt = onlyWrong ? state.pathAttempt : null) {
   if(onlyWrong&&state.v2Attempt)return startV2Quiz(true);
   window.MoraCurriculum?.applyPending();
   if (window.MoraCurriculum?.isModuleAvailable(state.currentSubject) === false && !isSyntheticDevSubject()) {
@@ -863,7 +864,11 @@ function startQuiz(onlyWrong = false) {
     return startV2Quiz(onlyWrong);
   }
 
-  const resolved = getPracticeQuizPool(onlyWrong);
+  const resolved = pathAttempt ? {
+    pool: onlyWrong ? pathAttempt.questions.filter(q=>state.results.some(result=>result.id===q.id&&!result.correct))
+      : shuffle(getUnansweredOrOriginalPool(pathAttempt.questions)),
+    fullScope: pathAttempt.questions
+  } : getPracticeQuizPool(onlyWrong);
   const activeMode = resolved.activeMode;
   const pool = resolved.pool;
   const fullScope = resolved.fullScope;
@@ -874,7 +879,7 @@ function startQuiz(onlyWrong = false) {
   const devSyntheticAttempt = isSyntheticDevSubject() || pool.some(isSyntheticDevQuestion);
 
   // Check if all questions have been answered
-  if (!onlyWrong && !(state.mode==='smart'&&state.appMode!=='fullpaper')) {
+  if (!pathAttempt && !onlyWrong && !(state.mode==='smart'&&state.appMode!=='fullpaper')) {
     const answered = getAnsweredQuestionIds();
     if (fullScope.length > 0 && fullScope.every(q => answered.includes(q.id))) {
       state.screen = 'allDone';
@@ -890,9 +895,10 @@ function startQuiz(onlyWrong = false) {
 
   clearBrowseState();
   resetQuizAttemptState();
+  if(pathAttempt){state.pathAttempt=pathAttempt;state.appMode='practice';state.mode='standard';}
   state.devBlockFixture = devSyntheticAttempt;
   if (devSyntheticAttempt) enableDevBlockRendering();
-  state.questions = (state.appMode === 'fullpaper' ? pool : limitQuestionCount(pool)).map(q => ({...q}));
+  state.questions = (pathAttempt?limitQuestionCount(pool,pathAttempt.count):state.appMode === 'fullpaper' ? pool : limitQuestionCount(pool)).map(q => ({...q}));
   state.screen = 'quiz';
   ensureActiveQuizHistoryEntry();
   startTimer();
@@ -1371,7 +1377,7 @@ function showExamTransition(subjectLabel, callback) {
   el.addEventListener('click', () => { clearTimeout(tid); el.remove(); callback(); }, { once: true });
 }
 
-function startExamQuiz() {
+function startExamQuiz(pathAttempt = null) {
   window.MoraCurriculum?.applyPending();
   if (window.MoraCurriculum?.isModuleAvailable(state.currentSubject) === false && !isSyntheticDevSubject()) {
     alert('This module is archived or its content is unavailable.'); return;
@@ -1381,7 +1387,7 @@ function startExamQuiz() {
     return startV2Quiz(false); // V2 uses startV2Quiz for both, we determine exam from appMode
   }
 
-  const resolved = getExamPool();
+  const resolved = pathAttempt ? {pool:pathAttempt.questions} : getExamPool();
   const pool = resolved.pool;
   if (resolved.error) { alert(resolved.error); return; }
   if (pool.length === 0) { alert('No questions available.'); return; }
@@ -1389,10 +1395,13 @@ function startExamQuiz() {
 
   clearBrowseState();
   resetQuizAttemptState();
+  if(pathAttempt){state.pathAttempt=pathAttempt;state.appMode='exam';state.mode='standard';}
   state.devBlockFixture = devSyntheticAttempt;
   if (devSyntheticAttempt) enableDevBlockRendering();
   state.resumeOffset = 0;
-  state.questions       = (state.appMode === 'fullpaper' ? pool : limitQuestionCount(pool)).map(q => ({...q}));
+  // Sample across sources, then keep their original ordering for linked exam questions.
+  const sampled = pathAttempt ? new Set(limitQuestionCount(shuffle([...pool]),pathAttempt.count)) : null;
+  state.questions       = (sampled?pool.filter(q=>sampled.has(q)):state.appMode === 'fullpaper' ? pool : limitQuestionCount(pool)).map(q => ({...q}));
   state.examPages       = buildExamPages(state.questions);
   state.screen          = 'examQuiz';
   ensureActiveQuizHistoryEntry();
@@ -2330,6 +2339,7 @@ function navigateDesktopPage(screen) {
   renderApp();
 }
 function _doRenderApp() {
+  if(state.screen!=='subjectHome')document.querySelector('.mora-study-setup')?.close();
   const desktopLanding = state.screen === 'landing' && window.MoraDesktopHome?.isDesktop();
   if (_pendingStudyEntry?.()) {
     document.body.dataset.studyEntryLoading = '';
@@ -2382,8 +2392,8 @@ function _doRenderApp() {
     back.innerHTML = `<button class="btn-home" onclick="confirmLeaveActiveQuiz()">&larr; Leave Exam</button>`;
   } else if (state.screen === 'quiz' || state.screen === 'results' || state.screen === 'allDone') {
     const modeMeta = getQuizModeMeta();
-    const dest = state.v2ReturnScreen==='history'?'history':isRemoteModule()?'subjectHome':modeMeta.setupScreen;
-    const label = state.v2ReturnScreen==='history'?'&larr; History':isRemoteModule()?'&larr; Module':modeMeta.backLabel;
+    const dest = state.v2ReturnScreen==='history'?'history':isRemoteModule()?'subjectHome':getQuizModeSetupScreen();
+    const label = state.v2ReturnScreen==='history'?'&larr; History':dest==='subjectHome'?'&larr; Module':modeMeta.backLabel;
     back.innerHTML = `<button class="btn-home" onclick="requestLeaveActiveQuizToScreen('${dest}')">${label}</button>`;
   }
 
@@ -3618,7 +3628,7 @@ function showTimerModal(mode, bypassGuestPrompt = false, previewOnly = false) {
     return;
   }
   const modeMeta = getQuizModeMeta(mode);
-  if (!modeMeta.isTarget) state.appMode = mode;
+  if (!modeMeta.isTarget && mode!=='studyPath') state.appMode = mode;
   _pendingStartMode = previewOnly ? null : mode;
   _selectedTimerMins = null;
 
@@ -3673,6 +3683,16 @@ function showTimerModal(mode, bypassGuestPrompt = false, previewOnly = false) {
 function beginPendingQuizStart(startMode, examMode) {
   if (_appTutorialActive || _timerPreviewOnly || !startMode) return;
   maybeShowJanudaIntro(() => {
+    if(startMode==='studyPath'){
+      const pending=_pathQuizStart;_pathQuizStart=null;
+      if(!pending||!currentPathSetup(pending)||pending.exam!==examMode||(examMode&&!pathExamAllowed()))return;
+      if(pending.catalog){
+        state.appMode=examMode?'exam':'practice';
+        startV2Quiz(false,pending.rows,false,pending.unitKeys,{mode:state.appMode,count:pending.count,pathSource:pending.source});
+      }else if(examMode)startExamQuiz(pending);
+      else startQuiz(false,pending);
+      return;
+    }
     if (typeof _remoteQuizStart!=='undefined' && _remoteQuizStart) {
       const pending=_remoteQuizStart;_remoteQuizStart=null;
       if(pending.moduleKey===state.currentSubject){
@@ -3714,6 +3734,7 @@ function selectCustomTimer(val) {
 }
 
 function closeTimerModal() {
+  _pathQuizStart = null;
   _timerPreviewOnly = false;
   const modal = document.getElementById('timerModal');
   if (modal) modal.style.display = 'none';
@@ -4053,7 +4074,7 @@ function renderResults() {
     })()}
     ${typeof renderPostQuizInsights === 'function' ? renderPostQuizInsights() : ''}
     <div class="results-btns">
-      <button class="primary" onclick="${isTargetMode?'startTargetQuiz':'startQuiz'}()">New Quiz</button>
+      <button class="primary" onclick="${state.pathAttempt?"requestLeaveActiveQuizToScreen('subjectHome')":isTargetMode?'startTargetQuiz()':'startQuiz()'}">${state.pathAttempt?'Back to module':'New Quiz'}</button>
       ${wrong > 0 && !isTargetMode ? `<button class="warning" onclick="startQuiz(true)">Retry Incorrect</button>` : ''}
       <button onclick="state.showReview=!state.showReview;renderApp()">${state.showReview?'Hide':'Show'} Review</button>
       <button onclick="saveReviewAsHTML()" title="Save review as HTML file">💾 Save</button>
@@ -4479,20 +4500,173 @@ function renderCategorySubjects() {
   </div>`;
 }
 
+const studyPathSources = {
+  practice:['pastUnit','pastPaper'],
+  target:['targetNormal','targetHard'],
+  mixed:['pastUnit','pastPaper','targetNormal','targetHard']
+};
+let _pathQuizStart = null;
+
+function uniquePathQuestions(questions) {
+  const unique=new Map();
+  for(const question of questions)if(!unique.has(question.id))unique.set(question.id,question);
+  return [...unique.values()];
+}
+
+function studyPathTopics(source, catalog) {
+  const buckets=studyPathSources[source];
+  if(catalog)return window.MoraPublishedMenu.unitGroups(catalog.entries,catalog.authored,buckets);
+  const subject=subj();
+  // Bundled full papers keep their archive entry. Only existing practice membership enters this path.
+  const pool=buckets.filter(bucket=>bucket!=='pastPaper').flatMap(bucket=>subject[bucket]||[]);
+  return Object.entries(subject.units).map(([id,label])=>{
+    const unitKey=Number(id);
+    const questions=uniquePathQuestions(pool.filter(q=>(q.unitKeys||[q.unit]).includes(unitKey)));
+    return {unitKey,label,questions,questionCount:questions.length};
+  });
+}
+
+function studyPathSelection(topics, unitKeys, catalog) {
+  const selected=topics.filter(topic=>unitKeys.includes(topic.unitKey)&&topic.questionCount);
+  if(catalog){
+    const sources=new Set(selected.flatMap(topic=>topic.sources));
+    const rows=catalog.entries.filter(row=>sources.has(row));
+    return {rows,questionCount:window.MoraPublishedMenu.index(rows,unitKeys).length};
+  }
+  const questions=uniquePathQuestions(selected.flatMap(topic=>topic.questions));
+  return {questions,questionCount:questions.length};
+}
+
+function pathExamAllowed() {
+  const cfg=window._appSettings||{};
+  return cfg.exam_mode_enabled!==false&&(cfg.exam_mode_modes??defaultExamModeKeys()).includes('pastpaper');
+}
+
+function currentPathSetup(context) {
+  return state.screen==='subjectHome'&&context.subject===state.currentSubject&&
+    context.placement===state.curriculumRoute?.placementId&&context.owner===getUserId()&&
+    context.generation===authGeneration&&context.navigation===_navigationEpoch&&
+    context.catalog===(isRemoteModule()?state.remoteCatalog:null);
+}
+
+function requestStudyPathQuiz(context, source, topics, unitKeys, count, exam=false) {
+  if(!currentPathSetup(context)||exam&&!pathExamAllowed())return false;
+  const selection=studyPathSelection(topics,unitKeys,context.catalog);
+  if(!Number.isSafeInteger(count)||count<1||count>Math.min(selection.questionCount,5000))return false;
+  if(selection.rows?.length>(window.MoraPublishedContent?.maxSources||100)){
+    alert('This selection uses too many published sources. Choose fewer topics.');
+    return false;
+  }
+  document.querySelector('.mora-study-setup')?.close();
+  _pathQuizStart={...context,...selection,source,unitKeys,count,exam};
+  _remoteQuizStart=null;
+  _pendingExamMode=exam;
+  showTimerModal('studyPath');
+  return true;
+}
+
+function openStudyPathSetup() {
+  if(state.screen!=='subjectHome')return;
+  const catalog=isRemoteModule()?state.remoteCatalog:null;
+  if(isRemoteModule()&&!['ready','offline'].includes(catalog?.status))return;
+  const context={catalog,subject:state.currentSubject,placement:state.curriculumRoute?.placementId,
+    owner:getUserId(),generation:authGeneration,navigation:_navigationEpoch};
+  const topicsBySource=new Map(Object.keys(studyPathSources).map(source=>[source,studyPathTopics(source,catalog)]));
+  const topics=topicsBySource.get('mixed').filter(topic=>topic.questionCount);
+  if(!topics.length)return;
+  document.querySelector('.mora-study-setup')?.remove();
+  const dialog=document.createElement('dialog');
+  dialog.className='mora-study-setup';
+  dialog.setAttribute('aria-labelledby','study-path-setup-title');
+  const sources=[['practice','Practice questions'],['target','Target questions'],['mixed','Mixed']];
+  dialog.innerHTML=`<form>
+    <div class="mora-study-setup-head"><h2 id="study-path-setup-title">Mixed practice</h2><button type="button" data-setup-close aria-label="Close">×</button></div>
+    <fieldset><legend>Question source</legend><div class="mora-study-setup-sources">${sources.map(([source,label])=>
+      `<label><input type="radio" name="source" value="${source}" ${source==='mixed'?'checked':''}
+        ${topicsBySource.get(source).some(topic=>topic.questionCount)?'':'disabled'}> ${label}</label>`).join('')}</div></fieldset>
+    <fieldset><legend>Topics</legend><div class="mora-study-setup-topics">${topics.map(topic=>
+      `<label><input type="checkbox" name="topic" value="${topic.unitKey}" checked><span>${escapeHTML(topic.label)}</span><small data-topic-count></small></label>`).join('')}</div></fieldset>
+    <label class="mora-study-setup-count">Questions <input type="number" name="count" min="1" value="20" required></label>
+    <p role="status" data-setup-count></p>
+    ${catalog?.status==='ready'?'<button type="button" class="mora-study-save" data-setup-save>Save sources offline</button>':''}
+    <div class="mora-study-setup-actions"><button type="submit" value="practice">Practice</button>
+      ${pathExamAllowed()?'<button type="submit" value="exam">Exam</button>':''}</div>
+  </form>`;
+  document.body.append(dialog);
+  const form=dialog.querySelector('form'), count=form.elements.namedItem('count');
+  const toggles=[...form.querySelectorAll('[name=topic]')];
+  const status=form.querySelector('[data-setup-count]');
+  const save=form.querySelector('[data-setup-save]');
+  let saving=false;
+  function update(clamp=false) {
+    const source=form.elements.namedItem('source').value, groups=topicsBySource.get(source);
+    for(const toggle of toggles){
+      const available=groups.find(topic=>topic.unitKey===Number(toggle.value))?.questionCount||0;
+      toggle.disabled=!available;
+      toggle.closest('label').querySelector('[data-topic-count]').textContent=available;
+    }
+    const unitKeys=toggles.filter(toggle=>toggle.checked&&!toggle.disabled).map(toggle=>Number(toggle.value));
+    const {rows,questionCount:total}=studyPathSelection(groups,unitKeys,catalog);
+    const max=Math.min(total,5000);
+    count.max=Math.max(max,1);
+    if(clamp&&max&&Number(count.value)>max)count.value=max;
+    status.textContent=total?`${total} available ${total===1?'question':'questions'}`:'Select a topic with available questions.';
+    for(const button of form.querySelectorAll('[type=submit]'))button.disabled=saving||!max||!count.validity.valid;
+    if(save)save.disabled=saving||!rows?.length||rows.every(row=>row.cached);
+    return {source,groups,unitKeys,rows};
+  }
+  form.addEventListener('input',event=>update(event.target!==count));
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(!currentPathSetup(context)){status.textContent='This module changed. Close setup and open it again.';return;}
+    const {source,groups,unitKeys}=update();
+    requestStudyPathQuiz(context,source,groups,unitKeys,Number(count.value),event.submitter?.value==='exam');
+  });
+  form.querySelector('[data-setup-close]').addEventListener('click',()=>dialog.close());
+  save?.addEventListener('click',async()=>{
+    if(!currentPathSetup(context))return;
+    const {rows}=update();
+    saving=true;update();
+    status.textContent='Saving selected sources…';
+    try{await saveRemoteUnitSources({sources:rows});}
+    finally{saving=false;update();}
+    if(dialog.open&&currentPathSetup(context))status.textContent=catalog.downloadError||
+      (rows.every(row=>row.cached)?'Selected sources saved offline.':'Some sources could not be saved. Try again.');
+  });
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  update(true);
+  dialog.showModal();
+}
+
+document.addEventListener('click',event=>{
+  const launch=event.target.closest?.('[data-study-path-start]');
+  if(!launch||state.screen!=='subjectHome')return;
+  const value=launch.getAttribute('data-study-path-start');
+  if(value==='setup'){openStudyPathSetup();return;}
+  const catalog=isRemoteModule()?state.remoteCatalog:null;
+  const topics=studyPathTopics('mixed',catalog), unit=Number(value);
+  const topic=topics.find(item=>item.unitKey===unit&&item.questionCount);
+  if(!topic)return;
+  requestStudyPathQuiz({catalog,subject:state.currentSubject,placement:state.curriculumRoute?.placementId,
+    owner:getUserId(),generation:authGeneration,navigation:_navigationEpoch},'mixed',topics,[unit],Math.min(20,topic.questionCount));
+});
+
+function studyPathPlatforms(catalog=null) {
+  const topics=studyPathTopics('mixed',catalog).filter(topic=>topic.questionCount);
+  const action=(key,label)=>`<button type="button" class="mora-path-action" data-study-path-start="${key}">${label}</button>`;
+  return {
+    mastery:topics.map(topic=>({key:topic.unitKey,label:topic.label,count:topic.questionCount,
+      completed:topic.questions?.every(q=>Object.hasOwn(answerHistory,q.id)),actions:action(topic.unitKey,'Open unit practice')})),
+    mixed:topics.length?{key:'mixed-setup',label:'Mixed practice',actions:action('setup','Set up quiz')}:null
+  };
+}
+
 function renderSubjectHome() {
   if (isRemoteModule()) return renderRemoteSubjectHome();
   const s = subj();
   if(window.MoraDesktopUI?.modulePath){
     const key=s.key||state.currentSubject;
     const action=(attributes,label)=>`<button type="button" class="mora-path-action" ${attributes}>${label}</button>`;
-    const units=Object.entries(s.units).map(([id,label])=>{
-      const pool=getPastUnitPoolByUnit(id,s);
-      return {key:id,label,count:pool.length,completed:pool.every(q=>Object.hasOwn(answerHistory,q.id)),
-        actions:action(`data-nav-action="pastpaperUnits" data-path-unit="${Number(id)}"`,'Open unit practice')};
-    }).filter(item=>item.count);
-    const targets=[['Normal Target Questions',s.targetNormal,''],['Hard Target Questions',s.targetHard,'data-path-hard']]
-      .filter(([,pool])=>pool.length).map(([label,pool,variant])=>({key:label,label,count:pool.length,
-        actions:action(`data-nav-action="targetHome" ${variant}`,'Open target practice')}));
     const papers=[...new Set(s.pastPaper.map(q=>q.year))].map(year=>{
       const pool=getPastPaperPoolByYear(year,s);
       return {key:year,year,label:year||'Past paper',count:pool.length,completed:pool.every(q=>Object.hasOwn(answerHistory,q.id)),
@@ -4501,9 +4675,8 @@ function renderSubjectHome() {
     const published=state.curriculumRoute?.placementId&&state.curriculumRoute.placementId===state.remoteCatalog?.placementId&&
       (state.remoteCatalog.entries?.length||state.remoteCatalog.status==='error');
     return window.MoraDesktopUI.modulePath({key,placement:state.curriculumRoute?.placementId,label:s.label,description:s.desc,
-      mastery:[{title:'Unit-wise past papers',items:units},{title:'Additional practice',items:targets}],papers,
+      ...studyPathPlatforms(),papers,
       notice:published?'<details class="mora-path-notice"><summary>Published quizzes</summary>'+renderRemoteCatalogCards()+'</details>':'',
-      practiceActions:units.length?action('data-nav-action="pastpaperUnits"','Mixed practice'):'',
       archiveActions:papers.length?action('data-nav-action="fullPapers"','All paper actions and downloads'):''});
   }
   const unitwiseCount = subjectCount(s.key, 'pastUnit') + subjectCount(s.key, 'allTarget');
@@ -4560,21 +4733,15 @@ function renderRemoteSubjectHome() {
   const catalog=state.remoteCatalog;
   if(window.MoraDesktopUI?.modulePath&&(!view||view==='home')&&['ready','offline'].includes(catalog?.status)){
     const action=(attributes,label)=>`<button type="button" class="mora-path-action" ${attributes}>${label}</button>`;
-    const unitGroup=(bucket,dest)=>window.MoraPublishedMenu.unitGroups(catalog.entries,catalog.authored,bucket)
-      .filter(unit=>unit.questionCount).map(unit=>({key:`${bucket}:${unit.unitKey}`,label:unit.label,count:unit.questionCount,
-        actions:action(`data-remote-view="${dest}" data-path-unit="${unit.unitKey}"`,'Open unit practice')}));
     const authoredPapers=new Map((catalog.authored?.papers||[]).map(paper=>[paper.id,paper.paper_key]));
     const papers=catalog.entries.filter(item=>item.bucket==='pastPaper').map(item=>({key:item.id,
       year:authoredPapers.get(item.id),label:item.label,count:item.questionCount,
       actions:action(`data-remote-entry="${escapeHTML(item.id)}" data-remote-bucket="pastPaper"`,'Start paper')}));
-    const units=unitGroup('pastUnit','units');
     return window.MoraDesktopUI.modulePath({key:state.currentSubject,placement:route?.placementId,label:info.label,description:info.desc||'',papers,
-      mastery:[{title:'Unit-wise past papers',items:units},{title:'Normal target practice',items:unitGroup('targetNormal','targetNormal')},
-        {title:'Hard target practice',items:unitGroup('targetHard','targetHard')}],
+      ...studyPathPlatforms(catalog),
       notice:(catalog.status==='offline'?'<p class="mora-path-notice" role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
         (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
         (!catalog.entries.length&&catalog.status==='ready'?'<p class="mora-path-notice"><button type="button" data-remote-retry>Refresh published content</button></p>':''),
-      practiceActions:units.length?action('data-remote-view="units"','Mixed practice'):'',
       archiveActions:papers.length?action('data-remote-view="papers"','All paper actions and downloads'):''});
   }
   const practiceTitle={units:'Past Paper Questions',targetNormal:'Normal Target Questions',targetHard:'Hard Target Questions'}[view];
@@ -6831,7 +6998,10 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     !state.remoteCatalog?.entries.includes(row))))return;
   if(unitKeys&&(!window.MoraPublishedMenu||!Array.isArray(unitKeys)||!unitKeys.length||
     unitKeys.some(key=>!Number.isSafeInteger(key)||key<1)))return;
-  if(unitKeys&&selectedRows.some(row=>state.appMode==='target'
+  const pathSource=practiceOptions?.pathSource;
+  const allowedBuckets=pathSource&&Object.hasOwn(studyPathSources,pathSource)?studyPathSources[pathSource]:null;
+  if(pathSource&&(!allowedBuckets||!unitKeys||!selectedRows.length))return;
+  if(unitKeys&&selectedRows.some(row=>allowedBuckets ? !allowedBuckets.includes(row.bucket) : state.appMode==='target'
     ? row.bucket!==state.remoteCatalog?.view : !['pastUnit','pastPaper'].includes(row.bucket)))return;
   if(selectedRows.length>1&&(isPaper||selectedRows.some(row=>(!unitKeys&&row.bucket!=='pastUnit')||
     row.placementId!==selectedRows[0].placementId)||

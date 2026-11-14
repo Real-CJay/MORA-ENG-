@@ -139,7 +139,6 @@
     'material-science':'materials', 'materials-science':'materials', maths:'math', mathematics:'math'
   };
   const normalizeArtKey = value => String(value||'').trim().toLowerCase().replace(/[\s_]+/g,'-');
-  const chevron = '<svg class="modules-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
   function moduleTile({key,label,location,action,note='',enrolled=false}) {
     const normalized = normalizeArtKey(key);
     const labelKey = normalizeArtKey(label);
@@ -155,7 +154,6 @@
       <${tag} class="modules-tile-entry" ${route}>
         <span class="modules-outline modules-outline--${tone}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyph}</svg></span>
         <span class="modules-tile-copy"><strong>${name}</strong><small>${location.available?'Papers &amp; practice':'No questions yet'}</small>${note?`<small class="modules-tile-note">${escape(note)}</small>`:''}</span>
-        ${location.available?chevron:''}
       </${tag}>
       ${action?`<div class="modules-tile-actions">${action}</div>`:''}
     </article>`;
@@ -165,7 +163,7 @@
     const subtitle = count===null?'Choose a department':count+' '+(count===1?'module':'modules');
     return `<section class="modules-semester" ${enrolled?`data-enrolled-semester="${escape(semester.id)}"`:''}>
       <div class="modules-semester-head"><h2><button type="button" class="modules-semester-toggle" ${toggle} aria-expanded="${open}" aria-controls="${id}" aria-labelledby="${id}-label" aria-describedby="${id}-count">
-        ${art}<span class="modules-semester-copy"><strong id="${id}-label">${escape(semester.label||semester.id)}</strong><small id="${id}-count">${subtitle}</small></span><span class="modules-semester-arrow">${chevron}</span>
+        ${art}<span class="modules-semester-copy"><strong id="${id}-label">${escape(semester.label||semester.id)}</strong><small id="${id}-count">${subtitle}</small></span>
       </button></h2>${actions?`<div class="modules-semester-actions">${actions}</div>`:''}</div>
       <div class="modules-semester-body" id="${id}" ${open?'':'hidden'}>${body}</div>
     </section>`;

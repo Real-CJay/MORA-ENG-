@@ -24,6 +24,7 @@ function harness(f=fixture()){
     escapeHTML:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
     alert:message=>{throw Error(message)}};
   vm.createContext(ctx);
+  vm.runInContext(section('const studyPathSources', 'function renderSubjectHome()'),ctx);
   vm.runInContext(section('function renderRemoteSubjectHome()', 'function renderPastpaperHome()'),ctx);
   vm.runInContext(section('let _remoteCatalogRequest=0;', 'function renderV2Quiz()'),ctx);
   return {ctx,state,f,saved};
@@ -47,13 +48,45 @@ test('published module path uses verified counts, authored year and existing ent
   let path;
   h.ctx.window.MoraDesktopUI={modulePath:value=>{path=value;return 'synthetic path';}};
   assert.equal(h.ctx.renderRemoteSubjectHome(),'synthetic path');
-  assert.deepEqual(Array.from(path.mastery[0].items,item=>item.count),[2,1]);
-  assert.match(path.mastery[0].items[0].actions,/data-remote-view="units" data-path-unit="1"/);
+  assert.deepEqual(Array.from(path.mastery,item=>item.count),[3,2]);
+  assert.match(path.mastery[0].actions,/data-study-path-start="1"/);
+  assert.match(path.mixed.actions,/data-study-path-start="setup"/);
   assert.equal(path.papers.length,2);
   assert.equal(new Set(Array.from(path.papers,paper=>paper.key)).size,2);
   assert(path.papers.some(paper=>String(paper.year).includes('2025')));
   assert.match(path.papers[0].actions,/data-remote-entry="[^" ]+" data-remote-bucket="pastPaper"/);
   assert.match(path.archiveActions,/data-remote-view="papers"/);
+});
+test('mixed published practice and exams keep each selected question on its verified source version',async()=>{
+  for(const [mode,offline] of [['practice',false],['exam',true]]){
+    const h=harness();await h.ctx.loadRemoteCatalog();
+    const catalog=h.state.remoteCatalog;
+    const selection=h.ctx.studyPathSelection(h.ctx.studyPathTopics('mixed',catalog),[1,2],catalog);
+    assert.equal(selection.questionCount,5);
+    if(offline){
+      const cached=new Map();
+      for(const row of selection.rows){
+        const scope={moduleKey:'synthetic',placementId:'place_one',bucket:row.bucket,entryId:row.id};
+        cached.set(row.bucket+'|'+row.id,await globalThis.MoraPublishedContent.loadVersion(scope,row.versionId,h.f.transport));
+      }
+      catalog.status='offline';
+      h.ctx.window.MoraPublishedCache={openCached:async scope=>cached.get(scope.bucket+'|'+scope.entryId)};
+    }
+    h.state.appMode=mode;
+    const before=h.f.calls.length;
+    await h.ctx.startV2Quiz(false,selection.rows,false,[1,2],{mode,count:5,pathSource:'mixed'});
+    assert.equal(h.state.screen,mode==='exam'?'examQuiz':'quiz');
+    assert.equal(h.state.questions.length,5);
+    if(offline)assert.equal(h.f.calls.length,before);
+    for(const question of h.state.questions)h.state.v2Attempt.setAnswer(question.id,'b');
+    h.state.v2Attempt.complete();
+    await h.state.v2Attempt.persist();
+    const saved=h.saved.filter(row=>row[0]==='answer');
+    assert.equal(saved.length,5);
+    const target=saved.find(row=>row[2].questionId==='synthetic_Q004');
+    assert.equal(target[2].contentVersionId,selection.rows.find(row=>row.bucket==='targetNormal').versionId);
+    h.state.v2Entry.release();
+  }
 });
 test('new modules and every menu level inherit safe colour-coded cards',async()=>{
   const h=harness();

@@ -136,37 +136,48 @@
    <ellipse class="mora-path-center" cx="71" cy="47" rx="37" ry="17"/><ellipse class="mora-path-shine" cx="71" cy="47" rx="42" ry="20" pathLength="152"/>
    <path class="mora-path-icon" d="${glyph}" transform="translate(71 47)"/></svg></span>`;
  }
- function modulePath({key,placement,label,description,mastery=[],papers=[],notice='',practiceActions='',archiveActions=''}){
+ function mixedPlatform(){
+  const teeth = Array.from({length:48},(_,i)=>{
+   const a=i*Math.PI/24, r=i%4===1||i%4===2?60:51;
+   return [71+Math.cos(a)*r,51+Math.sin(a)*r*.5].map(n=>n.toFixed(1)).join(',');
+  }).join(' ');
+  return `<span class="mora-path-footprint"><svg class="mora-path-platform" viewBox="0 0 142 100" aria-hidden="true" focusable="false">
+   <ellipse cx="71" cy="79" rx="60" ry="10" fill="#19191916"/>
+   <polygon points="${teeth}" class="mora-path-edge" transform="translate(0 10)"/>
+   <polygon points="${teeth}" class="mora-path-face"/>
+   <ellipse cx="71" cy="50" rx="37" ry="18" class="mora-path-rim"/><ellipse cx="71" cy="49" rx="30" ry="13" class="mora-path-center"/>
+   <path d="M-10-5h3c5 0 6 10 11 10h6m-4-4 4 4-4 4M-10 5h3c5 0 6-10 11-10h6m-4-4 4 4-4 4" class="mora-path-icon" transform="translate(71 49)"/>
+   </svg></span>`;
+ }
+ function modulePath({key,placement,label,description,mastery=[],papers=[],notice='',mixed=null,archiveActions=''}){
   const slug = moduleArtNames.get(String(key||'').toLowerCase().replace(/[\s_]+/g,'-').replace(/^sem\d+-/,'')) ||
    moduleArtNames.get(String(label||'').toLowerCase().replace(/[\s_]+/g,'-'));
   const [accent,deep] = Object.hasOwn(pathColors,slug) ? pathColors[slug] : ['#3b5bff','#253ecc'];
-  const pane = (groups,mode,secondary,empty) => {
-   let index = 0;
+  const pane = (items,mode,secondary,empty) => {
    const actions = [];
-   const sections = groups.filter(group=>group.items.length).map(({title,items})=>
-    `<section class="mora-path-group" ${mode==='archives'?'aria-label="Complete papers"':''}>${mode==='mastery'?`<h3>${escape(title)}</h3>`:''}<div class="mora-path-track">${items.length>1?'<svg class="mora-path-connector" aria-hidden="true"><path/></svg>':''}<ol>${items.map(item=>{
-     const id = index++;
+   const path = items.length ? `<div class="mora-path-track">${items.length>1?'<svg class="mora-path-connector" aria-hidden="true"><path/></svg>':''}<ol>${items.map((item,id)=>{
      const count = num(item.count);
      actions.push(`<div data-path-actions="${id}" hidden>${item.actions}</div>`);
-     return `<li data-path-bend="${id%4}"><button type="button" class="mora-path-node" data-path-node="${id}" data-path-key="${escape(item.key)}" data-path-title="${escape(item.label)}" data-path-count="${count}" aria-pressed="false">${pathPlatform(item.completed,mode==='archives')}<span><strong>${escape(item.label)}</strong><small>${count} ${count===1?'question':'questions'}</small>${item.completed?'<small class="mora-path-completed">✓ Completed</small>':''}</span></button></li>`;
-    }).join('')}</ol></div></section>`).join('');
-   return `<div data-path-pane="${mode}" hidden>${sections||`<p class="mora-path-empty">${empty}</p>`}${secondary?`<div class="mora-path-secondary">${secondary}</div>`:''}${index?`<section class="mora-path-dock" aria-label="Selected study item"><div aria-live="polite"><h3 data-path-title></h3><p data-path-count></p></div>${actions.join('')}</section>`:''}</div>`;
+     const detail = item.mixed ? 'Choose sources and quiz mode' : `${count} ${count===1?'question':'questions'}`;
+     return `<li data-path-bend="${id%4}" ${item.mixed?'class="mora-path-custom"':''}><button type="button" class="mora-path-node" data-path-node="${id}" data-path-key="${escape(item.key)}" data-path-title="${escape(item.label)}" data-path-detail="${detail}" aria-controls="path-dock-${mode}" aria-pressed="false">${item.mixed?mixedPlatform():pathPlatform(item.completed,mode==='archives')}<span><strong>${escape(item.label)}</strong><small>${detail}</small>${item.completed?'<small class="mora-path-completed">✓ Completed</small>':''}</span></button></li>`;
+    }).join('')}</ol></div>` : `<p class="mora-path-empty">${empty}</p>`;
+   const dock = items.length ? `<section class="mora-path-dock" id="path-dock-${mode}" aria-label="Selected study item" ${mode==='mastery'?'hidden':''}><div aria-live="polite"><h3 data-path-title></h3><p data-path-count></p></div>${actions.join('')}</section>` : '';
+   return `<div data-path-pane="${mode}" hidden>${path}${secondary?`<div class="mora-path-secondary">${secondary}</div>`:''}${dock&&mode==='mastery'?`<div class="mora-path-dock-slot">${dock}</div>`:dock}</div>`;
   };
   const metric = (caption,value,icon) => `<div><dt>${caption}</dt><dd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${value}</dd></div>`;
-  const stats = metric('Practice options',mastery.reduce((sum,group)=>sum+group.items.length,0),'M3 5h5a4 4 0 0 1 4 3 4 4 0 0 1 4-3h5v13h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3zM12 8v12')+
+  const stats = metric('Topics',mastery.length,'M3 5h5a4 4 0 0 1 4 3 4 4 0 0 1 4-3h5v13h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3zM12 8v12')+
    metric('Complete papers',papers.length,'M6 3h8l4 4v14H6zM14 3v5h4m-9 4h6m-6 4h6');
   const orderedPapers = papersByYear(papers);
   return `<main class="mora-module-path" data-module-path="${escape(placement||key)}" style="--path-accent:${accent};--path-deep:${deep}">
-    <div class="mora-path-back-slot"><button type="button" class="demo-back mora-path-back" data-demo-back aria-label="Back">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span class="mora-path-back-label">Back</span>
-    </button></div>
-    <div class="mora-path-layout"><aside class="mora-path-info"><div>${moduleArtwork(key,label)}</div><h1>${escape(label)}</h1><p>${escape(description)}</p><dl>${stats}</dl></aside>
+    <div class="mora-path-layout"><div class="mora-path-summary"><button type="button" class="demo-back mora-path-back" data-demo-back aria-label="Back">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+    </button><aside class="mora-path-info"><div>${moduleArtwork(key,label)}</div><h1>${escape(label)}</h1><p>${escape(description)}</p><dl>${stats}</dl></aside></div>
       <section class="mora-path-study" aria-label="Learning Path">
         <div class="mora-path-toolbar"><div class="mora-path-modes" role="group" aria-label="Study mode">
           <button type="button" data-path-mode="mastery" aria-pressed="false">Topic Mastery</button><button type="button" data-path-mode="archives" aria-pressed="false">Exam Archives</button>
-        </div>${practiceActions?`<div class="mora-path-mixed" hidden>${practiceActions}</div>`:''}</div>
-        ${notice}${pane(mastery,'mastery','','No unit practice or additional questions are available yet.')}
-        ${pane([{items:orderedPapers}],'archives',archiveActions,'No complete papers are available yet.')}
+        </div></div>
+        ${notice}${pane(mixed?[...mastery,{...mixed,mixed:true}]:mastery,'mastery','','No topic practice is available yet.')}
+        ${pane(orderedPapers,'archives',archiveActions,'No complete papers are available yet.')}
       </section>
     </div></main>`;
  }
@@ -180,26 +191,20 @@
   const modes = [...page.querySelectorAll('[data-path-mode]')];
   const layout = page.querySelector('.mora-path-layout');
   const toolbar = page.querySelector('.mora-path-toolbar');
-  const mixed = page.querySelector('.mora-path-mixed');
   const nav = document.querySelector('.nav-bar');
-  let scrollFrame;
+  let scrollFrame, dockScrollY, restoringFocus = false;
   function updatePins(){
-   const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0))+16;
-   const pinned = layout.getBoundingClientRect().top<=top;
-   const height = toolbar.offsetHeight;
+   const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0))+(window.innerWidth>660?40:8);
    page.style.setProperty('--path-pin',`${top}px`);
-   page.style.setProperty('--path-toolbar-height',`${height}px`);
-   page.toggleAttribute('data-path-scrolled',pinned);
-   if(pane?.dataset.pathPane==='mastery'){
-    const edge = toolbar.getBoundingClientRect().bottom+12;
-    for(const heading of pane.querySelectorAll('.mora-path-group h3')){
-     heading.toggleAttribute('data-path-heading-passed',pinned&&heading.getBoundingClientRect().top<edge-1);
-    }
-   }
+   page.toggleAttribute('data-path-scrolled',layout.getBoundingClientRect().top<=top);
   }
   const onScroll = () => {
    if(scrollFrame!==undefined)return;
-   scrollFrame=window.requestAnimationFrame(()=>{scrollFrame=undefined;updatePins();});
+   scrollFrame=window.requestAnimationFrame(()=>{
+    scrollFrame=undefined;
+    updatePins();
+    if(dockScrollY!==undefined&&Math.abs(window.scrollY-dockScrollY)>1)closeDock();
+   });
   };
   window.addEventListener('scroll',onScroll,{passive:true});
   releasePathScroll=()=>{
@@ -209,6 +214,20 @@
   const memory = pathChoices.get(page.dataset.modulePath) || {};
   pathChoices.set(page.dataset.modulePath,memory);
   let pane;
+  function closeDock(){
+   dockScrollY=undefined;
+   if(pane?.dataset.pathPane!=='mastery')return;
+   const dock=pane.querySelector('.mora-path-dock');
+   if(!dock||dock.hidden)return;
+   const selected=pane.querySelector('[data-path-node][aria-pressed=true]');
+   if(dock.contains(document.activeElement)){
+    restoringFocus=true;
+    selected?.focus({preventScroll:true});
+    restoringFocus=false;
+   }
+   dock.hidden=true;
+   selected?.setAttribute('aria-pressed','false');
+  }
   function draw(){
    for(const track of pane.querySelectorAll('.mora-path-track:has(svg.mora-path-connector)')){
     const frame = track.getBoundingClientRect();
@@ -220,24 +239,31 @@
     }).join(' ')}`);
    }
   }
-  function select(button){
+  function select(button,keyboard=false){
    if(!button)return;
    memory[pane.dataset.pathPane]=button.dataset.pathKey;
    for(const item of pane.querySelectorAll('[data-path-node]'))item.setAttribute('aria-pressed',String(item===button));
-   pane.querySelector('.mora-path-dock [data-path-title]').textContent=button.dataset.pathTitle;
-   const count=Number(button.dataset.pathCount);
-   pane.querySelector('.mora-path-dock [data-path-count]').textContent=`${count} ${count===1?'question':'questions'}`;
+   const dock=pane.querySelector('.mora-path-dock');
+   dock.querySelector('[data-path-title]').textContent=button.dataset.pathTitle;
+   dock.querySelector('[data-path-count]').textContent=button.dataset.pathDetail;
    for(const item of pane.querySelectorAll('[data-path-actions]'))item.hidden=item.dataset.pathActions!==button.dataset.pathNode;
+   if(pane.dataset.pathPane==='mastery'){
+    dock.hidden=false;
+    dockScrollY=window.scrollY;
+    if(keyboard)dock.querySelector('[data-path-actions]:not([hidden]) button')?.focus({preventScroll:true});
+   }
   }
   function switchMode(mode){
+   closeDock();
    memory.mode=mode;
    page.dataset.pathModeView=mode;
-   if(mixed)mixed.hidden=mode!=='mastery';
    for(const candidate of panes)candidate.hidden=candidate.dataset.pathPane!==mode;
    pane=panes.find(candidate=>!candidate.hidden);
    for(const button of modes)button.setAttribute('aria-pressed',String(button.dataset.pathMode===mode));
-   const nodes=[...pane.querySelectorAll('[data-path-node]')];
-   select(nodes.find(button=>button.dataset.pathKey===memory[mode])||nodes[0]);
+   if(mode==='archives'){
+    const nodes=[...pane.querySelectorAll('[data-path-node]')];
+    select(nodes.find(button=>button.dataset.pathKey===memory[mode])||nodes[0]);
+   }
    updatePins();
    draw();
   }
@@ -252,16 +278,15 @@
    const mode=event.target.closest('[data-path-mode]');
    const item=event.target.closest('[data-path-node]');
    if(mode)switchMode(mode.dataset.pathMode);
-   else if(item)select(item);
+   else if(item)select(item,event.detail===0);
   });
+  page.addEventListener('keydown',event=>{if(event.key==='Escape')closeDock();});
   page.addEventListener('focusin',event=>{
-   if(!pane.contains(event.target)||event.target.closest('.mora-path-dock'))return;
-   const dock=pane.querySelector('.mora-path-dock');
-   if(!dock)return;
+   if(restoringFocus||!pane.contains(event.target)||event.target.closest('.mora-path-dock'))return;
+   const dock=pane.querySelector('.mora-path-dock:not([hidden])');
    const target=event.target.getBoundingClientRect();
-   const heading=event.target.closest('.mora-path-group')?.querySelector('h3');
-   const top=Math.max(toolbar.getBoundingClientRect().bottom,heading?.getBoundingClientRect().bottom||0)+8;
-   const below=target.bottom+8-dock.getBoundingClientRect().top;
+   const top=toolbar.getBoundingClientRect().bottom+8;
+   const below=target.bottom+8-(dock?.getBoundingClientRect().top??window.innerHeight);
    if(target.top<top)window.scrollBy(0,target.top-top);
    else if(below>0)window.scrollBy(0,below);
   });

@@ -64,8 +64,8 @@
     return root.MoraContentSchema.unitKeys(question).some(unit=>units.includes(unit));
   }
   function unitGroups(entries,authored,bucket='pastUnit'){
-    const candidates=entries.filter(e=>bucket==='pastUnit'
-      ? ['pastUnit','pastPaper'].includes(e.bucket) : e.bucket===bucket);
+    const selectedBuckets=Array.isArray(bucket)?bucket:bucket==='pastUnit'?['pastUnit','pastPaper']:[bucket];
+    const candidates=entries.filter(e=>selectedBuckets.includes(e.bucket));
     return (authored?.units||[]).filter(u=>u.status===undefined||u.status==='published')
       .slice().sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)||a.unit_key-b.unit_key)
       .map(unit=>{

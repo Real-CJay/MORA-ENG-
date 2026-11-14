@@ -50,25 +50,49 @@ test('module path preserves batch identity, switches modes and restores selectio
    {key:'batch-b',year:'Batch B (2025)',label:'Batch B',count:2,actions:'<button data-paper="b">Start B</button>'},
    {key:'ambiguous',year:'2024/2025',label:'Other paper',count:3,actions:'<button>Start other</button>'}];
   const paint=()=>{
-   f.paint(f.ui.modulePath({key:'math',label:'Synthetic module',mastery:[],papers,
-    practiceActions:'<button data-nav-action="pastpaperUnits">Mixed practice</button>'}));
+   f.paint(f.ui.modulePath({key:'math',label:'Synthetic module',papers,
+    mastery:[{key:'1',label:'Specimen topic',count:3,actions:'<button>Open unit practice</button>'}],
+    mixed:{key:'mixed-setup',label:'Mixed practice',actions:'<button>Set up quiz</button>'}}));
    f.ui.mountModulePath(app);
   };
   paint();
   const archives=app.querySelector('[data-path-pane=archives]');
-  assert.equal(archives.querySelectorAll('.mora-path-group').length,1);
-  assert.equal(archives.querySelector('.mora-path-group h3'),null);
+  assert.equal(archives.querySelectorAll('.mora-path-track').length,1);
+  assert.equal(archives.querySelector('.mora-path-track h3'),null);
   assert.deepEqual([...archives.querySelectorAll('[data-path-node]')].map(el=>el.dataset.pathKey),['batch-a','batch-b','older','ambiguous']);
-  assert(app.querySelector('.mora-path-mixed').hidden);
+  assert.equal(app.querySelector('[data-path-pane=mastery] .mora-path-dock').hidden,true);
+  app.querySelector('[data-path-mode=archives]').click();
   app.querySelector('[data-path-key=batch-b]').click();
   paint();
   assert.equal(app.querySelector('[data-path-key=batch-b]').getAttribute('aria-pressed'),'true');
-  assert.equal(app.querySelector('[data-path-actions]:not([hidden]) button').dataset.paper,'b');
-  assert.match(app.querySelector('.mora-path-dock [data-path-count]').textContent,/2 questions/);
+  assert.equal(archives.hidden,false);
+  assert.equal(app.querySelector('[data-path-pane=archives] [data-path-actions]:not([hidden]) button').dataset.paper,'b');
+  assert.match(app.querySelector('[data-path-pane=archives] [data-path-count]').textContent,/2 questions/);
   app.querySelector('[data-path-mode=mastery]').click();
-  assert.equal(app.querySelector('.mora-path-mixed').hidden,false);
-  assert.match(app.querySelector('[data-path-pane]:not([hidden])').textContent,/No unit practice/);
+  const mastery=app.querySelector('[data-path-pane=mastery]');
+  assert.equal(mastery.querySelector('.mora-path-dock').hidden,true);
+  assert.equal(mastery.querySelectorAll('.mora-path-node').length,2);
+  mastery.querySelector('.mora-path-custom button').click();
+  assert.equal(mastery.querySelector('.mora-path-dock').hidden,false);
+  assert.equal(mastery.querySelector('.mora-path-dock h3').textContent,'Mixed practice');
+  assert.equal(f.c.document.activeElement.textContent,'Set up quiz');
  }finally{f.dom.window.close()}
+});
+test('study path combines existing unit assignments and filters sources without extracting bundled papers',()=>{
+ const app=fs.readFileSync('quiz_app.js','utf8');
+ const subject={units:{1:'Specimen topic',2:'Another topic'},
+  pastUnit:[{id:'shared',unit:1,unitKeys:[1,2]},{id:'practice',unit:2}],
+  pastPaper:[{id:'archive-only',unit:1}],
+  targetNormal:[{id:'shared',unit:1},{id:'normal',unit:1}],
+  targetHard:[{id:'hard',unit:1}]};
+ const context={subj:()=>subject};vm.createContext(context);
+ vm.runInContext(app.slice(app.indexOf('const studyPathSources'),app.indexOf('function pathExamAllowed')),context);
+ const topics=context.studyPathTopics('mixed',null);
+ assert.deepEqual(Array.from(topics,topic=>topic.questionCount),[3,2]);
+ const ids=source=>Array.from(context.studyPathSelection(context.studyPathTopics(source,null),[1,2],null).questions,q=>q.id);
+ assert.deepEqual(ids('mixed').sort(),['hard','normal','practice','shared']);
+ assert.deepEqual(ids('practice'),['shared','practice']);
+ assert.deepEqual(ids('target'),['shared','normal','hard']);
 });
 test('actual session adapter preserves resume numbering and engine-specific navigation limits',()=>{
  const app=fs.readFileSync('quiz_app.js','utf8'),fn=app.slice(app.indexOf('function getDesktopSessionState()'),app.indexOf('function navigateDesktopPage('));

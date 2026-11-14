@@ -28,6 +28,12 @@
   ],
   "reviewPaths": ["AGENTS.md", "DESIGN.md", ".agents/skills/mora-design/*", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "module-path-preview": {
+      "revision": 1,
+      "paths": ["tests/module-path-preview/*", "tests/serve.cjs"],
+      "tests": ["design-contract", "runtime"],
+      "manual": "Run the opt-in module-path-preview in Brave at both required desktop viewports, 1920px, 768px and both touch widths. Exercise both modes, six themes, mascot poses and travel, sample session and assistant flows, state recovery, keyboard and reduced-motion controls. Confirm the isolated preview makes no backend requests and writes no progress."
+    },
     "design-contract": {
       "revision": 1,
       "paths": ["DESIGN.md", "AGENTS.md", ".vercelignore", ".agents/skills/mora-design/*", "docs/design/*", "tools/check_design.py", "tools/tests/test_design_contract.py", "tools/check_sync.py", "tools/compatibility.json"],

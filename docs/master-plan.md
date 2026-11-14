@@ -9,6 +9,12 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+### Deferred until UI design sign-off
+
+- Extract questions from full past papers and assign them to Topic Mastery.
+  Bring this item up at the UI design completion review after the owner confirms
+  the UI designs are finished. The current study path uses existing topic assignments.
+
 ### Status at a glance — 2026-11-06
 
 This is the current status. Superseded checkpoints are retained only in

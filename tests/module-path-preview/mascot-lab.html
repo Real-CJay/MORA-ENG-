@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mora mascot lab</title>
+  <link rel="stylesheet" href="/module-path-preview/preview.css">
+  <script defer src="/module-path-preview/motion.js"></script>
+  <script defer src="/module-path-preview/mascot-lab.js"></script>
+</head>
+<body class="mascot-lab-page">
+  <header class="site-header"><div class="header-inner"><a class="brand" href="/module-path-preview" aria-label="Back to Learning Path preview"><img src="/assets/mora-design/v1/mora-crest.webp" width="640" height="165" alt="Mora"></a><span class="lab-header-label">Mascot lab</span></div></header>
+  <main class="lab-main">
+    <div class="lab-intro"><div><h1>Mora mascot</h1><p>Select an expression or action to see how the character moves.</p></div><p id="lab-engine" class="lab-engine" role="status"></p></div>
+    <div class="lab-layout">
+      <section class="lab-stage" aria-label="Live character stage">
+        <div class="lab-stage-top"><p class="eyebrow">Live preview</p><strong id="lab-current" aria-live="polite">Idle</strong></div>
+        <div id="lab-scene" class="lab-scene"><span id="lab-shadow" class="lab-shadow" aria-hidden="true"></span><div id="lab-live" class="lab-figure"></div></div>
+        <p id="lab-description" class="lab-description"></p>
+      </section>
+      <section class="lab-controls" aria-label="Character controls">
+        <label>Color variant <select id="lab-theme"></select></label>
+        <h2>Expressions</h2><div id="lab-expressions" class="lab-buttons"></div>
+        <h2>Actions</h2><div id="lab-actions" class="lab-buttons"></div>
+        <button id="lab-replay" class="plain-button" type="button">Replay current behavior</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

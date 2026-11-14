@@ -5,10 +5,34 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const port = Number(process.env.MORA_TEST_PORT || 4173);
 const mime = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf'};
+const modulePathFiles = new Map([
+  ['/module-path-preview', 'index.html'],
+  ['/module-path-preview/', 'index.html'],
+  ['/module-path-preview/preview.css', 'preview.css'],
+  ['/module-path-preview/preview.js', 'preview.js'],
+  ['/module-path-preview/mascot.js', 'mascot.js'],
+  ['/module-path-preview/mascot-lab', 'mascot-lab.html'],
+  ['/module-path-preview/mascot-lab.js', 'mascot-lab.js'],
+  ['/module-path-preview/motion.js', 'motion.js']
+]);
 http.createServer(async(req,res)=>{
   let pathname;
   try { pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname); } catch {res.writeHead(400).end();return;}
   // Explicit local-only harness; never included in production index.html.
+  if (pathname === '/module-path-preview' || pathname.startsWith('/module-path-preview/')) {
+    const file = modulePathFiles.get(pathname);
+    if (!file || req.method !== 'GET' || !process.argv.includes('--module-path-preview')) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': mime[path.extname(file)],
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    });
+    fs.createReadStream(path.join(__dirname, 'module-path-preview', file)).pipe(res);
+    return;
+  }
   if (process.argv.includes('--content-upload') && await require('./content-upload-harness.cjs').handle(req,res,pathname)) return;
   if (process.argv.includes('--published-menu') && pathname === '/published-menu-test') {
     res.writeHead(200, {'Content-Type':'text/html','Cache-Control':'no-store'}).end(require('./published-menu-harness.cjs').html());

@@ -343,6 +343,8 @@ async function dbSyncGuestAnalytics() {
   let changed = false;
   for (const session of sessions) {
     if(Date.now()<_guestAnalyticsRetryAt)break;
+    // Combined study path attempts are personal activity. Guest intake accepts the legacy source-specific modes.
+    if(session.app_mode==='practice'||session.app_mode==='exam')continue;
     if (!session.analytics_sent && await dbSaveGuestAnalyticsSession(session)) {
       session.analytics_sent = true;
       changed = true;
@@ -1177,7 +1179,8 @@ async function renderHistory() {
        const hasAuto = s.client_automatic_total > 0;
        const pct = hasAuto ? Math.round((s.client_automatic_correct / s.client_automatic_total) * 100) : null;
        const color = pct === null ? 'var(--text-muted)' : (pct >= 75 ? 'var(--correct)' : pct >= 50 ? '#fbbf24' : 'var(--wrong)');
-       const modeStr = s.app_mode === 'target' ? 'Target' : s.app_mode === 'fullpaper' ? 'Full Paper' : 'Practice';
+       const modeStr = s.app_mode === 'target' ? 'Target' : s.app_mode === 'fullpaper' ? 'Full Paper'
+         : s.app_mode === 'exam' ? 'Exam' : 'Practice';
        const dateStr = new Date(s.completed_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
        
        let scoreText = '';
@@ -1211,7 +1214,8 @@ async function renderHistory() {
     const pct     = s.total > 0 ? Math.round((s.score / s.total) * 100) : 0;
     const color   = pct >= 75 ? 'var(--correct)' : pct >= 50 ? '#fbbf24' : 'var(--wrong)';
     const modeStr = s.app_mode === 'target' ? 'Target Target'
-                  : s.app_mode === 'fullpaper' ? 'Full Paper Full Paper' : 'Stats Past Paper';
+                  : s.app_mode === 'fullpaper' ? 'Full Paper Full Paper'
+                  : s.app_mode === 'exam' ? 'Exam' : s.app_mode === 'practice' ? 'Practice' : 'Stats Past Paper';
     const dateStr = new Date(s.completed_at).toLocaleDateString('en-GB', {
       day: '2-digit', month: 'short', year: 'numeric'
     });

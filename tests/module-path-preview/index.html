@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Learning Path preview · Mora Quiz</title>
+  <link rel="stylesheet" href="/module-path-preview/preview.css">
+  <script defer src="/module-path-preview/motion.js"></script>
+  <script defer src="/module-path-preview/mascot.js"></script>
+  <script defer src="/module-path-preview/preview.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/module-path-preview" aria-label="Mora Quiz preview home"><img src="/assets/mora-design/v1/mora-crest.webp" width="640" height="165" alt="Mora"></a>
+      <nav aria-label="Preview navigation">
+        <span>Home</span>
+        <span aria-current="page">Modules</span>
+        <span>You</span>
+      </nav>
+      <span class="preview-label"><span></span> Design preview</span>
+    </div>
+  </header>
+
+  <main class="workspace" data-theme="computer-science">
+    <div class="preview-controls" aria-label="Design preview controls">
+      <span class="preview-context">Preview <span aria-hidden="true">/</span> Learning Path</span>
+      <label>Module <select id="module-select"></select></label>
+      <label>View state
+        <select id="view-state">
+          <option value="ready">Ready</option>
+          <option value="loading">Loading</option>
+          <option value="empty">Empty</option>
+          <option value="offline">Offline</option>
+          <option value="error">Unavailable</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="module-layout">
+      <aside class="module-card" aria-labelledby="module-title">
+        <img id="module-art" class="module-art" width="112" height="112" alt="">
+        <p class="eyebrow">Semester 1 <span aria-hidden="true">·</span> Module</p>
+        <h1 id="module-title"></h1>
+        <p id="module-description" class="description"></p>
+        <dl class="module-counts">
+          <div><dt>Practice topics</dt><dd id="topic-count">—</dd></div>
+          <div><dt>Complete papers</dt><dd id="paper-count">—</dd></div>
+        </dl>
+        <details class="pose-lab">
+          <summary>Mascot expressions</summary>
+          <label>Preview pose <select id="mascot-pose"></select></label>
+        </details>
+      </aside>
+
+      <section class="learning-path" aria-label="Learning Path">
+        <div class="modes" role="group" aria-label="Study mode">
+          <span class="mode-indicator" aria-hidden="true"></span>
+          <button type="button" data-mode="mastery" aria-pressed="true">Topic Mastery</button>
+          <button type="button" data-mode="archives" aria-pressed="false">Exam Archives</button>
+        </div>
+        <p id="mode-description" class="mode-description"></p>
+        <div id="path-state" role="status" hidden></div>
+        <div id="platforms"></div>
+        <section id="action-panel" class="action-panel" aria-label="Selected study item" hidden>
+          <div id="action-details" aria-live="polite" aria-atomic="true">
+            <p id="action-context" class="eyebrow"></p>
+            <h2 id="action-title"></h2>
+            <p id="action-count"></p>
+          </div>
+          <button id="open-item" class="primary" type="button"><span>Start</span><span aria-hidden="true">→</span></button>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <section id="session" class="session" aria-label="Sample study session" hidden>
+    <header class="session-header"><button id="quit-session" class="plain-button" type="button" aria-label="Exit session">✕</button><div class="session-progress" aria-hidden="true"><span></span></div><span id="session-step">Question 1 / 1</span></header>
+    <div class="session-scene">
+      <p id="session-kicker" class="eyebrow"></p>
+      <h1 id="destination-title" tabindex="-1"></h1>
+      <section id="question-card" class="question-card" aria-labelledby="sample-prompt">
+        <h2 id="sample-prompt"></h2>
+        <fieldset id="sample-options"><legend class="visually-hidden">Choose an answer</legend></fieldset>
+        <p id="answer-feedback" role="status"></p>
+        <button id="check-answer" class="primary" type="button" disabled>Check</button>
+      </section>
+      <section id="session-result" class="question-card session-result" hidden>
+        <div id="result-mascot" class="mascot-slot"></div><h2>Sample complete</h2>
+        <p>You finished the preview question.</p><button id="back-to-path" class="primary" type="button">Back to Learning Path</button>
+      </section>
+    </div>
+  </section>
+
+  <dialog id="leave-dialog" aria-labelledby="leave-title"><form method="dialog">
+    <h2 id="leave-title">Leave this session?</h2><p>Your sample answer will be cleared.</p>
+    <div class="dialog-actions"><button class="primary" value="stay" autofocus>Keep studying</button><button class="plain-button" value="leave">Leave session</button></div>
+  </form></dialog>
+
+  <aside id="assistant-panel" class="assistant-panel" aria-labelledby="assistant-title" hidden>
+    <div class="assistant-heading"><div><h2 id="assistant-title">Mora Assistant</h2><p>Local conversation preview</p></div><button id="assistant-close" class="plain-button" type="button" aria-label="Close assistant">✕</button></div>
+    <div id="assistant-messages" class="assistant-messages" role="log" aria-label="Conversation" aria-live="polite"><p>Hi! Ask for a hint or a way to get started.</p></div>
+    <form id="assistant-form"><label class="visually-hidden" for="assistant-input">Your message</label><input id="assistant-input" maxlength="300" required placeholder="Ask about this topic"><button class="primary" type="submit">Send</button></form>
+    <label class="assistant-test"><input id="assistant-failure" type="checkbox"> Simulate a reply error</label>
+  </aside>
+  <button id="assistant-launcher" class="assistant-launcher" type="button" aria-label="Open Mora Assistant" aria-expanded="false" aria-controls="assistant-panel"><span id="launcher-mascot" class="mascot-slot"></span></button>
+</body>
+</html>

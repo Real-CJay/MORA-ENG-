@@ -276,6 +276,10 @@ before and after the title area, 24px semester corners, 18px module corners,
 and 12px grid gaps. Use 40px icon tiles, decreasing to 32px at 370px and
 below. Wrap long labels. Put semester actions beside the disclosure and module
 actions beside the entry. Keep the actions separate and at least 44px high.
+Keep the semester disclosure and module entry free of chevrons. Use minimum
+tile heights of 112px from 1000px, 96px from 620px through 999px, and 88px
+below 620px. Give interactive tiles a modest edge, tint, shadow, and scale
+response on fine-pointer hover. Use a focus ring and touch press feedback.
 
 Semester artwork uses S1 `#334AFA`, S2 `#29CC57`, S3 `#FFC107`, S4
 `#9C51FA`, S5 `#FF7139`, S6 `#00BCD4`, S7 `#EC4899`, and S8 `#5C32FF`.
@@ -313,21 +317,25 @@ Content counts, availability, downloads and Coming soon states remain truthful.
 The locally verified study menus use the [white canvas and startup
 behavior](#loading-and-recovery). The composition dimensions above remain targets.
 
-The module landing uses the reviewed winding path with raised platforms and a
-sticky action dock. Topic Mastery groups real unit and target practice. Exam
-Archives uses one continuous path ordered by year, newest first, with undated
-papers last. Each batch keeps its title and separate platform. Leave 32px
-below the main header before the path content, or 20px in the stacked layout.
-Keep the mode switcher visible during scroll. Put Mixed practice beside it
-when available in Topic Mastery and wrap the shortcut on narrower widths.
-In the two-column layout, pin the module card level with the current mastery
-banner, 12px below the sticky controls. Align the card with the mode controls
-in Exam Archives. At the top of the module box, collapse Back to a thicker
-borderless arrow with its accessible label and focus outline. Show summary
-counts inline with their icons.
-Use pill-shaped dock actions and subtle module-color elevation on the dock.
-Start, practice setup, and paper actions use the existing study flows. The mascot
-artwork and behavior are reviewed separately in the local mascot lab.
+The module landing uses the reviewed winding path with raised platforms.
+Topic Mastery combines existing past-paper practice and target questions by
+authored topic. It shows one platform per available topic and starts Practice.
+Mixed practice sits last on a larger, module-tinted cog. Its setup offers a
+source filter, topics, question count, Practice, and Exam where enabled.
+Exam Archives keeps a continuous path ordered by year, newest first, with
+undated papers last. Each batch keeps its title and separate platform.
+
+Leave 48px below the main header for the two-column layout and 24px for the
+stacked layout. Align the summary with the outlined, raised mode toggle on
+desktop. Let platforms scroll behind it with the space above it visible.
+Use an icon-only Back control with a 44px hit area and accessible label. It
+moves with the summary, then settles into the card with a heavier stroke
+and 48px hit area. On narrow screens it sticks above the toggle.
+
+Reveal the mastery action dock on selection and dismiss it on scroll. Keep
+pill-shaped dock actions and subtle module-color elevation. Use edge and
+accent changes for platform hover and focus, and remove movement for reduced
+motion. The mascot is reviewed separately in the local mascot lab.
 
 ### You / analytics — `paper-you`
 
