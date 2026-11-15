@@ -207,6 +207,13 @@
       "sha256": "c5131300e6a34a60ecc9b01692225ce36d21ce344a768f6abadde7a1f432f4f4",
       "status": "behavior-reference",
       "use": "Contact sheet from previously inspected owner-provided recording, not a pixel-perfect layout or feature-approval reference."
+    },
+    {
+      "id": "owner-mascot",
+      "path": "docs/design/references/owner-mascot.svg",
+      "sha256": "4a3624e7f46f18f3c2ae017f84992a9d2b9e0f653b6ae3740d449c46c4af02d0",
+      "status": "owner-selected-design-input",
+      "use": "Owner-supplied corrected-cap artwork, with the seven original Lottie exports preserved in the standalone mascot lab. Preview candidate; production integration requires review."
     }
   ]
 }

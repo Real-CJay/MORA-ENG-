@@ -248,6 +248,10 @@
         "loading",
         "error"
       ]
+    },
+    "mascot-lab": {
+      "references": ["owner-mascot"],
+      "cases": ["ready", "reaction", "tap-branch", "reduced-motion", "fallback", "offline"]
     }
   },
   "roles": [

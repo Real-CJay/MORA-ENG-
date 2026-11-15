@@ -4,27 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mora mascot lab</title>
+  <link rel="icon" href="/assets/mora-design/v1/mora-crest.webp">
   <link rel="stylesheet" href="/module-path-preview/preview.css">
-  <script defer src="/module-path-preview/motion.js"></script>
+  <link rel="stylesheet" href="/module-path-preview/mascot-lab.css">
+  <script defer src="/module-path-preview/lottie-light.min.js"></script>
   <script defer src="/module-path-preview/mascot-lab.js"></script>
 </head>
 <body class="mascot-lab-page">
   <header class="site-header"><div class="header-inner"><a class="brand" href="/module-path-preview" aria-label="Back to Learning Path preview"><img src="/assets/mora-design/v1/mora-crest.webp" width="640" height="165" alt="Mora"></a><span class="lab-header-label">Mascot lab</span></div></header>
-  <main class="lab-main">
-    <div class="lab-intro"><div><h1>Mora mascot</h1><p>Select an expression or action to see how the character moves.</p></div><p id="lab-engine" class="lab-engine" role="status"></p></div>
-    <div class="lab-layout">
-      <section class="lab-stage" aria-label="Live character stage">
-        <div class="lab-stage-top"><p class="eyebrow">Live preview</p><strong id="lab-current" aria-live="polite">Idle</strong></div>
-        <div id="lab-scene" class="lab-scene"><span id="lab-shadow" class="lab-shadow" aria-hidden="true"></span><div id="lab-live" class="lab-figure"></div></div>
-        <p id="lab-description" class="lab-description"></p>
-      </section>
-      <section class="lab-controls" aria-label="Character controls">
-        <label>Color variant <select id="lab-theme"></select></label>
-        <h2>Expressions</h2><div id="lab-expressions" class="lab-buttons"></div>
-        <h2>Actions</h2><div id="lab-actions" class="lab-buttons"></div>
-        <button id="lab-replay" class="plain-button" type="button">Replay current behavior</button>
-      </section>
-    </div>
+  <main class="supplied-lab">
+    <div class="lab-heading"><div><p class="eyebrow">Animation study</p><h1>A little character.</h1><p>Your artwork, brought to life.</p></div><span id="lab-engine" class="lab-engine" role="status">Loading animations</span></div>
+    <section class="supplied-stage" aria-label="Live character stage">
+      <div class="supplied-stage-label"><span>Live preview</span><strong id="lab-current" aria-live="polite">Idle</strong></div>
+      <button id="lab-character" class="supplied-character" type="button" aria-label="Tap mascot. Tap twice quickly to make it lose its balance." aria-describedby="lab-tap-hint">
+        <img id="lab-fallback" src="/module-path-preview/assets/mascot.svg" alt="" width="1254" height="1254">
+        <span id="lab-players" aria-hidden="true"></span>
+      </button>
+      <p id="lab-tap-hint" class="lab-tap-hint">Tap once to say hello. Twice quickly for a wobble.</p>
+    </section>
+    <section class="supplied-controls" aria-label="Character controls">
+      <div id="lab-states" class="supplied-states" role="group" aria-label="Animation"></div>
+      <div class="supplied-playback">
+        <div class="lab-transport"><button id="lab-replay" class="plain-button" type="button">Replay</button><button id="lab-stop" class="plain-button" type="button">Stop</button></div>
+        <label class="lab-reduce"><input id="lab-reduced" type="checkbox"> Reduced motion</label>
+      </div>
+      <p id="lab-description" class="lab-description" role="status">The first two seconds of Short Celebration, looping calmly.</p>
+      <button id="lab-retry" class="plain-button" type="button" hidden>Retry loading animations</button>
+      <details class="lab-inspector"><summary>Inspect animation frames</summary><label for="lab-frame">Frame <output id="lab-frame-number">0</output></label><input id="lab-frame" type="range" min="0" max="239" value="0" step="1"><p id="lab-clip-info">Short Celebration · 60 fps</p></details>
+    </section>
   </main>
 </body>
 </html>

@@ -1,0 +1,184 @@
+{
+  "source": "Owner-supplied exports, 2026-11-14",
+  "assets": [
+    {
+      "id": "big-celebration",
+      "sourceName": "Big Celebration.lottie",
+      "archiveSha256": "31b649579dcd1d9a381c11b7dd4412971127873fca3053df06c08d0ce552bc9d",
+      "animationSha256": "f19911862deadd6fb994aedd3c35dbc96a439b6917a1b0e9fa711487ddf06d8b",
+      "fps": 60,
+      "frames": [
+        0,
+        300
+      ],
+      "markers": []
+    },
+    {
+      "id": "one-tap",
+      "sourceName": "One Tap.lottie",
+      "archiveSha256": "597811ca8adee27bee94e19a948bf0a29293e1eb558df98b61fce9e8c6423739",
+      "animationSha256": "894cfeaa9136616e2b03c58801d2dbfd05d5dca1ad1e642627633f873e2a5c45",
+      "fps": 60,
+      "frames": [
+        0,
+        330
+      ],
+      "markers": [
+        {
+          "cm": "idle",
+          "tm": 0,
+          "dr": 110
+        },
+        {
+          "cm": "hover",
+          "tm": 110,
+          "dr": 110
+        },
+        {
+          "cm": "pressed",
+          "tm": 220,
+          "dr": 110
+        },
+        {
+          "cm": "disabled",
+          "tm": 0,
+          "dr": 110
+        }
+      ]
+    },
+    {
+      "id": "short-celebration",
+      "sourceName": "Short Celebration.lottie",
+      "archiveSha256": "74ff8e1f4491d1a4b7174565b4f323d64e4d8d1ce120e7b303f72d4f53eaa823",
+      "animationSha256": "913d38928f7366aa040bd87308ab1fccafe07e1d5555f67e89bf8225ef2d9a88",
+      "fps": 60,
+      "frames": [
+        0,
+        240
+      ],
+      "markers": []
+    },
+    {
+      "id": "sleep-wake",
+      "sourceName": "Sleep and Wake.lottie",
+      "archiveSha256": "54f7f1413a32d8ca381e09c6dc8957d8a6e010d78d98651228fa27053c15d425",
+      "animationSha256": "c44cddbc39339608813aeff14bf07a71ae924d6600c57b00961400eb2fe4cd5f",
+      "fps": 60,
+      "frames": [
+        0,
+        480
+      ],
+      "markers": []
+    },
+    {
+      "id": "thinking",
+      "sourceName": "Thinking.lottie",
+      "archiveSha256": "12ecfbaf953186e4d20779b479f67bc1951e5bcf209a530f09b0e3de34886864",
+      "animationSha256": "6ee7fd83530b5847a81aa0e414490cc6eaa60aa855f73b2e206ad3e1dc3872ac",
+      "fps": 60,
+      "frames": [
+        0,
+        330
+      ],
+      "markers": [
+        {
+          "cm": "idle",
+          "tm": 0,
+          "dr": 110
+        },
+        {
+          "cm": "hover",
+          "tm": 110,
+          "dr": 110
+        },
+        {
+          "cm": "pressed",
+          "tm": 220,
+          "dr": 110
+        },
+        {
+          "cm": "disabled",
+          "tm": 0,
+          "dr": 110
+        }
+      ]
+    },
+    {
+      "id": "wrong-answer",
+      "sourceName": "Wrong answer.lottie",
+      "archiveSha256": "908b7c48e0eb44c370c8a4972bb38a07de6b632addf551ad1b82fdde436d9a1b",
+      "animationSha256": "c88669d06a08237d1a269cae90fd71b25e90ff2934565aea237bae0a1db5d326",
+      "fps": 60,
+      "frames": [
+        0,
+        240
+      ],
+      "markers": []
+    },
+    {
+      "id": "almost-falling",
+      "sourceName": "ALMOST FALLING.lottie",
+      "archiveSha256": "94cf655dda0c5493972b8d74960783e05031237761afed64e0d80f8f6b1ee0a7",
+      "animationSha256": "04c43980df280559d82bd655deb596dd8a05561669616085d470d33e735a2e6f",
+      "fps": 60,
+      "frames": [
+        0,
+        480
+      ],
+      "markers": [
+        {
+          "cm": "tap_shared",
+          "tm": 0,
+          "dr": 42
+        },
+        {
+          "cm": "tap_happy",
+          "tm": 42,
+          "dr": 54
+        },
+        {
+          "cm": "tap_shy",
+          "tm": 96,
+          "dr": 48
+        },
+        {
+          "cm": "tap_return",
+          "tm": 144,
+          "dr": 36
+        },
+        {
+          "cm": "balance_build",
+          "tm": 42,
+          "dr": 198
+        },
+        {
+          "cm": "near_fall_branch",
+          "tm": 240,
+          "dr": 1
+        },
+        {
+          "cm": "balance_recover",
+          "tm": 240,
+          "dr": 150
+        },
+        {
+          "cm": "balance_settle",
+          "tm": 390,
+          "dr": 90
+        }
+      ]
+    },
+    {
+      "id": "static-svg",
+      "sourceName": "MORA_Cube_Mascot_Corrected_Cap.svg",
+      "sha256": "4a3624e7f46f18f3c2ae017f84992a9d2b9e0f653b6ae3740d449c46c4af02d0"
+    }
+  ],
+  "player": {
+    "package": "lottie-web",
+    "version": "5.13.0",
+    "bundle": "build/player/lottie_light.min.js",
+    "sha256": "9588432bec30c8ef8200bac4a67d8aaad881047bc2a6c9fa624d90ec96402410",
+    "license": "MIT"
+  }
+}

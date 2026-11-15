@@ -337,6 +337,21 @@ pill-shaped dock actions and subtle module-color elevation. Use edge and
 accent changes for platform hover and focus, and remove movement for reduced
 motion. The mascot is reviewed separately in the local mascot lab.
 
+### Supplied-animation mascot lab — `owner-mascot`
+
+The standalone lab uses the owner's corrected-cap SVG and seven Lottie exports,
+preserved with source hashes. Its artwork and animation are candidates for review.
+Center one enlarged character with playback controls below. Keep the exported
+colors and shape, bundled Mora Inter, white canvas and reachable touch controls.
+
+Idle loops Short Celebration frames `[0, 120)` at 60 fps. A second activation
+within 700 ms queues Almost Falling at the shared pose. The reviewed handoff is
+One Tap frame 110 to Almost Falling frame 42 with a 100 ms opacity blend.
+Recovery and settling finish automatically. Thinking loops `[110, 330)` to
+include its return pose. Pause offscreen/hidden playback, cancel stale reactions,
+and provide stills plus explicit Replay under reduced motion. The original SVG
+is the fallback when the local animation player or assets cannot load.
+
 ### You / analytics — `paper-you`
 
 White/neutral summary; no green weekly banner. Existing activity/history/weak

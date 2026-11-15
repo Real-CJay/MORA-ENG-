@@ -13,8 +13,14 @@ const modulePathFiles = new Map([
   ['/module-path-preview/mascot.js', 'mascot.js'],
   ['/module-path-preview/mascot-lab', 'mascot-lab.html'],
   ['/module-path-preview/mascot-lab.js', 'mascot-lab.js'],
+  ['/module-path-preview/mascot-lab.css', 'mascot-lab.css'],
+  ['/module-path-preview/lottie-light.min.js', 'lottie-light.min.js'],
   ['/module-path-preview/motion.js', 'motion.js']
 ]);
+for (const name of ['one-tap', 'almost-falling', 'short-celebration', 'big-celebration', 'wrong-answer', 'thinking', 'sleep-wake']) {
+  modulePathFiles.set('/module-path-preview/assets/' + name + '.json', 'assets/' + name + '.json');
+}
+modulePathFiles.set('/module-path-preview/assets/mascot.svg', 'assets/mascot.svg');
 http.createServer(async(req,res)=>{
   let pathname;
   try { pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname); } catch {res.writeHead(400).end();return;}
@@ -28,7 +34,7 @@ http.createServer(async(req,res)=>{
     res.writeHead(200, {
       'Content-Type': mime[path.extname(file)],
       'Cache-Control': 'no-store',
-      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src " + (pathname.includes('mascot-lab') ? "'self'" : "'none'") + "; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     });
     fs.createReadStream(path.join(__dirname, 'module-path-preview', file)).pipe(res);
     return;
