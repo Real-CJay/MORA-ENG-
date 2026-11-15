@@ -2526,6 +2526,7 @@ function _doRenderApp() {
 
 function finishAppRender(app, animateView) {
   window.MoraDesktopUI?.mountModulePath?.(app);
+  flushHomePractice();
     if (state.v2Attempt && (state.screen === 'quiz' || state.screen === 'examQuiz')) hydrateV2Question();
   if (state.v2Attempt && state.screen === 'results' && state.showReview) hydrateV2Review();
   let blockRenderHydration = null;
@@ -4295,17 +4296,15 @@ function renderLanding() {
       source:{getSemesters,getDepartments,getStreams,getModules,getStatus:()=>window.MoraCurriculum?.getStatus(),
         getModuleEntries:key=>window.MoraCurriculum?.getModuleEntries(key)},
       subjects:SUBJECTS,learning:learningSnapshot}) : [];
+  const homeNavigation=_navigationEpoch;
   if (desktopHome) return desktopHome.render({
     ownerKey:JSON.stringify([progressGeneration,progressOwner,signedIn]),
     pending:semestersLoading || modulePending || (progressUnknown && progress.status !== 'error'),
     unavailable:progress.status==='error' || semesterEnrollment?.status==='error',
     sessions:learningSnapshot?.sessions||null, modules:homeModules,moduleStatus:moduleEnrollment?.status,
-    loadModule: async key => {
-      if(typeof ensureSubjectData!=='function')return;
-      await ensureSubjectData(key);
-      if(state.screen==='landing' && progressOwner===(typeof getUserId==='function'?getUserId():null)
-        && progressGeneration===(typeof authGeneration==='undefined'?0:authGeneration))renderApp();
-    },
+    progressRevision:String(typeof _learningSnapshotAt==='undefined'?0:_learningSnapshotAt)+':'+String(window.MoraCurriculum?.getStatus()?.revision||''),
+    loadModule: async (module,partial) => window.MoraHomeData?.load(module,()=>state.screen==='landing'&&
+      progressOwner===getUserId()&&progressGeneration===authGeneration&&homeNavigation===_navigationEpoch,partial),
     signedIn, name:typeof getDisplayName==='function'?getDisplayName():'Student',
     progressUnknown, answered:totalAnswered, accuracy:globalPct, streak, progressNotice,
     manualTotal:learningSnapshot?.totals?.manualTotal||0,
@@ -4518,6 +4517,28 @@ const studyPathSources = {
   target:['targetNormal','targetHard'],
   mixed:['pastUnit','pastPaper','targetNormal','targetHard']
 };
+let _homePracticeStart=null;
+function openHomePractice(module,topic){
+  const location=module?.locations?.find(l=>l.available);if(!location||!topic)return;
+  _homePracticeStart=null;
+  openCurriculumModule(location.semesterId,location.departmentId,module.key,location.streamId);
+  _homePracticeStart={module:module.key,topic,owner:getUserId(),generation:authGeneration,navigation:_navigationEpoch};
+  flushHomePractice();
+}
+function flushHomePractice(){
+  const task=_homePracticeStart;if(!task)return;
+  if(task.owner!==getUserId()||task.generation!==authGeneration||task.navigation!==_navigationEpoch){_homePracticeStart=null;return;}
+  if(_pendingStudyEntry)return;
+  if(state.screen!=='subjectHome'||state.currentSubject!==task.module){_homePracticeStart=null;return;}
+  if(isRemoteModule()&&!['ready','offline','error'].includes(state.remoteCatalog?.status))return;
+  _homePracticeStart=null;
+  if(task.topic.key==='mixed'){openStudyPathSetup();return;}
+  const catalog=isRemoteModule()?state.remoteCatalog:null;
+  const topics=studyPathTopics('mixed',catalog),topic=topics.find(t=>t.unitKey===task.topic.unitKey&&t.questionCount);
+  if(!topic)return;
+  requestStudyPathQuiz({catalog,subject:state.currentSubject,placement:state.curriculumRoute?.placementId,
+    owner:getUserId(),generation:authGeneration,navigation:_navigationEpoch},'mixed',topics,[topic.unitKey],Math.min(20,topic.questionCount));
+}
 let _pathQuizStart = null;
 
 function uniquePathQuestions(questions) {
@@ -6060,6 +6081,8 @@ function toggleChat() {
     window.MoraChatMascot?.opened(chatState.isTyping);
   } else {
     // Full reset — strip all snap/maximize classes and all inline geometry
+    const finishClose=()=>{
+    if(chatState.isOpen)return;
     win.classList.remove('open', 'maximized', 'split-left', 'split-right');
     // Clear every inline style so CSS defaults (bottom:90px right:24px 360×500) take over
     ['top','left','right','bottom','width','height','maxHeight','borderRadius','overflow','transform','transition'].forEach(p => win.style[p] = '');
@@ -6072,6 +6095,9 @@ function toggleChat() {
     if (typeof window._chatWinForceNormal === 'function') window._chatWinForceNormal();
     win.style.display = 'none';
     window.MoraChatMascot?.closed();
+    };
+    if(window.MoraChatMascot?.closing)window.MoraChatMascot.closing().then(ok=>{if(ok)finishClose();});
+    else finishClose();
   }
 }
 

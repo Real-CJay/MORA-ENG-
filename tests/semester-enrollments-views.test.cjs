@@ -11,7 +11,7 @@ const semester=(...ids)=>({status:'ready',ids,pending:[],records:ids.map(semeste
 const modules=(...ids)=>({status:'ready',ids,pending:[],error:''});
 
 test('home distinguishes pending authentication and membership from confirmed empty enrollment',()=>{
- const app=read('quiz_app.js'),c={SUBJECTS:{},state:{},localStorage:{getItem:()=>null},
+ const app=read('quiz_app.js'),c={SUBJECTS:{},state:{},_navigationEpoch:0,localStorage:{getItem:()=>null},
   isLoggedIn:()=>false,curriculumHelpersReady:()=>true,escapeHTML:String,
   ensureCurriculumHomeSelection:()=>({semesters:[]}),authReady:false};
  let membership={status:'guest',ids:[]};

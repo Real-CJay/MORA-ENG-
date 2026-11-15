@@ -6,12 +6,17 @@
     "assets/mascot/v1/mascot.svg": "4a3624e7f46f18f3c2ae017f84992a9d2b9e0f653b6ae3740d449c46c4af02d0",
     "assets/mascot/v1/one-tap-cute.json": "09c8b8d5527b82fed58a2425605a1e5c0c6504aeae12597e8cf29e3cc106c403",
     "assets/mascot/v1/one-tap.json": "894cfeaa9136616e2b03c58801d2dbfd05d5dca1ad1e642627633f873e2a5c45",
-    "assets/mascot/v1/segments.json": "0c2191dcbc7048b7a935542c6350011135dd4aba84fe940b6b29df0a5d93bc2b",
+    "assets/mascot/v1/segments.json": "8a0e87c61a99f57e53212c9fb54d039f94c5cfe04f8a1aa88f20536d231dd4de",
     "assets/mascot/v1/short-celebration.json": "913d38928f7366aa040bd87308ab1fccafe07e1d5555f67e89bf8225ef2d9a88",
     "assets/mascot/v1/thinking-120.json": "372f25f86458e396e21f8dd7fccef042d3419369084af0b4b350535d2f7f8b77",
     "assets/mascot/v1/wrong-answer.json": "c88669d06a08237d1a269cae90fd71b25e90ff2934565aea237bae0a1db5d326",
     "vendor/lottie/lottie-light.min.js": "9588432bec30c8ef8200bac4a67d8aaad881047bc2a6c9fa624d90ec96402410",
     "js/mascot_controller.js": "fd8c97a7b6f1bb22a71ec1089a80a1ef2d088e37f1b39f1ac86655eca06a46bf",
-    "js/mascot_loop_data.js": "31f347d94a9f4ed07bc0e63d8c976e81221edc4613a315f1c0d59d516f8b5061"
+    "js/mascot_loop_data.js": "31f347d94a9f4ed07bc0e63d8c976e81221edc4613a315f1c0d59d516f8b5061",
+    "assets/mascot/v1/almost-fall.json": "16a0dadd5be5319a88a7d1cb86b3869dd449e080b91de72963c0323f37f13d7f",
+    "assets/mascot/v1/big-celebration.json": "f19911862deadd6fb994aedd3c35dbc96a439b6917a1b0e9fa711487ddf06d8b",
+    "assets/mascot/v1/fall.json": "938b5f7445bf4143844f89d4bc84ec2dfc0b68042eaaf3e9661faf9b6f6e6d95",
+    "assets/mascot/v1/sleep-wake.json": "c44cddbc39339608813aeff14bf07a71ae924d6600c57b00961400eb2fe4cd5f",
+    "assets/mascot/v1/thinking-150.json": "0ff7de97b4ed5b18ebf75df8295b6fa8d5d6ff8909f0bc7e462ff7486f7c4c0e"
   }
 }

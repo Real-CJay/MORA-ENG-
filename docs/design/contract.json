@@ -149,7 +149,9 @@
       "references": [
         "owner-home-carousel",
         "owner-carousel-motion",
-        "owner-home-brilliant"
+        "owner-home-brilliant",
+        "owner-home-up-next",
+        "owner-home-metrics"
       ],
       "cases": [
         "ready",
@@ -158,7 +160,8 @@
         "empty",
         "error",
         "carousel",
-        "coverage-unknown"
+        "coverage-unknown",
+        "topic-preview"
       ]
     },
     "modules": {
@@ -290,6 +293,24 @@
         "reduced-motion",
         "fallback",
         "offline"
+      ]
+    },
+    "platform-mascot": {
+      "references": [
+        "owner-mascot",
+        "owner-platform-motion",
+        "owner-platform-correction"
+      ],
+      "cases": [
+        "ready",
+        "selection",
+        "hover",
+        "portal",
+        "rapid-selection",
+        "scroll",
+        "reduced-motion",
+        "reaction",
+        "fallback"
       ]
     }
   },

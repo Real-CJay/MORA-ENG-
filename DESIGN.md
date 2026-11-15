@@ -1,6 +1,6 @@
 # Mora design contract
 
-Revision 1 · updated 2026-11-10 · design contract.
+Revision 1 · updated 2026-11-15 · design contract.
 
 Use this contract for scoped Mora UI work. The verified local baseline for this
 revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
@@ -15,12 +15,17 @@ revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
   underlines](#vertical-alignment-for-controls) from moving the label. Reuse
   the [shared header](#shared-desktop-shell)
   and the approved [card and Install elevation](#card-and-install-elevation).
-- Use the enrolled-module carousel on Home (owner direction, 2026-11-15). Keep discovery in My Modules. Use the shared semester and module cards
+- Use the five-module Home carousel and its Topic Mastery preview (owner correction, 2026-11-15). Home also has Browse modules. Use the shared semester and module cards
   in both Modules lists. Show the destination's [white loading
   placeholder](#loading-and-recovery) until its first view is ready.
 - Use the reviewed [Admin shell and Studio workflow](#admin-navigation-and-spacing).
   Treat the remaining [Admin interior designs](#admin-states-and-interior-targets)
   as candidates where full-screen approval is pending.
+
+- **Global motion rule:** hover, selection, deselection, opening, closing and mascot
+  movement transition smoothly in both directions. Interrupted motion continues from
+  its current visual position; no snapbacks, default-pose resets or transient selected
+  pulses. Controls respond immediately. Respect reduced motion and pause offscreen work.
 
 ## 1. Authority and reference status
 
@@ -70,7 +75,7 @@ Use Mora's own wordmark/icons, not copied Brilliant artwork or proprietary fonts
 | Purple/teal semester badges, cyan accents, green activity banner | Keep ordinary UI neutral. Limit identity colors to the supplied artwork and icon tiles. |
 | Two gold/yellow values | One retry token: `#FFC800`. Semantic warning gold does not become a general accent. |
 | White text on bright green Continue | Use dark ink on bright green for readable normal-size text. Do not retain a low-contrast pairing for fidelity. |
-| Modules -> lessons, locked zigzag nodes | Keep Semester -> optional department/stream -> Module -> quiz modes -> questions. Lessons, prerequisites and pathway nodes are future work. |
+| Modules -> lessons, locked zigzag nodes | Keep Semester -> optional department/stream -> Module -> quiz modes -> questions. The authorized study path presents existing topics and papers without progression locks. Lessons and prerequisites remain future work. |
 | XP, leagues, fake recent module switcher | Omit unless backed by an existing, authorized feature and actual data. Never fabricate progress. |
 | Incorrect -> unlimited Try again | Feedback styling only. Existing practice/exam grading, retries, save rules and navigation remain authoritative. |
 | Quit loses progress and XP | Copy must describe the actual leave/save policy. Never invent a loss warning or promise that everything is saved. |
@@ -240,51 +245,71 @@ for each UI batch using the quality workflow.
 Keep the shadows static and preserve the card and control dimensions. The
 semester card has stronger elevation than its module cards.
 
-### Home — `owner-home-carousel`, `owner-carousel-motion`
+### Home — `owner-home-up-next`, `owner-home-metrics`, `owner-home-carousel`
 
-The owner approved replacing the permanent Explore modules card on 2026-11-15.
-This supersedes that earlier Home-only rule; Browse and enrollment remain in My Modules.
-Keep the Mora crest, bundled Inter, white canvas, existing semester rows and actual data.
-Use a 28px/35px bold signed-in greeting with a waving-hand emoji. Activity stays on
-the left and the module feature on the right; stack activity then feature on phones.
+The owner's latest correction supersedes the earlier permanent Explore card and
+the v173 generic module card. This is a local implementation candidate, not an
+owner-approved finished frame. Keep the crest, white canvas, bundled Inter and real data.
 
-Use the supplied TSX for typography hierarchy, quiet borders, rounded cards and
-compact actions, not its React implementation, placeholder metrics or SVG logos.
-The revolving selector uses existing full-color module artwork. Center/enlarge
-the selected module, diminish its neighbors and move on user selection only.
-Deduplicate shared enrolled modules. Keep selection through same-account refreshes;
-reset on account change. Initially prefer the latest practised enrolled module.
-Use an existing module-path destination rather than inventing a next lesson.
-Guests get Sign in; students with no modules get Choose your modules (My Modules).
+Use a 1280px content cap, one-third activity / two-thirds featured card and 32px
+column gap; stack below 720px. Reserve 64px for the greeting and carousel with
+32px before the shared card row. The card tops must not move between selections.
+Match the TSX hierarchy: 28px bold greeting with 👋, 30/36 extra-bold topic title,
+56px streak numeral, 24px statistic numerals and compact uppercase labels.
 
-Activity shows real practice days, Questions answered and Automatic accuracy;
-its labeled bar measures automatic accuracy. Manual work remains separate.
-The selected module's coverage bar measures unique attempted question identities
-out of the complete known inventory. Repeated attempts never increase coverage.
-Incomplete/unloaded inventories, truncated history, pending sync and published
-summaries or authored delivery metadata without question identities show Coverage
-unavailable, not invented zero. A missing metadata snapshot is incomplete too.
-Loaded known inventories use deduplicated actual counts. New presentation metadata
-is memory-only and must not change persistence, grading or database queries.
+Limit the revolving roster to five distinct confirmed enrolled modules, latest
+practice first, then curriculum order. Use the existing My Modules outline icons
+and tinted tiles, not full-color illustrations here. The selected center is largest
+(64px), immediate neighbors medium (48px), farthest smallest (40px); transparent
+hit areas remain at least 44px. Desktop centers are 88/156px from the selected
+item; phone centers are 72/128px. User selection alone rotates the carousel.
 
-Use the six established module palettes for local feature accents and readable
-buttons, retaining neutral ordinary surfaces. Keep skeleton, pending, empty,
-offline and failed outcomes distinct under [loading and recovery](#loading-and-recovery).
+Use ⚡ UP NEXT and a real topic. Prefer the recent unfinished topic when identified,
+then the first incomplete/available one. Show previous, recent and next two topics
+(fill at boundaries without duplicates), then Mixed practice. Home remains Topic
+Mastery only: no paper-origin inference or new tracking storage. Keep all topics
+available on the module page. Continue Practice uses the selected topic's existing
+practice/timer flow; Mixed practice uses its existing setup; Browse modules opens
+Browse directly. Guest/unenrolled states keep Sign in/Choose your modules.
 
-### Mascot chatbot — `owner-mascot`, `owner-chat-window`
+Use DAY STREAK / KEEP IT UP!, real consecutive-day streak and weekday activity.
+The activity bar represents existing automatic accuracy, displayed simply as
+ACCURACY beside the supplied red target. QUESTIONS uses the supplied yellow bulb.
+Manual work stays separate. The module card contains no accuracy figure.
 
-The approved local integration uses the owner's supplied character, approximately
-88px on desktop and 64px on phones. Preserve existing conversation, provider,
-question context, safe formatting, copy, resize, snap, minimize/maximize and close.
-Use a white window, Inter, fine neutral border, quiet shadow and restrained bubbles.
+PROGRESS and attempted / available Q’S measure unique attempted identities over
+the known complete module inventory; repeats never increase coverage. Preserve
+legacy/published source boundaries. Read selected-module sources and history first,
+reuse verified caches, then prefetch other roster modules sequentially except under
+data saving/offline. Stale responses cannot replace a new selection/account/route.
+Use stable pending placeholders; settle reads explicitly, and show a quiet unavailable
+state with Retry when necessary. Never invent zero from missing data. No schema,
+save-format, score or progress-storage changes are authorized.
 
-Use shared idle and shuffled One Tap welcome, the default 120-frame Thinking cycle,
-its bulb ending on success and Wrong Answer on failure. Answers render immediately;
-animation endings never delay text. Ignore obsolete presentation callbacks after
-close or replacement. Fall, sleep and large celebration controls remain lab-only.
-Use production-owned local assets, lazy reactions, static SVG fallback, reduced-motion
-stills and hidden/offscreen pause. Preserve offline shell behavior; the local static
-server does not supply the real AI endpoint. Synthetic responses are test evidence only.
+### Mascot chatbot and platform companion — `owner-mascot`, `owner-chat-window`, `owner-platform-motion`
+
+The supplied character is 144px desktop / 112px phone as the chat launcher and
+112/88px at a reserved chat perch above the composer. Animate one continuous actor
+to/from that perch with a short spring-like pop of the panel; do not cover messages,
+Send, study actions, navigation or safe areas. Retain the white Inter window and all
+existing conversation/provider/context/format/copy/resize/snap/minimize/maximize controls.
+Response text is immediate; Thinking exits at its loop boundary to the bulb ending.
+
+Module paths (Topic Mastery and Exam Archives) have a separate 112/80px companion
+on the selected platform. Rest is scale 1/y0; hover, focus and selected states are
+scale 1.08/y−6px, retaining selection after pointer exit without stacking hover scales.
+The cog retains its larger base geometry. Hover changes no selection, action or mascot.
+Clicking transfers the character through a visible crouch/sink behind the old platform
+rim and spring-out/settle at the new rim in roughly 400–500ms, not opacity teleportation.
+Latest selection wins; recalculate geometry during scroll/resize and clean up on navigation.
+
+Independent controllers share pinned source art/player code and lazy asset payloads,
+not playback state. Use idle, shuffled taps, three/six-tap balance/fall escalation,
+Thinking and its resolution, genuine errors and completion celebrations. Sleep after
+60s of visible inactivity and wake on interaction. Do not fabricate completion to
+display effects. No production test controls. Reduced motion uses representative
+stills, hidden/offscreen work pauses, and failures retain static SVG fallback.
+The static local server still has no real AI endpoint; synthetic replies verify UI only.
 
 ### Modules and semesters — `owner-modules-desktop` and `owner-modules-mobile`
 

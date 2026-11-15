@@ -1,0 +1,13 @@
+<svg viewBox="0 0 100 100"  xmlns="http://www.w3.org/2000/svg">
+    <circle cx="45" cy="55" r="40" fill="#EF4444"/>
+    <circle cx="45" cy="55" r="30" fill="#FFFFFF"/>
+    <circle cx="45" cy="55" r="20" fill="#EF4444"/>
+    <circle cx="45" cy="55" r="10" fill="#FFFFFF"/>
+    <circle cx="45" cy="55" r="4" fill="#EF4444"/>
+
+    <g transform="translate(45, 55) rotate(225)">
+      <line x1="0" y1="0" x2="0" y2="12" stroke="#FBBF24" stroke-width="2.5" stroke-linecap="round" />
+      <path d="M-4 10 L4 10 L5 35 L-5 35 Z" fill="#1F2937" />
+      <path d="M0 30 C-18 30, -22 55, -5 48 C0 45, 0 35, 0 35 C0 35, 0 45, 5 48 C22 55, 18 30, 0 30 Z" fill="#FBBF24" />
+    </g>
+  </svg>

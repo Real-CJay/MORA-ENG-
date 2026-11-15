@@ -24,7 +24,7 @@
       "path": "docs/design/references/owner-home-activity.png",
       "sha256": "21203dbeb09cd1a76f8a5ccaf9188c690cd5e8223112dfd5a789dad852462dcf",
       "status": "owner-selected-design-input",
-      "use": "Home practice days card composition. Use the app’s real activity and current layout.",
+      "use": "Home practice days card composition. Use the app\u2019s real activity and current layout.",
       "pixels": [
         1024,
         696
@@ -268,6 +268,50 @@
         475,
         470
       ]
+    },
+    {
+      "id": "owner-home-up-next",
+      "path": "docs/design/references/owner-home-up-next.png",
+      "status": "owner-selected-design-input",
+      "sha256": "097a9b292f5ec33d59477a9e3c071ee1794d240720518acfd61647e36b53a600",
+      "pixels": [
+        1542,
+        751
+      ],
+      "notes": "Owner correction 2026-11-15; layout/type input, actual data and current approved Mora icons required."
+    },
+    {
+      "id": "owner-home-metrics",
+      "path": "docs/design/references/owner-home-metrics.png",
+      "status": "owner-selected-design-input",
+      "sha256": "48374640b175e1abbd1510029ffa204f70426b3995db787b438501f8aaf583d4",
+      "pixels": [
+        488,
+        155
+      ],
+      "notes": "Owner correction 2026-11-15; layout/type input, actual data and current approved Mora icons required."
+    },
+    {
+      "id": "owner-platform-motion",
+      "path": "docs/design/references/owner-platform-motion.png",
+      "status": "behavior-reference",
+      "sha256": "0009c174cbb2e4dcea4604fd1b8f512e3b9f6221960db2eee40c1519fec118e6",
+      "pixels": [
+        1920,
+        720
+      ],
+      "notes": "Owner recording 2026-11-15; selected elevation persists, hover does not transfer character. Source video remains owner-owned."
+    },
+    {
+      "id": "owner-platform-correction",
+      "path": "docs/design/references/owner-platform-correction.png",
+      "status": "behavior-reference",
+      "sha256": "4131b3a4c75e9fdcbbf012d3af1016e9e5854876f5820b5742bb83aacab84c5b",
+      "pixels": [
+        1920,
+        720
+      ],
+      "notes": "Owner recording 2026-11-15; selected elevation persists, hover does not transfer character. Source video remains owner-owned."
     }
   ]
 }

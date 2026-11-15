@@ -384,7 +384,7 @@ test('manual-only activity has no percentage and cannot unlock score achievement
 
 test('manual-only Home and Analytics show an unscored state rather than null or zero percent',async()=>{
  const c=learningAggregateHarness();const snapshot=c.lpAggregateLearning({},[{subject:'manual',score:0,total:0,manual_total:3,manual_completed:2,time_taken:12,completed_at:new Date().toISOString()}],[],[],[]);
- Object.assign(c,{window:c,authReady:true,isGuest:()=>false,isLoggedIn:()=>true,state:{},localStorage:{getItem:()=>null},escapeHTML:String,lpEscape:String,lpSubjectIcon:()=>'*',formatTime:String,subjectTotalCount:()=>0,curriculumHelpersReady:()=>true,ensureCurriculumHomeSelection:()=>({semesters:[]}),_learningSnapshotCache:snapshot,dbLoadLearningSnapshot:async()=>snapshot});
+ Object.assign(c,{window:c,_navigationEpoch:0,authReady:true,isGuest:()=>false,isLoggedIn:()=>true,state:{},localStorage:{getItem:()=>null},escapeHTML:String,lpEscape:String,lpSubjectIcon:()=>'*',formatTime:String,subjectTotalCount:()=>0,curriculumHelpersReady:()=>true,ensureCurriculumHomeSelection:()=>({semesters:[]}),_learningSnapshotCache:snapshot,dbLoadLearningSnapshot:async()=>snapshot});
  c.MoraSemesterEnrollments={snapshot:()=>({status:'ready',ids:[]})};
  vm.runInContext(section(auth,'function lpScoreLabel(', 'function lpSubjectLabel(')+section(auth,'function lpMetricCards(', 'async function renderProfilePage(')+section(auth,'async function renderAnalyticsPage(', 'async function renderWeakAreasPage('),c);
  vm.runInContext(section(app,'function renderLanding()', 'function renderEnrollmentCatalog()'),c);
@@ -407,7 +407,7 @@ test('global snapshot reads V2 sessions and merges owner pending receipts withou
 
 function homeProgressHarness(){
  let owner='A',generation=1;const loads=[];
- const c={SUBJECTS:{},state:{screen:'landing'},_learningSnapshotCache:null,authReady:true,
+ const c={SUBJECTS:{},state:{screen:'landing'},_navigationEpoch:0,_learningSnapshotCache:null,authReady:true,
   isLoggedIn:()=>owner!==null,getUserId:()=>owner,authGeneration:generation,subjectTotalCount:()=>0,
   localStorage:{getItem:()=>null},curriculumHelpersReady:()=>true,ensureCurriculumHomeSelection:()=>({semesters:[]}),escapeHTML:String,window:null,
   dbLoadLearningSnapshot:()=>new Promise((resolve,reject)=>loads.push({resolve,reject})),renderApp:()=>{c.lastHtml=c.renderLanding();}};

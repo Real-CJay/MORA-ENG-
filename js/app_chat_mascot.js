@@ -1,111 +1,71 @@
-// Visual adapter only. Chat request, provider, formatting and conversation ownership stay in quiz_app.js.
-(function () {
-  'use strict';
-  const host=document.getElementById('moraChatActor'), fallback=document.getElementById('moraChatStill');
-  if(!host||!fallback)return;
-  const media=matchMedia('(prefers-reduced-motion: reduce)'), definitions=new Map(), data=new Map(), players=new Map();
-  let controller, manifest, active, generation=0, visible=true, disposed=false, initPromise, transition;
-  let open=false, pending=false, token=0, thoughtId=null, failedPlayback=false;
-  const aborts=new Set();
-  function paused(){return failedPlayback||document.hidden||!visible||media.matches;}
-  function finishBlend(){transition?.cancel();transition=null;for(const node of host.children)node.hidden=node!==active?.element;}
-  function sync(){
-    if(active){if(paused())active.player.pause();else active.player.play();}
-    if(transition){if(media.matches)finishBlend();else if(paused())transition.pause();else transition.play();}
+// Chat presentation only. The request, provider, message and window owners remain unchanged.
+(function(){
+ 'use strict';
+ const host=document.getElementById('moraChatActor'),launcher=host?.closest('button'),win=document.getElementById('chatWindow');
+ if(!host||!launcher||!win||!window.MoraMascotPlayer)return;
+ document.getElementById('moraChatStill')?.remove();
+ const perch=document.createElement('div');perch.className='mora-chat-perch';perch.setAttribute('aria-hidden','true');win.querySelector('.chat-input-area')?.before(perch);
+ const actor=MoraMascotPlayer.create(host),media=matchMedia('(prefers-reduced-motion: reduce)');
+ let open=false,pending=false,token=0,thoughtId=null,move,disposed=false,frame,lastTarget='',outcome=null,lastBox,lastShape='normal',windowMotion,windowFrame;
+ const windowBox=()=>({x:win.offsetLeft,y:win.offsetTop,width:win.offsetWidth,height:win.offsetHeight});
+ function windowChanged(){
+  const shape=['minimized','maximized','split-left','split-right'].find(c=>win.classList.contains(c))||'normal',next=windowBox();
+  if(open&&lastBox&&shape!==lastShape&&!media.matches&&next.width&&next.height){
+   const from=lastBox;windowMotion?.cancel();
+   windowMotion=win.animate([{transform:`translate(${from.x-next.x}px,${from.y-next.y}px) scale(${from.width/next.width},${from.height/next.height})`},{transform:'none'}],{duration:280,easing:'cubic-bezier(.22,.8,.3,1)',transformOrigin:'top left'});
+   const run=windowMotion;
+   const track=()=>{if(disposed||windowMotion!==run)return;const b=win.getBoundingClientRect();lastBox={x:b.x,y:b.y,width:b.width,height:b.height};if(run.playState==='running')windowFrame=requestAnimationFrame(track);else lastBox=windowBox();};
+   windowFrame=requestAnimationFrame(track);
+  }else if(!windowMotion||windowMotion.playState!=='running')lastBox=next;
+  lastShape=shape;schedule();
+ }
+ function animateGeometry(target){
+  const signature=[target.x,target.y,target.size].join(',');if(signature===lastTarget)return;lastTarget=signature;
+  const start=launcher.getBoundingClientRect();move?.cancel();Object.assign(launcher.style,{left:target.x+'px',top:target.y+'px',right:'auto',bottom:'auto',width:target.size+'px',height:target.size+'px'});
+  if(!media.matches)move=launcher.animate([{transform:`translate(${start.x-target.x}px,${start.y-target.y}px) scale(${start.width/target.size})`},{transform:'translate(0,0) scale(1)'}],{duration:380,easing:'cubic-bezier(.22,.9,.3,1)',transformOrigin:'top left'});
+ }
+ function position(){frame=undefined;if(disposed||!open)return;const size=innerWidth<620?88:112;
+  if(win.classList.contains('minimized')){const w=win.getBoundingClientRect();animateGeometry({x:Math.max(0,w.right-size-12),y:Math.max(0,w.top-size-6),size});}
+  else animateGeometry({x:win.offsetLeft+perch.offsetLeft+perch.offsetWidth-size-12,y:win.offsetTop+perch.offsetTop+perch.offsetHeight-size,size});}
+ function safeCorner(){
+  if(open||disposed)return;
+  const dock=document.querySelector('.mora-module-path [data-path-pane]:not([hidden]) .mora-path-dock:not([hidden])');
+  const transform=dock?getComputedStyle(dock).transform:'none';
+  const shift=transform==='none'?0:new DOMMatrixReadOnly(transform).m42;
+  let bottom=dock?Math.max(18,innerHeight-dock.getBoundingClientRect().top+shift+12):null;
+  const box=launcher.getBoundingClientRect(),base=innerWidth<620?18:22;
+  const controls=[...document.querySelectorAll('.study-home .home-carousel button,.study-home .home-module-actions>button,.study-home-activity [data-desktop-home-route],.study-home .demo-home-totals,.study-home .home-accuracy-line,.study-home .demo-home-week')]
+   .map(el=>el.getBoundingClientRect()).filter(b=>b.width&&b.top<innerHeight&&b.bottom>0&&box.left<b.right&&b.left<box.right);
+  for(let pass=0;pass<controls.length;pass++){
+   const edge=innerHeight-(bottom??base),collision=controls.find(b=>edge>b.top&&edge-box.height<b.bottom);
+   if(!collision)break;bottom=Math.max(bottom??base,innerHeight-collision.top+12);
   }
-  async function json(file) {
-    if(data.has(file))return data.get(file);
-    const operation=(async()=>{
-      const abort=new AbortController();aborts.add(abort);const timer=setTimeout(()=>abort.abort(),10000);
-      try{const r=await fetch('/assets/mascot/v1/'+file,{signal:abort.signal});if(!r.ok)throw Error('Mascot unavailable');return await r.json();}
-      finally{clearTimeout(timer);aborts.delete(abort);}
-    })();data.set(file,operation);
-    try{return await operation;}catch(e){data.delete(file);throw e;}
-  }
-  async function playerFor(key) {
-    if(players.has(key))return players.get(key);
-    const operation=(async()=>{
-      const def=manifest.segments[key];
-      if(!def)throw Error('Unknown mascot state');
-      const raw=await json(def.clip+'.json');
-      const element=document.createElement('span');element.hidden=true;host.append(element);
-      const animationData=def.closeLoop||def.entryBlend?MoraMascotLoopData.derive(raw,def):structuredClone(raw);
-      const player=window.lottie.loadAnimation({container:element,renderer:'svg',autoplay:false,loop:false,
-        animationData,rendererSettings:{preserveAspectRatio:'xMidYMid meet'}});
-      const entry={element,player,done:null,version:0};
-      player.addEventListener('complete',()=>{if(active!==entry||entry.version!==generation||paused())return;const done=entry.done;entry.done=null;done?.();});
-      await new Promise((resolve,reject)=>{
-        const timer=setTimeout(()=>reject(Error('Mascot renderer timed out')),10000);
-        const finish=()=>{clearTimeout(timer);resolve();};
-        player.addEventListener('DOMLoaded',finish);player.addEventListener('data_failed',()=>{clearTimeout(timer);reject(Error('Mascot render failed'));});
-        if(player.isLoaded)finish();
-      });
-      if(disposed)player.destroy();
-      return entry;
-    })();players.set(key,operation);
-    try{return await operation;}catch(e){players.delete(key);throw e;}
-  }
-  async function play(key,done) {
-    const version=++generation;
-    try{
-      const entry=await playerFor(key);
-      if(version!==generation||disposed)return;
-      finishBlend();const previous=active;
-      active?.player.pause();if(active)active.element.hidden=true;
-      active=entry;entry.element.hidden=false;entry.version=version;entry.done=done;fallback.hidden=true;failedPlayback=false;
-      host.dataset.state=key;
-      const def=manifest.segments[key];entry.player.resetSegments(true);entry.player.loop=false;
-      if(media.matches)entry.player.goToAndStop(key.endsWith('resolve')||key.endsWith('found')?360:key.startsWith('thinking')?165:def.range[0],true);
-      else entry.player.playSegments(def.range,true);
-      if(previous&&previous!==entry&&!media.matches){
-        previous.element.hidden=false;host.append(entry.element);
-        transition=entry.element.animate([{opacity:0},{opacity:1}],{duration:100,easing:'ease-out'});
-        const blend=transition;
-        blend.finished.then(()=>{if(transition===blend){previous.element.hidden=true;transition=null;}}).catch(()=>{});
-      }
-      sync();
-    }catch(e){
-      if(version!==generation||disposed)return;
-      controller?.stop();failedPlayback=true;
-      finishBlend();active?.player.pause();if(active)active.element.hidden=true;fallback.hidden=false;host.dataset.state='fallback';
-    }
-  }
-  async function initialize() {
-    if(controller)return controller;
-    if(initPromise)return initPromise;
-    initPromise=(async()=>{
-      if(!window.lottie||!window.MoraMascotController||!window.MoraMascotLoopData)return null;
-      manifest=await json('segments.json');
-      if(disposed)return null;
-      controller=MoraMascotController.create({play,notify:s=>{
-        host.dataset.phase=s.phase;
-      }});
-      controller.setReduced(media.matches);controller.start();
-      return controller;
-    })().catch(()=>{host.dataset.state='fallback';return null;}).finally(()=>{initPromise=null;});
-    return initPromise;
-  }
-  function currentRequest(){if(open&&pending&&controller)thoughtId=controller.request('thinking','120');}
-  function opened(typing) {
-    open=true;pending=!!typing;
-    initialize().then(c=>{if(!open||!c)return;if(pending)currentRequest();else c.tap();});
-  }
-  function closed(){open=false;thoughtId=null;controller?.request('idle');}
-  function thinking(){pending=true;const id=++token;initialize().then(()=>{if(id===token)currentRequest();});return id;}
-  function answered(id){if(id!==token)return;pending=false;if(open&&thoughtId!==null)controller?.answerReady(thoughtId);}
-  function failed(id){if(id!==token)return;pending=false;if(open)controller?.request('wrong-answer');}
-  const onMedia=()=>{if(controller){controller.setReduced(media.matches);controller.replay();}sync();};
-  media.addEventListener('change',onMedia);document.addEventListener('visibilitychange',sync);
-  const observer=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;sync();});observer.observe(host);
-  window.MoraChatMascot=Object.freeze({opened,closed,thinking,answered,failed,
-    snapshot:()=>({state:host.dataset.state,phase:host.dataset.phase,open,pending,token,
-      frame:active?Math.floor(active.player.firstFrame+active.player.currentFrame):null,paused:active?.player.isPaused??true})});
-  window.addEventListener('pagehide',e=>{
-    if(e.persisted){active?.player.pause();return;}
-    disposed=true;++generation;controller?.stop();finishBlend();observer.disconnect();media.removeEventListener('change',onMedia);
-    document.removeEventListener('visibilitychange',sync);for(const abort of aborts)abort.abort();
-    for(const promise of players.values())promise.then(item=>item.player.destroy()).catch(()=>{});
-  });
-  window.addEventListener('pageshow',sync);
-  initialize();
+  if(bottom!==null)launcher.style.setProperty('bottom',bottom+'px','important');else launcher.style.removeProperty('bottom');
+ }
+ function schedule(){if(frame===undefined)frame=requestAnimationFrame(()=>{frame=undefined;if(open)position();else safeCorner();});}
+ function home(){const b=launcher.getBoundingClientRect();move?.cancel();lastTarget='';launcher.removeAttribute('style');const end=launcher.getBoundingClientRect();
+  if(!media.matches)move=launcher.animate([{transform:`translate(${b.x-end.x}px,${b.y-end.y}px) scale(${b.width/end.width})`},{transform:'none'}],{duration:380,easing:'cubic-bezier(.22,.9,.3,1)',transformOrigin:'top left'});
+ }
+ function pop(enter){
+  const current=getComputedStyle(win),from={opacity:current.opacity,transform:current.transform==='none'?'scale(1)':current.transform},interrupted=win.getAnimations().length>0;win.getAnimations().forEach(a=>a.cancel());
+  if(media.matches)return Promise.resolve();
+  const run=win.animate(enter?[interrupted?from:{opacity:0,transform:'translateY(24px) scale(.94)'},{opacity:1,transform:'translateY(-2px) scale(1.005)',offset:.8},{opacity:1,transform:'none'}]:[from,{opacity:0,transform:'translateY(20px) scale(.95)'}],{duration:enter?320:240,easing:'cubic-bezier(.22,.8,.3,1)',fill:'forwards'});
+  return run.finished.catch(()=>{}).then(()=>{run.cancel();});
+ }
+ async function currentRequest(id){await actor.ready;if(id!==token||!open)return;
+  if(!pending&&outcome!=='answer')return;
+  const request=await actor.request('thinking','120');if(id!==token||!open)return;thoughtId=request;
+  if(!pending&&outcome==='answer')actor.answerReady(request);else if(!pending&&outcome==='error')actor.request('wrong-answer');
+ }
+ function opened(typing){open=true;pending=!!typing;win.style.display='flex';lastBox=windowBox();pop(true);position();if(pending)currentRequest(token);else actor.tap();}
+ function closed(){open=false;thoughtId=null;actor.request('idle');home();safeCorner();}
+ function closing(){const id=token;open=false;home();return pop(false).then(()=>id===token&&!open);}
+ function thinking(){pending=true;outcome=null;thoughtId=null;const id=++token;currentRequest(id);return id;}
+ function answered(id){if(id!==token)return;pending=false;outcome='answer';if(open&&thoughtId!==null)actor.answerReady(thoughtId);}
+ function failed(id){if(id!==token)return;pending=false;outcome='error';if(open)actor.request('wrong-answer');}
+ const resize=new ResizeObserver(schedule);resize.observe(win);resize.observe(perch);const observer=new MutationObserver(windowChanged);observer.observe(win,{attributes:true,attributeFilter:['style','class']});
+ const contentObserver=new MutationObserver(schedule);const app=document.getElementById('app');if(app)contentObserver.observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','aria-pressed']});
+ window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,{passive:true});
+ window.addEventListener('pagehide',event=>{if(event.persisted)return;disposed=true;actor.destroy();resize.disconnect();observer.disconnect();contentObserver.disconnect();move?.cancel();windowMotion?.cancel();if(windowFrame!==undefined)cancelAnimationFrame(windowFrame);if(frame!==undefined)cancelAnimationFrame(frame);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule);});
+ window.MoraChatMascot={opened,closed,closing,thinking,answered,failed,snapshot:()=>({...actor.snapshot(),open,pending,token})};
 })();

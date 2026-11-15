@@ -1,4 +1,43 @@
-# Home carousel and mascot chat · local v173
+# Home carousel and mascot chat · local v174
+
+The 2026-11-15 correction supersedes the v173 appearance described below where noted:
+Home now uses at most five recent enrolled modules with outline icons, UP NEXT,
+module-wide PROGRESS, four nearby Topic Mastery topics and Mixed practice, and
+Continue Practice / Browse modules. The activity card uses DAY STREAK / KEEP IT UP!,
+the supplied yellow bulb with QUESTIONS and red target with ACCURACY. Module cards
+contain no accuracy figure. No activity-origin storage or paper suggestions were added.
+
+Existing verified delivery/history readers load the selected module first and
+prefetch the other roster modules sequentially, within a 20-second per-module read
+deadline. Known bundled topics can appear before remote coverage finishes. Numeric coverage requires complete
+identities and history; offline saved sources may show topics without claiming a
+complete inventory. The old persistent loading marker is removed. New snapshot or
+curriculum revisions invalidate in-memory details; account/navigation guards discard
+obsolete reads. This adapter changes no queries, save formats, schema or scoring.
+
+The larger chat mascot moves continuously to a reserved perch as the panel opens.
+Module paths have an independent companion that sinks behind the old platform rim
+and springs from the newly selected one. Hover/focus/selection raise platforms and
+selection persists after pointer exit. Direct mascot taps, balance/fall, sleep/wake,
+and genuine completion/error reactions reuse the supplied controller and lazy clips.
+Reduced motion and hidden/offscreen pausing remain supported. Production contains
+no animation-test UI; the existing lab retains its inspection controls.
+
+All transitions must flow smoothly both ways, including interrupted motion. Native
+review artifacts for this correction are under `.local-reports/home-v174/`.
+
+For the current synthetic review, open http://127.0.0.1:4275/home-chat-test .
+The normal app remains http://127.0.0.1:4173/ . On Home, select one of the five
+outline module icons, select a nearby topic, then Continue Practice. Mixed practice
+uses the existing multi-unit setup; Browse modules opens the existing catalog.
+Inside a module, hover a platform without moving its mascot, then select another
+and check its persistent raised state and the mascot's sink/spring transfer.
+The larger assistant moves above the study action card so that it remains usable
+on phones. Open/close the assistant and check its reserved perch above the composer.
+The current static server still has no real AI endpoint; synthetic replies verify
+presentation only. Native review captures and checks remain candidates for owner review.
+
+## Historical v173 implementation notes
 
 Owner direction: 2026-11-15. Prior connected mascot lab checkpoint: `96febd1`.
 This is a local UI integration candidate; it is not a public release.

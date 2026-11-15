@@ -1,11 +1,11 @@
 /* Preserve window geometry classes and controls; this sheet owns appearance only. */
 body .chat-toggle.mora-mascot-launcher {
-  display:block; position:fixed; width:88px; height:88px; padding:0; bottom:20px; right:24px; left:auto;
+  display:block; position:fixed; width:144px; height:144px; padding:0; bottom:20px; right:24px; left:auto; z-index:11000;
   border:0!important; border-radius:0; background:transparent!important; background-image:none!important;
-  box-shadow:none!important; backdrop-filter:none; transform:none; overflow:visible; isolation:isolate;
+  box-shadow:none!important; backdrop-filter:none; transform:none; overflow:visible; isolation:isolate; transition:bottom 320ms ease;
 }
 body .chat-toggle.mora-mascot-launcher::before,body .chat-toggle.mora-mascot-launcher::after { display:none!important; }
-.mora-mascot-launcher>img,.mora-chat-actor,.mora-chat-actor>span { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.mora-mascot-launcher>img,.mora-chat-actor,.mora-chat-actor>span,.mora-chat-actor>img { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .mora-mascot-launcher>img { object-fit:contain; }
 .mora-chat-actor svg { width:100%!important; height:100%!important; }
 .mora-chat-actor [hidden],.mora-mascot-launcher>[hidden] { display:none!important; }
@@ -14,8 +14,8 @@ body .chat-window {
   --bg:#FFFFFF; --surface:#FFFFFF; --surface2:#F7F9FF; --text:#191919; --text-muted:#666666; --border:#E5E7EC; --accent:#3B5BFF; --accent-light:#253ECC;
   background:#fff!important; color:#191919!important; border:1px solid #E1E5ED!important; border-radius:20px;
   box-shadow:0 12px 40px #1e2d4b20!important; backdrop-filter:none!important;
-  font:400 14px/22px 'Mora Inter',Arial,sans-serif; width:400px; height:500px; bottom:118px; right:24px;
-  max-width:calc(100vw - 32px); max-height:calc(100dvh - 148px);
+  font:400 14px/22px 'Mora Inter',Arial,sans-serif; width:400px; height:580px; bottom:24px; right:24px;
+  max-width:calc(100vw - 32px); max-height:calc(100dvh - 96px); transform-origin:bottom right; transition:none!important;
 }
 body #chatWindow { background:#fff!important; background-image:none!important; }
 body #chatWindow.maximized { max-width:none; }
@@ -38,11 +38,13 @@ body .chat-window #modelDropdownBtn { color:#596981!important; background:#F7F9F
 body .chat-window #modelDropdown { background:#fff!important; color:#191919!important; box-shadow:0 4px 24px #1e2d4b20!important; }
 body .chat-window button:focus-visible,body .chat-window input:focus-visible { outline:2px solid #3B5BFF; outline-offset:2px; }
 @media(max-width:619px) {
-  body .chat-toggle.mora-mascot-launcher { width:64px; height:64px; bottom:18px; right:16px; }
+  body .chat-toggle.mora-mascot-launcher { width:112px; height:112px; bottom:18px; right:16px; }
   body[data-module-library=true] .chat-toggle.mora-mascot-launcher { bottom:calc(88px + env(safe-area-inset-bottom,0px))!important; }
   body .chat-window { width:calc(100vw - 24px); max-width:calc(100vw - 24px); right:12px; bottom:calc(94px + env(safe-area-inset-bottom,0px)); height:min(500px,calc(100dvh - 170px)); max-height:calc(100dvh - 170px); }
   body[data-module-library=true] .chat-window { bottom:calc(160px + env(safe-area-inset-bottom,0px)); height:min(500px,calc(100dvh - 240px)); max-height:calc(100dvh - 240px); }
   body .chat-window .chat-body { padding:14px; }
   body .chat-window .chat-input-area { padding:12px 12px 6px; }
 }
+.mora-chat-perch { min-height:112px; flex:none; position:relative; }
+@media(max-width:619px) { .mora-chat-perch { min-height:88px; } }
 @media(prefers-reduced-motion:reduce) { body .chat-window { transition:none!important; } }

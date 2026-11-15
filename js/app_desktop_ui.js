@@ -186,13 +186,15 @@
   releasePathScroll?.();
   releasePathScroll=undefined;
   const page = app?.querySelector('[data-module-path]');
+  window.MoraPathMascot?.mount(page);
   if(!page)return;
   const panes = [...page.querySelectorAll('[data-path-pane]')];
   const modes = [...page.querySelectorAll('[data-path-mode]')];
   const layout = page.querySelector('.mora-path-layout');
   const toolbar = page.querySelector('.mora-path-toolbar');
   const nav = document.querySelector('.nav-bar');
-  let scrollFrame, dockScrollY, restoringFocus = false;
+  let scrollFrame, dockScrollY, restoringFocus = false, dockMotion;
+  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   function updatePins(){
    const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0))+(window.innerWidth>660?40:8);
    page.style.setProperty('--path-pin',`${top}px`);
@@ -225,8 +227,11 @@
     selected?.focus({preventScroll:true});
     restoringFocus=false;
    }
-   dock.hidden=true;
-   selected?.setAttribute('aria-pressed','false');
+   dockMotion?.cancel();
+   if(!reduced()&&typeof dock.animate==='function'){
+    dockMotion=dock.animate([{opacity:getComputedStyle(dock).opacity,transform:'none'},{opacity:0,transform:'translateY(8px)'}],{duration:200,easing:'ease-out',fill:'forwards'});
+    const motion=dockMotion;motion.finished.then(()=>{if(dockMotion===motion){dock.hidden=true;motion.cancel();dockMotion=null;}}).catch(()=>{});
+   }else dock.hidden=true;
   }
   function draw(){
    for(const track of pane.querySelectorAll('.mora-path-track:has(svg.mora-path-connector)')){
@@ -239,8 +244,8 @@
     }).join(' ')}`);
    }
   }
-  function select(button,keyboard=false){
-   if(!button)return;
+  function select(button,keyboard=false,silent=false){
+   if(!button){page.dispatchEvent(new window.CustomEvent('mora-path-selection',{detail:{button:null}}));return;}
    memory[pane.dataset.pathPane]=button.dataset.pathKey;
    for(const item of pane.querySelectorAll('[data-path-node]'))item.setAttribute('aria-pressed',String(item===button));
    const dock=pane.querySelector('.mora-path-dock');
@@ -248,21 +253,35 @@
    dock.querySelector('[data-path-count]').textContent=button.dataset.pathDetail;
    for(const item of pane.querySelectorAll('[data-path-actions]'))item.hidden=item.dataset.pathActions!==button.dataset.pathNode;
    if(pane.dataset.pathPane==='mastery'){
-    dock.hidden=false;
+    dockMotion?.cancel();dockMotion=null;
+    const entering=dock.hidden;
+    dock.hidden=silent;
+    if(!silent&&entering&&!reduced()&&typeof dock.animate==='function')dock.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
     dockScrollY=window.scrollY;
     if(keyboard)dock.querySelector('[data-path-actions]:not([hidden]) button')?.focus({preventScroll:true});
    }
+   page.dispatchEvent(new window.CustomEvent('mora-path-selection',{detail:{button}}));
   }
   function switchMode(mode){
+   const old=pane, box=old?.getBoundingClientRect(), frame=page.getBoundingClientRect();
+   page.querySelectorAll('[data-path-ghost]').forEach(el=>el.remove());
+   const ghost=old&&old.cloneNode(true);
    closeDock();
    memory.mode=mode;
    page.dataset.pathModeView=mode;
    for(const candidate of panes)candidate.hidden=candidate.dataset.pathPane!==mode;
    pane=panes.find(candidate=>!candidate.hidden);
+   if(old&&old!==pane&&ghost&&!reduced()&&typeof ghost.animate==='function'){
+    ghost.dataset.pathGhost='';ghost.inert=true;ghost.setAttribute('aria-hidden','true');
+    ghost.querySelectorAll('*').forEach(el=>{for(const attr of [...el.attributes])if(attr.name.startsWith('data-path-')||attr.name==='id')el.removeAttribute(attr.name);});
+    Object.assign(ghost.style,{position:'absolute',top:box.top-frame.top+'px',left:box.left-frame.left+'px',width:box.width+'px',pointerEvents:'none',zIndex:'1'});page.append(ghost);
+    ghost.animate([{opacity:1},{opacity:0}],{duration:200,easing:'ease-out'}).finished.catch(()=>{}).then(()=>ghost.remove());
+    pane.animate([{opacity:0},{opacity:1}],{duration:260,easing:'ease-out'});
+   }
    for(const button of modes)button.setAttribute('aria-pressed',String(button.dataset.pathMode===mode));
-   if(mode==='archives'){
+   {
     const nodes=[...pane.querySelectorAll('[data-path-node]')];
-    select(nodes.find(button=>button.dataset.pathKey===memory[mode])||nodes[0]);
+    select(nodes.find(button=>button.dataset.pathKey===memory[mode])||nodes[0],false,mode==='mastery');
    }
    updatePins();
    draw();
@@ -321,5 +340,5 @@
   }
  });
  media.addEventListener?.('change',()=>{if(typeof renderApp==='function')renderApp()});
- window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,moduleArtwork,semesterArtwork,renderActivity,modulePage,modulePath,mountModulePath,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface};
+ window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,moduleArtwork,semesterArtwork,renderActivity,modulePage,modulePath,mountModulePath,pathPlatform,mixedPlatform,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface};
 })();

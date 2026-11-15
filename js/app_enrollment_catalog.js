@@ -139,12 +139,15 @@
     'material-science':'materials', 'materials-science':'materials', maths:'math', mathematics:'math'
   };
   const normalizeArtKey = value => String(value||'').trim().toLowerCase().replace(/[\s_]+/g,'-');
-  function moduleTile({key,label,location,action,note='',enrolled=false}) {
+  function moduleIcon(key,label) {
     const normalized = normalizeArtKey(key);
     const labelKey = normalizeArtKey(label);
     const artKey = [normalized,artworkKeys[normalized],labelKey,artworkKeys[labelKey]]
       .find(candidate=>Object.hasOwn(outlineIcons,candidate));
     const [tone, glyph] = artKey ? outlineIcons[artKey] : ['neutral','<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>'];
+    return `<span class="modules-outline modules-outline--${tone}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyph}</svg></span>`;
+  }
+  function moduleTile({key,label,location,action,note='',enrolled=false}) {
     const name = escape(label||key);
     const tag = location.available?'button':'div';
     const route = location.available
@@ -152,7 +155,7 @@
       : '';
     return `<article class="modules-tile${enrolled?' enrolled-module':''}" ${enrolled?`data-enrolled-module="${escape(key)}"`:''}>
       <${tag} class="modules-tile-entry" ${route}>
-        <span class="modules-outline modules-outline--${tone}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyph}</svg></span>
+        ${moduleIcon(key,label)}
         <span class="modules-tile-copy"><strong>${name}</strong><small>${location.available?'Papers &amp; practice':'No questions yet'}</small>${note?`<small class="modules-tile-note">${escape(note)}</small>`:''}</span>
       </${tag}>
       ${action?`<div class="modules-tile-actions">${action}</div>`:''}
@@ -221,5 +224,5 @@
       ${curriculumNotice}<div class="modules-semesters">${cards||(curriculumNotice?'':'<p>No published semesters are available.</p>')}</div></div>`;
   }
   // Keep the earlier pure helpers available to older tooling; the app uses the semester-first view.
-  window.MoraEnrollmentCatalog={build,render,buildSemester,renderSemester,semesterCard,moduleTile};
+  window.MoraEnrollmentCatalog={build,render,buildSemester,renderSemester,semesterCard,moduleTile,moduleIcon};
 })();

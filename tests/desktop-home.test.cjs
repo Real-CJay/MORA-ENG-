@@ -3,7 +3,7 @@ const {JSDOM}=require('jsdom');
 function fixture(){
  const dom=new JSDOM('<body></body>');let membership={status:'loading',ids:[]},signed=false;
  const c={document:dom.window.document,window:{matchMedia:()=>({matches:true,addEventListener(){}})},
-  SUBJECTS:{},state:{screen:'landing'},authReady:false,authGeneration:0,
+  SUBJECTS:{},state:{screen:'landing'},authReady:false,authGeneration:0,_navigationEpoch:0,
   _learningSnapshotCache:{totals:{totalQuestions:0,totalCorrect:0,accuracy:null,currentStreak:0}},
   getUserId:()=>signed?'synthetic-student':null,
   localStorage:{getItem:()=>null},isLoggedIn:()=>signed,curriculumHelpersReady:()=>true,
@@ -37,7 +37,7 @@ test('same-account refresh keeps confirmed Home and an account change clears it'
  f.setMembership({status:'ready',ids:[]});f.c.state.landingProgress.status='error';
  assert.match(f.paint(),/Progress is unavailable/);assert.doesNotMatch(f.paint(),/75%/);}finally{f.dom.window.close()}
 });
-test('a completed session marks the same weekday that contributes to the Home practice count',()=>{
+test('weekday markers reflect actual sessions separately from the consecutive-day streak',()=>{
  const f=fixture();
  try {
   vm.runInContext(fs.readFileSync('js/app_desktop_ui.js','utf8'),f.c);
@@ -47,7 +47,7 @@ test('a completed session marks the same weekday that contributes to the Home pr
   const monday=new Date(start.getTime()+60*60*1000);
   f.c._learningSnapshotCache.sessions=[{completed_at:monday.toISOString(),total:1,score:1,subject:'math'}];
   f.paint();
-  assert.equal(f.dom.window.document.querySelector('.demo-home-count strong').textContent,'1');
+  assert.equal(f.dom.window.document.querySelector('.demo-home-count strong').textContent,'0');
   const done=f.dom.window.document.querySelectorAll('.demo-home-week .done');
   assert.equal(done.length,1);
   assert.equal(done[0].parentElement.getAttribute('aria-label'),'Monday: practiced');
