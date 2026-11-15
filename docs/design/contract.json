@@ -251,7 +251,7 @@
     },
     "mascot-lab": {
       "references": ["owner-mascot"],
-      "cases": ["ready", "reaction", "tap-branch", "reduced-motion", "fallback", "offline"]
+      "cases": ["ready", "reaction", "tap-branch", "thinking-cycle", "sleep-cycle", "loop-seam", "reduced-motion", "fallback", "offline"]
     }
   },
   "roles": [

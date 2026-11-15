@@ -13,11 +13,13 @@ const modulePathFiles = new Map([
   ['/module-path-preview/mascot.js', 'mascot.js'],
   ['/module-path-preview/mascot-lab', 'mascot-lab.html'],
   ['/module-path-preview/mascot-lab.js', 'mascot-lab.js'],
+  ['/module-path-preview/mascot-controller.js', 'mascot-controller.js'],
+  ['/module-path-preview/mascot-loop-data.js', 'mascot-loop-data.js'],
   ['/module-path-preview/mascot-lab.css', 'mascot-lab.css'],
   ['/module-path-preview/lottie-light.min.js', 'lottie-light.min.js'],
   ['/module-path-preview/motion.js', 'motion.js']
 ]);
-for (const name of ['one-tap', 'almost-falling', 'short-celebration', 'big-celebration', 'wrong-answer', 'thinking', 'sleep-wake']) {
+for (const name of ['one-tap', 'almost-falling', 'short-celebration', 'big-celebration', 'wrong-answer', 'thinking', 'sleep-wake', 'one-tap-cute', 'almost-fall', 'fall', 'thinking-120', 'thinking-150', 'segments']) {
   modulePathFiles.set('/module-path-preview/assets/' + name + '.json', 'assets/' + name + '.json');
 }
 modulePathFiles.set('/module-path-preview/assets/mascot.svg', 'assets/mascot.svg');

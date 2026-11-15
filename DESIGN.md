@@ -339,16 +339,24 @@ motion. The mascot is reviewed separately in the local mascot lab.
 
 ### Supplied-animation mascot lab — `owner-mascot`
 
-The standalone lab uses the owner's corrected-cap SVG and seven Lottie exports,
+The standalone lab uses the owner's corrected-cap SVG and twelve Lottie exports,
 preserved with source hashes. Its artwork and animation are candidates for review.
 Center one enlarged character with playback controls below. Keep the exported
 colors and shape, bundled Mora Inter, white canvas and reachable touch controls.
 
-Idle loops Short Celebration frames `[0, 120)` at 60 fps. A second activation
-within 700 ms queues Almost Falling at the shared pose. The reviewed handoff is
-One Tap frame 110 to Almost Falling frame 42 with a 100 ms opacity blend.
-Recovery and settling finish automatically. Thinking loops `[110, 330)` to
-include its return pose. Pause offscreen/hidden playback, cancel stale reactions,
+Idle loops Short Celebration frames `[0, 120)` at 60 fps. Finish its current cycle
+before a reaction, skipping that clip's duplicate idle introduction. Shuffle the
+two One Tap variants without consecutive repeats. Three to five rapid activations
+queue Almost Fall and six or more queue Fall, with at most 700 ms between taps.
+Escalate at a shared motion boundary and finish recovery automatically. The derived
+fall playback restores the shared character size and frames the sideways travel.
+
+The default new Thinking variant is the 120-frame export. Its thought cycle is
+`[150, 210)`. Answer Ready finishes that cycle, then plays the authored resolution
+and light bulb once. Sleep uses the closed-eye `[240, 330)` cycle and wakes through
+its ending. Small six-frame corrections close derived runtime loops and match
+their exits. Originals remain intact, available in the separate clip inspector.
+Pause offscreen/hidden playback, cancel stale reactions and superseded answers,
 and provide stills plus explicit Replay under reduced motion. The original SVG
 is the fallback when the local animation player or assets cannot load.
 

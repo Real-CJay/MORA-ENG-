@@ -5,3 +5,7 @@
 *.html text eol=lf
 *.json text eol=lf
 *.md text eol=lf
+
+# Keep the owner mascot's recorded source hashes stable on Windows checkouts.
+docs/design/references/owner-mascot.svg text eol=lf
+tests/module-path-preview/assets/mascot.svg text eol=lf

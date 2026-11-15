@@ -29,10 +29,10 @@
   "reviewPaths": ["AGENTS.md", "DESIGN.md", ".agents/skills/mora-design/*", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
     "module-path-preview": {
-      "revision": 2,
-      "paths": ["tests/module-path-preview/*", "tests/serve.cjs"],
-      "tests": ["design-contract", "runtime"],
-      "manual": "Run the opt-in module-path-preview in Brave at both required desktop viewports, 1920px, 768px and both touch widths. Exercise both modes, six themes, mascot poses and travel, sample session and assistant flows. In the standalone supplied-animation mascot lab, check all seven clips, shared idle, the 700ms tap branch, automatic recovery, Replay/Stop, rapid switching, hidden/offscreen pause, keyboard/touch, reduced motion, original-SVG fallback/retry and preloaded offline playback. Verify source archive/JSON/player hashes against assets/provenance.json. Confirm the isolated preview makes no backend requests and writes no progress."
+      "revision": 3,
+      "paths": ["tests/module-path-preview/*", "tests/serve.cjs", "tests/mascot-controller.test.cjs", ".gitattributes"],
+      "tests": ["design-contract", "runtime", "mascot-lab"],
+      "manual": "Run the opt-in module-path-preview in Brave at both required desktop viewports, 1920px, 768px and both touch widths. Exercise both modes, six themes, sample session and assistant flows. In the standalone mascot lab check twelve originals and the segment manifest: shared idle exits, shuffled One Tap, 3/6-tap escalation with a 700ms maximum gap, framed falls, deferred Answer Ready and wake endings, stale/cancelled requests, corrected loop seams, Replay/Stop, keyboard/touch, reduced motion, hidden/offscreen pause, SVG fallback/retry and preloaded offline playback. Verify source archive/JSON/player hashes against assets/provenance.json. Confirm the preview makes no backend requests and writes no progress."
     },
     "design-contract": {
       "revision": 1,

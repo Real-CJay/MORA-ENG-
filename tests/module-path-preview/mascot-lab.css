@@ -8,13 +8,23 @@
 .supplied-stage { position: relative; border: 1px solid #e5e5e5; border-radius: 24px; background: #fff; }
 .supplied-stage-label { position: absolute; inset: 20px 24px auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; color: #666; font-size: 13px; line-height: 20px; pointer-events: none; z-index: 1; }
 .supplied-stage-label strong { color: #191919; font-weight: 500; }
-.supplied-character { position: relative; display: block; width: min(100%, 570px); aspect-ratio: 1; margin: -12px auto -30px; padding: 0; border: 0; border-radius: 24px; background: transparent; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.supplied-character { position: relative; display: block; width: min(100%, 570px); aspect-ratio: 1; margin: 24px auto 0; padding: 0; border: 0; border-radius: 24px; background: transparent; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .supplied-character:focus-visible { outline: 2px solid #3b5bff; outline-offset: -8px; }
 .supplied-character > img, #lab-players, .supplied-player { position: absolute; inset: 0; width: 100%; height: 100%; }
 .supplied-character > img { object-fit: contain; }
 .supplied-player svg { display: block; width: 100%; height: 100%; }
 .lab-tap-hint { padding: 0 20px 22px; text-align: center; font-size: 13px; line-height: 20px; color: #666; }
 .supplied-controls { padding: 22px 0 0; }
+.thought-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.thought-controls label, .lab-inspector label { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.thought-controls select, .lab-inspector select { min-height: 44px; max-width: 100%; border: 1px solid #d3d7de; border-radius: 10px; padding: 8px; background: white; font: inherit; }
+.thought-controls button, #lab-play-clip { min-height: 44px; padding: 8px 14px; font-size: 13px; }
+.thought-controls p { flex-basis: 100%; min-height: 22px; font-size: 13px; color: #666; }
+.lab-inspector select { min-width: 0; width: 100%; }
+.supplied-player svg { overflow: visible; }
+/* Fall has no artwork masks. Its composition rectangles crop the normalized
+   world before framing; preserve the paths and let the outer SVG bound it. */
+.supplied-player[data-normalized="true"] svg g[clip-path] { clip-path: none; }
 .supplied-states { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .supplied-states button { min-height: 44px; padding: 10px 16px; border: 1px solid #d3d7de; border-radius: 12px; color: #444; background: #fff; font-size: 14px; line-height: 22px; }
 .supplied-states button:hover { border-color: #8a8a8a; background: #f7f7f8; }
@@ -27,7 +37,7 @@
 .lab-reduce input { width: 16px; height: 16px; accent-color: #191919; }
 .supplied-controls .lab-description { margin-top: 14px; min-height: 44px; line-height: 22px; }
 .lab-inspector { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e5e5e5; font-size: 13px; color: #666; }
-.lab-inspector summary { cursor: pointer; padding-block: 8px; }
+.lab-inspector summary { cursor: pointer; padding-block: 8px; min-height: 44px; }
 .lab-inspector label { display: flex; justify-content: space-between; margin-top: 12px; }
 .lab-inspector input { width: 100%; min-height: 32px; accent-color: #666; }
 .lab-inspector p { margin-top: 4px; }
@@ -37,7 +47,7 @@
   .lab-heading h1 { font-size: 26px; line-height: 32px; }
   .supplied-stage { border-radius: 18px; }
   .supplied-stage-label { inset: 14px 16px auto; font-size: 12px; }
-  .supplied-character { margin: 4px auto -4px; }
+  .supplied-character { margin: 24px auto 0; }
   .lab-tap-hint { padding: 0 14px 18px; font-size: 12px; }
   .supplied-states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .supplied-states button { padding-inline: 10px; }

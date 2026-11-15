@@ -1,5 +1,5 @@
 {
-  "source": "Owner-supplied exports, 2026-11-14",
+  "source": "Owner-supplied mascot exports, November 2026.",
   "assets": [
     {
       "id": "big-celebration",
@@ -172,6 +172,92 @@
       "id": "static-svg",
       "sourceName": "MORA_Cube_Mascot_Corrected_Cap.svg",
       "sha256": "4a3624e7f46f18f3c2ae017f84992a9d2b9e0f653b6ae3740d449c46c4af02d0"
+    },
+    {
+      "id": "thinking-120",
+      "sourceName": "Thinking at 120 frame.lottie",
+      "archiveSha256": "ecba0d8d842582995f3e632d085674935239f920534ecb9571e7fcf7a8f826e8",
+      "animationSha256": "372f25f86458e396e21f8dd7fccef042d3419369084af0b4b350535d2f7f8b77",
+      "fps": 60,
+      "frames": [
+        0,
+        480
+      ],
+      "markers": []
+    },
+    {
+      "id": "thinking-150",
+      "sourceName": "Thinking at 150 frame.lottie",
+      "archiveSha256": "96c3f65ac81a895518633bbed89062e81f25095d3076bee8d01059b0419fc7d3",
+      "animationSha256": "0ff7de97b4ed5b18ebf75df8295b6fa8d5d6ff8909f0bc7e462ff7486f7c4c0e",
+      "fps": 60,
+      "frames": [
+        0,
+        480
+      ],
+      "markers": []
+    },
+    {
+      "id": "one-tap-cute",
+      "sourceName": "One Tap cute .lottie",
+      "archiveSha256": "9d28bc50fe05daa5e119399edfd3114dc6d06a534ffd83573547f9d45a4b8a0a",
+      "animationSha256": "09c8b8d5527b82fed58a2425605a1e5c0c6504aeae12597e8cf29e3cc106c403",
+      "fps": 60,
+      "frames": [
+        0,
+        450
+      ],
+      "markers": [
+        {
+          "cm": "idle",
+          "tm": 0,
+          "dr": 120
+        },
+        {
+          "cm": "boop",
+          "tm": 120,
+          "dr": 60
+        },
+        {
+          "cm": "purr",
+          "tm": 180,
+          "dr": 270
+        },
+        {
+          "cm": "fall",
+          "tm": 390,
+          "dr": 180
+        },
+        {
+          "cm": "curious",
+          "tm": 120,
+          "dr": 60
+        }
+      ]
+    },
+    {
+      "id": "almost-fall",
+      "sourceName": "Almost Fall.lottie",
+      "archiveSha256": "163d56d1393fda530953d9c1f9d2cf28f14b8c8e4bf3f2bb32e0167a9db4f238",
+      "animationSha256": "16a0dadd5be5319a88a7d1cb86b3869dd449e080b91de72963c0323f37f13d7f",
+      "fps": 60,
+      "frames": [
+        0,
+        720
+      ],
+      "markers": []
+    },
+    {
+      "id": "fall",
+      "sourceName": "Fall.lottie",
+      "archiveSha256": "8c58504df2e5312e1ecd66be1245eb5374db07fe31dd875c0f1fd6c67f1bfe87",
+      "animationSha256": "938b5f7445bf4143844f89d4bc84ec2dfc0b68042eaaf3e9661faf9b6f6e6d95",
+      "fps": 60,
+      "frames": [
+        0,
+        1200
+      ],
+      "markers": []
     }
   ],
   "player": {
@@ -180,5 +266,11 @@
     "bundle": "build/player/lottie_light.min.js",
     "sha256": "9588432bec30c8ef8200bac4a67d8aaad881047bc2a6c9fa624d90ec96402410",
     "license": "MIT"
+  },
+  "playbackDerivation": {
+    "script": "tests/module-path-preview/mascot-loop-data.js",
+    "sha256": "31f347d94a9f4ed07bc0e63d8c976e81221edc4613a315f1c0d59d516f8b5061",
+    "segmentManifestSha256": "8a0e87c61a99f57e53212c9fb54d039f94c5cfe04f8a1aa88f20536d231dd4de",
+    "notes": "Original archives and animation payloads remain unchanged. Derived data is generated in memory for loop closure, matched exits and framed normalization."
   }
 }
