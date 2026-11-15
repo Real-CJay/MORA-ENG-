@@ -1,0 +1,72 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const {JSDOM}=require('jsdom');
+function fixture(){
+  const dom=new JSDOM('<div id="app"></div>');dom.window.matchMedia=()=>({matches:true,addEventListener(){}});
+  const visits=[],opens=[],c={window:dom.window,document:dom.window.document,Promise,
+    navigateDesktopPage:route=>visits.push(route),openCurriculumModule:(...args)=>opens.push(args)};
+  vm.createContext(c);for(const name of ['app_enrolled_dashboard','app_home_model','app_desktop_home'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),c);
+  const win=c.window,source={getSemesters:()=>[{id:'sem1',type:'common'},{id:'sem2',type:'common'}],getDepartments:()=>null,
+    getModules:()=>[{key:'math',label:'Mathematics'},{key:'fluid',label:'Fluid Mechanics'}]};
+  const subjects={math:{_questionsLoaded:true,pastUnit:[{id:'q1'},{id:'q2'}],pastPaper:[{id:'q1'}]},fluid:{_questionsLoaded:true,pastUnit:[]}};
+  const learning={homePerformance:{complete:true,rows:[{subject:'math',question_id:'q1',correct_count:5,incorrect_count:2}]},bySubject:{math:{attempted:7,accuracy:71}},sessions:[]};
+  const modules=()=>win.MoraHomeModel.build({enrollment:{status:'ready',ids:['math','fluid']},semesters:{status:'ready',records:[{semester_id:'sem1'},{semester_id:'sem2'}]},source,subjects,learning});
+  let data={ownerKey:'student-1',signedIn:true,name:'Synthetic student',modules:modules(),sessions:[],answered:7,accuracy:71,streak:1,progressNotice:'',semesterCount:2,semesterStatus:'ready'};
+  const paint=()=>win.MoraDesktopHome.mount(c.document.getElementById('app'),win.MoraDesktopHome.render(data));
+  return {dom,c,win,source,subjects,learning,modules,paint,visits,opens,get data(){return data},set data(v){data=v}};
+}
+test('coverage deduplicates identities and repeated attempts; shared placements appear once',()=>{
+  const f=fixture();try{const m=f.modules();assert.equal(m.length,2);assert.equal(m[0].locations.length,2);assert.equal(m[0].questionCount,2);
+    assert.equal(m[0].coverage.attempted,1);assert.equal(m[0].coverage.percent,50);assert.equal(m[1].coverage.total,0);
+  }finally{f.dom.window.close();}
+});
+test('incomplete inventories/history and published summaries never claim zero or complete coverage',()=>{
+  const f=fixture();try{f.subjects.math._questionsLoaded=false;assert.equal(f.modules()[0].coverage,null);assert.equal(f.modules()[0].questionCount,null);
+    f.subjects.math._questionsLoaded=true;f.learning.homePerformance.complete=false;assert.equal(f.modules()[0].coverage,null);
+    f.learning.homePerformance.complete=true;f.learning.homePerformance.publishedModules=['math'];assert.equal(f.modules()[0].coverage,null);assert.equal(f.modules()[0].questionCount,null);
+    f.learning.homePerformance.publishedModules=[];
+    f.source.getModuleEntries=()=>({units:[{id:'synthetic-unit'}],papers:[]});assert.equal(f.modules()[0].coverage,null);assert.equal(f.modules()[0].questionCount,null);
+    f.source.getModuleEntries=()=>null;assert.equal(f.modules()[0].coverage,null);
+    f.source.getModuleEntries=()=>({units:[],papers:[]});assert.equal(f.modules()[0].coverage.attempted,1);
+  }finally{f.dom.window.close();}
+});
+test('most recent enrolled session selects the module, while unrelated sessions do not',()=>{
+  const f=fixture();try{assert.equal(f.win.MoraHomeModel.initial(f.modules(),[{subject:'unknown',completed_at:'2030-01-01'},{subject:'fluid',completed_at:'2026-11-15'}]),'fluid');
+  }finally{f.dom.window.close();}
+});
+test('selection wraps by keyboard, preserves same-account refresh, and delegates existing navigation',()=>{
+  const f=fixture();try{f.paint();const doc=f.c.document;
+    doc.querySelector('[data-home-module=fluid]').click();assert.match(doc.querySelector('.home-module-card').textContent,/Fluid Mechanics/);
+    f.data={...f.data,answered:8};f.paint();assert.equal(doc.querySelector('[aria-pressed=true]').dataset.homeModule,'fluid');
+    doc.querySelector('[data-home-module=fluid]').dispatchEvent(new f.dom.window.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+    assert.equal(doc.querySelector('[aria-pressed=true]').dataset.homeModule,'math');doc.querySelector('[data-home-open]').click();
+    assert.deepEqual(f.opens,[['sem1','','math','']]);
+    f.data={...f.data,ownerKey:'student-2',sessions:[{subject:'fluid',completed_at:'2026-11-15'}]};f.paint();
+    assert.equal(doc.querySelector('[aria-pressed=true]').dataset.homeModule,'fluid');
+  }finally{f.dom.window.close();}
+});
+test('guest and empty Home have useful destinations without Browse; failed membership stays distinct',()=>{
+  const f=fixture();try{f.data={...f.data,modules:[],moduleStatus:'ready'};f.paint();assert.match(f.c.document.body.textContent,/Choose your modules/);
+    f.c.document.querySelector('[data-desktop-home-route=dashboard]').click();assert.deepEqual(f.visits,['dashboard']);
+    f.data={...f.data,ownerKey:'guest',signedIn:false};f.paint();assert.ok(f.c.document.querySelector('[data-home-sign-in]'));
+    assert.doesNotMatch(f.c.document.body.textContent,/Browse modules|Explore modules/);
+    f.data={...f.data,ownerKey:'student',signedIn:true,moduleStatus:'error'};f.paint();assert.match(f.c.document.body.textContent,/Your modules are unavailable/);
+  }finally{f.dom.window.close();}
+});
+test('cold Home waits for selected inventory; a failed read offers Retry and a new owner cancels a queued load',async()=>{
+  const f=fixture();try{
+    f.data={...f.data,modules:f.data.modules.map(m=>({...m,inventoryLoaded:false})),loadModule:()=>Promise.reject(Error('Synthetic offline'))};
+    f.paint();assert.match(f.c.document.body.textContent,/Loading Home/);
+    await new Promise(resolve=>setImmediate(resolve));f.paint();assert.match(f.c.document.body.textContent,/Retry question count/);
+    let started=0;f.data={...f.data,ownerKey:'new-owner',loadModule:()=>{started++;return Promise.resolve()}};f.paint();
+    f.data={...f.data,ownerKey:'different-owner',pending:true};f.paint();await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(started,0);assert.match(f.c.document.body.textContent,/Loading Home/);
+  }finally{f.dom.window.close();}
+});
+test('production mascot assets keep pinned source hashes and do not include lab-only reactions',()=>{
+  const crypto=require('node:crypto'),provenance=JSON.parse(fs.readFileSync('assets/mascot/v1/provenance.json'));
+  for(const [file,hash] of Object.entries(provenance.sha256))assert.equal(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),hash,file);
+  const manifest=JSON.parse(fs.readFileSync('assets/mascot/v1/segments.json'));
+  assert.ok(manifest.segments['thinking-120-loop']);assert.ok(!manifest.segments['fall-entry']);assert.ok(!manifest.segments['sleep-loop']);
+  const sw=fs.readFileSync('service-worker.js','utf8');
+  for(const clip of ['one-tap','one-tap-cute','thinking-120','wrong-answer'])assert.ok(!sw.includes('/assets/mascot/v1/'+clip+'.json'),'Reactions must load on demand');
+});

@@ -1,0 +1,48 @@
+/* Preserve window geometry classes and controls; this sheet owns appearance only. */
+body .chat-toggle.mora-mascot-launcher {
+  display:block; position:fixed; width:88px; height:88px; padding:0; bottom:20px; right:24px; left:auto;
+  border:0!important; border-radius:0; background:transparent!important; background-image:none!important;
+  box-shadow:none!important; backdrop-filter:none; transform:none; overflow:visible; isolation:isolate;
+}
+body .chat-toggle.mora-mascot-launcher::before,body .chat-toggle.mora-mascot-launcher::after { display:none!important; }
+.mora-mascot-launcher>img,.mora-chat-actor,.mora-chat-actor>span { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.mora-mascot-launcher>img { object-fit:contain; }
+.mora-chat-actor svg { width:100%!important; height:100%!important; }
+.mora-chat-actor [hidden],.mora-mascot-launcher>[hidden] { display:none!important; }
+.mora-mascot-launcher:focus-visible { outline:2px solid #3B5BFF; outline-offset:3px; border-radius:14px; }
+body .chat-window {
+  --bg:#FFFFFF; --surface:#FFFFFF; --surface2:#F7F9FF; --text:#191919; --text-muted:#666666; --border:#E5E7EC; --accent:#3B5BFF; --accent-light:#253ECC;
+  background:#fff!important; color:#191919!important; border:1px solid #E1E5ED!important; border-radius:20px;
+  box-shadow:0 12px 40px #1e2d4b20!important; backdrop-filter:none!important;
+  font:400 14px/22px 'Mora Inter',Arial,sans-serif; width:400px; height:500px; bottom:118px; right:24px;
+  max-width:calc(100vw - 32px); max-height:calc(100dvh - 148px);
+}
+body #chatWindow { background:#fff!important; background-image:none!important; }
+body #chatWindow.maximized { max-width:none; }
+body .chat-window .chat-header { background:#fff!important; padding:14px 18px; border-bottom:1px solid #EEF0F4; color:#191919; min-height:60px; }
+body .chat-window .chat-header h3 { margin:0; font:700 16px/24px 'Mora Inter',Arial,sans-serif; color:#191919; }
+body .chat-window .chat-wc-btn { display:grid; place-items:center; width:30px; height:30px; background:#F1F4F8!important; color:#52647C!important; border-radius:5px; }
+body .chat-window .chat-wc-btn:hover { background:#E6EBF2!important; color:#191919!important; }
+body .chat-window .chat-body { padding:20px; min-height:0; gap:16px; }
+body .chat-window .chat-body:has(.chat-msg-wrap:only-child) { justify-content:flex-end; }
+body .chat-window .chat-msg { font:400 14px/24px 'Mora Inter',Arial,sans-serif; padding:16px; border-radius:18px; overflow-wrap:anywhere; }
+body .chat-window .chat-msg.model { background:#F8FAFF!important; color:#3D4C63!important; border:1px solid #E9EDFA; box-shadow:0 1px 3px #1e2d4b06; }
+body .chat-window .chat-msg.user { background:#EEF2FF!important; color:#253ECC!important; border:1px solid #DCE3FF; }
+body .chat-window .chat-copy-btn { color:#666; }
+body .chat-window .chat-input-area { background:#fff!important; padding:16px 16px 8px; border-top:1px solid #EEF0F4; gap:8px; }
+body .chat-window .chat-input-area input { background:#fff!important; border:1px solid #DCE1EC!important; border-radius:14px; padding:10px 14px; min-height:46px; min-width:0; color:#191919!important; font:400 14px/22px 'Mora Inter',Arial,sans-serif; }
+body .chat-window .chat-input-area input::placeholder { color:#6D7D96; }
+body .chat-window .chat-input-area button { background:#3B5BFF!important; color:#fff!important; border:0; border-radius:14px; min-height:46px; padding:10px 20px; font:700 14px/22px 'Mora Inter',Arial,sans-serif; box-shadow:none; }
+body #chatWindow>div[style*="border-top"] { background:#fff!important; border-top:0!important; padding:4px 16px 12px!important; }
+body .chat-window #modelDropdownBtn { color:#596981!important; background:#F7F9FC!important; border-color:#E9EDF4!important; font:600 11px/16px 'Mora Inter',Arial,sans-serif!important; }
+body .chat-window #modelDropdown { background:#fff!important; color:#191919!important; box-shadow:0 4px 24px #1e2d4b20!important; }
+body .chat-window button:focus-visible,body .chat-window input:focus-visible { outline:2px solid #3B5BFF; outline-offset:2px; }
+@media(max-width:619px) {
+  body .chat-toggle.mora-mascot-launcher { width:64px; height:64px; bottom:18px; right:16px; }
+  body[data-module-library=true] .chat-toggle.mora-mascot-launcher { bottom:calc(88px + env(safe-area-inset-bottom,0px))!important; }
+  body .chat-window { width:calc(100vw - 24px); max-width:calc(100vw - 24px); right:12px; bottom:calc(94px + env(safe-area-inset-bottom,0px)); height:min(500px,calc(100dvh - 170px)); max-height:calc(100dvh - 170px); }
+  body[data-module-library=true] .chat-window { bottom:calc(160px + env(safe-area-inset-bottom,0px)); height:min(500px,calc(100dvh - 240px)); max-height:calc(100dvh - 240px); }
+  body .chat-window .chat-body { padding:14px; }
+  body .chat-window .chat-input-area { padding:12px 12px 6px; }
+}
+@media(prefers-reduced-motion:reduce) { body .chat-window { transition:none!important; } }

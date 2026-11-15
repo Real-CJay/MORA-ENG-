@@ -58,6 +58,10 @@ http.createServer(async(req,res)=>{
     res.writeHead(200, {'Content-Type':'text/html','Cache-Control':'no-store'}).end(require('./chat-harness.cjs').html());
     return;
   }
+  if (process.argv.includes('--home-chat') && pathname === '/home-chat-test') {
+    res.writeHead(200, {'Content-Type':'text/html','Cache-Control':'no-store'}).end(require('./home-chat-harness.cjs').html());
+    return;
+  }
   if (process.argv.includes('--samples') && pathname === '/sample-explorer-test') {
     res.writeHead(200, {'Content-Type':'text/html','Cache-Control':'no-store'}).end(`<!doctype html>
       <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sample explorer test</title>

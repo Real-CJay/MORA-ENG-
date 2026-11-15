@@ -5,13 +5,16 @@
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
   }[c]));
   const number = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)).toLocaleString() : '—';
-  const desktop = window.matchMedia('(min-width: 500px), (any-hover: hover) and (any-pointer: fine)');
+  const desktop = window.matchMedia('(min-width: 0px)');
   const placeholder = document.querySelector('#app > [data-home-loading]')?.outerHTML ||
     '<section class="study-home study-home-skeleton" data-home-loading aria-busy="true"><p role="status">Loading Home…</p></section>';
   const mounted = new WeakMap();
   const exploreArt = '<svg viewBox="0 0 96 96" fill="none" aria-hidden="true"><rect x="6" y="6" width="84" height="84" rx="24" fill="#eef2ff"/><path d="M33 32l5-10 32 9a7 7 0 0 1 5 9l-7 25" stroke="#7b90ee" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="21" y="36" width="44" height="39" rx="7" fill="white" stroke="#3b5bff" stroke-width="5"/><path d="m33 55 7 7 13-14" stroke="#3b5bff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   let ownerKey;
   let confirmed;
+  let selectedKey;
+  let currentData;
+  const loads = new Map();
 
   function activity(data) {
     const unknown = data.progressUnknown;
@@ -26,14 +29,84 @@
     }).join('') + '</div>' : '';
     const count = unknown ? '—' : number(week ? week.days.size : data.streak);
     const accuracy = unknown || !Number(data.answered) || data.accuracy === null ? '—' : number(data.accuracy)+'%';
+    const ratio = accuracy==='—'?null:Math.max(0,Math.min(100,Number(data.accuracy)));
     return '<aside class="study-home-activity"><div class="demo-home-count"><strong>'+count+
       '</strong><div>'+(week?'Practice days<small>This week</small>':'Day streak')+'</div></div>'+calendar+
       '<div class="study-activity-divider" aria-hidden="true"><span></span></div>'+
-      '<div class="demo-home-totals"><span class="study-activity-bars" aria-hidden="true">'+
+      '<div class="home-accuracy-line"><span class="study-activity-bars" aria-hidden="true">'+
       '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="2" y="12" width="5" height="10" rx="1"/><rect x="9.5" y="3" width="5" height="19" rx="1"/><rect x="17" y="8" width="5" height="14" rx="1"/></svg></span>'+
-      '<div><p><strong>'+(unknown?'—':number(data.answered))+'</strong> questions answered</p><span>'+accuracy+' automatic accuracy</span></div></div>'+data.progressNotice+
+      meter(ratio,'Automatic accuracy')+'</div><div class="demo-home-totals">'+
+      '<div><strong>'+(unknown?'—':number(data.answered))+'</strong><span>Questions answered</span></div>'+
+      '<div><strong>'+accuracy+'</strong><span>Automatic accuracy</span></div></div>'+data.progressNotice+
       (data.manualTotal?'<p class="study-home-note">Manual work: '+number(data.manualCompleted)+' / '+number(data.manualTotal)+' completed. Tracked separately.</p>':'')+
       '<button type="button" data-desktop-home-route="analytics">View activity →</button></aside>';
+  }
+
+  function meter(value,label) {
+    return '<div class="home-meter" '+(value===null?'role="img" aria-label="'+label+' unavailable"':'role="progressbar" aria-label="'+label+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+value+'"')+
+      '><i style="width:'+(value??0)+'%"></i></div>';
+  }
+  function feature(data) {
+    const modules=data.modules||[], module=modules.find(m=>m.key===selectedKey);
+    if (!module) {
+      const failed=data.signedIn&&data.moduleStatus==='error';
+      return '<section class="study-home-feature"><div class="study-home-continue home-empty-feature"><div class="study-home-art">'+exploreArt+'</div><h2>'+
+        (failed?'Your modules are unavailable':data.signedIn?'Your next practice starts here':'Your study space')+'</h2><p>'+
+        (failed?'Your enrollment could not be checked. Retry to load your modules.':data.signedIn?'Choose your semester and modules to make this space yours.':'Sign in to see your modules and track your study activity.')+'</p>'+
+        '<button type="button" class="study-primary" '+(failed?'data-home-retry="modules"':data.signedIn?'data-desktop-home-route="dashboard"':'data-home-sign-in')+'>'+
+        (failed?'Retry modules':data.signedIn?'Choose your modules':'Sign in')+'</button></div></section>';
+    }
+    const index=modules.indexOf(module);
+    const carousel='<div class="home-carousel" role="group" aria-label="Your enrolled modules">'+modules.map((m,i)=>
+      '<button type="button" data-home-module="'+escape(m.key)+'" aria-label="'+escape(m.label)+'" aria-pressed="'+(i===index)+'">'+
+      (window.MoraDesktopUI?.moduleArtwork(m.key,m.label)||exploreArt)+'</button>').join('')+'</div>';
+    return '<section class="study-home-feature">'+carousel+'<div class="home-feature-slot" aria-live="polite">'+panel(module)+'</div></section>';
+  }
+  function panel(module) {
+    const [color,ink,tint]=module.palette||['#3B5BFF','#253ECC','#EEF2FF'];
+    const c=module.coverage, loading=loads.get(module.key)==='loading', failed=loads.get(module.key)==='error';
+    const location=module.locations?.find(l=>l.available), count=module.questionCount;
+    return '<article class="study-home-continue home-module-card" style="--home-color:'+color+';--home-ink:'+ink+';--home-tint:'+tint+'">'+
+      '<div class="home-module-content"><span class="home-module-kicker">Your module</span><h2>'+escape(module.label)+'</h2><p class="home-module-context">'+
+      escape(module.locations?.map(l=>l.label).filter((v,i,a)=>a.indexOf(v)===i).join(' · ')||'Enrolled module')+'</p>'+
+      '<p class="home-module-count">'+(count===null?(loading?'Loading questions…':failed?'Question count unavailable':'Question count unavailable'):number(count)+' available questions')+'</p>'+
+      '<div class="home-coverage"><div><span>Question coverage</span><strong>'+ (c?number(c.attempted)+' / '+number(c.total):'Unavailable')+'</strong></div>'+meter(c?.percent??null,'Question coverage')+
+      '<p>'+(c?(c.total?'Distinct questions attempted':'No questions yet'):'Coverage unavailable: complete question identities or history are not available.')+'</p></div>'+
+      (module.accuracy===null?'':'<p class="home-module-accuracy">'+number(module.accuracy)+'% <span>automatic accuracy</span></p>')+
+      '<button type="button" class="home-module-open" data-home-open="'+escape(module.key)+'" '+(!location?'disabled':'')+'>Open module</button>'+
+      (failed?'<button type="button" class="home-inventory-retry" data-home-inventory-retry>Retry question count</button>':'')+'</div>'+
+      '<div class="home-feature-art" aria-hidden="true">'+(window.MoraDesktopUI?.moduleArtwork(module.key,module.label)||exploreArt)+'</div></article>';
+  }
+  function positionCarousel(root) {
+    const modules=currentData?.modules||[], selected=modules.findIndex(m=>m.key===selectedKey);
+    for (const button of root.querySelectorAll('[data-home-module]')) {
+      const i=modules.findIndex(m=>m.key===button.dataset.homeModule);
+      let offset=i-selected;
+      if(offset>modules.length/2)offset-=modules.length;
+      if(offset< -modules.length/2)offset+=modules.length;
+      const distance=Math.abs(offset), x=Math.sign(offset)*(distance===1?70:distance===2?124:165);
+      button.style.setProperty('--carousel-x',x+'px');button.style.setProperty('--carousel-scale',distance===0?'1':distance===1?'.72':'.55');
+      button.style.opacity=distance>2?'0':distance===0?'1':distance===1?'.6':'.28';
+      button.style.zIndex=String(5-distance);button.inert=distance>2;
+      button.setAttribute('aria-pressed',String(offset===0));
+    }
+  }
+  function prepareSelected() {
+    const module=currentData?.modules?.find(m=>m.key===selectedKey);
+    if(!module?.hasBundled||module.inventoryLoaded||loads.has(module.key)||!currentData?.loadModule)return;
+    const key=ownerKey;loads.set(module.key,'loading');
+    const load=currentData.loadModule;
+    Promise.resolve().then(()=>key===ownerKey?load(module.key):null).catch(()=>{
+      if(key===ownerKey){loads.set(module.key,'error');refreshPanel();
+        if(typeof state!=='undefined'&&state.screen==='landing'&&typeof renderApp==='function')renderApp();}
+    });
+  }
+  function refreshPanel() {
+    const slot=document.querySelector('.study-home .home-feature-slot'),m=currentData?.modules?.find(m=>m.key===selectedKey);
+    if(slot&&m){
+      slot.innerHTML=panel(m);const container=slot.closest('.study-home')?.parentElement;
+      if(container)mounted.delete(container);confirmed=render(currentData);
+    }
   }
 
   function semesterSection(data) {
@@ -61,15 +134,20 @@
     if (ownerKey !== nextOwner) {
       ownerKey = nextOwner;
       confirmed = undefined;
+      currentData = null;
+      selectedKey = undefined;loads.clear();
     }
     if (data.pending) return confirmed || placeholder;
+    currentData=data;
+    if (!(data.modules||[]).some(m=>m.key===selectedKey)) selectedKey=window.MoraHomeModel?.initial(data.modules||[],data.sessions);
+    const selected=data.modules?.find(m=>m.key===selectedKey);
+    if(!confirmed&&selected?.hasBundled&&!selected.inventoryLoaded&&data.loadModule&&loads.get(selectedKey)!=='error') {
+      prepareSelected();return placeholder;
+    }
     const html = '<main class="study-home"><header class="study-home-heading"><h1>'+
-      escape(data.signedIn?'Welcome back, '+data.name+'.':'Your study space.')+'</h1></header>'+
+      escape(data.signedIn?'Welcome back, '+data.name+'.':'Your study space.')+(data.signedIn?'<span class="home-wave" aria-hidden="true">👋</span>':'')+'</h1></header>'+
       '<div class="study-home-grid">'+
-      '<section class="study-home-continue"><div class="study-home-art">'+exploreArt+'</div>'+
-      '<h2>Explore modules</h2><p>Find your semester, then choose a module for past papers and topic practice.</p>'+
-      '<button type="button" class="study-primary" data-desktop-home-route="enrollmentCatalog">Browse modules</button></section>'+
-      activity(data)+'</div>'+
+      activity(data)+feature(data)+'</div>'+
       (data.curriculumError?'<p class="study-home-notice" role="alert">'+escape(data.curriculumError)+'</p>':'')+
       semesterSection(data)+'</main>';
     if (!data.unavailable) confirmed = html;
@@ -85,11 +163,25 @@
     const focusValue = focusKey && active.getAttribute(focusKey);
     container.innerHTML = html;
     mounted.set(container, {html, root:container.firstElementChild});
+    positionCarousel(container);prepareSelected();
     if (focusKey) [...container.querySelectorAll('['+focusKey+']')]
       .find(node => node.getAttribute(focusKey) === focusValue)?.focus({preventScroll:true});
   }
 
   document.addEventListener('click', event => {
+    const item=event.target.closest?.('[data-home-module]');
+    if(item&&currentData?.modules?.some(m=>m.key===item.dataset.homeModule)) {
+      selectedKey=item.dataset.homeModule;positionCarousel(document);refreshPanel();prepareSelected();
+      const container=item.closest('.study-home')?.parentElement;
+      if(container)mounted.delete(container);
+      confirmed=render(currentData);return;
+    }
+    const open=event.target.closest?.('[data-home-open]');
+    if(open){const m=currentData?.modules?.find(m=>m.key===open.dataset.homeOpen),l=m?.locations?.find(l=>l.available);
+      if(l&&typeof openCurriculumModule==='function')openCurriculumModule(l.semesterId,l.departmentId,m.key,l.streamId);return;}
+    if(event.target.closest?.('[data-home-sign-in]')){if(typeof showAuthModal==='function')showAuthModal('login');return;}
+    if(event.target.closest?.('[data-home-inventory-retry]')){loads.delete(selectedKey);prepareSelected();refreshPanel();return;}
+    if(event.target.closest?.('[data-home-retry=modules]')){window.MoraEnrollments?.refresh();return;}
     const retry = event.target.closest?.('[data-home-retry=semesters]');
     if (retry) {
       window.MoraSemesterEnrollments?.refresh();
@@ -97,9 +189,17 @@
     }
     const button = event.target.closest?.('[data-desktop-home-route]');
     const route = button?.dataset.desktopHomeRoute;
-    if (['enrollmentCatalog','analytics'].includes(route) && typeof navigateDesktopPage === 'function') navigateDesktopPage(route);
+    if (['dashboard','analytics'].includes(route) && typeof navigateDesktopPage === 'function') navigateDesktopPage(route);
   });
-  desktop.addEventListener?.('change', () => {
+  document.addEventListener('keydown',event=>{
+    const button=event.target.closest?.('[data-home-module]');
+    if(!button||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+    event.preventDefault();const modules=currentData?.modules||[],i=modules.findIndex(m=>m.key===selectedKey);
+    const next=event.key==='Home'?0:event.key==='End'?modules.length-1:(i+(event.key==='ArrowRight'?1:-1)+modules.length)%modules.length;
+    const target=[...document.querySelectorAll('[data-home-module]')].find(el=>el.dataset.homeModule===modules[next].key);
+    target?.click();target?.focus();
+  });
+  desktop.addEventListener?.('change' , () => {
     if (typeof state !== 'undefined' && state.screen === 'landing' && typeof renderApp === 'function') renderApp();
   });
   window.MoraDesktopHome = {render, mount, semesterRow, isDesktop:()=>desktop.matches};

@@ -15,7 +15,7 @@ revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
   underlines](#vertical-alignment-for-controls) from moving the label. Reuse
   the [shared header](#shared-desktop-shell)
   and the approved [card and Install elevation](#card-and-install-elevation).
-- Keep **Explore modules** on Home. Use the shared semester and module cards
+- Use the enrolled-module carousel on Home (owner direction, 2026-11-15). Keep discovery in My Modules. Use the shared semester and module cards
   in both Modules lists. Show the destination's [white loading
   placeholder](#loading-and-recovery) until its first view is ready.
 - Use the reviewed [Admin shell and Studio workflow](#admin-navigation-and-spacing).
@@ -240,23 +240,51 @@ for each UI batch using the quality workflow.
 Keep the shadows static and preserve the card and control dimensions. The
 semester card has stronger elevation than its module cards.
 
-### Home — `paper-home`
+### Home — `owner-home-carousel`, `owner-carousel-motion`
 
-28px greeting followed by a calm two-column composition: 340px activity card,
-remaining space for Explore modules, 28px gap. Below 1120px use a proportional
-left column without squeezing the featured title into awkward wrapping.
+The owner approved replacing the permanent Explore modules card on 2026-11-15.
+This supersedes that earlier Home-only rule; Browse and enrollment remain in My Modules.
+Keep the Mora crest, bundled Inter, white canvas, existing semester rows and actual data.
+Use a 28px/35px bold signed-in greeting with a waving-hand emoji. Activity stays on
+the left and the module feature on the right; stack activity then feature on phones.
 
-Activity card: white, 16px radius and 24px padding. Follow
-`owner-home-activity` for the stacked heading, weekday markers, crest divider,
-totals with a bar icon and quiet tinted action. Show only confirmed weekly
-markers. The white feature card uses a 20px radius, 32px padding, a permanent
-**Explore modules** heading and one 48px **Browse modules** action. Keep this
-card through sign-in, enrollment and refresh. Keep wide, horizontal semester
-rows below the hero. Follow [loading and recovery](#loading-and-recovery).
+Use the supplied TSX for typography hierarchy, quiet borders, rounded cards and
+compact actions, not its React implementation, placeholder metrics or SVG logos.
+The revolving selector uses existing full-color module artwork. Center/enlarge
+the selected module, diminish its neighbors and move on user selection only.
+Deduplicate shared enrolled modules. Keep selection through same-account refreshes;
+reset on account change. Initially prefer the latest practised enrolled module.
+Use an existing module-path destination rather than inventing a next lesson.
+Guests get Sign in; students with no modules get Choose your modules (My Modules).
 
-Module artwork uses the supplied illustrations only in designated module image
-slots. Keep card surfaces neutral. The six local images cover Mathematics,
-Computer Science, Fluid Mechanics, Electrical, Material Science and Mechanics.
+Activity shows real practice days, Questions answered and Automatic accuracy;
+its labeled bar measures automatic accuracy. Manual work remains separate.
+The selected module's coverage bar measures unique attempted question identities
+out of the complete known inventory. Repeated attempts never increase coverage.
+Incomplete/unloaded inventories, truncated history, pending sync and published
+summaries or authored delivery metadata without question identities show Coverage
+unavailable, not invented zero. A missing metadata snapshot is incomplete too.
+Loaded known inventories use deduplicated actual counts. New presentation metadata
+is memory-only and must not change persistence, grading or database queries.
+
+Use the six established module palettes for local feature accents and readable
+buttons, retaining neutral ordinary surfaces. Keep skeleton, pending, empty,
+offline and failed outcomes distinct under [loading and recovery](#loading-and-recovery).
+
+### Mascot chatbot — `owner-mascot`, `owner-chat-window`
+
+The approved local integration uses the owner's supplied character, approximately
+88px on desktop and 64px on phones. Preserve existing conversation, provider,
+question context, safe formatting, copy, resize, snap, minimize/maximize and close.
+Use a white window, Inter, fine neutral border, quiet shadow and restrained bubbles.
+
+Use shared idle and shuffled One Tap welcome, the default 120-frame Thinking cycle,
+its bulb ending on success and Wrong Answer on failure. Answers render immediately;
+animation endings never delay text. Ignore obsolete presentation callbacks after
+close or replacement. Fall, sleep and large celebration controls remain lab-only.
+Use production-owned local assets, lazy reactions, static SVG fallback, reduced-motion
+stills and hidden/offscreen pause. Preserve offline shell behavior; the local static
+server does not supply the real AI endpoint. Synthetic responses are test evidence only.
 
 ### Modules and semesters — `owner-modules-desktop` and `owner-modules-mobile`
 

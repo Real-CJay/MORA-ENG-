@@ -12,7 +12,7 @@ function entryPoints() {
 }
 function html() {
   const index = read('index.html');
-  const chat = section(index, '<button class="chat-toggle"', '<!-- Timer Modal -->');
+  const chat = section(index, '<button class="chat-toggle', '<!-- Timer Modal -->');
   const zoom = section(index, '  <div id="appZoomBar"', '\n</div>');
   const css = index.match(/<link rel="stylesheet" href="\/quiz_style.css[^" ]*">/)[0];
   return `<!doctype html><html><head><meta charset="utf-8">

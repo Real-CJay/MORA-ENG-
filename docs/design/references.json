@@ -58,7 +58,10 @@
       "sha256": "95ca0d70e3876e349efa0f7582a2fea0a52756ff8a6ab677c7bcd5d0f4593714",
       "status": "owner-selected-design-input",
       "use": "Reviewed Content Studio layout. Use the workflow rail, editor, and summary composition with the current Mora header and real authoring controls.",
-      "pixels": [1024, 768]
+      "pixels": [
+        1024,
+        768
+      ]
     },
     {
       "id": "gemini-source",
@@ -213,7 +216,58 @@
       "path": "docs/design/references/owner-mascot.svg",
       "sha256": "4a3624e7f46f18f3c2ae017f84992a9d2b9e0f653b6ae3740d449c46c4af02d0",
       "status": "owner-selected-design-input",
-      "use": "Owner-supplied corrected-cap artwork, with the seven original Lottie exports preserved in the standalone mascot lab. Preview candidate; production integration requires review."
+      "use": "Owner-supplied corrected-cap artwork, with the seven original Lottie exports preserved in the standalone mascot lab. Preview candidate; production integration requires review. Owner authorized local chatbot integration on 2026-11-15; resulting app appearance remains a review candidate."
+    },
+    {
+      "id": "owner-home-carousel",
+      "path": "docs/design/references/owner-home-carousel.tsx.txt",
+      "sha256": "2c20bba46a302d05f79ad9b654d499416676964f55395829aa656c801a6f1d21",
+      "status": "owner-selected-design-input",
+      "use": "2026-11-15 Home carousel, statistic hierarchy and chat appearance input. Reference only; retain Mora artwork, white canvas, real enrollment and measured coverage. React, mock figures and substitute SVG logos are not adopted."
+    },
+    {
+      "id": "owner-carousel-motion",
+      "path": "docs/design/references/owner-carousel-motion.png",
+      "sha256": "09853479a294051092fa24dc34b541cd4c65334d747b877edfee526b652cc9d6",
+      "status": "behavior-reference",
+      "use": "Contact sheet from owner-supplied 15.11.2026_14.22.45_REC.mp4. Selection and chat-window behavior reference; no copied brand artwork.",
+      "pixels": [
+        1500,
+        1280
+      ]
+    },
+    {
+      "id": "owner-home-brilliant",
+      "path": "docs/design/references/owner-home-brilliant.png",
+      "sha256": "5f09364c59273f0ac71709a7fe9c5f22938fe0d8e0cea334c2968a183a98f8e1",
+      "status": "behavior-reference",
+      "use": "Contact sheet from owner-supplied 15.11.2026_14.04.48_REC.mp4. Selection and chat-window behavior reference; no copied brand artwork.",
+      "pixels": [
+        1500,
+        1280
+      ]
+    },
+    {
+      "id": "owner-home-chat-motion",
+      "path": "docs/design/references/owner-home-chat-motion.png",
+      "sha256": "6777e36aeabc9584cfb1d61a215dcde1d71a8474debf33e965c824f7900989fc",
+      "status": "behavior-reference",
+      "use": "Contact sheet from owner-supplied 15.11.2026_14.03.14_REC.mp4. Selection and chat-window behavior reference; no copied brand artwork.",
+      "pixels": [
+        1500,
+        1280
+      ]
+    },
+    {
+      "id": "owner-chat-window",
+      "path": "docs/design/references/owner-chat-window.png",
+      "sha256": "391a99379b44472b4b09a0cf9f61e342d9683034c6da554d9eb0e436b2c226d3",
+      "status": "owner-selected-design-input",
+      "use": "2026-11-15 Januda window appearance. Preserve actual existing providers and window actions.",
+      "pixels": [
+        475,
+        470
+      ]
     }
   ]
 }

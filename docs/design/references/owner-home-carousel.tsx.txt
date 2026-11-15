@@ -1,0 +1,872 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Home, 
+  BookOpen, 
+  User, 
+  Shield, 
+  Download, 
+  Menu, 
+  ChevronRight, 
+  Zap, 
+  Target, 
+  BarChart2, 
+  Box, 
+  Calculator, 
+  Terminal, 
+  MessageSquare,
+  Layers,
+  CheckCircle2,
+  BookA,
+  ArrowLeft,
+  ArrowRight,
+  CheckSquare,
+  Minus,
+  Square,
+  X,
+  ChevronUp,
+  PieChart
+} from 'lucide-react';
+
+// --- Shared Components ---
+
+const Navbar = ({ activeTab, setActiveTab }) => {
+  const navItemClass = (tabName) => `
+    flex items-center gap-2 px-2 py-5 text-sm font-bold transition-all border-b-2
+    ${activeTab === tabName 
+      ? 'border-gray-900 text-gray-900' 
+      : 'border-transparent text-gray-500 hover:text-gray-900 hover:border-gray-300'}
+  `;
+
+  return (
+    <nav className="sticky top-0 z-50 w-full bg-white border-b border-gray-200 shadow-sm">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between items-center h-16">
+          <div 
+            className="flex items-center gap-3 cursor-pointer"
+            onClick={() => setActiveTab('home')}
+          >
+            <div className="flex flex-col space-y-[3px] w-7">
+              <div className="h-1.5 bg-slate-900 rounded-full w-full"></div>
+              <div className="h-1.5 bg-slate-900 rounded-full w-4/5"></div>
+              <div className="h-1.5 bg-slate-900 rounded-full w-full"></div>
+            </div>
+            <span className="text-2xl tracking-widest font-black text-slate-900 hidden sm:block">MORA</span>
+          </div>
+
+          {/* Center Links */}
+          <div className="hidden md:flex space-x-6 h-full">
+            <button onClick={() => setActiveTab('home')} className={navItemClass('home')}>
+              <Home size={18} /> Home
+            </button>
+            <button onClick={() => setActiveTab('modules')} className={navItemClass('modules')}>
+              <BookOpen size={18} /> Modules
+            </button>
+            <button className={navItemClass('you')}>
+              <User size={18} /> You
+            </button>
+            <button className={navItemClass('admin')}>
+              <Shield size={18} /> Admin
+            </button>
+          </div>
+
+          {/* Right Actions */}
+          <div className="flex items-center gap-4">
+            <button className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 bg-white hover:bg-gray-50 transition-colors text-sm font-bold text-gray-700 shadow-sm">
+              <Download size={16} /> Install
+            </button>
+            <button className="p-2 text-gray-600 hover:bg-gray-100 rounded-full transition-colors">
+              <Menu size={20} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </nav>
+  );
+};
+
+const Card = ({ children, className = "", onClick, interactive = false }) => {
+  return (
+    <div 
+      onClick={onClick}
+      className={`
+        bg-white border border-gray-200 rounded-2xl
+        ${interactive ? 'cursor-pointer hover:border-gray-300 hover:shadow-sm' : ''} 
+        transition-all duration-300 ${className}
+      `}
+    >
+      {children}
+    </div>
+  );
+};
+
+// --- Subtopic Icon ---
+const TopicIcon = ({ active, themeText }) => {
+  if (active) {
+    return (
+      <div className="relative w-12 h-12 flex items-center justify-center shrink-0">
+        <div className={`absolute inset-0 ${themeText.replace('text-', 'bg-')} opacity-20 blur-xl rounded-full`}></div>
+        <div className="absolute bottom-2 w-10 h-4 bg-slate-700 rounded-[50%] shadow-md"></div>
+        <div className="absolute bottom-2.5 w-8 h-3 bg-slate-600 rounded-[50%] border-t border-slate-500"></div>
+        <Zap className={`relative z-10 w-5 h-5 mb-4 ${themeText} drop-shadow-md`} />
+      </div>
+    );
+  }
+  return (
+    <div className="relative w-12 h-12 flex items-center justify-center shrink-0 opacity-80">
+      <div className="absolute bottom-2 w-10 h-4 bg-slate-300 rounded-[50%]"></div>
+      <div className="absolute bottom-2.5 w-8 h-3 bg-slate-200 rounded-[50%] border-t border-slate-100"></div>
+    </div>
+  );
+};
+
+// --- Views ---
+
+const HomeView = ({ setActiveTab }) => {
+  const [carouselOffset, setCarouselOffset] = useState(0);
+  const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  const learningModules = [
+    {
+      id: 'materials',
+      title: "Atomic Bonding",
+      category: "Materials Science",
+      topicNum: 1,
+      progressText: "12 / 64 Q'S",
+      progressPercent: 18,
+      icon: Box,
+      theme: { text: "text-emerald-600", border: "border-emerald-200", bgLight: "bg-emerald-50", buttonBg: "bg-emerald-600 hover:bg-emerald-700", bar: "bg-emerald-500" },
+      subtopics: [
+        { name: "Warm Up", active: true },
+        { name: "Atomic Structure", active: false }
+      ]
+    },
+    {
+      id: 'math',
+      title: "Solving Equations",
+      category: "Mathematics",
+      topicNum: 4,
+      progressText: "45 / 50 Q'S",
+      progressPercent: 90,
+      icon: Calculator,
+      theme: { text: "text-blue-600", border: "border-blue-200", bgLight: "bg-blue-50", buttonBg: "bg-blue-600 hover:bg-blue-700", bar: "bg-blue-500" },
+      subtopics: [
+        { name: "Warm Up", active: true },
+        { name: "Equations with Unknowns", active: false }
+      ]
+    },
+    {
+      id: 'physics',
+      title: "Polar Coordinate Plane",
+      category: "Physics",
+      topicNum: 2,
+      progressText: "30 / 120 Q'S",
+      progressPercent: 25,
+      icon: Target,
+      theme: { text: "text-amber-600", border: "border-amber-200", bgLight: "bg-amber-50", buttonBg: "bg-amber-500 hover:bg-amber-600", bar: "bg-amber-500" },
+      subtopics: [
+        { name: "Angle and Radius", active: true },
+        { name: "Plotting in Polar", active: false }
+      ]
+    },
+    {
+      id: 'logic',
+      title: "Reasoning with Logic",
+      category: "Computer Science",
+      topicNum: 3,
+      progressText: "15 / 30 Q'S",
+      progressPercent: 50,
+      icon: Shield,
+      theme: { text: "text-purple-600", border: "border-purple-200", bgLight: "bg-purple-50", buttonBg: "bg-purple-600 hover:bg-purple-700", bar: "bg-purple-500" },
+      subtopics: [
+        { name: "Introducing Venn Diagrams", active: true },
+        { name: "Sets", active: false }
+      ]
+    },
+    {
+      id: 'chem',
+      title: "Organic Compounds",
+      category: "Chemistry",
+      topicNum: 5,
+      progressText: "0 / 40 Q'S",
+      progressPercent: 0,
+      icon: Layers,
+      theme: { text: "text-rose-600", border: "border-rose-200", bgLight: "bg-rose-50", buttonBg: "bg-rose-600 hover:bg-rose-700", bar: "bg-rose-500" },
+      subtopics: [
+        { name: "Hydrocarbons", active: true },
+        { name: "Functional Groups", active: false }
+      ]
+    }
+  ];
+
+  const len = learningModules.length;
+  // Calculate active index accounting for negative wrap-arounds
+  const activeModuleIdx = ((carouselOffset % len) + len) % len;
+  const activeMod = learningModules[activeModuleIdx];
+
+  // Determine fixed physical distances for smooth translating
+  const getTranslateX = (offset) => {
+    const sign = Math.sign(offset);
+    const abs = Math.abs(offset);
+    if (abs === 0) return 0;
+    if (abs === 1) return sign * 72;
+    if (abs === 2) return sign * 128;
+    return sign * 170; // Hidden boundary
+  };
+
+  // Render a sliding window of 7 slots (-3 to +3) to ensure smooth transitions on edges
+  const visibleSlots = [];
+  for (let i = carouselOffset - 3; i <= carouselOffset + 3; i++) {
+    visibleSlots.push(i);
+  }
+
+  return (
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 animate-in fade-in duration-500">
+      
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+        
+        {/* Left Column: Practice Days */}
+        <div className="lg:col-span-1 flex flex-col">
+          <div className="flex items-center gap-3 h-16 mb-8">
+            <h1 className="text-[28px] font-bold text-slate-900 tracking-tight">Welcome back, C Jay.</h1>
+            <span className="text-2xl origin-bottom-right hover:rotate-12 transition-transform cursor-default">👋</span>
+          </div>
+
+          <Card className="p-6 flex flex-col justify-between shadow-sm h-full min-h-[320px]">
+            <div>
+              <div className="flex items-center gap-4 mb-8">
+                <div className="relative">
+                  <span className="text-[56px] font-black text-slate-900 leading-none tracking-tighter relative z-10">2</span>
+                </div>
+                <div className="flex flex-col justify-center">
+                  <span className="text-xs font-bold text-slate-900 uppercase tracking-wide">Day Streak</span>
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Keep it up!</span>
+                </div>
+              </div>
+              
+              <div className="flex justify-between items-center mb-8 px-1">
+                {days.map((day, i) => {
+                  const isActive = i < 2; 
+                  return (
+                    <div key={i} className="flex flex-col items-center gap-2">
+                      <span className={`text-[10px] font-bold ${isActive ? 'text-indigo-600' : 'text-slate-400'}`}>
+                        {day}
+                      </span>
+                      <div className={`w-[24px] h-[24px] rounded-full flex items-center justify-center transition-colors shadow-inner ${isActive ? 'bg-indigo-500 shadow-md shadow-indigo-200' : 'bg-slate-100'}`}>
+                        {isActive ? (
+                          <Zap size={12} className="text-white fill-white" />
+                        ) : (
+                          <div className="w-1.5 h-1.5 rounded-full bg-slate-300"></div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="relative flex items-center justify-center mb-8">
+                <div className="absolute w-full h-[1px] bg-slate-100"></div>
+                <div className="relative bg-white px-3 text-slate-300">
+                  <div className="flex flex-col space-y-[2px] w-5">
+                    <div className="h-[3px] bg-slate-200 rounded-sm w-full"></div>
+                    <div className="h-[3px] bg-slate-200 rounded-sm w-4/5 mx-auto"></div>
+                    <div className="h-[3px] bg-slate-200 rounded-sm w-full"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-4 mb-6">
+                
+                {/* Progress Bar (Just the bar and icon) */}
+                <div className="flex items-center gap-4 mb-2">
+                  <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-500 flex items-center justify-center shrink-0">
+                    <BarChart2 size={24} strokeWidth={2.5} />
+                  </div>
+                  <div className="flex-1 flex flex-col justify-center">
+                    <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-full bg-indigo-500 rounded-full transition-all duration-1000 ease-out" style={{ width: '44%' }}></div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Stats Footer (Questions & Accuracy) */}
+                <div className="flex items-center justify-between gap-3 px-1 mt-1">
+                  
+                  {/* Left: Questions */}
+                  <div className="flex items-center gap-3">
+                    <LightbulbSVG className="w-10 h-10 drop-shadow-md" />
+                    <div className="flex flex-col justify-center text-left">
+                      <div className="text-[24px] leading-none font-black text-slate-900 tracking-tight">
+                        156
+                      </div>
+                      <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest mt-1">Questions</span>
+                    </div>
+                  </div>
+
+                  {/* Right: Accuracy */}
+                  <div className="flex items-center gap-3 pr-2">
+                    <div className="flex flex-col justify-center text-right">
+                      <div className="text-[24px] leading-none font-black text-slate-900 tracking-tight">
+                        44<span className="text-base text-slate-400 font-bold ml-0.5">%</span>
+                      </div>
+                      <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest mt-1">Accuracy</span>
+                    </div>
+                    <DartboardSVG className="w-10 h-10 drop-shadow-md" />
+                  </div>
+
+                </div>
+
+              </div>
+            </div>
+
+            <button className="w-full py-2.5 bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 text-slate-600 hover:text-indigo-700 rounded-xl text-[13px] font-bold transition-colors flex items-center justify-center gap-1.5 mt-4">
+              View activity <ArrowRight size={16} />
+            </button>
+          </Card>
+        </div>
+
+        {/* Right Column: Continue Learning (col-span-2) */}
+        <div className="lg:col-span-2 flex flex-col">
+          
+          {/* Revolving Carousel Icons */}
+          <div className="relative flex justify-center items-center h-16 w-full mb-8">
+            {visibleSlots.map((absoluteIndex) => {
+              const idx = ((absoluteIndex % len) + len) % len;
+              const mod = learningModules[idx];
+              const offset = absoluteIndex - carouselOffset;
+              const isActive = offset === 0;
+              const isAdjacent = Math.abs(offset) === 1;
+              const isEdge = Math.abs(offset) === 2;
+              const isHidden = Math.abs(offset) > 2;
+              const Icon = mod.icon;
+              
+              const translateX = getTranslateX(offset);
+              
+              return (
+                <div 
+                  key={absoluteIndex}
+                  className="absolute top-1/2 left-1/2 transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)]"
+                  style={{ 
+                    transform: `translate(calc(-50% + ${translateX}px), -50%)`, 
+                    zIndex: isActive ? 30 : isAdjacent ? 20 : isEdge ? 10 : 0 
+                  }}
+                >
+                  <button
+                    onClick={() => {
+                      if (!isHidden) setCarouselOffset(absoluteIndex);
+                    }}
+                    className={`transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] flex items-center justify-center rounded-[18px] origin-center ${
+                      isActive 
+                        ? `w-16 h-16 bg-white shadow-[0_4px_20px_-4px_rgba(0,0,0,0.1)] border-2 ${mod.theme.border}` 
+                        : isAdjacent
+                          ? 'w-12 h-12 bg-white/90 shadow-sm border border-slate-200 hover:bg-white cursor-pointer opacity-100 hover:scale-110'
+                          : isEdge
+                            ? 'w-10 h-10 bg-slate-50 border border-slate-100 hover:bg-slate-100 cursor-pointer opacity-60 hover:opacity-100 hover:scale-110'
+                            : 'w-10 h-10 bg-slate-50 opacity-0 pointer-events-none scale-75'
+                    }`}
+                  >
+                    <Icon 
+                      className={`transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] ${
+                         isActive ? `${mod.theme.text} w-7 h-7` : 
+                         isAdjacent ? 'text-slate-500 w-5 h-5' : 
+                         'text-slate-400 w-4 h-4'
+                      }`} 
+                    />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Main Content Card (Horizontal Layout) */}
+          <Card className="w-full p-8 sm:p-10 relative overflow-hidden flex flex-col sm:flex-row justify-between gap-8 h-full min-h-[320px]" key={activeMod.id}>
+            
+            {/* Left Info Section */}
+            <div className="flex-1 flex flex-col justify-between">
+              <div>
+                <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${activeMod.theme.bgLight} ${activeMod.theme.text} text-[11px] font-black uppercase tracking-wider mb-4`}>
+                  <Zap size={14} className="fill-current" /> UP NEXT
+                </div>
+                
+                <h2 className="text-3xl font-extrabold text-slate-900 mb-1 tracking-tight">
+                  {activeMod.title}
+                </h2>
+                <p className="text-[15px] font-medium text-slate-500 mb-8">
+                  {activeMod.category} <span className="mx-2 text-slate-300">•</span> Topic {activeMod.topicNum}
+                </p>
+
+                <div className="max-w-md mb-8">
+                  <div className="flex justify-between text-xs font-bold mb-2">
+                    <span className="text-slate-500 uppercase tracking-wider">Progress</span>
+                    <span className={activeMod.theme.text}>{activeMod.progressText}</span>
+                  </div>
+                  <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-8">
+                    <div 
+                      className={`h-full ${activeMod.theme.bar} rounded-full transition-all duration-1000 ease-out`} 
+                      style={{ width: `${activeMod.progressPercent}%` }}
+                    />
+                  </div>
+
+                  {/* Subtopics List */}
+                  <div className="flex flex-col gap-2">
+                    {activeMod.subtopics.map((topic, i) => (
+                      <div key={i} className="flex items-center justify-between group cursor-pointer p-2 -mx-2 rounded-xl hover:bg-slate-50 transition-colors">
+                        <div className="flex items-center gap-4">
+                          <TopicIcon active={topic.active} themeText={activeMod.theme.text} />
+                          <span className={`text-[16px] ${topic.active ? 'font-bold text-slate-900' : 'font-semibold text-slate-400'}`}>
+                            {topic.name}
+                          </span>
+                        </div>
+                        <div className={`w-5 h-5 rounded-full ${topic.active ? 'bg-slate-300' : 'bg-slate-200'} group-hover:bg-slate-400 transition-colors`}></div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <button 
+                  onClick={() => setActiveTab('moduleDetail')}
+                  className={`px-6 py-3.5 rounded-xl font-bold text-white transition-all shadow-sm hover:shadow-md active:scale-95 flex items-center gap-2 text-sm ${activeMod.theme.buttonBg}`}
+                >
+                  Continue Practice <ArrowRight size={18} />
+                </button>
+                <button 
+                  onClick={() => setActiveTab('modules')}
+                  className="px-6 py-3.5 rounded-xl font-bold text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors text-sm"
+                >
+                  Browse modules
+                </button>
+              </div>
+            </div>
+
+            {/* Right Icon Graphic */}
+            <div className="hidden md:flex items-center justify-center w-48 shrink-0">
+              <div className={`w-36 h-36 rounded-[2.5rem] flex items-center justify-center ${activeMod.theme.bgLight} border-2 ${activeMod.theme.border} relative overflow-hidden group`}>
+                 <div className={`absolute -bottom-4 -right-4 w-24 h-24 rounded-full ${activeMod.theme.text} opacity-5 blur-xl group-hover:scale-150 transition-transform duration-500`}></div>
+                 <activeMod.icon size={64} className={`${activeMod.theme.text} relative z-10 transition-transform group-hover:scale-110 duration-500`} strokeWidth={1.5} />
+              </div>
+            </div>
+
+          </Card>
+        </div>
+
+      </div>
+
+      {/* Semesters Section */}
+      <div className="mt-8">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-xl font-bold text-slate-900">My semesters</h2>
+          <span className="text-sm font-semibold text-slate-500">1 enrolled</span>
+        </div>
+        <Card className="p-4 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 group cursor-pointer hover:border-indigo-200 transition-colors">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+              <Layers size={24} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 mb-0.5">
+                <span className="text-indigo-600 font-black text-sm tracking-widest hidden sm:block mr-1">S1</span>
+                <h3 className="text-lg font-bold text-slate-900">Semester 1</h3>
+              </div>
+              <p className="text-sm font-medium text-slate-500">Common modules for all students.</p>
+            </div>
+          </div>
+          <div className="px-4 py-1.5 bg-slate-100 text-slate-500 text-xs font-bold rounded-full group-hover:bg-indigo-50 group-hover:text-indigo-600 transition-colors self-start sm:self-auto">
+            Selected
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+const ModulesView = ({ setActiveTab }) => {
+  const S1Modules = [
+    {
+      title: "Material Science",
+      subtitle: "Papers & practice",
+      color: "emerald",
+      icon: Box,
+      progress: 34
+    },
+    {
+      title: "Mathematics",
+      subtitle: "Papers & practice",
+      color: "pink",
+      icon: Calculator,
+      progress: 12
+    },
+    {
+      title: "Computer Science",
+      subtitle: "Papers & practice",
+      color: "purple",
+      icon: Terminal,
+      progress: 68
+    }
+  ];
+
+  const colorStyles = {
+    emerald: { bg: "bg-emerald-500", text: "text-emerald-600", lightBg: "bg-emerald-50", border: "border-emerald-200", bar: "bg-emerald-500" },
+    pink: { bg: "bg-pink-500", text: "text-pink-600", lightBg: "bg-pink-50", border: "border-pink-200", bar: "bg-pink-500" },
+    purple: { bg: "bg-purple-500", text: "text-purple-600", lightBg: "bg-purple-50", border: "border-purple-200", bar: "bg-purple-500" },
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-in fade-in duration-500">
+      <div className="flex justify-between items-center mb-10">
+        <h1 className="text-3xl font-extrabold text-slate-900">My Modules</h1>
+        <button className="px-5 py-2 rounded-xl border border-slate-200 bg-white shadow-sm text-sm font-bold text-slate-700 hover:bg-slate-50 hover:shadow transition-all">
+          Browse modules
+        </button>
+      </div>
+
+      <div className="mb-12">
+        <div className="flex items-center gap-3 mb-6">
+          <Layers size={28} className="text-indigo-600" />
+          <h2 className="text-2xl font-bold text-slate-900">Semester 1</h2>
+          <span className="ml-2 text-sm font-semibold text-slate-500">3 modules</span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {S1Modules.map((mod, idx) => {
+            const style = colorStyles[mod.color];
+            const Icon = mod.icon;
+            
+            return (
+              <Card 
+                key={idx} 
+                interactive 
+                className="p-6 flex flex-col h-full group"
+                onClick={() => setActiveTab('moduleDetail')}
+              >
+                <div className="flex justify-between items-start mb-6">
+                  {/* Faux 3D Icon styling */}
+                  <div className={`w-14 h-14 rounded-xl ${style.lightBg} border ${style.border} flex items-center justify-center shadow-inner relative overflow-hidden`}>
+                     <div className={`absolute bottom-0 left-0 right-0 h-1/2 ${style.bg} opacity-10`}></div>
+                     <Icon size={28} className={`${style.text} relative z-10`} />
+                  </div>
+                  <button 
+                    onClick={(e) => { e.stopPropagation(); }}
+                    className="px-4 py-1.5 rounded-full border border-slate-200 text-xs font-bold text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+                  >
+                    Unenroll
+                  </button>
+                </div>
+                
+                <div className="flex-grow">
+                  <h3 className="text-xl font-bold text-slate-900 mb-1">{mod.title}</h3>
+                  <p className="text-sm font-medium text-slate-500 mb-8">{mod.subtitle}</p>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-xs font-bold mb-2">
+                    <span className="text-slate-400 uppercase tracking-wider">Completion</span>
+                    <span className={style.text}>{mod.progress}%</span>
+                  </div>
+                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div 
+                      className={`h-full ${style.bar} rounded-full transition-all duration-1000 ease-out`} 
+                      style={{ width: `${mod.progress}%` }}
+                    />
+                  </div>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ModuleDetailView = ({ setActiveTab }) => {
+  return (
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-10 animate-in slide-in-from-right-8 duration-300">
+      
+      {/* Back Button */}
+      <button 
+        onClick={() => setActiveTab('modules')}
+        className="mb-6 flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-slate-900 transition-colors"
+      >
+        <ArrowLeft size={16} /> Back to Modules
+      </button>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
+        
+        {/* Left Column: Sticky Sidebar Info */}
+        <div className="lg:col-span-1">
+          <div className="sticky top-8">
+            <Card className="p-8 text-center sm:text-left flex flex-col items-center sm:items-start">
+              
+              <div className="w-24 h-24 mb-6 relative group">
+                <div className="absolute inset-0 bg-emerald-500 rounded-2xl rotate-12 opacity-10 group-hover:rotate-45 transition-transform duration-700"></div>
+                <div className="absolute inset-0 bg-emerald-500 rounded-2xl shadow-[0_8px_16px_rgba(16,185,129,0.2)] flex items-center justify-center text-white border-2 border-emerald-400">
+                  <Box size={40} />
+                </div>
+              </div>
+
+              <h1 className="text-2xl font-extrabold text-slate-900 mb-3">Materials Science</h1>
+              <p className="text-slate-500 font-medium mb-8 leading-relaxed">
+                Bonding, crystal structures & mechanical properties
+              </p>
+
+              <div className="w-full h-[1px] bg-slate-100 mb-6"></div>
+
+              <div className="flex sm:flex-col gap-4 w-full">
+                <div className="flex items-center gap-3 text-slate-700 font-bold">
+                  <BookA size={18} className="text-emerald-500" />
+                  <span>8 Topics</span>
+                </div>
+                <div className="flex items-center gap-3 text-slate-700 font-bold">
+                  <CheckCircle2 size={18} className="text-slate-400" />
+                  <span>0 Complete papers</span>
+                </div>
+              </div>
+            </Card>
+          </div>
+        </div>
+
+        {/* Right Column: Content Area */}
+        <div className="lg:col-span-2">
+          
+          {/* Segmented Control */}
+          <div className="flex p-1 bg-slate-100 rounded-2xl mb-12 max-w-md mx-auto lg:mx-0">
+            <button className="flex-1 py-2.5 px-4 bg-white rounded-xl shadow-sm text-sm font-bold text-emerald-700 text-center">
+              Topic Mastery
+            </button>
+            <button className="flex-1 py-2.5 px-4 rounded-xl text-sm font-bold text-slate-500 hover:text-slate-700 text-center transition-colors">
+              Exam Archives
+            </button>
+          </div>
+
+          {/* Timeline Path */}
+          <div className="relative pl-8 md:pl-16 pb-12">
+            {/* The dashed connecting line */}
+            <div className="absolute left-[39px] md:left-[71px] top-6 bottom-0 w-0.5 border-l-2 border-dashed border-emerald-200"></div>
+
+            {/* Nodes */}
+            <div className="relative flex items-center mb-16 group cursor-pointer">
+              <div className="absolute -left-[32px] md:-left-[32px] w-16 h-16 rounded-full bg-emerald-50 border-4 border-emerald-500 shadow-[0_6px_0_rgba(16,185,129,0.3)] group-hover:shadow-[0_2px_0_rgba(16,185,129,0.3)] group-hover:translate-y-1 transition-all flex items-center justify-center z-10">
+                <BookOpen className="text-emerald-600" size={24}/>
+              </div>
+              <div className="pl-8 md:pl-12">
+                <h3 className="text-xl font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">Atomic Bonding</h3>
+                <p className="text-slate-500 font-medium mt-1">64 questions</p>
+              </div>
+            </div>
+
+            <div className="relative flex items-center mb-16 group cursor-pointer">
+              <div className="absolute -left-[32px] md:-left-[32px] w-16 h-16 rounded-full bg-emerald-50 border-4 border-emerald-500 shadow-[0_6px_0_rgba(16,185,129,0.3)] group-hover:shadow-[0_2px_0_rgba(16,185,129,0.3)] group-hover:translate-y-1 transition-all flex items-center justify-center z-10">
+                <BookOpen className="text-emerald-600" size={24}/>
+              </div>
+              <div className="pl-8 md:pl-12">
+                <h3 className="text-xl font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">Crystal Structure</h3>
+                <p className="text-slate-500 font-medium mt-1">117 questions</p>
+              </div>
+            </div>
+
+            <div className="relative flex items-center mb-16 group cursor-pointer">
+              <div className="absolute -left-[32px] md:-left-[32px] w-16 h-16 rounded-full bg-emerald-50 border-4 border-emerald-500 shadow-[0_6px_0_rgba(16,185,129,0.3)] group-hover:shadow-[0_2px_0_rgba(16,185,129,0.3)] group-hover:translate-y-1 transition-all flex items-center justify-center z-10">
+                <BookOpen className="text-emerald-600" size={24}/>
+              </div>
+              <div className="pl-8 md:pl-12">
+                <h3 className="text-xl font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">Mechanical Properties</h3>
+                <p className="text-slate-500 font-medium mt-1">124 questions</p>
+              </div>
+            </div>
+
+            <div className="relative flex items-center group cursor-pointer">
+              <div className="absolute -left-[32px] md:-left-[32px] w-16 h-16 rounded-full bg-white border-4 border-slate-300 shadow-[0_6px_0_rgba(203,213,225,0.5)] group-hover:shadow-[0_2px_0_rgba(203,213,225,0.5)] group-hover:translate-y-1 transition-all flex items-center justify-center z-10">
+                <BookOpen className="text-slate-400" size={24}/>
+              </div>
+              <div className="pl-8 md:pl-12">
+                <h3 className="text-xl font-bold text-slate-400 group-hover:text-slate-600 transition-colors">Degradation</h3>
+                <p className="text-slate-400 font-medium mt-1">50 questions</p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// --- Custom Dartboard SVG ---
+const DartboardSVG = ({ className }) => (
+  <svg viewBox="0 0 100 100" className={className} xmlns="http://www.w3.org/2000/svg">
+    <circle cx="45" cy="55" r="40" fill="#EF4444"/>
+    <circle cx="45" cy="55" r="30" fill="#FFFFFF"/>
+    <circle cx="45" cy="55" r="20" fill="#EF4444"/>
+    <circle cx="45" cy="55" r="10" fill="#FFFFFF"/>
+    <circle cx="45" cy="55" r="4" fill="#EF4444"/>
+    
+    <g transform="translate(45, 55) rotate(225)">
+      <line x1="0" y1="0" x2="0" y2="12" stroke="#FBBF24" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M-4 10 L4 10 L5 35 L-5 35 Z" fill="#1F2937" />
+      <path d="M0 30 C-18 30, -22 55, -5 48 C0 45, 0 35, 0 35 C0 35, 0 45, 5 48 C22 55, 18 30, 0 30 Z" fill="#FBBF24" />
+    </g>
+  </svg>
+);
+
+// --- Custom Lightbulb SVG ---
+const LightbulbSVG = ({ className }) => (
+  <svg viewBox="0 0 100 100" className={className} xmlns="http://www.w3.org/2000/svg">
+    {/* Rays */}
+    <g stroke="#FACC15" strokeWidth="3.5" strokeLinecap="round">
+      <line x1="50" y1="4" x2="50" y2="14" />
+      <line x1="26" y1="16" x2="33" y2="23" />
+      <line x1="74" y1="16" x2="67" y2="23" />
+      <line x1="12" y1="38" x2="22" y2="38" />
+      <line x1="88" y1="38" x2="78" y2="38" />
+      <line x1="20" y1="58" x2="28" y2="53" />
+      <line x1="80" y1="58" x2="72" y2="53" />
+    </g>
+    
+    {/* Bulb Body */}
+    <path d="M50 22 C30 22, 25 42, 35 57 C40 64, 40 72, 40 72 L60 72 C60 72, 60 64, 65 57 C75 42, 70 22, 50 22 Z" fill="#FACC15" />
+    
+    {/* Shine Highlight */}
+    <path d="M40 32 C35 37, 35 47, 38 52" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity="0.6" />
+    
+    {/* Base Lines & Bottom */}
+    <path d="M42 77 L58 77 M43 83 L57 83 M45 89 L55 89" stroke="#1E293B" strokeWidth="4" strokeLinecap="round" />
+    <path d="M47 93 C47 98, 53 98, 53 93 Z" fill="#1E293B" />
+  </svg>
+);
+
+// --- Custom Mascot SVG Component ---
+const MascotSVG = ({ className }) => (
+  <svg viewBox="0 0 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+    {/* Floor Shadow */}
+    <ellipse cx="60" cy="112" rx="30" ry="4" fill="rgba(0,0,0,0.1)" />
+    
+    {/* Feet */}
+    <rect x="35" y="92" width="18" height="14" rx="7" fill="#5b21b6" />
+    <rect x="67" y="92" width="18" height="14" rx="7" fill="#5b21b6" />
+    
+    {/* Main Body */}
+    <rect x="22" y="32" width="76" height="68" rx="20" fill="#8b5cf6" />
+    
+    {/* Body Shine/Highlight */}
+    <path d="M28 55 Q28 38 45 38" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="4" strokeLinecap="round" />
+    
+    {/* Face Plate */}
+    <rect x="32" y="46" width="56" height="42" rx="12" fill="#0f172a" />
+    
+    {/* Eyes */}
+    <rect x="42" y="60" width="8" height="14" rx="4" fill="#ffffff" />
+    <rect x="70" y="60" width="8" height="14" rx="4" fill="#ffffff" />
+    
+    {/* Graduation Cap Base */}
+    <path d="M60 8 L22 20 L60 32 L98 20 Z" fill="#6d28d9" stroke="#4c1d95" strokeWidth="2" strokeLinejoin="round" />
+    
+    {/* Graduation Cap Tassel */}
+    <path d="M60 20 Q85 22 92 38" fill="none" stroke="#fbbf24" strokeWidth="2" strokeLinecap="round" />
+    <circle cx="92" cy="39" r="2.5" fill="#fbbf24" />
+  </svg>
+);
+
+// --- Main App ---
+
+const App = () => {
+  const [activeTab, setActiveTab] = useState('home');
+  const [isChatOpen, setIsChatOpen] = useState(false);
+
+  return (
+    <div className="min-h-screen bg-slate-50 font-sans selection:bg-emerald-200 selection:text-emerald-900 flex flex-col">
+      <style>
+        {`
+          @keyframes breathe {
+            0%, 100% { transform: scale(1) translateY(0); }
+            50% { transform: scale(1.04) translateY(-3px); }
+          }
+          .animate-breathe {
+            animation: breathe 3.5s ease-in-out infinite;
+          }
+        `}
+      </style>
+      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
+      
+      <main className="flex-1 pb-24 w-full">
+        {activeTab === 'home' && <HomeView setActiveTab={setActiveTab} />}
+        {activeTab === 'modules' && <ModulesView setActiveTab={setActiveTab} />}
+        {activeTab === 'moduleDetail' && <ModuleDetailView setActiveTab={setActiveTab} />}
+      </main>
+
+      {/* Floating Chatbot & Mascot */}
+      <div className="fixed bottom-8 right-8 z-50 flex flex-col items-end">
+        
+        {/* Chat Window */}
+        {isChatOpen && (
+          <div className="mb-4 w-[400px] bg-white rounded-2xl shadow-[0_12px_40px_-12px_rgba(0,0,0,0.15)] border border-slate-200 overflow-hidden animate-in slide-in-from-bottom-8 fade-in duration-300 origin-bottom-right">
+            {/* Header */}
+            <div className="flex justify-between items-center px-4 py-3 border-b border-slate-100 bg-white">
+              <span className="font-bold text-slate-900">Januda Ayya</span>
+              <div className="flex gap-2">
+                <button className="w-6 h-6 flex items-center justify-center rounded bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors">
+                  <Minus size={14} />
+                </button>
+                <button className="w-6 h-6 flex items-center justify-center rounded bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors">
+                  <Square size={12} />
+                </button>
+                <button 
+                  onClick={() => setIsChatOpen(false)}
+                  className="w-6 h-6 flex items-center justify-center rounded bg-slate-100 text-slate-500 hover:bg-red-50 hover:text-red-500 transition-colors"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+            
+            {/* Body */}
+            <div className="p-5 bg-white min-h-[220px] flex flex-col justify-end">
+              <div className="bg-[#f8faff] border border-indigo-50 text-slate-700 text-[14px] leading-relaxed p-4 rounded-2xl rounded-tl-sm shadow-sm inline-block max-w-[92%]">
+                Hello Machan. I'm Januda Ayya but you can call me Sudu. Stuck on a tricky question? Throw it at me. Explaining difficult topics is like cutting through butter for me.
+              </div>
+            </div>
+            
+            {/* Footer */}
+            <div className="p-4 border-t border-slate-100 bg-white">
+              <div className="flex items-center gap-2 mb-2">
+                <input 
+                  type="text" 
+                  placeholder="Ask Januda Ayya anything..." 
+                  className="flex-1 bg-white border border-slate-200 rounded-xl px-4 py-2 text-[14px] focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all placeholder:text-slate-400"
+                />
+                <button className="bg-[#4a65ff] hover:bg-blue-700 text-white px-5 py-2 rounded-xl text-[14px] font-bold transition-colors">
+                  Send
+                </button>
+              </div>
+              <div className="flex justify-end mt-3">
+                <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-400 bg-slate-50 px-2.5 py-1 rounded-full border border-slate-100 cursor-default hover:bg-slate-100 transition-colors">
+                  Qwen3 235B <ChevronUp size={10} />
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Mascot Trigger */}
+        <div 
+          className="relative cursor-pointer flex items-center justify-end group"
+          onClick={() => !isChatOpen && setIsChatOpen(true)}
+        >
+          <div 
+            className={`drop-shadow-2xl transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+              isChatOpen 
+                ? 'w-[120px] h-[120px]' 
+                : 'w-[88px] h-[88px] group-hover:scale-110'
+            }`} 
+          >
+            <MascotSVG 
+              className={`w-full h-full object-contain ${!isChatOpen ? 'animate-breathe' : ''}`}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default App;

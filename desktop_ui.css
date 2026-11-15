@@ -734,7 +734,7 @@ button.modules-tile-entry { cursor:pointer; }
 }
 
 /* Home also reflows when a desktop window is snapped or zoomed. */
-@media (min-width:500px), (any-hover:hover) and (any-pointer:fine) {
+/* Shared Home layout at desktop and touch widths. */
  html[data-home-startup] body { background:#fff!important; }
  html[data-home-startup] body::before { content:none; }
  html[data-home-startup] #app>.study-home,
@@ -761,8 +761,8 @@ button.modules-tile-entry { cursor:pointer; }
    margin:0; font-size:28px!important; line-height:35px!important; font-weight:700!important; letter-spacing:-.02em!important;
  }
  .study-home-heading { margin-bottom:40px; }
- .study-home-grid { display:grid; grid-template-columns:minmax(270px,340px) minmax(0,1fr); gap:28px; grid-template-areas:"activity feature"; }
- .study-home-activity,.study-home-continue { min-height:350px; border:1px solid #e5e5e5; background:#fff; }
+ .study-home-grid { display:grid; grid-template-columns:minmax(270px,320px) minmax(0,1fr); gap:28px; grid-template-areas:"activity feature"; }
+ .study-home-activity,.study-home-continue { min-height:366px; border:1px solid #e5e5e5; background:#fff; }
  .study-home-activity { grid-area:activity; display:flex; flex-direction:column; border-radius:16px; padding:24px; }
  .demo-home-count { display:flex; align-items:center; gap:14px; }
  .demo-home-count strong { font-size:44px; line-height:1; }
@@ -783,8 +783,11 @@ button.modules-tile-entry { cursor:pointer; }
    display:block; width:18px; height:22px; background:#666;
    mask:url('/assets/mora-design/v1/activity-crest.webp') center/contain no-repeat;
  }
- .demo-home-totals { display:flex; align-items:center; gap:12px; margin:0 0 18px; font-size:14px; line-height:20px; }
- .demo-home-totals strong { font-size:24px; line-height:1.15; }
+ .demo-home-totals { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:20px 0 24px; font-size:14px; line-height:20px; }
+ .demo-home-totals>div { display:grid; gap:6px; }
+ .demo-home-totals>div:last-child { text-align:right; }
+ .demo-home-totals span { max-width:115px; font-size:11px; line-height:16px; color:#666; font-weight:650; }
+ .demo-home-totals strong { font-size:28px; line-height:1.15; letter-spacing:-.03em; font-weight:800; }
  .demo-home-totals p { margin:0; }
  .demo-home-totals p+span { color:#666; }
  .study-activity-bars {
@@ -851,7 +854,7 @@ button.modules-tile-entry { cursor:pointer; }
  @media(max-width:719px) {
    body[data-desktop-app=true][data-desktop-screen=landing] #app,
    html[data-home-startup] #app { padding-inline:16px; }
-   .study-home-grid { grid-template-columns:minmax(0,1fr); grid-template-areas:"feature" "activity"; gap:16px; }
+   .study-home-grid { grid-template-columns:minmax(0,1fr); grid-template-areas:"activity" "feature"; gap:24px; }
    .study-home-activity,.study-home-continue { min-height:0; padding:20px; }
    .study-home-art { width:72px; height:72px; margin-bottom:12px; }
    .study-home-skeleton .study-home-grid>div:first-child { height:240px; }
@@ -861,7 +864,6 @@ button.modules-tile-entry { cursor:pointer; }
    .study-semester-icon { width:38px; height:38px; }
    .study-semester-icon .mora-semester-art { width:60px; }
  }
-}
 
 /* Content Studio: the hybrid layout uses the existing authoring controls. */
 #mora-content-studio {

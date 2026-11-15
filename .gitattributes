@@ -9,3 +9,6 @@
 # Keep the owner mascot's recorded source hashes stable on Windows checkouts.
 docs/design/references/owner-mascot.svg text eol=lf
 tests/module-path-preview/assets/mascot.svg text eol=lf
+assets/mascot/v1/mascot.svg text eol=lf -whitespace
+docs/design/references/owner-home-carousel.tsx.txt text eol=lf -whitespace
+# Raw owner inputs above retain authored whitespace and recorded hashes.

@@ -21,13 +21,13 @@ test('real desktop landing retains pending and error states instead of reporting
  f.signIn();f.setMembership({status:'ready',ids:[]});assert.match(f.paint(),/0 enrolled/);assert.match(f.paint(),/Join a semester/);
  f.setMembership({status:'ready',ids:['sem1']});html=f.paint();assert.match(html,/1 enrolled/);assert.match(html,/Synthetic semester/);assert.match(html,/data-curriculum-semester="sem1"/);}finally{f.dom.window.close()}
 });
-test('desktop Home escapes account labels and keeps Explore modules after enrollment resolves',()=>{
+test('desktop Home escapes account labels and routes the empty enrolled view to My Modules',()=>{
  const f=fixture();try{f.signIn();f.setMembership({status:'ready',ids:['sem1']});const html=f.paint();assert(!html.includes('<img src=x'));assert.match(html,/&lt;img/);
  f.c.window.MoraEnrollments={snapshot:()=>({status:'ready'})};
  f.c.window.MoraEnrolledDashboard={build:()=>[{label:'Mathematics',key:'math',locations:[{available:true}]}]};
- assert.match(f.paint(),/Explore modules/);assert.doesNotMatch(f.paint(),/Mathematics/);
- f.dom.window.document.querySelector('[data-desktop-home-route=enrollmentCatalog]').click();assert.deepEqual(f.visits,['enrollmentCatalog']);
- const b=f.dom.window.document.createElement('button');b.dataset.desktopHomeRoute='admin';f.dom.window.document.body.appendChild(b);b.click();assert.deepEqual(f.visits,['enrollmentCatalog']);}finally{f.dom.window.close()}
+ assert.match(f.paint(),/Choose your modules/);assert.doesNotMatch(f.paint(),/Explore modules|Browse modules/);
+ f.dom.window.document.querySelector('[data-desktop-home-route=dashboard]').click();assert.deepEqual(f.visits,['dashboard']);
+ const b=f.dom.window.document.createElement('button');b.dataset.desktopHomeRoute='admin';f.dom.window.document.body.appendChild(b);b.click();assert.deepEqual(f.visits,['dashboard']);}finally{f.dom.window.close()}
 });
 test('same-account refresh keeps confirmed Home and an account change clears it',()=>{
  const f=fixture();try{f.signIn();f.setMembership({status:'ready',ids:['sem1']});f.c._learningSnapshotCache={totals:{totalQuestions:12,totalCorrect:9,accuracy:75,currentStreak:2,manualTotal:3,manualCompleted:1}};

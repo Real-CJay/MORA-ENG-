@@ -147,15 +147,18 @@
     },
     "home": {
       "references": [
-        "paper-home",
-        "owner-home-activity"
+        "owner-home-carousel",
+        "owner-carousel-motion",
+        "owner-home-brilliant"
       ],
       "cases": [
         "ready",
         "guest",
         "loading",
         "empty",
-        "error"
+        "error",
+        "carousel",
+        "coverage-unknown"
       ]
     },
     "modules": {
@@ -234,8 +237,15 @@
       ]
     },
     "studio": {
-      "references": ["studio-hybrid"],
-      "cases": ["ready", "invalid", "validated", "recovery"]
+      "references": [
+        "studio-hybrid"
+      ],
+      "cases": [
+        "ready",
+        "invalid",
+        "validated",
+        "recovery"
+      ]
     },
     "account": {
       "references": [
@@ -250,8 +260,37 @@
       ]
     },
     "mascot-lab": {
-      "references": ["owner-mascot"],
-      "cases": ["ready", "reaction", "tap-branch", "thinking-cycle", "sleep-cycle", "loop-seam", "reduced-motion", "fallback", "offline"]
+      "references": [
+        "owner-mascot"
+      ],
+      "cases": [
+        "ready",
+        "reaction",
+        "tap-branch",
+        "thinking-cycle",
+        "sleep-cycle",
+        "loop-seam",
+        "reduced-motion",
+        "fallback",
+        "offline"
+      ]
+    },
+    "mascot-chat": {
+      "references": [
+        "owner-mascot",
+        "owner-chat-window",
+        "owner-home-chat-motion"
+      ],
+      "cases": [
+        "ready",
+        "thinking",
+        "answer",
+        "error",
+        "window-controls",
+        "reduced-motion",
+        "fallback",
+        "offline"
+      ]
     }
   },
   "roles": [

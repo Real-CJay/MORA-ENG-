@@ -4288,11 +4288,24 @@ function renderLanding() {
     ? '<div style="margin:0 auto 1rem;max-width:1120px;padding:10px 12px;border:1px solid #7f1d1d;border-radius:8px;background:rgba(127,29,29,0.18);color:#fca5a5;font-size:0.85rem;">' + escapeHTML(state.curriculumError) + '</div>'
     : '';
 
+  const moduleEnrollment = window.MoraEnrollments?.snapshot();
+  const modulePending = signedIn && moduleEnrollment && ['idle','loading'].includes(moduleEnrollment.status);
+  const homeModules = curriculumReady && window.MoraHomeModel && typeof getSemesters==='function'
+    ? window.MoraHomeModel.build({enrollment:moduleEnrollment,semesters:semesterEnrollment,
+      source:{getSemesters,getDepartments,getStreams,getModules,getStatus:()=>window.MoraCurriculum?.getStatus(),
+        getModuleEntries:key=>window.MoraCurriculum?.getModuleEntries(key)},
+      subjects:SUBJECTS,learning:learningSnapshot}) : [];
   if (desktopHome) return desktopHome.render({
     ownerKey:JSON.stringify([progressGeneration,progressOwner,signedIn]),
-    pending:semestersLoading || (progressUnknown && progress.status !== 'error'),
+    pending:semestersLoading || modulePending || (progressUnknown && progress.status !== 'error'),
     unavailable:progress.status==='error' || semesterEnrollment?.status==='error',
-    sessions:learningSnapshot?.sessions||null,
+    sessions:learningSnapshot?.sessions||null, modules:homeModules,moduleStatus:moduleEnrollment?.status,
+    loadModule: async key => {
+      if(typeof ensureSubjectData!=='function')return;
+      await ensureSubjectData(key);
+      if(state.screen==='landing' && progressOwner===(typeof getUserId==='function'?getUserId():null)
+        && progressGeneration===(typeof authGeneration==='undefined'?0:authGeneration))renderApp();
+    },
     signedIn, name:typeof getDisplayName==='function'?getDisplayName():'Student',
     progressUnknown, answered:totalAnswered, accuracy:globalPct, streak, progressNotice,
     manualTotal:learningSnapshot?.totals?.manualTotal||0,
@@ -6034,6 +6047,7 @@ function maybeNudgeJanuda() {
 
 function toggleChat() {
   chatState.isOpen = !chatState.isOpen;
+  document.querySelector('.mora-mascot-launcher')?.setAttribute('aria-expanded',String(chatState.isOpen));
   const win = document.getElementById('chatWindow');
   if (!win) return;
   if (chatState.isOpen) {
@@ -6043,6 +6057,7 @@ function toggleChat() {
     const isReady = _activeProvider === 'qwen' || _activeProvider === 'groq';
     if (isReady) document.getElementById('chatInput')?.focus();
     renderChatMessages();
+    window.MoraChatMascot?.opened(chatState.isTyping);
   } else {
     // Full reset — strip all snap/maximize classes and all inline geometry
     win.classList.remove('open', 'maximized', 'split-left', 'split-right');
@@ -6056,6 +6071,7 @@ function toggleChat() {
     // Sync internal window-management state to normal
     if (typeof window._chatWinForceNormal === 'function') window._chatWinForceNormal();
     win.style.display = 'none';
+    window.MoraChatMascot?.closed();
   }
 }
 
@@ -6233,11 +6249,14 @@ async function retryChatMsg(idx) {
   chatState.isTyping = true;
   renderChatMessages();
   const text = msgs[idx].text;
+  const mascotRequest = window.MoraChatMascot?.thinking();
   try {
     const response = cleanAIResponse(await fetchAIWithRetry(text));
     chatState.messages.push({ role: 'model', text: response });
+    window.MoraChatMascot?.answered(mascotRequest);
   } catch (err) {
     chatState.messages.push({ role: 'model', text: formatAIError(err) });
+    window.MoraChatMascot?.failed(mascotRequest);
   } finally {
     chatState.isTyping = false;
     renderChatMessages();
@@ -6469,7 +6488,7 @@ async function fetchJanudaProxy(provider, userPrompt) {
 async function sendChatMessage() {
   const input = document.getElementById('chatInput');
   const text = input.value.trim();
-  if (!text) return;
+  if (!text || chatState.isTyping) return;
 
   markJanudaUsed();
   input.value = '';
@@ -6479,12 +6498,15 @@ async function sendChatMessage() {
   chatState.messages.push({ role: 'user', text });
   chatState.isTyping = true;
   renderChatMessages();
+  const mascotRequest = window.MoraChatMascot?.thinking();
 
   try {
     const response = cleanAIResponse(await fetchAIWithRetry(text));
     chatState.messages.push({ role: 'model', text: response });
+    window.MoraChatMascot?.answered(mascotRequest);
   } catch (err) {
     chatState.messages.push({ role: 'model', text: formatAIError(err) });
+    window.MoraChatMascot?.failed(mascotRequest);
   } finally {
     chatState.isTyping = false;
     document.getElementById('chatSendBtn').disabled = false;

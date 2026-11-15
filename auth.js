@@ -1966,6 +1966,11 @@ async function dbLoadLearningSnapshot(force = false) {
       if(window.MoraRegrading)sessions=await window.MoraRegrading.overlay(sessions,owner);
       checkCurrent();
       const snap = lpAggregateLearning(profile, sessions, perfRes.data || [], answersRes.data || [], achRes.data || []);
+      // Presentation-only identities from the existing read, not session totals or new storage.
+      snap.homePerformance = { rows: perfRes.data || [], complete: (perfRes.data || []).length < 20000,
+        pendingModules: [...new Set(pending.map(op=>op.payload?.moduleKey||op.payload?.subject).filter(Boolean))],
+        publishedModules: [...new Set([...(v2Res.data || []).map(row=>row.module_key),
+          ...pending.filter(op=>op.type==='v2_session').map(op=>op.payload.moduleKey)])] };
       checkCurrent();
       _learningSnapshotCache = snap;
       _learningSnapshotAt = Date.now();

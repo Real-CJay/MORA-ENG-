@@ -1,0 +1,87 @@
+{
+  "revision": 1,
+  "segments": {
+    "idle": {
+      "clip": "short-celebration",
+      "range": [
+        0,
+        120
+      ]
+    },
+    "one-tap-entry": {
+      "clip": "one-tap",
+      "range": [
+        110,
+        220
+      ]
+    },
+    "one-tap-tail": {
+      "clip": "one-tap",
+      "range": [
+        220,
+        330
+      ]
+    },
+    "cute-entry": {
+      "clip": "one-tap-cute",
+      "range": [
+        120,
+        180
+      ]
+    },
+    "cute-tail": {
+      "clip": "one-tap-cute",
+      "range": [
+        180,
+        450
+      ]
+    },
+    "wrong-answer": {
+      "clip": "wrong-answer",
+      "range": [
+        120,
+        240
+      ]
+    },
+    "thinking-120-entry": {
+      "clip": "thinking-120",
+      "range": [
+        120,
+        150
+      ]
+    },
+    "thinking-120-loop": {
+      "clip": "thinking-120",
+      "range": [
+        150,
+        210
+      ],
+      "closeLoop": 6
+    },
+    "thinking-120-resolve": {
+      "clip": "thinking-120",
+      "range": [
+        210,
+        480
+      ],
+      "entryFrom": 150,
+      "entryBlend": 6
+    },
+    "thinking-120-cancel": {
+      "clip": "thinking-120",
+      "range": [
+        210,
+        285
+      ],
+      "entryFrom": 150,
+      "entryBlend": 6
+    },
+    "thinking-120-found": {
+      "clip": "thinking-120",
+      "range": [
+        285,
+        480
+      ]
+    }
+  }
+}
