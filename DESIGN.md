@@ -226,13 +226,12 @@ Verify these rules with the loaded font and rendered dimensions in the
 - Normal page content: max-width 1040px with 24px side padding. At 1024px the
   composition must adapt inside the viewport, not create horizontal page scroll.
 
-Most learner views use the 1000px desktop breakpoint. Home uses the updated
-layout from 500px upward regardless of pointer or hover support. Below 500px,
-it keeps that layout if a fine pointer and hover are available. Home stays in
-two columns down to 720px, then stacks Explore modules above activity. Its main
-navigation wraps below 620px. Touch-only viewports below 500px use the phone
-Home. Record the actual viewport and zoom and compare native mobile captures
-for each UI batch using the quality workflow.
+Most learner views use the 1000px desktop breakpoint. Home uses its updated
+white design at every supported width and pointer setting. It stays in two
+columns down to 720px, then stacks activity before the module carousel and
+featured topic card. Main navigation wraps below 620px. Never restore the
+legacy Home through a narrow-width or touch-only branch. Record actual CSS
+viewport and zoom and compare native phone captures for every UI batch.
 
 ### Card and Install elevation
 
@@ -266,7 +265,12 @@ item; phone centers are 72/128px. User selection alone rotates the carousel.
 
 Use ⚡ UP NEXT and a real topic. Prefer the recent unfinished topic when identified,
 then the first incomplete/available one. Show previous, recent and next two topics
-(fill at boundaries without duplicates), then Mixed practice. Home remains Topic
+(fill at boundaries without duplicates), then Mixed practice. Keep these five
+options in a 112px-high scroll window with 112px rows: only one topic is fully
+visible at once. Start on the selected topic and preserve scroll during
+same-account refreshes. The selected Home platform is the reference charcoal
+oval with a module-colored outline bolt; other Home platforms are quiet gray
+ovals. Keep the large module-page platforms separate. Home remains Topic
 Mastery only: no paper-origin inference or new tracking storage. Keep all topics
 available on the module page. Continue Practice uses the selected topic's existing
 practice/timer flow; Mixed practice uses its existing setup; Browse modules opens
@@ -282,6 +286,15 @@ the known complete module inventory; repeats never increase coverage. Preserve
 legacy/published source boundaries. Read selected-module sources and history first,
 reuse verified caches, then prefetch other roster modules sequentially except under
 data saving/offline. Stale responses cannot replace a new selection/account/route.
+Keep the entire Home view in its white placeholder until selected-module data
+and history settle. Partial results must not reveal an unfinished page. Bound
+local artwork/font waiting to 1.5 seconds and retain the 20-second data deadline.
+Resolve palettes through artwork aliases (including computer-science and
+computer_science), not a guessed default blue. Separate accent, tint, border,
+progress-bar and readable button shades. Materials uses #059669 accents,
+#10B981 progress and #A7F3D0 borders. Use #008461 for its white-label action
+to retain 4.5:1 contrast.
+
 Use stable pending placeholders; settle reads explicitly, and show a quiet unavailable
 state with Retry when necessary. Never invent zero from missing data. No schema,
 save-format, score or progress-storage changes are authorized.
@@ -298,7 +311,9 @@ Response text is immediate; Thinking exits at its loop boundary to the bulb endi
 Module paths (Topic Mastery and Exam Archives) have a separate 112/80px companion
 on the selected platform. Rest is scale 1/y0; hover, focus and selected states are
 scale 1.08/y−6px, retaining selection after pointer exit without stacking hover scales.
-The cog retains its larger base geometry. Hover changes no selection, action or mascot.
+The cog retains its larger base geometry. Hover changes no selection, action
+or mascot. Mouse/pen pointer entry must also work on hybrid devices whose
+primary pointer reports touch; clear it on leave/cancel and preserve reduced motion.
 Clicking transfers the character through a visible crouch/sink behind the old platform
 rim and spring-out/settle at the new rim in roughly 400–500ms, not opacity teleportation.
 Latest selection wins; recalculate geometry during scroll/resize and clean up on navigation.
@@ -652,3 +667,7 @@ of a tools-only update against its starting checkpoint.
 or owner approval. No capture, website access, runtime rewrite or deployment is
 performed by the tool. A screenshot or review assertion can still be wrong; the
 owner must be able to inspect the actual before/reference/after comparison.
+
+### Semester return consistency
+
+The existing curriculumModules return/history state uses the shared My Modules semester and module cards, including enrollment controls and outline icons. It is a Modules-library surface with a white first paint, white saved-dark-theme canvas and the same pending/assets gate. Preserve its selected semester, URL/history and existing enrollment actions. Never fall back to the old Common Modules gradient tiles.

@@ -151,7 +151,8 @@
         "owner-carousel-motion",
         "owner-home-brilliant",
         "owner-home-up-next",
-        "owner-home-metrics"
+        "owner-home-metrics",
+        "owner-home-topic-window"
       ],
       "cases": [
         "ready",
@@ -311,6 +312,18 @@
         "reduced-motion",
         "reaction",
         "fallback"
+      ]
+    },
+    "semester-return": {
+      "references": [
+        "owner-modules-desktop",
+        "owner-modules-mobile"
+      ],
+      "cases": [
+        "ready",
+        "theme",
+        "empty",
+        "error"
       ]
     }
   },

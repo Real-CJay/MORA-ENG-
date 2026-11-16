@@ -13,14 +13,41 @@
   let ownerKey;
   let confirmed;
   let selectedKey;
-  let currentData;
+  let currentData, mountedContainer, assetsState='idle';
   const loads = new Map();
-  const details = new Map(), topicChoices=new Map();
+  const details = new Map(), topicChoices=new Map(), topicScroll=new Map(), failedAssets=new Set();
   let prefetching=false;
   let revision,readEpoch=0;
   const bolt='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z" fill="currentColor"/></svg>';
   const icon=m=>window.MoraEnrollmentCatalog?.moduleIcon(m.key,m.label)||exploreArt;
   const merged=m=>({...m,...details.get(m.key)});
+  function prepareAssets(data){
+    if(assetsState!=='idle')return;
+    if(!document.fonts||!window.Image){assetsState='ready';return;}
+    assetsState='loading';const template=document.createElement('template');template.innerHTML=data.semesterCards||'';
+    const files=new Set(['/assets/mora-design/v1/home-bulb.svg','/assets/mora-design/v1/home-target.svg',...[...template.content.querySelectorAll('img')].map(img=>img.getAttribute('src'))]);
+    const tasks=[...files].filter(Boolean).map(src=>new Promise(resolve=>{
+      const img=new window.Image();img.onload=()=>resolve();img.onerror=()=>{failedAssets.add(src);resolve();};img.src=src;
+    }));
+    tasks.push(document.fonts.load('800 30px "Mora Inter"').catch(()=>{}));
+    let timer;Promise.race([Promise.all(tasks),new Promise(resolve=>{timer=setTimeout(resolve,1500);})]).finally(()=>{clearTimeout(timer);assetsState='ready';refreshPanel();});
+  }
+  function preparePreview(root){
+    const viewport=root.querySelector('[data-home-topics]');if(!viewport)return;
+    const key=viewport.dataset.homeTopics,selected=viewport.querySelector('[aria-pressed=true]');
+    viewport.scrollTop=topicScroll.get(key)??(selected?selected.offsetTop:0);
+    viewport.addEventListener('scroll',()=>topicScroll.set(key,viewport.scrollTop),{passive:true});
+    for(const button of root.querySelectorAll('[data-home-module],[data-home-topic]')){
+      button.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')button.dataset.homeHover='';});
+      button.addEventListener('pointerleave',()=>{delete button.dataset.homeHover;});
+      button.addEventListener('pointercancel',()=>{delete button.dataset.homeHover;});
+    }
+    for(const img of root.querySelectorAll('img'))if(failedAssets.has(img.getAttribute('src')))img.hidden=true;
+  }
+  function topicPlatform(active){
+    return '<span class="home-topic-symbol'+(active?' home-topic-symbol-active':'')+'" aria-hidden="true"><span class="home-topic-plate"></span><span class="home-topic-top"></span>'+
+      (active?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></svg>':'')+'</span>';
+  }
 
   function activity(data) {
     const unknown = data.progressUnknown;
@@ -69,19 +96,18 @@
     return '<section class="study-home-feature">'+carousel+'<div class="home-feature-slot" aria-live="polite">'+panel(merged(module))+'</div></section>';
   }
   function panel(module) {
-    const [color,ink,tint]=module.palette||['#3B5BFF','#253ECC','#EEF2FF'];
+    const [color,ink,tint,border='#C7D2FE',bar=color,button=ink]=window.MoraDesktopUI?.moduleTheme(module.key,module.label)||module.palette||['#3B5BFF','#253ECC','#EEF2FF'];
     const c=module.coverage, loading=loads.get(module.key)==='loading', failed=loads.get(module.key)==='error';
     const topics=module.topics||[], chosen=topicChoices.get(module.key)||module.featuredKey||topics[0]?.key;
     const topic=topics.find(t=>t.key===chosen), mixed=chosen==='mixed';
     const preview=window.MoraHomeModel?.windowTopics(topics,topic?.key)||topics.slice(0,4);
-    const platform=t=>window.MoraDesktopUI?.pathPlatform(t.completed,false)||'<span>◉</span>';
-    const rows=preview.map(t=>'<button type="button" data-home-topic="'+escape(t.key)+'" aria-pressed="'+(chosen===t.key)+'">'+platform(t)+'<span>'+escape(t.label)+'</span><i aria-label="'+(t.completed?'All questions attempted':'Available')+'">'+(t.completed?'✓':'')+'</i></button>').join('')+
-      (topics.length?'<button type="button" data-home-topic="mixed" aria-pressed="'+mixed+'">'+(window.MoraDesktopUI?.mixedPlatform()||bolt)+'<span>Mixed practice</span><i aria-hidden="true"></i></button>':'');
-    return '<article class="study-home-continue home-module-card" style="--home-color:'+color+';--home-ink:'+ink+';--home-tint:'+tint+'">'+
+    const rows=preview.map(t=>'<button type="button" data-home-topic="'+escape(t.key)+'" aria-pressed="'+(chosen===t.key)+'">'+topicPlatform(chosen===t.key)+'<span>'+escape(t.label)+'</span><i aria-label="'+(t.completed?'All questions attempted':'Available')+'">'+(t.completed?'✓':'')+'</i></button>').join('')+
+      (topics.length?'<button type="button" data-home-topic="mixed" aria-pressed="'+mixed+'">'+topicPlatform(mixed)+'<span>Mixed practice</span><i aria-hidden="true"></i></button>':'');
+    return '<article class="study-home-continue home-module-card" style="--home-color:'+color+';--home-ink:'+ink+';--home-tint:'+tint+';--home-border:'+border+';--home-bar:'+bar+';--home-button:'+button+'">'+
       '<div class="home-module-content"><span class="home-module-kicker">'+bolt+' UP NEXT</span><div class="home-title-slot"><h2>'+escape(mixed?'Mixed practice':topic?.label||module.label)+'</h2><p class="home-module-context">'+escape(module.label)+(topic?' <b>·</b> Topic '+(topics.indexOf(topic)+1):'')+'</p></div>'+
       '<div class="home-coverage" '+(loading?'aria-busy="true"':'')+'><div><span>PROGRESS</span><strong>'+ (c?number(c.attempted)+' / '+number(c.total)+' Q’S':'— / — Q’S')+'</strong></div>'+meter(c?.percent??null,'Progress')+
       '<p class="home-progress-status" role="status">'+(failed?'Progress unavailable.':!c&&!loading?'Progress unavailable.':'')+(failed?' <button type="button" data-home-inventory-retry>Retry</button>':'')+'</p></div>'+
-      '<div class="home-topic-preview" role="group" aria-label="Topic Mastery">'+(rows||'<p role="status">'+(loading?'Preparing your topics…':'No topic practice is available yet.')+'</p>')+'</div>'+
+      '<div class="home-topic-preview" data-home-topics="'+escape(module.key)+'" role="group" tabindex="0" aria-label="Topic Mastery. Scroll to browse topics.">'+(rows||'<p role="status">'+(loading?'Preparing your topics…':'No topic practice is available yet.')+'</p>')+'</div>'+
       '<div class="home-module-actions"><button type="button" class="home-module-open" data-home-practice="'+escape(module.key)+'" '+(!topics.length?'disabled':'')+'>Continue Practice →</button><button type="button" data-desktop-home-route="enrollmentCatalog">Browse modules</button></div></div>'+
       '<div class="home-feature-art" aria-hidden="true">'+icon(module)+'</div></article>';
   }
@@ -105,7 +131,7 @@
     if(!module||loads.has(module.key)||!currentData?.loadModule)return;
     const key=ownerKey,epoch=readEpoch;loads.set(module.key,'loading');
     const load=currentData.loadModule;
-    const partial=value=>{if(key!==ownerKey||epoch!==readEpoch)return;details.set(module.key,value);if(selectedKey===module.key)refreshPanel();};
+    const partial=value=>{if(key!==ownerKey||epoch!==readEpoch)return;details.set(module.key,value);};
     Promise.resolve().then(()=>key===ownerKey?load(module,partial):null).then(result=>{
       if(key!==ownerKey||epoch!==readEpoch)return;
       if(result===null){loads.delete(module.key);if(typeof state!=='undefined'&&state.screen==='landing'&&document.querySelector('.study-home'))prepareSelected();return;}
@@ -122,21 +148,26 @@
       if(key!==ownerKey||epoch!==readEpoch)return;
       if(loads.has(module.key))continue;
       loads.set(module.key,'loading');
-      try{const value=await currentData.loadModule(module,partial=>{if(key===ownerKey&&epoch===readEpoch){details.set(module.key,partial);if(module.key===selectedKey)refreshPanel();}});if(key!==ownerKey||epoch!==readEpoch)return;if(value===null){loads.delete(module.key);return;}if(value)details.set(module.key,value);loads.set(module.key,value?.historyUnavailable?'error':'ready');}
+      try{const value=await currentData.loadModule(module,partial=>{if(key===ownerKey&&epoch===readEpoch)details.set(module.key,partial);});if(key!==ownerKey||epoch!==readEpoch)return;if(value===null){loads.delete(module.key);return;}if(value)details.set(module.key,value);loads.set(module.key,value?.historyUnavailable?'error':'ready');}
       catch(_){if(key===ownerKey&&epoch===readEpoch)loads.set(module.key,'error');}
       if(module.key===selectedKey)refreshPanel();
     }}finally{prefetching=false;}
   }
   function refreshPanel() {
+    if(!currentData||!mountedContainer?.isConnected||!mountedContainer.querySelector('.study-home'))return;
+    const next=render(currentData);
+    if(next===placeholder||mountedContainer.querySelector('[data-home-loading]')){mount(mountedContainer,next);return;}
     const slot=document.querySelector('.study-home .home-feature-slot'),m=currentData?.modules?.find(m=>m.key===selectedKey);
     if(slot&&m){
       const focus=slot.contains(document.activeElement)?document.activeElement.getAttribute('data-home-topic'):null;
       slot.querySelectorAll('[data-home-ghost]').forEach(n=>n.remove());
       const old=slot.firstElementChild;
+      const oldScroll=slot.querySelector('[data-home-topics]')?.scrollTop||0;
       const ghost=old&&old.cloneNode(true);
-      slot.innerHTML=panel(merged(m));const container=slot.closest('.study-home')?.parentElement;
+      slot.innerHTML=panel(merged(m));preparePreview(slot);const container=slot.closest('.study-home')?.parentElement;
       if(ghost&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof ghost.animate==='function'){
         ghost.dataset.homeGhost='';ghost.inert=true;ghost.setAttribute('aria-hidden','true');Object.assign(ghost.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'2'});slot.append(ghost);
+        const previousPreview=ghost.querySelector('[data-home-topics]');if(previousPreview)previousPreview.scrollTop=oldScroll;
         ghost.animate([{opacity:1},{opacity:0}],{duration:240,easing:'ease-out'}).finished.catch(()=>{}).then(()=>ghost.remove());
       }
       if(focus)[...slot.querySelectorAll('[data-home-topic]')].find(b=>b.dataset.homeTopic===focus)?.focus({preventScroll:true});
@@ -170,12 +201,15 @@
       ownerKey = nextOwner;
       confirmed = undefined;
       currentData = null;
-      selectedKey = undefined;loads.clear();details.clear();topicChoices.clear();++readEpoch;revision=undefined;
+      selectedKey = undefined;loads.clear();details.clear();topicChoices.clear();topicScroll.clear();++readEpoch;revision=undefined;
     }
     if (data.pending) return confirmed || placeholder;
     if(revision!==data.progressRevision){revision=data.progressRevision;loads.clear();details.clear();++readEpoch;}
     currentData=data;
     if (!(data.modules||[]).some(m=>m.key===selectedKey)) selectedKey=window.MoraHomeModel?.initial(data.modules||[],data.sessions);
+    prepareAssets(data);prepareSelected();
+    const selected=data.modules?.find(m=>m.key===selectedKey),selectedData=selected&&merged(selected);
+    if(assetsState==='loading'||(selected&&data.loadModule&&(!selectedData.detailReady||selectedData.inventoryLoaded===false)&&!['ready','error'].includes(loads.get(selected.key))))return placeholder;
     const html = '<main class="study-home"><header class="study-home-heading"><h1>'+
       escape(data.signedIn?'Welcome back, '+data.name+'.':'Your study space.')+(data.signedIn?'<span class="home-wave" aria-hidden="true">👋</span>':'')+'</h1></header>'+
       '<div class="study-home-grid">'+
@@ -187,6 +221,7 @@
   }
 
   function mount(container, html) {
+    mountedContainer=container;
     const previous = mounted.get(container);
     if (previous?.html === html && previous.root === container.firstElementChild) return;
     const active = document.activeElement;
@@ -195,14 +230,14 @@
     const focusValue = focusKey && active.getAttribute(focusKey);
     container.innerHTML = html;
     mounted.set(container, {html, root:container.firstElementChild});
-    positionCarousel(container);prepareSelected();
+    positionCarousel(container);preparePreview(container);prepareSelected();
     if (focusKey) [...container.querySelectorAll('['+focusKey+']')]
       .find(node => node.getAttribute(focusKey) === focusValue)?.focus({preventScroll:true});
   }
 
   document.addEventListener('click', event => {
     const topic=event.target.closest?.('[data-home-topic]');
-    if(topic){topicChoices.set(selectedKey,topic.dataset.homeTopic);refreshPanel();return;}
+    if(topic){topicChoices.set(selectedKey,topic.dataset.homeTopic);topicScroll.delete(selectedKey);refreshPanel();return;}
     const item=event.target.closest?.('[data-home-module]');
     if(item&&currentData?.modules?.some(m=>m.key===item.dataset.homeModule)) {
       selectedKey=item.dataset.homeModule;positionCarousel(document);refreshPanel();prepareSelected();
@@ -229,6 +264,11 @@
     if (['dashboard','analytics','enrollmentCatalog'].includes(route) && typeof navigateDesktopPage === 'function') navigateDesktopPage(route);
   });
   document.addEventListener('keydown',event=>{
+    const topic=event.target.closest?.('[data-home-topic]');
+    if(topic&&['ArrowUp','ArrowDown'].includes(event.key)){
+      const buttons=[...topic.parentElement.querySelectorAll('[data-home-topic]')],index=buttons.indexOf(topic),next=Math.max(0,Math.min(buttons.length-1,index+(event.key==='ArrowDown'?1:-1)));
+      event.preventDefault();buttons[next].focus({preventScroll:true});topic.parentElement.scrollTo({top:buttons[next].offsetTop,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;
+    }
     const button=event.target.closest?.('[data-home-module]');
     if(!button||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
     event.preventDefault();const modules=currentData?.modules||[],i=modules.findIndex(m=>m.key===selectedKey);

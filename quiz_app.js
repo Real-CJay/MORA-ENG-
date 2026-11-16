@@ -2442,6 +2442,7 @@ function _doRenderApp() {
       return showStudyMenuLoading(app, studyLayout);
     }
     const commit = html => commitStudyMenu(app, studyLayout, html);
+    if(state.screen==='curriculumModules')return commit(renderCurriculumModules());
     if (mine) return renderAsyncPage(renderDashboard(), commit);
     return commit(renderEnrollmentCatalog());
   }
@@ -4368,96 +4369,15 @@ function renderEnrollmentCatalog() {
 }
 
 function renderCurriculumModules() {
-  const curriculumReady = curriculumHelpersReady();
-  if (!curriculumReady) {
-    return '<div class="header" style="padding:2rem 0 1.5rem;">'
-      + '<h1>Curriculum</h1>'
-      + '<p>Curriculum registry helpers are unavailable.</p>'
-      + '</div>';
+  if (!curriculumHelpersReady() || !window.MoraEnrolledDashboard || !window.MoraEnrollments || !window.MoraSemesterEnrollments) {
+    return '<div class="modules-page"><div class="modules-intro"><h1>My Modules</h1></div><p role="alert">Your modules are unavailable. Reload and try again.</p></div>';
   }
-
-  const selection = ensureCurriculumHomeSelection();
-  const personalSemester=window.MoraSemesterEnrollments?.snapshot().records.find(r=>r.semester_id===selection.semesterId);
-  if(personalSemester){
-    selection.departmentId=personalSemester.department_id||'';selection.streamId=personalSemester.stream_id||'';
-    if(Array.isArray(selection.departments))selection.departments=selection.departments.filter(d=>d.id===selection.departmentId);
-    selection.streams=selection.streams.filter(s=>s.id===selection.streamId);
-  }
-  const selectedSemester = selection.semesters.find(semester => semester.id === selection.semesterId);
-  let moduleList = selection.semesterId
-    ? getModules(selection.semesterId, selection.departmentId || undefined, selection.streamId || undefined)
-    : [];
-  const semesterState=window.MoraSemesterEnrollments?.snapshot(),moduleEnrollment=window.MoraEnrollments?.snapshot();
-  if(semesterState){
-    const joined=semesterState.records.find(r=>r.semester_id===selection.semesterId);
-    moduleList=joined&&semesterState.status==='ready'&&moduleEnrollment?.status==='ready'
-      ?moduleList.filter(m=>moduleEnrollment.ids.includes(m.key)):[];
-  }
-  const isCommonSemester = selection.departments === null;
-  const title = isCommonSemester ? 'Common Modules' : 'Modules';
-  const subtitle = selectedSemester
-    ? escapeHTML(selectedSemester.label || selectedSemester.id)
-    : 'No semester selected';
-
-  const departmentHtml = !personalSemester && Array.isArray(selection.departments)
-    ? '<div class="lp-section" style="padding-top:0;">'
-      + '<div class="lp-section-header"><h2 class="lp-section-title">Department / Stream</h2><span class="lp-section-sub">' + selection.departments.length + ' available</span></div>'
-      + '<div class="lp-tile-grid">' + selection.departments.map(department => {
-        const active = department.id === selection.departmentId;
-        return '<button type="button" data-curriculum-department="' + escapeHTML(department.id) + '" class="lp-tile" style="--tile-color:var(--accent);--tile-glow:rgba(127,163,255,0.14);text-align:left;font-family:inherit;">'
-          + '<h3 class="lp-tile-title">' + escapeHTML(department.label || department.id) + '</h3>'
-          + '<div class="lp-tile-footer"><span class="lp-tile-status ' + (active ? 'status-progress' : 'status-available') + '">' + (active ? 'Active' : 'Available') + '</span></div>'
-          + '</button>';
-      }).join('') + '</div></div>'
-    : '';
-
-  const moduleCards = moduleList.map(module => {
-    const total = subjectTotalCount(module.key);
-    const remoteCandidate=module.remoteCandidate && !SUBJECTS[module.key];
-    const empty = !remoteCandidate && (total === 0 || module.available === false);
-    const statusLabel = remoteCandidate ? 'Check published content' : empty ? 'Unavailable' : total + ' questions';
-    const statusColor = empty ? 'var(--text-muted)' : '#4ade80';
-    const statusClass = empty ? 'status-coming-soon' : 'status-available';
-    const arrow = !empty ? ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:' + module.color + ';opacity:0.7;flex-shrink:0;"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>') : '';
-    const iconBg = module.color + '20';
-    const iconBorder = module.color + '40';
-    const routeHref = curriculumPathForSelection(selection.semesterId, selection.departmentId, module.key, selection.streamId);
-    const tag = empty ? 'div' : 'a';
-    const href = empty ? '' : (' href="' + routeHref + '"');
-    const moduleAttrs = empty
-      ? ' aria-disabled="true"'
-      : ' data-curriculum-module="' + escapeHTML(module.key) + '" data-curriculum-semester="' + escapeHTML(selection.semesterId) + '" data-curriculum-department="' + escapeHTML(selection.departmentId || '') + '" data-curriculum-stream="' + escapeHTML(selection.streamId || '') + '"';
-    return '<' + tag + href + moduleAttrs + ' class="lp-tile' + (empty ? ' lp-tile-empty' : '') + '" style="--tile-color:' + module.color + ';--tile-glow:' + module.color + '14;">'
-      + '<div class="lp-tile-top">'
-      +   '<div class="lp-tile-icon-wrap" style="background:' + iconBg + ';border:1.5px solid ' + iconBorder + ';">'
-      +     (window.MoraDesktopUI?.isDesktop() ? window.MoraDesktopUI.moduleArtwork(module.key,module.label) : module.icon) + '</div>'
-      + '</div>'
-      + '<h3 class="lp-tile-title">' + escapeHTML(module.label || module.key) + '</h3>'
-      + '<p class="lp-tile-desc">' + escapeHTML(module.desc || '') + '</p>'
-      + '<div class="lp-tile-footer">'
-      +   '<span class="lp-tile-status ' + statusClass + '" style="color:' + statusColor + ';">' + statusLabel + '</span>'
-      +   arrow
-      + '</div>'
-      + '</' + tag + '>';
-  }).join('');
-
-  const curriculumErrorHtml = state.curriculumError
-    ? '<div style="margin:0 auto 1rem;max-width:1120px;padding:10px 12px;border:1px solid #7f1d1d;border-radius:8px;background:rgba(127,29,29,0.18);color:#fca5a5;font-size:0.85rem;">' + escapeHTML(state.curriculumError) + '</div>'
-    : '';
-
-  return '<div class="header" style="padding:2rem 0 1.5rem;">'
-    + '<div class="header-badge" style="background:rgba(127,163,255,0.14);border-color:var(--accent);color:var(--accent-light);">' + subtitle + '</div>'
-    + '<h1 style="margin-bottom:0.5rem;">' + title + '</h1>'
-    + '<p>Your enrolled modules in this semester.</p><button type="button" class="btn-home" data-semester-add-modules="'+escapeHTML(selection.semesterId)+'">Add modules</button>'
-    + '</div>'
-    + curriculumErrorHtml
-    + departmentHtml
-    + (!personalSemester && selection.streams?.length ? '<div role="group" aria-label="Stream"><button type="button" data-curriculum-stream="">Common modules</button>'
-      + selection.streams.map(s=>'<button type="button" data-curriculum-stream="'+escapeHTML(s.id)+'" aria-pressed="'+(s.id===selection.streamId)+'">'+escapeHTML(s.label)+'</button>').join('')+'</div>' : '')
-    + '<div class="lp-section" style="padding-top:0;">'
-    +   '<div class="lp-section-header"><h2 class="lp-section-title">' + title + '</h2><span class="lp-section-sub">' + subtitle + '</span></div>'
-    +   '<div class="lp-tile-grid">' + (moduleCards || '<div class="lp-empty" style="padding:1.5rem;text-align:left;">No modules are available for this selection.</div>') + '</div>'
-    + '</div>';
+  const source = {
+    getSemesters:()=>getSemesters().filter(semester=>!state.curriculumSemester||semester.id===state.curriculumSemester),
+    getDepartments,getStreams,getModules,getStatus:()=>window.MoraCurriculum?.getStatus()
+  };
+  return window.MoraEnrolledDashboard.render(window.MoraEnrollments.snapshot(),source,'',
+    window.MoraSemesterEnrollments.snapshot(),getUserId());
 }
 
 function renderCategorySubjects() {

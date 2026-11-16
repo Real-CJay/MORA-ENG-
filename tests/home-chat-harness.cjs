@@ -23,24 +23,36 @@ function html(){
  const lpEscape=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
  function navigateDesktopPage(route){visits.push(route)}function openCurriculumModule(...args){opens.push(args)}
  function openHomePractice(module,topic){opens.push([module.key,topic?.key])}
+ function getUserId(){return data?.signedIn?data.ownerKey:null}
+ function curriculumHelpersReady(){return true}function writeCurriculumRootState(){visits.push('semester-return')}
+ function renderApp(){if(state.screen==='curriculumModules'){MoraDesktopShell.sync({screen:state.screen,readAdmin:isAdmin,navigate:navigateDesktopPage});app.innerHTML=renderCurriculumModules();MoraDesktopUI.mountModulePath(app)}else render()}
  let data;
  </script>${scripts.map(n=>'<script src="/'+n+'"></script>').join('')}
  <script>
  ${section(app,'function toggleChat()','function markdownToHTML(')}
  ${section(app,'function markdownToHTML(','function showChatContextMenu(')}
  ${section(app,'async function sendChatMessage()','// Answer history:')}
- const keys=['materials','math','mechanics','fluid','cs','electrical'];
+ ${section(app,'function renderCurriculumModules()','function renderCategorySubjects()')}
+ ${section(app,'function backToCurriculumModules()','function openCurriculumModule(')}
+ const keys=['materials','math','mechanics','fluid','computer-science','electrical'];
  const names=['Materials Science','Mathematics','Mechanics','Fluid Mechanics','Computer Science','Electrical'];
  const subjects=Object.fromEntries(keys.map(key=>[key,{_questionsLoaded:true,units:Object.fromEntries(Array.from({length:8},(_,i)=>[i+1,'Topic '+(i+1)])),pastUnit:Array.from({length:64},(_,i)=>({id:key+'_'+i,unit:1+Math.floor(i/8)}))}]));
  const source={getSemesters:()=>[{id:'sem1',type:'common',label:'Semester 1'}],getDepartments:()=>null,
   getModules:()=>keys.map((key,i)=>({key,label:names[i]}))};
+ const getSemesters=()=>source.getSemesters(),getDepartments=()=>null,getStreams=()=>[],getModules=()=>source.getModules();
+ window.MoraCurriculum={getStatus:()=>({source:'server',loading:false})};
+ window.MoraEnrollments={snapshot:()=>({status:'ready',ids:keys,pending:[]})};
+ window.MoraSemesterEnrollments={snapshot:()=>({status:'ready',ids:['sem1'],pending:[],records:[{semester_id:'sem1'}]})};
  const learning={homePerformance:{complete:true,rows:keys.flatMap(key=>Array.from({length:12},(_,i)=>({subject:key,question_id:key+'_'+i,correct_count:1,incorrect_count:0})))},
   bySubject:Object.fromEntries(keys.map(key=>[key,{attempted:30,accuracy:80}])),sessions:[{subject:'materials',total:30,score:24,completed_at:new Date().toISOString()}]};
  data={ownerKey:'synthetic-student-1',signedIn:true,name:'C Jay',modules:MoraHomeModel.build({enrollment:{status:'ready',ids:keys},semesters:{status:'ready',records:[{semester_id:'sem1'}]},source,subjects,learning}),
   sessions:learning.sessions,answered:156,accuracy:80,streak:2,semesterStatus:'ready',semesterCount:1,progressNotice:'',
   semesterCards:MoraDesktopHome.semesterRow({id:'sem1',label:'Semester 1',description:'Common modules for all students.',status:'Selected'})};
  function render(){MoraDesktopShell.sync({screen:'landing',readAdmin:isAdmin,navigate:navigateDesktopPage});MoraDesktopHome.mount(document.getElementById('app'),MoraDesktopHome.render(data));}
- window.homeFixture={set:patch=>{data={...data,...patch};render()},reply:text=>resolveReply(text),fail:()=>rejectReply(Error('Synthetic failure')),visits,opens};
+ window.homeFixture={set:patch=>{data={...data,...patch};render()},reply:text=>resolveReply(text),fail:()=>rejectReply(Error('Synthetic failure')),visits,opens,
+  path:()=>{state.screen='subjectHome';state.curriculumRoute={semesterId:'sem1',moduleKey:'materials'};MoraDesktopShell.sync({screen:state.screen,readAdmin:isAdmin,navigate:navigateDesktopPage});
+   app.innerHTML=MoraDesktopUI.modulePath({key:'materials',label:'Materials Science',description:'Synthetic module path',mastery:Array.from({length:7},(_,i)=>({key:i+1,label:'Synthetic topic '+(i+1),count:8,actions:'<button class="mora-path-action">Open unit practice</button>'})),papers:[]});
+   const back=document.createElement('button');back.textContent='Back';back.onclick=backToCurriculumModules;document.getElementById('nav-back').replaceChildren(back);MoraDesktopUI.mountModulePath(app);}};
  render();document.getElementById('pwaInstallNavBtn').style.display='inline-flex';
  </script></body></html>`;
 }

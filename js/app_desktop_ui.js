@@ -69,9 +69,12 @@
   materials:'material-science', 'material-science':'material-science', 'materials-science':'material-science',
   mechanics:'mechanics', 'statics-and-dynamics':'mechanics'
  }));
- function moduleArtwork(key, label) {
+ function moduleSlug(key, label) {
   const normalize = value => String(value||'').trim().toLowerCase().replace(/[\s_]+/g,'-').replace(/^sem\d+-/,'');
-  const slug = moduleArtNames.get(normalize(key)) || moduleArtNames.get(normalize(label));
+  return moduleArtNames.get(normalize(key)) || moduleArtNames.get(normalize(label));
+ }
+ function moduleArtwork(key, label) {
+  const slug = moduleSlug(key,label);
   if (!slug) return artwork(key || label);
   return '<img class="mora-module-art" src="/assets/mora-design/v1/'+slug+'.webp" width="256" height="256" alt="" decoding="async">';
  }
@@ -113,6 +116,16 @@
   'computer-science':['#8b5cf6','#6330bf'], mathematics:['#db2777','#a51a57'], mechanics:['#d97706','#9a4800'],
   'fluid-mechanics':['#2563eb','#1d4ab9'], 'material-science':['#059669','#036547'], electrical:['#ea580c','#a43c0d']
  };
+ // Presentation colors resolve through the same aliases as the module artwork.
+ const homeThemes = {
+  'computer-science':['#8B5CF6','#6D28D9','#F5F3FF','#DDD6FE','#8B5CF6','#7C3AED'],
+  mathematics:['#DB2777','#BE185D','#FDF2F8','#FBCFE8','#EC4899','#DB2777'],
+  mechanics:['#D97706','#B45309','#FFFBEB','#FDE68A','#F59E0B','#B45309'],
+  'fluid-mechanics':['#2563EB','#1D4ED8','#EFF6FF','#BFDBFE','#3B82F6','#2563EB'],
+  'material-science':['#059669','#047857','#ECFDF5','#A7F3D0','#10B981','#008461'],
+  electrical:['#EA580C','#C2410C','#FFF7ED','#FED7AA','#F97316','#C2410C']
+ };
+ function moduleTheme(key,label){return homeThemes[moduleSlug(key,label)]||['#3B5BFF','#253ECC','#EEF2FF','#C7D2FE','#3B5BFF','#3B5BFF'];}
  const pathChoices = new Map();
  let pathResize;
  let releasePathScroll;
@@ -150,8 +163,7 @@
    </svg></span>`;
  }
  function modulePath({key,placement,label,description,mastery=[],papers=[],notice='',mixed=null,archiveActions=''}){
-  const slug = moduleArtNames.get(String(key||'').toLowerCase().replace(/[\s_]+/g,'-').replace(/^sem\d+-/,'')) ||
-   moduleArtNames.get(String(label||'').toLowerCase().replace(/[\s_]+/g,'-'));
+  const slug = moduleSlug(key,label);
   const [accent,deep] = Object.hasOwn(pathColors,slug) ? pathColors[slug] : ['#3b5bff','#253ecc'];
   const pane = (items,mode,secondary,empty) => {
    const actions = [];
@@ -195,6 +207,11 @@
   const nav = document.querySelector('.nav-bar');
   let scrollFrame, dockScrollY, restoringFocus = false, dockMotion;
   const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for(const node of page.querySelectorAll('[data-path-node]')){
+   node.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')node.dataset.pathHover='';});
+   node.addEventListener('pointerleave',()=>{delete node.dataset.pathHover;});
+   node.addEventListener('pointercancel',()=>{delete node.dataset.pathHover;});
+  }
   function updatePins(){
    const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0))+(window.innerWidth>660?40:8);
    page.style.setProperty('--path-pin',`${top}px`);
@@ -340,5 +357,5 @@
   }
  });
  media.addEventListener?.('change',()=>{if(typeof renderApp==='function')renderApp()});
- window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,moduleArtwork,semesterArtwork,renderActivity,modulePage,modulePath,mountModulePath,pathPlatform,mixedPlatform,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface};
+ window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,moduleArtwork,moduleTheme,semesterArtwork,renderActivity,modulePage,modulePath,mountModulePath,pathPlatform,mixedPlatform,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface};
 })();

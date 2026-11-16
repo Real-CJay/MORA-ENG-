@@ -52,15 +52,30 @@ test('guest and empty Home have useful destinations without Browse; failed membe
     f.data={...f.data,ownerKey:'student',signedIn:true,moduleStatus:'error'};f.paint();assert.match(f.c.document.body.textContent,/Your modules are unavailable/);
   }finally{f.dom.window.close();}
 });
-test('inventory reads settle into a stable card or Retry, and a new owner cancels a queued load',async()=>{
+test('inventory reads keep the page in its placeholder until ready or Retry, and a new owner cancels a queued load',async()=>{
   const f=fixture();try{
     f.data={...f.data,modules:f.data.modules.map(m=>({...m,inventoryLoaded:false})),loadModule:()=>Promise.reject(Error('Synthetic offline'))};
-    f.paint();assert.ok(f.c.document.querySelector('.home-module-card'));
+    f.paint();assert.ok(f.c.document.querySelector('[data-home-loading]'));assert.equal(f.c.document.querySelector('.home-module-card'),null);
     await new Promise(resolve=>setImmediate(resolve));f.paint();assert.ok(f.c.document.querySelector('[data-home-inventory-retry]'));
     let started=0;f.data={...f.data,ownerKey:'new-owner',loadModule:()=>{started++;return Promise.resolve()}};f.paint();
     f.data={...f.data,ownerKey:'different-owner',pending:true};f.paint();await new Promise(resolve=>setImmediate(resolve));
     assert.equal(started,0);assert.match(f.c.document.body.textContent,/Loading Home/);
   }finally{f.dom.window.close();}
+});
+test('partial inventory cannot reveal Home before the selected module has settled',async()=>{
+ const f=fixture();try{let finish,partial;
+  f.data={...f.data,modules:f.data.modules.map(m=>({...m,inventoryLoaded:false,detailReady:false})),loadModule:(_,onPartial)=>{partial=onPartial;return new Promise(r=>finish=r)}};
+  f.paint();await new Promise(r=>setImmediate(r));partial({...f.data.modules[0],inventoryLoaded:true});
+  assert.ok(f.c.document.querySelector('[data-home-loading]'));assert.equal(f.c.document.querySelector('.home-module-card'),null);
+  finish({...f.data.modules[0],inventoryLoaded:true,detailReady:true});await new Promise(r=>setImmediate(r));
+  assert.ok(f.c.document.querySelector('.home-module-card'));assert.equal(f.c.document.querySelector('[data-home-loading]'),null);
+ }finally{f.dom.window.close();}
+});
+test('Home selection uses a bolt on a charcoal platform and keeps the other topics scrollable',()=>{
+ const f=fixture();try{f.paint();const preview=f.c.document.querySelector('[data-home-topics]');
+  assert.equal(preview.querySelectorAll('.home-topic-symbol-active').length,1);assert.ok(preview.querySelector('[aria-pressed=true] .home-topic-symbol svg'));
+  assert.equal(preview.querySelector('.mora-path-platform'),null);assert.ok(preview.querySelector('[data-home-topic=mixed]'));
+ }finally{f.dom.window.close();}
 });
 test('production mascot assets retain pinned hashes and include the approved platform reactions',()=>{
   const crypto=require('node:crypto'),provenance=JSON.parse(fs.readFileSync('assets/mascot/v1/provenance.json'));

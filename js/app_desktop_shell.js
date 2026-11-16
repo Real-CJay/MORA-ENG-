@@ -11,7 +11,7 @@
     'pastpaperHome','paperHome','home','targetHome','viewAll','questionDirectory'];
   const topicMenus = ['subjectHome','categorySubjects','pastpaperHome','paperHome','home','targetHome'];
   function studyMenu(screen) {
-    if (screen === 'dashboard' || screen === 'enrollmentCatalog') return 'modules';
+    if (['dashboard','enrollmentCatalog','curriculumModules'].includes(screen)) return 'modules';
     return topicMenus.includes(screen) ? 'topic' : '';
   }
   const navIcons = {

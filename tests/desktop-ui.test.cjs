@@ -14,6 +14,15 @@ test('calendar ranges cross months and years without dropping local boundary day
  const month=f.ui.periodRange('Month',-1,now);assert.equal(month.start.getMonth(),11);assert.equal(month.end.getFullYear(),2026);
  const year=f.ui.periodRange('Year',-1,now);assert.equal(year.start.getFullYear(),2025);assert.equal(year.end.getFullYear(),2026);}finally{f.dom.window.close()}
 });
+test('module colors share artwork aliases and retain distinct accent, progress and readable action roles',()=>{
+ const f=fixture();try{
+  for(const key of ['cs','computer-science','computer_science','sem1-computer-science','computing'])assert.equal(f.ui.moduleTheme(key,'Computer Science')[0],'#8B5CF6');
+  assert.equal(f.ui.moduleTheme('a-shared-module','Computer Science')[0],'#8B5CF6');
+  const green=f.ui.moduleTheme('materials','Material Science');assert.equal(green[0],'#059669');assert.equal(green[4],'#10B981');assert.equal(green[3],'#A7F3D0');
+  const luminance=hex=>{const values=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return values.reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);};
+  for(const key of ['cs','math','materials','mechanics','fluid','electrical'])assert.ok(1.05/(luminance(f.ui.moduleTheme(key,'')[5])+.05)>=4.5,key);
+ }finally{f.dom.window.close();}
+});
 test('activity filters actual completed rows and separates automatic scores from manual work',()=>{
  const f=fixture();try{const now=new Date(2026,10,4,12),range=f.ui.periodRange('Week',0,now),rows=[
  {completed_at:new Date(2026,10,2,12).toISOString(),subject:'__proto__',total:4,score:3,time_taken:120},

@@ -1,7 +1,7 @@
 // Native Brave review of production presentation with synthetic data and no backend writes.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {chromium}=require('C:/Users/LENOVO/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright-core');
-const origin=process.env.MORA_HOME_TEST_ORIGIN||'http://127.0.0.1:4275',out=path.resolve('.local-reports/home-v174'),cases=[],errors=[],external=[];fs.mkdirSync(out,{recursive:true});
+const origin=process.env.MORA_HOME_TEST_ORIGIN||'http://127.0.0.1:4275',out=path.resolve(process.env.MORA_HOME_TEST_OUTPUT||'.local-reports/home-v174'),cases=[],errors=[],external=[];fs.mkdirSync(out,{recursive:true});
 const snap=p=>p.evaluate(()=>MoraChatMascot.snapshot());
 async function phase(p,name){await p.waitForFunction(s=>MoraChatMascot.snapshot().phase===s,name,{timeout:20000});}
 async function capture(p,name,surface,state,role='admin'){
@@ -11,7 +11,7 @@ async function capture(p,name,surface,state,role='admin'){
  captures:[{path:path.relative(process.cwd(),file).replace(/\\/g,'/'),sha256:crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')}],
  observations:{canvas:'#FFFFFF',uiFont:'Mora Inter',fontLoaded:true,noPageOverflow:true,headerCanvas:'#FFFFFF'},reviewed:['composition','typography','palette','content','controls','behavior']});
 }
-async function ready(p){await p.goto(origin+'/home-chat-test');await p.evaluate(()=>document.fonts.ready);await phase(p,'idle');await p.waitForTimeout(180);}
+async function ready(p){await p.goto(origin+'/home-chat-test');await p.evaluate(()=>document.fonts.ready);await phase(p,'idle');await p.waitForSelector('[data-home-module]');await p.waitForTimeout(180);}
 async function setupPath(p,papers=true){await p.evaluate(papers=>{
  state.screen='subjectHome';MoraDesktopShell.sync({screen:'subjectHome',readAdmin:()=>true,navigate:navigateDesktopPage});
  const markup=()=>MoraDesktopUI.modulePath({key:'materials',label:'Materials Science',description:'Synthetic module path',mastery:Array.from({length:7},(_,i)=>({key:i+1,label:'Synthetic topic '+(i+1),count:8,actions:'<button class="mora-path-action">Open unit practice</button>'})),mixed:{key:'mixed',label:'Mixed practice',actions:'<button class="mora-path-action">Set up quiz</button>'},papers:papers?Array.from({length:4},(_,i)=>({key:'p'+i,label:(2026-i)+' Synthetic paper',year:2026-i,count:12,actions:'<button class="mora-path-action">Start paper</button>'})):[]});

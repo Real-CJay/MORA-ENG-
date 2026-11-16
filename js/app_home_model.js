@@ -6,6 +6,13 @@
     mechanics:['#D97706','#92400E','#FFF7E8'], fluid:['#2563EB','#1D4ED8','#EFF5FF'],
     electrical:['#EA580C','#C2410C','#FFF2EA'], cs:['#8B5CF6','#6D28D9','#F4EFFF']
   };
+  function palette(key,label){
+    const normalize=value=>String(value||'').toLowerCase().replace(/[^a-z]/g,'');
+    const aliases={computerscience:'cs',computing:'cs',mathematics:'math',maths:'math',fluidmechanics:'fluid',fluiddynamics:'fluid',materialscience:'materials',materialsscience:'materials',electricalengineering:'electrical',staticsanddynamics:'mechanics'};
+    const alias=value=>Object.hasOwn(aliases,normalize(value))?aliases[normalize(value)]:null;
+    const canonical=Object.hasOwn(palettes,key)?key:alias(key)||alias(label);
+    return window.MoraDesktopUI?.moduleTheme(key,label)||(canonical&&Object.hasOwn(palettes,canonical)?palettes[canonical]:null)||['#3B5BFF','#253ECC','#EEF2FF'];
+  }
   function coverage(ids, records, complete) {
     if (!complete || !Array.isArray(ids) || ids.some(id=>typeof id!=='string'||!id)) return null;
     const available = new Set(ids), attempted = new Set();
@@ -29,7 +36,7 @@
       const rows=(history?.rows||[]).filter(row=>row.subject===module.key);
       const reliable=!!history?.complete && !published && !history?.pendingModules?.includes(module.key) && !!subject;
       const stats=learning?.bySubject?.[module.key];
-      return {...module,palette:Object.hasOwn(palettes,module.key)?palettes[module.key]:['#3B5BFF','#253ECC','#EEF2FF'],
+      return {...module,palette:palette(module.key,module.label),
         inventoryLoaded:loaded,hasBundled:!!subject,questionCount:!published&&ids&&ids.every(id=>typeof id==='string'&&id)?new Set(ids).size:null,
         coverage:coverage(ids,rows,reliable),accuracy:stats?.attempted>0?stats.accuracy:null,
         ...detail({key:module.key,subject:loaded?subject:null,learning,publishedComplete:loaded&&!published,historyComplete:reliable}),

@@ -1,4 +1,6 @@
-# Home carousel and mascot chat · local v174
+Latest owner correction (v175): Home waits for selected-module data/history before revealing the page. The five nearby options now occupy a one-topic scroll window with the supplied charcoal oval/outline-bolt treatment. Module aliases resolve the same palette as artwork; CS is purple and Materials uses the brighter emerald progress/border shades. Mouse/pen hover works on hybrid pointer devices. The module Back destination reuses the shared My Modules cards and white loading/ready states, preserving its existing route and selected semester. Native correction review: `.local-reports/home-v175/`. App: http://127.0.0.1:4173/ . Synthetic fixture: http://127.0.0.1:4276/home-chat-test .
+
+# Home carousel and mascot chat · local v175
 
 The 2026-11-15 correction supersedes the v173 appearance described below where noted:
 Home now uses at most five recent enrolled modules with outline icons, UP NEXT,

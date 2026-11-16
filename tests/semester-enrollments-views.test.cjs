@@ -75,3 +75,10 @@ test('catalog enrollment errors offer a readback retry on both catalog views',as
  vm.runInContext(handler,c);assert.equal(calls,1);
  c.state.screen='quiz';vm.runInContext(handler,c);assert.equal(calls,1,'retry is limited to enrollment views');
 });
+test('the semester return view reuses current My Modules cards and retains the selected semester',async()=>{
+ const {c}=await environment();c.window=c;c.state={curriculumSemester:'sem1'};c.getUserId=()=> 'synthetic-owner';c.curriculumHelpersReady=()=>true;
+ c.MoraEnrollments={snapshot:()=>modules('math')};c.MoraSemesterEnrollments={snapshot:()=>semester('sem1','sem2')};
+ const app=read('quiz_app.js');vm.runInContext(app.slice(app.indexOf('function renderCurriculumModules()'),app.indexOf('function renderCategorySubjects()')),c);
+ const page=c.renderCurriculumModules();assert.match(page,/modules-page enrolled-dashboard/);assert.match(page,/modules-tile/);assert.match(page,/data-enrolled-semester="sem1"/);
+ assert.doesNotMatch(page,/data-enrolled-semester="sem2"|lp-tile|Common Modules/);assert.match(page,/Add modules/);assert.match(page,/Unenroll/);
+});

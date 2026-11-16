@@ -312,6 +312,17 @@
         720
       ],
       "notes": "Owner recording 2026-11-15; selected elevation persists, hover does not transfer character. Source video remains owner-owned."
+    },
+    {
+      "id": "owner-home-topic-window",
+      "path": "docs/design/references/owner-home-topic-window.png",
+      "status": "owner-selected-design-input",
+      "sha256": "0c9b69dcd9052b55891950618dfe6a826eec0e0054c408e644ed8e04200eebcb",
+      "pixels": [
+        1015,
+        633
+      ],
+      "notes": "Owner correction: charcoal oval with outline bolt; one visible topic with scrolling; brighter module palette. Actual data and current Mora icons remain authoritative."
     }
   ]
 }
