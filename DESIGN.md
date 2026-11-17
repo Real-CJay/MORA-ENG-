@@ -266,15 +266,39 @@ item; phone centers are 72/128px. User selection alone rotates the carousel.
 Use ⚡ UP NEXT and a real topic. Prefer the recent unfinished topic when identified,
 then the first incomplete/available one. Show previous, recent and next two topics
 (fill at boundaries without duplicates), then Mixed practice. Keep these five
-options in a 112px-high scroll window with 112px rows: only one topic is fully
-visible at once. Start on the selected topic and preserve scroll during
-same-account refreshes. The selected Home platform is the reference charcoal
+options in a paired scroll preview (`owner-home-paired-snap`, 2026-11-16),
+superseding the v175 single-row window. Use 88px rows in a 176px window on desktop,
+and 96px rows in a 192px window below 720px. Long labels may grow all rows and the
+two-row window together. Retain mandatory vertical snapping and
+`scroll-snap-stop: always`; coalesce wheel input while advancing to the adjacent
+pair. Clamp the end to the final two real options, never Mixed practice alone or
+a blank row.
+
+Use a top/bottom opacity mask solely for edge fading, not a gradient background.
+Grow/remove each fade continuously with the remaining overflow; remove the top
+fade at the start and the bottom fade at the end. The selected topic is prominent
+and the neighbor quieter. Scrolling and keyboard focus alone never change the
+selection or Continue Practice destination. Retain the first visible topic's
+identity through same-account rerenders and row-size/viewport changes. Preserve
+native touch scrolling, keyboard activation and reduced motion.
+The selected Home platform is the reference charcoal
 oval with a module-colored outline bolt; other Home platforms are quiet gray
 ovals. Keep the large module-page platforms separate. Home remains Topic
 Mastery only: no paper-origin inference or new tracking storage. Keep all topics
 available on the module page. Continue Practice uses the selected topic's existing
 practice/timer flow; Mixed practice uses its existing setup; Browse modules opens
 Browse directly. Guest/unenrolled states keep Sign in/Choose your modules.
+
+For desktop widths of at least 1000px and viewport heights up to 900px, use 20px
+top padding, the 64px greeting/carousel row and 16px before the shared card row.
+Use 448px minimum card heights, 28px feature-card padding and tighter internal
+gaps; hide only the empty progress-status spacer. Compact activity spacing while
+retaining its font sizes and statistics. Use 24px before My semesters, 12px below
+its heading and 24px bottom padding. Keep card tops, carousel and actions aligned.
+The current dashboard and first semester row must fit at 1536×800 CSS pixels
+(the owner's roughly 125% scaled 1920-wide display). Verify native 1920×1014 and
+1920×1200 too. Extra semesters, long labels and visible errors may extend the page
+naturally; never clip content or shrink typography to force a fit.
 
 Use DAY STREAK / KEEP IT UP!, real consecutive-day streak and weekday activity.
 The activity bar represents existing automatic accuracy, displayed simply as

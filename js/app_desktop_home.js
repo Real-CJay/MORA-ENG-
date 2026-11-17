@@ -13,7 +13,7 @@
   let ownerKey;
   let confirmed;
   let selectedKey;
-  let currentData, mountedContainer, assetsState='idle';
+  let currentData, mountedContainer, assetsState='idle', releasePreview;
   const loads = new Map();
   const details = new Map(), topicChoices=new Map(), topicScroll=new Map(), failedAssets=new Set();
   let prefetching=false;
@@ -33,10 +33,65 @@
     let timer;Promise.race([Promise.all(tasks),new Promise(resolve=>{timer=setTimeout(resolve,1500);})]).finally(()=>{clearTimeout(timer);assetsState='ready';refreshPanel();});
   }
   function preparePreview(root){
+    releasePreview?.();
     const viewport=root.querySelector('[data-home-topics]');if(!viewport)return;
-    const key=viewport.dataset.homeTopics,selected=viewport.querySelector('[aria-pressed=true]');
-    viewport.scrollTop=topicScroll.get(key)??(selected?selected.offsetTop:0);
-    viewport.addEventListener('scroll',()=>topicScroll.set(key,viewport.scrollTop),{passive:true});
+    const key=viewport.dataset.homeTopics,buttons=[...viewport.querySelectorAll('[data-home-topic]')];
+    let rowHeight=0,width=0,frame,observer,disposed=false,wheelTarget=null,wheelDirection=0,wheelTimer;
+    const lastPair=()=>Math.max(0,buttons.length-2);
+    const firstIndex=()=>Math.max(0,Math.min(lastPair(),Math.round(viewport.scrollTop/(rowHeight||1))));
+    function paint(){
+      frame=undefined;if(disposed)return;
+      const remaining=Math.max(0,viewport.scrollHeight-viewport.clientHeight-viewport.scrollTop);
+      viewport.style.setProperty('--topic-fade-top',Math.min(32,Math.max(0,viewport.scrollTop))+'px');
+      viewport.style.setProperty('--topic-fade-bottom',Math.min(64,remaining)+'px');
+    }
+    function schedule(){if(frame===undefined)frame=window.requestAnimationFrame(paint);}
+    function layout(){
+      if(!viewport.isConnected){cleanup();return;}
+      const base=parseFloat(window.getComputedStyle(viewport).getPropertyValue('--home-topic-base'))||88;
+      const padding=buttons[0]?window.getComputedStyle(buttons[0]):null;
+      const insets=padding?parseFloat(padding.paddingTop)+parseFloat(padding.paddingBottom):16;
+      const height=Math.max(base,...buttons.map(button=>(button.querySelector('.home-topic-label')?.scrollHeight||0)+insets));
+      const nextWidth=viewport.clientWidth;
+      if(height!==rowHeight||nextWidth!==width){
+        finishWheel();
+        const remembered=topicScroll.get(key)||viewport.querySelector('[aria-pressed=true]')?.dataset.homeTopic;
+        const index=Math.max(0,Math.min(lastPair(),buttons.findIndex(button=>button.dataset.homeTopic===remembered)));
+        rowHeight=height;width=nextWidth;viewport.style.setProperty('--home-topic-row',height+'px');
+        viewport.scrollTop=index*height;
+      }
+      paint();
+    }
+    function scroll(){
+      if(buttons.length)topicScroll.set(key,buttons[firstIndex()].dataset.homeTopic);
+      if(wheelTarget!==null&&Math.abs(viewport.scrollTop-wheelTarget*rowHeight)<1)finishWheel();
+      schedule();
+    }
+    function finishWheel(){wheelTarget=null;window.clearTimeout(wheelTimer);}
+    function wheel(event){
+      if(event.ctrlKey||event.metaKey||!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY)||buttons.length<3)return;
+      // Keep a wheel burst within the adjacent native snap; touch stays browser-owned.
+      event.preventDefault();const direction=Math.sign(event.deltaY);
+      if(wheelTarget!==null&&direction===wheelDirection)return;
+      const index=direction>0?Math.floor((viewport.scrollTop+.5)/rowHeight)+1:Math.ceil((viewport.scrollTop-.5)/rowHeight)-1;
+      const target=Math.max(0,Math.min(lastPair(),index));
+      if(Math.abs(viewport.scrollTop-target*rowHeight)<1)return;
+      wheelTarget=target;wheelDirection=direction;window.clearTimeout(wheelTimer);
+      viewport.scrollTo({top:target*rowHeight,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      wheelTimer=window.setTimeout(finishWheel,500);
+    }
+    function cleanup(){
+      if(disposed)return;disposed=true;observer?.disconnect();viewport.removeEventListener('scroll',scroll);
+      viewport.removeEventListener('wheel',wheel);viewport.removeEventListener('scrollend',finishWheel);finishWheel();
+      if(frame!==undefined)window.cancelAnimationFrame(frame);
+      if(releasePreview===cleanup)releasePreview=undefined;
+    }
+    releasePreview=cleanup;layout();viewport.addEventListener('scroll',scroll,{passive:true});
+    viewport.addEventListener('wheel',wheel,{passive:false});viewport.addEventListener('scrollend',finishWheel);
+    if(typeof window.ResizeObserver==='function'){
+      observer=new window.ResizeObserver(layout);observer.observe(viewport);
+      for(const label of viewport.querySelectorAll('.home-topic-label'))observer.observe(label);
+    }
     for(const button of root.querySelectorAll('[data-home-module],[data-home-topic]')){
       button.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')button.dataset.homeHover='';});
       button.addEventListener('pointerleave',()=>{delete button.dataset.homeHover;});
@@ -101,8 +156,8 @@
     const topics=module.topics||[], chosen=topicChoices.get(module.key)||module.featuredKey||topics[0]?.key;
     const topic=topics.find(t=>t.key===chosen), mixed=chosen==='mixed';
     const preview=window.MoraHomeModel?.windowTopics(topics,topic?.key)||topics.slice(0,4);
-    const rows=preview.map(t=>'<button type="button" data-home-topic="'+escape(t.key)+'" aria-pressed="'+(chosen===t.key)+'">'+topicPlatform(chosen===t.key)+'<span>'+escape(t.label)+'</span><i aria-label="'+(t.completed?'All questions attempted':'Available')+'">'+(t.completed?'✓':'')+'</i></button>').join('')+
-      (topics.length?'<button type="button" data-home-topic="mixed" aria-pressed="'+mixed+'">'+topicPlatform(mixed)+'<span>Mixed practice</span><i aria-hidden="true"></i></button>':'');
+    const rows=preview.map(t=>'<button type="button" data-home-topic="'+escape(t.key)+'" aria-pressed="'+(chosen===t.key)+'">'+topicPlatform(chosen===t.key)+'<span class="home-topic-label">'+escape(t.label)+'</span><i aria-label="'+(t.completed?'All questions attempted':'Available')+'">'+(t.completed?'✓':'')+'</i></button>').join('')+
+      (topics.length?'<button type="button" data-home-topic="mixed" aria-pressed="'+mixed+'">'+topicPlatform(mixed)+'<span class="home-topic-label">Mixed practice</span><i aria-hidden="true"></i></button>':'');
     return '<article class="study-home-continue home-module-card" style="--home-color:'+color+';--home-ink:'+ink+';--home-tint:'+tint+';--home-border:'+border+';--home-bar:'+bar+';--home-button:'+button+'">'+
       '<div class="home-module-content"><span class="home-module-kicker">'+bolt+' UP NEXT</span><div class="home-title-slot"><h2>'+escape(mixed?'Mixed practice':topic?.label||module.label)+'</h2><p class="home-module-context">'+escape(module.label)+(topic?' <b>·</b> Topic '+(topics.indexOf(topic)+1):'')+'</p></div>'+
       '<div class="home-coverage" '+(loading?'aria-busy="true"':'')+'><div><span>PROGRESS</span><strong>'+ (c?number(c.attempted)+' / '+number(c.total)+' Q’S':'— / — Q’S')+'</strong></div>'+meter(c?.percent??null,'Progress')+

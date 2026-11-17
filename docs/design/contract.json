@@ -152,7 +152,8 @@
         "owner-home-brilliant",
         "owner-home-up-next",
         "owner-home-metrics",
-        "owner-home-topic-window"
+        "owner-home-topic-window",
+        "owner-home-paired-snap"
       ],
       "cases": [
         "ready",
@@ -162,7 +163,15 @@
         "error",
         "carousel",
         "coverage-unknown",
-        "topic-preview"
+        "topic-preview",
+        "paired-snap",
+        "edge-fade",
+        "desktop-fit",
+        "keyboard",
+        "touch",
+        "reduced-motion",
+        "resize",
+        "long-title"
       ]
     },
     "modules": {

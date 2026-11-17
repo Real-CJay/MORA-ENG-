@@ -1,6 +1,33 @@
-Latest owner correction (v175): Home waits for selected-module data/history before revealing the page. The five nearby options now occupy a one-topic scroll window with the supplied charcoal oval/outline-bolt treatment. Module aliases resolve the same palette as artwork; CS is purple and Materials uses the brighter emerald progress/border shades. Mouse/pen hover works on hybrid pointer devices. The module Back destination reuses the shared My Modules cards and white loading/ready states, preserving its existing route and selected semester. Native correction review: `.local-reports/home-v175/`. App: http://127.0.0.1:4173/ . Synthetic fixture: http://127.0.0.1:4276/home-chat-test .
+# Home carousel and mascot chat · local v176
 
-# Home carousel and mascot chat · local v175
+Latest owner correction (2026-11-16): retain snapping with two neighboring options,
+88px rows in a 176px window (96/192px below 720px). The final snap shows the last
+two real options. Opacity masks fade the top and bottom edges only while there is
+content beyond that edge. Large wheel inputs advance to the adjacent pair and
+rapid input is coalesced while a step settles. Touch uses native mandatory snap
+and `scroll-snap-stop: always`. Browsing never changes Continue Practice's selected
+destination. Retain the visible pair by topic identity through refresh and resize;
+long labels grow both rows together.
+
+Compact desktop spacing applies from 1000px wide when the viewport is at most
+900px tall. At 1536×800 CSS pixels, Home and its first semester row fit without
+page scrolling. Extra semesters, long content and visible errors may grow the
+page normally. Fonts, figures and the selected charcoal bolt platform are retained.
+Native review and before/after captures: `.local-reports/home-v176/review.html`.
+Run `node tests/home-v176.browser.cjs` against the opt-in fixture on port 4276.
+It checks eight sizes, including 1920×1014/1200, snapping, edge fades, keyboard,
+touch, reduced motion, pair retention, long labels and desktop fit. Compatibility
+and the broader Home/chat/platform regression remain separate gates.
+
+App: http://127.0.0.1:4173/ . Synthetic fixture:
+http://127.0.0.1:4276/home-chat-test . Both are local only.
+
+The v175 behavior remains: Home waits for selected-module data/history before
+revealing the page. Module aliases resolve the artwork palette; CS is purple and
+Materials uses brighter emerald progress/border shades. Mouse/pen hover works on
+hybrid devices. Module Back reuses white My Modules cards and loading states,
+preserving its route and selected semester. The v176 paired preview supersedes
+v175's single-row interpretation; existing reference IDs and statuses are retained.
 
 The 2026-11-15 correction supersedes the v173 appearance described below where noted:
 Home now uses at most five recent enrolled modules with outline icons, UP NEXT,
@@ -11,7 +38,8 @@ contain no accuracy figure. No activity-origin storage or paper suggestions were
 
 Existing verified delivery/history readers load the selected module first and
 prefetch the other roster modules sequentially, within a 20-second per-module read
-deadline. Known bundled topics can appear before remote coverage finishes. Numeric coverage requires complete
+deadline. Selected-module sources and history must settle before Home is revealed.
+Numeric coverage requires complete
 identities and history; offline saved sources may show topics without claiming a
 complete inventory. The old persistent loading marker is removed. New snapshot or
 curriculum revisions invalidate in-memory details; account/navigation guards discard
@@ -28,7 +56,7 @@ no animation-test UI; the existing lab retains its inspection controls.
 All transitions must flow smoothly both ways, including interrupted motion. Native
 review artifacts for this correction are under `.local-reports/home-v174/`.
 
-For the current synthetic review, open http://127.0.0.1:4275/home-chat-test .
+For the current synthetic review, open http://127.0.0.1:4276/home-chat-test .
 The normal app remains http://127.0.0.1:4173/ . On Home, select one of the five
 outline module icons, select a nearby topic, then Continue Practice. Mixed practice
 uses the existing multi-unit setup; Browse modules opens the existing catalog.

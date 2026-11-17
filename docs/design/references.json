@@ -323,6 +323,17 @@
         633
       ],
       "notes": "Owner correction: charcoal oval with outline bolt; one visible topic with scrolling; brighter module palette. Actual data and current Mora icons remain authoritative."
+    },
+    {
+      "id": "owner-home-paired-snap",
+      "path": "docs/design/references/owner-home-paired-snap.png",
+      "status": "owner-selected-design-input",
+      "sha256": "4dea0ffd258fc473af3da218d0b89adbc6f9ce352e2d2d9f8bec8e27cb448b89",
+      "pixels": [
+        706,
+        568
+      ],
+      "notes": "Owner correction 2026-11-16: two neighboring topics at each snap with edge fades. Supersedes the single-row interpretation of owner-home-topic-window. Recording 16.11.2026_11.52.26_REC.mp4 inspected for fading/scroll behavior and scaled viewport; owner originals remain unchanged. Retain Mora icons, Inter and actual data. Not an approved finished implementation."
     }
   ]
 }

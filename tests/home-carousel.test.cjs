@@ -2,6 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {JSDOM}=require('jsdom');
 function fixture(){
   const dom=new JSDOM('<div id="app"></div>');dom.window.matchMedia=()=>({matches:true,addEventListener(){}});
+  dom.window.requestAnimationFrame=callback=>dom.window.setTimeout(callback,0);dom.window.cancelAnimationFrame=id=>dom.window.clearTimeout(id);
   const visits=[],opens=[],c={window:dom.window,document:dom.window.document,Promise,
     navigateDesktopPage:route=>visits.push(route),openCurriculumModule:(...args)=>opens.push(args),openHomePractice:(m,t)=>opens.push([m.key,t?.key])};
   vm.createContext(c);for(const name of ['app_enrolled_dashboard','app_home_model','app_desktop_home'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),c);
@@ -75,6 +76,29 @@ test('Home selection uses a bolt on a charcoal platform and keeps the other topi
  const f=fixture();try{f.paint();const preview=f.c.document.querySelector('[data-home-topics]');
   assert.equal(preview.querySelectorAll('.home-topic-symbol-active').length,1);assert.ok(preview.querySelector('[aria-pressed=true] .home-topic-symbol svg'));
   assert.equal(preview.querySelector('.mora-path-platform'),null);assert.ok(preview.querySelector('[data-home-topic=mixed]'));
+ }finally{f.dom.window.close();}
+});
+test('paired previews retain the visible pair across refresh/resize, clamp the final pair, and keep wheel browsing separate from selection',()=>{
+ const f=fixture();try{
+  let width=448,labelHeight=24,resize;
+  const proto=f.dom.window.HTMLElement.prototype,row=e=>parseFloat(e.closest('[data-home-topics]')?.style.getPropertyValue('--home-topic-row'))||88;
+  Object.defineProperties(proto,{
+   clientWidth:{configurable:true,get(){return width}},
+   clientHeight:{configurable:true,get(){return this.hasAttribute('data-home-topics')?row(this)*2:0}},
+   scrollHeight:{configurable:true,get(){return this.hasAttribute('data-home-topics')?this.querySelectorAll('button').length*row(this):this.classList.contains('home-topic-label')?labelHeight:0}}
+  });
+  f.dom.window.ResizeObserver=class{constructor(callback){resize=callback}observe(){}disconnect(){}};
+  const topics=['a','b','c','d'].map((key,i)=>({key,unitKey:i+1,label:'Synthetic '+key,count:2}));
+  f.data={...f.data,modules:[{...f.data.modules[0],topics,featuredKey:'b'}]};f.paint();
+  let viewport=f.c.document.querySelector('[data-home-topics]');assert.equal(viewport.scrollTop,88);
+  const wire=()=>{viewport.scrollTo=({top})=>{viewport.scrollTop=Math.max(0,Math.min(viewport.scrollHeight-viewport.clientHeight,top));viewport.dispatchEvent(new f.dom.window.Event('scroll'));}};wire();
+  viewport.dispatchEvent(new f.dom.window.WheelEvent('wheel',{deltaY:1000,cancelable:true}));assert.equal(viewport.scrollTop,176);
+  f.c.document.querySelector('[data-home-practice]').click();assert.deepEqual(f.opens,[['math','b']]);
+  f.data={...f.data,answered:9};f.paint();viewport=f.c.document.querySelector('[data-home-topics]');wire();assert.equal(viewport.scrollTop,176);
+  viewport.style.setProperty('--home-topic-base','96px');width=312;resize();assert.equal(viewport.scrollTop,192);assert.equal(viewport.clientHeight,192);
+  labelHeight=140;resize();const height=parseFloat(viewport.style.getPropertyValue('--home-topic-row'));assert.ok(height>=140);assert.equal(viewport.scrollTop,height*2);assert.equal(viewport.clientHeight,height*2);
+  const zoom=new f.dom.window.WheelEvent('wheel',{deltaY:100,ctrlKey:true,cancelable:true});viewport.dispatchEvent(zoom);assert.equal(zoom.defaultPrevented,false);
+  f.c.document.querySelector('[data-home-topic=mixed]').click();viewport=f.c.document.querySelector('[data-home-topics]');assert.equal(viewport.scrollTop,parseFloat(viewport.style.getPropertyValue('--home-topic-row'))*3);assert.equal(viewport.querySelectorAll('button').length,5);
  }finally{f.dom.window.close();}
 });
 test('production mascot assets retain pinned hashes and include the approved platform reactions',()=>{
