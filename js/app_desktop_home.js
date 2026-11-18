@@ -21,11 +21,11 @@
   const bolt='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z" fill="currentColor"/></svg>';
   const icon=m=>window.MoraEnrollmentCatalog?.moduleIcon(m.key,m.label)||exploreArt;
   const merged=m=>({...m,...details.get(m.key)});
-  function prepareAssets(data){
+  function prepareAssets(){
     if(assetsState!=='idle')return;
     if(!document.fonts||!window.Image){assetsState='ready';return;}
-    assetsState='loading';const template=document.createElement('template');template.innerHTML=data.semesterCards||'';
-    const files=new Set(['/assets/mora-design/v1/home-bulb.svg','/assets/mora-design/v1/home-target.svg',...[...template.content.querySelectorAll('img')].map(img=>img.getAttribute('src'))]);
+    assetsState='loading';
+    const files=['/assets/mora-design/v1/home-bulb.svg','/assets/mora-design/v1/home-target.svg'];
     const tasks=[...files].filter(Boolean).map(src=>new Promise(resolve=>{
       const img=new window.Image();img.onload=()=>resolve();img.onerror=()=>{failedAssets.add(src);resolve();};img.src=src;
     }));
@@ -113,7 +113,7 @@
       const date = new Date(range.start);
       date.setDate(date.getDate() + i);
       const done = week.days.has([date.getFullYear(), date.getMonth(), date.getDate()].join('-'));
-      return '<div role="listitem" aria-label="'+day+(done?': practiced':': no practice')+'"><span aria-hidden="true">'+day[0]+'</span><b aria-hidden="true" class="'+(done?'done':'')+'">'+(done?'✓':'·')+'</b></div>';
+      return '<div role="listitem" aria-label="'+day+(done?': practiced':': no practice')+'"><span aria-hidden="true">'+day[0]+'</span><b aria-hidden="true" class="'+(done?'done':'')+'">'+(done?'✓':'')+'</b></div>';
     }).join('') + '</div>' : '';
     const count = unknown ? '—' : number(data.streak);
     const accuracy = unknown || !Number(data.answered) || data.accuracy === null ? '—' : number(data.accuracy)+'%';
@@ -137,18 +137,19 @@
   function feature(data) {
     const modules=data.modules||[], module=modules.find(m=>m.key===selectedKey);
     if (!module) {
-      const failed=data.signedIn&&data.moduleStatus==='error';
-      return '<section class="study-home-feature"><div class="study-home-continue home-empty-feature"><div class="study-home-art">'+exploreArt+'</div><h2>'+
+      const semesterFailed=data.semesterStatus==='error';
+      const failed=semesterFailed||(data.signedIn&&data.moduleStatus==='error');
+      return '<section class="study-home-feature" id="subjectCards"><div class="study-home-continue home-empty-feature"><div class="study-home-art">'+exploreArt+'</div><h2>'+
         (failed?'Your modules are unavailable':data.signedIn?'Your next practice starts here':'Your study space')+'</h2><p>'+
-        (failed?'Your enrollment could not be checked. Retry to load your modules.':data.signedIn?'Choose your semester and modules to make this space yours.':'Sign in to see your modules and track your study activity.')+'</p>'+
-        '<button type="button" class="study-primary" '+(failed?'data-home-retry="modules"':data.signedIn?'data-desktop-home-route="dashboard"':'data-home-sign-in')+'>'+
+        (semesterFailed?escape(data.semesterError||'Your semester enrollment could not be checked. Retry to load your modules.'):failed?'Your enrollment could not be checked. Retry to load your modules.':data.signedIn?'Choose your semester and modules to make this space yours.':'Sign in to see your modules and track your study activity.')+'</p>'+
+        '<button type="button" class="study-primary" '+(failed?'data-home-retry="'+(semesterFailed?'semesters':'modules')+'"':data.signedIn?'data-desktop-home-route="dashboard"':'data-home-sign-in')+'>'+
         (failed?'Retry modules':data.signedIn?'Choose your modules':'Sign in')+'</button></div></section>';
     }
     const index=modules.indexOf(module);
     const carousel='<div class="home-carousel" role="group" aria-label="Your enrolled modules">'+modules.map((m,i)=>
       '<button type="button" data-home-module="'+escape(m.key)+'" aria-label="'+escape(m.label)+'" aria-pressed="'+(i===index)+'">'+
       icon(m)+'</button>').join('')+'</div>';
-    return '<section class="study-home-feature">'+carousel+'<div class="home-feature-slot" aria-live="polite">'+panel(merged(module))+'</div></section>';
+    return '<section class="study-home-feature" id="subjectCards">'+carousel+'<div class="home-feature-slot" aria-live="polite">'+panel(merged(module))+'</div></section>';
   }
   function panel(module) {
     const [color,ink,tint,border='#C7D2FE',bar=color,button=ink]=window.MoraDesktopUI?.moduleTheme(module.key,module.label)||module.palette||['#3B5BFF','#253ECC','#EEF2FF'];
@@ -230,17 +231,6 @@
     }
   }
 
-  function semesterSection(data) {
-    const unavailable = data.semesterStatus === 'error';
-    const message = unavailable ? (data.semesterError || 'Semester enrollment could not be checked.') :
-      data.signedIn ? 'Join a semester to see it here.' : 'Sign in to save your semester selections.';
-    const fallback = '<div class="study-empty"><p '+(unavailable?'role="alert"':'role="status"')+'>'+escape(message)+'</p>'+
-      (unavailable?'<button type="button" data-home-retry="semesters">Retry semesters</button>':'')+'</div>';
-    return '<section class="study-home-semesters" id="subjectCards"><div class="study-section-heading"><h2>My semesters</h2><span>'+
-      (unavailable?'Unavailable':data.signedIn?number(data.semesterCount)+' enrolled':'')+
-      '</span></div><div class="study-home-semester-list">'+(data.semesterCards||fallback)+'</div></section>';
-  }
-
   function semesterRow({id, label, description, status, unavailable}) {
     const tag = unavailable ? 'div' : 'button';
     const attributes = unavailable ? ' aria-disabled="true"' : ' type="button" data-curriculum-semester="'+escape(id)+'"';
@@ -262,7 +252,7 @@
     if(revision!==data.progressRevision){revision=data.progressRevision;loads.clear();details.clear();++readEpoch;}
     currentData=data;
     if (!(data.modules||[]).some(m=>m.key===selectedKey)) selectedKey=window.MoraHomeModel?.initial(data.modules||[],data.sessions);
-    prepareAssets(data);prepareSelected();
+    prepareAssets();prepareSelected();
     const selected=data.modules?.find(m=>m.key===selectedKey),selectedData=selected&&merged(selected);
     if(assetsState==='loading'||(selected&&data.loadModule&&(!selectedData.detailReady||selectedData.inventoryLoaded===false)&&!['ready','error'].includes(loads.get(selected.key))))return placeholder;
     const html = '<main class="study-home"><header class="study-home-heading"><h1>'+
@@ -270,7 +260,7 @@
       '<div class="study-home-grid">'+
       activity(data)+feature(data)+'</div>'+
       (data.curriculumError?'<p class="study-home-notice" role="alert">'+escape(data.curriculumError)+'</p>':'')+
-      semesterSection(data)+'</main>';
+      '</main>';
     if (!data.unavailable) confirmed = html;
     return html;
   }

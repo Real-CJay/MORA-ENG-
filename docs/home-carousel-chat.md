@@ -1,23 +1,29 @@
-# Home carousel and mascot chat · local v176
+# Home carousel and mascot chat · local v177
 
-Latest owner correction (2026-11-16): retain snapping with two neighboring options,
-88px rows in a 176px window (96/192px below 720px). The final snap shows the last
-two real options. Opacity masks fade the top and bottom edges only while there is
-content beyond that edge. Large wheel inputs advance to the adjacent pair and
-rapid input is coalesced while a step settles. Touch uses native mandatory snap
-and `scroll-snap-stop: always`. Browsing never changes Continue Practice's selected
-destination. Retain the visible pair by topic identity through refresh and resize;
-long labels grow both rows together.
+Latest owner correction (2026-11-17): Home uses the spacious card treatment from
+`owner-home-spacious-cards`: 40px desktop feature insets, 32px at split widths and
+24px on phones. Desktop page-top spacing is 40px, the greeting/carousel reserve
+64px, the gap before cards 32px, and page-bottom spacing 48px. Feature titles use
+30/36px bundled Mora Inter at weight 900; streaks and statistics keep their strong
+numeral hierarchy. Weekday markers, a neutral three-line divider, quiet borders
+and larger group/action gaps follow the new input. Small captions keep readable
+neutral contrast. The Mora wordmark, icons, data and handlers remain authoritative.
 
-Compact desktop spacing applies from 1000px wide when the viewport is at most
-900px tall. At 1536×800 CSS pixels, Home and its first semester row fit without
-page scrolling. Extra semesters, long content and visible errors may grow the
-page normally. Fonts, figures and the selected charcoal bolt platform are retained.
-Native review and before/after captures: `.local-reports/home-v176/review.html`.
-Run `node tests/home-v176.browser.cjs` against the opt-in fixture on port 4276.
-It checks eight sizes, including 1920×1014/1200, snapping, edge fades, keyboard,
-touch, reduced motion, pair retention, long labels and desktop fit. Compatibility
-and the broader Home/chat/platform regression remain separate gates.
+**My semesters is removed from Home and its loading placeholder.** Enrollment
+management remains in My Modules. Home's existing enrolled carousel, Continue
+Practice, Browse modules, guest/unenrolled outcomes and Retry behavior remain.
+
+The preview retains 88px rows in a 176px window (96/192px below 720px), mandatory
+paired snapping, edge fades and final-pair clamping. Its native scrollbar, arrows
+and gutter are hidden; wheel, keyboard and touch scrolling stay active. Browsing
+never changes the selected practice destination. Long labels can grow both rows.
+
+Review: `.local-reports/home-v177/review.html`. Run
+`node tests/home-v176.browser.cjs` for the current paired-window/card checks. The
+historical driver filename is retained so existing verification entry points keep
+working; current reports default to `home-v177`. The broader Home/chat/platform
+regression is separate. The regular 1536×800 and 1920-wide views still fit; long
+text, manual statistics and errors may extend the page normally.
 
 App: http://127.0.0.1:4173/ . Synthetic fixture:
 http://127.0.0.1:4276/home-chat-test . Both are local only.

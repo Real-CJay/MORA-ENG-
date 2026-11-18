@@ -334,6 +334,17 @@
         568
       ],
       "notes": "Owner correction 2026-11-16: two neighboring topics at each snap with edge fades. Supersedes the single-row interpretation of owner-home-topic-window. Recording 16.11.2026_11.52.26_REC.mp4 inspected for fading/scroll behavior and scaled viewport; owner originals remain unchanged. Retain Mora icons, Inter and actual data. Not an approved finished implementation."
+    },
+    {
+      "id": "owner-home-spacious-cards",
+      "path": "docs/design/references/owner-home-spacious-cards.png",
+      "status": "owner-selected-design-input",
+      "sha256": "e6b6d1c42c5bbab291680e38431eb53e9b8798d8da7cf460c8bdf95fd2469959",
+      "pixels": [
+        1678,
+        650
+      ],
+      "notes": "Owner correction 2026-11-17: spacious card insets and section gaps, heavier feature title and statistic hierarchy, quiet neutral borders, weekday markers and divider. Remove My semesters from Home and hide its topic scrollbar while retaining paired snapping/fades and input. Keep Mora logo, bundled Inter, existing icons, real counts and existing navigation. Screenshot typography/composition input, not a finished implementation approval."
     }
   ]
 }

@@ -15,11 +15,12 @@ function fixture(){
  const app=fs.readFileSync('quiz_app.js','utf8');vm.runInContext(app.slice(app.indexOf('function renderLanding()'),app.indexOf('function renderEnrollmentCatalog()')),c);
  return {c,dom,visits,setMembership:v=>{membership=v},signIn:()=>{signed=true;c.authReady=true;c.authGeneration++},paint:()=>{const html=c.renderLanding();dom.window.document.body.innerHTML=html;return html}};
 }
-test('real desktop landing retains pending and error states instead of reporting zero enrollments',()=>{
+test('real desktop landing retains pending/error recovery and omits the removed semester section',()=>{
  const f=fixture();try{let html=f.paint();assert.match(html,/Loading Home/);assert.doesNotMatch(html,/0 enrolled|Explore modules/);
- f.c.authReady=true;f.setMembership({status:'error',ids:[],error:'Membership unavailable'});html=f.paint();assert.match(html,/Unavailable/);assert.match(html,/Membership unavailable/);
- f.signIn();f.setMembership({status:'ready',ids:[]});assert.match(f.paint(),/0 enrolled/);assert.match(f.paint(),/Join a semester/);
- f.setMembership({status:'ready',ids:['sem1']});html=f.paint();assert.match(html,/1 enrolled/);assert.match(html,/Synthetic semester/);assert.match(html,/data-curriculum-semester="sem1"/);}finally{f.dom.window.close()}
+ f.c.authReady=true;f.setMembership({status:'error',ids:[],error:'Membership unavailable'});html=f.paint();assert.match(html,/Your modules are unavailable/);assert.match(html,/Membership unavailable/);
+ let reads=0;f.c.window.MoraSemesterEnrollments.refresh=()=>{reads++};f.dom.window.document.querySelector('[data-home-retry=semesters]').click();assert.equal(reads,1,'Retry keeps the existing semester enrollment reader');
+ f.signIn();f.setMembership({status:'ready',ids:[]});html=f.paint();assert.match(html,/Choose your modules/);assert.doesNotMatch(html,/0 enrolled|Join a semester|My semesters/);
+ f.setMembership({status:'ready',ids:['sem1']});html=f.paint();assert.match(html,/Choose your modules/);assert.doesNotMatch(html,/1 enrolled|Synthetic semester|data-curriculum-semester=/);}finally{f.dom.window.close()}
 });
 test('desktop Home escapes account labels and routes the empty enrolled view to My Modules',()=>{
  const f=fixture();try{f.signIn();f.setMembership({status:'ready',ids:['sem1']});const html=f.paint();assert(!html.includes('<img src=x'));assert.match(html,/&lt;img/);

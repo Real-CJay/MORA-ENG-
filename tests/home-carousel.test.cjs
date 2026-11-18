@@ -78,6 +78,18 @@ test('Home selection uses a bolt on a charcoal platform and keeps the other topi
   assert.equal(preview.querySelector('.mora-path-platform'),null);assert.ok(preview.querySelector('[data-home-topic=mixed]'));
  }finally{f.dom.window.close();}
 });
+test('Home omits semester rows and their placeholder while retaining module choices and data errors',()=>{
+ const f=fixture();try{
+  f.data={...f.data,semesterCards:f.win.MoraDesktopHome.semesterRow({id:'sem1',label:'Synthetic semester',description:'Synthetic description',status:'Selected'}),semesterStatus:'error',semesterError:'Synthetic membership failure',curriculumError:'Synthetic curriculum unavailable'};
+  f.paint();const doc=f.c.document;
+  assert.equal(doc.querySelector('.study-home-semesters'),null);assert.equal(doc.querySelector('[data-curriculum-semester]'),null);
+  assert.doesNotMatch(doc.body.textContent,/My semesters|Synthetic semester/);assert.ok(doc.querySelector('[data-home-module]'));
+  const tutorialSelector=fs.readFileSync('quiz_app.js','utf8').match(/const APP_TUTORIAL_STEPS = \[\s*\{[\s\S]*?selector: '([^']+)'/)[1];
+  assert.ok(doc.querySelector(tutorialSelector)?.querySelector('.home-module-card'),'The existing onboarding selector must still target the module panel');
+  assert.match(doc.querySelector('[role=alert]').textContent,/Synthetic curriculum unavailable/);
+  assert.doesNotMatch(fs.readFileSync('index.html','utf8'),/class="study-home-skeleton-semester"/);
+ }finally{f.dom.window.close();}
+});
 test('paired previews retain the visible pair across refresh/resize, clamp the final pair, and keep wheel browsing separate from selection',()=>{
  const f=fixture();try{
   let width=448,labelHeight=24,resize;

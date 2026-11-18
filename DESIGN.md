@@ -1,6 +1,6 @@
 # Mora design contract
 
-Revision 1 · updated 2026-11-15 · design contract.
+Revision 1 · updated 2026-11-17 · design contract.
 
 Use this contract for scoped Mora UI work. The verified local baseline for this
 revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
@@ -11,6 +11,10 @@ revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
 - Use bundled Mora Inter and neutral surfaces. Keep the updated Home, Admin,
   Modules lists and study menus white, including with a saved dark preference.
   Use color for actions, real states and designated artwork.
+- Give section boxes a quiet, visible border and deliberate inner padding.
+  Keep headings, figures and controls away from the edge; use the
+  [section-card spacing rules](#section-card-borders-and-spacing) instead of
+  compressing their contents to fit an extra section.
 - Center labels and icons on a shared line. Keep [borders, focus and active
   underlines](#vertical-alignment-for-controls) from moving the label. Reuse
   the [shared header](#shared-desktop-shell)
@@ -164,9 +168,26 @@ existing safe KaTeX serif fonts; code uses `ui-monospace, Consolas, monospace`.
 JetBrains Mono/Fira Code are not assumed installed or bundled. There must be no
 network font dependency in the offline-critical shell.
 
-Spacing scale: 4, 8, 12, 16, 20, 24, 28, 32, 48, 64px. Ordinary corners 12px,
+Spacing scale: 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 64px. Ordinary corners 12px,
 support cards 16px, large feature cards 20px, dialogs 20px, action pills fully
 rounded. Avoid choosing new radii/gaps ad hoc for neighboring controls.
+
+### Section-card borders and spacing
+
+Reserve a 1px border in the box model; hover and keyboard focus must not move
+content. Keep ordinary section borders neutral (`#E2E8F0` on the current Home
+cards), with a subtle static shadow where the surface calls for elevation.
+Use 16px corners for support cards and 20px for feature cards unless a reviewed
+surface specifies another radius. Do not apply module accent colors to ordinary
+section borders; the module artwork tile may retain its themed outline.
+
+Use 24px side insets for supporting content and 40px for a roomy desktop feature
+card. Reduce feature insets to 32px at split widths and 24px on phones; keep long
+labels wrapping rather than squeezing typography. Use 24–32px between distinct
+content groups, 16px between parallel actions, and 32px between desktop section
+cards (24px at narrower widths). These are reusable rules for new/scoped section
+work, not authorization to restyle every existing page. Preserve the reviewed
+Modules, Admin and study-menu measurements where their specific rules differ.
 
 ### Vertical alignment for controls
 
@@ -253,7 +274,8 @@ owner-approved finished frame. Keep the crest, white canvas, bundled Inter and r
 Use a 1280px content cap, one-third activity / two-thirds featured card and 32px
 column gap; stack below 720px. Reserve 64px for the greeting and carousel with
 32px before the shared card row. The card tops must not move between selections.
-Match the TSX hierarchy: 28px bold greeting with 👋, 30/36 extra-bold topic title,
+Match the latest screenshot's hierarchy (`owner-home-spacious-cards`): 28px bold
+greeting with 👋, 30/36px topic title at weight 900,
 56px streak numeral, 24px statistic numerals and compact uppercase labels.
 
 Limit the revolving roster to five distinct confirmed enrolled modules, latest
@@ -281,6 +303,9 @@ and the neighbor quieter. Scrolling and keyboard focus alone never change the
 selection or Continue Practice destination. Retain the first visible topic's
 identity through same-account rerenders and row-size/viewport changes. Preserve
 native touch scrolling, keyboard activation and reduced motion.
+Hide the topic preview's scrollbar, including its arrows and reserved gutter;
+keep its native overflow, wheel/touch/keyboard input, mandatory snapping and
+edge fades. Never hide the page scrollbar or disable scrolling to achieve this.
 The selected Home platform is the reference charcoal
 oval with a module-colored outline bolt; other Home platforms are quiet gray
 ovals. Keep the large module-page platforms separate. Home remains Topic
@@ -289,21 +314,30 @@ available on the module page. Continue Practice uses the selected topic's existi
 practice/timer flow; Mixed practice uses its existing setup; Browse modules opens
 Browse directly. Guest/unenrolled states keep Sign in/Choose your modules.
 
-For desktop widths of at least 1000px and viewport heights up to 900px, use 20px
-top padding, the 64px greeting/carousel row and 16px before the shared card row.
-Use 448px minimum card heights, 28px feature-card padding and tighter internal
-gaps; hide only the empty progress-status spacer. Compact activity spacing while
-retaining its font sizes and statistics. Use 24px before My semesters, 12px below
-its heading and 24px bottom padding. Keep card tops, carousel and actions aligned.
-The current dashboard and first semester row must fit at 1536×800 CSS pixels
-(the owner's roughly 125% scaled 1920-wide display). Verify native 1920×1014 and
-1920×1200 too. Extra semesters, long labels and visible errors may extend the page
-naturally; never clip content or shrink typography to force a fit.
+The 2026-11-17 correction supersedes v176's compressed Home and semester row.
+Remove **My semesters** from Home, including its loading placeholder. Semester
+membership and management remain in My Modules; retain the Home carousel and
+Browse modules action. Keep the existing data readiness and Retry outcomes.
+
+Use 40px above the desktop greeting/carousel row, its 64px reserve, 32px before
+the cards and 48px below them. Use 516px minimum card heights, 40px feature-card
+insets and 32px top / 24px side and bottom insets for the activity card. At split
+widths use 32px feature insets and a 24px column gap. On phones use 24px page-top
+spacing and card insets, then 40px page-bottom spacing. Keep empty progress-status
+spacers hidden, but retain actual notices. Give the UP NEXT badge 24px before
+the title, the topic preview 24px above and 16px below, and actions a 16px gap.
+Keep card tops stable across module selections. Home should still fit the regular
+1536×800 and native 1920-wide review viewports; long content, manual statistics
+and errors may grow naturally. Never clip or shrink content to force a fit.
 
 Use DAY STREAK / KEEP IT UP!, real consecutive-day streak and weekday activity.
 The activity bar represents existing automatic accuracy, displayed simply as
 ACCURACY beside the supplied red target. QUESTIONS uses the supplied yellow bulb.
 Manual work stays separate. The module card contains no accuracy figure.
+Use the reference's bold weekday labels, quiet centered dots and colored bolt
+for actual practice days. Use a neutral three-line divider between the calendar
+and statistics; keep the Mora wordmark in the main header. Preserve actual
+streaks and counts instead of copying the reference's example numbers.
 
 PROGRESS and attempted / available Q’S measure unique attempted identities over
 the known complete module inventory; repeats never increase coverage. Preserve
