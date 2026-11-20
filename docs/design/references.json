@@ -345,6 +345,28 @@
         650
       ],
       "notes": "Owner correction 2026-11-17: spacious card insets and section gaps, heavier feature title and statistic hierarchy, quiet neutral borders, weekday markers and divider. Remove My semesters from Home and hide its topic scrollbar while retaining paired snapping/fades and input. Keep Mora logo, bundled Inter, existing icons, real counts and existing navigation. Screenshot typography/composition input, not a finished implementation approval."
+    },
+    {
+      "id": "owner-home-centered",
+      "path": "docs/design/references/owner-home-centered.png",
+      "status": "owner-selected-design-input",
+      "sha256": "16cad831f370280c26a765025e268c9cce27821c4da4ee5dd1d29d84ace3d094",
+      "pixels": [
+        1236,
+        342
+      ],
+      "notes": "2026-11-18 selected composition input from the owner recording: enlarged selected Mora logo centered on the white card top border; all five logos share one horizontal center line; centered module heading. Original video unchanged. Sizes and behavior are resolved in DESIGN.md; not finished-screen approval."
+    },
+    {
+      "id": "owner-home-context",
+      "path": "docs/design/references/owner-home-context.png",
+      "status": "owner-selected-design-input",
+      "sha256": "351e0f66c89246e8aedfb64188760d56af85f61901f27e81ddc6e94444b863c8",
+      "pixels": [
+        1015,
+        647
+      ],
+      "notes": "2026-11-18 metadata/type input: explicit semester number and topic number. Owner chose MODULE NAME as the large heading, overriding this screenshot topic title. Keep real module/semester identities and selected practice destination; not finished-screen approval."
     }
   ]
 }

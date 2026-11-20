@@ -1,32 +1,38 @@
-# Home carousel and mascot chat · local v177
+# Home carousel and mascot chat · local v178
 
-Latest owner correction (2026-11-17): Home uses the spacious card treatment from
-`owner-home-spacious-cards`: 40px desktop feature insets, 32px at split widths and
-24px on phones. Desktop page-top spacing is 40px, the greeting/carousel reserve
-64px, the gap before cards 32px, and page-bottom spacing 48px. Feature titles use
-30/36px bundled Mora Inter at weight 900; streaks and statistics keep their strong
-numeral hierarchy. Weekday markers, a neutral three-line divider, quiet borders
-and larger group/action gaps follow the new input. Small captions keep readable
-neutral contrast. The Mora wordmark, icons, data and handlers remain authoritative.
+Latest owner correction (2026-11-18): the large centered heading is the module
+name, with enrolled semester labels and the selected topic number beneath. For
+example: Materials Science / Semester 1 - Topic 7. Topic and Mixed practice
+selection never replace the module heading. Mixed practice has no topic number.
+Semester labels come from the existing confirmed curriculum placements in
+curriculum order; shared modules remain deduplicated. Missing context is marked
+unavailable, not guessed. Positive numeric unit keys take precedence over the
+full topic-order fallback; the five-item preview index is never a topic number.
 
-**My semesters is removed from Home and its loading placeholder.** Enrollment
-management remains in My Modules. Home's existing enrolled carousel, Continue
-Practice, Browse modules, guest/unenrolled outcomes and Retry behavior remain.
+The five-logo carousel straddles the module card's top border; both white cards
+share their top edge on two-column layouts. Visual tile sizes are 112/64/40px on
+desktop, 88/56/40px on phones. All centers stay on one line through selection,
+hover and interrupted movement. Tiles scale around their centers without a
+vertical hover lift. Split-width offsets keep all five visible and touch targets
+remain at least 44px. The large right-hand Home logo and its column are removed.
 
-The preview retains 88px rows in a 176px window (96/192px below 720px), mandatory
-paired snapping, edge fades and final-pair clamping. Its native scrollbar, arrows
-and gutter are hidden; wheel, keyboard and touch scrolling stay active. Browsing
-never changes the selected practice destination. Long labels can grow both rows.
+The header, 448px progress/topic column and action group are centered. Module-card
+insets are 80px at the top on desktop, 68px on phones, with 40/32/24px responsive
+side padding. The enlarged logo has its own clearance on stacked layouts. Keep
+bundled Mora Inter, the white canvas, real progress, existing actions and models.
+My semesters remains absent from Home. Enrollment errors and Retry remain in the
+module panel; the onboarding anchor still has a valid target.
 
-Review: `.local-reports/home-v177/review.html`. Run
-`node tests/home-v176.browser.cjs` for the current paired-window/card checks. The
-historical driver filename is retained so existing verification entry points keep
-working; current reports default to `home-v177`. The broader Home/chat/platform
-regression is separate. The regular 1536×800 and 1920-wide views still fit; long
-text, manual statistics and errors may extend the page normally.
+The topic preview retains mandatory adjacent snapping, two visible rows, edge
+fades and a hidden scrollbar. Scrolling alone never changes the selected practice
+destination. Reduced motion, account/route guards and data-readiness gates remain.
+No API, schema, progress storage, scoring or backend changes are included.
 
-App: http://127.0.0.1:4173/ . Synthetic fixture:
-http://127.0.0.1:4276/home-chat-test . Both are local only.
+Review: `.local-reports/home-v178/review.html`. The current native driver remains
+`node tests/home-v176.browser.cjs`; its historical filename preserves existing
+entry points. Reports default to `home-v178`. The broader Home/chat/platform
+regression is separate. Local app: http://127.0.0.1:4173/ . Synthetic preview:
+http://127.0.0.1:4276/home-chat-test . No deployment or push.
 
 The v175 behavior remains: Home waits for selected-module data/history before
 revealing the page. Module aliases resolve the artwork palette; CS is purple and

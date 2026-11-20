@@ -1,6 +1,6 @@
 # Mora design contract
 
-Revision 1 · updated 2026-11-17 · design contract.
+Revision 1 · updated 2026-11-18 · design contract.
 
 Use this contract for scoped Mora UI work. The verified local baseline for this
 revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
@@ -272,21 +272,42 @@ the v173 generic module card. This is a local implementation candidate, not an
 owner-approved finished frame. Keep the crest, white canvas, bundled Inter and real data.
 
 Use a 1280px content cap, one-third activity / two-thirds featured card and 32px
-column gap; stack below 720px. Reserve 64px for the greeting and carousel with
-32px before the shared card row. The card tops must not move between selections.
+column gap; stack below 720px. Reserve 64px for the greeting with 32px before
+the shared card row. The carousel is independent of this reserve and must not
+push the module card below the streak card. Both white top borders stay aligned
+within 1px on two-column layouts, including after module selections.
 Match the latest screenshot's hierarchy (`owner-home-spacious-cards`): 28px bold
-greeting with 👋, 30/36px topic title at weight 900,
+greeting with 👋, 30/36px module title at weight 900,
 56px streak numeral, 24px statistic numerals and compact uppercase labels.
 
 Limit the revolving roster to five distinct confirmed enrolled modules, latest
 practice first, then curriculum order. Use the existing My Modules outline icons
 and tinted tiles, not full-color illustrations here. The selected center is largest
-(64px), immediate neighbors medium (48px), farthest smallest (40px); transparent
-hit areas remain at least 44px. Desktop centers are 88/156px from the selected
-item; phone centers are 72/128px. User selection alone rotates the carousel.
+(112px), immediate neighbors medium (64px), farthest smallest (40px). Below 720px
+use 88/56/40px. Keep hit targets at least 44px and reachable without overlap.
+Place the carousel across the module card's top border, with all five visual
+centers on the same horizontal line (`owner-home-centered`). Desktop offsets
+are 104/184px; at split widths use 88/144px to keep all five logos visible. Phone
+offsets remain 72/128px. User selection alone rotates the carousel. Hover/focus
+may scale or recolor a tile around its center; do not lift it off the shared line.
 
-Use ⚡ UP NEXT and a real topic. Prefer the recent unfinished topic when identified,
-then the first incomplete/available one. Show previous, recent and next two topics
+Center ⚡ UP NEXT, the **module name**, and its semester/topic metadata below the
+selected logo. The 2026-11-18 owner choice explicitly supersedes the topic-title
+heading in earlier screenshots. For example, show **Materials Science** with
+**Semester 1 · Topic 7** below. Selecting another topic or Mixed practice must
+never replace the module name. Mixed practice uses **Semester 1 · Mixed practice**
+without a fabricated topic number. Topic names remain in the practice list.
+
+Take semester labels from the existing curriculum and confirmed module locations,
+deduplicated by semester ID in curriculum order. Shared modules show every enrolled
+semester label without duplicating the module. Missing labels show **Semester
+unavailable**, not a guessed number. Use a positive numeric unit key for the topic
+number where present; otherwise use its existing full topic-order number, never
+the index of a row in the five-item preview. `owner-home-context` supplies the
+numbered metadata style; its topic heading is overridden by the owner's choice.
+
+Prefer the recent unfinished topic when identified, then the first incomplete/
+available one. Show previous, recent and next two topics
 (fill at boundaries without duplicates), then Mixed practice. Keep these five
 options in a paired scroll preview (`owner-home-paired-snap`, 2026-11-16),
 superseding the v175 single-row window. Use 88px rows in a 176px window on desktop,
@@ -320,12 +341,20 @@ membership and management remain in My Modules; retain the Home carousel and
 Browse modules action. Keep the existing data readiness and Retry outcomes.
 
 Use 40px above the desktop greeting/carousel row, its 64px reserve, 32px before
-the cards and 48px below them. Use 516px minimum card heights, 40px feature-card
-insets and 32px top / 24px side and bottom insets for the activity card. At split
-widths use 32px feature insets and a 24px column gap. On phones use 24px page-top
-spacing and card insets, then 40px page-bottom spacing. Keep empty progress-status
-spacers hidden, but retain actual notices. Give the UP NEXT badge 24px before
-the title, the topic preview 24px above and 16px below, and actions a 16px gap.
+the cards and 48px below them. Use a 548px minimum module-card height; the activity
+card stretches alongside it. Allow 80px above the desktop module content to clear
+the enlarged logo, with 40px side/bottom insets (32px at split widths). Keep the
+activity card's 32px top / 24px side and bottom insets. On phones use 24px page-top
+spacing, 68px module-card top clearance and 24px side/bottom insets, then 40px
+page-bottom spacing. Reserve 44px above the stacked module card in addition to
+the normal card gap, so its protruding logo clears the activity card.
+
+Remove the large right-hand Home artwork and its column. Center the heading and
+the content column, with progress and the topic viewport capped at 448px; keep
+topic-row labels left-aligned. Center the existing action group without changing
+its destinations or button styles. Keep empty progress-status spacers hidden but
+retain actual notices. Give the UP NEXT badge 16px before the title, the topic
+preview 24px above and 16px below, and actions a 16px gap.
 Keep card tops stable across module selections. Home should still fit the regular
 1536×800 and native 1920-wide review viewports; long content, manual statistics
 and errors may grow naturally. Never clip or shrink content to force a fit.

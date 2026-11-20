@@ -32,7 +32,7 @@ try{for(const [width,height] of [[1920,1200],[1440,900],[1024,768],[768,800],[39
  const sizes=await p.locator('.home-carousel [data-distance]').evaluateAll(es=>es.map(e=>({distance:e.dataset.distance,size:e.firstElementChild.getBoundingClientRect().width,hit:e.getBoundingClientRect().width})));
  assert.ok(sizes.find(s=>s.distance==='0').size>sizes.find(s=>s.distance==='1').size);assert.ok(sizes.find(s=>s.distance==='1').size>sizes.find(s=>s.distance==='2').size);assert.ok(sizes.every(s=>s.hit>=44));
  await capture(p,'carousel-'+width,'home','carousel');
- await p.locator('[data-home-topic="legacy:3"]').click();await p.waitForTimeout(280);assert.match(await p.locator('.home-title-slot h2').textContent(),/Topic 3/);
+ await p.locator('[data-home-topic="legacy:3"]').click();await p.waitForTimeout(280);assert.equal(await p.locator('.home-title-slot h2').textContent(),'Mathematics');assert.match(await p.locator('.home-module-context').textContent(),/Semester 1.*Topic 3/);
  await p.click('[data-home-practice]');assert.deepEqual(await p.evaluate(()=>homeFixture.opens.at(-1)),['math','legacy:3']);await capture(p,'topics-'+width,'home','topic-preview');
  await p.click('[data-home-topic=mixed]');await p.waitForTimeout(280);await p.click('[data-home-practice]');assert.deepEqual(await p.evaluate(()=>homeFixture.opens.at(-1)),['math','mixed']);
  await p.click('[data-desktop-home-route=enrollmentCatalog]');assert.equal(await p.evaluate(()=>homeFixture.visits.at(-1)),'enrollmentCatalog');

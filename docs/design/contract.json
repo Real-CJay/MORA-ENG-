@@ -154,7 +154,9 @@
         "owner-home-metrics",
         "owner-home-topic-window",
         "owner-home-paired-snap",
-        "owner-home-spacious-cards"
+        "owner-home-spacious-cards",
+        "owner-home-centered",
+        "owner-home-context"
       ],
       "cases": [
         "ready",

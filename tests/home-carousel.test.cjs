@@ -6,7 +6,7 @@ function fixture(){
   const visits=[],opens=[],c={window:dom.window,document:dom.window.document,Promise,
     navigateDesktopPage:route=>visits.push(route),openCurriculumModule:(...args)=>opens.push(args),openHomePractice:(m,t)=>opens.push([m.key,t?.key])};
   vm.createContext(c);for(const name of ['app_enrolled_dashboard','app_home_model','app_desktop_home'])vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),c);
-  const win=c.window,source={getSemesters:()=>[{id:'sem1',type:'common'},{id:'sem2',type:'common'}],getDepartments:()=>null,
+  const win=c.window,source={getSemesters:()=>[{id:'sem1',label:'Semester 1',type:'common'},{id:'sem2',label:'Semester 2',type:'common'}],getDepartments:()=>null,
     getModules:()=>[{key:'math',label:'Mathematics'},{key:'fluid',label:'Fluid Mechanics'}]};
   const subjects={math:{_questionsLoaded:true,units:{1:'Synthetic topic'},pastUnit:[{id:'q1',unit:1},{id:'q2',unit:1}],pastPaper:[{id:'q1'}]},fluid:{_questionsLoaded:true,pastUnit:[]}};
   const learning={homePerformance:{complete:true,rows:[{subject:'math',question_id:'q1',correct_count:5,incorrect_count:2}]},bySubject:{math:{attempted:7,accuracy:71}},sessions:[]};
@@ -76,6 +76,22 @@ test('Home selection uses a bolt on a charcoal platform and keeps the other topi
  const f=fixture();try{f.paint();const preview=f.c.document.querySelector('[data-home-topics]');
   assert.equal(preview.querySelectorAll('.home-topic-symbol-active').length,1);assert.ok(preview.querySelector('[aria-pressed=true] .home-topic-symbol svg'));
   assert.equal(preview.querySelector('.mora-path-platform'),null);assert.ok(preview.querySelector('[data-home-topic=mixed]'));
+ }finally{f.dom.window.close();}
+});
+test('module title stays stable across topic and mixed selection; semester labels and curriculum topic numbers remain truthful',()=>{
+ const f=fixture();try{
+  const module=f.data.modules[0];assert.deepEqual(Array.from(module.semesterLabels),['Semester 1','Semester 2']);
+  const topics=[{key:'u7',unitKey:7,label:'Synthetic seventh topic'},{key:'u9',unitKey:9,label:'Synthetic ninth topic'},{key:'alpha',unitKey:'u-alpha',label:'Synthetic authored topic'}];
+  f.data={...f.data,modules:[{...module,topics,featuredKey:'u7'}]};f.paint();const doc=f.c.document;
+  const title=()=>doc.querySelector('.home-title-slot h2').textContent,context=()=>doc.querySelector('.home-module-context').textContent;
+  assert.equal(title(),'Mathematics');assert.match(context(),/Semester 1, Semester 2.*Topic 7/);
+  doc.querySelector('[data-home-topic=u9]').click();assert.equal(title(),'Mathematics');assert.match(context(),/Topic 9/);
+  doc.querySelector('[data-home-topic=alpha]').click();assert.match(context(),/Topic 3/);
+  doc.querySelector('[data-home-topic=mixed]').click();assert.equal(title(),'Mathematics');assert.match(context(),/Semester 1, Semester 2.*Mixed practice/);assert.doesNotMatch(context(),/Topic/);
+  doc.querySelector('[data-home-practice]').click();assert.deepEqual(f.opens,[['math','mixed']]);
+  assert.equal(doc.querySelector('.home-feature-art'),null);
+  f.data={...f.data,ownerKey:'missing-context',modules:[{...module,semesterLabels:[]}]};f.paint();assert.match(context(),/Semester unavailable/);
+  f.data={...f.data,ownerKey:'escaped-context',modules:[{...module,semesterLabels:['Semester <synthetic>']}]};f.paint();assert.match(context(),/Semester <synthetic>/);assert.equal(doc.querySelector('.home-module-context synthetic'),null);
  }finally{f.dom.window.close();}
 });
 test('Home omits semester rows and their placeholder while retaining module choices and data errors',()=>{

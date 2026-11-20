@@ -156,16 +156,19 @@
     const c=module.coverage, loading=loads.get(module.key)==='loading', failed=loads.get(module.key)==='error';
     const topics=module.topics||[], chosen=topicChoices.get(module.key)||module.featuredKey||topics[0]?.key;
     const topic=topics.find(t=>t.key===chosen), mixed=chosen==='mixed';
+    const unitNumber=Number(topic?.unitKey);
+    const topicNumber=topic?(Number.isInteger(unitNumber)&&unitNumber>0?unitNumber:topics.indexOf(topic)+1):null;
+    const semesters=module.semesterLabels?.length?module.semesterLabels.join(', '):'Semester unavailable';
+    const context=[semesters,mixed?'Mixed practice':topicNumber?'Topic '+topicNumber:''].filter(Boolean).map(escape).join(' <b aria-hidden="true">·</b> ');
     const preview=window.MoraHomeModel?.windowTopics(topics,topic?.key)||topics.slice(0,4);
     const rows=preview.map(t=>'<button type="button" data-home-topic="'+escape(t.key)+'" aria-pressed="'+(chosen===t.key)+'">'+topicPlatform(chosen===t.key)+'<span class="home-topic-label">'+escape(t.label)+'</span><i aria-label="'+(t.completed?'All questions attempted':'Available')+'">'+(t.completed?'✓':'')+'</i></button>').join('')+
       (topics.length?'<button type="button" data-home-topic="mixed" aria-pressed="'+mixed+'">'+topicPlatform(mixed)+'<span class="home-topic-label">Mixed practice</span><i aria-hidden="true"></i></button>':'');
     return '<article class="study-home-continue home-module-card" style="--home-color:'+color+';--home-ink:'+ink+';--home-tint:'+tint+';--home-border:'+border+';--home-bar:'+bar+';--home-button:'+button+'">'+
-      '<div class="home-module-content"><span class="home-module-kicker">'+bolt+' UP NEXT</span><div class="home-title-slot"><h2>'+escape(mixed?'Mixed practice':topic?.label||module.label)+'</h2><p class="home-module-context">'+escape(module.label)+(topic?' <b>·</b> Topic '+(topics.indexOf(topic)+1):'')+'</p></div>'+
+      '<div class="home-module-content"><span class="home-module-kicker">'+bolt+' UP NEXT</span><div class="home-title-slot"><h2>'+escape(module.label||module.key)+'</h2><p class="home-module-context">'+context+'</p></div>'+
       '<div class="home-coverage" '+(loading?'aria-busy="true"':'')+'><div><span>PROGRESS</span><strong>'+ (c?number(c.attempted)+' / '+number(c.total)+' Q’S':'— / — Q’S')+'</strong></div>'+meter(c?.percent??null,'Progress')+
       '<p class="home-progress-status" role="status">'+(failed?'Progress unavailable.':!c&&!loading?'Progress unavailable.':'')+(failed?' <button type="button" data-home-inventory-retry>Retry</button>':'')+'</p></div>'+
       '<div class="home-topic-preview" data-home-topics="'+escape(module.key)+'" role="group" tabindex="0" aria-label="Topic Mastery. Scroll to browse topics.">'+(rows||'<p role="status">'+(loading?'Preparing your topics…':'No topic practice is available yet.')+'</p>')+'</div>'+
-      '<div class="home-module-actions"><button type="button" class="home-module-open" data-home-practice="'+escape(module.key)+'" '+(!topics.length?'disabled':'')+'>Continue Practice →</button><button type="button" data-desktop-home-route="enrollmentCatalog">Browse modules</button></div></div>'+
-      '<div class="home-feature-art" aria-hidden="true">'+icon(module)+'</div></article>';
+      '<div class="home-module-actions"><button type="button" class="home-module-open" data-home-practice="'+escape(module.key)+'" '+(!topics.length?'disabled':'')+'>Continue Practice →</button><button type="button" data-desktop-home-route="enrollmentCatalog">Browse modules</button></div></div></article>';
   }
   function positionCarousel(root) {
     const modules=currentData?.modules||[], selected=modules.findIndex(m=>m.key===selectedKey);
@@ -176,7 +179,7 @@
       if(offset< -modules.length/2)offset+=modules.length;
       const distance=Math.abs(offset);
       button.dataset.distance=String(distance);button.style.setProperty('--carousel-offset',String(offset));
-      button.style.setProperty('--carousel-x',Math.sign(offset)*(distance===1?88:distance===2?156:195)+'px');
+      button.style.setProperty('--carousel-x',Math.sign(offset)*(distance===1?104:distance===2?184:220)+'px');
       button.style.opacity=distance>2?'0':distance===0?'1':distance===1?'.9':'.5';
       button.style.zIndex=String(5-distance);button.inert=distance>2;
       button.setAttribute('aria-pressed',String(offset===0));

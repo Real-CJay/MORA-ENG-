@@ -23,6 +23,7 @@
   function build({enrollment,semesters,source,subjects={},learning}) {
     if (enrollment?.status!=='ready'||semesters?.status!=='ready') return [];
     const roster = window.MoraEnrolledDashboard?.build(enrollment,source,semesters) || [];
+    const semesterLabels=new Map((source.getSemesters?.()||[]).map(row=>[row.id,row.label]));
     const modules=roster.map(module=>{
       const subject=Object.hasOwn(subjects,module.key)?subjects[module.key]:null;
       const loaded=!!subject && (subject._questionsLoaded===true || window.MoraSubjectData?.isSubjectLoaded(module.key)===true);
@@ -37,6 +38,7 @@
       const reliable=!!history?.complete && !published && !history?.pendingModules?.includes(module.key) && !!subject;
       const stats=learning?.bySubject?.[module.key];
       return {...module,palette:palette(module.key,module.label),
+        semesterLabels:[...semesterLabels].filter(([id,label])=>label&&module.locations.some(location=>location.semesterId===id)).map(([,label])=>label),
         inventoryLoaded:loaded,hasBundled:!!subject,questionCount:!published&&ids&&ids.every(id=>typeof id==='string'&&id)?new Set(ids).size:null,
         coverage:coverage(ids,rows,reliable),accuracy:stats?.attempted>0?stats.accuracy:null,
         ...detail({key:module.key,subject:loaded?subject:null,learning,publishedComplete:loaded&&!published,historyComplete:reliable}),
