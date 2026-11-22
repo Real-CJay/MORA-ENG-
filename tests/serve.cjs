@@ -42,6 +42,7 @@ http.createServer(async(req,res)=>{
     return;
   }
   if (process.argv.includes('--content-upload') && await require('./content-upload-harness.cjs').handle(req,res,pathname)) return;
+  if (process.argv.includes('--januda') && await require('./januda-harness.cjs').handle(req,res,pathname)) return;
   if (process.argv.includes('--published-menu') && pathname === '/published-menu-test') {
     res.writeHead(200, {'Content-Type':'text/html','Cache-Control':'no-store'}).end(require('./published-menu-harness.cjs').html());
     return;
@@ -81,7 +82,7 @@ http.createServer(async(req,res)=>{
       <button onclick="sampleTabs()">Open admin tabs</button><div id="admin-test-host"></div>`);
     return;
   }
-  if(req.method!=='GET'||/^\/(api|tests|supabase|tools|docs|AI exports)(\/|$)/.test(pathname)||/\.sql$/i.test(pathname)){res.writeHead(404).end();return;}
+  if(req.method!=='GET'||/^\/(api|lib|tests|supabase|tools|docs|AI exports)(\/|$)/.test(pathname)||/\.sql$/i.test(pathname)){res.writeHead(404).end();return;}
   if(pathname==='/'||!path.extname(pathname))pathname='/index.html';
   const file=path.resolve(root,'.'+pathname);
   if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404,{'Content-Type':'text/plain'}).end('Not found');return;}

@@ -17,6 +17,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 # Fixed commands: the manifest cannot inject executable shell commands.
 TESTS = {
+    'januda': ['node', '--test', 'tests/januda.test.cjs'],
     'home-carousel-chat': ['node', '--test', 'tests/home-carousel.test.cjs', 'tests/home-learning.test.cjs'],
     'mascot-lab': ['node', '--test', 'tests/mascot-controller.test.cjs'],
     'design-contract': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_design_contract.py'],

@@ -131,3 +131,41 @@ test('client policy status is account-pinned, bounded, fail-closed after require
  old.set({error:{message:'network'}});await old.api.refresh();assert.equal(old.api.canAccess(),false);
  old.student();await old.api.refresh();assert.equal(old.api.canAccess(),false);
 });
+test('an Admin tab and its edits survive a pending same-account recheck, while denial opens Security',async()=>{
+ const {JSDOM}=require('jsdom');
+ const dom=new JSDOM('<main id="app"></main>');
+ const {window}=dom,{document}=window;
+ const allowed={data:{required:true,isAdmin:true,allowed:true}};
+ const pending=[];
+ const tick=()=>new Promise(resolve=>setImmediate(resolve));
+ const c=vm.createContext({window,document,Date,Event:window.Event,AbortController,setTimeout,clearTimeout,
+  getUserId:()=> 'synthetic-admin',isAdmin:()=>true,authGeneration:1,renderAdminStatistics:async()=>'',
+  _sb:{auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-admin'},expires_at:Date.now()/1000+3600}}}),
+   mfa:{listFactors:async()=>({data:{all:[]}})}},rpc:()=>({abortSignal:()=>new Promise(resolve=>pending.push(resolve))})}});
+ window.MoraJanudaAdmin={open:({host})=>{host.innerHTML='<input aria-label="Model ID">';},close(){}};
+ try{
+  for(const name of ['app_admin_security','app_admin_tabs'])vm.runInContext(read('js/'+name+'.js'),c);
+  document.querySelector('#app').innerHTML=window.MoraAdminTabs.render();
+  window.MoraAdminTabs.mount();
+  await tick();pending.shift()(allowed);await tick();
+  const panel=document.querySelector('#admin-panel'),januda=document.querySelector('#admin-tab-januda');
+  januda.click();
+  const draft=panel.querySelector('input');draft.value='synthetic-unsaved-model';
+  window.dispatchEvent(new window.Event('focus'));
+  const recheck=window.MoraAdminSecurity.sessionChanged();
+  assert.equal(window.MoraAdminSecurity.canAccess(),false);
+  assert.equal(panel.inert,true);
+  assert.equal(januda.getAttribute('aria-selected'),'true');
+  assert.equal(panel.querySelector('input'),draft);
+  await tick();pending.shift()(allowed);pending.shift()(allowed);await recheck;
+  assert.equal(panel.inert,false);
+  assert.equal(panel.querySelector('input'),draft);
+  assert.equal(draft.value,'synthetic-unsaved-model');
+  const loss=window.MoraAdminSecurity.sessionChanged();
+  await tick();pending.shift()({data:{required:true,isAdmin:true,allowed:false}});await loss;
+  assert.equal(window.MoraAdminSecurity.canAccess(),false);
+  assert.equal(panel.inert,false);
+  assert.equal(document.querySelector('#admin-tab-security').getAttribute('aria-selected'),'true');
+  assert.ok(panel.querySelector('#mora-admin-security'));
+ }finally{window.MoraAdminSecurity.reset();window.close();}
+});

@@ -42,7 +42,10 @@ failure blocks uploads rather than falling back to the old behavior.
 Local security follow-up (2026-11-03): upload handlers revalidate the same original bearer around slow storage and before privileged operations/private read responses. This closes the demonstrated mid-read revocation gap. Committed publication receipts remain retryable; already-issued tickets expire normally. These checks are separate provider calls, not an atomic cross-provider transaction. See [security precautions](security-boundary-review.md).
 
 The UI locks privileged tabs for missing verification, token expiry and policy
-read failures. A specifically missing status RPC on an older backend preserves
+read failures. While a same-account session recheck is pending, the current tab
+and its edits stay mounted with controls paused. A successful check resumes that
+tab. A denied or failed check opens Security. A specifically missing status RPC
+on an older backend preserves
 the previous password-level behavior and clearly reports enforcement as
 unconfirmed. Once enabled policy has been observed, losing that endpoint fails
 closed. Client controls are convenience; backend checks enforce authorization.

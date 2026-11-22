@@ -83,7 +83,7 @@ Use Mora's own wordmark/icons, not copied Brilliant artwork or proprietary fonts
 | XP, leagues, fake recent module switcher | Omit unless backed by an existing, authorized feature and actual data. Never fabricate progress. |
 | Incorrect -> unlimited Try again | Feedback styling only. Existing practice/exam grading, retries, save rules and navigation remain authoritative. |
 | Quit loses progress and XP | Copy must describe the actual leave/save policy. Never invent a loss warning or promise that everything is saved. |
-| AI mascot drawer and encouragement feed | Januda/AI repair and new tutor behavior remain deferred. Existing access must not cover essential controls. |
+| AI mascot drawer and encouragement feed | Januda Ayya provides tutor help through the existing mascot window. The launcher clears essential controls. |
 | Animated launch trail and screen effects | Future enhancement. No gradient trail; no animation work is authorized by this document. |
 | Tailwind utility examples and new routes | Design examples only. Keep static classic HTML/CSS/JS and existing route handlers. |
 
@@ -392,8 +392,18 @@ The supplied character is 144px desktop / 112px phone as the chat launcher and
 112/88px at a reserved chat perch above the composer. Animate one continuous actor
 to/from that perch with a short spring-like pop of the panel; do not cover messages,
 Send, study actions, navigation or safe areas. Retain the white Inter window and all
-existing conversation/provider/context/format/copy/resize/snap/minimize/maximize controls.
+existing conversation/format/copy/resize/snap/minimize/maximize controls.
+The composer offers a compact **Help with** menu for tutoring intents. Model
+selection lives in Admin. In an active exam the chat stays reachable for general
+help and omits automatic question context.
 Response text is immediate; Thinking exits at its loop boundary to the bulb ending.
+
+The Januda Ayya Admin candidate uses the shared Admin header and white section
+cards. It groups model editing, category routing, student allowances, capacity
+and question-category lookup. Use readable wrap and visible keyboard focus.
+On phones, hide the closed launcher while this settings panel is selected to
+keep the form controls reachable.
+Studio displays question categories in the authoring review before publication.
 
 Module paths (Topic Mastery and Exam Archives) have a separate 112/80px companion
 on the selected platform. Rest is scale 1/y0; hover, focus and selected states are

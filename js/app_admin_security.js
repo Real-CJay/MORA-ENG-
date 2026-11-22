@@ -12,6 +12,7 @@
     return admin() && same(state) && state.phase === 'ready' && state.allowed === true &&
       (!state.required || state.expiresAt > Date.now());
   }
+  function isChecking() { return state.phase === 'loading' && same(state); }
   function unmount() {
     if (active) { active.host.replaceChildren(); active = null; }
   }
@@ -55,7 +56,9 @@
   }
   let knownRequired = false;
   function sessionChanged() {
-    if (admin()) { state = { phase: 'idle' }; notify(); refresh(); } else reset();
+    if (!admin()) { reset(); return; }
+    state = { phase: 'idle' };
+    return refresh();
   }
   function render() {
     return '<section id="mora-admin-security"><h2 class="mora-admin-page-title">Security</h2>' +
@@ -208,5 +211,5 @@
   window.addEventListener('mora-admin-security-changed', () => active?.update?.());
   window.addEventListener('mora-auth-ready', sessionChanged);
   window.addEventListener('focus', () => { if (admin()) refresh(); });
-  window.MoraAdminSecurity = { render, mount, unmount, reset, refresh, sessionChanged, canAccess };
+  window.MoraAdminSecurity = { render, mount, unmount, reset, refresh, sessionChanged, canAccess, isChecking };
 })();

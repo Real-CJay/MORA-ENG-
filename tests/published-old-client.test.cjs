@@ -19,7 +19,7 @@ function oldClient(){
 }
 
 test('v114 opens manifest-topic content, uses primary topics, grades and saves its original version',async()=>{
-  const f=fixture({multiUnits:true}),old=oldClient(),oldRows=[],newRows=[];
+  const f=fixture({multiUnits:true,tutorCategory:'reasoning'}),old=oldClient(),oldRows=[],newRows=[];
   for(const row of f.rows){
     const raw=JSON.parse(new TextDecoder().decode(row.packRaw));
     assert.ok(raw.questions.every(q=>!Object.hasOwn(q,'unitKeys')));
@@ -28,6 +28,8 @@ test('v114 opens manifest-topic content, uses primary topics, grades and saves i
     oldRows.push({...old.MoraPublishedMenu.summarize(a),bucket:row.scope.bucket,versionId:a.versionId});
     newRows.push({...globalThis.MoraPublishedMenu.summarize(b),bucket:row.scope.bucket,versionId:b.versionId});
     if(row.scope.entryId==='paper_2024'){
+      assert.equal(a.questions[0].tutorCategory,undefined);
+      assert.equal(b.manifest.questionTutorCategories[a.questions[0].id],'reasoning');
       assert.equal(a.questions[0].unitKeys,undefined);
       assert.deepEqual(b.questions[0].unitKeys,[1,2]);
       const saved=[],attempt=old.MoraV2Attempt.create({moduleKey:'synthetic',contentVersionId:a.versionId,ownerId:null,

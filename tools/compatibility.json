@@ -28,6 +28,12 @@
   ],
   "reviewPaths": ["AGENTS.md", "DESIGN.md", ".agents/skills/mora-design/*", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
+    "januda": {
+      "revision": 1,
+      "paths": ["api/januda.js", "lib/januda-*.cjs", "js/app_januda_admin.js", "supabase/migrations/*_januda_tutor.sql", "tests/januda*.cjs", "tests/published-menu-fixture.cjs", "tests/serve.cjs", "js/content_schema.js", "js/app_content_studio.js", "js/app_published_content.js", "supabase/functions/content-upload/validation.mjs", "tools/claude_prompt_generator.py", "docs/januda.md", "vercel.json"],
+      "tests": ["januda", "admin-security", "content-studio", "content-validation", "published-content", "prompt", "chat-controls", "offline"],
+      "manual": "Run the opt-in standalone Januda preview with synthetic accounts and questions. Check the help menu, practice, diagram, general chat during exams, account changes, admin model routing, allowances, category changes, keyboard and touch. Verify free-only account status and provider behavior with synthetic inputs before a separate authorized activation."
+    },
     "home-carousel-chat": {
       "revision": 1,
       "paths": ["js/app_home_model.js", "js/app_home_data.js", "js/app_path_mascot.js", "js/mascot_player.js", "path_mascot.css", "tests/home-learning.test.cjs", "tests/home-v174.browser.cjs", "tests/home-v175.browser.cjs", "tests/home-v176.browser.cjs", "assets/mora-design/v1/home-*", "js/app_chat_mascot.js", "js/mascot_controller.js", "js/mascot_loop_data.js", "home_carousel.css", "chat_mascot.css", "assets/mascot/*", "vendor/lottie/*", "tests/home-carousel.test.cjs", "tests/home-chat-harness.cjs", "tests/home-chat.browser.cjs", "docs/home-carousel-chat.md"],

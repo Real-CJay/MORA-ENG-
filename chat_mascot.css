@@ -33,12 +33,10 @@ body .chat-window .chat-input-area { background:#fff!important; padding:16px 16p
 body .chat-window .chat-input-area input { background:#fff!important; border:1px solid #DCE1EC!important; border-radius:14px; padding:10px 14px; min-height:46px; min-width:0; color:#191919!important; font:400 14px/22px 'Mora Inter',Arial,sans-serif; }
 body .chat-window .chat-input-area input::placeholder { color:#6D7D96; }
 body .chat-window .chat-input-area button { background:#3B5BFF!important; color:#fff!important; border:0; border-radius:14px; min-height:46px; padding:10px 20px; font:700 14px/22px 'Mora Inter',Arial,sans-serif; box-shadow:none; }
-body #chatWindow>div[style*="border-top"] { background:#fff!important; border-top:0!important; padding:4px 16px 12px!important; }
-body .chat-window #modelDropdownBtn { color:#596981!important; background:#F7F9FC!important; border-color:#E9EDF4!important; font:600 11px/16px 'Mora Inter',Arial,sans-serif!important; }
-body .chat-window #modelDropdown { background:#fff!important; color:#191919!important; box-shadow:0 4px 24px #1e2d4b20!important; }
 body .chat-window button:focus-visible,body .chat-window input:focus-visible { outline:2px solid #3B5BFF; outline-offset:2px; }
 @media(max-width:619px) {
   body .chat-toggle.mora-mascot-launcher { width:112px; height:112px; bottom:18px; right:16px; }
+  body:has(#admin-tab-januda[aria-selected=true]) .chat-toggle.mora-mascot-launcher[aria-expanded=false] { display:none; }
   body[data-module-library=true] .chat-toggle.mora-mascot-launcher { bottom:calc(88px + env(safe-area-inset-bottom,0px))!important; }
   body .chat-window { width:calc(100vw - 24px); max-width:calc(100vw - 24px); right:12px; bottom:calc(94px + env(safe-area-inset-bottom,0px)); height:min(500px,calc(100dvh - 170px)); max-height:calc(100dvh - 170px); }
   body[data-module-library=true] .chat-window { bottom:calc(160px + env(safe-area-inset-bottom,0px)); height:min(500px,calc(100dvh - 240px)); max-height:calc(100dvh - 240px); }
@@ -48,3 +46,33 @@ body .chat-window button:focus-visible,body .chat-window input:focus-visible { o
 .mora-chat-perch { min-height:112px; flex:none; position:relative; }
 @media(max-width:619px) { .mora-chat-perch { min-height:88px; } }
 @media(prefers-reduced-motion:reduce) { body .chat-window { transition:none!important; } }
+
+.chat-help-area {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px;
+  padding:0 12px 10px;
+  color:var(--text-muted);
+  background:var(--surface);
+  border-radius:0 0 19px 19px;
+  font-size:.78rem;
+}
+.chat-help-area select {
+  max-width:min(100%, 15rem);
+  min-width:0;
+  min-height:36px;
+  padding:5px 8px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--surface);
+  color:var(--text);
+  font:inherit;
+}
+.chat-help-area select:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+@media (pointer:coarse) {
+  .chat-help-area select { min-height:44px; }
+}

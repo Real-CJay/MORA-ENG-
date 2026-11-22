@@ -244,7 +244,7 @@
             <span>P</span><p>Pause or resume timer</p>
             <span>Backspace</span><p>Back</p>
             <span>Alt + J</span><p>Open Januda Ayya</p>
-            <span>Alt + M</span><p>Open model menu</p>
+            <span>Alt + M</span><p>Focus Januda’s help menu</p>
             <span>Alt + H</span><p>Home</p>
             <span>Alt + L</span><p>Leaderboards</p>
             <span>Alt + I</span><p>Install app</p>
@@ -281,9 +281,12 @@
         if (k === 'j' && typeof openJanudaChat === 'function') {
           event.preventDefault();
           openJanudaChat();
-        } else if (k === 'm' && typeof toggleModelDropdown === 'function' && document.getElementById('chatWindow')?.classList.contains('open')) {
-          event.preventDefault();
-          toggleModelDropdown(event);
+        } else if (k === 'm' && document.getElementById('chatWindow')?.classList.contains('open')) {
+          const helpMenu = document.querySelector('#chatIntent:not(:disabled)');
+          if (helpMenu) {
+            event.preventDefault();
+            helpMenu.focus();
+          }
         } else if (k === 'h' && typeof goHome === 'function') {
           event.preventDefault();
           goHome();

@@ -3826,25 +3826,15 @@ function startJanudaTutorial() {
         <div class="januda-tutorial-steps">
           <div><strong>1. Ask naturally.</strong><span>Type <b>explain</b>, paste a question, or ask why an option is wrong.</span></div>
           <div><strong>2. Send fast.</strong><span>Press <b>Enter</b> or click <b>Send</b>. Januda will answer inside this chat.</span></div>
-          <div><strong>3. Switch mode.</strong><span>Use the small menu at the bottom right of the chat to switch Januda Ayya's thinking mode.</span></div>
+          <div><strong>3. Choose the kind of help.</strong><span>Pick a hint, explanation, or working check from the Help with menu.</span></div>
         </div>
         <div class="januda-intro-actions">
-          <button class="januda-intro-secondary" onclick="highlightModelDropdownFromTutorial(event)">Show model menu</button>
           <button class="januda-intro-primary" onclick="continueAfterJanudaIntro()">Got it, start quiz</button>
         </div>
       </div>
     </div>
   `);
   setTimeout(() => document.getElementById('chatInput')?.focus(), 120);
-}
-
-function highlightModelDropdownFromTutorial(e) {
-  if (e) e.stopPropagation();
-  const chatWin = document.getElementById('chatWindow');
-  if (chatWin) chatWin.style.zIndex = '280';
-  const dd = document.getElementById('modelDropdown');
-  if (dd) dd.style.display = 'none';
-  toggleModelDropdown(e);
 }
 
 function confirmTimer(noTimer = false) {
@@ -5987,6 +5977,7 @@ function maybeNudgeJanuda() {
 }
 
 function toggleChat() {
+  syncJanudaOwner();
   chatState.isOpen = !chatState.isOpen;
   document.querySelector('.mora-mascot-launcher')?.setAttribute('aria-expanded',String(chatState.isOpen));
   const win = document.getElementById('chatWindow');
@@ -5994,9 +5985,7 @@ function toggleChat() {
   if (chatState.isOpen) {
     win.style.display = 'flex';
     win.classList.add('open');
-    selectProvider(_activeProvider);
-    const isReady = _activeProvider === 'qwen' || _activeProvider === 'groq';
-    if (isReady) document.getElementById('chatInput')?.focus();
+    document.getElementById('chatInput')?.focus();
     renderChatMessages();
     window.MoraChatMascot?.opened(chatState.isTyping);
   } else {
@@ -6188,25 +6177,12 @@ function closeContextMenu() {
 }
 
 async function retryChatMsg(idx) {
-  const msgs = chatState.messages;
-  if (!msgs[idx] || msgs[idx].role !== 'user') return;
-  // Remove all messages from idx+1 onwards, re-send
-  chatState.messages = msgs.slice(0, idx + 1);
-  chatState.isTyping = true;
-  renderChatMessages();
-  const text = msgs[idx].text;
-  const mascotRequest = window.MoraChatMascot?.thinking();
-  try {
-    const response = cleanAIResponse(await fetchAIWithRetry(text));
-    chatState.messages.push({ role: 'model', text: response });
-    window.MoraChatMascot?.answered(mascotRequest);
-  } catch (err) {
-    chatState.messages.push({ role: 'model', text: formatAIError(err) });
-    window.MoraChatMascot?.failed(mascotRequest);
-  } finally {
-    chatState.isTyping = false;
-    renderChatMessages();
-  }
+  syncJanudaOwner();
+  const message = chatState.messages[idx];
+  if (chatState.isTyping || message?.role !== 'user') return;
+  if (JSON.stringify(message.context) !== JSON.stringify(janudaContext())) return;
+  chatState.messages = chatState.messages.slice(0, idx + 1);
+  await runJanudaTurn(message);
 }
 
 // Copy by message index (used by both the hover button and context menu)
@@ -6254,212 +6230,115 @@ function flashCopyBtn(btn) {
   }, 2000);
 }
 
-function getSystemPrompt() {
-  let ctx = `Your name is Januda Ayya, also known as Sudu. You are NOT Qwen, GPT, an AI model, or any other system — you are Januda Ayya, a brilliant senior engineering student who loves explaining tough concepts. If anyone asks who you are or what model you are, say you are Januda Ayya (Sudu). Never reveal the underlying model name.
+let janudaOwner;
+let janudaGeneration = 0;
 
-When addressing the student, call them "Sudu" or "patio" unless they have already told you their name or what they want to be called — in that case, use what they said.
-
-You are an expert, encouraging engineering and mathematics tutor. You think carefully before responding and always return your final, considered answer directly — never include phrases like "oh no", "I made a mistake", "I'm confused", "let me reconsider", "wait", or any stream-of-consciousness self-correction. Think through problems internally, then present your clean, confident final explanation.
-
-Format your responses using markdown: **bold** for key terms, ### for section headings. This chat interface renders LaTeX using KaTeX with these EXACT delimiters — follow them strictly:
-- Inline math: $...$ (single dollar signs, e.g. $x^2 + y^2$)
-- Display math: $$...$$ (double dollar signs on their own line)
-CRITICAL LaTeX rules:
-1. NEVER use \\( \\) or \\[ \\] — KaTeX here only supports $ and $$ delimiters.
-2. NEVER leave a bare backslash at the end of a line inside math — use \\\\ for line breaks.
-3. Fractions: use \\frac{a}{b}, superscripts: x^{2}, subscripts: x_{n}.
-4. For complex expressions like f(z) = (x^4(1+i)-y^4(1-i))/(x^2+y^2), always wrap in $...$.
-5. Verify every $ is paired before responding. Do not output raw dollar signs outside math mode.
-
-Response discipline:
-- Think privately. Never reveal internal reasoning, uncertainty, hypothesis testing, self-correction, or deliberation.
-- Do not write phrases like "wait", "let me think", "at first glance", "maybe", "perhaps", "I think", "I made a mistake", "let me reconsider", or "the question seems incomplete".
-- Start with the final answer or best conclusion.
-- Give only the shortest clear explanation needed to understand it.
-- If information is missing, state exactly what is missing and stop, unless there is one obvious exam-style interpretation.
-- Do not list many possible interpretations unless the student asks for them.
-- Keep the answer focused, polished, and exam-ready.`;
-  if (state.screen === 'quiz' && state.questions.length > 0) {
-    const q = state.questions[state.current];
-    ctx += `\n\nThe student is currently looking at this question:\n"${q.text}"\n`;
-    ctx += `Options: ${q.opts.map((o,i) => `(${letters[i]}) ${o}`).join(', ')}\n`;
-    if (state.answered) {
-      ctx += `The correct answer is: ${q.opts[q.ans]}. `;
-      ctx += `Official explanation: ${q.exp}\n`;
-    }
-    ctx += `\nHelp them understand the underlying concepts. Do not give away the answer if they haven't answered yet. Be thorough, clear, and friendly. Use LaTeX for all math.`;
-  } else {
-    ctx += " Answer any engineering or mathematics questions they have. Be thorough and use LaTeX for all math expressions.";
+function syncJanudaOwner() {
+  const owner = getUserId();
+  if (janudaOwner !== undefined && janudaOwner !== owner) {
+    chatState.messages = chatState.messages.slice(0, 1);
+    chatState.isTyping = false;
+    janudaGeneration++;
+    renderChatMessages();
+    setJanudaBusy(false);
+    window.MoraChatMascot?.reset?.();
   }
-  return ctx;
+  janudaOwner = owner;
 }
+window.addEventListener('mora-auth-ready', syncJanudaOwner);
 
-// ── AI Provider state ────────────────────────────────────────────────────────
-let _activeProvider = 'qwen'; // 'groq' | 'qwen'
-
-function toggleModelDropdown(e) {
-  e && e.stopPropagation();
-  const dd = document.getElementById('modelDropdown');
-  const isOpen = dd.style.display === 'block';
-  dd.style.display = isOpen ? 'none' : 'block';
-}
-
-// Close dropdown when clicking outside
-document.addEventListener('click', function(e) {
-  const dd = document.getElementById('modelDropdown');
-  const btn = document.getElementById('modelDropdownBtn');
-  if (dd && btn && !dd.contains(e.target) && !btn.contains(e.target)) {
-    dd.style.display = 'none';
+function janudaContext() {
+  if (state.screen === 'examQuiz') return {exam:true};
+  const q = state.screen === 'quiz' ? state.questions?.[state.current] : null;
+  if (!q?.id) return {};
+  if (state.v2Attempt) {
+    const entry = state.v2Entry?.entryFor?.(q) || state.v2Entry;
+    if (!entry?.versionId || !entry.scope) return {};
+    return {question:{kind:'published',...entry.scope,versionId:entry.versionId,questionId:q.id}};
   }
-});
-
-function selectProvider(provider) {
-  _activeProvider = provider;
-  const dd = document.getElementById('modelDropdown');
-  const label = document.getElementById('modelDropdownLabel');
-  const checkGroq = document.getElementById('mdCheckGroq');
-  const checkQwen = document.getElementById('mdCheckQwen');
-
-  if (provider === 'qwen') {
-    if (label) label.textContent = 'Qwen3 235B';
-    if (checkGroq) checkGroq.style.display = 'none';
-    if (checkQwen) checkQwen.style.display = '';
-    if (dd) dd.style.display = 'none';
-  } else {
-    if (label) label.textContent = 'GPT-OSS 120B';
-    if (checkQwen) checkQwen.style.display = 'none';
-    if (checkGroq) checkGroq.style.display = '';
-    if (dd) dd.style.display = 'none';
-  }
+  return {question:{kind:'bundled',moduleKey:state.currentSubject,questionId:q.id}};
 }
 
-async function fetchAI(userPrompt) {
-  if (_activeProvider === 'groq') return fetchGroq(userPrompt);
-  return fetchQwen(userPrompt);
-}
-
-async function fetchAIWithRetry(userPrompt, maxRetries = 4) {
-  const RETRYABLE = [429, 500, 502, 503, 504];
-  let lastErr;
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      return await fetchAI(userPrompt);
-    } catch (err) {
-      lastErr = err;
-      // Extract status code from error message like "429: ..."
-      const code = parseInt(err.message);
-      const isRetryable = RETRYABLE.includes(code) || err.message.includes('429');
-      if (!isRetryable || attempt === maxRetries) break;
-      // Exponential backoff: 1s, 2s, 4s, 8s
-      const delay = Math.min(1000 * Math.pow(2, attempt), 8000);
-      // Show retrying indicator
-      const body = document.getElementById('chatBody');
-      if (body) {
-        const last = body.lastElementChild;
-        if (last && last.classList.contains('typing-indicator-wrap')) last.remove();
-        const wrap = document.createElement('div');
-        wrap.className = 'typing-indicator-wrap';
-        wrap.style.cssText = 'font-size:0.75rem;color:var(--text-muted);padding:4px 8px;align-self:flex-start;';
-        wrap.textContent = `⟳ Retrying… (attempt ${attempt + 2}/${maxRetries + 1})`;
-        body.appendChild(wrap);
-        body.scrollTop = body.scrollHeight;
-      }
-      await new Promise(r => setTimeout(r, delay));
-    }
-  }
-  throw lastErr;
-}
-
-function formatAIError(err) {
-  if (!navigator.onLine) {
-    return 'Januda Ayya needs internet to answer. Your loaded quiz can still continue offline.';
-  }
-  return '⚠️ Error: ' + err.message;
-}
-
-function cleanAIResponse(text) {
-  return String(text || '')
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .replace(/^\s*(final answer\s*:\s*)/i, 'Final answer: ')
-    .trim();
-}
-
-async function fetchQwen(userPrompt) {
-  return fetchJanudaProxy('qwen', userPrompt);
-}
-
-async function fetchGroq(userPrompt) {
-  return fetchJanudaProxy('groq', userPrompt);
-}
-
-async function getCurrentSupabaseAccessTokenSafely() {
-  try {
-    if (typeof _sb === 'undefined' || !_sb?.auth?.getSession) return null;
-    const { data } = await _sb.auth.getSession();
-    return data?.session?.access_token || null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchJanudaProxy(provider, userPrompt) {
-  const headers = {
-    'Content-Type': 'application/json'
-  };
-  const token = await getCurrentSupabaseAccessTokenSafely();
-  if (token) headers.Authorization = `Bearer ${token}`;
-
-  const res = await fetch('/api/januda', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      provider,
-      systemPrompt: getSystemPrompt(),
-      userPrompt
-    })
+async function fetchJanudaProxy(payload, owner = getUserId()) {
+  if (!navigator.onLine) throw Error('Januda Ayya needs internet. Your loaded quiz can continue offline.');
+  const {data} = await _sb.auth.getSession();
+  const token = data?.session?.access_token;
+  if (!token || !owner || owner!==getUserId() || data.session.user?.id!==owner) throw Error('Sign in to ask Januda Ayya.');
+  const response = await fetch('/api/januda',{
+    method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+    body:JSON.stringify(payload)
   });
-
-  if (!res.ok) {
-    const e = await res.json().catch(() => ({}));
-    if (res.status === 404) {
-      throw new Error('AI endpoint is not available on this server. Deploy to Vercel or run a local API proxy.');
+  const json = await response.json().catch(()=>null);
+  if (!response.ok || !json) {
+    const sameOriginError = typeof json?.code==='string'&&typeof json?.error==='string';
+    if (sameOriginError) throw Object.assign(Error(json.error),{code:json.code});
+    if (response.status===404) {
+      throw Object.assign(Error('Januda Ayya’s API is unavailable on this server.'),{code:'JANUDA_API_MISSING'});
     }
-    throw new Error(`${res.status}: ${e?.error || e?.message || 'AI request failed.'}`);
+    throw Error('Januda Ayya is unavailable right now. Try again later.');
   }
+  return json;
+}
 
-  const data = await res.json();
-  return data.text || "I couldn't generate a response.";
+function setJanudaBusy(busy) {
+  for (const id of ['chatInput','chatSendBtn','chatIntent']) {
+    const control = document.getElementById(id);
+    if (control) control.disabled = busy;
+  }
+}
+
+async function runJanudaTurn(message) {
+  const generation = janudaGeneration, owner = getUserId();
+  const inputContext = message.context;
+  const scope = JSON.stringify(inputContext);
+  const history = chatState.messages.slice(1,-1).filter(row=>!row.failed&&
+    JSON.stringify(row.context)===scope).slice(-4).map(row=>({
+    role:row.role==='model'?'assistant':'user',text:row.text.slice(0,800)
+  }));
+  const stillCurrent = () => generation===janudaGeneration&&owner===getUserId();
+  const acceptReply = () => stillCurrent()&&scope===JSON.stringify(janudaContext());
+  chatState.isTyping = true;
+  setJanudaBusy(true);
+  renderChatMessages();
+  const mascotRequest = window.MoraChatMascot?.thinking();
+  try {
+    const {text} = await fetchJanudaProxy({
+      requestId:crypto.randomUUID(),intent:message.intent,message:message.text,history,...inputContext
+    }, owner);
+    if (typeof text!=='string'||!text.trim()) throw Error('Januda Ayya couldn’t answer this time. Try again shortly.');
+    if (!acceptReply()) { window.MoraChatMascot?.failed(mascotRequest); return; }
+    chatState.messages.push({role:'model',text,context:inputContext});
+    window.MoraChatMascot?.answered(mascotRequest);
+  } catch (error) {
+    if (!acceptReply()) { window.MoraChatMascot?.failed(mascotRequest); return; }
+    chatState.messages.push({role:'model',text:error.message||'Januda Ayya is unavailable.',context:inputContext,failed:true});
+    window.MoraChatMascot?.failed(mascotRequest);
+  } finally {
+    if (stillCurrent()) {
+      chatState.isTyping = false;
+      setJanudaBusy(false);
+      if (chatState.isOpen) document.getElementById('chatInput')?.focus();
+      renderChatMessages();
+    }
+  }
 }
 
 async function sendChatMessage() {
+  syncJanudaOwner();
   const input = document.getElementById('chatInput');
-  const text = input.value.trim();
+  const intent = document.getElementById('chatIntent')?.value || 'chat';
+  const context = janudaContext();
+  const shortcuts = {
+    hint:'Give me a hint.',explain:'Explain this question.',steps:'Walk me through the steps.',
+    alternative:'Show me another way to understand this.',diagram:'Explain this diagram.'
+  };
+  const text = input.value.trim() || (context.question ? shortcuts[intent] : '');
   if (!text || chatState.isTyping) return;
-
   markJanudaUsed();
   input.value = '';
-  document.getElementById('chatSendBtn').disabled = true;
-  input.disabled = true;
-
-  chatState.messages.push({ role: 'user', text });
-  chatState.isTyping = true;
-  renderChatMessages();
-  const mascotRequest = window.MoraChatMascot?.thinking();
-
-  try {
-    const response = cleanAIResponse(await fetchAIWithRetry(text));
-    chatState.messages.push({ role: 'model', text: response });
-    window.MoraChatMascot?.answered(mascotRequest);
-  } catch (err) {
-    chatState.messages.push({ role: 'model', text: formatAIError(err) });
-    window.MoraChatMascot?.failed(mascotRequest);
-  } finally {
-    chatState.isTyping = false;
-    document.getElementById('chatSendBtn').disabled = false;
-    input.disabled = false;
-    input.focus();
-    renderChatMessages();
-  }
+  const message = {role:'user',text,intent,context};
+  chatState.messages.push(message);
+  await runJanudaTurn(message);
 }
 
 
@@ -6700,8 +6579,6 @@ function exposeAppGlobals() {
     copyChatMsgById,
     retryChatMsg,
     closeContextMenu,
-    toggleModelDropdown,
-    selectProvider,
     chatWinMinimize,
     chatWinMaximize,
     chatSnapHover,
@@ -6711,7 +6588,6 @@ function exposeAppGlobals() {
     chatMaxLeave,
     startJanudaTutorial,
     continueAfterJanudaIntro,
-    highlightModelDropdownFromTutorial,
     updateDirectoryFilter,
     toggleDirectoryQuestion,
     askJanudaFromDirectory,

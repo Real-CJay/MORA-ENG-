@@ -106,8 +106,9 @@ This is the current status. Superseded checkpoints are retained only in
 - **Content:** 379 classified questions have local V2 candidates; preparation
   is not publication. Electrical has no bank. Mechanics 2019 remains held;
   recovered figures remain excluded. Academic approval belongs to the owner.
-- **Deferred:** Januda repair and phone Studio authoring. Their UI/test gaps are
-  not completed features and do not reopen the accepted core quiz checks.
+- **Januda Ayya:** The owner authorized a local tutor build with category-based
+  model routing and administrative controls. Provider activation and phone
+  Studio authoring remain deferred.
 - **Working direction:** local development and verification only, per owner on
   2026-10-30. Do not ask routine deployment/push questions. Hosted rollout,
   secondary-origin changes, public promotion and recovery checks are deferred

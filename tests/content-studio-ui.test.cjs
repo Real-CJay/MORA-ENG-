@@ -125,15 +125,26 @@ test('Studio packages every registered membership unit and preserves one canonic
   u.click('Merge & Save to Studio');u.click('1. Setup');u.click('Publish folders shown above');
   await settle(u.host,'Curriculum folders published');
   assert.deepEqual(u.writes.map(w=>w.id),['unit_math_three']);
-  u.click('5. Private Testing');u.click('Upload Private Draft');
+  u.click('5. Private Testing');
+  const details=all(u.host).find(node=>node.tag==='details'&&node.querySelector('summary')?.textContent==='Tutor categories');
+  assert.ok(details);
+  details.open=true;
+  details.handlers.toggle[0]();
+  const category=details.querySelector('select');
+  assert.equal(category.children[0].textContent,'Automatic (standard)');
+  category.value='reasoning';
+  category.handlers.change[0]();
+  u.click('Upload Private Draft');
   await settle(u.host,'Validated. Preview and test it');
   const manifests=[...f.objects.values()].map(b=>{try{return JSON.parse(new TextDecoder().decode(b));}catch(_){return null;}})
    .filter(m=>m?.contentVersion===1&&m.units.some(x=>x.id===3));
   assert.equal(manifests.length,1);assert.deepEqual(manifests[0].units.map(u=>u.id),[1,3]);
   assert.equal(manifests[0].packs[0].questionCount,1);
   assert.deepEqual(manifests[0].questionUnits,{studio_ui_question:[1,3]});
+  assert.deepEqual(manifests[0].questionTutorCategories,{studio_ui_question:'reasoning'});
   const storedPacks=[...f.objects.values()].map(b=>{try{return JSON.parse(new TextDecoder().decode(b));}catch(_){return null;}}).filter(p=>p?.questions);
   assert.ok(storedPacks.every(p=>p.questions.every(q=>!Object.hasOwn(q,'unitKeys'))));
+  assert.ok(storedPacks.every(p=>p.questions.every(q=>!Object.hasOwn(q,'tutorCategory'))));
   assert.equal(u.calls.filter(c=>c.action==='begin').length,1);
  }finally{u.c.MoraContentStudio.close();await f.db.exec("delete from public.curriculum_units where id='unit_math_three'");}
 });

@@ -29,7 +29,7 @@ function fixture(readyState = 'complete') {
   document.querySelector=s=>s==='.chat-header'?nodes.header:s==='.nav-bar'?nodes.nav:null;
   document.createElement=()=>node('temp');
   ['app','chatWindow','chatInput','chatWcMin','chatWcMax','appZoomLabel','appZoomBar','chatResizeN','chatResizeW','chatResizeNW','header','nav'].forEach(id=>document.body.appendChild(node(id)));
-  const context={document,innerWidth:1200,innerHeight:900,setTimeout:()=>0,clearTimeout(){},chatState:{isOpen:false,messages:['synthetic']},_activeProvider:'qwen',selectProvider(){},renderChatMessages(){}};
+  const context={document,innerWidth:1200,innerHeight:900,setTimeout:()=>0,clearTimeout(){},chatState:{isOpen:false,messages:['synthetic']},syncJanudaOwner(){},renderChatMessages(){}};
   context.window=context;
   vm.createContext(context); vm.runInContext(controls+'\n'+entryPoints(),context);
   const fire=(id,type,e={})=>(listeners.get(id+':'+type)||[]).forEach(fn=>fn({preventDefault(){},...e}));

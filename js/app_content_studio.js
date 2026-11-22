@@ -587,6 +587,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     let yearRule = '- year: string';
     let unitRule = '- unit: positive integer from the selected placement catalog; never a string';
     const membershipRule = '- Optional unitKeys: 1-100 distinct registered integer unit keys for this same placement, including primary unit. Use only for explicitly assigned multiple topics; keep one question ID/object.';
+    const tutorRule = window.MoraContentSchema.tutorCategoryRule;
     let contextExtra = '';
 
     if (bucket === 'pastPaper' && setup.unitOrPaper) {
@@ -603,6 +604,8 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     }
 
     return `Mora Quiz — Schema V2 Master Prompt
+
+${tutorRule}
 
 ROLE: You are generating Mora Quiz schemaVersion 2 JSON question packs.
 Return valid JSON only. No markdown fences. No commentary before or after the JSON.
@@ -891,6 +894,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
 Destination: subject "${setup.moduleKey}", bucket "${setup.bucket}", ID prefix "${setup.idPrefix}_"${setup.bucket==='pastPaper' ? `, paper year "${setup.unitOrPaper}"` : ''}.
 ${unitRule}
 The required fields on EVERY question are id, type, unit, body and answer. The optional question-level subject, if present, must equal the pack subject. Never put "unknown", null, or a string in unit. Never guess a unit from a question ID or paper year.
+${window.MoraContentSchema.tutorCategoryRule} Preserve an existing valid tutorCategory unless the source warrants a correction.
 Every question also needs source.order: its unique positive integer position in the COMPLETE paper, not its chunk index. Preserve the printed question label in source.qno and preserve all existing question IDs. If a source-order conflict cannot be resolved from the supplied paper, ask me to correct it instead of guessing or renumbering IDs.
 ${missing.length?`These question IDs are missing unit: ${missing.join(', ')}.\n`:''}If the source does not establish which registered unit a question belongs to, ask me to classify those IDs; do not invent metadata or return a misleading corrected pack.
 
@@ -1114,6 +1118,36 @@ If all units can be assigned from the source, return corrected complete JSON onl
     }
 
     return container;
+  }
+
+  function drawTutorCategories(s) {
+    const tutorEditor=el('details');
+    tutorEditor.append(el('summary','Tutor categories'));
+    tutorEditor.addEventListener('toggle',()=>{
+      if(!tutorEditor.open||tutorEditor.children.length>1)return;
+      const schema=window.MoraContentSchema;
+      const pack=s.mergedPack;
+      const items=el('div');items.className='mora-tutor-categories';
+      for(const question of pack.questions){
+        const label=el('label',question.id);
+        const select=el('select');
+        const image=schema.tutorDiagramIds(question,pack.stimuli?.[question.stimulusId]).length>0;
+        const derived=schema.deriveTutorCategory(question,pack.bucket,image);
+        for(const [value,title] of [['',`Automatic (${derived})`],...schema.tutorCategories.map(key=>[key,key])]){
+          const option=el('option',title);option.value=value;select.append(option);
+        }
+        select.value=question.tutorCategory||'';
+        select.addEventListener('change',()=>{
+          if(s.mergedPack!==pack||working(s)){select.value=question.tutorCategory||'';return;}
+          if(select.value)question.tutorCategory=select.value;
+          else delete question.tutorCategory;
+          invalidateUpload(s);scheduleWorkspace(s);
+        });
+        label.append(select);items.append(label);
+      }
+      tutorEditor.append(items);
+    });
+    return tutorEditor;
   }
 
   function getRequiredAssets(s) {
@@ -1474,6 +1508,10 @@ If all units can be assigned from the source, return corrected complete JSON onl
           if(!manifest.questionUnits)manifest.questionUnits=Object.create(null);
           Object.assign(manifest.questionUnits,delivered.questionUnits);
         }
+        if(Object.keys(delivered.questionTutorCategories).length){
+          if(!manifest.questionTutorCategories)manifest.questionTutorCategories=Object.create(null);
+          Object.assign(manifest.questionTutorCategories,delivered.questionTutorCategories);
+        }
         const file=new File([JSON.stringify(delivered.pack)],'pack_'+(manifest.packs.length+1)+'.json',{type:'application/json'});
         if(file.size>2097152||manifest.packs.length>=20)throw Error('PACK_OR_VERSION_LIMIT');
         manifest.packs.push({packId:file.name.slice(0,-5),bucket:setup.bucket,questionCount:chunk.length,bytes:file.size,sha256:await hash(file)});
@@ -1502,6 +1540,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
     if(s.uploadHost)container.append(s.uploadHost);
     else{
       container.append(el('p','Upload the frozen candidate privately, then load the exact server-verified preview. Answers are never saved.'));
+      if(s.mergedPack)container.append(drawTutorCategories(s));
       container.append(btn('Upload Private Draft',()=>uploadDraft(s),{disabled:working(s)||!s.mergedPack||!s.setup.entryId||navigator.onLine===false}));
     }
     return container;

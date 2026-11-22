@@ -23,11 +23,9 @@ function html() {
     ${chat}
     <script>
       let chatState={isOpen:false,messages:[{role:'assistant',content:'Synthetic message — nothing is saved.'}]};
-      let _activeProvider='qwen';
-      function selectProvider(p){_activeProvider=p;}
+      function syncJanudaOwner(){}
       function renderChatMessages(){document.getElementById('chatBody').textContent=chatState.messages[0].content;}
       function sendChatMessage(){document.getElementById('chatBody').textContent='Sending is disabled in this test.';}
-      function toggleModelDropdown(){}
     </script>
     <script src="/js/app_chat_controls.js"></script>
     <script>${entryPoints()}</script></body></html>`;

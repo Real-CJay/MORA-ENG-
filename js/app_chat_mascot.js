@@ -1,4 +1,4 @@
-// Chat presentation only. The request, provider, message and window owners remain unchanged.
+// Chat presentation reacts to the request lifecycle.
 (function(){
  'use strict';
  const host=document.getElementById('moraChatActor'),launcher=host?.closest('button'),win=document.getElementById('chatWindow');
@@ -6,7 +6,7 @@
  document.getElementById('moraChatStill')?.remove();
  const perch=document.createElement('div');perch.className='mora-chat-perch';perch.setAttribute('aria-hidden','true');win.querySelector('.chat-input-area')?.before(perch);
  const actor=MoraMascotPlayer.create(host),media=matchMedia('(prefers-reduced-motion: reduce)');
- let open=false,pending=false,token=0,thoughtId=null,move,disposed=false,frame,lastTarget='',outcome=null,lastBox,lastShape='normal',windowMotion,windowFrame;
+ let open=false,pending=false,token=0,windowEpoch=0,thoughtId=null,move,disposed=false,frame,lastTarget='',outcome=null,lastBox,lastShape='normal',windowMotion,windowFrame;
  const windowBox=()=>({x:win.offsetLeft,y:win.offsetTop,width:win.offsetWidth,height:win.offsetHeight});
  function windowChanged(){
   const shape=['minimized','maximized','split-left','split-right'].find(c=>win.classList.contains(c))||'normal',next=windowBox();
@@ -57,15 +57,16 @@
   const request=await actor.request('thinking','120');if(id!==token||!open)return;thoughtId=request;
   if(!pending&&outcome==='answer')actor.answerReady(request);else if(!pending&&outcome==='error')actor.request('wrong-answer');
  }
- function opened(typing){open=true;pending=!!typing;win.style.display='flex';lastBox=windowBox();pop(true);position();if(pending)currentRequest(token);else actor.tap();}
+ function opened(typing){++windowEpoch;open=true;pending=!!typing;win.style.display='flex';lastBox=windowBox();pop(true);position();if(pending)currentRequest(token);else actor.tap();}
  function closed(){open=false;thoughtId=null;actor.request('idle');home();safeCorner();}
- function closing(){const id=token;open=false;home();return pop(false).then(()=>id===token&&!open);}
+ function closing(){const epoch=++windowEpoch;open=false;home();return pop(false).then(()=>epoch===windowEpoch&&!open);}
  function thinking(){pending=true;outcome=null;thoughtId=null;const id=++token;currentRequest(id);return id;}
  function answered(id){if(id!==token)return;pending=false;outcome='answer';if(open&&thoughtId!==null)actor.answerReady(thoughtId);}
  function failed(id){if(id!==token)return;pending=false;outcome='error';if(open)actor.request('wrong-answer');}
+ function reset(){++token;pending=false;outcome=null;thoughtId=null;actor.request('idle');}
  const resize=new ResizeObserver(schedule);resize.observe(win);resize.observe(perch);const observer=new MutationObserver(windowChanged);observer.observe(win,{attributes:true,attributeFilter:['style','class']});
  const contentObserver=new MutationObserver(schedule);const app=document.getElementById('app');if(app)contentObserver.observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','aria-pressed']});
  window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,{passive:true});
  window.addEventListener('pagehide',event=>{if(event.persisted)return;disposed=true;actor.destroy();resize.disconnect();observer.disconnect();contentObserver.disconnect();move?.cancel();windowMotion?.cancel();if(windowFrame!==undefined)cancelAnimationFrame(windowFrame);if(frame!==undefined)cancelAnimationFrame(frame);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule);});
- window.MoraChatMascot={opened,closed,closing,thinking,answered,failed,snapshot:()=>({...actor.snapshot(),open,pending,token})};
+ window.MoraChatMascot={opened,closed,closing,thinking,answered,failed,reset,snapshot:()=>({...actor.snapshot(),open,pending,token})};
 })();

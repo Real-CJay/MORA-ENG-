@@ -8,6 +8,8 @@
   const number = x => typeof x === 'number' && Number.isFinite(x);
   const types = ['mcq','multi_select','numeric','short_answer','structured','written','code_output','matching','image_based'];
   const buckets = ['pastUnit','pastPaper','targetNormal','targetHard'];
+  const tutorCategories = Object.freeze(['standard','reasoning','diagram']);
+  const tutorCategoryRule = 'Set tutorCategory to standard for routine help, reasoning for multi-step calculations, proofs or code reasoning, or diagram when interpreting a visual is essential. Use only these category IDs.';
   const assert = (ok, code) => { if (!ok) throw Error(code); };
   function keys(x, required, optional = []) {
     return object(x) && required.every(k => Object.hasOwn(x,k)) && Object.keys(x).every(k => required.includes(k) || optional.includes(k));
@@ -99,12 +101,40 @@
   function deliveryPack(pack) {
     validate(pack);
     const questionUnits=Object.create(null);
+    const questionTutorCategories=Object.create(null);
     const questions=pack.questions.map(q=>{
-      if(!Object.hasOwn(q,'unitKeys'))return q;
-      questionUnits[q.id]=unitKeys(q);
-      const copy={...q};delete copy.unitKeys;return copy;
+      if(Object.hasOwn(q,'unitKeys'))questionUnits[q.id]=unitKeys(q);
+      if(Object.hasOwn(q,'tutorCategory'))questionTutorCategories[q.id]=q.tutorCategory;
+      const {unitKeys:unusedUnits,tutorCategory:unusedCategory,...delivered}=q;
+      return delivered;
     });
-    return {pack:{...pack,questions},questionUnits};
+    return {pack:{...pack,questions},questionUnits,questionTutorCategories};
+  }
+  function validateTutorCategories(questions,metadata) {
+    assert(questions.every(q=>!Object.hasOwn(q,'tutorCategory')),'TUTOR_CATEGORY_IN_DELIVERY_PACK');
+    if(metadata===undefined)return;
+    assert(object(metadata)&&Object.keys(metadata).length<=5000,'INVALID_TUTOR_CATEGORIES');
+    const questionIds=new Set(questions.filter(q=>q.body!==undefined).map(q=>q.id));
+    for(const [key,category] of Object.entries(metadata))
+      assert(id(key)&&questionIds.has(key)&&tutorCategories.includes(category),'INVALID_TUTOR_CATEGORY');
+  }
+  function deriveTutorCategory(question,bucket,hasImage) {
+    if(hasImage)return 'diagram';
+    if(bucket==='targetHard'||question.hard===true||
+      ['numeric','structured','written','code_output'].includes(question.type)||
+      question.body?.some?.(block=>block?.type==='code'))return 'reasoning';
+    return 'standard';
+  }
+  function tutorDiagramIds(question,stimulus,legacyImage) {
+    const result=new Set();
+    const scan=blocks=>{for(const block of blocks||[])if(block.type==='image')result.add(block.assetId);};
+    scan(question.body);
+    scan(stimulus?.body);
+    for(const option of question.options||[])scan(option.body);
+    for(const side of ['left','right'])for(const item of question.matching?.[side]||[])scan(item.body);
+    for(const id of [...(question.images||[]),...(stimulus?.images||[])])result.add(id);
+    if(legacyImage)result.add(legacyImage);
+    return [...result];
   }
   function applyUnitMetadata(questions,metadata,allowUnmatched=false) {
     if(metadata===undefined)return questions;
@@ -138,7 +168,8 @@
     }
     const seen=new Set();
     for(const q of pack.questions) {
-      assert(keys(q,['id','type','body','answer','unit'],['unitKeys','subject','year','hard','options','matching','explanation','stimulusId','images','source','topic','status'])&&id(q.id)&&!seen.has(q.id),'INVALID_QUESTION_FIELDS');seen.add(q.id);
+      assert(keys(q,['id','type','body','answer','unit'],['unitKeys','subject','year','hard','options','matching','explanation','stimulusId','images','source','topic','status','tutorCategory'])&&id(q.id)&&!seen.has(q.id),'INVALID_QUESTION_FIELDS');seen.add(q.id);
+      assert(!Object.hasOwn(q,'tutorCategory')||tutorCategories.includes(q.tutorCategory),'INVALID_TUTOR_CATEGORY');
       assert(types.includes(q.type)&&Number.isInteger(q.unit)&&q.unit>0&&(q.subject===undefined||q.subject===pack.subject),'INVALID_QUESTION_METADATA');
       unitKeys(q);
       if(q.year!==undefined)assert(text(q.year)&&q.year.length<=120,'INVALID_PAPER');
@@ -213,7 +244,8 @@
     if(stimulus){scan(stimulus.body);for(const a of stimulus.images||[])needed.add(a);}
     return [q.body,q.options||[],q.matching||null,q.answer,stimulus,[...needed].sort().map(a=>[a,assets.get(a)?.sha256])];
   }
-  const api={parse,validate,merge,orderPack,questionOrder,unitKeys,deliveryPack,applyUnitMetadata,requiredAssets,scoredIdentity};
+  const api={parse,validate,merge,orderPack,questionOrder,unitKeys,deliveryPack,applyUnitMetadata,requiredAssets,scoredIdentity,
+    tutorCategories,tutorCategoryRule,validateTutorCategories,deriveTutorCategory,tutorDiagramIds};
   root.MoraContentSchema=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(globalThis);

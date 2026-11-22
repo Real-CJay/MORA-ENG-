@@ -7285,7 +7285,7 @@ html[data-theme="light"] .lp-tile-footer svg {
   opacity: 0.95 !important;
 }
 
-html[data-theme="light"] .chat-toggle {
+html[data-theme="light"] .chat-toggle:not(.mora-mascot-launcher) {
   background:
     linear-gradient(145deg, rgba(255,255,255,0.94), rgba(231,240,255,0.86)),
     rgba(255,255,255,0.9) !important;
@@ -7472,7 +7472,7 @@ html[data-theme="light"] .topic-card:not(.lp-tile-empty):not(.coming-soon-card) 
   border-color: rgba(19,121,71,0.18) !important;
 }
 
-html[data-theme="light"] .chat-toggle,
+html[data-theme="light"] .chat-toggle:not(.mora-mascot-launcher),
 html[data-theme="light"] .theme-toggle,
 html[data-theme="light"] .btn-home,
 html[data-theme="light"] .pwa-install-nav,
@@ -7866,8 +7866,8 @@ html[data-theme="light"] .lp-readiness-glow {
 }
 
 /* Dark mode: make Januda Ayya launcher match the frosted light-mode feel. */
-html:not([data-theme="light"]) .chat-toggle,
-html[data-theme="dark"] .chat-toggle {
+html:not([data-theme="light"]) .chat-toggle:not(.mora-mascot-launcher),
+html[data-theme="dark"] .chat-toggle:not(.mora-mascot-launcher) {
   background:
     radial-gradient(circle at 0% 0%, rgba(127, 163, 255, 0.22), transparent 45%),
     radial-gradient(circle at 100% 18%, rgba(185, 137, 255, 0.18), transparent 42%),
@@ -7884,8 +7884,8 @@ html[data-theme="dark"] .chat-toggle {
     0 0 0 1px rgba(255,255,255,0.04) !important;
 }
 
-html:not([data-theme="light"]) .chat-toggle:hover,
-html[data-theme="dark"] .chat-toggle:hover {
+html:not([data-theme="light"]) .chat-toggle:not(.mora-mascot-launcher):hover,
+html[data-theme="dark"] .chat-toggle:not(.mora-mascot-launcher):hover {
   background:
     radial-gradient(circle at 0% 0%, rgba(127, 163, 255, 0.28), transparent 48%),
     radial-gradient(circle at 100% 18%, rgba(185, 137, 255, 0.24), transparent 44%),

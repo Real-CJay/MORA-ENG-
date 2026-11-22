@@ -44,7 +44,7 @@ export async function validateDraft(draft, storage, options = {}) {
     const decode = b => parseStrictJSON(new TextDecoder('utf-8', { fatal: true }).decode(b));
     const m = decode(manifestBytes);
     const scopeFields = draft.placementId ? ['placementId','entryId','bucket'] : [];
-    const membershipFields=Object.hasOwn(m||{},'questionUnits')?['questionUnits']:[];
+    const membershipFields=['questionUnits','questionTutorCategories'].filter(key=>Object.hasOwn(m||{},key));
     if (!exact(m, ['contentVersion','moduleKey','versionId','units','papers','packs','assets','questionImages', ...scopeFields,...membershipFields]) || m.contentVersion !== 1 || m.moduleKey !== draft.moduleKey || m.versionId !== draft.draftId) fail('INVALID_MANIFEST');
     if (!Array.isArray(m.units) || !Array.isArray(m.papers) || !Array.isArray(m.packs) || !Array.isArray(m.assets) || !object(m.questionImages)) fail('INVALID_MANIFEST');
     if (draft.placementId) {
@@ -197,6 +197,7 @@ export async function validateDraft(draft, storage, options = {}) {
       if(!Object.hasOwn(m.questionUnits||{},q.id))return q;
       const copy={...q};delete copy.unitKeys;return copy;
     }),m.questionUnits);
+    schema.validateTutorCategories(questions,m.questionTutorCategories);
     diagnostics.contentFormat = contentFormat;
     if (contentFormat === 'v2') {
       // Combinations beyond the earlier narrow tags use one explicitly reviewed
