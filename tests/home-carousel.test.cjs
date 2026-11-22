@@ -72,6 +72,25 @@ test('partial inventory cannot reveal Home before the selected module has settle
   assert.ok(f.c.document.querySelector('.home-module-card'));assert.equal(f.c.document.querySelector('[data-home-loading]'),null);
  }finally{f.dom.window.close();}
 });
+test('switching to an uncached module keeps Home mounted while its progress settles',async()=>{
+ const f=fixture();try{
+  const [first,next]=f.data.modules;
+  let resolveNext;
+  f.data={...f.data,modules:[first,{...next,inventoryLoaded:false,detailReady:false,topics:[],coverage:null,questionCount:null}],
+   loadModule:module=>module.key===first.key?Promise.resolve(first):new Promise(resolve=>{resolveNext=resolve;})};
+  f.paint();await new Promise(resolve=>setImmediate(resolve));
+  const doc=f.c.document,root=doc.querySelector('.study-home'),carousel=doc.querySelector('.home-carousel');
+  doc.querySelector('[data-home-module="'+next.key+'"]').click();
+  assert.equal(doc.querySelector('.study-home'),root);
+  assert.equal(doc.querySelector('.home-carousel'),carousel);
+  assert.equal(doc.querySelector('[data-home-loading]'),null);
+  assert.match(doc.querySelector('.home-topic-preview').textContent,/Preparing your topics/);
+  resolveNext({...next,detailReady:true,inventoryLoaded:true,coverage:{attempted:3,total:8,percent:38}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(doc.querySelector('.study-home'),root);
+  assert.match(doc.querySelector('.home-coverage strong').textContent,/3 \/ 8/);
+ }finally{f.dom.window.close();}
+});
 test('Home selection uses a bolt on a charcoal platform and keeps the other topics scrollable',()=>{
  const f=fixture();try{f.paint();const preview=f.c.document.querySelector('[data-home-topics]');
   assert.equal(preview.querySelectorAll('.home-topic-symbol-active').length,1);assert.ok(preview.querySelector('[aria-pressed=true] .home-topic-symbol svg'));

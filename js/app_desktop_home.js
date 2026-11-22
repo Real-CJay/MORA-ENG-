@@ -11,7 +11,7 @@
   const mounted = new WeakMap();
   const exploreArt = '<svg viewBox="0 0 96 96" fill="none" aria-hidden="true"><rect x="6" y="6" width="84" height="84" rx="24" fill="#eef2ff"/><path d="M33 32l5-10 32 9a7 7 0 0 1 5 9l-7 25" stroke="#7b90ee" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="21" y="36" width="44" height="39" rx="7" fill="white" stroke="#3b5bff" stroke-width="5"/><path d="m33 55 7 7 13-14" stroke="#3b5bff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   let ownerKey;
-  let confirmed;
+  let confirmed, revealed=false;
   let selectedKey;
   let currentData, mountedContainer, assetsState='idle', releasePreview;
   const loads = new Map();
@@ -154,6 +154,7 @@
   function panel(module) {
     const [color,ink,tint,border='#C7D2FE',bar=color,button=ink]=window.MoraDesktopUI?.moduleTheme(module.key,module.label)||module.palette||['#3B5BFF','#253ECC','#EEF2FF'];
     const c=module.coverage, loading=loads.get(module.key)==='loading', failed=loads.get(module.key)==='error';
+    const total=c?.total??module.questionCount;
     const topics=module.topics||[], chosen=topicChoices.get(module.key)||module.featuredKey||topics[0]?.key;
     const topic=topics.find(t=>t.key===chosen), mixed=chosen==='mixed';
     const unitNumber=Number(topic?.unitKey);
@@ -165,9 +166,9 @@
       (topics.length?'<button type="button" data-home-topic="mixed" aria-pressed="'+mixed+'">'+topicPlatform(mixed)+'<span class="home-topic-label">Mixed practice</span><i aria-hidden="true"></i></button>':'');
     return '<article class="study-home-continue home-module-card" style="--home-color:'+color+';--home-ink:'+ink+';--home-tint:'+tint+';--home-border:'+border+';--home-bar:'+bar+';--home-button:'+button+'">'+
       '<div class="home-module-content"><span class="home-module-kicker">'+bolt+' UP NEXT</span><div class="home-title-slot"><h2>'+escape(module.label||module.key)+'</h2><p class="home-module-context">'+context+'</p></div>'+
-      '<div class="home-coverage" '+(loading?'aria-busy="true"':'')+'><div><span>PROGRESS</span><strong>'+ (c?number(c.attempted)+' / '+number(c.total)+' Q’S':'— / — Q’S')+'</strong></div>'+meter(c?.percent??null,'Progress')+
-      '<p class="home-progress-status" role="status">'+(failed?'Progress unavailable.':!c&&!loading?'Progress unavailable.':'')+(failed?' <button type="button" data-home-inventory-retry>Retry</button>':'')+'</p></div>'+
-      '<div class="home-topic-preview" data-home-topics="'+escape(module.key)+'" role="group" tabindex="0" aria-label="Topic Mastery. Scroll to browse topics.">'+(rows||'<p role="status">'+(loading?'Preparing your topics…':'No topic practice is available yet.')+'</p>')+'</div>'+
+      '<div class="home-coverage" '+(loading?'aria-busy="true"':'')+'><div><span>PROGRESS</span><strong>'+ (c?number(c.attempted):'—')+' / '+(total==null?'—':number(total))+' Q’S</strong></div>'+meter(c?.percent??null,'Progress')+
+      '<p class="home-progress-status" role="status">'+(!c&&!loading?'Progress unavailable.':'')+(failed?' <button type="button" data-home-inventory-retry>Retry</button>':'')+'</p></div>'+
+      '<div class="home-topic-preview" data-home-topics="'+escape(module.key)+'" role="group" tabindex="0" aria-label="Topic Mastery. Scroll to browse topics.">'+(rows||'<p role="status">'+(loading?'Preparing your topics…':failed?'Topic practice could not load.':'No topic practice is available yet.')+'</p>')+'</div>'+
       '<div class="home-module-actions"><button type="button" class="home-module-open" data-home-practice="'+escape(module.key)+'" '+(!topics.length?'disabled':'')+'>Continue Practice →</button><button type="button" data-desktop-home-route="enrollmentCatalog">Browse modules</button></div></div></article>';
   }
   function positionCarousel(root) {
@@ -191,13 +192,12 @@
     const key=ownerKey,epoch=readEpoch;loads.set(module.key,'loading');
     const load=currentData.loadModule;
     const partial=value=>{if(key!==ownerKey||epoch!==readEpoch)return;details.set(module.key,value);};
-    Promise.resolve().then(()=>key===ownerKey?load(module,partial):null).then(result=>{
+    Promise.resolve().then(()=>key===ownerKey&&epoch===readEpoch?load(module,partial):null).then(result=>{
       if(key!==ownerKey||epoch!==readEpoch)return;
       if(result===null){loads.delete(module.key);if(typeof state!=='undefined'&&state.screen==='landing'&&document.querySelector('.study-home'))prepareSelected();return;}
       loads.set(module.key,result?.historyUnavailable?'error':'ready');if(result)details.set(module.key,result);if(selectedKey===module.key)refreshPanel();prefetch();
     }).catch(()=>{
-      if(key===ownerKey&&epoch===readEpoch){loads.set(module.key,'error');refreshPanel();
-        if(typeof state!=='undefined'&&state.screen==='landing'&&typeof renderApp==='function')renderApp();}
+      if(key===ownerKey&&epoch===readEpoch){loads.set(module.key,'error');if(selectedKey===module.key)refreshPanel();}
     });
   }
   async function prefetch(){
@@ -216,21 +216,22 @@
     if(!currentData||!mountedContainer?.isConnected||!mountedContainer.querySelector('.study-home'))return;
     const next=render(currentData);
     if(next===placeholder||mountedContainer.querySelector('[data-home-loading]')){mount(mountedContainer,next);return;}
-    const slot=document.querySelector('.study-home .home-feature-slot'),m=currentData?.modules?.find(m=>m.key===selectedKey);
+    if(mounted.get(mountedContainer)?.html===next)return;
+    const slot=mountedContainer.querySelector('.study-home .home-feature-slot'),m=currentData?.modules?.find(m=>m.key===selectedKey);
     if(slot&&m){
       const focus=slot.contains(document.activeElement)?document.activeElement.getAttribute('data-home-topic'):null;
       slot.querySelectorAll('[data-home-ghost]').forEach(n=>n.remove());
       const old=slot.firstElementChild;
       const oldScroll=slot.querySelector('[data-home-topics]')?.scrollTop||0;
       const ghost=old&&old.cloneNode(true);
-      slot.innerHTML=panel(merged(m));preparePreview(slot);const container=slot.closest('.study-home')?.parentElement;
+      slot.innerHTML=panel(merged(m));preparePreview(slot);
       if(ghost&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof ghost.animate==='function'){
         ghost.dataset.homeGhost='';ghost.inert=true;ghost.setAttribute('aria-hidden','true');Object.assign(ghost.style,{position:'absolute',inset:'0',pointerEvents:'none',zIndex:'2'});slot.append(ghost);
         const previousPreview=ghost.querySelector('[data-home-topics]');if(previousPreview)previousPreview.scrollTop=oldScroll;
         ghost.animate([{opacity:1},{opacity:0}],{duration:240,easing:'ease-out'}).finished.catch(()=>{}).then(()=>ghost.remove());
       }
       if(focus)[...slot.querySelectorAll('[data-home-topic]')].find(b=>b.dataset.homeTopic===focus)?.focus({preventScroll:true});
-      if(container)mounted.delete(container);confirmed=render(currentData);
+      mounted.set(mountedContainer,{html:next,root:mountedContainer.firstElementChild});
     }
   }
 
@@ -248,6 +249,7 @@
     if (ownerKey !== nextOwner) {
       ownerKey = nextOwner;
       confirmed = undefined;
+      revealed = false;
       currentData = null;
       selectedKey = undefined;loads.clear();details.clear();topicChoices.clear();topicScroll.clear();++readEpoch;revision=undefined;
     }
@@ -257,7 +259,7 @@
     if (!(data.modules||[]).some(m=>m.key===selectedKey)) selectedKey=window.MoraHomeModel?.initial(data.modules||[],data.sessions);
     prepareAssets();prepareSelected();
     const selected=data.modules?.find(m=>m.key===selectedKey),selectedData=selected&&merged(selected);
-    if(assetsState==='loading'||(selected&&data.loadModule&&(!selectedData.detailReady||selectedData.inventoryLoaded===false)&&!['ready','error'].includes(loads.get(selected.key))))return placeholder;
+    if(!revealed&&(assetsState==='loading'||(selected&&data.loadModule&&(!selectedData.detailReady||selectedData.inventoryLoaded===false)&&!['ready','error'].includes(loads.get(selected.key)))))return placeholder;
     const html = '<main class="study-home"><header class="study-home-heading"><h1>'+
       escape(data.signedIn?'Welcome back, '+data.name+'.':'Your study space.')+(data.signedIn?'<span class="home-wave" aria-hidden="true">👋</span>':'')+'</h1></header>'+
       '<div class="study-home-grid">'+
@@ -265,6 +267,7 @@
       (data.curriculumError?'<p class="study-home-notice" role="alert">'+escape(data.curriculumError)+'</p>':'')+
       '</main>';
     if (!data.unavailable) confirmed = html;
+    revealed = true;
     return html;
   }
 
@@ -288,10 +291,8 @@
     if(topic){topicChoices.set(selectedKey,topic.dataset.homeTopic);topicScroll.delete(selectedKey);refreshPanel();return;}
     const item=event.target.closest?.('[data-home-module]');
     if(item&&currentData?.modules?.some(m=>m.key===item.dataset.homeModule)) {
-      selectedKey=item.dataset.homeModule;positionCarousel(document);refreshPanel();prepareSelected();
-      const container=item.closest('.study-home')?.parentElement;
-      if(container)mounted.delete(container);
-      confirmed=render(currentData);return;
+      if(selectedKey!==item.dataset.homeModule){selectedKey=item.dataset.homeModule;positionCarousel(mountedContainer);refreshPanel();}
+      return;
     }
     const practice=event.target.closest?.('[data-home-practice]');
     if(practice){const m=merged(currentData.modules.find(m=>m.key===selectedKey));const key=topicChoices.get(m.key)||m.featuredKey;
