@@ -134,6 +134,17 @@ test('Studio packages every registered membership unit and preserves one canonic
   assert.equal(category.children[0].textContent,'Automatic (standard)');
   category.value='reasoning';
   category.handlers.change[0]();
+  const hintsEditor=all(u.host).find(node=>node.tag==='details'&&node.querySelector('summary')?.textContent==='Question hints');
+  assert.ok(hintsEditor);
+  hintsEditor.open=true;hintsEditor.handlers.toggle[0]();
+  const hints=all(hintsEditor).filter(node=>node.tag==='textarea');
+  assert.equal(hints.length,2);
+  hints[0].value='';hints[1].value='Compare the values.';
+  u.click('Save hints');
+  assert.match(text(hintsEditor),/Both hints are required/);
+  hints[0].value='Start with the units.';
+  u.click('Save hints');
+  assert.match(text(hintsEditor),/Hints saved/);
   u.click('Upload Private Draft');
   await settle(u.host,'Validated. Preview and test it');
   const manifests=[...f.objects.values()].map(b=>{try{return JSON.parse(new TextDecoder().decode(b));}catch(_){return null;}})
@@ -142,9 +153,11 @@ test('Studio packages every registered membership unit and preserves one canonic
   assert.equal(manifests[0].packs[0].questionCount,1);
   assert.deepEqual(manifests[0].questionUnits,{studio_ui_question:[1,3]});
   assert.deepEqual(manifests[0].questionTutorCategories,{studio_ui_question:'reasoning'});
+  assert.deepEqual(manifests[0].questionHints,{studio_ui_question:['Start with the units.','Compare the values.']});
   const storedPacks=[...f.objects.values()].map(b=>{try{return JSON.parse(new TextDecoder().decode(b));}catch(_){return null;}}).filter(p=>p?.questions);
   assert.ok(storedPacks.every(p=>p.questions.every(q=>!Object.hasOwn(q,'unitKeys'))));
   assert.ok(storedPacks.every(p=>p.questions.every(q=>!Object.hasOwn(q,'tutorCategory'))));
+  assert.ok(storedPacks.every(p=>p.questions.every(q=>!Object.hasOwn(q,'hints'))));
   assert.equal(u.calls.filter(c=>c.action==='begin').length,1);
  }finally{u.c.MoraContentStudio.close();await f.db.exec("delete from public.curriculum_units where id='unit_math_three'");}
 });
@@ -211,6 +224,7 @@ test('past-paper prompts require registered numeric units and explain missing-un
  u.click('Copy Prompt to Clipboard');await new Promise(setImmediate);assert.match(u.copied.at(-1),/"questionTypes": \["mcq", "code_output"\]/);assert.doesNotMatch(u.copied.at(-1),/algorithm_trace/);
  u.click('2. Master Prompts');u.click('Copy Master Prompt');await new Promise(setImmediate);
  assert.match(u.copied.at(-1),/unit: positive integer/);assert.match(u.copied.at(-1),/1 \(Synthetic unit one\)/);assert.match(u.copied.at(-1),/2 \(Synthetic draft unit\)/);assert.match(u.copied.at(-1),/year: MUST BE "2024 Batch A"/);assert.match(u.copied.at(-1),/numeric exact: \{"mode":"numeric","value":3\.14,"tolerance":0\}/);assert.doesNotMatch(u.copied.at(-1),/unit: string or number/);
+ assert.match(u.copied.at(-1),/Include hints as exactly two short strings/);assert.match(u.copied.at(-1),/Hint 2 gives a more useful next step/);
  const chunkInput=()=>all(u.host).find(x=>x.tag==='textarea');
  chunkInput().value=JSON.stringify([{chunk:1,questions:'1-2',questionTypes:['algorithm_trace'],blockTypes:['text'],answerModes:['single']}]);u.click('Import Chunks');assert.match(text(u.host),/questionTypes must list only supported values/);
  chunkInput().value=JSON.stringify([{chunk:1,questions:'1-2',questionTypes:['code_output'],blockTypes:['text','code'],answerModes:['text']}]);u.click('Import Chunks');u.click('Copy');await new Promise(setImmediate);assert.match(u.copied.at(-1),/Every question needs a numeric unit/);assert.match(u.copied.at(-1),/"year":"2024 Batch A"/);
@@ -218,6 +232,7 @@ test('past-paper prompts require registered numeric units and explain missing-un
  const pack={schemaVersion:2,subject:'math',bucket:'pastPaper',stimuli:{},images:{},questions:[{id:'paper_synthetic_q1',source:{order:1,qno:'1'},type:'mcq',year:'2024 Batch A',body:[{type:'text',value:'Synthetic question'}],options:[{label:'a',body:[{type:'text',value:'One'}]},{label:'b',body:[{type:'text',value:'Two'}]}],answer:{mode:'single',value:'b'}}]};
  const input=all(u.host).find(x=>x.tag==='textarea');input.value=JSON.stringify(pack);u.click('Validate & Add Chunk');assert.match(text(u.host),/INVALID_QUESTION_FIELDS/);
  u.click('Copy Correction Prompt');await new Promise(setImmediate);assert.match(u.copied.at(-1),/paper_synthetic_q1/);assert.match(u.copied.at(-1),/numeric "unit"/);assert.match(u.copied.at(-1),/1 \(Synthetic unit one\)/);assert.match(u.copied.at(-1),/question types/);assert.match(u.copied.at(-1),/ask me to classify/);
+ assert.match(u.copied.at(-1),/Preserve existing.*hints/);
  pack.questions[0].unit='unknown';u.click('Remove');all(u.host).find(x=>x.tag==='textarea').value=JSON.stringify(pack);u.click('Validate & Add Chunk');assert.match(text(u.host),/INVALID_QUESTION_METADATA/);
  pack.questions[0].unit=1;u.click('Remove');all(u.host).find(x=>x.tag==='textarea').value=JSON.stringify(pack);u.click('Validate & Add Chunk');assert.match(text(u.host),/Chunk 1: ✓ Valid/);u.c.MoraContentStudio.close();
 });

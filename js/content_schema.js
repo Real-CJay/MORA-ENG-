@@ -10,6 +10,8 @@
   const buckets = ['pastUnit','pastPaper','targetNormal','targetHard'];
   const tutorCategories = Object.freeze(['standard','reasoning','diagram']);
   const tutorCategoryRule = 'Set tutorCategory to standard for routine help, reasoning for multi-step calculations, proofs or code reasoning, or diagram when interpreting a visual is essential. Use only these category IDs.';
+  const hintLimit = 500;
+  const hintRule = 'Include hints as exactly two short strings on every new question: Hint 1 gives a small starting nudge; Hint 2 gives a more useful next step without revealing the final answer. Each hint must be nonempty and at most 500 characters. Preserve supported inline math syntax. Do not invent facts missing from the source.';
   const assert = (ok, code) => { if (!ok) throw Error(code); };
   function keys(x, required, optional = []) {
     return object(x) && required.every(k => Object.hasOwn(x,k)) && Object.keys(x).every(k => required.includes(k) || optional.includes(k));
@@ -102,13 +104,26 @@
     validate(pack);
     const questionUnits=Object.create(null);
     const questionTutorCategories=Object.create(null);
+    const questionHints=Object.create(null);
     const questions=pack.questions.map(q=>{
       if(Object.hasOwn(q,'unitKeys'))questionUnits[q.id]=unitKeys(q);
       if(Object.hasOwn(q,'tutorCategory'))questionTutorCategories[q.id]=q.tutorCategory;
-      const {unitKeys:unusedUnits,tutorCategory:unusedCategory,...delivered}=q;
+      if(Object.hasOwn(q,'hints'))questionHints[q.id]=q.hints.slice();
+      const {unitKeys:unusedUnits,tutorCategory:unusedCategory,hints:unusedHints,...delivered}=q;
       return delivered;
     });
-    return {pack:{...pack,questions},questionUnits,questionTutorCategories};
+    return {pack:{...pack,questions},questionUnits,questionTutorCategories,questionHints};
+  }
+  function validHints(hints) {
+    return Array.isArray(hints)&&hints.length===2&&hints.every(value=>text(value)&&value.length<=hintLimit);
+  }
+  function validateQuestionHints(questions,metadata) {
+    assert(questions.every(q=>!Object.hasOwn(q,'hints')),'QUESTION_HINTS_IN_DELIVERY_PACK');
+    if(metadata===undefined)return;
+    assert(object(metadata)&&Object.keys(metadata).length<=5000,'INVALID_QUESTION_HINTS');
+    const questionIds=new Set(questions.filter(q=>q.body!==undefined).map(q=>q.id));
+    for(const [key,hints] of Object.entries(metadata))
+      assert(id(key)&&questionIds.has(key)&&validHints(hints),'INVALID_QUESTION_HINTS');
   }
   function validateTutorCategories(questions,metadata) {
     assert(questions.every(q=>!Object.hasOwn(q,'tutorCategory')),'TUTOR_CATEGORY_IN_DELIVERY_PACK');
@@ -168,8 +183,9 @@
     }
     const seen=new Set();
     for(const q of pack.questions) {
-      assert(keys(q,['id','type','body','answer','unit'],['unitKeys','subject','year','hard','options','matching','explanation','stimulusId','images','source','topic','status','tutorCategory'])&&id(q.id)&&!seen.has(q.id),'INVALID_QUESTION_FIELDS');seen.add(q.id);
+      assert(keys(q,['id','type','body','answer','unit'],['unitKeys','subject','year','hard','options','matching','explanation','stimulusId','images','source','topic','status','tutorCategory','hints'])&&id(q.id)&&!seen.has(q.id),'INVALID_QUESTION_FIELDS');seen.add(q.id);
       assert(!Object.hasOwn(q,'tutorCategory')||tutorCategories.includes(q.tutorCategory),'INVALID_TUTOR_CATEGORY');
+      assert(!Object.hasOwn(q,'hints')||validHints(q.hints),'INVALID_QUESTION_HINTS');
       assert(types.includes(q.type)&&Number.isInteger(q.unit)&&q.unit>0&&(q.subject===undefined||q.subject===pack.subject),'INVALID_QUESTION_METADATA');
       unitKeys(q);
       if(q.year!==undefined)assert(text(q.year)&&q.year.length<=120,'INVALID_PAPER');
@@ -245,7 +261,8 @@
     return [q.body,q.options||[],q.matching||null,q.answer,stimulus,[...needed].sort().map(a=>[a,assets.get(a)?.sha256])];
   }
   const api={parse,validate,merge,orderPack,questionOrder,unitKeys,deliveryPack,applyUnitMetadata,requiredAssets,scoredIdentity,
-    tutorCategories,tutorCategoryRule,validateTutorCategories,deriveTutorCategory,tutorDiagramIds};
+    tutorCategories,tutorCategoryRule,validateTutorCategories,deriveTutorCategory,tutorDiagramIds,
+    hintLimit,hintRule,validateQuestionHints};
   root.MoraContentSchema=api;
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(globalThis);

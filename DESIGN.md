@@ -374,7 +374,9 @@ legacy/published source boundaries. Read selected-module sources and history fir
 reuse verified caches, then prefetch other roster modules sequentially except under
 data saving/offline. Stale responses cannot replace a new selection/account/route.
 Keep the entire Home view in its white placeholder until selected-module data
-and history settle. Partial results must not reveal an unfinished page. Bound
+and history settle on the first load for the current account. Later module
+selections keep the greeting, activity and carousel in place while the module
+panel indicates pending topics and progress. Bound
 local artwork/font waiting to 1.5 seconds and retain the 20-second data deadline.
 Resolve palettes through artwork aliases (including computer-science and
 computer_science), not a guessed default blue. Separate accent, tint, border,
@@ -393,6 +395,8 @@ The supplied character is 144px desktop / 112px phone as the chat launcher and
 to/from that perch with a short spring-like pop of the panel; do not cover messages,
 Send, study actions, navigation or safe areas. Retain the white Inter window and all
 existing conversation/format/copy/resize/snap/minimize/maximize controls.
+The launcher stays transparent at rest and on hover in both themes. Keep the
+visible keyboard focus outline.
 The composer offers a compact **Help with** menu for tutoring intents. Model
 selection lives in Admin. In an active exam the chat stays reachable for general
 help and omits automatic question context.
@@ -574,6 +578,10 @@ Below 620 CSS px put the steps in two columns above it. In the side-rail layout,
 keep the workflow pinned below both header rows when scrolling any step. Give
 the rail its own vertical scroll on short viewports. Keep JSON scrolling inside
 the editor and preserve the existing validation, recovery and release controls.
+
+In Private Testing, group the two authored hint fields by question ID. Save
+both together and show an inline error when either is empty. Older questions
+may have no hints; editing hints does not change the scored question.
 
 Measure row heights, line boxes and gaps in CSS pixels. The underline and
 divider sit outside the label's layout, so selection must not move the label.

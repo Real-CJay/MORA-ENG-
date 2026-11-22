@@ -76,6 +76,10 @@ A question links a stimulus with `stimulusId`.
   "explanation": [
     { "type": "text", "value": "Trace the flowchart step by step." }
   ],
+  "hints": [
+    "Start by following the first branch of the flowchart.",
+    "Record how the variable changes at each decision before choosing an output."
+  ],
   "source": { "pdf": "CS1033_2024.pdf", "page": 2, "qno": "1", "order": 1 },
   "images": [],
   "status": "published"
@@ -83,6 +87,15 @@ A question links a stimulus with `stimulusId`.
 ```
 
 `subject` may inherit the pack-level subject, but authors should include it on new questions when practical.
+New Content Studio questions include exactly two authored hints: the first is a
+small nudge, the second a more useful next step. Neither should reveal the final
+answer. Each is a nonempty plain-text string of at most 500 characters; inline
+math syntax may be used. Studio lets an admin review, edit, or remove both hints
+before upload. Older questions without `hints` remain valid; there is no backfill.
+On delivery, Studio removes inline hints and puts them in the hash-verified
+manifest as `"questionHints": {"CS1033_2024_Q001": ["Hint 1", "Hint 2"]}`.
+Older quiz clients ignore this optional metadata. This authoring change does not
+yet reveal hints in the live quiz or change scoring, ranking, or saved progress.
 For Studio uploads, `unit` is the registered numeric key for the selected
 placement. `source.order` is the unique positive integer position in the whole
 paper; `source.qno` preserves the printed label. Chunk arrival order is ignored.

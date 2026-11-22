@@ -6,6 +6,24 @@ test('existing synthetic V2 schema variants remain supported for private preview
 });
 function pack(){return {schemaVersion:2,subject:'math',bucket:'pastUnit',stimuli:{},images:{},questions:[{id:'math_Q001',source:{order:1,qno:'1'},type:'mcq',unit:1,body:[{type:'text',value:'Choose two.'}],options:[{label:'a',body:[{type:'text',value:'One'}]},{label:'b',body:[{type:'text',value:'Two'}]}],answer:{mode:'single',value:'b'},explanation:[]}]};}
 
+test('two authored hints are optional for legacy questions, strict when present, and outside scored identity',()=>{
+  const p=pack(),q=p.questions[0],before=JSON.stringify(schema.scoredIdentity(q,p,new Map()));
+  schema.validate(p);
+  q.hints=['Consider the units first.','Compare the two values after converting to the same unit.'];
+  schema.validate(p);
+  assert.equal(JSON.stringify(schema.scoredIdentity(q,p,new Map())),before);
+  const delivered=schema.deliveryPack(p);
+  assert.equal(Object.hasOwn(delivered.pack.questions[0],'hints'),false);
+  assert.deepEqual({...delivered.questionHints},{math_Q001:q.hints});
+  schema.validateQuestionHints(delivered.pack.questions,delivered.questionHints);
+  assert.throws(()=>schema.validateQuestionHints(p.questions,delivered.questionHints),/QUESTION_HINTS_IN_DELIVERY_PACK/);
+  for(const hints of [[],['one'],['one','two','three'],['','two'],['one','  '],[1,'two'],['a'.repeat(501),'two']]){
+    q.hints=hints;assert.throws(()=>schema.validate(p),/INVALID_QUESTION_HINTS/);
+  }
+  for(const metadata of [null,[],{unknown:['one','two']},{math_Q001:['one']},JSON.parse('{"__proto__":["one","two"]}')])
+    assert.throws(()=>schema.validateQuestionHints(delivered.pack.questions,metadata),/INVALID_QUESTION_HINTS/);
+});
+
 test('optional unit membership is strict, nonmutating and does not change scoring identity',()=>{
   const p=pack(),q=p.questions[0],before=JSON.stringify(schema.scoredIdentity(q,p,new Map()));
   assert.deepEqual(schema.unitKeys(q),[1]);

@@ -3,7 +3,7 @@ const {createHash}=require('node:crypto');
 const schema=require('../js/content_schema.js');
 const encode=value=>new TextEncoder().encode(JSON.stringify(value));
 const hash=value=>createHash('sha256').update(value).digest('hex');
-function fixture({multiUnits=false,splitMemberships=false,sourceCount=0,questionsPerSource=1,tutorCategory}={}){
+function fixture({multiUnits=false,splitMemberships=false,sourceCount=0,questionsPerSource=1,tutorCategory,hints}={}){
   const question=(n,unit,year)=>({id:`synthetic_Q${String(n).padStart(3,'0')}`,unit,year,
     source:{order:n,qno:String(n)},type:'mcq',body:[{type:'text',value:`Synthetic question ${n}`}],
     options:[{label:'a',body:[{type:'text',value:'First'}]},{label:'b',body:[{type:'text',value:'Second'}]}],
@@ -11,6 +11,7 @@ function fixture({multiUnits=false,splitMemberships=false,sourceCount=0,question
   const q1=question(1,1,'2024'),q2=question(2,2,'2024'),q3=question(3,1,'2025');
   if(multiUnits)q1.unitKeys=[1,2];
   if(tutorCategory)q1.tutorCategory=tutorCategory;
+  if(hints)q1.hints=hints;
   const unitQuestions=splitMemberships?[q1,{...q3,unitKeys:[1,2]}]:[q1];
   const paperQuestions=splitMemberships?[{...q1,unitKeys:[1,2]},q2]:[q1,q2];
   const authored={units:[{id:'unit_one',unit_key:1,label:'First unit',status:'published',sort_order:1},
@@ -35,6 +36,7 @@ function fixture({multiUnits=false,splitMemberships=false,sourceCount=0,question
       packs:[{packId:'pack_one',bucket,questionCount:questions.length,bytes:packRaw.length,sha256:hash(packRaw)}],assets:[],questionImages:{}};
     if(Object.keys(delivered.questionUnits).length)manifest.questionUnits=delivered.questionUnits;
     if(Object.keys(delivered.questionTutorCategories).length)manifest.questionTutorCategories=delivered.questionTutorCategories;
+    if(Object.keys(delivered.questionHints).length)manifest.questionHints=delivered.questionHints;
     const manifestRaw=encode(manifest),head={visibility:'published',access:'free',versionId,revision:1,manifestHash:hash(manifestRaw)};
     return {scope,versionId,packRaw,manifestRaw,head};
   });

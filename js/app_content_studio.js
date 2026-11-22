@@ -588,6 +588,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     let unitRule = '- unit: positive integer from the selected placement catalog; never a string';
     const membershipRule = '- Optional unitKeys: 1-100 distinct registered integer unit keys for this same placement, including primary unit. Use only for explicitly assigned multiple topics; keep one question ID/object.';
     const tutorRule = window.MoraContentSchema.tutorCategoryRule;
+    const hintRule = window.MoraContentSchema.hintRule;
     let contextExtra = '';
 
     if (bucket === 'pastPaper' && setup.unitOrPaper) {
@@ -606,6 +607,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     return `Mora Quiz — Schema V2 Master Prompt
 
 ${tutorRule}
+${hintRule}
 
 ROLE: You are generating Mora Quiz schemaVersion 2 JSON question packs.
 Return valid JSON only. No markdown fences. No commentary before or after the JSON.
@@ -632,6 +634,7 @@ QUESTION OBJECT — REQUIRED FIELDS:
 
 ALSO INCLUDE ON EVERY GENERATED QUESTION:
 - explanation: array of blocks (empty array if no supported explanation is available)
+- hints: exactly two short strings, ordered from a small nudge to a more useful next step; neither reveals the answer
 - status: "published" or "draft"; use draft when source evidence or an answer is uncertain
 
 QUESTION OBJECT — METADATA FIELDS:
@@ -700,6 +703,7 @@ VALIDATION CHECKLIST (check before outputting):
 ✓ No markdown fences or extra text surround the JSON
 ✓ No html blocks anywhere
 ✓ Every question has id, type, numeric unit, body, answer, explanation, and status
+✓ Every newly generated question has exactly two nonempty hints, each at most 500 characters
 ✓ Every question has a numeric unit from the selected semester/module placement; no "unknown" placeholder
 ✓ MCQ/multi_select options have labels and block-array bodies
 ✓ single/multiple answer labels match option labels
@@ -889,12 +893,13 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
       const pack=window.MoraContentSchema.parse(stripMarkdownJson(chunk.rawText));
       missing=(pack.questions||[]).filter(q=>q&&typeof q==='object'&&!Object.hasOwn(q,'unit')).map(q=>q.id).filter(Boolean);
     } catch (_) { /* The error list still explains malformed JSON. */ }
-    return `Correct only the schema and destination errors below in the COMPLETE JSON pack you just produced. Preserve existing question IDs, question types, wording, options, answer modes and values, explanations, source metadata, stimuli and image references. Do not regenerate or add questions.
+    return `Correct only the schema and destination errors below in the COMPLETE JSON pack you just produced. Preserve existing question IDs, question types, wording, options, answer modes and values, explanations, hints, source metadata, stimuli and image references. Do not regenerate or add questions.
 
 Destination: subject "${setup.moduleKey}", bucket "${setup.bucket}", ID prefix "${setup.idPrefix}_"${setup.bucket==='pastPaper' ? `, paper year "${setup.unitOrPaper}"` : ''}.
 ${unitRule}
 The required fields on EVERY question are id, type, unit, body and answer. The optional question-level subject, if present, must equal the pack subject. Never put "unknown", null, or a string in unit. Never guess a unit from a question ID or paper year.
 ${window.MoraContentSchema.tutorCategoryRule} Preserve an existing valid tutorCategory unless the source warrants a correction.
+${window.MoraContentSchema.hintRule} Correct malformed hints without changing the question or giving away its answer. Older questions with no hints need no backfill.
 Every question also needs source.order: its unique positive integer position in the COMPLETE paper, not its chunk index. Preserve the printed question label in source.qno and preserve all existing question IDs. If a source-order conflict cannot be resolved from the supplied paper, ask me to correct it instead of guessing or renumbering IDs.
 ${missing.length?`These question IDs are missing unit: ${missing.join(', ')}.\n`:''}If the source does not establish which registered unit a question belongs to, ask me to classify those IDs; do not invent metadata or return a misleading corrected pack.
 
@@ -1148,6 +1153,46 @@ If all units can be assigned from the source, return corrected complete JSON onl
       tutorEditor.append(items);
     });
     return tutorEditor;
+  }
+
+  function drawQuestionHints(s) {
+    const editor=el('details');
+    editor.append(el('summary','Question hints'));
+    editor.addEventListener('toggle',()=>{
+      if(!editor.open||editor.children.length>1)return;
+      const pack=s.mergedPack,items=el('div');
+      items.className='mora-question-hints';
+      items.append(el('p','Review two progressive hints per question. Older questions may remain without hints. Save both together before upload.'));
+      for(const question of pack.questions){
+        const card=el('div');card.className='mora-question-hint-card';
+        card.append(el('strong',question.id));
+        const fields=[0,1].map(index=>{
+          const label=el('label',`Hint ${index+1}`),field=el('textarea');
+          field.rows=3;field.maxLength=window.MoraContentSchema.hintLimit;
+          field.value=question.hints?.[index]||'';
+          label.append(field);card.append(label);return field;
+        });
+        const status=el('span');status.setAttribute('role','status');
+        const actions=el('div');actions.className='mora-question-hint-actions';
+        actions.append(btn('Save hints',()=>{
+          if(s.mergedPack!==pack||working(s))return;
+          const hints=fields.map(field=>field.value.trim());
+          if(hints.some(value=>!value||value.length>window.MoraContentSchema.hintLimit)){
+            status.textContent='Both hints are required, up to 500 characters each.';return;
+          }
+          question.hints=hints;invalidateUpload(s);scheduleWorkspace(s);
+          status.textContent='Hints saved.';
+        }));
+        actions.append(btn('Remove hints',()=>{
+          if(s.mergedPack!==pack||working(s))return;
+          delete question.hints;fields.forEach(field=>{field.value='';});
+          invalidateUpload(s);scheduleWorkspace(s);status.textContent='Hints removed.';
+        }));
+        card.append(actions,status);items.append(card);
+      }
+      editor.append(items);
+    });
+    return editor;
   }
 
   function getRequiredAssets(s) {
@@ -1512,6 +1557,10 @@ If all units can be assigned from the source, return corrected complete JSON onl
           if(!manifest.questionTutorCategories)manifest.questionTutorCategories=Object.create(null);
           Object.assign(manifest.questionTutorCategories,delivered.questionTutorCategories);
         }
+        if(Object.keys(delivered.questionHints).length){
+          if(!manifest.questionHints)manifest.questionHints=Object.create(null);
+          Object.assign(manifest.questionHints,delivered.questionHints);
+        }
         const file=new File([JSON.stringify(delivered.pack)],'pack_'+(manifest.packs.length+1)+'.json',{type:'application/json'});
         if(file.size>2097152||manifest.packs.length>=20)throw Error('PACK_OR_VERSION_LIMIT');
         manifest.packs.push({packId:file.name.slice(0,-5),bucket:setup.bucket,questionCount:chunk.length,bytes:file.size,sha256:await hash(file)});
@@ -1531,6 +1580,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
         companions.push(new File([crop.blob],assetId+'.png',{type:'image/png'}));
       }
       const manifestFile=new File([JSON.stringify(manifest)],'manifest.json',{type:'application/json'});
+      if(manifestFile.size>262144)throw Error('Manifest exceeds 256 KiB. Shorten hints or split this upload.');
       invalidateUpload(s);s.uploadPackage={manifest:manifestFile,companions};s.uploadHost=el('div');s.message='';
     }catch(e){if(current(s))s.message=e.message;}
     finally{if(current(s)){s.busy=false;draw(s);}}
@@ -1540,7 +1590,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
     if(s.uploadHost)container.append(s.uploadHost);
     else{
       container.append(el('p','Upload the frozen candidate privately, then load the exact server-verified preview. Answers are never saved.'));
-      if(s.mergedPack)container.append(drawTutorCategories(s));
+      if(s.mergedPack)container.append(drawTutorCategories(s),drawQuestionHints(s));
       container.append(btn('Upload Private Draft',()=>uploadDraft(s),{disabled:working(s)||!s.mergedPack||!s.setup.entryId||navigator.onLine===false}));
     }
     return container;

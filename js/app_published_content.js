@@ -79,6 +79,7 @@
     // Apply only after both manifest and pack bytes have passed their hashes.
     merged.questions=root.MoraContentSchema.applyUnitMetadata(merged.questions,manifest.questionUnits);
     root.MoraContentSchema.validateTutorCategories(merged.questions,manifest.questionTutorCategories);
+    root.MoraContentSchema.validateQuestionHints(merged.questions,manifest.questionHints);
     const seen=new Set();
     for(const question of merged.questions){
       assert(!seen.has(question.id),'DUPLICATE_PUBLISHED_QUESTION');seen.add(question.id);

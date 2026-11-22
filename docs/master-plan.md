@@ -109,6 +109,10 @@ This is the current status. Superseded checkpoints are retained only in
 - **Januda Ayya:** The owner authorized a local tutor build with category-based
   model routing and administrative controls. Provider activation and phone
   Studio authoring remain deferred.
+- **Authored hints:** New V2 questions use two progressive hints in Content
+  Studio. Existing questions remain untouched; the owner will re-add them after
+  this authoring change. Quiz reveal, assisted scoring and offline ranking are
+  separate later stages.
 - **Working direction:** local development and verification only, per owner on
   2026-10-30. Do not ask routine deployment/push questions. Hosted rollout,
   secondary-origin changes, public promotion and recovery checks are deferred

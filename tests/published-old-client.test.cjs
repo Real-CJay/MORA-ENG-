@@ -19,7 +19,7 @@ function oldClient(){
 }
 
 test('v114 opens manifest-topic content, uses primary topics, grades and saves its original version',async()=>{
-  const f=fixture({multiUnits:true,tutorCategory:'reasoning'}),old=oldClient(),oldRows=[],newRows=[];
+  const f=fixture({multiUnits:true,tutorCategory:'reasoning',hints:['Start with the units.','Compare the values.']}),old=oldClient(),oldRows=[],newRows=[];
   for(const row of f.rows){
     const raw=JSON.parse(new TextDecoder().decode(row.packRaw));
     assert.ok(raw.questions.every(q=>!Object.hasOwn(q,'unitKeys')));
@@ -30,6 +30,8 @@ test('v114 opens manifest-topic content, uses primary topics, grades and saves i
     if(row.scope.entryId==='paper_2024'){
       assert.equal(a.questions[0].tutorCategory,undefined);
       assert.equal(b.manifest.questionTutorCategories[a.questions[0].id],'reasoning');
+      assert.deepEqual(Array.from(b.manifest.questionHints[a.questions[0].id]),['Start with the units.','Compare the values.']);
+      assert.equal(a.questions[0].hints,undefined);
       assert.equal(a.questions[0].unitKeys,undefined);
       assert.deepEqual(b.questions[0].unitKeys,[1,2]);
       const saved=[],attempt=old.MoraV2Attempt.create({moduleKey:'synthetic',contentVersionId:a.versionId,ownerId:null,

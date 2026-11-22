@@ -1090,6 +1090,12 @@ button.modules-tile-entry { cursor:pointer; }
   gap:12px;
   padding:12px 2px;
 }
+.mora-question-hints { display:grid; gap:12px; max-height:32rem; overflow:auto; padding:8px 0; }
+.mora-question-hint-card { display:grid; gap:8px; min-width:0; padding:12px; border:1px solid var(--admin-border,#e1e4e9); border-radius:10px; }
+.mora-question-hint-card label { display:grid; gap:4px; font-size:13px; }
+.mora-question-hint-card textarea { width:100%; min-height:72px; box-sizing:border-box; resize:vertical; font:inherit; padding:8px; border:1px solid var(--admin-border,#e1e4e9); border-radius:8px; }
+.mora-question-hint-card textarea:focus-visible { outline:2px solid var(--admin-blue,#3355db); outline-offset:2px; }
+.mora-question-hint-actions { display:flex; flex-wrap:wrap; gap:8px; }
 @media (pointer:coarse) {
   .mora-januda-section :is(select,button),.mora-januda-toolbar button { min-height:44px; }
 }
