@@ -694,8 +694,7 @@ Drag/token builders and inline formula editors remain proposals until authorized
 | Complete | Existing result/history/receipt behavior | No extra session, fake rewards or score recalculation |
 
 Bottom actions occupy one stable row. Check is 220px; paired secondary help up
-to 110px with a primary action of 180–220px. Content cannot sit behind the action row. Use the
-existing explanation, not newly generated hints/AI. If a behavioral owner prevents
+to 110px with a primary action of 180–220px. Content cannot sit behind the action row. For published V2 questions with two authored hints, show Hint 1 before Hint 2 in the question column, including during exams. The first reveal labels the attempt Assisted in results and history without changing its academic score. Older questions without hints keep the existing explanation path. If a behavioral owner prevents
 the exact reference action, expose the limitation; do not write around the engine.
 
 ## 7. Dialogs, motion and loading

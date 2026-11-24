@@ -25,7 +25,9 @@ function html(){return `<!doctype html><meta charset="utf-8"><meta name="viewpor
   if(mode==='legacy'){state={screen:'quiz',currentSubject:'synthetic',current:0,questions:legacyQuestions,results:[],score:0,answered:false,selected:-1,devBlockFixture:true,timerPaused:false,timerSeconds:0,countdownLimit:0,timerPausedMs:0,timerStartedAt:Date.now()};renderApp();return;}
   state={screen:mode==='exam'?'examQuiz':'quiz',currentSubject:'synthetic',current:0,questions,answered:false,timerPaused:false,timerSeconds:0,countdownLimit:0,timerPausedMs:0,timerStartedAt:Date.now(),showReview:false,examSubmitted:false};
   state.v2Attempt=MoraV2Attempt.create({moduleKey:'synthetic',contentVersionId:'synthetic_desktop_v1',ownerId:null,questions,mode,saveAnswer:async(...args)=>{receipts.push('answer');return args.at(-1).operationId},saveSession:async(...args)=>{receipts.push('session');return args.at(-1).operationId}});
-  state.v2Entry={images:{diagram:{alt:'Synthetic beam figure',caption:'Synthetic figure'}},stimuli:{},questionAssets:q=>q.id===questions[0].id?['diagram']:[],image:async()=>'/synthetic.svg',release(){}};renderApp();
+  state.v2Entry={images:{diagram:{alt:'Synthetic beam figure',caption:'Synthetic figure'}},stimuli:{},
+    manifest:{questionHints:{[questions[0].id]:['Start with the two choices.','Compare the first and second option.']}},
+    questionAssets:q=>q.id===questions[0].id?['diagram']:[],image:async()=>'/synthetic.svg',release(){}};renderApp();
  }
  function renderApp(){
   MoraDesktopShell.sync({screen:state.screen,readAdmin:()=>false,navigate:navigateDesktopPage,readSession:getDesktopSessionState});

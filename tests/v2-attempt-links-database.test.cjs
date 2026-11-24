@@ -18,7 +18,7 @@ test('attempt links retain exact old answers with owner-only paged review',async
       create table public.answer_history(user_id uuid, subject text, question_id text, selected integer, correct boolean, answered_at timestamptz, primary key(user_id,subject,question_id));
       create table public.question_performance(user_id uuid, subject text, question_id text, correct_count int, incorrect_count int, primary key(user_id,question_id));
       create table public.quiz_sessions(id uuid default gen_random_uuid(), user_id uuid, subject text, app_mode text, score int, total int, time_taken int, countdown_limit int, completed_at timestamptz);`);
-    for(const suffix of ['_progress_receipts_and_rate_limits.sql','_v2_personal_progress.sql','_v2_attempt_answer_links.sql'])
+    for(const suffix of ['_progress_receipts_and_rate_limits.sql','_v2_personal_progress.sql','_v2_attempt_answer_links.sql','_v2_assisted_attempts.sql'])
       await db.exec(migration(suffix));
     await db.query('insert into auth.users values ($1),($2)',[a,b]);
     await db.exec('set role authenticated');
@@ -48,6 +48,13 @@ test('attempt links retain exact old answers with owner-only paged review',async
     await assert.rejects(save({...first,payload:{...first.payload,position:2}}),/another attempt/);
     await assert.rejects(save({...firstSession,payload:{...firstSession.payload,
       sources:[{...sources[0],entryId:'other'}]}}),/different sources/);
+    const assistedSession=session(randomUUID());assistedSession.payload.assisted=true;
+    await save(assistedSession);
+    assert.equal((await db.query('select assisted from public.v2_quiz_sessions where operation_id=$1',[assistedSession.operationId])).rows[0].assisted,true);
+    assert.equal((await save(assistedSession)).rows[0].result.duplicate,true);
+    await assert.rejects(save({...assistedSession,payload:{...assistedSession.payload,assisted:false}}),/different assisted status/);
+    await assert.rejects(save({...session(randomUUID()),payload:{...session(randomUUID()).payload,assisted:'yes'}}),/Invalid V2 assisted status/);
+    assert.equal((await db.query('select assisted from public.v2_quiz_sessions where operation_id=$1',[s1])).rows[0].assisted,false);
     const manySources=[...sources,...Array.from({length:99},(_,i)=>({placementId:'place_one',bucket:'pastPaper',entryId:'paper_'+i,versionId:'version_'+i}))];
     const manyId=randomUUID(),manySession=session(manyId);manySession.payload.sources=manySources;
     await save(answer(manyId,'A'));await save(manySession);

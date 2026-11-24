@@ -92,6 +92,26 @@ test('valid V2 content accepts toolbar insertion and table equations without int
  }finally{dom.window.close();}
 });
 
+test('missing V2 figures leave an explanation and usable answers without an enlarge action',()=>{
+ const {w,dom}=environment();try{
+  w.eval(read('js/question_renderer.js').replace(/^export /gm,''));
+  const host=w.document.createElement('div');w.document.body.append(host);
+  const question={id:'synthetic_figure_failure',type:'mcq',body:[{type:'image',assetId:'figure'}],
+   options:[{label:'a',body:[{type:'text',value:'One'}]},{label:'b',body:[{type:'text',value:'Two'}]}],
+   answer:{mode:'single',value:'b'}};
+  w.renderQuestion(host,question,{images:{figure:{src:'/missing-synthetic.svg',alt:'Synthetic diagram'}}},{hideControls:true});
+  const figure=host.querySelector('.mq-image-block');
+  const enlarge=w.document.createElement('button');enlarge.dataset.demoEnlarge='';figure.append(enlarge);
+  figure.querySelector('img').dispatchEvent(new w.Event('error'));
+  assert.equal(figure.querySelector('img,[data-demo-enlarge]'),null);
+  assert.match(figure.querySelector('[role="status"]').textContent,/Figure unavailable: Synthetic diagram/);
+  assert.equal(host.querySelectorAll('.mq-option input').length,2);
+  w.renderQuestion(host,question,{images:{}},{hideControls:true});
+  assert.match(host.querySelector('.mq-image-unavailable').textContent,/Figure unavailable/);
+  assert.equal(host.querySelectorAll('.mq-option input').length,2);
+ }finally{dom.window.close();}
+});
+
 test('an over-budget formula preserves safe question content and cannot stop the following question',async()=>{
  const {w,f,dom}=environment();try{
   const host=w.document.createElement('div'),source='$'+'{'.repeat(6000)+'x'+'}'.repeat(6000)+'$';w.document.body.append(host);

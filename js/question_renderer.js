@@ -74,21 +74,28 @@ function renderSourceCaption(parent, imageDef) {
 function renderImageBlock(block, parent, context) {
   const imageDef = resolveImage(block, context);
   const figure = createEl('figure', 'mq-image-block');
+  const unavailable = () => {
+    const message = createEl('div', 'mq-image-unavailable');
+    message.setAttribute('role', 'status');
+    const alt = String(imageDef.alt ?? block?.alt ?? '').trim();
+    message.textContent = alt ? `Figure unavailable: ${alt}` : 'Figure unavailable. You can continue with the question.';
+    const img = figure.querySelector('img.mq-image');
+    if (img) img.replaceWith(message);
+    else figure.prepend(message);
+    figure.querySelector('[data-demo-enlarge]')?.remove();
+  };
 
   if (imageDef.missing || !imageDef.src) {
-    const warning = createEl('div', 'mq-render-warning');
-    warning.textContent = imageDef.assetId
-      ? `Missing image asset: ${imageDef.assetId}`
-      : 'Missing image source.';
-    figure.appendChild(warning);
+    unavailable();
     parent.appendChild(figure);
     return;
   }
 
   const img = createEl('img', 'mq-image');
-  img.src = imageDef.src;
   img.alt = String(imageDef.alt ?? block?.alt ?? '');
   img.loading = 'lazy';
+  img.addEventListener('error', unavailable, { once: true });
+  img.src = imageDef.src;
   figure.appendChild(img);
   renderSourceCaption(figure, imageDef);
   parent.appendChild(figure);

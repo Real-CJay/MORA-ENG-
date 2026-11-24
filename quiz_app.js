@@ -7215,6 +7215,7 @@ function hydrateV2Question() {
   const entry = state.v2Entry;
   const questionEntry=entry.entryFor?.(q)||entry;
   const mode = state.screen === 'examQuiz' ? 'exam' : 'practice';
+  const authoredHints=questionEntry.manifest?.questionHints?.[q.id];
   
   const assetIds = questionEntry.questionAssets(q);
   const mount = (renderer, pairs) => {
@@ -7244,6 +7245,49 @@ function hydrateV2Question() {
       }
     });
     state.v2RenderedQuestionId = q.id;
+    if (Array.isArray(authoredHints) && authoredHints.length === 2) {
+      const panel=document.createElement('aside');
+      panel.className='v2-hint-panel mora-math-scope';
+      panel.setAttribute('aria-label','Question hints');
+      const controls=document.createElement('div');
+      controls.className='v2-hint-controls';
+      const hintText=document.createElement('div');
+      hintText.className='v2-hint-text';
+      const hintLines=authoredHints.map((value,index)=>{
+        const line=document.createElement('p');
+        line.textContent=value;
+        line.setAttribute('data-hint-level',String(index+1));
+        hintText.append(line);
+        return line;
+      });
+      const status=document.createElement('p');
+      status.className='v2-hint-status';
+      status.setAttribute('role','status');
+      const buttons=[1,2].map(level=>{
+        const button=document.createElement('button');
+        button.type='button';button.textContent='Hint '+level;
+        button.addEventListener('click',()=>{
+          if(state.v2Attempt!==attempt||state.questions[state.current]!==q||state.timerPaused)return;
+          try{attempt.revealHint(q.id,level);}catch{return;}
+          showHint();
+        });
+        controls.append(button);
+        return button;
+      });
+      function showHint(){
+        const level=attempt.hintLevel(q.id);
+        buttons[0].disabled=state.timerPaused||level>0;
+        buttons[1].hidden=level===0;
+        buttons[1].disabled=state.timerPaused||level>1;
+        hintText.hidden=level===0;
+        hintLines.forEach((line,index)=>{line.hidden=index>=level;});
+        status.textContent=attempt.assisted()?'Assisted attempt · score unchanged':'Revealing a hint marks this attempt Assisted.';
+        if(level)window.MoraFormatting?.renderMath(hintText);
+      }
+      panel.append(controls,hintText,status);
+      host.append(panel);
+      showHint();
+    }
     window.MoraDesktopUI?.mountFigures(host);
     if (state.answered && mode === 'practice') state.v2ResponseApi.checkAnswer();
     window.MoraDesktopUI?.mountStudySurface();
@@ -7299,6 +7343,7 @@ function renderV2Results() {
   return `
     <div class="res-card">
       <div class="res-title">Quiz Complete</div>
+      ${state.v2Attempt.assisted?.()?'<p class="v2-assisted-result">Assisted · hints used · not ranked. Your score is unchanged.</p>':''}
       <p>Device score. After syncing, Quiz History shows the server-regraded score. Manual work and time remain self-reported.</p>
       ` + (grade ? `<div class="res-grade" style="color: ${grade.color}">${grade.label}</div>` : '') + `
       ` + autoScore + `

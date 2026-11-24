@@ -46,6 +46,27 @@ test('practice feedback is immediate; returned values cannot edit captured answe
   assert.equal(a.selfAssess('two','correct').selfAssessment,'correct');
   assert.equal(a.complete().summary.selfAssessedCorrect,1);
 });
+test('two progressive hints mark the whole attempt Assisted without changing its score',async()=>{
+  const f=fixture('exam'),a=f.attempt;
+  assert.equal(a.assisted(),false);
+  assert.equal(a.hintLevel('one'),0);
+  assert.throws(()=>a.revealHint('one',2),/HINT_ORDER_REQUIRED/);
+  assert.equal(a.revealHint('one',1),1);
+  assert.equal(a.revealHint('one',2),2);
+  assert.equal(a.hintLevel('one'),2);
+  assert.equal(a.assisted(),true);
+  a.setAnswer('one','b');a.pause();
+  assert.throws(()=>a.revealHint('two',1),/ATTEMPT_NOT_ACTIVE/);
+  a.resume();
+  const result=a.complete();
+  assert.equal(result.assisted,true);
+  assert.equal(result.summary.automaticCorrect,1);
+  assert.throws(()=>a.revealHint('two',1),/ATTEMPT_NOT_ACTIVE/);
+  await a.persist();
+  const session=f.saved.find(call=>call[0]==='session');
+  assert.equal(session.at(-1).assisted,true);
+  assert.equal(session[4].automaticCorrect,1);
+});
 test('failed queueing retries the same receipt, without a duplicate session',async()=>{
   let time=0,serial=0,fail=true;
   const calls=[];

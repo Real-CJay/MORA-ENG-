@@ -111,8 +111,10 @@ This is the current status. Superseded checkpoints are retained only in
   Studio authoring remain deferred.
 - **Authored hints:** New V2 questions use two progressive hints in Content
   Studio. Existing questions remain untouched; the owner will re-add them after
-  this authoring change. Quiz reveal, assisted scoring and offline ranking are
-  separate later stages.
+  this authoring change. Published V2 attempts reveal the hints in order;
+  revealing one marks the attempt Assisted in results and personal history,
+  leaving its academic score unchanged. V2 attempts remain outside the current
+  public leaderboard. The Admin option for offline ranking is a later stage.
 - **Working direction:** local development and verification only, per owner on
   2026-10-30. Do not ask routine deployment/push questions. Hosted rollout,
   secondary-origin changes, public promotion and recovery checks are deferred

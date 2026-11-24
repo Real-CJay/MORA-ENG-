@@ -94,8 +94,10 @@ math syntax may be used. Studio lets an admin review, edit, or remove both hints
 before upload. Older questions without `hints` remain valid; there is no backfill.
 On delivery, Studio removes inline hints and puts them in the hash-verified
 manifest as `"questionHints": {"CS1033_2024_Q001": ["Hint 1", "Hint 2"]}`.
-Older quiz clients ignore this optional metadata. This authoring change does not
-yet reveal hints in the live quiz or change scoring, ranking, or saved progress.
+Older quiz clients ignore this optional metadata. The V2 quiz reveals the hints
+in order. Revealing either marks that attempt Assisted
+in its saved session; the score and answers remain unchanged. Older questions
+without hints still work.
 For Studio uploads, `unit` is the registered numeric key for the selected
 placement. `source.order` is the unique positive integer position in the whole
 paper; `source.qno` preserves the printed label. Chunk arrival order is ignored.

@@ -613,6 +613,10 @@ async function dbSaveV2Session(moduleKey,contentVersionId,appMode,summary,timeTa
       throw new Error('Invalid V2 attempt sources');
     payload.sources=structuredClone(metadata.sources);
   }
+  if(Object.hasOwn(metadata,'assisted')){
+    if(typeof metadata.assisted!=='boolean')throw new Error('Invalid V2 assisted status');
+    if(metadata.assisted)payload.assisted=true;
+  }
   const owner=Object.prototype.hasOwnProperty.call(metadata,'userId') ? metadata.userId : getUserId();
   if(owner)return queueProgress('v2_session',payload,{...metadata,userId:owner});
   const operation={operationId:metadata.operationId||crypto.randomUUID(),type:'v2_session',
@@ -631,7 +635,7 @@ function v2SessionRow(operation) {
   return {operation_id:operation.operationId,module_key:p.moduleKey,content_version_id:p.contentVersionId,
     app_mode:p.appMode,client_automatic_correct:p.automaticCorrect,client_automatic_total:p.automaticTotal,
     manual_total:p.manualTotal,manual_completed:p.manualCompleted,time_taken:p.timeTaken,
-    source_versions:p.sources||null,completed_at:operation.occurredAt};
+    source_versions:p.sources||null,assisted:p.assisted===true,completed_at:operation.occurredAt};
 }
 
 async function dbLoadV2History(moduleKey) {
@@ -1198,7 +1202,7 @@ async function renderHistory() {
           <div style="flex:1;min-width:120px;">
             <div style="font-weight:600;font-size:0.92rem;">` + MoraAppHelpers.escapeHTML(typeof SUBJECTS !== 'undefined' && SUBJECTS[s.module_key] ? SUBJECTS[s.module_key].label : s.module_key) + ` (V2)</div>
             <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">
-              ` + modeStr + ` &nbsp;&middot;&nbsp; ` + scoreText + `
+              ` + modeStr + ` &nbsp;&middot;&nbsp; ` + scoreText + (s.assisted?' &nbsp;&middot;&nbsp; Assisted':'') + `
               <div>` + (typeof MoraRegrading!=='undefined'?MoraRegrading.label(s):'Device-reported · not server-regraded') + `</div>
             </div>
           </div>

@@ -27,12 +27,13 @@ test('guest V2 answers and sessions stay separate from legacy scores and have ma
   const saveAnswer=vm.runInContext('dbSaveV2Answer',ctx),saveSession=vm.runInContext('dbSaveV2Session',ctx);
   const response={formatVersion:2,contentVersionId:'version_one',questionId:'q_one',mode:'self_mark',value:'Explanation'};
   await saveAnswer('synthetic',response,'partial');
-  await saveSession('synthetic','version_one','exam',{automaticCorrect:0,automaticTotal:0,manualTotal:1,manualCompleted:1},12);
+  await saveSession('synthetic','version_one','exam',{automaticCorrect:0,automaticTotal:0,manualTotal:1,manualCompleted:1},12,{assisted:true});
   const history=await vm.runInContext('dbLoadV2History',ctx)('synthetic');
   assert.equal(history.answers[0].response.value,'Explanation');
   assert.equal(history.answers[0].self_assessment,'partial');
   assert.equal(history.sessions[0].client_automatic_total,0);
   assert.equal(history.sessions[0].manual_completed,1);
+  assert.equal(history.sessions[0].assisted,true);
   assert.equal(Object.hasOwn(history.sessions[0],'score'),false);
   await assert.rejects(saveSession('synthetic','version_one','exam',{automaticCorrect:2,automaticTotal:1,manualTotal:0,manualCompleted:0},12),/Invalid V2 session/);
 });
@@ -56,10 +57,11 @@ test('signed-in saves include bounded attempt links and pinned sources',async()=
   await ctx.dbSaveV2Answer('synthetic',response,null,{sessionId,position:1});
   await ctx.dbSaveV2Session('synthetic','version_one','exam',
     {automaticCorrect:1,automaticTotal:1,manualTotal:0,manualCompleted:0},12,
-    {sources:[{placementId:'place_one',bucket:'pastPaper',entryId:'paper_one',versionId:'version_one'}]});
+    {sources:[{placementId:'place_one',bucket:'pastPaper',entryId:'paper_one',versionId:'version_one'}],assisted:true});
   assert.equal(queued[0].payload.sessionId,sessionId);
   assert.equal(queued[0].payload.position,1);
   assert.equal(queued[1].payload.sources[0].entryId,'paper_one');
+  assert.equal(queued[1].payload.assisted,true);
   await assert.rejects(ctx.dbSaveV2Answer('synthetic',response,null,{sessionId,position:5001}),/Invalid V2 attempt link/);
 });
 test('account-scoped history overlays pending answers but rejects late account responses',async()=>{

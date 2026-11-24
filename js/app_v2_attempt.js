@@ -22,7 +22,7 @@
       throw Error('INVALID_V2_ATTEMPT');
     const items=freeze(copy(questions)),pinnedSources=freeze(copy(sources)),
       pinnedVersions=questionVersions===null?null:freeze(copy(questionVersions)),
-      byId=new Map(),responses=new Map(),assessments=new Map(),records=new Map();
+      byId=new Map(),responses=new Map(),assessments=new Map(),records=new Map(),revealedHints=new Map();
     const allowedVersions=new Set(pinnedSources.map(source=>source.versionId));
     for(const question of items){
       if(!validId(question?.id)||byId.has(question.id))throw Error('INVALID_V2_ATTEMPT');
@@ -57,6 +57,20 @@
       if(!byId.has(questionId))throw Error('UNKNOWN_QUESTION');
       return responses.has(questionId)?copy(responses.get(questionId).value):null;
     }
+    function revealHint(questionId,level){
+      if(result||pausedAt!==null)throw Error('ATTEMPT_NOT_ACTIVE');
+      if(!byId.has(questionId))throw Error('UNKNOWN_QUESTION');
+      if(level!==1&&level!==2)throw Error('INVALID_HINT_LEVEL');
+      const previous=revealedHints.get(questionId)||0;
+      if(level>previous+1)throw Error('HINT_ORDER_REQUIRED');
+      revealedHints.set(questionId,Math.max(previous,level));
+      return revealedHints.get(questionId);
+    }
+    function hintLevel(questionId){
+      if(!byId.has(questionId))throw Error('UNKNOWN_QUESTION');
+      return revealedHints.get(questionId)||0;
+    }
+    const assisted=()=>revealedHints.size>0;
     function feedback(questionId){
       if(!byId.has(questionId))throw Error('UNKNOWN_QUESTION');
       if(mode==='exam'&&!result)throw Error('EXAM_FEEDBACK_LOCKED');
@@ -83,7 +97,7 @@
           occurredAt:new Date(completedAt).toISOString()});
         marks.push(mark);
       }
-      result=freeze({mode,moduleKey,contentVersionId,timeTaken:elapsedAt(completedAt),
+      result=freeze({mode,moduleKey,contentVersionId,timeTaken:elapsedAt(completedAt),assisted:assisted(),
         summary:root.MoraV2Responses.summarize(marks),
         answers:marks.map(mark=>mark.response)});
       return result;
@@ -128,7 +142,7 @@
         if(!sessionSaved){
           const acknowledged=await saveSession(moduleKey,contentVersionId,mode,result.summary,result.timeTaken,
             {operationId:sessionOperationId,occurredAt:new Date(completedAt).toISOString(),userId:ownerId,
-              sources:copy(pinnedSources)});
+              sources:copy(pinnedSources),assisted:result.assisted});
           if(acknowledged!==sessionOperationId)throw Error('V2_SAVE_NOT_QUEUED');
           sessionSaved=true;
         }
@@ -150,7 +164,7 @@
       })().finally(()=>{inFlight=null;});
       return inFlight;
     }
-    return Object.freeze({state,setAnswer,getAnswer,feedback,pause,resume,elapsed,complete,selfAssess,summary,persist,
+    return Object.freeze({state,setAnswer,getAnswer,revealHint,hintLevel,assisted,feedback,pause,resume,elapsed,complete,selfAssess,summary,persist,
       questions:()=>copy(items)});
   }
   root.MoraV2Attempt=Object.freeze({create});
