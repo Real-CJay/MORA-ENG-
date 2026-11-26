@@ -314,17 +314,6 @@
       "notes": "Owner recording 2026-11-15; selected elevation persists, hover does not transfer character. Source video remains owner-owned."
     },
     {
-      "id": "owner-home-topic-window",
-      "path": "docs/design/references/owner-home-topic-window.png",
-      "status": "owner-selected-design-input",
-      "sha256": "0c9b69dcd9052b55891950618dfe6a826eec0e0054c408e644ed8e04200eebcb",
-      "pixels": [
-        1015,
-        633
-      ],
-      "notes": "Owner correction: charcoal oval with outline bolt; one visible topic with scrolling; brighter module palette. Actual data and current Mora icons remain authoritative."
-    },
-    {
       "id": "owner-home-paired-snap",
       "path": "docs/design/references/owner-home-paired-snap.png",
       "status": "owner-selected-design-input",
@@ -333,7 +322,7 @@
         706,
         568
       ],
-      "notes": "Owner correction 2026-11-16: two neighboring topics at each snap with edge fades. Supersedes the single-row interpretation of owner-home-topic-window. Recording 16.11.2026_11.52.26_REC.mp4 inspected for fading/scroll behavior and scaled viewport; owner originals remain unchanged. Retain Mora icons, Inter and actual data. Not an approved finished implementation."
+      "notes": "Owner correction 2026-11-16: two neighboring topics at each snap with edge fades. Retain the charcoal oval with a module-colored outline bolt and the current module palette. Recording 16.11.2026_11.52.26_REC.mp4 inspected for fading, scrolling and scaled viewport. Retain Mora icons, Inter and actual data. Status: selected design input."
     },
     {
       "id": "owner-home-spacious-cards",

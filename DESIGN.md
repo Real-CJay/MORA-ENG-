@@ -42,6 +42,11 @@ revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
 
 ## 1. Authority and reference status
 
+Use this contract, the active reference register, and the current app when
+reviewing a design. Historical report captures and retired references record
+earlier decisions. Retrieve them from the local archive or Git history when
+investigating an old change.
+
 Resolve design decisions in this order:
 
 1. The owner's explicit current request and corrections.
@@ -317,8 +322,8 @@ numbered metadata style; its topic heading is overridden by the owner's choice.
 Prefer the recent unfinished topic when identified, then the first incomplete/
 available one. Show previous, recent and next two topics
 (fill at boundaries without duplicates), then Mixed practice. Keep these five
-options in a paired scroll preview (`owner-home-paired-snap`, 2026-11-16),
-superseding the v175 single-row window. Use 88px rows in a 176px window on desktop,
+options in a paired scroll preview (`owner-home-paired-snap`, 2026-11-16).
+Use 88px rows in a 176px window on desktop,
 and 96px rows in a 192px window below 720px. Long labels may grow all rows and the
 two-row window together. Retain mandatory vertical snapping and
 `scroll-snap-stop: always`; coalesce wheel input while advancing to the adjacent

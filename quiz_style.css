@@ -2087,16 +2087,12 @@ body {
   }
 }
 
-/* Glass premium v2: energetic, smooth, and consistent across the app */
+/* Shared surface aliases still used by the classic components. */
 :root {
-  --glass-bg: #0a0d15;
   --glass-panel: var(--surface);
   --glass-panel-strong: var(--surface);
   --glass-edge: var(--border-hover);
   --glass-edge-soft: var(--border);
-  --glass-cyan: #78d8ff;
-  --glass-violet: #a992ff;
-  --glass-amber: #ffd35c;
   --glass-text: var(--text);
   --glass-muted: var(--text-muted);
   --glass-shadow: var(--shadow);
@@ -5999,7 +5995,7 @@ html[data-theme="light"] .q-tag {
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.88) !important;
 }
 
-/* Premium Frost depth pass: keep light mode airy, but give it hierarchy. */
+/* Light canvas and header surfaces. */
 html[data-theme="light"] body {
   background: var(--bg) !important;
 }

@@ -432,7 +432,6 @@ body[data-desktop-screen=admin] .account-avatar {
   border-color:var(--admin-border)!important; box-shadow:none!important;
 }
 body[data-desktop-screen=admin] .account-name { color:var(--admin-ink)!important; font:600 14px/20px 'Mora Inter',Arial,sans-serif; }
-body[data-desktop-screen=admin] #themeToggleBtn,
 body[data-desktop-screen=admin] #nav-back { display:none!important; }
 body[data-desktop-screen=admin] .desktop-main-nav:not([hidden]) { display:flex; align-self:stretch; gap:28px; margin-right:auto; }
 body[data-desktop-screen=admin] .desktop-main-nav button {
