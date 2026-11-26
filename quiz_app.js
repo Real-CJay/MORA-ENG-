@@ -67,7 +67,6 @@ let state = {
   examSubmitted: false
 };
 
-let _landingAnimDone = false;
 let _routerReady = false;
 let _isApplyingRoute = false;
 let _lastRoutePath = '';
@@ -2152,9 +2151,7 @@ let revealObserver = null;
 function applyScrollReveal() {
   const root = document.getElementById('app');
   if (!root) return;
-  const revealSelectors = state.screen === 'landing'
-    ? ['.lp-feature-showcase', '.lp-section-header', '.lp-tile']
-    : ['.results', '.results-stats .rs-card', '.review-item', '.target-stat-card'];
+  const revealSelectors = ['.results', '.results-stats .rs-card', '.review-item', '.target-stat-card'];
   const items = root.querySelectorAll(revealSelectors.join(','));
   if (!items.length) return;
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -2340,7 +2337,7 @@ function navigateDesktopPage(screen) {
 }
 function _doRenderApp() {
   if(state.screen!=='subjectHome')document.querySelector('.mora-study-setup')?.close();
-  const desktopLanding = state.screen === 'landing' && window.MoraDesktopHome?.isDesktop();
+  const home = state.screen === 'landing';
   if (_pendingStudyEntry?.()) {
     document.body.dataset.studyEntryLoading = '';
     showStudyMenuLoading(document.getElementById('app'), 'topic');
@@ -2350,7 +2347,7 @@ function _doRenderApp() {
   delete document.body.dataset.studyEntryLoading;
   // Auth can render before the router owns navigation. Keep the initial shell
   // in place while starting Home reads, and let deep links choose their own view.
-  if (desktopLanding && !_routerReady && canUseAppHistory()) {
+  if (home && !_routerReady && canUseAppHistory()) {
     if ('homeStartup' in document.documentElement.dataset) renderLanding();
     return;
   }
@@ -2447,16 +2444,10 @@ function _doRenderApp() {
     return commit(renderEnrollmentCatalog());
   }
 
-  if (state.screen === 'landing') {
+  if (home) {
     const html = renderLanding();
-    if (desktopLanding) window.MoraDesktopHome.mount(app, html);
+    if (window.MoraDesktopHome?.mount) window.MoraDesktopHome.mount(app, html);
     else app.innerHTML = html;
-    if (_landingAnimDone) {
-      app.classList.add('landing-no-anim');
-    } else {
-      _landingAnimDone = true;
-      app.classList.remove('landing-no-anim');
-    }
   }
   else if (state.screen === 'curriculumModules') app.innerHTML = renderCurriculumModules();
   else if (state.screen === 'quiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderQuiz();
@@ -3222,7 +3213,7 @@ function renderTargetHome() {
 
   return `
   <div class="header" style="padding:2rem 0 1.5rem;">
-    <div class="header-badge" style="background:#10252d;border-color:#43d7ff44;color:#43d7ff;">${escapeHTML(s.icon)} ${escapeHTML(s.label)} - Target Questions</div>
+    <div class="header-badge" style="background:var(--pill-bg);border-color:var(--border);color:var(--accent-light);">${escapeHTML(s.icon)} ${escapeHTML(s.label)} - Target Questions</div>
     <h1 style="margin-bottom:0.5rem;">${targetModeLabel()}</h1>
     <p>${state.targetHardOnly ? `<span style="color:#f87171;font-weight:600;">${countText}</span>` : countText}</p>
   </div>
@@ -3252,7 +3243,7 @@ function renderTargetHome() {
     }
   </div>
 
-  <div style="background:#121827;border:1px solid #263047;border-left:3px solid ${accent};border-radius:0 12px 12px 0;padding:0.9rem 1.1rem;margin-bottom:1.5rem;font-size:0.85rem;color:var(--text-muted);">
+  <div style="background:var(--surface2);border:1px solid var(--border);border-left:3px solid ${accent};border-radius:0 12px 12px 0;padding:0.9rem 1.1rem;margin-bottom:1.5rem;font-size:0.85rem;color:var(--text-muted);">
     <strong style="color:${accent};">${targetModeLabel()}:</strong> Already-answered questions are tracked for your statistics.
   </div>
 
@@ -3292,7 +3283,7 @@ function buildReviewHTML() {
   const wrong = state.results.filter(r => !r.correct).length;
   const C = (tag, attrs, inner) => '<' + tag + (attrs ? ' ' + attrs : '') + '>' + inner + '</' + tag + '>';
   const statCard = (val, lbl, color) =>
-    C('div','style="background:#1a1d27;border:1px solid #2e3348;border-radius:10px;padding:0.8rem 1.2rem;text-align:center;"',
+    C('div','style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:0.8rem 1.2rem;text-align:center;"',
       C('div','style="font-size:1.6rem;font-weight:700;color:' + color + ';"', val) +
       C('div','style="font-size:0.78rem;color:#8b90a8;"', lbl));
   const rows = state.results.map((r, i) => {
@@ -4024,11 +4015,11 @@ function renderResults() {
     <p class="muted">Device score. After syncing, Quiz History shows the server-regraded score. Time remains self-reported.</p>
     ${isTargetMode ? `
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:1rem 0 0.5rem;font-size:0.78rem;">
-      <span style="padding:3px 10px;border-radius:100px;background:#1a0a0a;border:1px solid #5a1a1a;color:#f87171;">F &lt;35%</span>
-      <span style="padding:3px 10px;border-radius:100px;background:#1a1008;border:1px solid #6b3a0a;color:#f97316;">S 35–50%</span>
-      <span style="padding:3px 10px;border-radius:100px;background:#1a1600;border:1px solid #6b5c00;color:#fbbf24;">C 50–65%</span>
-      <span style="padding:3px 10px;border-radius:100px;background:#081518;border:1px solid #0a4a5c;color:#7dd3fc;">B 65–75%</span>
-      <span style="padding:3px 10px;border-radius:100px;background:#0a1e0a;border:1px solid #1a5c1a;color:#4ade80;">A 75%+</span>
+      <span style="padding:3px 10px;border-radius:100px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;">F &lt;35%</span>
+      <span style="padding:3px 10px;border-radius:100px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;">S 35–50%</span>
+      <span style="padding:3px 10px;border-radius:100px;background:#fffbeb;border:1px solid #fde68a;color:#854d0e;">C 50–65%</span>
+      <span style="padding:3px 10px;border-radius:100px;background:#f0f9ff;border:1px solid #bae6fd;color:#075985;">B 65–75%</span>
+      <span style="padding:3px 10px;border-radius:100px;background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;">A 75%+</span>
     </div>` : ''}
     <div class="results-stats">
       <div class="rs-card good"><div class="rs-val">${state.score}</div><div class="rs-lbl">Correct</div></div>
@@ -4177,8 +4168,11 @@ function renderDevCurriculumNav() {
 }
 
 function renderLanding() {
+  const home = window.MoraDesktopHome;
+  if (!home?.render || !home?.mount) {
+    return '<main class="study-home study-home-recovery"><h1>Home could not load</h1><p role="alert">Check your connection and try again.</p><button class="study-secondary" type="button" onclick="location.reload()">Retry</button></main>';
+  }
   const allSubjects = Object.values(SUBJECTS);
-  const totalQuestions = allSubjects.reduce((sum, s) => sum + subjectTotalCount(s.key), 0);
   const signedIn = typeof isLoggedIn === 'function' && isLoggedIn();
   const learningSnapshot = (typeof _learningSnapshotCache !== 'undefined' && signedIn) ? _learningSnapshotCache : null;
   const snapshotStale = learningSnapshot && typeof _learningSnapshotAt !== 'undefined'
@@ -4240,45 +4234,11 @@ function renderLanding() {
   const streak        = learningSnapshot?.totals?.currentStreak ?? parseInt(localStorage.getItem('eq_streak') || '0');
 
   const curriculumReady = curriculumHelpersReady();
-  const curriculumSelection = curriculumReady
-    ? ensureCurriculumHomeSelection()
-    : { semesters: [], semesterId: '', departmentId: '', departments: null };
-  const semesterEnrollment=window.MoraSemesterEnrollments?.snapshot();
-  const desktopHome = window.MoraDesktopHome?.isDesktop() ? window.MoraDesktopHome : null;
+  const semesterEnrollment = window.MoraSemesterEnrollments?.snapshot();
   const semestersLoading = (typeof authReady !== 'undefined' && !authReady)
     || !semesterEnrollment || ['idle', 'loading'].includes(semesterEnrollment.status)
     || (semesterEnrollment.status === 'guest' && isLoggedIn())
     || window.MoraCurriculum?.getStatus().loading === true;
-  if(semesterEnrollment)curriculumSelection.semesters=semesterEnrollment.status==='ready'
-    ?curriculumSelection.semesters.filter(s=>semesterEnrollment.ids.includes(s.id)):[];
-
-  const semesterCards = curriculumReady
-    ? curriculumSelection.semesters.map(semester => {
-      const active = semester.id === curriculumSelection.semesterId;
-      const isUnavailable = isArchived(semester.id);
-      const tag = isUnavailable ? 'div' : 'button';
-      const disabledAttr = isUnavailable ? ' aria-disabled="true"' : ' type="button" data-curriculum-semester="' + escapeHTML(semester.id) + '"';
-      const status = isUnavailable ? 'Unavailable' : (active ? 'Selected' : 'Enrolled');
-      if (desktopHome) return desktopHome.semesterRow({id:semester.id,label:semester.label||semester.id,
-        description:semester.type==='common'?'Common modules for all students.':'Department or stream modules.',status,unavailable:isUnavailable});
-      const statusClass = isUnavailable ? 'status-coming-soon' : (active ? 'status-progress' : 'status-available');
-      const statusColor = isUnavailable ? 'var(--text-muted)' : (active ? 'var(--accent-light)' : '#4ade80');
-      return '<' + tag + disabledAttr + ' class="lp-tile' + (isUnavailable ? ' lp-tile-empty' : '') + '" style="--tile-color:var(--accent);--tile-glow:rgba(127,163,255,0.14);text-align:left;font-family:inherit;">'
-        + '<div class="lp-tile-top">'
-        +   '<div class="lp-tile-icon-wrap" style="background:rgba(127,163,255,0.14);border:1.5px solid rgba(127,163,255,0.32);">' + (window.MoraDesktopUI?.semesterArtwork?.(semester.id) || 'S' + escapeHTML(String(semester.id || '').replace(/^sem/i, '') || '1')) + '</div>'
-        + '</div>'
-        + '<h3 class="lp-tile-title">' + escapeHTML(semester.label || semester.id) + '</h3>'
-        + '<p class="lp-tile-desc">' + (semester.type === 'common' ? 'Common modules for all students.' : 'Department or stream modules.') + '</p>'
-        + '<div class="lp-tile-footer">'
-        +   '<span class="lp-tile-status ' + statusClass + '" style="color:' + statusColor + ';">' + status + '</span>'
-        + '</div>'
-        + '</' + tag + '>';
-    }).join('')
-    : '<div class="lp-empty" style="padding:1.5rem;text-align:left;">Curriculum registry helpers are unavailable.</div>';
-
-  const curriculumErrorHtml = state.curriculumError
-    ? '<div style="margin:0 auto 1rem;max-width:1120px;padding:10px 12px;border:1px solid #7f1d1d;border-radius:8px;background:rgba(127,29,29,0.18);color:#fca5a5;font-size:0.85rem;">' + escapeHTML(state.curriculumError) + '</div>'
-    : '';
 
   const moduleEnrollment = window.MoraEnrollments?.snapshot();
   const modulePending = signedIn && moduleEnrollment && ['idle','loading'].includes(moduleEnrollment.status);
@@ -4288,7 +4248,7 @@ function renderLanding() {
         getModuleEntries:key=>window.MoraCurriculum?.getModuleEntries(key)},
       subjects:SUBJECTS,learning:learningSnapshot}) : [];
   const homeNavigation=_navigationEpoch;
-  if (desktopHome) return desktopHome.render({
+  return home.render({
     ownerKey:JSON.stringify([progressGeneration,progressOwner,signedIn]),
     pending:semestersLoading || modulePending || (progressUnknown && progress.status !== 'error'),
     unavailable:progress.status==='error' || semesterEnrollment?.status==='error',
@@ -4300,52 +4260,9 @@ function renderLanding() {
     progressUnknown, answered:totalAnswered, accuracy:globalPct, streak, progressNotice,
     manualTotal:learningSnapshot?.totals?.manualTotal||0,
     manualCompleted:learningSnapshot?.totals?.manualCompleted||0,
-    semesterStatus:semesterEnrollment?.status, semesterCount:curriculumSelection.semesters.length,
-    semesterError:semesterEnrollment?.error||'', semesterCards, curriculumError:state.curriculumError
+    semesterStatus:semesterEnrollment?.status, semesterError:semesterEnrollment?.error||'',
+    curriculumError:state.curriculumError
   });
-
-  return '<div class="lp-hero">'
-    + '<div class="lp-hero-glow"></div>'
-    + '<div class="lp-hero-grid"></div>'
-    + '<div class="lp-hero-content">'
-    +   '<div class="lp-badge">EXAM APP BY CJAY</div>'
-    +   '<h1 class="lp-hero-title">Practice smarter for<br><span class="lp-hero-gradient">Mora Exams</span></h1>'
-    +   '<p class="lp-hero-sub">Master past papers, tackle hard questions, and get instant AI explanations.</p>'
-    +   '<div class="lp-stats-row">'
-    +     '<div class="lp-stat-glass"><div class="lp-stat-val">' + totalQuestions.toLocaleString() + '</div><div class="lp-stat-lbl">Questions</div></div>'
-    +     '<div class="lp-stat-sep"></div>'
-    +     '<div class="lp-stat-glass"><div class="lp-stat-val" style="color:#4ade80;">' + (progressUnknown ? '—' : totalAnswered) + '</div><div class="lp-stat-lbl">Answered</div></div>'
-    +     '<div class="lp-stat-sep"></div>'
-    +     '<div class="lp-stat-glass"><div class="lp-stat-val" style="color:#fbbf24;">' + (globalPct === null ? '—' : globalPct + '%') + '</div><div class="lp-stat-lbl">Accuracy</div></div>'
-    +     '<div class="lp-stat-sep"></div>'
-    +     '<div class="lp-stat-glass"><div class="lp-stat-val lp-streak-val" style="color:#f97316;"><span aria-hidden="true">&#128293;</span> ' + (progressUnknown ? '—' : streak) + '</div><div class="lp-stat-lbl">Day Streak</div></div>'
-    +   '</div>'
-    +   progressNotice
-    +   '<div class="lp-readiness">'
-    +     '<div class="lp-readiness-label"><span>Exam Readiness</span><span style="color:#a78bfa;font-weight:700;">' + (globalPct === null ? '—' : globalPct + '%') + '</span></div>'
-    +     '<div class="lp-readiness-track"><div class="lp-readiness-fill" style="width:' + (globalPct || 0) + '%;"></div><div class="lp-readiness-glow" style="left:' + Math.max(0, globalPct - 2) + '%;"></div></div>'
-    +   '</div>'
-    +   (learningSnapshot?.totals?.manualTotal ? '<p class="lp-hero-sub">Manual work completed: ' + learningSnapshot.totals.manualCompleted + ' / ' + learningSnapshot.totals.manualTotal + '. Accuracy covers automatically graded questions.</p>' : '')
-    +   '<div class="lp-hero-actions"><button class="lp-start-practicing" onclick="state.screen=window.MoraSemesterEnrollments?.snapshot().ids.length?\'dashboard\':\'enrollmentCatalog\';renderApp()">Start Practicing</button><button class="lp-start-practicing secondary" onclick="state.screen=\'leaderboards\';renderApp()">Leaderboards</button></div>'
-    + '</div>'
-    + '</div>'
-    + '<div class="lp-feature-strip lp-feature-showcase">'
-    +   '<button type="button" class="lp-feature" onclick="state.screen=\'enrollmentCatalog\';renderApp()" style="--feature-color:#7fa3ff;--feature-glow:rgba(127,163,255,0.24);cursor:pointer;"><div class="lp-feature-icon">BM</div><div class="lp-feature-text"><strong>Browse Modules</strong><span>Choose semesters and modules to join</span></div></button>'
-    +   '<div class="lp-feature-div"></div>'
-    +   '<button type="button" class="lp-feature" onclick="state.screen=\'dashboard\';renderApp()" style="--feature-color:#43d7ff;--feature-glow:rgba(67,215,255,0.22);cursor:pointer;"><div class="lp-feature-icon">MM</div><div class="lp-feature-text"><strong>My Modules</strong><span>Your enrolled modules, grouped by semester</span></div></button>'
-    +   '<div class="lp-feature-div"></div>'
-    +   '<div class="lp-feature" onclick="openJanudaChat()" style="--feature-color:#b989ff;--feature-glow:rgba(185,137,255,0.23);cursor:pointer;"><div class="lp-feature-icon">JA</div><div class="lp-feature-text"><strong>Januda Ayya</strong><span>Instant AI explanations for any question</span></div></div>'
-    + '</div>'
-    + curriculumErrorHtml
-    + '<div class="lp-section" id="subjectCards">'
-    +   '<div class="lp-section-header"><h2 class="lp-section-title">My Semesters</h2><span class="lp-section-sub">' + (semestersLoading ? 'Loading…' : semesterEnrollment?.status === 'error' ? 'Unavailable' : (curriculumSelection.semesters.length || 0) + ' enrolled') + '</span></div>'
-    +   '<div class="lp-tile-grid">' + (semesterCards||'<div class="lp-empty"><p>'+escapeHTML(semesterEnrollment?.error||(semestersLoading?'Loading your semesters…':'Join a semester to see it here.'))+'</p><button type="button" class="btn-home" onclick="state.screen=\'enrollmentCatalog\';renderApp()">Browse Modules</button></div>') + '</div>'
-    + '</div>'
-    + (typeof isAdmin === 'function' && isAdmin()
-        ? '<div style="text-align:center;padding:1.5rem 0 2.5rem;">'
-          + '<button onclick="state.screen=\'admin\';renderApp()" style="background:transparent;border:1px solid #2e3348;border-radius:10px;color:var(--text-muted);padding:7px 20px;font-size:0.78rem;cursor:pointer;font-family:inherit;transition:border-color 0.2s,color 0.2s;" onmouseover="this.style.borderColor=\'#5a6ef0\';this.style.color=\'#a0a8d0\'" onmouseout="this.style.borderColor=\'#2e3348\';this.style.color=\'var(--text-muted)\'">Admin Dashboard</button>'
-          + '</div>'
-        : '');
 }
 
 function renderEnrollmentCatalog() {
@@ -4409,7 +4326,7 @@ function renderCategorySubjects() {
 
   return `
   <div class="header" style="padding:2rem 0 1.5rem;">
-    <div class="header-badge" style="background:#111827;border-color:${accent}44;color:${accent};">${badge} - ${title}</div>
+    <div class="header-badge" style="background:var(--surface2);border-color:var(--border);color:var(--text-muted);">${badge} - ${title}</div>
     <h1 style="margin-bottom:0.5rem;">${title}</h1>
     <p>${subtitle}</p>
   </div>
@@ -4654,19 +4571,12 @@ function renderSubjectHome() {
               : noPaper && !noUnitwise ? unitwiseCard + paperCard
               : unitwiseCard + paperCard;
 
-  if(window.MoraDesktopUI?.isDesktop())return window.MoraDesktopUI.modulePage({key:s.key||state.currentSubject,label:s.label,description:s.desc,cards});
-  return `
-  <div class="header" style="padding:2rem 0 1.5rem;">
-    <span class="compact-module-art">${window.MoraDesktopUI?.moduleArtwork?.(s.key||state.currentSubject,s.label)||''}</span>
-    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)}</div>
-    <h1 style="margin-bottom:0.5rem;">${escapeHTML(s.label)}</h1>
-    <p>${escapeHTML(s.desc)}</p>
-  </div>
-  <div class="quiz-mode-grid subject-mode-grid">
-    ${cards}
-  </div>${state.curriculumRoute?.placementId===state.remoteCatalog?.placementId&&
-    (state.remoteCatalog?.entries?.length||['loading','error'].includes(state.remoteCatalog?.status))
-    ? '<section><h2>Published quizzes</h2>'+renderRemoteCatalogCards()+'</section>' : ''}`;
+  const published = (state.curriculumRoute?.placementId === state.remoteCatalog?.placementId &&
+    (state.remoteCatalog?.entries?.length || ['loading', 'error'].includes(state.remoteCatalog?.status)))
+    ? '<section class="module-published"><h2>Published quizzes</h2>'+renderRemoteCatalogCards()+'</section>' : '';
+  const moduleView = window.MoraDesktopUI?.modulePage({key:s.key||state.currentSubject,label:s.label,
+    description:s.desc,cards});
+  return (moduleView || '<p role="alert">This module could not load. Reload and try again.</p>') + published;
 }
 
 function renderRemoteSubjectHome() {
@@ -4689,7 +4599,7 @@ function renderRemoteSubjectHome() {
       archiveActions:papers.length?action('data-remote-view="papers"','All paper actions and downloads'):''});
   }
   const practiceTitle={units:'Past Paper Questions',targetNormal:'Normal Target Questions',targetHard:'Hard Target Questions'}[view];
-  if(window.MoraDesktopUI?.isDesktop()&&!practiceTitle)return window.MoraDesktopUI.modulePage({key:state.currentSubject,label:info.label,description:info.desc||'Choose a paper or practice mode.',cards:renderRemoteModeMenu()});
+  if(window.MoraDesktopUI?.modulePage&&!practiceTitle)return window.MoraDesktopUI.modulePage({key:state.currentSubject,label:info.label,description:info.desc||'Choose a paper or practice mode.',cards:renderRemoteModeMenu()});
   const artwork=practiceTitle?'':'<span class="compact-module-art">'+(window.MoraDesktopUI?.moduleArtwork?.(state.currentSubject,info.label)||'')+'</span>';
   return '<div class="header">'+artwork+'<div class="header-badge" style="'+remoteMenuPresentation().style+'color:var(--card-color);border-color:var(--card-color);">'+
     escapeHTML(info.label)+'</div><h1>'+escapeHTML(practiceTitle||info.label)+'</h1><p>'+escapeHTML(practiceTitle?
@@ -5038,16 +4948,8 @@ function renderPaperHome() {
           + '</div>';
       }).join('');
 
-  if(window.MoraDesktopUI?.isDesktop())return window.MoraDesktopUI.paperPage({key:s.key||state.currentSubject,label:s.label,cards:paperCards});
-  return `
-  <div class="header">
-    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)} - Full Papers</div>
-    <h1>Full Past Papers</h1>
-    <p>Tap a paper to start it</p>
-  </div>
-  <div class="topic-grid">${paperCards}</div>
-  <button class="start-btn" style="background:${s.color};" onclick="startAllPapers()">Start All Papers &rarr;</button>
-  `;
+  return window.MoraDesktopUI?.paperPage({key:s.key||state.currentSubject,label:s.label,cards:paperCards})
+    || '<p role="alert">Past papers could not load. Reload and try again.</p>';
 }
 
 function renderAllDone() {
@@ -5231,7 +5133,7 @@ async function renderQuestionDirectoryPage() {
   const rows = filteredDirectoryRecords();
   return `
   <div class="header" style="padding:2rem 0 1.2rem;">
-    <div class="header-badge" style="background:#10252d;border-color:#43d7ff44;color:#43d7ff;">QD - Search</div>
+    <div class="header-badge" style="background:var(--pill-bg);border-color:var(--border);color:var(--accent-light);">QD - Search</div>
     <h1 style="margin-bottom:0.5rem;">Question Directory</h1>
     <p>Search questions, answers, explanations, units, and papers without starting a quiz.</p>
   </div>
@@ -5298,7 +5200,7 @@ function _adminCheckboxGroup(key, currentArr, options, label, hint) {
 }
 
 function _adminWeightInput(key, val, label) {
-  return `<div class="admin-setting-card" style="background:#111320;border:1px solid #1e2235;border-radius:10px;padding:8px 10px;">
+  return `<div class="admin-setting-card" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;">
     <div class="admin-setting-hint" style="font-size:0.74rem;color:var(--text-muted);margin-bottom:4px;">${label}</div>
     <input type="number" min="0" max="10" step="1" value="${Number(val)}"
       onchange="adminSaveNumberSetting('${key}',this.value)"
@@ -5446,7 +5348,7 @@ async function renderAdminStatistics() {
     ? Math.round(overview.total_correct / overview.total_questions * 100) : 0;
 
   function statCard(val, lbl, color) {
-    return `<div class="admin-metric" style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;padding:1.1rem 1.3rem;text-align:center;flex:1;min-width:120px;">
+    return `<div class="admin-metric" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1.1rem 1.3rem;text-align:center;flex:1;min-width:120px;">
       <div class="admin-metric-value" style="font-size:1.7rem;font-weight:700;color:${color};font-family:'DM Mono',monospace;">${val}</div>
       <div class="admin-metric-label" style="font-size:0.75rem;color:var(--text-muted);margin-top:3px;">${lbl}</div>
     </div>`;
@@ -5496,7 +5398,7 @@ async function renderAdminStatistics() {
     const label = new Date(d.day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;">
       <div style="font-size:9px;color:var(--text-muted);font-family:'DM Mono',monospace;">${d.quizzes}</div>
-      <div class="admin-activity-track" style="width:100%;background:#1e2235;border-radius:4px;height:60px;display:flex;align-items:flex-end;">
+      <div class="admin-activity-track" style="width:100%;background:var(--surface2);border-radius:4px;height:60px;display:flex;align-items:flex-end;">
         <div class="admin-activity-fill" style="width:100%;height:${h}px;background:#5a6ef0;border-radius:3px 3px 0 0;min-height:2px;transition:height 0.6s;"></div>
       </div>
       <div style="font-size:9px;color:var(--text-muted);font-family:'DM Mono',monospace;transform:rotate(-40deg);transform-origin:top center;margin-top:4px;">${label}</div>
@@ -5525,7 +5427,7 @@ async function renderAdminStatistics() {
       ${statCard(overview.quizzes_today, 'Today', '#f9a8d4')}
     </div>
     ${activityDays.length > 0 ? `
-    <div class="admin-surface" style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;padding:1.2rem 1.3rem;margin-bottom:1.5rem;">
+    <div class="admin-surface" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1.2rem 1.3rem;margin-bottom:1.5rem;">
       <div style="font-size:0.82rem;font-weight:600;color:var(--text);margin-bottom:1rem;">Quiz Activity - Last 14 Days</div>
       <div style="display:flex;gap:4px;align-items:flex-end;padding-bottom:24px;">${activityBars}</div>
       <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">Numbers above bars = quizzes completed that day</div>
@@ -5534,7 +5436,7 @@ async function renderAdminStatistics() {
 
   <div id="stats-panel-users" class="stats-panel" style="display:none;">
     ${users.length > 0 ? `
-    <div class="admin-surface" style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
+    <div class="admin-surface" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
       <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;display:flex;justify-content:space-between;align-items:baseline;">
         <div style="font-size:0.85rem;font-weight:600;color:var(--text);">All Users</div>
         <div style="font-size:0.75rem;color:var(--text-muted);">${users.length} registered</div>
@@ -5558,7 +5460,7 @@ async function renderAdminStatistics() {
 
   <div id="stats-panel-missed" class="stats-panel" style="display:none;">
     ${missed.length > 0 ? `
-    <div class="admin-surface" style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
+    <div class="admin-surface" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
       <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;">
         <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Most Missed Questions</div>
         <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Globally lowest accuracy (min. 2 attempts)</div>
@@ -5595,7 +5497,7 @@ async function renderAdminStatistics() {
       const gAcc = guests.total_questions > 0 ? Math.round(guests.total_correct / guests.total_questions * 100) : 0;
       const convRate = guests.total_guests > 0 ? Math.round(guests.converted / guests.total_guests * 100) : 0;
       return guests.total_guests > 0 ? `
-      <div class="admin-surface" style="background:#1a1d27;border:1px solid #2e3348;border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
+      <div class="admin-surface" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
         <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;display:flex;align-items:center;gap:8px;">
           <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Guest Users</div>
           <div style="font-size:0.72rem;color:var(--text-muted);">Unregistered visitors</div>
@@ -5688,8 +5590,8 @@ function renderExamQuiz() {
         <span class="exam-q-num">Q${globalNum}</span>
         ${q.unit ? `<span class="q-tag ${unitClass(q.unit)}" style="font-size:0.7rem;">${unitTag(q.unit)}</span>` : ''}
         ${q.year ? `<span class="q-tag" style="font-size:0.7rem;">${escapeHTML(q.year)}</span>` : ''}
-        ${q.hard ? `<span class="q-tag" style="background:#1a0808;border-color:#5c1a1a;color:#f87171;font-size:0.7rem;">Hard</span>` : ''}
-        ${selectedOpt >= 0 ? `<span style="margin-left:auto;background:#10152a;border:1px solid #304080;color:#8090c8;border-radius:6px;font-size:0.7rem;padding:2px 8px;font-family:'DM Mono',monospace;">✓ ${letters[selectedOpt]}</span>` : ''}
+        ${q.hard ? `<span class="q-tag" style="background:#fff1f2;border-color:#fecdd3;color:#9f1239;font-size:0.7rem;">Hard</span>` : ''}
+        ${selectedOpt >= 0 ? `<span style="margin-left:auto;background:var(--pill-bg);border:1px solid var(--border);color:var(--accent-light);border-radius:6px;font-size:0.7rem;padding:2px 8px;font-family:inherit;">✓ ${letters[selectedOpt]}</span>` : ''}
         ${window._appSettings?.flags_enabled !== false && !state.devBlockFixture ? `<button id="eflag-${escapeHTML(q.id)}" class="flag-btn${isFlagged(state.currentSubject,q.id)?' flagged':''}" data-subject="${escapeHTML(state.currentSubject)}" data-question-id="${escapeHTML(q.id)}" onclick="toggleFlagUI(this.dataset.subject,this.dataset.questionId)" title="Flag for review" style="margin-left:${selectedOpt>=0?'4px':'auto'};">!</button>` : ''}
       </div>
       ${questionBodyHtml}

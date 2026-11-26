@@ -45,14 +45,17 @@ function html({januda=false}={}){
  const learning={homePerformance:{complete:true,rows:keys.flatMap(key=>Array.from({length:12},(_,i)=>({subject:key,question_id:key+'_'+i,correct_count:1,incorrect_count:0})))},
   bySubject:Object.fromEntries(keys.map(key=>[key,{attempted:30,accuracy:80}])),sessions:[{subject:'materials',total:30,score:24,completed_at:new Date().toISOString()}]};
  data={ownerKey:'synthetic-student-1',signedIn:true,name:'C Jay',modules:MoraHomeModel.build({enrollment:{status:'ready',ids:keys},semesters:{status:'ready',records:[{semester_id:'sem1'}]},source,subjects,learning}),
-  sessions:learning.sessions,answered:156,accuracy:80,streak:2,semesterStatus:'ready',semesterCount:1,progressNotice:'',
-  semesterCards:MoraDesktopHome.semesterRow({id:'sem1',label:'Semester 1',description:'Common modules for all students.',status:'Selected'})};
+  sessions:learning.sessions,answered:156,accuracy:80,streak:2,semesterStatus:'ready',semesterCount:1,progressNotice:''};
  function render(){MoraDesktopShell.sync({screen:'landing',readAdmin:isAdmin,navigate:navigateDesktopPage});MoraDesktopHome.mount(document.getElementById('app'),MoraDesktopHome.render(data));}
  window.homeFixture={set:patch=>{data={...data,...patch};render()},reply:text=>resolveReply(text),fail:()=>rejectReply(Error('Synthetic failure')),visits,opens,
   path:()=>{state.screen='subjectHome';state.curriculumRoute={semesterId:'sem1',moduleKey:'materials'};MoraDesktopShell.sync({screen:state.screen,readAdmin:isAdmin,navigate:navigateDesktopPage});
    app.innerHTML=MoraDesktopUI.modulePath({key:'materials',label:'Materials Science',description:'Synthetic module path',mastery:Array.from({length:7},(_,i)=>({key:i+1,label:'Synthetic topic '+(i+1),count:8,actions:'<button class="mora-path-action">Open unit practice</button>'})),papers:[]});
    const back=document.createElement('button');back.textContent='Back';back.onclick=backToCurriculumModules;document.getElementById('nav-back').replaceChildren(back);MoraDesktopUI.mountModulePath(app);}};
- render();document.getElementById('pwaInstallNavBtn').style.display='inline-flex';
+ const previewView=new URLSearchParams(location.search).get('view');
+ if(previewView==='path') homeFixture.path();
+ else if(previewView==='modules') {state.screen='curriculumModules';renderApp();}
+ else render();
+ document.getElementById('pwaInstallNavBtn').style.display='inline-flex';
  ${januda?require('./januda-harness.cjs').previewScript():''}
  </script></body></html>`;
 }

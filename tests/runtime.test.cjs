@@ -382,12 +382,26 @@ test('manual-only activity has no percentage and cannot unlock score achievement
  assert.equal(s.achievements.find(a=>a.id==='first').unlocked,true);
 });
 
+// Observe the data sent to the shared Home view. Its real markup and controls
+// are exercised by desktop-home.test.cjs and the native Home fixture.
+const homeView = {
+  mount() {},
+  render(data) {
+    const accuracy = data.accuracy === null ? '' : '<span>'+data.accuracy+'%</span>';
+    const manual = data.manualTotal ? '<p>Manual work completed: '+data.manualCompleted+' / '+data.manualTotal+'</p>' : '';
+    return data.progressNotice + accuracy + manual;
+  }
+};
+
 test('manual-only Home and Analytics show an unscored state rather than null or zero percent',async()=>{
  const c=learningAggregateHarness();const snapshot=c.lpAggregateLearning({},[{subject:'manual',score:0,total:0,manual_total:3,manual_completed:2,time_taken:12,completed_at:new Date().toISOString()}],[],[],[]);
  Object.assign(c,{window:c,_navigationEpoch:0,authReady:true,isGuest:()=>false,isLoggedIn:()=>true,state:{},localStorage:{getItem:()=>null},escapeHTML:String,lpEscape:String,lpSubjectIcon:()=>'*',formatTime:String,subjectTotalCount:()=>0,curriculumHelpersReady:()=>true,ensureCurriculumHomeSelection:()=>({semesters:[]}),_learningSnapshotCache:snapshot,dbLoadLearningSnapshot:async()=>snapshot});
- c.MoraSemesterEnrollments={snapshot:()=>({status:'ready',ids:[]})};
+ c.MoraSemesterEnrollments={snapshot:()=>({status:'ready',ids:[]})};c.MoraDesktopHome=homeView;
  vm.runInContext(section(auth,'function lpScoreLabel(', 'function lpSubjectLabel(')+section(auth,'function lpMetricCards(', 'async function renderProfilePage(')+section(auth,'async function renderAnalyticsPage(', 'async function renderWeakAreasPage('),c);
  vm.runInContext(section(app,'function renderLanding()', 'function renderEnrollmentCatalog()'),c);
+  c.window.matchMedia=()=>({matches:false});
+  c.document={addEventListener(){}};
+  vm.runInContext(fs.readFileSync('js/app_desktop_ui.js','utf8'),c);
  const home=c.renderLanding(),analytics=await c.renderAnalyticsPage();
  assert.match(home,/Manual work completed: 2 \/ 3/);assert.match(analytics,/Manual work completed/);
  assert.doesNotMatch(home,/null%|NaN%|>0%/);assert.doesNotMatch(analytics,/null%|NaN%|>0%/);
@@ -411,7 +425,7 @@ function homeProgressHarness(){
   isLoggedIn:()=>owner!==null,getUserId:()=>owner,authGeneration:generation,subjectTotalCount:()=>0,
   localStorage:{getItem:()=>null},curriculumHelpersReady:()=>true,ensureCurriculumHomeSelection:()=>({semesters:[]}),escapeHTML:String,window:null,
   dbLoadLearningSnapshot:()=>new Promise((resolve,reject)=>loads.push({resolve,reject})),renderApp:()=>{c.lastHtml=c.renderLanding();}};
- c.window=c;c.MoraSemesterEnrollments={snapshot:()=>({status:'ready',ids:[]})};vm.createContext(c);
+ c.window=c;c.MoraSemesterEnrollments={snapshot:()=>({status:'ready',ids:[]})};c.MoraDesktopHome=homeView;vm.createContext(c);
  vm.runInContext(section(app,'function renderLanding()', 'function renderEnrollmentCatalog()'),c);
  return {c,loads,switchTo:id=>{owner=id;c.authGeneration=++generation;},paint:()=>{c.renderApp();return c.lastHtml;}};
 }
@@ -504,11 +518,12 @@ test('Analytics labels retain their calendar date in timezones west of UTC',asyn
  const original=process.env.TZ;
  try{
   process.env.TZ='America/New_York';const c=learningAggregateHarness();
-  Object.assign(c,{window:{},isGuest:()=>false,lpEscape:String,lpSubjectIcon:()=>'*',formatTime:String});
+  Object.assign(c,{window:{matchMedia:()=>({matches:false})},document:{addEventListener(){}},isGuest:()=>false,lpEscape:String,lpSubjectIcon:()=>'*',formatTime:String});
+  vm.runInContext(fs.readFileSync('js/app_desktop_ui.js','utf8'),c);
   const snapshot=c.lpAggregateLearning({},[{subject:'synthetic',score:1,total:2,completed_at:'2026-10-30T12:00:00Z'}],[],[],[]);
   c.dbLoadLearningSnapshot=async()=>snapshot;
   vm.runInContext(section(auth,'function lpScoreLabel(', 'function lpSubjectLabel(')+section(auth,'function lpMetricCards(', 'async function renderProfilePage(')+section(auth,'async function renderAnalyticsPage(', 'async function renderWeakAreasPage('),c);
-  const html=await c.renderAnalyticsPage(),trend=html.split('<h2>Accuracy Trend</h2>')[1].split('</section>')[0];
+  const html=await c.renderAnalyticsPage(),trend=html.split('<h2>Accuracy trend</h2>')[1].split('</section>')[0];
   assert.match(trend,/>30 Oct</);assert.doesNotMatch(trend,/>29 Oct</);
  }finally{if(original===undefined)delete process.env.TZ;else process.env.TZ=original;}
 });

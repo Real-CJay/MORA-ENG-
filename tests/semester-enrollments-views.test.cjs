@@ -10,26 +10,29 @@ async function environment(){
 const semester=(...ids)=>({status:'ready',ids,pending:[],records:ids.map(semester_id=>({semester_id,department_id:semester_id==='sem2'?'mechanical':null,stream_id:semester_id==='sem2'?'mechatronics':null}))});
 const modules=(...ids)=>({status:'ready',ids,pending:[],error:''});
 
-test('home distinguishes pending authentication and membership from confirmed empty enrollment',()=>{
+test('Home passes pending and confirmed membership to the shared renderer without guessing enrollment',()=>{
  const app=read('quiz_app.js'),c={SUBJECTS:{},state:{},_navigationEpoch:0,localStorage:{getItem:()=>null},
-  isLoggedIn:()=>false,curriculumHelpersReady:()=>true,escapeHTML:String,
-  ensureCurriculumHomeSelection:()=>({semesters:[]}),authReady:false};
+  isLoggedIn:()=>false,curriculumHelpersReady:()=>true,escapeHTML:String,authReady:false};
  let membership={status:'guest',ids:[]};
- c.window={MoraSemesterEnrollments:{snapshot:()=>membership}};vm.createContext(c);
+ c.window={MoraSemesterEnrollments:{snapshot:()=>membership},
+  MoraDesktopHome:{mount(){},render:data=>data}};vm.createContext(c);
  vm.runInContext(app.slice(app.indexOf('function renderLanding()'),app.indexOf('function renderEnrollmentCatalog()')),c);
- const pending=()=>{const html=c.renderLanding();assert.match(html,/Loading your semesters/);assert.doesNotMatch(html,/0 enrolled|Join a semester to see/);};
+ const pending=()=>assert.equal(c.renderLanding().pending,true);
  pending();c.authReady=true;
  for(const status of ['idle','loading']){membership={status,ids:[]};pending();}
  membership={status:'error',ids:[],error:'Enrollment unavailable'};
- assert.match(c.renderLanding(),/Unavailable/);assert.doesNotMatch(c.renderLanding(),/0 enrolled/);
- membership={status:'ready',ids:[]};assert.match(c.renderLanding(),/0 enrolled/);assert.match(c.renderLanding(),/Join a semester to see/);
- c.ensureCurriculumHomeSelection=()=>({semesters:[{id:'sem1',label:'Synthetic semester'}]});
- c.isArchived=()=>false;membership={status:'ready',ids:['sem1']};
- assert.match(c.renderLanding(),/1 enrolled/);assert.match(c.renderLanding(),/Synthetic semester/);
+ assert.equal(c.renderLanding().unavailable,true);
+ assert.equal(c.renderLanding().semesterError,'Enrollment unavailable');
+ for(const ids of [[],['sem1']]){
+  membership={status:'ready',ids};
+  const result=c.renderLanding();
+  assert.equal(result.pending,false);
+  assert.equal(result.semesterStatus,'ready');
+  assert.equal('semesterCards' in result,false);
+ }
  membership={status:'loading',ids:['sem1']};pending();
  membership={status:'guest',ids:[]};c.isLoggedIn=()=>true;pending();
  c.isLoggedIn=()=>false;membership={status:'ready',ids:['sem1']};
- c.ensureCurriculumHomeSelection=()=>({semesters:[]});
  c.window.MoraCurriculum={getStatus:()=>({loading:true})};pending();
 });
 test('semester-first catalog retains strict placement defaults and selected department context',async()=>{

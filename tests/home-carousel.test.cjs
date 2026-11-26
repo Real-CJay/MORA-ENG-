@@ -115,7 +115,7 @@ test('module title stays stable across topic and mixed selection; semester label
 });
 test('Home omits semester rows and their placeholder while retaining module choices and data errors',()=>{
  const f=fixture();try{
-  f.data={...f.data,semesterCards:f.win.MoraDesktopHome.semesterRow({id:'sem1',label:'Synthetic semester',description:'Synthetic description',status:'Selected'}),semesterStatus:'error',semesterError:'Synthetic membership failure',curriculumError:'Synthetic curriculum unavailable'};
+  f.data={...f.data,semesterCards:'<div>Synthetic semester</div>',semesterStatus:'error',semesterError:'Synthetic membership failure',curriculumError:'Synthetic curriculum unavailable'};
   f.paint();const doc=f.c.document;
   assert.equal(doc.querySelector('.study-home-semesters'),null);assert.equal(doc.querySelector('[data-curriculum-semester]'),null);
   assert.doesNotMatch(doc.body.textContent,/My semesters|Synthetic semester/);assert.ok(doc.querySelector('[data-home-module]'));

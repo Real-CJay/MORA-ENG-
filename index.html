@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1">
-<meta name="theme-color" content="#101320">
+<meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Mora Quiz">
 <title>Mora Quiz</title>
 <script>
@@ -23,9 +23,9 @@
 <script>
   (function bootMoraTheme() {
     const KEY = 'mora_theme';
-    const DARK_COLOR = '#101320';
-    const LIGHT_COLOR = '#edf4ff';
-    const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+    // Retain the account's choice while the new dark theme is deferred.
+    const resolvedTheme = () => 'light';
 
     function storedTheme() {
       try {
@@ -36,76 +36,37 @@
       }
     }
 
-    function resolvedTheme() {
-      return storedTheme() || (media && media.matches ? 'dark' : 'light');
-    }
-
-    function updateThemeButton() {
-      const btn = document.getElementById('themeToggleBtn');
-      if (!btn) return;
-      const current = resolvedTheme();
-      const next = current === 'dark' ? 'light' : 'dark';
-      btn.setAttribute('aria-label', `Switch to ${next} mode`);
-      btn.setAttribute('title', `Switch to ${next} mode`);
-      btn.innerHTML = current === 'dark'
-        ? '<span class="theme-toggle-sun" aria-hidden="true"></span>'
-        : '<span class="theme-toggle-moon" aria-hidden="true"></span>';
-    }
-
-    function applyTheme(theme) {
-      const resolved = theme === 'dark' ? 'dark' : 'light';
-      document.documentElement.dataset.theme = resolved;
-      document.documentElement.style.colorScheme = resolved;
-      const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', resolved === 'dark' ? DARK_COLOR : LIGHT_COLOR);
-      updateThemeButton();
-    }
-
     window.getThemePreference = storedTheme;
     window.getResolvedTheme = resolvedTheme;
     window.setThemePreference = function setThemePreference(theme) {
       if (theme !== 'light' && theme !== 'dark') return;
       try { localStorage.setItem(KEY, theme); } catch (e) {}
-      applyTheme(theme);
     };
     window.toggleTheme = function toggleTheme() {
-      window.setThemePreference(resolvedTheme() === 'dark' ? 'light' : 'dark');
+      window.setThemePreference(storedTheme() === 'dark' ? 'light' : 'dark');
     };
-    window.updateThemeButton = updateThemeButton;
-
-    if (media) {
-      const onSystemChange = () => {
-        if (!storedTheme()) applyTheme(resolvedTheme());
-      };
-      if (media.addEventListener) media.addEventListener('change', onSystemChange);
-      else if (media.addListener) media.addListener(onSystemChange);
-    }
-
-    applyTheme(resolvedTheme());
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', updateThemeButton, { once: true });
-    } else {
-      updateThemeButton();
-    }
+    window.updateThemeButton = () => {};
+    document.documentElement.dataset.theme = resolvedTheme();
+    document.documentElement.style.colorScheme = resolvedTheme();
   })();
 </script>
 <script>
   if (location.protocol === 'http:' || location.protocol === 'https:') {
-    document.write('<link rel="manifest" href="/manifest.json?v=186">');
+    document.write('<link rel="manifest" href="/manifest.json?v=187">');
   }
 </script>
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
-<link rel="stylesheet" href="/quiz_style.css?v=186">
-<link rel="stylesheet" href="/desktop_shell.css?v=186">
+<link rel="stylesheet" href="/quiz_style.css?v=187">
+<link rel="stylesheet" href="/desktop_shell.css?v=187">
 <link rel="preload" href="/vendor/inter/InterVariable.woff2" as="font" type="font/woff2" crossorigin media="(min-width:1000px)">
-<link rel="stylesheet" href="/desktop_ui.css?v=186">
-<link rel="stylesheet" href="/home_carousel.css?v=186">
-<link rel="stylesheet" href="/chat_mascot.css?v=186">
-<link rel="stylesheet" href="/path_mascot.css?v=186">
-<link rel="stylesheet" href="/vendor/katex/katex.min.css?v=186">
-<script defer src="/vendor/katex/katex.min.js?v=186"></script>
-<script defer src="/vendor/katex/contrib/auto-render.min.js?v=186"></script>
+<link rel="stylesheet" href="/desktop_ui.css?v=187">
+<link rel="stylesheet" href="/home_carousel.css?v=187">
+<link rel="stylesheet" href="/chat_mascot.css?v=187">
+<link rel="stylesheet" href="/path_mascot.css?v=187">
+<link rel="stylesheet" href="/vendor/katex/katex.min.css?v=187">
+<script defer src="/vendor/katex/katex.min.js?v=187"></script>
+<script defer src="/vendor/katex/contrib/auto-render.min.js?v=187"></script>
 </head>
 <body>
 
@@ -117,7 +78,7 @@
     <nav id="desktopMainNav" class="desktop-main-nav" aria-label="Main navigation"></nav>
     <!-- Auth pill Ã¯Â¿Â½ populated by renderAuthPill() -->
     <div style="display:flex;align-items:center;gap:10px;">
-      <button id="themeToggleBtn" class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle theme"></button>
+
       <button id="pwaInstallNavBtn" class="pwa-install-nav" type="button" onclick="pwaPromptInstall()" style="display:none;"><span class="mora-header-icon mora-install-icon" aria-hidden="true"></span>Install</button>
       <div id="authPill" style="display:flex;align-items:center;"></div>
       <div class="mora-header-menu" id="moraHeaderMenu">
@@ -290,62 +251,62 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js" integrity="sha384-CLZeq1dk8+Uzrs7TVvBUdlFoV5F0DMqgRoeHa8g5wJcuPe5SkVfEvdxB0ZuzlnBQ" crossorigin="anonymous"></script>
-<script src="/quiz_data.js?v=186"></script>
-<script src="/js/curriculum_registry.js?v=186"></script>
-<script src="/js/curriculum_module_adapter.js?v=186"></script>
-<script src="/js/app_enrollment_catalog.js?v=186"></script>
-<script src="/js/app_enrollments.js?v=186"></script>
-<script src="/js/app_semester_enrollments.js?v=186"></script>
-<script src="/js/app_enrolled_dashboard.js?v=186"></script>
-<script src="/auth.js?v=186"></script>
-<script src="/js/app_progress_outbox.js?v=186"></script>
-<script src="/vendor/dompurify/purify.min.js?v=186"></script>
-<script src="/vendor/format-parser/entities.min.js?v=186"></script>
-<script src="/js/math_protocol.js?v=186"></script>
-<script src="/js/math_worker_client.js?v=186"></script>
-<script src="/js/safe_formatting.js?v=186"></script>
-<script src="/js/app_helpers.js?v=186"></script>
-<script src="/js/app_subject_loader.js?v=186"></script>
-<script src="/js/app_offline_cache.js?v=186"></script>
-<script src="/js/app_directory_data.js?v=186"></script>
-<script src="/js/app_quiz_utils.js?v=186"></script>
-<script src="/js/app_transition_helpers.js?v=186"></script>
-<script src="/js/app_subject_helpers.js?v=186"></script>
-<script src="/js/app_question_render_bridge.js?v=186"></script>
-<script src="/js/app_sample_explorer.js?v=186"></script>
-<script src="/js/curriculum_content_metadata.js?v=186"></script>
-<script src="/js/app_curriculum_admin.js?v=186"></script>
-<script src="/js/question_runtime.js?v=186"></script>
-<script src="/js/app_v2_responses.js?v=186"></script>
-<script src="/js/app_v2_attempt.js?v=186"></script>
-<script src="/js/app_published_content.js?v=186"></script>
-<script src="/js/app_smart.js?v=186"></script>
-<script src="/js/app_regrading.js?v=186"></script>
-<script src="/js/app_published_menu.js?v=186"></script>
-<script src="/js/app_v2_history_review.js?v=186"></script>
-<script src="/js/app_published_cache.js?v=186"></script>
-<script src="/js/app_content_upload.js?v=186"></script>
-<script src="/js/content_schema.js?v=186"></script>
-<script src="/js/math_catalogue.js?v=186"></script>
-<script src="/js/app_math_authoring.js?v=186"></script>
-<script src="/js/app_studio_workspace.js?v=186"></script>
-<script src="/js/app_content_studio.js?v=186"></script>
-<script src="/js/app_admin_security.js?v=186"></script>
-<script src="/js/app_januda_admin.js?v=186"></script>
-<script src="/js/app_admin_tabs.js?v=186"></script>
-<script src="/js/app_chat_controls.js?v=186"></script>
-<script src="/js/app_desktop_shell.js?v=186"></script>
-<script src="/js/app_desktop_ui.js?v=186"></script>
-<script src="/js/app_home_model.js?v=186"></script>
-<script src="/js/app_home_data.js?v=186"></script>
-<script src="/js/app_desktop_home.js?v=186"></script>
-<script src="/vendor/lottie/lottie-light.min.js?v=186"></script>
-<script src="/js/mascot_controller.js?v=186"></script>
-<script src="/js/mascot_loop_data.js?v=186"></script>
-<script src="/js/mascot_player.js?v=186"></script>
-<script src="/js/app_path_mascot.js?v=186"></script>
-<script src="/js/app_chat_mascot.js?v=186"></script>
-<script src="/quiz_app.js?v=186"></script>
-<script src="/pwa.js?v=186"></script>
+<script src="/quiz_data.js?v=187"></script>
+<script src="/js/curriculum_registry.js?v=187"></script>
+<script src="/js/curriculum_module_adapter.js?v=187"></script>
+<script src="/js/app_enrollment_catalog.js?v=187"></script>
+<script src="/js/app_enrollments.js?v=187"></script>
+<script src="/js/app_semester_enrollments.js?v=187"></script>
+<script src="/js/app_enrolled_dashboard.js?v=187"></script>
+<script src="/auth.js?v=187"></script>
+<script src="/js/app_progress_outbox.js?v=187"></script>
+<script src="/vendor/dompurify/purify.min.js?v=187"></script>
+<script src="/vendor/format-parser/entities.min.js?v=187"></script>
+<script src="/js/math_protocol.js?v=187"></script>
+<script src="/js/math_worker_client.js?v=187"></script>
+<script src="/js/safe_formatting.js?v=187"></script>
+<script src="/js/app_helpers.js?v=187"></script>
+<script src="/js/app_subject_loader.js?v=187"></script>
+<script src="/js/app_offline_cache.js?v=187"></script>
+<script src="/js/app_directory_data.js?v=187"></script>
+<script src="/js/app_quiz_utils.js?v=187"></script>
+<script src="/js/app_transition_helpers.js?v=187"></script>
+<script src="/js/app_subject_helpers.js?v=187"></script>
+<script src="/js/app_question_render_bridge.js?v=187"></script>
+<script src="/js/app_sample_explorer.js?v=187"></script>
+<script src="/js/curriculum_content_metadata.js?v=187"></script>
+<script src="/js/app_curriculum_admin.js?v=187"></script>
+<script src="/js/question_runtime.js?v=187"></script>
+<script src="/js/app_v2_responses.js?v=187"></script>
+<script src="/js/app_v2_attempt.js?v=187"></script>
+<script src="/js/app_published_content.js?v=187"></script>
+<script src="/js/app_smart.js?v=187"></script>
+<script src="/js/app_regrading.js?v=187"></script>
+<script src="/js/app_published_menu.js?v=187"></script>
+<script src="/js/app_v2_history_review.js?v=187"></script>
+<script src="/js/app_published_cache.js?v=187"></script>
+<script src="/js/app_content_upload.js?v=187"></script>
+<script src="/js/content_schema.js?v=187"></script>
+<script src="/js/math_catalogue.js?v=187"></script>
+<script src="/js/app_math_authoring.js?v=187"></script>
+<script src="/js/app_studio_workspace.js?v=187"></script>
+<script src="/js/app_content_studio.js?v=187"></script>
+<script src="/js/app_admin_security.js?v=187"></script>
+<script src="/js/app_januda_admin.js?v=187"></script>
+<script src="/js/app_admin_tabs.js?v=187"></script>
+<script src="/js/app_chat_controls.js?v=187"></script>
+<script src="/js/app_desktop_shell.js?v=187"></script>
+<script src="/js/app_desktop_ui.js?v=187"></script>
+<script src="/js/app_home_model.js?v=187"></script>
+<script src="/js/app_home_data.js?v=187"></script>
+<script src="/js/app_desktop_home.js?v=187"></script>
+<script src="/vendor/lottie/lottie-light.min.js?v=187"></script>
+<script src="/js/mascot_controller.js?v=187"></script>
+<script src="/js/mascot_loop_data.js?v=187"></script>
+<script src="/js/mascot_player.js?v=187"></script>
+<script src="/js/app_path_mascot.js?v=187"></script>
+<script src="/js/app_chat_mascot.js?v=187"></script>
+<script src="/quiz_app.js?v=187"></script>
+<script src="/pwa.js?v=187"></script>
 </body>
 </html>

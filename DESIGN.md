@@ -8,6 +8,15 @@ revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
 
 ## Core rules
 
+- Mora uses one live light presentation on all routes and device widths. The
+  saved theme preference is retained for a future dark design, but it and OS
+  dark mode cannot activate a legacy layout. The theme switch is hidden.
+- Use the current route's neutral loading or recovery surface when a shared
+  view cannot load. Old Home, glass panels, glow and decorative gradients are
+  retired from the running app. Reuse current module and paper entry layouts
+  in one column on phones. Preserve authored art, semantic colors and functional
+  fades.
+
 - Use bundled Mora Inter and neutral surfaces. Keep the updated Home, Admin,
   Modules lists and study menus white, including with a saved dark preference.
   Use color for actions, real states and designated artwork.
@@ -224,8 +233,7 @@ Verify these rules with the loaded font and rendered dimensions in the
   `#E5E5E5` divider and a quiet neutral shadow. Inner width 1200px with 24px
   minimum side padding.
 - Use the supplied geometric crest and MORA wordmark as one lockup. Its display
-  width is 140px on desktop and 110px on narrow screens. Use a light rendering
-  on the legacy dark mobile header. Home, Modules, You and authorized Admin use
+  width is 140px on desktop and 110px on narrow screens. Home, Modules, You and authorized Admin use
   16px outline glyphs with an 8px icon-to-label gap on desktop.
 - Center desktop navigation labels at 16px/24px in medium Inter. Use 14px/20px
   in the narrow primary row. See the [Modules layout](#modules-and-semesters--owner-modules-desktop-and-owner-modules-mobile)
@@ -744,6 +752,16 @@ listed routes and keep the quiz and exam player on its own loading path.
   when the data confirms it.
 
 ## 8. Implementation discipline and quality gates
+
+Use a separate Onlook project based on local `main`. Check its worktree's
+commit before previewing. Run `npm ci --prefix tests` once in the Onlook worktree
+for the synthetic Studio fixture. The design canvas uses port 4275 with
+`MORA_TEST_PORT=4275 node tests/serve.cjs --home-chat --januda --content-upload --published-menu`
+in Git Bash. The normal Vercel app uses port 4173. Use `/home-chat-test` for
+synthetic Home, `/home-chat-test?view=modules` and `/home-chat-test?view=path`
+for the module screens, `/published-menu-test` for practice, and
+`/januda-preview` or `/content-upload-test` for Admin and authoring states.
+Review Onlook changes as a Git diff before applying them to the app.
 
 Read the [Mora design skill](.agents/skills/mora-design/SKILL.md) and
 [quality workflow](docs/design/QUALITY.md) for each assigned UI batch.

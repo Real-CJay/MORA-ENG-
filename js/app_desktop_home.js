@@ -5,7 +5,6 @@
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
   }[c]));
   const number = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)).toLocaleString() : '—';
-  const desktop = window.matchMedia('(min-width: 0px)');
   const placeholder = document.querySelector('#app > [data-home-loading]')?.outerHTML ||
     '<section class="study-home study-home-skeleton" data-home-loading aria-busy="true"><p role="status">Loading Home…</p></section>';
   const mounted = new WeakMap();
@@ -235,15 +234,6 @@
     }
   }
 
-  function semesterRow({id, label, description, status, unavailable}) {
-    const tag = unavailable ? 'div' : 'button';
-    const attributes = unavailable ? ' aria-disabled="true"' : ' type="button" data-curriculum-semester="'+escape(id)+'"';
-    const art = window.MoraDesktopUI?.semesterArtwork?.(id);
-    return '<'+tag+' class="study-semester-row"'+attributes+'><span class="study-semester-icon" aria-hidden="true">'+
-      (art||'S'+escape(String(id).replace(/^sem/i,'')||'1'))+'</span><span class="study-semester-copy"><strong>'+escape(label)+
-      '</strong><span>'+escape(description)+'</span></span><span class="study-semester-status">'+escape(status)+'</span></'+tag+'>';
-  }
-
   function render(data) {
     const nextOwner = data.ownerKey;
     if (ownerKey !== nextOwner) {
@@ -325,8 +315,5 @@
     const target=[...document.querySelectorAll('[data-home-module]')].find(el=>el.dataset.homeModule===modules[next].key);
     target?.click();target?.focus();
   });
-  desktop.addEventListener?.('change' , () => {
-    if (typeof state !== 'undefined' && state.screen === 'landing' && typeof renderApp === 'function') renderApp();
-  });
-  window.MoraDesktopHome = {render, mount, semesterRow, isDesktop:()=>desktop.matches};
+  window.MoraDesktopHome = {render, mount};
 })();
