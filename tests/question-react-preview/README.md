@@ -1,0 +1,38 @@
+# Mora React question preview
+
+This standalone candidate uses the supplied Gemini interaction prototype and
+Mora’s `paper-question` and `paper-states` composition references. It serves three
+synthetic questions with in-memory state. It makes no requests to the live app
+or its backend. Vercel excludes the `tests/` directory.
+
+From the repository root:
+
+```powershell
+npm.cmd ci --prefix tests/question-react-preview
+npm.cmd --prefix tests/question-react-preview run dev
+npm.cmd --prefix tests/question-react-preview run build
+```
+
+Open [the preview](http://127.0.0.1:4276/) in Brave or add that address to an
+Onlook frame while the server is running. Edit the TSX or CSS in this directory
+and Vite updates the frame. Try the equation controls, advance to the long code
+question, then open **Get help** on the lattice question. Use the rotation
+slider or drag the cube sideways. Check an answer and open **Explanation**.
+Reloading resets the preview.
+
+Run the native Brave verification from the repository root while the preview is
+running. Set `MORA_PLAYWRIGHT_MODULE` if Playwright Core is installed somewhere
+other than the repository’s usual Codex runtime. Set `MORA_BRAVE_PATH` for a
+nonstandard Brave installation.
+
+```powershell
+node tests/question-react-preview/review.browser.cjs
+```
+
+The check saves local captures under `.local-reports/question-react-preview`.
+UI state lives in React. A future adapter would pass the live engine’s question
+and session states to the components and send player actions back to that
+engine. The demo answer check, hints and explanation use only the local fixture.
+The visual descriptor in `src/questions.ts` is preview data, not a V2 schema
+addition. The lattice component can be reused in a lesson independently of
+the question player.
