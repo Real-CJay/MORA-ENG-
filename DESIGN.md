@@ -652,11 +652,32 @@ Question column max-width 640px. Readable 18px prompt, 16px supporting text,
 Exit, Pause and the bottom action stay reachable at 1440x900 and 1024x768.
 No tinted nested renderer panel or old theme surrounding the new shell.
 
-V2 question help uses the Januda Ayya disclosure from the React preview. The
-V2 engine owns hint reveals and their Assisted status, answer feedback and
-practice-only explanations. The panel uses the existing rendered content and
-honors reduced motion. If the optional local bundle cannot load, the existing
-inline controls and explanation remain usable.
+V2 uses the preview’s answer cards and bottom actions. Check is available once
+the question loads and receives a response. Get help opens Januda Ayya’s guide
+and reveals the first authored hint. After checking, Explanation shows the
+written walkthrough. The guide opens beside the question on desktop and below
+it on narrow screens. In active exams it only shows hints.
+
+The V2 attempt owns responses, hint order, Assisted status, grading and saves.
+If the guide bundle cannot load, inline hints and explanations remain usable.
+A separate visual region can hold an approved component during an explanation.
+It stays hidden unless a component is supplied. Published V2 content does not
+configure that region in this stage.
+
+V2 questions use a neutral Flag pill that turns amber when selected. The
+Flagged questions picker reopens flagged items within the current attempt,
+including in results review. Flags live in the attempt and are kept outside
+saved progress and scores.
+
+For active study questions, present a single separable figure or code block
+beside the prompt and answers on wide screens and stack it on narrow screens. Keep multiple,
+shared and interleaved figures with their authored blocks. Give display
+equations a neutral, horizontally scrollable box, retain inline KaTeX in the
+sentence and group explicitly marked statements in a quiet box. Preserve
+plain source and indentation for code. Code-output responses accept multiple
+lines. Matching choices show short plain-text labels in the picker and retain
+labeled references for rich content. In V2 practice, identify correct and
+incorrect choices in text after Check.
 
 ### Image questions, tables and formulas
 

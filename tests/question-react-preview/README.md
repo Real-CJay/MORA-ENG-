@@ -47,10 +47,15 @@ rendered blocks and authored content.
 
 Run `node tests/desktop-ui-harness.cjs`, then open
 [the synthetic V2 player](http://127.0.0.1:4262/). Start **Practice**, open
-**Get help**, and reveal **Hint 1** and **Hint 2**. Check an answer and open
+**Get help** for **Hint 1**, then reveal **Hint 2**. Check an answer and open
 **Explanation**. Start **Exam** to verify that hints still work while answer
 feedback is withheld. Run the same flows across desktop and phone sizes with
 `node tests/question-react-preview/review-v2.browser.cjs`.
+
+The V2 review also covers boxed equations, numbered statements, a responsive
+flowchart, plain Python source, multiline code output, matching, and written
+self-assessment. The guide adapter accepts an optional component for a separate
+visual region. The app supplies no component, so the region stays hidden.
 
 ## Modules and study path
 

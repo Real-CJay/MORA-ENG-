@@ -1,29 +1,55 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { HelpDisclosure } from './HelpDisclosure';
 
-type State = { checked: boolean; paused: boolean };
-type Content = { hints: HTMLElement | null; explanation: HTMLElement | null };
+type State = { checked: boolean; paused: boolean; revealModel?: boolean };
+type Content = {
+  hints: HTMLElement | null;
+  explanation: HTMLElement | null;
+  action: HTMLElement;
+  visualRegion: HTMLElement;
+  visual?: HTMLElement;
+};
 
-function LiveHelp({ checked, paused, content }: State & { content: Content }) {
+function LiveHelp({ checked, paused, revealModel, content, host }: State & { content: Content; host: HTMLElement }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  const mountPoint = useRef<HTMLDivElement>(null);
+  const hintSlot = useRef<HTMLDivElement>(null);
+  const explanationSlot = useRef<HTMLDivElement>(null);
+  const available = checked ? !!content.explanation : !!content.hints;
+  const shown = open && available;
 
   useLayoutEffect(() => {
-    const slot = mountPoint.current;
-    if (slot) slot.append(...[content.hints, content.explanation].filter(node => node !== null));
+    if (revealModel) setOpen(true);
+  }, [revealModel]);
+
+  useLayoutEffect(() => {
+    if (content.hints) hintSlot.current?.append(content.hints);
+    if (content.explanation) explanationSlot.current?.append(content.explanation);
+    if (content.visual) content.visualRegion.append(content.visual);
+    return () => content.visual?.remove();
   }, [content]);
 
   useLayoutEffect(() => {
+    const workspace = host.closest<HTMLElement>('.v2-player-workspace');
+    if (workspace) workspace.dataset.guideOpen = String(shown);
+    content.visualRegion.hidden = !(shown && checked && content.visual);
+    return () => {
+      if (workspace) delete workspace.dataset.guideOpen;
+      content.visualRegion.hidden = true;
+    };
+  }, [host, content, shown, checked]);
+
+  useLayoutEffect(() => {
     const title = heading.current;
-    if (!open || !title) return;
+    if (!shown || !title) return;
     const panel = title.closest('.help-panel');
     const disclosure = panel?.closest('.help-wrap');
     title.focus({ preventScroll: true });
+    if (!matchMedia('(max-width: 850px)').matches) return;
     let cancelled = false;
     const frame = requestAnimationFrame(async () => {
       await Promise.allSettled(disclosure?.getAnimations().map(animation => animation.finished) ?? []);
@@ -36,32 +62,41 @@ function LiveHelp({ checked, paused, content }: State & { content: Content }) {
       cancelled = true;
       cancelAnimationFrame(frame);
     };
-  }, [open]);
+  }, [shown, checked]);
 
   function close() {
     setOpen(false);
     toggle.current?.focus();
   }
 
-  const available = !!content.hints || (!!content.explanation && checked);
+  function toggleHelp() {
+    if (shown) { close(); return; }
+    if (!checked) content.hints?.querySelector<HTMLButtonElement>('.v2-hint-controls button')?.click();
+    setOpen(true);
+  }
+
   return (
-    <div hidden={!available}>
-      <button type="button" ref={toggle} className="quiet-button v2-help-toggle" disabled={paused}
-        aria-controls={panelId} aria-expanded={open} onClick={() => open ? close() : setOpen(true)}>
-        {checked && content.explanation ? 'Explanation' : 'Get help'}
-      </button>
-      <div id={panelId}>
-        <HelpDisclosure open={open} headingRef={heading} onClose={close} mascot="/assets/mascot/v1/mascot.svg">
-          <div className="help-content" ref={mountPoint} />
+    <>
+      {createPortal(available && <button type="button" ref={toggle} className="v2-help-toggle" disabled={paused}
+        aria-controls={panelId} aria-expanded={shown} onClick={toggleHelp}>
+        {checked ? 'Explanation' : 'Get help'}
+      </button>, content.action)}
+      <div id={panelId} className="v2-guide-content">
+        <HelpDisclosure open={shown} headingRef={heading} onClose={close} mascot="/assets/mascot/v1/mascot.svg"
+          titleSuffix={checked ? 'Explanation' : 'Hints'}>
+          <div className="help-content">
+            <div ref={hintSlot} className="mora-help-authored" hidden={checked} />
+            <div ref={explanationSlot} className="mora-help-authored" hidden={!checked} />
+          </div>
         </HelpDisclosure>
       </div>
-    </div>
+    </>
   );
 }
 
 function mount(host: HTMLElement, content: Content, state: State) {
   const root = createRoot(host, { identifierPrefix: 'v2-help-' });
-  const refresh = (next: State) => flushSync(() => root.render(<LiveHelp {...next} content={content} />));
+  const refresh = (next: State) => flushSync(() => root.render(<LiveHelp {...next} content={content} host={host} />));
   try {
     refresh(state);
   } catch (error) {

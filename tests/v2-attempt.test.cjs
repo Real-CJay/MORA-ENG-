@@ -46,6 +46,28 @@ test('practice feedback is immediate; returned values cannot edit captured answe
   assert.equal(a.selfAssess('two','correct').selfAssessment,'correct');
   assert.equal(a.complete().summary.selfAssessedCorrect,1);
 });
+test('flags stay within one attempt and through review without altering its saved result',async()=>{
+  const {attempt,saved}=fixture();
+  attempt.setAnswer('one','b');
+  assert.equal(attempt.toggleFlag('one'),true);
+  assert.equal(attempt.isFlagged('unknown'),false);
+  assert.equal(attempt.toggleFlag('unknown'),false);
+  attempt.pause();
+  attempt.toggleFlag('one');
+  assert.equal(attempt.isFlagged('one'),true);
+  attempt.resume();
+  const result=attempt.complete();
+  assert.equal(result.assisted,false);
+  assert.equal(result.summary.automaticCorrect,1);
+  assert.equal(attempt.isFlagged('one'),true);
+  assert.equal(attempt.toggleFlag('one'),false);
+  assert.equal(attempt.isFlagged('one'),false);
+  assert.equal(attempt.toggleFlag('two'),true);
+  assert.equal(fixture().attempt.isFlagged('two'),false);
+  await attempt.persist();
+  assert.equal(saved.length,3);
+  assert.doesNotMatch(JSON.stringify({result,saved}),/flag/i);
+});
 test('two progressive hints mark the whole attempt Assisted without changing its score',async()=>{
   const f=fixture('exam'),a=f.attempt;
   assert.equal(a.assisted(),false);

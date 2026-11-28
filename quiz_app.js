@@ -1108,8 +1108,9 @@ window.showShortcutsPanel = showShortcutsPanel;
       if (isActiveQuizScreen()) { e.preventDefault(); confirmLeaveActiveQuiz(); return; }
     }
 
-    // Don't fire if user is typing in an input
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+    // Keep quiz shortcuts out of answer fields and the native flag picker.
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' ||
+        e.target.isContentEditable || e.target.id === 'v2-flag-jump') return;
 
     if (e.key === '?') {
       if (isActiveQuizScreen()) { e.preventDefault(); showShortcutsPanel(); return; }
@@ -1133,6 +1134,12 @@ window.showShortcutsPanel = showShortcutsPanel;
     if ((state.v2Attempt||window.MoraDesktopUI?.isDesktop()) && e.target.closest?.('button') && ['Enter', ' '].includes(e.key)) return;
     if (state.v2Attempt && state.timerPaused && e.key !== ' ') {
       if (['Enter', 'Backspace'].includes(e.key)) e.preventDefault();
+      return;
+    }
+    if (state.v2Attempt && (state.screen === 'quiz' || state.screen === 'examQuiz') &&
+        e.key.toUpperCase() === 'F' && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      const flag = document.getElementById('v2-flag-current');
+      if (flag && !flag.disabled) { e.preventDefault(); flag.click(); }
       return;
     }
     if (state.screen !== 'quiz') return;
@@ -1175,7 +1182,7 @@ window.showShortcutsPanel = showShortcutsPanel;
     }
 
     // F → flag
-    if (e.key.toUpperCase() === 'F' && state.questions[state.current] && !state.devBlockFixture) {
+    if (!state.v2Attempt && e.key.toUpperCase() === 'F' && state.questions[state.current] && !state.devBlockFixture) {
       e.preventDefault();
       toggleFlagUI(state.currentSubject, state.questions[state.current].id);
       return;
@@ -2223,7 +2230,7 @@ function commitStudyMenu(app, layout, html) {
       if (window.MoraReactModules) return true;
       return new Promise(resolve => {
         const script = document.createElement('script');
-        script.src = '/vendor/react-question/modules.min.js?v=190';
+        script.src = '/vendor/react-question/modules.min.js?v=193';
         const done = () => {
           script.remove();
           resolve(Boolean(window.MoraReactModules));
@@ -3900,19 +3907,13 @@ function renderQuiz() {
   }
   const blockRenderPlan = window.MoraQuestionRenderBridge?.prepareActiveQuestion?.(q) || {};
   const blockRenderKey = escapeHTML(blockRenderPlan.key || '');
+  const figureHtml = renderStudyFigure(q);
   const flatQuestionBodyHtml = `
-    ${q.context ? `<div class="q-context"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
-    ${q.img ? `<div style="margin:0.8rem 0 1rem;text-align:center;">
-      <img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}"
-        style="max-width:100%;max-height:260px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:6px;cursor:zoom-in;"
-        data-question-html="${escapeHTML(cleanDisplayText(q.text))}" onclick="openImgViewer(this.src,this.alt,this.dataset.questionHtml)"
-        title="Click to enlarge">
-      <div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px;opacity:0.7;">Click image to enlarge</div>
-    </div>` : ''}
+    ${q.context ? `<div class="q-context mora-question-source"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
     <div class="q-text">${formattedText}</div>
   `;
   const questionBodyHtml = blockRenderPlan.hasBody
-    ? `<div data-mora-block-render="body" data-mora-block-key="${blockRenderKey}">${flatQuestionBodyHtml}</div>`
+    ? `<div data-mora-block-render="body" data-mora-block-key="${blockRenderKey}">${figureHtml}${flatQuestionBodyHtml}</div>`
     : flatQuestionBodyHtml;
   const flatExplanationHtml = renderLegacyHTML(cleanDisplayText(q.exp));
   const explanationHtml = blockRenderPlan.hasExplanation
@@ -3941,6 +3942,9 @@ function renderQuiz() {
       ${answerHistory[q.id] && !state.answered ? `<span class="q-tag prev-answer-tag" style="background:${answerHistory[q.id].correct?'#0d2b1a':'#2b0d0d'};border-color:${answerHistory[q.id].correct?'#1a5c35':'#5c1a1a'};color:${answerHistory[q.id].correct?'var(--correct)':'var(--wrong)'};">${answerHistory[q.id].correct?'&#10003;':'&#10007;'} prev: ${renderLegacyHTML(cleanDisplayText(q.opts[savedAnswerIndex(q, answerHistory[q.id])] ?? 'unavailable (legacy answer)'))}</span>` : ''}
       ${window._appSettings?.flags_enabled !== false && !state.devBlockFixture ? `<button id="flag-${escapeHTML(q.id)}" class="flag-btn${isFlagged(state.currentSubject,q.id)?' flagged':''}" data-subject="${escapeHTML(state.currentSubject)}" data-question-id="${escapeHTML(q.id)}" onclick="toggleFlagUI(this.dataset.subject,this.dataset.questionId)" title="${isFlagged(state.currentSubject,q.id)?'Remove flag':'Flag for review'}">!</button>` : ''}
     </div>
+    <div class="mora-question-layout${q.img&&!blockRenderPlan.hasBody?' mora-question-with-figure':''}">
+    ${blockRenderPlan.hasBody?'':figureHtml}
+    <div class="mora-question-main">
     ${questionBodyHtml}
     <div class="options">
       ${q.opts.map((opt,i)=>{
@@ -3954,6 +3958,7 @@ function renderQuiz() {
         </button>`;
       }).join('')}
     </div>
+    </div></div>
     <div class="explanation" style="${state.answered ? '' : 'display:none;'}">
       <strong>${state.answered ? (state.selected === q.ans ? '&#10003; Correct!' : '&#10007; Incorrect.') : ''}</strong>
       ${explanationHtml}
@@ -3962,6 +3967,17 @@ function renderQuiz() {
     <div style="clear:both"></div>
   </div>
   `;
+}
+
+function renderStudyFigure(q) {
+  return q.img?`<figure class="mq-image-block mora-legacy-figure">
+      <img class="mq-image" src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}"
+        onerror="this.hidden=true;this.nextElementSibling.hidden=false;this.parentElement.querySelector('button').hidden=true">
+      <div class="mq-image-unavailable" role="status" hidden>Figure unavailable. You can continue with the question.</div>
+      <figcaption>${escapeHTML(q.imgAlt||'Figure')}</figcaption>
+      <button class="demo-enlarge-figure" data-demo-enlarge type="button" data-question-html="${escapeHTML(cleanDisplayText(q.text))}"
+        onclick="const image=this.parentElement.querySelector('img');openImgViewer(image.currentSrc||image.src,image.alt,this.dataset.questionHtml)">Enlarge figure ↗</button>
+    </figure>`:'';
 }
 
 function renderResults() {
@@ -5583,18 +5599,14 @@ function renderExamQuiz() {
     const selectedOpt = state.examAnswers[q.id] ?? -1;
     const blockRenderPlan = blockBridge?.prepareExamQuestion?.(q, `exam-${globalNum}-${q.id || 'question'}`) || {};
     const blockRenderKey = escapeHTML(blockRenderPlan.key || '');
+    const figureHtml = renderStudyFigure(q);
     const flatQuestionBodyHtml = `
-      ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
-      ${q.img ? `<div style="margin:0.5rem 0;text-align:center;"><img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:4px;cursor:zoom-in;" onclick="openImgViewer(this.src,this.alt,'')"></div>` : ''}
-      <div>${formatQuestionText(q.text)}</div>
+      ${q.context ? `<div class="q-context mora-question-source"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
+      <div class="q-text">${formatQuestionText(q.text)}</div>
     `;
     const questionBodyHtml = blockRenderPlan.hasBody
-      ? `<div class="q-text" data-mora-block-render="body" data-mora-block-scope="exam" data-mora-block-key="${blockRenderKey}" style="margin:0.6rem 0 0.9rem;font-size:0.9rem;line-height:1.6;">${flatQuestionBodyHtml}</div>`
-      : `
-      ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
-      ${q.img ? `<div style="margin:0.5rem 0;text-align:center;"><img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:4px;cursor:zoom-in;" onclick="openImgViewer(this.src,this.alt,'')"></div>` : ''}
-      <div class="q-text" style="margin:0.6rem 0 0.9rem;font-size:0.9rem;line-height:1.6;">${formatQuestionText(q.text)}</div>
-    `;
+      ? `<div class="q-text" data-mora-block-render="body" data-mora-block-scope="exam" data-mora-block-key="${blockRenderKey}">${figureHtml}${flatQuestionBodyHtml}</div>`
+      : flatQuestionBodyHtml;
     const opts = q.opts.map((opt, oi) => {
       const sel = oi === selectedOpt;
       return `<button class="exam-opt${sel?' exam-selected':''}" data-question-id="${escapeHTML(q.id)}" onclick="examSelectAnswer(this.dataset.questionId,${oi})">
@@ -5613,8 +5625,10 @@ function renderExamQuiz() {
         ${selectedOpt >= 0 ? `<span style="margin-left:auto;background:var(--pill-bg);border:1px solid var(--border);color:var(--accent-light);border-radius:6px;font-size:0.7rem;padding:2px 8px;font-family:inherit;">✓ ${letters[selectedOpt]}</span>` : ''}
         ${window._appSettings?.flags_enabled !== false && !state.devBlockFixture ? `<button id="eflag-${escapeHTML(q.id)}" class="flag-btn${isFlagged(state.currentSubject,q.id)?' flagged':''}" data-subject="${escapeHTML(state.currentSubject)}" data-question-id="${escapeHTML(q.id)}" onclick="toggleFlagUI(this.dataset.subject,this.dataset.questionId)" title="Flag for review" style="margin-left:${selectedOpt>=0?'4px':'auto'};">!</button>` : ''}
       </div>
-      ${questionBodyHtml}
-      <div class="exam-opts">${opts}</div>
+      <div class="mora-question-layout${q.img&&!blockRenderPlan.hasBody?' mora-question-with-figure':''}">
+        ${blockRenderPlan.hasBody?'':figureHtml}
+        <div class="mora-question-main">${questionBodyHtml}<div class="exam-opts">${opts}</div></div>
+      </div>
     </div>`;
   }).join('');
 
@@ -7010,7 +7024,7 @@ function renderV2Quiz() {
   const isExam = state.screen === 'examQuiz';
 
   const navigationDisabled = state.timerPaused ? ' disabled' : '';
-  const finishButton = '<button class="btn-check v2-finish-attempt" style="margin-left:auto;background:var(--accent);color:#fff;" onclick="finishQuizAttempt(true)">Finish Attempt</button>';
+  const finishButton = '<button class="btn-check v2-finish-attempt" onclick="finishQuizAttempt(true)">Finish Attempt</button>';
   let navButtons = '';
   if (state.current > 0) {
     navButtons += '<button class="nav-btn prev" onclick="prevQuestion()"' + navigationDisabled + '>&larr; Previous</button>';
@@ -7027,9 +7041,12 @@ function renderV2Quiz() {
   if (isExam && state.timerPaused && state.current < state.questions.length - 1) navButtons += finishButton;
 
   // We use a check button globally for practice mode
-  const checkBtn = (!isExam && !state.answered) ? '<button id="btnCheck" class="btn-check" onclick="checkV2Answer()"' + navigationDisabled + '>Check</button>' : '';
+  const checkLabel = ['manual','self_mark'].includes(q.answer?.mode) ? 'Show model answer' : 'Check';
+  const checkBtn = !isExam && !state.answered
+    ? `<button id="btnCheck" class="btn-check" onclick="checkV2Answer()" disabled>${checkLabel}</button>` : '';
 
   const html = `
+    <section class="v2-player">
     <div class="q-header">
       <div class="q-progress-bar"><div class="q-progress-fill" style="width: ` + pct + `%"></div></div>
       <div class="q-meta">
@@ -7038,27 +7055,107 @@ function renderV2Quiz() {
           <span class="q-timer" id="quiz-timer">` + formatTime(state.countdownLimit>0?state.countdownRemaining:state.timerSeconds||0) + `</span>
           <button id="pauseTimerBtn" class="v2-pause-btn" type="button" aria-pressed="${state.timerPaused?'true':'false'}" onclick="togglePauseTimer();document.getElementById('pauseTimerBtn')?.focus()">${state.timerPaused?'Resume':'Pause'}</button>
         </div>
+        ${window._appSettings?.flags_enabled !== false ? `<div class="v2-flag-actions">
+          ${renderV2FlagPicker()}
+          ${renderV2FlagButton(state.current)}
+        </div>` : ''}
       </div>
       ${state.timerPaused?'<p class="v2-pause-status" role="status">Paused. Answers and question navigation are locked.</p>':''}
     </div>
-    <div class="q-body" style="padding:0;">
-      <div id="v2-question-host" data-mora-block-render style="padding:1rem;"></div>
-      <div id="v2-feedback-host" style="padding:0 1rem 1rem;"></div>
+    <div class="v2-player-workspace">
+      <div class="q-body v2-player-content">
+        <div id="v2-question-host" data-mora-block-render></div>
+        <aside id="v2-question-visual" class="v2-question-visual" aria-label="Question visual" hidden></aside>
+      </div>
+      <aside id="v2-question-guide" class="v2-react-help" data-mora-block-render aria-label="Januda Ayya guide"></aside>
     </div>
-    <div class="q-nav v2-question-nav">
+    <footer class="q-nav v2-question-nav">
+      <div id="v2-help-action"></div>
       ` + navButtons + `
       ` + checkBtn + `
-    </div>
+    </footer>
+    </section>
   `;
   
   // Hydration will happen in renderApp
   return html;
 }
 
+function renderV2FlagButton(index, review = false) {
+  const flagged = !!state.v2Attempt?.isFlagged?.(state.questions[index].id);
+  const label = review ? `Flag question ${index + 1} for review` : 'Flag question for review';
+  return `<button ${review ? '' : 'id="v2-flag-current"'} class="v2-flag-toggle" type="button"
+    aria-label="${label}" aria-pressed="${flagged}" title="${label}" onclick="toggleV2Flag(${index},this)"
+    ${!review && state.timerPaused ? 'disabled' : ''}>
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4m0 1c5-5 9 4 14 0v11c-5 4-9-5-14 0"/></svg>
+    <span>${flagged ? 'Flagged' : 'Flag'}</span>
+  </button>`;
+}
+
+function v2FlagOptions() {
+  const active = state.screen !== 'results';
+  return state.questions.flatMap((question, index) => {
+    if (!state.v2Attempt?.isFlagged?.(question.id)) return [];
+    const current = active && index === state.current;
+    const locked = state.screen === 'quiz' && index > state.current && !state.answered;
+    return `<option value="${index}"${current || locked ? ' disabled' : ''}>Question ${index + 1}${current ? ' (current)' : ''}</option>`;
+  }).join('');
+}
+
+function renderV2FlagPicker() {
+  const options = v2FlagOptions();
+  return `<select id="v2-flag-jump" class="v2-flag-jump" aria-label="Go to flagged question"
+    onchange="jumpToV2Flag(this)"${options ? '' : ' hidden'}${state.screen !== 'results' && state.timerPaused ? ' disabled' : ''}>
+    <option value="">Flagged questions</option>${options}
+  </select>`;
+}
+
+function refreshV2FlagPicker() {
+  const picker = document.getElementById('v2-flag-jump');
+  if (!picker) return;
+  const options = v2FlagOptions();
+  picker.innerHTML = '<option value="">Flagged questions</option>' + options;
+  picker.hidden = !options;
+}
+
+function toggleV2Flag(index, button) {
+  const attempt = state.v2Attempt;
+  const question = state.questions[index];
+  const review = state.screen === 'results' && state.showReview;
+  if (window._appSettings?.flags_enabled === false || !attempt || !question ||
+      (!review && (!isActiveQuizScreen() || state.timerPaused || index !== state.current))) return;
+  const flagged = attempt.toggleFlag(question.id);
+  button.setAttribute('aria-pressed', String(flagged));
+  button.querySelector('span').textContent = flagged ? 'Flagged' : 'Flag';
+  refreshV2FlagPicker();
+}
+
+function jumpToV2Flag(picker) {
+  const selected = picker.value;
+  picker.value = '';
+  if (window._appSettings?.flags_enabled === false || selected === '') return;
+  const index = Number(selected);
+  const attempt = state.v2Attempt;
+  const question = state.questions[index];
+  if (!question || !attempt?.isFlagged(question.id)) return;
+  if (state.screen === 'results' && state.showReview) {
+    const row = document.getElementById('v2-review-question-' + index);
+    row?.focus({preventScroll:true});
+    row?.scrollIntoView({block:'start'});
+  } else if (navigateV2Question(index)) {
+    requestAnimationFrame(() => {
+      if (state.v2Attempt === attempt && state.current === index && isActiveQuizScreen())
+        document.getElementById('v2-flag-current')?.focus({preventScroll:true});
+    });
+  }
+}
+
 function revealV2Navigation() {
   const nav = document.querySelector('#app .v2-question-nav');
   if (!nav || (state.screen !== 'quiz' && state.screen !== 'examQuiz')) return false;
   nav.querySelector('#btnCheck')?.remove();
+  refreshV2FlagPicker();
   window.MoraDesktopUI?.mountStudySurface();
   if (nav.querySelector('.next, .v2-finish-attempt')) return true;
   const button = document.createElement('button');
@@ -7080,12 +7177,17 @@ function revealV2Navigation() {
 function checkV2Answer() {
   if (state.answered || state.timerPaused || !state.v2ResponseApi ||
       state.v2RenderedQuestionId !== state.questions[state.current]?.id) return;
+  if (!hasV2Response(state.v2ResponseApi.getAnswer())) return;
   const val = state.v2ResponseApi.checkAnswer();
   const q = state.questions[state.current];
   state.v2Attempt.setAnswer(q.id, val.value);
   // Written questions reveal the model answer first; the respondent marks
   // themself using the renderer's buttons before moving on.
-  if (['manual', 'self_mark'].includes(q.answer?.mode)) return;
+  if (['manual', 'self_mark'].includes(q.answer?.mode)) {
+    document.getElementById('btnCheck')?.setAttribute('hidden', '');
+    v2ReactHelp?.refresh({ checked: true, paused: false, revealModel: true });
+    return;
+  }
   state.answered = true;
   if (!revealV2Navigation()) {
     renderApp();
@@ -7096,6 +7198,11 @@ function checkV2Answer() {
   } catch {
     renderApp();
   }
+}
+
+function hasV2Response(value) {
+  return Array.isArray(value) ? value.some(item => typeof item === 'string' ? !!item.trim() : !!item) :
+    !!String(value ?? '').trim();
 }
 
 // Intercept checkAnswer for legacy to not break
@@ -7110,30 +7217,27 @@ window.nextQuestion = function() {
   if (state.timerPaused) return;
   if (!state.answered && state.screen !== 'examQuiz') return;
   if (state.current >= state.questions.length - 1) return finishQuizAttempt(true);
-  if (state.screen === 'examQuiz' && state.v2ResponseApi &&
-      state.v2RenderedQuestionId === state.questions[state.current].id)
-    state.v2Attempt.setAnswer(state.questions[state.current].id,state.v2ResponseApi.getAnswer());
-  state.v2ResponseApi = null;
-  state.v2RenderedQuestionId = null;
-  state.current++;
-  state.answered = state.v2Attempt.getAnswer(state.questions[state.current].id) !== null;
-  renderApp();
+  navigateV2Question(state.current + 1);
 };
 
 window.prevQuestion = function() {
-  if (state.screen !== 'quiz' && state.screen !== 'examQuiz') return;
-  if (state.timerPaused) return;
-  if (state.current > 0) {
-    if (state.screen === 'examQuiz' && state.v2ResponseApi &&
-        state.v2RenderedQuestionId === state.questions[state.current].id)
-      state.v2Attempt.setAnswer(state.questions[state.current].id,state.v2ResponseApi.getAnswer());
-    state.v2ResponseApi = null;
-    state.v2RenderedQuestionId = null;
-    state.current--;
-    state.answered = state.v2Attempt.getAnswer(state.questions[state.current].id) !== null;
-    renderApp();
-  }
+  navigateV2Question(state.current - 1);
 };
+
+function navigateV2Question(index) {
+  const exam = state.screen === 'examQuiz';
+  if (!state.v2Attempt || (!exam && state.screen !== 'quiz') || state.timerPaused ||
+      !Number.isInteger(index) || index < 0 || index >= state.questions.length || index === state.current ||
+      (!exam && !state.answered && index > state.current)) return false;
+  if (exam && state.v2ResponseApi && state.v2RenderedQuestionId === state.questions[state.current].id)
+    state.v2Attempt.setAnswer(state.questions[state.current].id, state.v2ResponseApi.getAnswer());
+  state.v2ResponseApi = null;
+  state.v2RenderedQuestionId = null;
+  state.current = index;
+  state.answered = state.v2Attempt.getAnswer(state.questions[index].id) !== null;
+  renderApp();
+  return true;
+}
 
 let v2QuestionRenderer = null;
 let v2ReactHelp = null;
@@ -7148,7 +7252,7 @@ function loadV2QuestionHelp() {
   if (!v2ReactHelpLoading) {
     v2ReactHelpLoading = new Promise(resolve => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/question-help.min.js?v=190';
+      script.src = '/vendor/react-question/question-help.min.js?v=193';
       const done = () => {
         script.remove();
         resolve(window.MoraReactQuestionHelp || null);
@@ -7163,23 +7267,24 @@ function loadV2QuestionHelp() {
 
 function enhanceV2QuestionHelp(host, hints, explanation, isCurrent) {
   if (!hints && !explanation) return;
-  const checkedAtLoad = state.answered;
+  const hasExplanation = () => state.answered || Boolean(explanation && !explanation.hidden);
+  const checkedAtLoad = hasExplanation();
   loadV2QuestionHelp().then(player => {
     if (!player || !isCurrent() || host.contains(document.activeElement) ||
-        state.answered !== checkedAtLoad) return;
+        hasExplanation() !== checkedAtLoad) return;
     const hintParent = hints?.parentNode;
     const explanationParent = explanation?.parentNode;
-    const helpHost = document.createElement('div');
-    helpHost.className = 'v2-react-help';
-    host.append(helpHost);
+    const helpHost = document.getElementById('v2-question-guide');
+    const action = document.getElementById('v2-help-action');
+    const visualRegion = document.getElementById('v2-question-visual');
+    if (!helpHost || !action || !visualRegion) return;
     try {
-      v2ReactHelp = player.mount(helpHost, { hints, explanation }, {
-        checked: state.answered, paused: state.timerPaused
+      v2ReactHelp = player.mount(helpHost, { hints, explanation, action, visualRegion }, {
+        checked: checkedAtLoad, paused: state.timerPaused
       });
     } catch {
       if (hints) hintParent?.append(hints);
       if (explanation) explanationParent?.append(explanation);
-      helpHost.remove();
     }
   });
 }
@@ -7203,17 +7308,25 @@ function hydrateV2Question() {
     host.innerHTML = '';
     const images = Object.fromEntries(pairs.map(([id,src])=>
       [id,{...questionEntry.images[id],src}]));
+    const checkButton = document.getElementById('btnCheck');
+    const updateCheck = () => {
+      if (checkButton) checkButton.disabled = state.timerPaused || !hasV2Response(state.v2ResponseApi.getAnswer());
+    };
     state.v2ResponseApi = renderer.renderQuestion(host, q, {
       images, stimuli: questionEntry.stimuli
     }, {
       questionNumber: state.current + 1,
+      studyLayout: true,
+      studyPlayer: true,
       mode,
       hideControls: true,
       locked: state.timerPaused || (mode === 'practice' && state.answered),
       response: attempt.getAnswer(q.id),
       onChange: () => {
-        if (!state.answered && attempt.state() === 'active' && state.v2Attempt === attempt)
+        if (!state.answered && attempt.state() === 'active' && isCurrent()) {
           attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
+          updateCheck();
+        }
       },
       onSelfMark: assessment => {
         if (state.v2Attempt !== attempt || state.screen !== 'quiz' || state.timerPaused) return;
@@ -7223,6 +7336,7 @@ function hydrateV2Question() {
         if (!revealV2Navigation()) renderApp();
       }
     });
+    updateCheck();
     state.v2RenderedQuestionId = q.id;
     let hintPanel = null;
     if (Array.isArray(authoredHints) && authoredHints.length === 2) {
@@ -7273,8 +7387,7 @@ function hydrateV2Question() {
     if (state.answered && mode === 'practice') state.v2ResponseApi.checkAnswer();
     window.MoraDesktopUI?.mountStudySurface();
     if (state.timerPaused) for (const control of host.querySelectorAll('input,select,textarea,button')) control.disabled = true;
-    const explanation = mode === 'practice' && !['manual','self_mark'].includes(q.answer?.mode) &&
-      q.explanation?.length ? host.querySelector('.mq-explanation') : null;
+    const explanation = mode === 'practice' && q.explanation?.length ? host.querySelector('.mq-explanation') : null;
     enhanceV2QuestionHelp(host, hintPanel, explanation, isCurrent);
   };
   const showError = () => {
@@ -7293,7 +7406,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=193').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -7312,11 +7425,16 @@ function renderV2Results() {
   
   let reviewHtml = '';
   if (state.showReview) {
+    const flagsEnabled = window._appSettings?.flags_enabled !== false;
     reviewHtml = `
       <div class="review-list">
-        <h3>Review (` + state.questions.length + ` questions)</h3>
+        <div class="v2-review-toolbar"><h3>Review (${state.questions.length} questions)</h3>
+          ${flagsEnabled ? renderV2FlagPicker() : ''}
+        </div>
         ` + state.questions.map((q, i) => `
-          <div class="review-item" style="padding:1rem;margin-bottom:1rem;background:var(--surface);border:1px solid var(--border);border-radius:12px;">
+          <div id="v2-review-question-${i}" class="review-item v2-review-question" tabindex="-1" role="group" aria-label="Question ${i + 1}"
+            style="padding:1rem;margin-bottom:1rem;background:var(--surface);border:1px solid var(--border);border-radius:12px;">
+            ${flagsEnabled ? `<div class="v2-flag-actions">${renderV2FlagButton(i, true)}</div>` : ''}
             <div id="v2-review-item-` + i + `" data-mora-block-render>Loading...</div>
           </div>
         `).join('') + `

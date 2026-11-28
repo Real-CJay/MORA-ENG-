@@ -168,7 +168,7 @@ test('V2 timer waits through pause then completes once at resumed expiry',async(
 
 test('V2 header exposes native pause state and paused exam can finish before the last question',()=>{
   const state={screen:'examQuiz',current:1,questions:[{id:'a'},{id:'b'},{id:'c'}],timerPaused:true};
-  const ctx={state,formatTime:String};
+  const ctx={state,formatTime:String,window:{}};
   vm.createContext(ctx);vm.runInContext(section(app,'function renderV2Quiz()', 'function revealV2Navigation('),ctx);
   const paused=ctx.renderV2Quiz();
   assert.match(paused,/<button[^>]+id="pauseTimerBtn"[^>]+aria-pressed="true"[^>]*>Resume<\/button>/);
@@ -208,6 +208,22 @@ test('native V2 buttons keep Enter and Space while paused shortcuts cannot navig
   press('Enter',false);press('Backspace',false);
   assert.equal(prevented,2);assert.equal(state.current,1);assert.equal(advanced,0);
   press(' ',false);assert.equal(toggled,1);
+});
+
+test('the V2 flag shortcut uses the current button outside the picker and never writes legacy flags',()=>{
+  let handle,clicks=0,prevented=0;
+  const state={screen:'examQuiz',timerPaused:false,v2Attempt:{}};
+  const flag={disabled:false,click:()=>{clicks++;}};
+  const ctx={state,window:{},document:{getElementById:id=>id==='v2-flag-current'?flag:null,
+    addEventListener:(_type,fn)=>{handle=fn;}},
+    toggleFlagUI:()=>{throw Error('unexpected legacy flag');}};
+  vm.runInNewContext(section(app,'(function initQuizKeyboard()', 'function _maybeNudgeShortcuts('),ctx);
+  const press=options=>handle({key:'f',target:{tagName:'BODY'},preventDefault:()=>{prevented++;},...options});
+  press({});press({repeat:true});press({ctrlKey:true});
+  press({target:{tagName:'SELECT',id:'v2-flag-jump'}});
+  flag.disabled=true;press({});
+  flag.disabled=false;state.timerPaused=true;press({});
+  assert.equal(clicks,1);assert.equal(prevented,1);
 });
 
 test('paused V2 question locks all answer controls and refuses delayed self-mark callbacks',()=>{
@@ -297,7 +313,7 @@ test('V2 practice feedback adds next navigation without rebuilding the question'
   const check={remove(){}};
   const nav={querySelector:key=>key==='#btnCheck'?check:nextButton,
     append:button=>{nextButton=button}};
-  const ctx={state:{screen:'quiz',current:0,questions:[{},{}]},window:{nextQuestion:()=>{advanced++}},
+  const ctx={state:{screen:'quiz',current:0,questions:[{},{}]},window:{nextQuestion:()=>{advanced++}},refreshV2FlagPicker(){},
     document:{querySelector:()=>nav,createElement:()=>({addEventListener(_,fn){this.click=fn}})}};
   vm.runInNewContext(section(app,'function revealV2Navigation(', 'function checkV2Answer('),ctx);
   assert.equal(ctx.revealV2Navigation(),true);assert.equal(nextButton.className,'nav-btn next');

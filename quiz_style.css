@@ -6455,6 +6455,35 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
 .v2-pause-btn { padding:5px 10px; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); font:inherit; font-size:.8rem; cursor:pointer; }
 .v2-pause-btn[aria-pressed="true"] { border-color:var(--accent); color:var(--accent-light); }
 .v2-pause-status { color:var(--text-muted); font-size:.85rem; }
+.v2-flag-actions,.v2-review-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.v2-flag-actions { justify-content:flex-end; margin-left:auto; }
+.v2-review-toolbar { justify-content:space-between; margin-bottom:12px; }
+.v2-review-question { scroll-margin-top:90px; }
+#app :is(.v2-flag-toggle,.v2-flag-jump) {
+  min-height:44px; padding:6px 10px; border:1px solid #e7e3e5; border-radius:999px;
+  background:#fff; color:#625962; font:550 .78rem/1.3 'Mora Inter',Arial,sans-serif;
+  cursor:pointer;
+}
+#app .v2-flag-toggle {
+  min-width:94px; display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  white-space:nowrap; -webkit-tap-highlight-color:transparent;
+  transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease;
+}
+#app .v2-flag-toggle svg { flex-shrink:0; }
+#app .v2-flag-toggle[aria-pressed="true"] { border-color:#f9d25c; background:#fffcf4; color:#795903; }
+#app :is(.v2-flag-toggle,.v2-flag-jump):disabled { opacity:.5; cursor:default; }
+#app .v2-flag-jump[hidden] { display:none; }
+#app :is(.v2-flag-toggle,.v2-flag-jump,.v2-review-question):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+@media(hover:hover){
+  #app .v2-flag-toggle[aria-pressed="false"]:hover:not(:disabled) { background:#f8f8f8; color:#252627; }
+  #app .v2-flag-toggle[aria-pressed="true"]:hover:not(:disabled) { background:#fff5d6; }
+}
+@media(min-width:1000px){
+  #app :is(.v2-flag-toggle,.v2-flag-jump) { min-height:32px; }
+}
+@media(prefers-reduced-motion:reduce){
+  #app .v2-flag-toggle { transition:none; }
+}
 .v2-hint-panel { margin:18px 0 0; padding:14px 16px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
 .v2-hint-controls { display:flex; flex-wrap:wrap; gap:10px; }
 .v2-hint-controls button { min-height:44px; padding:8px 16px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font:inherit; font-weight:600; cursor:pointer; }
@@ -6469,7 +6498,26 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
 .v2-hint-status { margin:10px 0 0; color:var(--text-muted); font-size:.82rem; }
 
 #v2-question-host .mq-question-body { background: #fff; }
-.v2-react-help { margin-top: 18px; color: #20252c; }
+.v2-player { width: 100%; max-width: 1440px; margin-inline: auto; }
+.v2-player-workspace, .v2-player-content { min-width: 0; }
+#app .v2-player .v2-player-content { width: 100%; padding: 0; }
+#v2-question-host { min-width: 0; padding: clamp(12px, 2vw, 22px); }
+.v2-question-visual:not([hidden]) {
+  margin: 0 clamp(12px, 2vw, 22px) 18px; padding: 16px;
+  border: 1px solid #e5e7eb; border-radius: 16px; background: #fff;
+}
+.v2-react-help { min-width: 0; overflow: hidden; color: #20252c; }
+@media (min-width: 851px) {
+  .v2-player-workspace {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0fr); gap: 0;
+    transition: grid-template-columns 280ms cubic-bezier(.22,1,.36,1), gap 200ms ease;
+  }
+  .v2-player-workspace[data-guide-open="true"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .36fr); gap: 16px;
+  }
+  .v2-react-help .help-content { max-height: min(62dvh, 650px); overflow: auto; }
+}
+#v2-help-action:empty, .v2-player .v2-question-nav [hidden] { display: none; }
 .v2-react-help .help-wrap {
   display: grid;
   grid-template-rows: 0fr;
@@ -6479,7 +6527,7 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
 .v2-react-help .help-wrap[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 .v2-react-help .help-inner { min-height: 0; overflow: hidden; }
 .v2-react-help .help-panel {
-  margin-top: 12px;
+  margin-top: 6px;
   border: 1px solid #dce1e8;
   border-radius: 16px;
   background: #fff;
@@ -6491,11 +6539,17 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
   padding: 6px 10px 6px 16px;
   border-bottom: 1px solid #dce1e8;
 }
-.v2-react-help .help-header h2 { margin: 0; font-size: 1rem; font-weight: 700; }
+#app .v2-react-help .help-header h2 { margin: 0; font-size: .92rem; line-height: 1.3; font-weight: 700; }
 .v2-react-help .help-header h2:focus { outline: none; }
-.v2-react-help .help-content { padding: 16px; }
-.v2-react-help .help-content > :first-child { margin-top: 0; }
-.v2-react-help :is(.v2-help-toggle, .close-help) {
+.v2-react-help .help-content { padding: 12px; overflow-wrap: anywhere; }
+.v2-react-help .mora-help-authored > :first-child { margin-top: 0; }
+.v2-react-help .mq-explanation, #app .v2-review-question .mq-explanation {
+  margin: 0; border: 1px solid #e7ebff; border-radius: 12px; background: #f1f4ff;
+}
+.v2-react-help .mq-explanation-title { display: none; }
+.v2-react-help .v2-hint-panel { padding: 10px; border-radius: 12px; background: #f8f8f9; }
+.v2-react-help .mora-help-authored[hidden] { display: none; }
+.v2-react-help .close-help, #app .v2-player #v2-help-action button {
   min-height: 44px;
   min-width: 44px;
   border: 1px solid #dce1e8;
@@ -6507,14 +6561,16 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
   font-weight: 650;
   transition: background-color 150ms ease, border-color 150ms ease;
 }
+#app .v2-player #v2-help-action button { background: #f5f5f6; color: #252627; }
 .v2-react-help .close-help { margin-left: auto; border-color: transparent; }
-.v2-react-help button:focus-visible { outline: 2px solid #485ce8; outline-offset: 2px; }
-.v2-react-help button:disabled { opacity: .55; }
+.v2-react-help button:focus-visible, #v2-help-action button:focus-visible { outline: 2px solid #485ce8; outline-offset: 2px; }
+.v2-react-help button:disabled, #v2-help-action button:disabled { opacity: .55; }
 @media (hover: hover) {
-  .v2-react-help :is(.v2-help-toggle, .close-help):hover:not(:disabled) { background: #f5f7fa; }
+  .v2-react-help .close-help:hover:not(:disabled),
+  #app .v2-player #v2-help-action button:hover:not(:disabled) { background: #eeeef1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .v2-react-help .help-wrap, .v2-react-help button { transition: none; }
+  .v2-player-workspace, .v2-react-help .help-wrap, .v2-react-help button { transition: none; }
 }
 .v2-assisted-result { font-weight:600; }
 @media(max-width:600px) { [data-mora-block-render] .mq-question-body:has(> :is(.mq-code-block,.mq-math-display,.mq-table-scroll,.mq-image-block)) { padding:12px; } [data-mora-block-render] .mq-option { grid-template-columns:auto 28px minmax(0,1fr); gap:7px; padding:9px; } [data-mora-block-render] .mq-matching-row { grid-template-columns:1fr; } }

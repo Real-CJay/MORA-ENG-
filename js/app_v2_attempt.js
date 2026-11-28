@@ -22,7 +22,7 @@
       throw Error('INVALID_V2_ATTEMPT');
     const items=freeze(copy(questions)),pinnedSources=freeze(copy(sources)),
       pinnedVersions=questionVersions===null?null:freeze(copy(questionVersions)),
-      byId=new Map(),responses=new Map(),assessments=new Map(),records=new Map(),revealedHints=new Map();
+      byId=new Map(),responses=new Map(),assessments=new Map(),records=new Map(),revealedHints=new Map(),flags=new Set();
     const allowedVersions=new Set(pinnedSources.map(source=>source.versionId));
     for(const question of items){
       if(!validId(question?.id)||byId.has(question.id))throw Error('INVALID_V2_ATTEMPT');
@@ -56,6 +56,12 @@
     function getAnswer(questionId){
       if(!byId.has(questionId))throw Error('UNKNOWN_QUESTION');
       return responses.has(questionId)?copy(responses.get(questionId).value):null;
+    }
+    function toggleFlag(questionId){
+      if(!byId.has(questionId)||state()==='paused')return false;
+      if(flags.delete(questionId))return false;
+      flags.add(questionId);
+      return true;
     }
     function revealHint(questionId,level){
       if(result||pausedAt!==null)throw Error('ATTEMPT_NOT_ACTIVE');
@@ -164,7 +170,7 @@
       })().finally(()=>{inFlight=null;});
       return inFlight;
     }
-    return Object.freeze({state,setAnswer,getAnswer,revealHint,hintLevel,assisted,feedback,pause,resume,elapsed,complete,selfAssess,summary,persist,
+    return Object.freeze({state,setAnswer,getAnswer,toggleFlag,isFlagged:questionId=>flags.has(questionId),revealHint,hintLevel,assisted,feedback,pause,resume,elapsed,complete,selfAssess,summary,persist,
       questions:()=>copy(items)});
   }
   root.MoraV2Attempt=Object.freeze({create});

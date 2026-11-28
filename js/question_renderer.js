@@ -200,8 +200,10 @@ export function renderBlock(block, parent, context = {}, options = {}) {
 
   const type = block.type;
   if (type === 'text') {
+    const text = String(getBlockText(block));
+    if (options.studyLayout && !block.inline && renderStatementList(text, parent)) return;
     const paragraph = createEl(block.inline ? 'span' : 'p', 'mq-text-block mora-math-scope');
-    paragraph.textContent = getBlockText(block);
+    paragraph.textContent = text;
     renderTextMathIfAvailable(paragraph);
     parent.appendChild(paragraph);
   } else if (type === 'math') {
@@ -217,6 +219,27 @@ export function renderBlock(block, parent, context = {}, options = {}) {
     warning.textContent = `Unsupported block type: ${String(type ?? 'unknown')}`;
     parent.appendChild(warning);
   }
+}
+
+function renderStatementList(text, parent) {
+  const lines = text.trim().split(/\r?\n/).filter(line => line.trim());
+  const markers = /^(?:I|II|III|IV|V|VI|VII|VIII|IX|X|[1-9]\d*)[.)]\s+\S/;
+  const first = lines.findIndex(line => markers.test(line.trim()));
+  if (first < 0 || (text.match(/\$\$|\\\[/) && lines.length > 1)) return false;
+  let end = first;
+  while (end < lines.length && markers.test(lines[end].trim())) end++;
+  if (end - first < 2 || lines.slice(end).some(line => markers.test(line.trim()))) return false;
+  const addText = (container, value, tag, className) => {
+    const element = createEl(tag, className, value);
+    container.append(element);
+    renderTextMathIfAvailable(element);
+  };
+  if (first) addText(parent, lines.slice(0, first).join('\n'), 'p', 'mq-text-block');
+  const list = createEl('ul', 'mora-statement-box');
+  for (const line of lines.slice(first, end)) addText(list, line.trim(), 'li', 'mora-statement');
+  parent.append(list);
+  if (end < lines.length) addText(parent, lines.slice(end).join('\n'), 'p', 'mq-text-block');
+  return true;
 }
 
 export function renderBlocks(blocks, parent, context = {}, options = {}) {
@@ -244,6 +267,12 @@ function renderOptions(question, parent, context, multiple, initial, notify) {
   const options = Array.isArray(question.options) ? question.options : [];
   const groupName = `mq-${question.id || Math.random().toString(36).slice(2)}`;
   const fieldset = createEl('fieldset', 'mq-options');
+  if (options.some(option => {
+    const content = optionBlocks(option);
+    return content.some(block => ['code', 'table', 'image'].includes(block?.type) ||
+      (block?.type === 'math' && block.display !== false)) ||
+      content.map(getBlockText).join(' ').length > 74;
+  })) fieldset.classList.add('mora-options-wide');
   const legend = createEl('legend', 'mq-sr-only', multiple ? 'Select all correct options' : 'Select one option');
   fieldset.appendChild(legend);
   const inputs = [];
@@ -276,21 +305,29 @@ function renderOptions(question, parent, context, multiple, initial, notify) {
   };
 }
 
-function renderMatching(question, parent, context, initial, notify) {
+function renderMatching(question, parent, context, initial, notify, studyLayout) {
   const matching=question.matching;
   if(!matching || !Array.isArray(matching.left) || !Array.isArray(matching.right)) {
     parent.appendChild(createEl('div','mq-render-warning','This matching question needs pair-selector metadata before release.'));
     return () => null;
   }
-  const references=createEl('section','mq-matching-references');
-  references.appendChild(createEl('h4',null,'Match to'));
-  matching.right.forEach((item,index)=>{
-    const row=createEl('div','mq-matching-reference');
-    row.appendChild(createEl('span','mq-option-marker',String(index+1)));
-    const body=createEl('span','mq-option-body');renderBlocks(item.body,body,context,{role:'option'});row.appendChild(body);
-    references.appendChild(row);
+  const optionText = studyLayout && matching.right.map(item => {
+    if (item.body?.length !== 1 || item.body[0]?.type !== 'text') return '';
+    const text = getBlockText(item.body[0]).trim();
+    return text.length <= 48 && !/[<>$\\\n]/.test(text) ? text : '';
   });
-  parent.appendChild(references);
+  const simple = optionText && optionText.every(Boolean) && new Set(optionText).size === optionText.length;
+  if (!simple) {
+    const references=createEl('section','mq-matching-references');
+    references.appendChild(createEl('h4',null,'Match to'));
+    matching.right.forEach((item,index)=>{
+      const row=createEl('div','mq-matching-reference');
+      row.appendChild(createEl('span','mq-option-marker',String(index+1)));
+      const body=createEl('span','mq-option-body');renderBlocks(item.body,body,context,{role:'option'});row.appendChild(body);
+      references.appendChild(row);
+    });
+    parent.appendChild(references);
+  }
   const rows=createEl('div','mq-matching-rows'),selects=[];
   matching.left.forEach((item,index)=>{
     const row=createEl('div','mq-matching-row');
@@ -300,7 +337,7 @@ function renderMatching(question, parent, context, initial, notify) {
     const select=createEl('select','mq-matching-select');select.setAttribute('aria-labelledby',label.id);
     const empty=createEl('option',null,'Choose a match');empty.value='';select.appendChild(empty);
     matching.right.forEach((right,rightIndex)=>{
-      const option=createEl('option',null,`Item ${rightIndex+1}`);option.value=right.id;select.appendChild(option);
+      const option=createEl('option',null,simple ? optionText[rightIndex] : `Item ${rightIndex+1}`);option.value=right.id;select.appendChild(option);
     });
     const saved=Array.isArray(initial)?initial.find(pair=>pair.leftId===item.id):null;
     if(saved && matching.right.some(right=>right.id===saved.rightId))select.value=saved.rightId;
@@ -422,7 +459,7 @@ export function checkTextAnswer(answer, studentValues, caseSensitive = false) {
   return Boolean(first && required.some(expected => comparator(first, expected)));
 }
 
-function renderInputs(question, parent, kind, initial, notify) {
+function renderInputs(question, parent, kind, initial, notify, studyLayout) {
   const answer = question.answer || {};
   const values = normalizeAnswerArray(answer.value);
   const matchAll = answer.matchMode === 'all';
@@ -436,8 +473,9 @@ function renderInputs(question, parent, kind, initial, notify) {
       ? `${optional ? 'Extra answer' : 'Answer'} ${index + 1}`
       : 'Answer';
     const span = createEl('span', null, labelText);
-    const input = document.createElement('input');
-    input.type = kind === 'numeric' ? 'number' : 'text';
+    const codeOutput = studyLayout && kind === 'text' && question.type === 'code_output';
+    const input = codeOutput ? createEl('textarea', 'mq-written-response mq-code-answer') : document.createElement('input');
+    if (!codeOutput) input.type = kind === 'numeric' ? 'number' : 'text';
     if (kind === 'numeric') input.step = 'any';
     input.autocomplete = 'off';
     input.value=Array.isArray(initial)?String(initial[index]??''):index===0?String(initial??''):'';
@@ -565,9 +603,9 @@ function renderAutoGraded(question, parent, context, explanationPanel, state, op
 
   if (mode === 'single') getAnswer = renderOptions(question, parent, context, false, options.response, options.onChange);
   else if (mode === 'multiple') getAnswer = renderOptions(question, parent, context, true, options.response, options.onChange);
-  else if (mode === 'numeric') getAnswer = renderInputs(question, parent, 'numeric', options.response, options.onChange);
-  else if (mode === 'text') getAnswer = renderInputs(question, parent, 'text', options.response, options.onChange);
-  else if (mode === 'matching') getAnswer = renderMatching(question, parent, context, options.response, options.onChange);
+  else if (mode === 'numeric') getAnswer = renderInputs(question, parent, 'numeric', options.response, options.onChange, options.studyLayout);
+  else if (mode === 'text') getAnswer = renderInputs(question, parent, 'text', options.response, options.onChange, options.studyLayout);
+  else if (mode === 'matching') getAnswer = renderMatching(question, parent, context, options.response, options.onChange, options.studyLayout);
   else {
     const note = createEl('div', 'mq-render-warning', `Unsupported answer mode: ${String(mode ?? 'missing')}`);
     parent.appendChild(note);
@@ -603,6 +641,18 @@ function renderAutoGraded(question, parent, context, explanationPanel, state, op
     state.result = { answered: true, isCorrect, value };
     for(const input of parent.querySelectorAll('input,select,textarea')) input.disabled = true;
     explanationPanel.hidden = false;
+    if (options.studyLayout && options.mode !== 'exam' && (mode === 'single' || mode === 'multiple')) {
+      const correct = normalizeSelectedSet(mode === 'multiple' ? answer.value : [answer.value]);
+      for (const input of parent.querySelectorAll('.mq-option input')) {
+        const label = input.closest('.mq-option');
+        const verdict = correct.has(input.value) ? 'Correct' : input.checked ? 'Incorrect' : '';
+        if (label && verdict && !label.querySelector('.mora-option-verdict')) {
+          const flag = createEl('span', 'mora-option-verdict', verdict);
+          label.dataset.verdict = verdict.toLowerCase();
+          label.append(flag);
+        }
+      }
+    }
     renderResult(resultBox, state.result);
     return state.result;
   }
@@ -625,15 +675,34 @@ export function renderQuestion(container, question, context = {}, options = {}) 
     root.appendChild(eyebrow);
   }
 
-  renderStimulus(question, root, localContext);
+  const layout = options.studyLayout ? createEl('div', 'mora-question-layout') : root;
+  const main = options.studyLayout ? createEl('div', 'mora-question-main') : root;
+  if (options.studyLayout) {
+    layout.append(main);
+    root.append(layout);
+    root.classList.add('mora-structured-question');
+  }
+  renderStimulus(question, main, localContext);
 
   const body = createEl('section', 'mq-question-body');
-  renderBlocks(question.body || [], body, localContext, { role: 'body' });
+  renderBlocks(question.body || [], body, localContext, { role: 'body', studyLayout: options.studyLayout });
   for (const assetId of question.images || []) renderImageBlock({ type: 'image', assetId }, body, localContext);
-  root.appendChild(body);
+  if (options.studyLayout && !question.stimulusId) {
+    const references = [...body.children].filter(block =>
+      block.classList.contains('mq-image-block') || (options.studyPlayer && block.classList.contains('mq-code-block')));
+    // Keep shared, interleaved, and multiple references in their authored order.
+    const reference = references.length === 1 && references[0];
+    if (reference && !reference.querySelector('.mq-image-unavailable') &&
+        (reference === body.firstElementChild || reference === body.lastElementChild)) {
+      const code = reference.classList.contains('mq-code-block');
+      layout.classList.add(code ? 'mora-question-with-code' : 'mora-question-with-figure');
+      layout.prepend(reference);
+    }
+  }
+  main.appendChild(body);
 
   const answerArea = createEl('section', 'mq-answer-area');
-  root.appendChild(answerArea);
+  main.appendChild(answerArea);
 
   const explanationPanel = renderExplanation(question, root, localContext);
   const mode = getAnswerMode(question);

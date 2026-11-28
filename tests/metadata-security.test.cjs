@@ -43,7 +43,10 @@ test('directory records, unit labels and browse titles remain inert without chan
  c.showViewAllConfirm('pastUnit_unit_1',label,'home');assert.ok(c.dialog.includes(c.escapeHTML(label)));
 });
 test('all legacy question image attribute sites use the same escaping boundary',()=>{
- const source=read('quiz_app.js');assert.equal((source.match(/src="\$\{escapeHTML\(rootAssetPath\(q\.img\)\)\}" alt="\$\{escapeHTML\(q\.imgAlt\|\|'Figure'\)\}"/g)||[]).length,5);
+ const source=read('quiz_app.js');
+ const imageSites=source.match(/<img[^\n]*rootAssetPath\(q\.img\)[^\n]*/g)||[];
+ assert.ok(imageSites.length>0);
+ for(const site of imageSites)assert.match(site,/src="\$\{escapeHTML\(rootAssetPath\(q\.img\)\)\}" alt="\$\{escapeHTML\(q\.imgAlt\|\|'Figure'\)\}"/);
  assert.ok(!source.includes('onclick="openImgViewer(this.src, this.alt, ${JSON.stringify'));
 });
 

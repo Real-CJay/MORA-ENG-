@@ -340,8 +340,9 @@
   button.addEventListener('click',()=>document.querySelector('#nav-back button')?.click());host.prepend(button);
  }
  function mountFigures(root){
-  if(!media.matches||!root)return;
+  if(!root)return;
   for(const figure of root.querySelectorAll('.mq-image-block')){
+   if(!media.matches&&!figure.closest('.mora-question-layout'))continue;
    if(!figure.querySelector('img.mq-image')||figure.querySelector('[data-demo-enlarge]'))continue;
    const button=document.createElement('button');button.type='button';button.className='demo-enlarge-figure';button.dataset.demoEnlarge='';button.textContent='Enlarge figure ↗';
    button.addEventListener('click',()=>{const img=figure.querySelector('img.mq-image');if(img&&typeof openImgViewer==='function')openImgViewer(img.currentSrc||img.src,img.alt,'')});figure.append(button);
