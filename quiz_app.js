@@ -2218,6 +2218,22 @@ function commitStudyMenu(app, layout, html) {
       return {img, asset};
     });
   const assets = artwork.map(({asset}) => asset);
+  if (markup.content.querySelector('.modules-tile-entry,[data-path-node]')) {
+    assets.push(studyMenuAsset('React Modules', () => {
+      if (window.MoraReactModules) return true;
+      return new Promise(resolve => {
+        const script = document.createElement('script');
+        script.src = '/vendor/react-question/modules.min.js?v=190';
+        const done = () => {
+          script.remove();
+          resolve(Boolean(window.MoraReactModules));
+        };
+        script.addEventListener('load', done, { once: true });
+        script.addEventListener('error', done, { once: true });
+        document.head.append(script);
+      });
+    }));
+  }
   if (document.fonts && !document.fonts.check('500 16px "Mora Inter"')) {
     assets.push(studyMenuAsset('Mora Inter', () => document.fonts.load('500 16px "Mora Inter"')));
   }
@@ -2230,6 +2246,7 @@ function commitStudyMenu(app, layout, html) {
       else img.remove();
     }
     app.replaceChildren(markup.content);
+    window.MoraReactModules?.mount(app);
     finishAppRender(app, false);
   };
   const pending = assets.filter(asset => asset.status === 'loading');
@@ -7131,7 +7148,7 @@ function loadV2QuestionHelp() {
   if (!v2ReactHelpLoading) {
     v2ReactHelpLoading = new Promise(resolve => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/question-help.min.js?v=189';
+      script.src = '/vendor/react-question/question-help.min.js?v=190';
       const done = () => {
         script.remove();
         resolve(window.MoraReactQuestionHelp || null);

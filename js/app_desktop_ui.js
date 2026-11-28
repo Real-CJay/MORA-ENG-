@@ -207,7 +207,7 @@
   const nav = document.querySelector('.nav-bar');
   let scrollFrame, dockScrollY, restoringFocus = false, dockMotion;
   const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  for(const node of page.querySelectorAll('[data-path-node]')){
+  for(const node of page.querySelectorAll('[data-path-node]:not([data-react-platform])')){
    node.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')node.dataset.pathHover='';});
    node.addEventListener('pointerleave',()=>{delete node.dataset.pathHover;});
    node.addEventListener('pointercancel',()=>{delete node.dataset.pathHover;});
@@ -251,11 +251,13 @@
    }else dock.hidden=true;
   }
   function draw(){
+   if(!page.isConnected)return;
    for(const track of pane.querySelectorAll('.mora-path-track:has(svg.mora-path-connector)')){
     const frame = track.getBoundingClientRect();
     const points = [...track.querySelectorAll('.mora-path-footprint')].map(el=>{
      const box = el.getBoundingClientRect();return [box.left+box.width/2-frame.left,box.top+box.height*.55-frame.top];
     });
+    if(points.length<2)continue;
     track.querySelector('.mora-path-connector path').setAttribute('d',`M ${points[0].join(' ')} ${points.slice(1).map(([x,y],i)=>{
      const [px,py]=points[i],mid=(y+py)/2;return `C ${px} ${mid}, ${x} ${mid}, ${x} ${y}`;
     }).join(' ')}`);

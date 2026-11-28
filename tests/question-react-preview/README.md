@@ -51,3 +51,16 @@ Run `node tests/desktop-ui-harness.cjs`, then open
 **Explanation**. Start **Exam** to verify that hints still work while answer
 feedback is withheld. Run the same flows across desktop and phone sizes with
 `node tests/question-react-preview/review-v2.browser.cjs`.
+
+## Modules and study path
+
+Build the optional classic-script bundle with
+`npm.cmd --prefix tests/question-react-preview run build:modules`. The
+production study-menu commit mounts the React entries before initializing the
+existing route and path handlers. The app retains the classic entries and
+platforms if the script is unavailable.
+
+Start the synthetic server with `$env:MORA_TEST_PORT='4278'; node tests/serve.cjs --home-chat`.
+Use [Modules](http://127.0.0.1:4278/home-chat-test?reactModules=1&view=modules)
+and [the study path](http://127.0.0.1:4278/home-chat-test?reactModules=1&view=path),
+or run `node tests/question-react-preview/review-modules.browser.cjs`.

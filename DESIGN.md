@@ -486,6 +486,10 @@ existing Add modules, Leave semester and Unenroll actions where applicable.
 Do not introduce sequential locks, connector paths, fabricated module codes,
 pinning, prerequisites or reorder real curriculum data to mimic the reference.
 Keep join, leave, opt-out and retry controls functional.
+React renders the module entries in both libraries and the study-path platform
+buttons. Module tiles and platforms use pointer state for smooth hover, while
+the existing enrollment, path selection, mascot and quiz handlers retain their
+actions. The classic templates remain available if the React bundle fails.
 Use realistic synthetic 0/1/many-module cases, not just one convenient sample.
 
 ### Module / paper entry — `paper-module-entry`

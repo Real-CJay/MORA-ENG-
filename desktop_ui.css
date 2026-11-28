@@ -543,16 +543,16 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-node strong { display:block; font-size:17px; line-height:24px; overflow-wrap:anywhere; }
 .mora-path-node small { display:block; color:#666; line-height:19px; }
 .mora-path-node .mora-path-completed { color:#14532d; }
-.mora-path-node:is(:focus-visible,[aria-pressed=true]) strong { color:var(--path-deep); }
+.mora-path-node:is(:focus-visible,[aria-pressed=true],[data-path-hover]) strong { color:var(--path-deep); }
 .mora-path-platform { display:block; width:142px; height:100px; transition:transform 320ms cubic-bezier(.22,.8,.3,1), filter 280ms; }
 .mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-platform { transform:translateY(-6px) scale(1.08); filter:drop-shadow(0 4px 4px var(--path-rim)); }
 .mora-path-custom { --path-accent:color-mix(in srgb,var(--path-rim) 45%,var(--path-deep)); margin-top:20px; }
 .mora-path-custom .mora-path-platform { transform:scale(1.16); }
 .mora-path-custom .mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-platform { transform:translateY(-6px) scale(1.253); }
 @media (hover:hover) and (pointer:fine) {
-  .mora-path-node:hover strong { color:var(--path-deep); }
-  .mora-path-node:hover .mora-path-platform { transform:translateY(-6px) scale(1.08); filter:drop-shadow(0 4px 4px var(--path-rim)); }
-  .mora-path-custom .mora-path-node:hover .mora-path-platform { transform:translateY(-6px) scale(1.253); }
+  .mora-path-node:not([data-react-platform]):hover strong { color:var(--path-deep); }
+  .mora-path-node:not([data-react-platform]):hover .mora-path-platform { transform:translateY(-6px) scale(1.08); filter:drop-shadow(0 4px 4px var(--path-rim)); }
+  .mora-path-custom .mora-path-node:not([data-react-platform]):hover .mora-path-platform { transform:translateY(-6px) scale(1.253); }
 }
 .mora-path-node:focus-visible .mora-path-platform { filter:drop-shadow(0 4px 4px var(--path-rim)); }
 .mora-path-edge { fill:var(--path-deep); }
@@ -628,8 +628,8 @@ body:has(.mora-module-path) .nav-bar #nav-back { display:none!important; }
 }
 @media(prefers-reduced-motion:reduce){
   .mora-path-back,.mora-path-back svg,.mora-path-platform { transition:none; }
-  .mora-path-node:is(:hover,:active) .mora-path-platform { transform:none; }
-  .mora-path-custom .mora-path-node:is(:hover,:active) .mora-path-platform { transform:scale(1.16); }
+  .mora-path-node:is(:hover,:active,[data-path-hover]) .mora-path-platform { transform:none; }
+  .mora-path-custom .mora-path-node:is(:hover,:active,[data-path-hover]) .mora-path-platform { transform:scale(1.16); }
 }
 body[data-study-menu=topic][data-desktop-app=true] #app :is(.mode-card,.topic-card,.paper-card,.lp-tile,.lp-empty,.unit-chip-panel,.subject-loading-card,.question-count-picker,.remote-unit-selection) {
   background:#fff!important; border-color:#e5e5e5!important; box-shadow:none!important; backdrop-filter:none;
@@ -723,12 +723,13 @@ body[data-module-library=true] #app .modules-page .lp-empty {
 }
 .modules-tile:has(button.modules-tile-entry:is(:focus-visible,:active)) { border-color:#b7c1d2; background:#fafbfe; }
 @media (hover:hover) and (pointer:fine) {
-  .modules-tile:has(button.modules-tile-entry:hover) { border-color:#b7c1d2; background:#fafbfe; box-shadow:0 5px 15px #1e2d4b16; transform:scale(1.012); }
+  .modules-tile:not([data-react-module]):has(button.modules-tile-entry:hover) { border-color:#b7c1d2; background:#fafbfe; box-shadow:0 5px 15px #1e2d4b16; transform:scale(1.012); }
   .modules-semester-toggle:hover { color:#253ecc; }
 }
+.modules-tile[data-module-hover] { border-color:#b7c1d2; background:#fafbfe; box-shadow:0 5px 15px #1e2d4b16; transform:scale(1.012); }
 .modules-tile:has(button.modules-tile-entry:active) { transform:scale(.99); }
 @media (prefers-reduced-motion:reduce) {
-  .modules-tile:has(button.modules-tile-entry:is(:hover,:active)) { transform:none; transition:none; }
+  .modules-tile[data-module-hover], .modules-tile:has(button.modules-tile-entry:is(:hover,:active)) { transform:none; transition:none; }
 }
 .modules-tile-entry {
   display:flex; flex:1; min-width:0; min-height:44px; align-items:center; gap:12px; padding:0;

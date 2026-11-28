@@ -50,7 +50,7 @@
       "revision": 1,
       "paths": ["tests/question-react-preview/*", "vendor/react-question/*", "tests/desktop-ui-harness.cjs"],
       "tests": ["react-question-preview", "design-contract", "desktop-shell", "v2-attempt", "v2-responses", "offline"],
-      "manual": "Build the isolated preview and the classic V2 help bundle. In the synthetic desktop harness, reveal hints and explanations, check assisted receipts, exam privacy, pause and resume, and fallback when the bundle fails to load. Review desktop and phone in Brave."
+      "manual": "Build the isolated preview and the classic V2 help and Modules bundles. Use the synthetic V2 harness for hints, assisted receipts, exam privacy, pause and fallback. Use the synthetic Modules harness for module tiles, semester disclosure, pointer and touch platform states, mode return, reduced motion and renderer fallback. Review desktop and phone in Brave."
     },
     "design-contract": {
       "revision": 1,
