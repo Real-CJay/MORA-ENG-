@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
+import './crystal-lattice.css';
 
 const corners = Array.from({ length: 8 }, (_, i) => ({
   x: i & 1 ? 1 : -1,

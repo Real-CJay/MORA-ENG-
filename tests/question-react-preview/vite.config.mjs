@@ -5,11 +5,21 @@ import { fileURLToPath } from 'node:url';
 export default defineConfig({
   base: './',
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      input: [
+        fileURLToPath(new URL('./index.html', import.meta.url)),
+        fileURLToPath(new URL('./tsx-player.html', import.meta.url))
+      ]
+    }
+  },
   server: {
     fs: {
       allow: [
         fileURLToPath(new URL('.', import.meta.url)),
         fileURLToPath(new URL('../../assets', import.meta.url)),
+        fileURLToPath(new URL('../../js/question_runtime.js', import.meta.url)),
+        fileURLToPath(new URL('../../js/content_schema.js', import.meta.url)),
         fileURLToPath(new URL('../../vendor/inter', import.meta.url))
       ]
     }
