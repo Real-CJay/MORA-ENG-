@@ -36,3 +36,18 @@ engine. The demo answer check, hints and explanation use only the local fixture.
 The visual descriptor in `src/questions.ts` is preview data, not a V2 schema
 addition. The lattice component can be reused in a lesson independently of
 the question player.
+
+## V2 help
+
+Build the optional classic-script asset with
+`npm.cmd --prefix tests/question-react-preview run build:live`. The static app
+loads it on demand in V2 questions with help content. If the asset fails, it
+uses the inline controls. The live player keeps its existing quiz engine,
+rendered blocks and authored content.
+
+Run `node tests/desktop-ui-harness.cjs`, then open
+[the synthetic V2 player](http://127.0.0.1:4262/). Start **Practice**, open
+**Get help**, and reveal **Hint 1** and **Hint 2**. Check an answer and open
+**Explanation**. Start **Exam** to verify that hints still work while answer
+feedback is withheld. Run the same flows across desktop and phone sizes with
+`node tests/question-react-preview/review-v2.browser.cjs`.

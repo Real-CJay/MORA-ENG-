@@ -5,6 +5,7 @@ import 'katex/dist/katex.min.css';
 import crest from '../../../assets/mora-design/v1/mora-crest.webp?url';
 import mascot from '../../../assets/mascot/v1/mascot.svg?url';
 import { CrystalLattice } from './CrystalLattice';
+import { HelpDisclosure } from './HelpDisclosure';
 import { questions } from './questions';
 import type { Block } from './questions';
 import './preview.css';
@@ -117,14 +118,8 @@ function App() {
             </fieldset>
           </div>
 
-          <div className="help-wrap" data-open={helpOpen}>
-            <div className="help-inner" inert={!helpOpen} id="question-help">
-              <section className="help-panel" aria-labelledby="help-title">
-                <header className="help-header">
-                  <img src={mascot} width="42" height="42" alt="" />
-                  <h2 ref={helpHeadingRef} tabIndex={-1} id="help-title">Januda Ayya</h2>
-                  <button type="button" className="icon-button close-help" aria-label="Close help" onClick={toggleHelp}>×</button>
-                </header>
+          <div id="question-help">
+            <HelpDisclosure open={helpOpen} headingRef={helpHeadingRef} onClose={toggleHelp} mascot={mascot}>
                 <div className={`help-content${question.visual ? ' has-visual' : ''}`}>
                   <div aria-live="polite" className="help-text">
                     {checked ? <p>{question.explanation}</p> :
@@ -142,8 +137,7 @@ function App() {
                   </div>
                   {question.visual?.id === 'crystal-lattice' && <CrystalLattice structure={question.visual.structure} />}
                 </div>
-              </section>
-            </div>
+            </HelpDisclosure>
           </div>
         </article>
 

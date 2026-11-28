@@ -48,9 +48,9 @@
     },
     "question-react-preview": {
       "revision": 1,
-      "paths": ["tests/question-react-preview/*"],
-      "tests": ["react-question-preview", "design-contract"],
-      "manual": "Build the isolated React preview and run its Brave check. Review equation, long code, hints, answer feedback and lattice rotation on desktop and touch widths. Confirm localhost-only requests and no storage writes. Live question engine integration requires a separate review."
+      "paths": ["tests/question-react-preview/*", "vendor/react-question/*", "tests/desktop-ui-harness.cjs"],
+      "tests": ["react-question-preview", "design-contract", "desktop-shell", "v2-attempt", "v2-responses", "offline"],
+      "manual": "Build the isolated preview and the classic V2 help bundle. In the synthetic desktop harness, reveal hints and explanations, check assisted receipts, exam privacy, pause and resume, and fallback when the bundle fails to load. Review desktop and phone in Brave."
     },
     "design-contract": {
       "revision": 1,

@@ -6467,6 +6467,55 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
 .v2-hint-text p+p { margin-top:8px; }
 .v2-hint-text p[hidden] { display:none; }
 .v2-hint-status { margin:10px 0 0; color:var(--text-muted); font-size:.82rem; }
+
+#v2-question-host .mq-question-body { background: #fff; }
+.v2-react-help { margin-top: 18px; color: #20252c; }
+.v2-react-help .help-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 210ms ease, opacity 170ms ease;
+}
+.v2-react-help .help-wrap[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.v2-react-help .help-inner { min-height: 0; overflow: hidden; }
+.v2-react-help .help-panel {
+  margin-top: 12px;
+  border: 1px solid #dce1e8;
+  border-radius: 16px;
+  background: #fff;
+}
+.v2-react-help .help-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 16px;
+  border-bottom: 1px solid #dce1e8;
+}
+.v2-react-help .help-header h2 { margin: 0; font-size: 1rem; font-weight: 700; }
+.v2-react-help .help-header h2:focus { outline: none; }
+.v2-react-help .help-content { padding: 16px; }
+.v2-react-help .help-content > :first-child { margin-top: 0; }
+.v2-react-help :is(.v2-help-toggle, .close-help) {
+  min-height: 44px;
+  min-width: 44px;
+  border: 1px solid #dce1e8;
+  border-radius: 999px;
+  padding-inline: 14px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.v2-react-help .close-help { margin-left: auto; border-color: transparent; }
+.v2-react-help button:focus-visible { outline: 2px solid #485ce8; outline-offset: 2px; }
+.v2-react-help button:disabled { opacity: .55; }
+@media (hover: hover) {
+  .v2-react-help :is(.v2-help-toggle, .close-help):hover:not(:disabled) { background: #f5f7fa; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v2-react-help .help-wrap, .v2-react-help button { transition: none; }
+}
 .v2-assisted-result { font-weight:600; }
 @media(max-width:600px) { [data-mora-block-render] .mq-question-body:has(> :is(.mq-code-block,.mq-math-display,.mq-table-scroll,.mq-image-block)) { padding:12px; } [data-mora-block-render] .mq-option { grid-template-columns:auto 28px minmax(0,1fr); gap:7px; padding:9px; } [data-mora-block-render] .mq-matching-row { grid-template-columns:1fr; } }
 .v2-history-review-btn {

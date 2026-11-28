@@ -7,6 +7,7 @@ const json=v=>JSON.stringify(v).replace(/</g,'\\u003c');
 const questions=[1,2].map(n=>({id:'__dev_synthetic_desktop_'+n,type:'mcq',unit:1,body:[{type:'text',value:'Synthetic interface question '+n+'. Choose the second option.'},...(n===1?[{type:'image',assetId:'diagram'}]:[])],
  options:[{label:'a',body:[{type:'text',value:'First option'}]},{label:'b',body:[{type:'text',value:'Second option'}]}],answer:{mode:'single',value:'b'},explanation:[{type:'text',value:'Synthetic explanation. The second option is correct.'}]}));
 const assets=['js/app_helpers.js','vendor/inter/InterVariable.woff2','quiz_style.css','desktop_shell.css','desktop_ui.css','js/app_desktop_ui.js','js/app_desktop_home.js','js/app_desktop_shell.js','js/question_runtime.js','js/app_v2_responses.js','js/app_v2_attempt.js','js/question_renderer.js','vendor/dompurify/purify.min.js','vendor/format-parser/entities.min.js','js/math_protocol.js','js/math_worker_client.js','js/math_worker.js','js/safe_formatting.js','vendor/katex/katex.min.css','vendor/katex/katex.min.js','vendor/katex/contrib/auto-render.min.js'];
+const optionalAssets=['vendor/react-question/question-help.min.js','assets/mascot/v1/mascot.svg'];
 const scripts=assets.filter(x=>x.endsWith('.js')&&!['js/math_worker.js','js/question_renderer.js'].includes(x)).map(x=>'<script src="/'+x+'?v=159"></script>').join('');
 function html(){return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Synthetic desktop acceptance</title>
  ${assets.filter(x=>x.endsWith('.css')).map(x=>'<link rel="stylesheet" href="/'+x+'?v=159">').join('')}
@@ -30,6 +31,7 @@ function html(){return `<!doctype html><meta charset="utf-8"><meta name="viewpor
     questionAssets:q=>q.id===questions[0].id?['diagram']:[],image:async()=>'/synthetic.svg',release(){}};renderApp();
  }
  function renderApp(){
+  disposeV2QuestionHelp();
   MoraDesktopShell.sync({screen:state.screen,readAdmin:()=>false,navigate:navigateDesktopPage,readSession:getDesktopSessionState});
   document.getElementById('nav-back').innerHTML='<button onclick="requestLeaveActiveQuizToScreen(&quot;subjectHome&quot;)">Back</button>';
   const host=document.getElementById('app');
@@ -74,7 +76,7 @@ if(require.main===module)http.createServer((req,res)=>{
   if(url.pathname==='/'){res.setHeader('Content-Type','text/html');res.end(html());return;}
   if(url.pathname==='/admin'){res.setHeader('Content-Type','text/html');res.end(admin());return;}
   if(url.pathname==='/synthetic.svg'){res.setHeader('Content-Type','image/svg+xml');res.end('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="160"><rect width="480" height="160" fill="white"/><path d="M50 110h380M80 110l-15 25h30zm320 0-15 25h30zM240 20v65m-8-10 8 10 8-10" stroke="#4e60f7" fill="none" stroke-width="3"/></svg>');return;}
-  const file=url.pathname.slice(1);if(!assets.includes(file)&&!extra.includes(file)&&!/^vendor\/katex\/fonts\/[A-Za-z_0-9.-]+\.(woff2?|ttf)$/.test(file)){res.writeHead(404).end();return;}
-  res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'font/woff2');res.end(read(file));
+  const file=url.pathname.slice(1);if(!assets.includes(file)&&!optionalAssets.includes(file)&&!extra.includes(file)&&!/^vendor\/katex\/fonts\/[A-Za-z_0-9.-]+\.(woff2?|ttf)$/.test(file)){res.writeHead(404).end();return;}
+  res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.svg')?'image/svg+xml':'font/woff2');res.end(fs.readFileSync(path.join(root,file)));
  }catch(e){res.writeHead(500).end('Synthetic desktop fixture failed');}
 }).listen(4262,'127.0.0.1',()=>console.log('Synthetic desktop acceptance: http://127.0.0.1:4262'));

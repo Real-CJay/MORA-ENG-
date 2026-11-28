@@ -2339,6 +2339,7 @@ function _doRenderApp() {
   if(state.screen!=='subjectHome')document.querySelector('.mora-study-setup')?.close();
   const home = state.screen === 'landing';
   if (_pendingStudyEntry?.()) {
+    disposeV2QuestionHelp();
     document.body.dataset.studyEntryLoading = '';
     showStudyMenuLoading(document.getElementById('app'), 'topic');
     return;
@@ -2354,6 +2355,7 @@ function _doRenderApp() {
   const startup = document.documentElement.dataset.studyStartup;
   if (startup && !_routerReady && canUseAppHistory()) return;
   syncRouteFromState();
+  disposeV2QuestionHelp();
   window.MoraDesktopShell?.sync({screen:state.screen, readAdmin:()=>typeof isAdmin==='function' && isAdmin(), navigate:navigateDesktopPage,readSession:getDesktopSessionState});
   delete document.documentElement.dataset.homeStartup;
   delete document.documentElement.dataset.studyStartup;
@@ -7068,7 +7070,15 @@ function checkV2Answer() {
   // themself using the renderer's buttons before moving on.
   if (['manual', 'self_mark'].includes(q.answer?.mode)) return;
   state.answered = true;
-  if (!revealV2Navigation()) renderApp();
+  if (!revealV2Navigation()) {
+    renderApp();
+    return;
+  }
+  try {
+    v2ReactHelp?.refresh({ checked: true, paused: state.timerPaused });
+  } catch {
+    renderApp();
+  }
 }
 
 // Intercept checkAnswer for legacy to not break
@@ -7109,9 +7119,58 @@ window.prevQuestion = function() {
 };
 
 let v2QuestionRenderer = null;
+let v2ReactHelp = null;
+let v2ReactHelpLoading = null;
+function disposeV2QuestionHelp() {
+  v2ReactHelp?.dispose();
+  v2ReactHelp = null;
+}
+
+function loadV2QuestionHelp() {
+  if (window.MoraReactQuestionHelp) return Promise.resolve(window.MoraReactQuestionHelp);
+  if (!v2ReactHelpLoading) {
+    v2ReactHelpLoading = new Promise(resolve => {
+      const script = document.createElement('script');
+      script.src = '/vendor/react-question/question-help.min.js?v=189';
+      const done = () => {
+        script.remove();
+        resolve(window.MoraReactQuestionHelp || null);
+      };
+      script.addEventListener('load', done, { once: true });
+      script.addEventListener('error', done, { once: true });
+      document.head.append(script);
+    }).finally(() => { v2ReactHelpLoading = null; });
+  }
+  return v2ReactHelpLoading;
+}
+
+function enhanceV2QuestionHelp(host, hints, explanation, isCurrent) {
+  if (!hints && !explanation) return;
+  const checkedAtLoad = state.answered;
+  loadV2QuestionHelp().then(player => {
+    if (!player || !isCurrent() || host.contains(document.activeElement) ||
+        state.answered !== checkedAtLoad) return;
+    const hintParent = hints?.parentNode;
+    const explanationParent = explanation?.parentNode;
+    const helpHost = document.createElement('div');
+    helpHost.className = 'v2-react-help';
+    host.append(helpHost);
+    try {
+      v2ReactHelp = player.mount(helpHost, { hints, explanation }, {
+        checked: state.answered, paused: state.timerPaused
+      });
+    } catch {
+      if (hints) hintParent?.append(hints);
+      if (explanation) explanationParent?.append(explanation);
+      helpHost.remove();
+    }
+  });
+}
+
 function hydrateV2Question() {
   const host = document.getElementById('v2-question-host');
   if (!host) return;
+  disposeV2QuestionHelp();
   const q = state.questions[state.current];
   const attempt = state.v2Attempt;
   const entry = state.v2Entry;
@@ -7120,9 +7179,10 @@ function hydrateV2Question() {
   const authoredHints=questionEntry.manifest?.questionHints?.[q.id];
   
   const assetIds = questionEntry.questionAssets(q);
+  const isCurrent = () => state.v2Attempt === attempt && state.v2Entry === entry &&
+    state.questions[state.current] === q && document.getElementById('v2-question-host') === host;
   const mount = (renderer, pairs) => {
-    if (state.v2Attempt !== attempt || state.v2Entry !== entry ||
-        state.questions[state.current] !== q || document.getElementById('v2-question-host') !== host) return;
+    if (!isCurrent()) return;
     host.innerHTML = '';
     const images = Object.fromEntries(pairs.map(([id,src])=>
       [id,{...questionEntry.images[id],src}]));
@@ -7147,8 +7207,10 @@ function hydrateV2Question() {
       }
     });
     state.v2RenderedQuestionId = q.id;
+    let hintPanel = null;
     if (Array.isArray(authoredHints) && authoredHints.length === 2) {
       const panel=document.createElement('aside');
+      hintPanel = panel;
       panel.className='v2-hint-panel mora-math-scope';
       panel.setAttribute('aria-label','Question hints');
       const controls=document.createElement('div');
@@ -7194,6 +7256,9 @@ function hydrateV2Question() {
     if (state.answered && mode === 'practice') state.v2ResponseApi.checkAnswer();
     window.MoraDesktopUI?.mountStudySurface();
     if (state.timerPaused) for (const control of host.querySelectorAll('input,select,textarea,button')) control.disabled = true;
+    const explanation = mode === 'practice' && !['manual','self_mark'].includes(q.answer?.mode) &&
+      q.explanation?.length ? host.querySelector('.mq-explanation') : null;
+    enhanceV2QuestionHelp(host, hintPanel, explanation, isCurrent);
   };
   const showError = () => {
     if (state.v2Attempt !== attempt || document.getElementById('v2-question-host') !== host) return;

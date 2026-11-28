@@ -63,6 +63,9 @@
  body.mora-session[data-desktop-app=true] #app{max-width:none;min-height:calc(100vh - 80px);margin:4px 16px 16px;padding:30px 30px 115px;border:1px solid #eee;border-radius:12px;background:#fff}
  body.mora-session[data-desktop-app=true] #app>.progress-meta,body.mora-session[data-desktop-app=true] #app>.progress-bar-wrap{display:none}
  body.mora-session[data-desktop-app=true] #app :is(.q-card,.q-body,.q-header,.q-nav){max-width:560px;margin-left:auto;margin-right:auto}
+ body.mora-session[data-desktop-app=true] #app .q-body:has(#v2-question-host){max-width:1052px}
+ body.mora-session[data-desktop-app=true] #v2-question-host>.v2-hint-panel{max-width:640px;margin-inline:auto}
+ body.mora-session[data-desktop-app=true] #v2-question-host .v2-help-toggle{margin-left:max(0px,calc((100% - 640px)/2))}
  body.mora-session[data-desktop-app=true] #app .q-card{border:0;background:#fff;padding:0;box-shadow:none}
  body.mora-session[data-desktop-app=true] #app .q-header{justify-content:center}.q-header .q-num{font-size:14px}
  body.mora-session[data-desktop-app=true] #app .q-text{font-size:16px;line-height:1.8}
@@ -76,6 +79,7 @@
  body.mora-session[data-desktop-app=true] #app .q-nav button{border-radius:24px;border:1px solid #ddd;background:#fff;color:#555;box-shadow:none;font-size:16px;min-height:36px}
  body.mora-session[data-desktop-app=true] #app .q-nav :is(.btn-check,.nav-btn.next,.next-btn){background:#414141;color:#fff;border-color:#414141;min-width:170px;position:static;transform:none;width:auto}
  body.mora-session[data-desktop-app=true] #app .mq-question{max-width:560px;margin:0 auto;color:#252627;background:#fff;border:0;box-shadow:none;font:400 14px/1.8 'Mora Inter',Arial,sans-serif}
+ body.mora-session[data-desktop-app=true] #v2-question-host>.mq-question{max-width:640px}
  body.mora-session[data-desktop-app=true] #app .mq-option{background:#fff;border:1px solid #ddd;border-radius:5px;color:#252627;box-shadow:none;font-size:16px}
  body.mora-session[data-desktop-app=true] #app .mq-option.is-selected{background:#f0f2ff;border-color:#4e60f7}
  body.mora-session[data-desktop-app=true] #app :is(.mq-feedback,.mq-result){border-radius:6px;box-shadow:none}

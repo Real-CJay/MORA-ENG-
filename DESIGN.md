@@ -648,6 +648,12 @@ Question column max-width 640px. Readable 18px prompt, 16px supporting text,
 Exit, Pause and the bottom action stay reachable at 1440x900 and 1024x768.
 No tinted nested renderer panel or old theme surrounding the new shell.
 
+V2 question help uses the Januda Ayya disclosure from the React preview. The
+V2 engine owns hint reveals and their Assisted status, answer feedback and
+practice-only explanations. The panel uses the existing rendered content and
+honors reduced motion. If the optional local bundle cannot load, the existing
+inline controls and explanation remain usable.
+
 ### Image questions, tables and formulas
 
 - Preserve authored ordering, equation/figure labels, units and image aspect
