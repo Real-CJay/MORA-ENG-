@@ -459,7 +459,7 @@ export function checkTextAnswer(answer, studentValues, caseSensitive = false) {
   return Boolean(first && required.some(expected => comparator(first, expected)));
 }
 
-function renderInputs(question, parent, kind, initial, notify, studyLayout) {
+function renderInputs(question, parent, kind, initial, options) {
   const answer = question.answer || {};
   const values = normalizeAnswerArray(answer.value);
   const matchAll = answer.matchMode === 'all';
@@ -469,17 +469,17 @@ function renderInputs(question, parent, kind, initial, notify, studyLayout) {
 
   function addInput(index, optional = false) {
     const label = createEl('label', 'mq-input-label');
-    const labelText = matchAll
+    const codeOutput = options.studyLayout && kind === 'text' && question.type === 'code_output';
+    const labelText = codeOutput ? 'Program output' : matchAll
       ? `${optional ? 'Extra answer' : 'Answer'} ${index + 1}`
       : 'Answer';
     const span = createEl('span', null, labelText);
-    const codeOutput = studyLayout && kind === 'text' && question.type === 'code_output';
     const input = codeOutput ? createEl('textarea', 'mq-written-response mq-code-answer') : document.createElement('input');
     if (!codeOutput) input.type = kind === 'numeric' ? 'number' : 'text';
     if (kind === 'numeric') input.step = 'any';
     input.autocomplete = 'off';
     input.value=Array.isArray(initial)?String(initial[index]??''):index===0?String(initial??''):'';
-    if(notify)input.addEventListener('input',notify);
+    if(options.onChange)input.addEventListener('input',options.onChange);
     inputs.push(input);
     label.append(span, input);
     wrapper.appendChild(label);
@@ -488,8 +488,11 @@ function renderInputs(question, parent, kind, initial, notify, studyLayout) {
   for (let index = 0; index < count; index += 1) addInput(index);
 
   if (matchAll && answer.extraAllowed) {
+    const savedCount = Array.isArray(initial) ? initial.length : 0;
+    for (let index = count; index < savedCount; index += 1) addInput(index, true);
     const addButton = createEl('button', 'mq-secondary-button', 'Add another answer');
     addButton.type = 'button';
+    addButton.disabled = Boolean(options.locked);
     addButton.addEventListener('click', () => addInput(inputs.length, true));
     wrapper.appendChild(addButton);
   }
@@ -559,25 +562,41 @@ function renderSelfMark(question, parent, explanationPanel, state, options) {
   const revealButton = (options.mode==='exam' || options.hideControls) ? null : createCheckButton(parent, 'Show model answer');
   const resultBox = createEl('div', 'mq-result-host');
   parent.appendChild(resultBox);
+  const labels = { correct: 'Correct', partial: 'Partially correct', incorrect: 'Incorrect' };
   let revealed=false;
+
+  function showAssessment(assessment) {
+    state.answered = true;
+    state.selfMark = labels[assessment];
+    if (options.studyPlayer) response.disabled = true;
+    renderResult(resultBox, { isCorrect: null, message: `Marked as: ${state.selfMark}` });
+  }
 
   function reveal() {
     if (state.answered || revealed) return;
     revealed=true;
+    if (options.studyPlayer && question.answer.mode === 'manual') {
+      state.answered = true;
+      response.disabled = true;
+      renderResult(resultBox, { isCorrect: null, message: 'Response recorded for review.' });
+      return;
+    }
     explanationPanel.hidden = false;
+    if (options.assessment) {
+      showAssessment(options.assessment);
+      return;
+    }
     const actions = revealButton?.parentElement || createEl('div','mq-actions');
     if(!revealButton)parent.appendChild(actions);
     actions.replaceChildren();
-    for (const value of ['Correct', 'Partially correct', 'Incorrect']) {
-      const button = createEl('button', 'mq-self-mark-button', value);
+    for (const [assessment, label] of Object.entries(labels)) {
+      const button = createEl('button', 'mq-self-mark-button', label);
       button.type = 'button';
       button.addEventListener('click', () => {
         if (state.answered) return;
-        options.onSelfMark?.({'Correct':'correct','Partially correct':'partial','Incorrect':'incorrect'}[value]);
-        state.answered = true;
-        state.selfMark = value;
+        options.onSelfMark?.(assessment);
+        showAssessment(assessment);
         for (const item of actions.querySelectorAll('button')) item.disabled = true;
-        renderResult(resultBox, { isCorrect: null, message: `Marked as: ${value}` });
       });
       actions.appendChild(button);
     }
@@ -603,8 +622,7 @@ function renderAutoGraded(question, parent, context, explanationPanel, state, op
 
   if (mode === 'single') getAnswer = renderOptions(question, parent, context, false, options.response, options.onChange);
   else if (mode === 'multiple') getAnswer = renderOptions(question, parent, context, true, options.response, options.onChange);
-  else if (mode === 'numeric') getAnswer = renderInputs(question, parent, 'numeric', options.response, options.onChange, options.studyLayout);
-  else if (mode === 'text') getAnswer = renderInputs(question, parent, 'text', options.response, options.onChange, options.studyLayout);
+  else if (mode === 'numeric' || mode === 'text') getAnswer = renderInputs(question, parent, mode, options.response, options);
   else if (mode === 'matching') getAnswer = renderMatching(question, parent, context, options.response, options.onChange, options.studyLayout);
   else {
     const note = createEl('div', 'mq-render-warning', `Unsupported answer mode: ${String(mode ?? 'missing')}`);
@@ -639,7 +657,7 @@ function renderAutoGraded(question, parent, context, explanationPanel, state, op
 
     state.answered = true;
     state.result = { answered: true, isCorrect, value };
-    for(const input of parent.querySelectorAll('input,select,textarea')) input.disabled = true;
+    for(const input of parent.querySelectorAll('input,select,textarea,.mq-secondary-button')) input.disabled = true;
     explanationPanel.hidden = false;
     if (options.studyLayout && options.mode !== 'exam' && (mode === 'single' || mode === 'multiple')) {
       const correct = normalizeSelectedSet(mode === 'multiple' ? answer.value : [answer.value]);

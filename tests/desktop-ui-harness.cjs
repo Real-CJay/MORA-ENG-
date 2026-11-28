@@ -7,7 +7,7 @@ const json=v=>JSON.stringify(v).replace(/</g,'\\u003c');
 const questions=[1,2].map(n=>({id:'__dev_synthetic_desktop_'+n,type:'mcq',unit:1,body:[{type:'text',value:'Synthetic interface question '+n+'. Choose the second option.'},...(n===1?[{type:'image',assetId:'diagram'}]:[])],
  options:[{label:'a',body:[{type:'text',value:'First option'}]},{label:'b',body:[{type:'text',value:'Second option'}]}],answer:{mode:'single',value:'b'},explanation:[{type:'text',value:'Synthetic explanation. The second option is correct.'}]}));
 const layoutSamples={
- flowchart:{body:[{type:'text',value:'Trace the accumulator. What value is printed for the input 4?'} ,{type:'image',assetId:'flowchart'}],
+ flowchart:{type:'image_based',body:[{type:'text',value:'Trace the accumulator. What value is printed for the input 4?'} ,{type:'image',assetId:'flowchart'}],
   choices:['4','8','12','16'], explanation:'The flowchart doubles the input before printing it.'},
  math:{body:[{type:'text',value:String.raw`For $x\in\mathbb R$, consider the function below.`},{type:'math',latex:String.raw`f(x)=\frac{x^2-4}{x-2},\qquad x\ne2`},
   {type:'text',value:String.raw`I. The original expression is undefined at $x=2$.
@@ -24,6 +24,14 @@ Which statements are true?`}],
   explanation:'Solids keep their shape. Liquids take the shape of their container.'},
  output:{type:'code_output',body:[{type:'code',language:'Python',value:'print(2)\nprint(3)'},
   {type:'text',value:'Enter the two output lines.'}],answer:{mode:'text',value:['2\n3']},explanation:'The program prints one value per line.'},
+ multiple:{type:'multi_select',body:[{type:'text',value:'Select the even numbers.'}],
+  choices:['2','3','4','5'],answer:{mode:'multiple',value:['a','c']},explanation:'Both 2 and 4 are divisible by two.'},
+ numeric:{type:'numeric',body:[{type:'text',value:'Enter both roots of the equation.'},
+  {type:'math',latex:'x^2-4=0'}],answer:{mode:'numeric',value:[2,-2],matchMode:'all',extraAllowed:true},explanation:'The two roots are 2 and −2.'},
+ short:{type:'short_answer',body:[{type:'text',value:'Name a polygon with three sides.'}],
+  answer:{mode:'text',value:'triangle'},explanation:'A triangle has three sides.'},
+ manual:{type:'written',body:[{type:'text',value:'Describe the assumptions behind your synthetic estimate.'}],
+  answer:{mode:'manual',value:null},explanation:'A review considers the assumptions and their justification.'},
  written:{type:'structured',body:[{type:'text',value:'Explain why 2 is an even number.'}],
   answer:{mode:'self_mark',value:null},explanation:'Two is divisible by two with a remainder of zero.'}
 };
@@ -73,7 +81,7 @@ function html(){return `<!doctype html><meta charset="utf-8"><meta name="viewpor
   else if(state.screen==='results'){host.innerHTML=renderV2Results();if(state.showReview)hydrateV2Review();}
   else if(state.screen==='analytics')host.innerHTML=MoraDesktopUI.renderActivity({sessions:[{subject:'synthetic',completed_at:new Date().toISOString(),total:2,score:1,time_taken:180,manual_total:1,manual_completed:1}]},{subjectLabel:()=> 'Synthetic module',formatTime});
   else host.innerHTML=MoraDesktopUI.modulePage({label:'Synthetic question player',description:'No hosted services or real progress.',cards:
-   Object.entries({flowchart:'Flowchart',math:'Maths · Equation and statements',code:'CS · Python code',matching:'Matching',output:'Code output',written:'Written response'}).map(([key,label])=>
+   Object.entries({flowchart:'Flowchart',math:'Maths · Equation and statements',code:'CS · Python code',matching:'Matching',output:'Code output',multiple:'Multiple selection',numeric:'Numeric entry',short:'Short answer',manual:'Written response',written:'Structured response'}).map(([key,label])=>
     '<button class="mode-card" onclick="start(&quot;practice&quot;,&quot;'+key+'&quot;)"><h2>'+label+'</h2></button>').join('')+
    '<button class="mode-card" onclick="start(&quot;legacy&quot;)"><h2>Legacy practice</h2><p>Select, Check and continue with the actual engine</p></button><button class="mode-card" onclick="start(&quot;practice&quot;)"><h2>Practice</h2><p>Actual renderer and grading actions</p></button><button class="mode-card" onclick="start(&quot;exam&quot;)"><h2>Exam</h2><p>Actual pause and finish actions</p></button><p id="receipt">In-memory sessions: '+receipts.filter(x=>x==='session').length+'</p>'});
   MoraDesktopShell.mountSessionControls();

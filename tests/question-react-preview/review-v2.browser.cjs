@@ -194,9 +194,21 @@ async function reviewFlags(browser, width, height) {
     await page.locator('#btnCheck').click();
     await page.evaluate(() => nextQuestion());
     await current(1);
+    await answer('First').check();
+    await activateFlag();
     await picker.selectOption({ label: 'Question 1' });
     await current(0);
     assert.equal(await answer('Second').isChecked(), true);
+    assert.equal(await answer('Second').isDisabled(), true);
+    await picker.selectOption({ label: 'Question 2' });
+    await current(1);
+    assert.equal(await answer('First').isChecked(), true);
+    assert.equal(await answer('First').isEnabled(), true);
+    assert.equal(await page.locator('.mq-result').count(), 0);
+    assert.equal(await page.locator('#btnCheck').isEnabled(), true);
+    await activateFlag();
+    await picker.selectOption({ label: 'Question 1' });
+    await current(0);
     await activateFlag();
     assert.equal(await flag.getAttribute('aria-pressed'), 'false');
     assert.equal(await picker.isVisible(), false);
@@ -265,6 +277,7 @@ async function reviewLayout(browser, width, height) {
   };
   try {
     await page.goto(origin);
+    const check = page.locator('#btnCheck');
     await start('flowchart');
     const figure = page.locator('.mora-question-with-figure > figure');
     const prompt = page.locator('.mora-question-with-figure .mq-question-body');
@@ -298,16 +311,57 @@ async function reviewLayout(browser, width, height) {
     const liquid = page.getByRole('combobox', { name: /Liquid/ });
     await solid.selectOption({ label: 'Fixed shape' });
     assert.equal(await liquid.getByRole('option', { name: 'Fixed shape' }).isDisabled(), true);
+    assert.equal(await check.isDisabled(), true);
     await liquid.selectOption({ label: 'Takes the shape of its container' });
-    await page.locator('#btnCheck').click();
+    await check.click();
     assert.match(await page.locator('.mq-result').textContent(), /Correct/);
     await shot('matching');
 
     await start('output');
-    const output = page.locator('textarea.mq-code-answer');
+    const output = page.getByRole('textbox', { name: 'Program output' });
     await output.fill('2\n3');
-    await page.locator('#btnCheck').click();
+    await check.click();
     assert.match(await page.locator('.mq-result').textContent(), /Correct/);
+
+    await start('multiple');
+    await page.locator('input[type="checkbox"][value="a"]').check();
+    await page.locator('input[type="checkbox"][value="c"]').check();
+    await check.click();
+    assert.match(await page.locator('.mq-result').textContent(), /Correct/);
+    assert.equal(await page.locator('.mora-option-verdict').count(), 2);
+
+    await start('numeric');
+    await page.getByRole('spinbutton', { name: 'Answer 1', exact: true }).fill('2');
+    assert.equal(await check.isDisabled(), true);
+    const addAnswer = page.getByRole('button', { name: 'Add another answer' });
+    await addAnswer.click();
+    await page.getByRole('spinbutton', { name: 'Answer 2', exact: true }).fill('-2');
+    await check.click();
+    assert.match(await page.locator('.mq-result').textContent(), /Correct/);
+    assert.equal(await addAnswer.isDisabled(), true);
+    await shot('numeric');
+
+    await start('short');
+    await page.getByRole('textbox', { name: 'Answer', exact: true }).fill('triangle');
+    await check.click();
+    assert.match(await page.locator('.mq-result').textContent(), /Correct/);
+
+    await start('manual');
+    const submit = page.getByRole('button', { name: 'Submit response' });
+    assert.equal(await submit.isDisabled(), true);
+    const response = page.getByRole('textbox', { name: 'Your answer' });
+    await response.fill('Assume the sample is representative.');
+    await submit.click();
+    assert.equal(await response.isDisabled(), true);
+    assert.match(await page.locator('.mq-result').textContent(), /Response recorded for review/);
+    assert.equal(await page.getByRole('button', { name: 'Partially correct', exact: true }).count(), 0);
+    await shot('manual-response');
+    await page.getByRole('button', { name: 'Finish Attempt' }).click();
+    await page.waitForFunction(() => state.v2SaveStatus === 'queued');
+    assert.deepEqual(await page.evaluate(() => {
+      const summary = state.v2Attempt.summary();
+      return [summary.manualCompleted, summary.automaticTotal];
+    }), [1, 0]);
 
     await start('written');
     const action = page.locator('#v2-help-action');
@@ -326,7 +380,7 @@ async function reviewLayout(browser, width, height) {
     assert.equal(await page.locator('#v2-question-visual').isVisible(), false);
     assert.equal(await action.getByRole('button', { name: 'Explanation' }).count(), 0);
     assert.deepEqual(errors, []);
-    console.log(`PASS figures, Maths, code, matching, written explanation ${width}×${height}`);
+    console.log(`PASS nine live V2 question types and written explanation ${width}×${height}`);
   } finally {
     await context.close();
   }

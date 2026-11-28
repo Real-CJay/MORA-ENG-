@@ -230,7 +230,8 @@ test('paused V2 question locks all answer controls and refuses delayed self-mark
   let options,writes=0;
   const controls=[{disabled:false},{disabled:false}],host={innerHTML:'',querySelectorAll:()=>controls};
   const q={id:'synthetic_written',answer:{mode:'self_mark'}};
-  const attempt={getAnswer:()=>null,state:()=> 'paused',setAnswer:()=>{writes++;},selfAssess:()=>{writes++;}};
+  const attempt={getAnswer:()=>null,feedback:()=>({selfAssessment:'partial'}),state:()=> 'paused',
+    setAnswer:()=>{writes++;},selfAssess:()=>{writes++;}};
   const entry={images:{},stimuli:{},questionAssets:()=>[]};
   const state={screen:'quiz',timerPaused:true,current:0,questions:[q],v2Attempt:attempt,v2Entry:entry,answered:true};
   const ctx={state,window:{},document:{getElementById:()=>host},renderer:{renderQuestion:(_host,_q,_data,opts)=>{options=opts;return {

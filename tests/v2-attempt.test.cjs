@@ -68,6 +68,19 @@ test('flags stay within one attempt and through review without altering its save
   assert.equal(saved.length,3);
   assert.doesNotMatch(JSON.stringify({result,saved}),/flag/i);
 });
+test('practice review keeps draft responses distinct from checked responses',async()=>{
+  const {attempt,saved}=fixture('practice');
+  attempt.setAnswer('one','a');
+  attempt.toggleFlag('one');
+  assert.equal(attempt.getAnswer('one'),'a');
+  assert.equal(attempt.isChecked('one'),false);
+  attempt.markChecked('one');
+  assert.equal(attempt.isChecked('one'),true);
+  assert.equal(fixture('practice').attempt.isChecked('one'),false);
+  const result=attempt.complete();
+  await attempt.persist();
+  assert.doesNotMatch(JSON.stringify({result,saved}),/checked/i);
+});
 test('two progressive hints mark the whole attempt Assisted without changing its score',async()=>{
   const f=fixture('exam'),a=f.attempt;
   assert.equal(a.assisted(),false);

@@ -653,10 +653,13 @@ Exit, Pause and the bottom action stay reachable at 1440x900 and 1024x768.
 No tinted nested renderer panel or old theme surrounding the new shell.
 
 V2 uses the preview’s answer cards and bottom actions. Check is available once
-the question loads and receives a response. Get help opens Januda Ayya’s guide
+the question loads and all required response fields are filled, including each
+matching row and each required numeric entry. Get help opens Januda Ayya’s guide
 and reveals the first authored hint. After checking, Explanation shows the
-written walkthrough. The guide opens beside the question on desktop and below
-it on narrow screens. In active exams it only shows hints.
+written walkthrough. Structured self-assessment uses Show model answer and
+requires a self-mark before continuing. Manual written questions use Submit
+response and are recorded for review. The guide opens beside the question on
+desktop and below it on narrow screens. In active exams it only shows hints.
 
 The V2 attempt owns responses, hint order, Assisted status, grading and saves.
 If the guide bundle cannot load, inline hints and explanations remain usable.
@@ -667,7 +670,8 @@ configure that region in this stage.
 V2 questions use a neutral Flag pill that turns amber when selected. The
 Flagged questions picker reopens flagged items within the current attempt,
 including in results review. Flags live in the attempt and are kept outside
-saved progress and scores.
+saved progress and scores. Jumping back to a flagged practice draft preserves
+the response and keeps it editable until the student checks or submits it.
 
 For active study questions, present a single separable figure or code block
 beside the prompt and answers on wide screens and stack it on narrow screens. Keep multiple,

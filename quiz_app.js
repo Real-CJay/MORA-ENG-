@@ -2230,7 +2230,7 @@ function commitStudyMenu(app, layout, html) {
       if (window.MoraReactModules) return true;
       return new Promise(resolve => {
         const script = document.createElement('script');
-        script.src = '/vendor/react-question/modules.min.js?v=193';
+        script.src = '/vendor/react-question/modules.min.js?v=194';
         const done = () => {
           script.remove();
           resolve(Boolean(window.MoraReactModules));
@@ -7041,7 +7041,8 @@ function renderV2Quiz() {
   if (isExam && state.timerPaused && state.current < state.questions.length - 1) navButtons += finishButton;
 
   // We use a check button globally for practice mode
-  const checkLabel = ['manual','self_mark'].includes(q.answer?.mode) ? 'Show model answer' : 'Check';
+  const checkLabel = q.answer?.mode === 'self_mark' ? 'Show model answer' :
+    q.answer?.mode === 'manual' ? 'Submit response' : 'Check';
   const checkBtn = !isExam && !state.answered
     ? `<button id="btnCheck" class="btn-check" onclick="checkV2Answer()" disabled>${checkLabel}</button>` : '';
 
@@ -7175,19 +7176,17 @@ function revealV2Navigation() {
 }
 
 function checkV2Answer() {
-  if (state.answered || state.timerPaused || !state.v2ResponseApi ||
-      state.v2RenderedQuestionId !== state.questions[state.current]?.id) return;
-  if (!hasV2Response(state.v2ResponseApi.getAnswer())) return;
-  const val = state.v2ResponseApi.checkAnswer();
   const q = state.questions[state.current];
+  if (state.screen !== 'quiz' || state.answered || state.timerPaused || !state.v2ResponseApi ||
+      state.v2RenderedQuestionId !== q?.id || !hasV2Response(q, state.v2ResponseApi.getAnswer())) return;
+  const val = state.v2ResponseApi.checkAnswer();
   state.v2Attempt.setAnswer(q.id, val.value);
-  // Written questions reveal the model answer first; the respondent marks
-  // themself using the renderer's buttons before moving on.
-  if (['manual', 'self_mark'].includes(q.answer?.mode)) {
+  if (q.answer?.mode === 'self_mark') {
     document.getElementById('btnCheck')?.setAttribute('hidden', '');
     v2ReactHelp?.refresh({ checked: true, paused: false, revealModel: true });
     return;
   }
+  state.v2Attempt.markChecked(q.id);
   state.answered = true;
   if (!revealV2Navigation()) {
     renderApp();
@@ -7200,9 +7199,16 @@ function checkV2Answer() {
   }
 }
 
-function hasV2Response(value) {
-  return Array.isArray(value) ? value.some(item => typeof item === 'string' ? !!item.trim() : !!item) :
-    !!String(value ?? '').trim();
+function hasV2Response(question, value) {
+  const { mode, matchMode, value: expected } = question.answer;
+  if (mode === 'matching') return Array.isArray(value) && value.length === question.matching?.left?.length;
+  if (mode === 'multiple') return Array.isArray(value) && value.length > 0;
+  if (mode === 'numeric' || mode === 'text') {
+    const required = matchMode === 'all' && Array.isArray(expected) ? expected.length : 1;
+    return Array.isArray(value) && value.length >= required && value.slice(0, required).every(answer =>
+      typeof answer === 'string' && !!answer.trim() && (mode !== 'numeric' || Number.isFinite(Number(answer))));
+  }
+  return typeof value === 'string' && !!value.trim();
 }
 
 // Intercept checkAnswer for legacy to not break
@@ -7234,7 +7240,8 @@ function navigateV2Question(index) {
   state.v2ResponseApi = null;
   state.v2RenderedQuestionId = null;
   state.current = index;
-  state.answered = state.v2Attempt.getAnswer(state.questions[index].id) !== null;
+  const questionId = state.questions[index].id;
+  state.answered = exam ? state.v2Attempt.getAnswer(questionId) !== null : state.v2Attempt.isChecked(questionId);
   renderApp();
   return true;
 }
@@ -7252,7 +7259,7 @@ function loadV2QuestionHelp() {
   if (!v2ReactHelpLoading) {
     v2ReactHelpLoading = new Promise(resolve => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/question-help.min.js?v=193';
+      script.src = '/vendor/react-question/question-help.min.js?v=194';
       const done = () => {
         script.remove();
         resolve(window.MoraReactQuestionHelp || null);
@@ -7310,7 +7317,7 @@ function hydrateV2Question() {
       [id,{...questionEntry.images[id],src}]));
     const checkButton = document.getElementById('btnCheck');
     const updateCheck = () => {
-      if (checkButton) checkButton.disabled = state.timerPaused || !hasV2Response(state.v2ResponseApi.getAnswer());
+      if (checkButton) checkButton.disabled = state.timerPaused || !hasV2Response(q, state.v2ResponseApi.getAnswer());
     };
     state.v2ResponseApi = renderer.renderQuestion(host, q, {
       images, stimuli: questionEntry.stimuli
@@ -7322,6 +7329,8 @@ function hydrateV2Question() {
       hideControls: true,
       locked: state.timerPaused || (mode === 'practice' && state.answered),
       response: attempt.getAnswer(q.id),
+      assessment: mode === 'practice' && state.answered && q.answer.mode === 'self_mark'
+        ? attempt.feedback(q.id).selfAssessment : null,
       onChange: () => {
         if (!state.answered && attempt.state() === 'active' && isCurrent()) {
           attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
@@ -7329,9 +7338,10 @@ function hydrateV2Question() {
         }
       },
       onSelfMark: assessment => {
-        if (state.v2Attempt !== attempt || state.screen !== 'quiz' || state.timerPaused) return;
+        if (!isCurrent() || state.screen !== 'quiz' || state.timerPaused) return;
         attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
         attempt.selfAssess(q.id, assessment);
+        attempt.markChecked(q.id);
         state.answered = true;
         if (!revealV2Navigation()) renderApp();
       }
@@ -7387,7 +7397,8 @@ function hydrateV2Question() {
     if (state.answered && mode === 'practice') state.v2ResponseApi.checkAnswer();
     window.MoraDesktopUI?.mountStudySurface();
     if (state.timerPaused) for (const control of host.querySelectorAll('input,select,textarea,button')) control.disabled = true;
-    const explanation = mode === 'practice' && q.explanation?.length ? host.querySelector('.mq-explanation') : null;
+    const explanation = mode === 'practice' && q.answer.mode !== 'manual' && q.explanation?.length
+      ? host.querySelector('.mq-explanation') : null;
     enhanceV2QuestionHelp(host, hintPanel, explanation, isCurrent);
   };
   const showError = () => {
@@ -7406,7 +7417,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=193').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=194').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
