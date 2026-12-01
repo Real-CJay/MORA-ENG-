@@ -146,6 +146,11 @@ The no-argument flow keeps the existing subject, unit, question, short-note, and
 
 ### Validator-first JSON import
 
+Use **Admin → Content Studio** for Schema V2 block questions. Paste the pack in
+**Validate & Merge**, then use **Private Testing** to preview it and **Public
+Release** when it is ready. The command-line manager applies legacy flat MCQs
+to the bundled files.
+
 JSON import uses `tools/validate_questions.py` before previewing anything. Validation errors refuse the import. Validation warnings are printed and included in the preview; warnings do not block a dry run or apply by themselves. If the official validator is missing or fails unexpectedly, the manager refuses the import.
 
 The import flow is:
@@ -298,7 +303,7 @@ Command: `python tools\quiz_manager.py`
 Important options: `--quiz-data`, `--import-json`, `--subject`, `--bucket`, `--unit`, `--year`, `--hard`, `--apply`.
 Dependencies: Python standard library; calls/reuses `tools/validate_questions.py`.
 Related/overlapping tools: Uses `validate_questions.py`; consumes packs produced or reviewed by other tools when they are live-compatible; overlaps with legacy add/delete subject utilities inside the same script.
-Current compatibility: Live apply accepts compatible legacy flat MCQs only, after final-payload validation. Schema-v2 block/answer questions and non-empty pack-level `stimuli` or `images` remain in preview/review storage until a separately approved adapter exists.
+Current compatibility: Bundled apply accepts compatible legacy flat MCQs after final-payload validation. Use Content Studio for V2 block/answer questions and packs with shared stimuli or image assets.
 
 ### registry_check.py
 

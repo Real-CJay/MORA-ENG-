@@ -599,6 +599,10 @@ the editor and preserve the existing validation, recovery and release controls.
 In Private Testing, group the two authored hint fields by question ID. Save
 both together and show an inline error when either is empty. Older questions
 may have no hints; editing hints does not change the scored question.
+The verified V2 draft preview uses the learner renderer for math, code, figures
+and answer fields. In practice, Check waits for required responses, and authored
+hints and explanations follow the learner sequence. Exam preview keeps feedback
+hidden until submission. Preview responses stay in memory.
 
 Measure row heights, line boxes and gaps in CSS pixels. The underline and
 divider sit outside the label's layout, so selection must not move the label.

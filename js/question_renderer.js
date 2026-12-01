@@ -28,6 +28,18 @@ function getAnswerMode(question) {
   return null;
 }
 
+function canCheckResponse(question, value) {
+  const { mode, matchMode, value: expected } = question.answer;
+  if (mode === 'matching') return Array.isArray(value) && value.length === question.matching?.left?.length;
+  if (mode === 'multiple') return Array.isArray(value) && value.length > 0;
+  if (mode === 'numeric' || mode === 'text') {
+    const required = matchMode === 'all' && Array.isArray(expected) ? expected.length : 1;
+    return Array.isArray(value) && value.length >= required && value.slice(0, required).every(answer =>
+      typeof answer === 'string' && !!answer.trim() && (mode !== 'numeric' || Number.isFinite(Number(answer))));
+  }
+  return typeof value === 'string' && !!value.trim();
+}
+
 function hasTextMathRenderer() {
   return typeof window !== 'undefined' && typeof window.MoraFormatting?.renderMath === 'function';
 }
@@ -658,7 +670,7 @@ function renderAutoGraded(question, parent, context, explanationPanel, state, op
     state.answered = true;
     state.result = { answered: true, isCorrect, value };
     for(const input of parent.querySelectorAll('input,select,textarea,.mq-secondary-button')) input.disabled = true;
-    explanationPanel.hidden = false;
+    if (!options.deferExplanation) explanationPanel.hidden = false;
     if (options.studyLayout && options.mode !== 'exam' && (mode === 'single' || mode === 'multiple')) {
       const correct = normalizeSelectedSet(mode === 'multiple' ? answer.value : [answer.value]);
       for (const input of parent.querySelectorAll('.mq-option input')) {
@@ -738,6 +750,7 @@ export function renderQuestion(container, question, context = {}, options = {}) 
     root,
     state,
     getAnswer: api.getAnswer,
+    canCheck: () => canCheckResponse(question, api.getAnswer()),
     checkAnswer: api.checkAnswer,
     showExplanation() {
       explanationPanel.hidden = false;

@@ -7,8 +7,8 @@ async function handle(req,res,pathname){
     const f=await get();
     if(pathname==='/content-upload-test'){
       const files=await packageFiles();
-      res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Synthetic upload test</title>
-      <link rel="stylesheet" href="/quiz_style.css?v=184"><link rel="stylesheet" href="/desktop_ui.css?v=184"><link rel="stylesheet" href="/vendor/katex/katex.min.css"><script src="/vendor/katex/katex.min.js"></script><script src="/vendor/katex/contrib/auto-render.min.js"></script><style>body{padding:24px}#host{max-width:960px;margin:auto}button{margin:6px}input{display:block;margin:8px}fieldset{padding:20px}h1{font-size:28px}</style>
+      res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end(`<!doctype html><html lang="en" data-theme="light"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Synthetic upload test</title>
+      <link rel="stylesheet" href="/quiz_style.css"><link rel="stylesheet" href="/desktop_shell.css"><link rel="stylesheet" href="/desktop_ui.css"><link rel="stylesheet" href="/vendor/katex/katex.min.css"><script src="/vendor/katex/katex.min.js"></script><script src="/vendor/katex/contrib/auto-render.min.js"></script><script src="/js/math_protocol.js"></script><script src="/js/math_worker_client.js"></script><script src="/vendor/dompurify/purify.min.js"></script><script src="/vendor/format-parser/entities.min.js"></script><script src="/js/safe_formatting.js"></script><style>body{padding:24px}#host{max-width:1180px;margin:auto}h1{font-size:28px}</style>
       <h1>Local synthetic upload test</h1><p>No live backend, real question banks, progress saves or charges. Full SQL + handler; storage is in memory.</p>
       <button onclick="sample()">Load synthetic V2</button><button onclick="sample(true)">Select invalid answer</button>
       <button onclick="sample(false,true)">Load code-choice candidate</button>
@@ -19,7 +19,7 @@ async function handle(req,res,pathname){
       <button onclick="sample(false,false,false,false,false,false,true)">Load expanded V2 acceptance set</button>
       <button onclick="switchRole(true)">Admin</button><button onclick="switchRole(false)">Student</button>
       <button onclick="loseNext=true">Lose next completion response</button><button onclick="delayNext=true">Delay next request</button>
-      <div id="host"></div><script>
+      <main id="app"><div id="host"></div></main><script>
       let authGeneration=0,admin=true,loseNext=false,delayNext=false;
       window.SUPABASE_URL=location.origin; window.SUPABASE_ANON='synthetic-only';
       function getUserId(){return admin?'${f.admin}':'${f.student}';}function isAdmin(){return admin;}
@@ -35,7 +35,7 @@ async function handle(req,res,pathname){
         for(let i=0;i<100&&!document.querySelector('#studio-semesterId');i++)await new Promise(r=>setTimeout(r,20));
         const choose=(id,value)=>{const input=document.getElementById('studio-'+id);input.value=value;input.dispatchEvent(new Event('change'));};
         choose('semesterId','sem1');choose('moduleKey','math');choose('entryId','unit_math_one');
-        const click=text=>[...document.querySelectorAll('button')].find(b=>b.textContent===text).click();
+        const click=text=>[...document.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||b.textContent)===text).click();
         click('3. Validate & Merge');
         const pack={schemaVersion:2,subject:'math',bucket:'pastUnit',stimuli:{},images:{},questions:[
           {id:'studio_synthetic_mcq',source:{order:1,qno:'1'},type:'mcq',unit:1,body:[{type:'code',language:'python',value:'print(1 + 1)'},{type:'text',value:'What does the code print?'}],
@@ -64,6 +64,7 @@ async function handle(req,res,pathname){
           first.options[1].body=[{type:'text',value:'2'},{type:'table',header:true,
             rows:[['Symbol','Value'],['x','2']]}];
           first.explanation=[{type:'math',latex:'2^2=4'}];
+          first.hints=['Try squaring the candidate values.', 'A positive root has a positive sign.'];
           pack.questions=[first,{...first,id:'studio_synthetic_rich_2',source:{order:2,qno:'2'},
             body:[{type:'table',header:true,rows:[['Input','Square'],['2','4']]},
               {type:'text',value:'Which input gives the displayed square?'}]}];

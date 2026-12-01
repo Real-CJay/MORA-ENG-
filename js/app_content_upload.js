@@ -320,6 +320,91 @@
         ` · Self-assessed: ${s.selfAssessedCorrect} correct, ${s.selfAssessedPartial} partial, ${s.selfAssessedIncorrect} incorrect`:'')+
       '. Nothing was saved.';
   }
+  function previewHints(p, q) {
+    const hints = p.manifest.questionHints?.[q.id];
+    if (!Array.isArray(hints) || hints.length !== 2) return null;
+    const details = node('details');
+    const text = node('div');
+    text.setAttribute('aria-live', 'polite');
+    const second = button('Reveal hint 2', () => reveal(2));
+    second.hidden = true;
+    function reveal(level) {
+      if (!details.isConnected || p.attempt.state() !== 'active') return;
+      const shown = p.attempt.revealHint(q.id, level);
+      text.replaceChildren(...hints.slice(0, shown).map((hint, index) =>
+        node('p', `Hint ${index + 1} · ${hint}`)));
+      second.hidden = shown === 2;
+      window.MoraFormatting?.renderMath(text);
+    }
+    details.addEventListener('toggle', () => { if (details.open) reveal(1); });
+    details.append(node('summary', 'Get help'), text, second);
+    return details;
+  }
+  function drawV2PreviewQuestion(s, p, q) {
+    const host = node('section');
+    host.className = 'studio-v2-question';
+    host.setAttribute('data-mora-block-render', 'preview');
+    const images = Object.fromEntries(Object.entries(p.images).map(([id, src]) =>
+      [id, {...p.pack.images?.[id], src}]));
+    const complete = p.attempt.state() === 'complete';
+    const practice = p.mode === 'practice';
+    const checked = p.attempt.isChecked(q.id);
+    const selfMark = q.answer.mode === 'self_mark';
+    const manual = q.answer.mode === 'manual';
+    const actions = node('div');
+    actions.className = 'v2-question-nav studio-preview-actions';
+    const ready = () => current(s) && !s.busy && s.preview === p && p.questions[p.questionIndex] === q;
+    const check = button(selfMark ? 'Show model answer' : manual ? 'Submit response' : 'Check', () => {
+      if (!ready() || !api.canCheck()) return;
+      syncPreviewAnswer(p, q);
+      api.checkAnswer();
+      if (!selfMark) p.attempt.markChecked(q.id);
+      check.hidden = true;
+      if (hints) hints.hidden = true;
+      if (explain) {
+        explain.hidden = false;
+        if (!selfMark) explain.focus();
+      }
+    });
+    check.className = 'btn-check';
+    const api = p.renderer.renderQuestion(host, q, {images, stimuli:p.pack.stimuli || {}}, {
+      questionNumber:p.questionIndex + 1, mode:complete ? 'practice' : p.mode,
+      studyLayout:true, studyPlayer:true, hideControls:true, deferExplanation:true,
+      response:p.attempt.getAnswer(q.id), locked:complete || checked,
+      assessment:selfMark && (checked || complete) ? p.attempt.feedback(q.id).selfAssessment : null,
+      onChange:() => { if (ready()) { syncPreviewAnswer(p, q); check.disabled = !api.canCheck(); } },
+      onSelfMark:assessment => {
+        if (!ready()) return;
+        syncPreviewAnswer(p, q);
+        p.attempt.selfAssess(q.id, assessment);
+        p.attempt.markChecked(q.id);
+        if (p.summaryStatus) p.summaryStatus.textContent = previewSummary(p);
+      }
+    });
+    p.responseApi = api;
+    const walkthrough = host.querySelector('.mq-explanation');
+    const explain = q.explanation?.length && !selfMark && (!manual || complete)
+      ? button('Explanation', () => {
+          walkthrough.hidden = !walkthrough.hidden;
+          explain.setAttribute('aria-expanded', String(!walkthrough.hidden));
+        }) : null;
+    if (explain) {
+      explain.hidden = !complete && !checked;
+      explain.setAttribute('aria-expanded', 'false');
+      actions.append(explain);
+    }
+    const hints = !complete && !checked ? previewHints(p, q) : null;
+    if (hints) actions.prepend(hints);
+    if (!complete && practice && !checked) {
+      check.disabled = !api.canCheck();
+      actions.append(check);
+    }
+    if (complete || checked) api.checkAnswer();
+    if (actions.childElementCount) host.append(actions);
+    if (!walkthrough.hidden || explain) host.append(walkthrough);
+    if (typeof openImgViewer === 'function') window.MoraDesktopUI?.mountFigures(host);
+    return host;
+  }
   async function previewImage(s, reload = false) {
     const p=s.preview,q=p.questions[p.questionIndex],required=questionImageIds(p,q);
     for(const id of required) {
@@ -428,9 +513,11 @@
           control.disabled=s.busy || p.mode===mode;navigation.append(control);
         }
         if(p.attempt.state()!=='complete'){
-          navigation.append(button(p.mode==='exam'?'Submit preview exam':'Finish practice preview',()=>{
+          const finish = button(p.mode==='exam'?'Submit preview exam':'Finish practice preview',()=>{
             syncPreviewAnswer(p,q);p.attempt.complete();s.message='Preview completed. Nothing was saved.';draw(s);
-          }));
+          });
+          finish.disabled = s.busy;
+          navigation.append(finish);
         }else{
           p.summaryStatus=node('p',previewSummary(p));p.summaryStatus.setAttribute('role','status');navigation.append(p.summaryStatus);
         }
@@ -443,17 +530,10 @@
         const b=button(label,action);b.disabled=s.busy||disabled;navigation.append(b);
       }
       section.append(navigation);
-      if(q.body) {
-        const host=node('div'), images=Object.create(null);
-        host.setAttribute('data-mora-block-render','preview');
-        for(const [id,url] of Object.entries(p.images))images[id]={src:url,alt:p.pack.images?.[id]?.alt||''};
-        section.append(node('p','Private preview — answers are never saved. Matching uses pair selectors; manual questions use self-assessment.'));
-        p.responseApi=p.renderer.renderQuestion(host,q,{images,stimuli:p.pack.stimuli||{}},{questionNumber:index+1,mode:p.mode,
-          response:p.attempt.getAnswer(q.id),locked:p.attempt.state()==='complete',
-          onChange:()=>syncPreviewAnswer(p,q),
-          onSelfMark:assessment=>{syncPreviewAnswer(p,q);p.attempt.selfAssess(q.id,assessment);if(p.summaryStatus)p.summaryStatus.textContent=previewSummary(p);}});
-        if(p.attempt.state()==='complete')p.responseApi.checkAnswer();
-        section.append(host);
+      if (s.busy) {
+        p.responseApi = null;
+      } else if(q.body) {
+        section.append(node('p','Private preview. Answers are never saved.'),drawV2PreviewQuestion(s,p,q));
       } else {
       const rich=text=>{const n=node('div');if(window.MoraFormatting)n.innerHTML=window.MoraFormatting.html(text,true);else n.textContent=text;return n;};
       const field = node('fieldset');field.className='mora-math-scope'; field.append(node('legend', 'Question ' + (index + 1)), rich(q.text));

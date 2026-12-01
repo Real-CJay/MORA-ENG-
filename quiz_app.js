@@ -2230,7 +2230,7 @@ function commitStudyMenu(app, layout, html) {
       if (window.MoraReactModules) return true;
       return new Promise(resolve => {
         const script = document.createElement('script');
-        script.src = '/vendor/react-question/modules.min.js?v=194';
+        script.src = '/vendor/react-question/modules.min.js?v=195';
         const done = () => {
           script.remove();
           resolve(Boolean(window.MoraReactModules));
@@ -7178,7 +7178,7 @@ function revealV2Navigation() {
 function checkV2Answer() {
   const q = state.questions[state.current];
   if (state.screen !== 'quiz' || state.answered || state.timerPaused || !state.v2ResponseApi ||
-      state.v2RenderedQuestionId !== q?.id || !hasV2Response(q, state.v2ResponseApi.getAnswer())) return;
+      state.v2RenderedQuestionId !== q?.id || !state.v2ResponseApi.canCheck()) return;
   const val = state.v2ResponseApi.checkAnswer();
   state.v2Attempt.setAnswer(q.id, val.value);
   if (q.answer?.mode === 'self_mark') {
@@ -7197,18 +7197,6 @@ function checkV2Answer() {
   } catch {
     renderApp();
   }
-}
-
-function hasV2Response(question, value) {
-  const { mode, matchMode, value: expected } = question.answer;
-  if (mode === 'matching') return Array.isArray(value) && value.length === question.matching?.left?.length;
-  if (mode === 'multiple') return Array.isArray(value) && value.length > 0;
-  if (mode === 'numeric' || mode === 'text') {
-    const required = matchMode === 'all' && Array.isArray(expected) ? expected.length : 1;
-    return Array.isArray(value) && value.length >= required && value.slice(0, required).every(answer =>
-      typeof answer === 'string' && !!answer.trim() && (mode !== 'numeric' || Number.isFinite(Number(answer))));
-  }
-  return typeof value === 'string' && !!value.trim();
 }
 
 // Intercept checkAnswer for legacy to not break
@@ -7259,7 +7247,7 @@ function loadV2QuestionHelp() {
   if (!v2ReactHelpLoading) {
     v2ReactHelpLoading = new Promise(resolve => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/question-help.min.js?v=194';
+      script.src = '/vendor/react-question/question-help.min.js?v=195';
       const done = () => {
         script.remove();
         resolve(window.MoraReactQuestionHelp || null);
@@ -7317,7 +7305,7 @@ function hydrateV2Question() {
       [id,{...questionEntry.images[id],src}]));
     const checkButton = document.getElementById('btnCheck');
     const updateCheck = () => {
-      if (checkButton) checkButton.disabled = state.timerPaused || !hasV2Response(q, state.v2ResponseApi.getAnswer());
+      if (checkButton) checkButton.disabled = state.timerPaused || !state.v2ResponseApi.canCheck();
     };
     state.v2ResponseApi = renderer.renderQuestion(host, q, {
       images, stimuli: questionEntry.stimuli
@@ -7417,7 +7405,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=194').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=195').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))

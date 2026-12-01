@@ -1636,7 +1636,7 @@ def _apply_overrides_to_question(question, overrides):
 
 
 def live_question_blockers(question, subject_key, meta, root):
-    """The live app still uses flat, single-answer MCQs; schema validity is separate."""
+    """Validate the legacy bundled importer, independently of the V2 Studio workflow."""
     blockers = []
     qid = question.get('id', '<missing>')
     if not isinstance(qid, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', qid):
@@ -1644,7 +1644,7 @@ def live_question_blockers(question, subject_key, meta, root):
     if question.get('subject', subject_key) != subject_key:
         blockers.append(f'{qid}: question subject does not match destination')
     if question.get('type', 'mcq') != 'mcq' or 'body' in question or 'answer' in question:
-        blockers.append(f'{qid}: preview-only question format; live scoring requires a flat MCQ')
+        blockers.append(f'{qid}: preview-only in this bundled importer, which requires a flat MCQ. Use Admin > Content Studio for V2 packs.')
     opts, ans = question.get('opts'), question.get('ans')
     if not isinstance(opts, list) or len(opts) < 2 or not all(isinstance(o, str) for o in opts):
         blockers.append(f'{qid}: live opts must contain at least two strings')
@@ -2570,7 +2570,7 @@ def build_arg_parser():
     parser.add_argument('--unit', help='Explicit destination unit override shown in preview')
     parser.add_argument('--year', help='Explicit destination year override shown in preview')
     parser.add_argument('--hard', type=parse_optional_bool, help='Explicit hard metadata override: true/false')
-    parser.add_argument('--apply', action='store_true', help='Apply after preview; omitted means dry run')
+    parser.add_argument('--apply', action='store_true', help='Apply legacy flat MCQs to bundled files after preview; V2 blocks use Admin > Content Studio')
     return parser
 
 

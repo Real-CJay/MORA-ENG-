@@ -921,6 +921,15 @@ If all units can be assigned from the source, return corrected complete JSON onl
     const label = el('label', 'Schema V2 JSON');
     label.htmlFor = 'studio-chunk-json';
     inputSection.append(label, el('p', 'Paste or edit one chunk below. Validate each chunk before merging.'));
+    const layoutHelp = el('details');
+    layoutHelp.className = 'studio-layout-help';
+    layoutHelp.append(
+      el('summary', 'Formatting questions for the V2 player'),
+      el('p', 'Keep short symbols inline with $…$. Put a long equation in its own math block. Use the same block format inside answer options and explanations.'),
+      el('code', JSON.stringify({type:'math',latex:String.raw`\int_0^1 x\,dx`,display:true})),
+      el('p', 'Start numbered statements on separate lines in a text block. Use code blocks for source code and image blocks linked to cropped figures. Check the layout in Private Testing.')
+    );
+    inputSection.append(layoutHelp);
 
     const textarea = el('textarea');
     textarea.id = 'studio-chunk-json';
@@ -1589,7 +1598,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
     const container=el('div');container.append(el('h3','5. Private Testing'));
     if(s.uploadHost)container.append(s.uploadHost);
     else{
-      container.append(el('p','Upload the frozen candidate privately, then load the exact server-verified preview. Answers are never saved.'));
+      container.append(el('p','Upload the V2 draft and load its verified copy to check the question layout, hints and explanations. Preview answers are never saved.'));
       if(s.mergedPack)container.append(drawTutorCategories(s),drawQuestionHints(s));
       container.append(btn('Upload Private Draft',()=>uploadDraft(s),{disabled:working(s)||!s.mergedPack||!s.setup.entryId||navigator.onLine===false}));
     }
