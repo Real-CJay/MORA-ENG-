@@ -13,6 +13,7 @@ function harness(f=fixture()){
   const saved=[];
   const state={screen:'subjectHome',currentSubject:'synthetic',appMode:'pastpaper',topics:[],curriculumRoute:{placementId:'place_one'}};
   const ctx={setTimeout,clearTimeout,AbortController,state,SUBJECTS:{},SUPABASE_URL:'https://synthetic.invalid',window:{
+    addEventListener(){},
     _devV2Transport:f.transport,MoraPublishedContent:globalThis.MoraPublishedContent,MoraPublishedMenu:globalThis.MoraPublishedMenu,
     MoraV2Attempt:globalThis.MoraV2Attempt,MoraCurriculum:{getModuleEntries:()=>f.authored,getModuleInfo:()=>({label:'Synthetic module'})},
     dbLoadV2History:async()=>({answers:[]}),
@@ -42,6 +43,39 @@ test('automatic menu uses all four published buckets, source years, unit members
   h.state.remoteCatalog.view='targets';assert.match(h.ctx.renderRemoteSubjectHome(),/Hard Target Questions/);
   h.state.remoteCatalog.view='targetHard';assert.deepEqual(Array.from(h.ctx.remoteMenuUnits(),g=>g.questionCount),[0,1,0]);
   assert.equal(h.ctx.SUBJECTS.synthetic,undefined);
+});
+
+test('Practice Flagged opens only available saved flags with each V2 source pinned',async()=>{
+  const h=harness(),flags=new Set(['synthetic_Q001','synthetic_Q002','synthetic_Q005','not_in_catalog']);
+  Object.assign(h.ctx,{getFlaggedIds:()=>flags,isFlagged:(_module,id)=>flags.has(id),
+    toggleFlag:(_module,id)=>flags.delete(id)?false:(flags.add(id),true)});
+  await h.ctx.loadRemoteCatalog();
+  assert.match(h.ctx.renderRemoteSubjectHome(),/Practice Flagged <span>\(3\)<\/span>/);
+  h.ctx.window._appSettings={flags_enabled:false};
+  assert.doesNotMatch(h.ctx.renderRemoteSubjectHome(),/Practice Flagged/);
+  h.ctx.window._appSettings.flags_enabled=true;
+  await h.ctx.startRemoteFlagged();
+  assert.equal(h.state.screen,'quiz');
+  assert.deepEqual(Array.from(h.state.questions,q=>q.id),['synthetic_Q001','synthetic_Q002','synthetic_Q005']);
+  assert.equal(h.state.v2Attempt.isFlagged('synthetic_Q001'),true);
+  assert.equal(h.state.v2Attempt.toggleFlag('synthetic_Q001'),false);
+  assert.equal(flags.has('synthetic_Q001'),false);
+  const result=h.state.v2Attempt.complete();
+  assert.deepEqual(result.answers.map(a=>a.contentVersionId),[h.f.rows[0].versionId,h.f.rows[1].versionId,h.f.rows[4].versionId]);
+  h.state.v2Entry.release();
+
+  h.state.screen='subjectHome';
+  h.state.remoteCatalog.status='offline';
+  h.state.remoteCatalog.entries=h.state.remoteCatalog.entries.filter(row=>row.bucket==='pastPaper');
+  h.ctx.window.MoraPublishedCache={openCached:async scope=>{
+    const row=h.f.rows.find(item=>item.scope.entryId===scope.entryId&&item.scope.bucket===scope.bucket);
+    return globalThis.MoraPublishedContent.loadVersion(scope,row.versionId,h.f.transport);
+  }};
+  h.ctx.window._devV2Transport=()=>{throw Error('Unexpected network');};
+  assert.match(h.ctx.renderRemoteSubjectHome(),/Practice Flagged <span>\(1\)<\/span>/);
+  await h.ctx.startRemoteFlagged();
+  assert.deepEqual(Array.from(h.state.questions,q=>q.id),['synthetic_Q002']);
+  h.state.v2Entry.release();
 });
 test('published module path uses verified counts, authored year and existing entry actions',async()=>{
   const h=harness();await h.ctx.loadRemoteCatalog();

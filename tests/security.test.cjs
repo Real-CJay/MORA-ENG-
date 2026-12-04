@@ -42,13 +42,19 @@ test('account names and admin identifiers are not interpolated into executable h
 
 test('flag retries and late profile completions stay with their original account',async()=>{
  let owner='A',generation=1,writes=[],release;
- const c={getUserId:()=>owner,isGuest:()=>false,_flagsForSubject:()=>new Set(),_saveLocalFlags(){},
+ const stored=new Map();
+ const c={getUserId:()=>owner,isGuest:()=>false,navigator:{onLine:true},window:{addEventListener(){}},
+ localStorage:{getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)},
  _sb:{from:()=>({upsert:r=>{writes.push(r.user_id);return {};}}),auth:{updateUser:async()=>{throw Error('Wrong account metadata write');}}},
- dbRun:async(_,build)=>{build();owner='B';generation++;return build();},
+ dbRun:async(_,build)=>{await build();owner='B';generation++;return build();},
  dbUpdateUserProfile:()=>new Promise(r=>release=r),authUser:{id:'A'},renderApp(){},showAuthToast(){},alert(){}};
  Object.defineProperty(c,'authGeneration',{get:()=>generation});vm.createContext(c);
- vm.runInContext(section(auth,'async function toggleFlag(', '// ── Performance cache'),c);
- await c.toggleFlag('synthetic','q');assert.deepEqual(writes,['A']);
+ vm.runInContext(section(auth,'const _flagsCache', '// ── Performance cache'),c);
+ vm.runInContext(section(auth,'async function dbLoadFlags(', '// ── App Settings'),c);
+ c.toggleFlag('synthetic','q');
+ await assert.rejects(c.dbLoadFlags('synthetic'),/Flag owner changed/);
+ assert.deepEqual(writes,['A']);
+ assert.deepEqual(JSON.parse(stored.get('mora_flag_changes_v1_A:synthetic')),[['q',true]]);
  vm.runInContext(section(auth,'async function updateProfileSetting(', 'async function saveProfileSettings('),c);
  owner='A';const pending=c.updateProfileSetting({display_name:'Name A'});owner='B';generation++;c.authUser={id:'B'};release({});await pending;
  assert.equal(c.authUser.user_metadata,undefined);

@@ -673,9 +673,12 @@ configure that region in this stage.
 
 V2 questions use a neutral Flag pill that turns amber when selected. The
 Flagged questions picker reopens flagged items within the current attempt,
-including in results review. Flags live in the attempt and are kept outside
-saved progress and scores. Jumping back to a flagged practice draft preserves
-the response and keeps it editable until the student checks or submits it.
+including in results review. Flags stay until removed. Guests keep flags on the
+device and signed-in flag changes sync when connected. Practice Flagged opens
+the module’s flagged published questions in V2 practice and uses verified saved
+sources offline. Flags are independent of scores. Jumping back to a flagged
+practice draft preserves the response and keeps it editable until the student
+checks or submits it.
 
 For active study questions, present a single separable figure or code block
 beside the prompt and answers on wide screens and stack it on narrow screens. Keep multiple,

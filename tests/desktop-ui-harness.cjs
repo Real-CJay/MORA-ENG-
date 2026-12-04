@@ -2,7 +2,7 @@
 // in-memory receipts only. The server cannot serve question banks or credentials.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const root=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(root,file),'utf8');
-const app=read('quiz_app.js'),section=(start,end)=>{const a=app.indexOf(start),b=app.indexOf(end,a+start.length);if(a<0||b<=a)throw Error(start);return app.slice(a,b)};
+const app=read('quiz_app.js'),auth=read('auth.js'),section=(start,end,source=app)=>{const a=source.indexOf(start),b=source.indexOf(end,a+start.length);if(a<0||b<=a)throw Error(start);return source.slice(a,b)};
 const json=v=>JSON.stringify(v).replace(/</g,'\\u003c');
 const questions=[1,2].map(n=>({id:'__dev_synthetic_desktop_'+n,type:'mcq',unit:1,body:[{type:'text',value:'Synthetic interface question '+n+'. Choose the second option.'},...(n===1?[{type:'image',assetId:'diagram'}]:[])],
  options:[{label:'a',body:[{type:'text',value:'First option'}]},{label:'b',body:[{type:'text',value:'Second option'}]}],answer:{mode:'single',value:'b'},explanation:[{type:'text',value:'Synthetic explanation. The second option is correct.'}]}));
@@ -45,7 +45,10 @@ function html(){return `<!doctype html><meta charset="utf-8"><meta name="viewpor
  <script>
  const questions=${json(questions)},receipts=[];let state={screen:'subjectHome'},_pendingActiveQuizLeaveAction=null,_allowQuizBackOnce=false;
  const legacyQuestions=[1,2].map(n=>({id:'__dev_synthetic_legacy_'+n,unit:1,year:'Synthetic paper',text:'Synthetic interface question '+n+'. Which option equals two?',img:n===1?'/synthetic.svg':null,imgAlt:'Synthetic beam figure',opts:['One','Two','Three','Four'],ans:1,exp:'Two is the second option.'}));
- const letters=['A','B','C','D'],answerHistory={},rootAssetPath=s=>s,subj=()=>({color:'#4e60f7',label:'Synthetic module'}),getQuizModeMeta=()=>({isTarget:false,label:'Practice'}),unitClass=()=>'',unitTag=()=> 'Synthetic unit',isFlagged=()=>false;
+ const letters=['A','B','C','D'],answerHistory={},rootAssetPath=s=>s,subj=()=>({color:'#4e60f7',label:'Synthetic module'}),getQuizModeMeta=()=>({isTarget:false,label:'Practice'}),unitClass=()=>'',unitTag=()=> 'Synthetic unit';
+ const authGeneration=0,getUserId=()=>null,getGuestId=()=> 'desktop-synthetic-guest';
+ ${section('const _flagsCache','// ── Performance cache',auth)}
+ ${section('function v2FlagStore(','async function startV2Quiz(')}
  const formatTime=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),getGrade=()=>({color:'#4e60f7',label:'Complete'});
  function openImgViewer(src,alt){
   const viewer=document.createElement('dialog'),image=new Image(),close=document.createElement('button');
@@ -66,7 +69,7 @@ function html(){return `<!doctype html><meta charset="utf-8"><meta name="viewpor
    answer:selection.answer||questions[0].answer,matching:selection.matching,
    explanation:[{type:'text',value:selection.explanation}]}]:questions;
   state={screen:mode==='exam'?'examQuiz':'quiz',currentSubject:'synthetic',current:0,questions:selectedQuestions,answered:false,timerPaused:false,timerSeconds:0,countdownLimit:0,timerPausedMs:0,timerStartedAt:Date.now(),showReview:false,examSubmitted:false};
-  state.v2Attempt=MoraV2Attempt.create({moduleKey:'synthetic',contentVersionId:'synthetic_desktop_v1',ownerId:null,questions:selectedQuestions,mode,saveAnswer:async(...args)=>{receipts.push('answer');return args.at(-1).operationId},saveSession:async(...args)=>{receipts.push('session');return args.at(-1).operationId}});
+  state.v2Attempt=MoraV2Attempt.create({moduleKey:'synthetic',contentVersionId:'synthetic_desktop_v1',ownerId:null,questions:selectedQuestions,mode,flagStore:v2FlagStore('synthetic'),saveAnswer:async(...args)=>{receipts.push('answer');return args.at(-1).operationId},saveSession:async(...args)=>{receipts.push('session');return args.at(-1).operationId}});
   state.v2Entry={images:{diagram:{alt:'Synthetic beam figure',caption:'Synthetic figure'},flowchart:{alt:'Synthetic accumulator flowchart',caption:'Figure 1 · Accumulator flowchart'}},stimuli:{},
     manifest:{questionHints:{[questions[0].id]:['Start with the two choices.','Compare the first and second option.']}},
     questionAssets:q=>q.body.filter(block=>block.type==='image'&&block.assetId!=='missing').map(block=>block.assetId),

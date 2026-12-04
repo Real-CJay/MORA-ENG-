@@ -3,7 +3,8 @@ const fs=require('node:fs'),path=require('node:path');
 const {fixture}=require('./published-menu-fixture.cjs');
 exports.html=()=>{
   const f=fixture({multiUnits:process.env.MORA_MULTI_UNITS==='1',splitMemberships:process.env.MORA_SPLIT_MEMBERSHIPS==='1',sourceCount:process.env.MORA_MANY_SOURCES==='1'?21:0}),app=fs.readFileSync(path.join(__dirname,'../quiz_app.js'),'utf8').replace(/\r\n/g,'\n');
-  const section=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end,app.indexOf(start)+start.length));
+  const auth=fs.readFileSync(path.join(__dirname,'../auth.js'),'utf8');
+  const section=(start,end,source=app)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)+start.length));
   const rows=f.rows.map(r=>({...r,packRaw:Array.from(r.packRaw),manifestRaw:Array.from(r.manifestRaw)}));
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Synthetic published-menu acceptance</title><link rel="stylesheet" href="/quiz_style.css">
@@ -13,7 +14,7 @@ exports.html=()=>{
       <button id="noTimer" onclick="confirmTimer(true)">No Timer</button></div></div>
     <script src="/js/content_schema.js"></script><script src="/js/question_runtime.js"></script>
     <script src="/js/app_v2_responses.js"></script><script src="/js/app_v2_attempt.js"></script>
-    <script src="/js/app_published_content.js"></script><script src="/js/app_smart.js"></script><script src="/js/app_published_menu.js"></script><script>
+    <script src="/js/app_published_content.js"></script><script src="/js/app_published_cache.js"></script><script src="/js/app_smart.js"></script><script src="/js/app_published_menu.js"></script><script>
     const authored=${JSON.stringify(f.authored)},rows=${JSON.stringify(rows)};
     let state={screen:'subjectHome',currentSubject:'synthetic',appMode:'pastpaper',topics:[],curriculumRoute:{placementId:'place_one'}};
     let authGeneration=1,_navigationEpoch=1,SUPABASE_URL='https://synthetic.invalid';const SUBJECTS={},saved=[];
@@ -24,7 +25,8 @@ exports.html=()=>{
     window.dbLoadV2History=async()=>({answers:saved.filter(row=>row[0]==='answer').map(row=>({content_version_id:row[2].contentVersionId,
       question_id:row[2].questionId,response:row[2],self_assessment:row[3],answered_at:row[4].occurredAt}))});
     const escapeHTML=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
-    const getUserId=()=>null,isRemoteModule=()=>true;
+    const getUserId=()=>null,getGuestId=()=> 'synthetic-flag-guest',isRemoteModule=()=>true;
+    ${section('const _flagsCache','// ── Performance cache',auth)}
     window.MoraSmart.configure({userId:getUserId,generation:()=>authGeneration,guestId:()=> 'published-smart-acceptance',outbox(){throw Error('No hosted progress in this fixture');}});
     window.MoraCurriculum={getModuleEntries:()=>authored,getModuleInfo:()=>({label:'Synthetic module',color:'#a78bfa'})};
     window._devV2Transport=async(action,request)=>{
@@ -50,7 +52,7 @@ exports.html=()=>{
       }
       back.innerHTML='';
       if(state.screen==='quizLoading'){host.textContent='Loading verified questions…';return;}
-      host.innerHTML='<h1>'+state.screen+'</h1><p>'+state.questions.length+' questions</p><button id="finish">Answer synthetic pack and finish</button><button id="return">Return to menu</button><div id="question"></div>';
+      host.innerHTML='<h1>'+state.screen+'</h1><p>'+state.questions.length+' questions</p>'+renderV2FlagButton(0)+renderV2FlagPicker()+'<button id="finish">Answer synthetic pack and finish</button><button id="return">Return to menu</button><div id="question"></div>';
       const attempt=state.v2Attempt;
       import('/js/question_renderer.js').then(renderer=>{
         if(state.v2Attempt!==attempt)return;
@@ -64,6 +66,8 @@ exports.html=()=>{
     }
     ${section('function renderRemoteSubjectHome()', 'function renderPastpaperHome()')}
     ${section('let _remoteCatalogRequest=0;', 'function renderV2Quiz()')}
+    ${section('function renderV2FlagButton(', 'function revealV2Navigation()')}
+    function isActiveQuizScreen(){return ['quiz','examQuiz'].includes(state.screen);}
     ${section('function showModePickerModal(', '// Build paginated exam pages')}
     ${section('function showTimerModal(', 'function selectPresetTimer(')}
     ${section('function confirmTimer(', '// RENDERERS')}

@@ -801,58 +801,64 @@ async function dbLoadWeakQuestions(subject, limit = 10) {
 }
 
 // ── Question Flags ────────────────────────────────────────────────────────────
-const _flagsCache  = {};          // subject → Set<questionId>
+const _flagsCache = Object.create(null);
 const FLAGS_PREFIX = 'mora_flags_v2_';
+const FLAG_CHANGES_PREFIX = 'mora_flag_changes_v1_';
+const flagChangesInMemory = new Map();
+const flagSyncs = new Map();
 
 function _flagKey(subject) { return FLAGS_PREFIX + (getUserId() || ('guest:' + getGuestId())) + ':' + subject; }
+function flagChangesKey(owner, subject) { return FLAG_CHANGES_PREFIX + owner + ':' + subject; }
+
+function readFlagChanges(key) {
+  if (flagChangesInMemory.has(key)) return new Map(flagChangesInMemory.get(key));
+  try { return new Map(JSON.parse(localStorage.getItem(key) || '[]')); }
+  catch (_) { return new Map(); }
+}
+
+function saveFlagChanges(key, changes) {
+  try {
+    if (changes.size) localStorage.setItem(key, JSON.stringify([...changes]));
+    else localStorage.removeItem(key);
+    flagChangesInMemory.delete(key);
+  } catch (_) { flagChangesInMemory.set(key, changes); }
+}
 
 function _flagsForSubject(subject) {
   if (!_flagsCache[subject]) {
-    try {
-      const raw = localStorage.getItem(_flagKey(subject));
-      _flagsCache[subject] = new Set(raw ? JSON.parse(raw) : []);
-    } catch(e) { _flagsCache[subject] = new Set(); }
+    try { _flagsCache[subject] = new Set(JSON.parse(localStorage.getItem(_flagKey(subject)) || '[]')); }
+    catch (_) { _flagsCache[subject] = new Set(); }
+    const owner = getUserId();
+    if (owner) for (const [id, selected] of readFlagChanges(flagChangesKey(owner, subject))) {
+      if (selected) _flagsCache[subject].add(id);
+      else _flagsCache[subject].delete(id);
+    }
   }
   return _flagsCache[subject];
 }
 
 function _saveLocalFlags(subject) {
-  try {
-    localStorage.setItem(_flagKey(subject), JSON.stringify([..._flagsForSubject(subject)]));
-  } catch(e) {}
+  try { localStorage.setItem(_flagKey(subject), JSON.stringify([..._flagsForSubject(subject)])); }
+  catch (_) {}
 }
 
-function isFlagged(subject, qId) {
-  return _flagsForSubject(subject).has(qId);
-}
+function isFlagged(subject, qId) { return _flagsForSubject(subject).has(qId); }
 
-function getFlagCount(subject) {
-  return _flagsForSubject(subject).size;
-}
+function getFlagCount(subject) { return _flagsForSubject(subject).size; }
 
-function getFlaggedIds(subject) {
-  return _flagsForSubject(subject);
-}
+function getFlaggedIds(subject) { return _flagsForSubject(subject); }
 
-async function toggleFlag(subject, qId) {
-  const owner=getUserId(),generation=authGeneration;
-  const current=()=>{if(owner!==getUserId()||generation!==authGeneration)throw Error("Account changed");};
-  const set = _flagsForSubject(subject);
+function toggleFlag(subject, qId) {
+  const owner = getUserId(), set = _flagsForSubject(subject);
   const adding = !set.has(qId);
+  if (owner) {
+    const key = flagChangesKey(owner, subject), changes = readFlagChanges(key);
+    changes.set(qId, adding);
+    saveFlagChanges(key, changes);
+  }
   if (adding) set.add(qId); else set.delete(qId);
   _saveLocalFlags(subject);
-  // Sync to DB for logged-in users
-  if (!isGuest()) {
-    if (adding) {
-      await dbRun('flag add', () => {current();return _sb.from('user_flags').upsert(
-        { user_id: owner, subject, question_id: qId }, { onConflict: 'user_id,question_id' }
-      );}).catch(() => {});
-    } else {
-      await dbRun('flag remove', () => {current();return _sb.from('user_flags')
-        .delete().eq('user_id', owner).eq('question_id', qId);
-      }).catch(() => {});
-    }
-  }
+  if (owner) dbLoadFlags(subject).catch(() => {});
   return adding;
 }
 
@@ -904,16 +910,58 @@ async function dbResetAnswers(subject, questionIds) {
 }
 
 async function dbLoadFlags(subject) {
-  if (isGuest()) return;
-  const generation = authGeneration;
-  const { data, error } = await dbRun('load flags', () =>
-    _sb.from('user_flags').select('question_id').eq('user_id', getUserId()).eq('subject', subject)
-  );
-  if (generation === authGeneration && !error && data) {
-    _flagsCache[subject] = new Set(data.map(r => r.question_id));
-    _saveLocalFlags(subject);
-  }
+  const owner = getUserId(), generation = authGeneration;
+  if (!owner || !subject || navigator.onLine === false) return;
+  const key = flagChangesKey(owner, subject), request = generation + ':' + key;
+  if (flagSyncs.has(request)) return flagSyncs.get(request);
+  const isCurrent = () => owner === getUserId() && generation === authGeneration && navigator.onLine !== false;
+  const guarded = build => () => {
+    if (!isCurrent()) throw Error('Flag owner changed');
+    return build();
+  };
+  const run = async () => {
+    while (isCurrent()) {
+      for (const [id, adding] of readFlagChanges(key)) {
+        const { error } = await dbRun('save flag', guarded(() => adding
+          ? _sb.from('user_flags').upsert({user_id:owner,subject,question_id:id},
+              {onConflict:'user_id,question_id',ignoreDuplicates:true})
+          : _sb.from('user_flags').delete().eq('user_id',owner).eq('subject',subject).eq('question_id',id)));
+        if (error || !isCurrent()) return;
+        const latest = readFlagChanges(key);
+        if (latest.get(id) === adding) {
+          latest.delete(id);
+          saveFlagChanges(key, latest);
+        }
+      }
+      const { data, error } = await dbRun('load flags', guarded(() =>
+        _sb.from('user_flags').select('question_id').eq('user_id',owner).eq('subject',subject)));
+      if (error || !isCurrent() || !data) return;
+      if (readFlagChanges(key).size) continue;
+      const previous = _flagsForSubject(subject), next = new Set(data.map(row => row.question_id));
+      _flagsCache[subject] = next;
+      _saveLocalFlags(subject);
+      if (previous.size !== next.size || [...next].some(id => !previous.has(id))) {
+        window.dispatchEvent(new CustomEvent('mora-flags-changed', {detail:{subject}}));
+      }
+      return;
+    }
+  };
+  const sync = (navigator.locks ? navigator.locks.request(key, run) : run())
+    .finally(() => flagSyncs.delete(request));
+  flagSyncs.set(request, sync);
+  return sync;
 }
+
+function syncPendingFlags() {
+  const owner = getUserId();
+  if (!owner) return;
+  const prefix = flagChangesKey(owner, '');
+  let keys = [...flagChangesInMemory.keys()];
+  try { keys = keys.concat(Object.keys(localStorage)); } catch (_) {}
+  for (const key of new Set(keys)) if (key.startsWith(prefix)) dbLoadFlags(key.slice(prefix.length)).catch(() => {});
+}
+window.addEventListener('online', syncPendingFlags);
+window.addEventListener('mora-auth-ready', syncPendingFlags);
 
 // ── App Settings ──────────────────────────────────────────────────────────────
 let _appSettings = {

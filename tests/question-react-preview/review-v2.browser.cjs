@@ -190,6 +190,10 @@ async function reviewFlags(browser, width, height) {
     assert.ok(Math.abs(after.x - before.x) <= 1);
     assert.equal(await picker.getByRole('option', { name: 'Question 1 (current)' }).isDisabled(), true);
     await shot('practice-flagged');
+    await page.reload();
+    await page.evaluate(() => start('practice'));
+    await current(0);
+    assert.equal(await flag.getAttribute('aria-pressed'), 'true');
     await answer('Second').check();
     await page.locator('#btnCheck').click();
     await page.evaluate(() => nextQuestion());
@@ -246,6 +250,9 @@ async function reviewFlags(browser, width, height) {
     assert.equal(await reviewFlag.getAttribute('aria-pressed'), 'false');
     assert.equal(await picker.getByRole('option', { name: 'Question 2', exact: true }).count(), 0);
     assert.deepEqual(await page.evaluate(() => receipts.slice()), ['answer', 'answer', 'session']);
+    await page.evaluate(() => start('practice'));
+    await current(0);
+    assert.equal(await flag.getAttribute('aria-pressed'), 'true');
 
     await page.evaluate(() => {
       window._appSettings = { flags_enabled: false };

@@ -10,7 +10,7 @@
   }return value;}
   function create(options) {
     const {moduleKey,contentVersionId,ownerId,questions,sources=[],questionVersions=null,mode='practice',now=()=>Date.now(),
-      saveAnswer,saveSession,saveSmart=null,saveRegrade=null,operationId=()=>crypto.randomUUID()}=options||{};
+      saveAnswer,saveSession,saveSmart=null,saveRegrade=null,flagStore=null,operationId=()=>crypto.randomUUID()}=options||{};
     if(!Object.hasOwn(options||{},'ownerId')||!validId(moduleKey)||!validId(contentVersionId)||
       (ownerId!==null&&!validId(ownerId))||
       !['practice','exam'].includes(mode)||
@@ -60,6 +60,7 @@
     }
     function toggleFlag(questionId){
       if(!byId.has(questionId)||state()==='paused')return false;
+      if(flagStore)return flagStore.toggle(questionId);
       if(flags.delete(questionId))return false;
       flags.add(questionId);
       return true;
@@ -174,7 +175,8 @@
       })().finally(()=>{inFlight=null;});
       return inFlight;
     }
-    return Object.freeze({state,setAnswer,getAnswer,toggleFlag,isFlagged:questionId=>flags.has(questionId),
+    return Object.freeze({state,setAnswer,getAnswer,toggleFlag,isFlagged:questionId=>
+      byId.has(questionId)&&(flagStore?flagStore.has(questionId):flags.has(questionId)),
       markChecked,isChecked:questionId=>checked.has(questionId),revealHint,hintLevel,assisted,feedback,pause,resume,elapsed,complete,selfAssess,summary,persist,
       questions:()=>copy(items)});
   }

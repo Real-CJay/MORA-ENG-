@@ -2230,7 +2230,7 @@ function commitStudyMenu(app, layout, html) {
       if (window.MoraReactModules) return true;
       return new Promise(resolve => {
         const script = document.createElement('script');
-        script.src = '/vendor/react-question/modules.min.js?v=195';
+        script.src = '/vendor/react-question/modules.min.js?v=196';
         const done = () => {
           script.remove();
           resolve(Boolean(window.MoraReactModules));
@@ -2919,6 +2919,9 @@ document.addEventListener('click', event => {
   const countButton=event.target.closest?.('[data-remote-count]');
   if(countButton){state.remoteCatalog.practiceCount=Number(countButton.getAttribute('data-remote-count'));renderApp();return;}
   if(event.target.closest?.('[data-remote-progress-retry]')){loadRemotePracticeProgress();return;}
+  if(event.target.closest?.('[data-remote-flagged-start]')){
+    event.preventDefault();startRemoteFlagged();return;
+  }
   const browse=event.target.closest?.('[data-remote-browse-unit]');
   if(browse){browseRemoteUnit(Number(browse.getAttribute('data-remote-browse-unit')));return;}
   const saveUnit=event.target.closest?.('[data-remote-save-unit]');
@@ -4572,7 +4575,8 @@ function renderSubjectHome() {
       (state.remoteCatalog.entries?.length||state.remoteCatalog.status==='error');
     return window.MoraDesktopUI.modulePath({key,placement:state.curriculumRoute?.placementId,label:s.label,description:s.desc,
       ...studyPathPlatforms(),papers,
-      notice:published?'<details class="mora-path-notice"><summary>Published quizzes</summary>'+renderRemoteCatalogCards()+'</details>':'',
+      notice:(published?'<details class="mora-path-notice"><summary>Published quizzes</summary>'+renderRemoteCatalogCards()+'</details>':'')+
+        renderRemoteFlaggedAction(),
       archiveActions:papers.length?action('data-nav-action="fullPapers"','All paper actions and downloads'):''});
   }
   const unitwiseCount = subjectCount(s.key, 'pastUnit') + subjectCount(s.key, 'allTarget');
@@ -4628,7 +4632,7 @@ function renderRemoteSubjectHome() {
       actions:action(`data-remote-entry="${escapeHTML(item.id)}" data-remote-bucket="pastPaper"`,'Start paper')}));
     return window.MoraDesktopUI.modulePath({key:state.currentSubject,placement:route?.placementId,label:info.label,description:info.desc||'',papers,
       ...studyPathPlatforms(catalog),
-      notice:(catalog.status==='offline'?'<p class="mora-path-notice" role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
+      notice:renderRemoteFlaggedAction()+(catalog.status==='offline'?'<p class="mora-path-notice" role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
         (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
         (!catalog.entries.length&&catalog.status==='ready'?'<p class="mora-path-notice"><button type="button" data-remote-retry>Refresh published content</button></p>':''),
       archiveActions:papers.length?action('data-remote-view="papers"','All paper actions and downloads'):''});
@@ -4709,6 +4713,47 @@ function remoteMenuUnits(){
   return window.MoraPublishedMenu.unitGroups(catalog?.entries||[],catalog?.authored,bucket);
 }
 
+function remoteFlaggedSelection() {
+  const catalog=state.remoteCatalog;
+  if (window._appSettings?.flags_enabled===false || typeof getFlaggedIds!=='function' ||
+      !['ready','offline'].includes(catalog?.status) || catalog.placementId!==state.curriculumRoute?.placementId)
+    return {rows:[],count:0};
+  const flagged=getFlaggedIds(state.currentSubject), ids=new Set();
+  const rows=catalog.entries.filter(row=>{
+    const matches=(row.questionIndex||[]).filter(q=>flagged.has(q.id)&&!ids.has(q.id));
+    for(const q of matches)ids.add(q.id);
+    return matches.length>0;
+  });
+  return {rows,count:ids.size};
+}
+
+function renderRemoteFlaggedAction() {
+  const {count}=remoteFlaggedSelection();
+  return count ? '<div class="mora-path-notice"><button type="button" class="mora-path-action" '+
+    'data-remote-flagged-start>Practice Flagged <span>(' + count + ')</span></button></div>' : '';
+}
+
+async function startRemoteFlagged() {
+  if(state.screen!=='subjectHome')return;
+  if(globalThis.navigator?.onLine===false&&state.remoteCatalog?.status==='ready'){
+    const generation=authGeneration,navigation=_navigationEpoch;
+    await loadRemoteCatalog();
+    if(generation!==authGeneration||navigation!==_navigationEpoch||state.screen!=='subjectHome')return;
+    if(!remoteFlaggedSelection().count){
+      state.v2LoadError='No flagged questions are available in your saved offline copies.';
+      renderApp();return;
+    }
+  }
+  const {rows,count}=remoteFlaggedSelection();
+  if(!count)return;
+  if(count>5000){
+    state.v2LoadError='This module has more than 5,000 available flagged questions. Unflag some before starting.';
+    renderApp();return;
+  }
+  state.appMode='pastpaper';
+  await startV2Quiz(false,rows,false,null,{mode:'practice',count,selectionMode:'flagged'});
+}
+
 function renderRemoteModeMenu(){
   const catalog=state.remoteCatalog;
   if(!['ready','offline'].includes(catalog?.status))return renderRemoteCatalogCards();
@@ -4724,7 +4769,7 @@ function renderRemoteModeMenu(){
   const count=buckets=>window.MoraPublishedMenu.count(entries.filter(e=>buckets.includes(e.bucket)));
   const grid=cards=>'<div class="quiz-mode-grid subject-mode-grid">'+cards+'</div>';
   const notice=catalog.status==='offline'?'<p role="status">Offline: showing verified saved copies.</p>':'';
-  if(view==='home')return notice+grid(
+  if(view==='home')return notice+renderRemoteFlaggedAction()+(state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+grid(
     card('Unit-wise Papers','Practice by unit, including target questions.','unitwise',count(['pastUnit','pastPaper','targetNormal','targetHard']))+
     card('Full Past Papers','Attempt complete papers by batch or year.','papers',count(['pastPaper'])));
   if(view==='unitwise')return notice+'<h2>Unit-wise Papers</h2>'+grid(
@@ -6761,6 +6806,14 @@ function v2QuestionVersions(entry,questions){
     return [question.id,owner.versionId];
   }));
 }
+function v2FlagStore(moduleKey) {
+  if(typeof isFlagged!=='function' || typeof toggleFlag!=='function')return null;
+  const owner=getUserId(), generation=authGeneration;
+  const current=()=>owner===getUserId()&&generation===authGeneration;
+  if(typeof dbLoadFlags==='function')dbLoadFlags(moduleKey).catch(()=>{});
+  return {has:id=>current()&&isFlagged(moduleKey,id),toggle:id=>current()&&toggleFlag(moduleKey,id)};
+}
+
 async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = false,unitKeys = null,practiceOptions = null) {
   state.v2LoadError='';
   const s=isRemoteModule()?null:subj();
@@ -6768,13 +6821,16 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
   const isExam=practiceOptions?practiceOptions.mode==='exam':onlyWrong&&state.v2Attempt?
     state.v2Attempt.complete().mode==='exam':isPaper;
   const selectionMode=practiceOptions?.selectionMode||'standard',questionCount=practiceOptions?.count||20;
+  const flaggedOnly=selectionMode==='flagged';
   if(practiceOptions&&(!['practice','exam'].includes(practiceOptions.mode)||
-    !['standard','weak','smart'].includes(selectionMode)||!Number.isSafeInteger(questionCount)||questionCount<1||questionCount>5000))return;
+    !['standard','weak','smart','flagged'].includes(selectionMode)||!Number.isSafeInteger(questionCount)||questionCount<1||questionCount>5000))return;
   const bucket = isPaper ? 'pastPaper' : 'pastUnit';
   const selectedRemote=onlyWrong&&state.v2Attempt?state.v2Scope:remoteSelection;
   const selectedRows=Array.isArray(selectedRemote)?selectedRemote:[selectedRemote].filter(Boolean);
   if(remoteSelection&&(selectedRows.length>(window.MoraPublishedContent.maxSources||100)||selectedRows.some(row=>
     !state.remoteCatalog?.entries.includes(row))))return;
+  if(flaggedOnly&&(isPaper||isExam||unitKeys||!selectedRows.length||
+    window._appSettings?.flags_enabled===false||typeof getFlaggedIds!=='function'))return;
   if(unitKeys&&(!window.MoraPublishedMenu||!Array.isArray(unitKeys)||!unitKeys.length||
     unitKeys.some(key=>!Number.isSafeInteger(key)||key<1)))return;
   const pathSource=practiceOptions?.pathSource;
@@ -6782,7 +6838,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
   if(pathSource&&(!allowedBuckets||!unitKeys||!selectedRows.length))return;
   if(unitKeys&&selectedRows.some(row=>allowedBuckets ? !allowedBuckets.includes(row.bucket) : state.appMode==='target'
     ? row.bucket!==state.remoteCatalog?.view : !['pastUnit','pastPaper'].includes(row.bucket)))return;
-  if(selectedRows.length>1&&(isPaper||selectedRows.some(row=>(!unitKeys&&row.bucket!=='pastUnit')||
+  if(selectedRows.length>1&&(isPaper||selectedRows.some(row=>(!unitKeys&&!flaggedOnly&&row.bucket!=='pastUnit')||
     row.placementId!==selectedRows[0].placementId)||
     new Set(selectedRows.map(row=>row.bucket+'|'+row.id)).size!==selectedRows.length))return;
   if(useSaved&&!remoteSelection?.savedVersionId)return;
@@ -6830,6 +6886,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
       ownerId: ownerId === 'guest' ? null : ownerId,
       questions: retryQuestions,
       mode,
+      flagStore: v2FlagStore(scope.moduleKey),
       saveAnswer: window.dbSaveV2Answer, 
       saveSession: window.dbSaveV2Session,
       saveSmart:window.MoraSmart?window.MoraSmart.record:null,
@@ -6862,7 +6919,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
   let entry=null;
   try {
     const offline=(useSaved||state.remoteCatalog?.status==='offline')&&window.MoraPublishedCache;
-    if(unitKeys){
+    if(unitKeys||flaggedOnly){
       const loaded=[];
       try{
         for(let i=0;i<scopes.length;i++){
@@ -6870,7 +6927,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
             await window.MoraPublishedContent.loadVersion(scopes[i],selectedRows[i].versionId,publishedContentTransport);
           if(!current()){item.release();for(const prior of loaded)prior.release();return;}
           if(item.versionId!==selectedRows[i].versionId){item.release();throw Error('OFFLINE_VERSION_CHANGED');}
-          try{loaded.push(window.MoraPublishedMenu.selectUnits(item,unitKeys));}catch(error){item.release();throw error;}
+          try{loaded.push(unitKeys?window.MoraPublishedMenu.selectUnits(item,unitKeys):item);}catch(error){item.release();throw error;}
         }
         entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
       }catch(error){for(const item of loaded)item.release();throw error;}
@@ -6889,7 +6946,11 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     if(useSaved&&entry.versionId!==remoteSelection.savedVersionId){entry.release();throw Error('OFFLINE_VERSION_CHANGED');}
     
     let attemptQuestions=entry.questions;
-    if(practiceOptions&&!isPaper){
+    if(flaggedOnly){
+      const flagged=getFlaggedIds(scope.moduleKey);
+      attemptQuestions=attemptQuestions.filter(q=>flagged.has(q.id));
+      if(!attemptQuestions.length)throw Error('NO_FLAGGED_QUESTIONS');
+    }else if(practiceOptions&&!isPaper){
       let history;
       try{if(typeof window.dbLoadV2History!=='function')throw Error('PRACTICE_HISTORY_UNAVAILABLE');
         history=await window.dbLoadV2History(scope.moduleKey);
@@ -6918,6 +6979,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
       ownerId: ownerAtStart === 'guest' ? null : ownerAtStart,
       questions: attemptQuestions,
       mode,
+      flagStore: v2FlagStore(scope.moduleKey),
       saveAnswer: window.dbSaveV2Answer,
       saveSession: window.dbSaveV2Session,
       saveSmart:window.MoraSmart?window.MoraSmart.record:null,
@@ -6943,6 +7005,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     if(!current())return;
     console.error('V2 Attempt failed', err);
     state.v2LoadError=err.message==='ATTEMPT_QUESTION_LIMIT'?'This attempt exceeds 5,000 questions. Choose a smaller question count in practice setup.':
+      err.message==='NO_FLAGGED_QUESTIONS'?'No saved flags are available in this module.':
       err.message==='NO_WEAK_QUESTIONS'?'No automatically wrong questions remain in this selection. Refresh progress or choose Standard.':
       ['PRACTICE_HISTORY_UNAVAILABLE','PRACTICE_HISTORY_INCOMPLETE'].includes(err.message)?
       'Progress could not be verified. Retry progress or choose Standard.':'Could not load verified content. Select the quiz again to retry.';
@@ -6998,6 +7061,7 @@ async function startV2HistoryRetry(detail){
       contentVersionId:entry.versionId,sources:v2AttemptSources(entry,scope),
       questionVersions:v2QuestionVersions(entry,questions),
       ownerId:ownerAtStart==='guest'?null:ownerAtStart,questions,mode:'practice',
+      flagStore:v2FlagStore(scope.moduleKey),
       saveAnswer:window.dbSaveV2Answer,saveSession:window.dbSaveV2Session,
       saveRegrade:window.MoraRegrading?.published||null});
     state.v2ReturnScreen='history';
@@ -7085,7 +7149,7 @@ function renderV2Quiz() {
 function renderV2FlagButton(index, review = false) {
   const flagged = !!state.v2Attempt?.isFlagged?.(state.questions[index].id);
   const label = review ? `Flag question ${index + 1} for review` : 'Flag question for review';
-  return `<button ${review ? '' : 'id="v2-flag-current"'} class="v2-flag-toggle" type="button"
+  return `<button ${review ? '' : 'id="v2-flag-current"'} class="v2-flag-toggle" type="button" data-flag-question="${index}"
     aria-label="${label}" aria-pressed="${flagged}" title="${label}" onclick="toggleV2Flag(${index},this)"
     ${!review && state.timerPaused ? 'disabled' : ''}>
     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -7093,6 +7157,20 @@ function renderV2FlagButton(index, review = false) {
     <span>${flagged ? 'Flagged' : 'Flag'}</span>
   </button>`;
 }
+
+window.addEventListener('mora-flags-changed', event=>{
+  if(event.detail?.subject!==state.currentSubject)return;
+  if(state.screen==='subjectHome'&&state.remoteCatalog){renderApp();return;}
+  if(!state.v2Attempt)return;
+  for(const button of document.querySelectorAll('.v2-flag-toggle[data-flag-question]')){
+    const question=state.questions[Number(button.dataset.flagQuestion)];
+    if(!question)continue;
+    const flagged=state.v2Attempt.isFlagged(question.id);
+    button.setAttribute('aria-pressed',String(flagged));
+    button.querySelector('span').textContent=flagged?'Flagged':'Flag';
+  }
+  refreshV2FlagPicker();
+});
 
 function v2FlagOptions() {
   const active = state.screen !== 'results';
@@ -7247,7 +7325,7 @@ function loadV2QuestionHelp() {
   if (!v2ReactHelpLoading) {
     v2ReactHelpLoading = new Promise(resolve => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/question-help.min.js?v=195';
+      script.src = '/vendor/react-question/question-help.min.js?v=196';
       const done = () => {
         script.remove();
         resolve(window.MoraReactQuestionHelp || null);
@@ -7405,7 +7483,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=195').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=196').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))

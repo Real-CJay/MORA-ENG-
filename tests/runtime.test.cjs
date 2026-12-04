@@ -10,6 +10,65 @@ const app=fs.readFileSync(path.join(__dirname,'../quiz_app.js'),'utf8');
 const auth=fs.readFileSync(path.join(__dirname,'../auth.js'),'utf8');
 function section(src,start,end){const a=src.indexOf(start),b=src.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);return src.slice(a,b);}
 
+test('flags survive offline reloads and replay the latest intent only for their owner and module',async()=>{
+  const storage={getItem:key=>storage[key]??null,setItem:(key,val)=>{storage[key]=val;},removeItem:key=>{delete storage[key];}};
+  const saved=new Map(),writes=[];
+  let pausedWrite;
+  function flags(owner,online){
+    const handlers={},events=[];
+    const ctx={owner,authGeneration:1,getUserId:()=>ctx.owner,getGuestId:()=> 'guest_device',localStorage:storage,
+      navigator:{onLine:online},dbRun:async(_label,build)=>build(),CustomEvent:class {constructor(type,params){this.type=type;this.detail=params.detail;}},
+      window:{addEventListener:(event,fn)=>{handlers[event]=fn;},dispatchEvent:event=>events.push(event)},
+      _sb:{from:table=>{
+        assert.equal(table,'user_flags');
+        const query=type=>{
+          const filters={};
+          const queryThen={eq:(key,value)=>{filters[key]=value;return queryThen;},
+            then(resolve){
+              const key=[filters.user_id,filters.subject,filters.question_id].join('|');
+              if(type==='delete'){writes.push(['delete',key]);saved.delete(key);resolve({});}
+              else resolve({data:[...saved.values()].filter(row=>row.user_id===filters.user_id&&row.subject===filters.subject)});
+            }};
+          return queryThen;
+        };
+        return {select:()=>query('select'),delete:()=>query('delete'),upsert:async(row,opts)=>{
+          assert.equal(opts.ignoreDuplicates,true);
+          const key=[row.user_id,row.subject,row.question_id].join('|');writes.push(['add',key]);
+          if(pausedWrite)await pausedWrite;
+          saved.set(key,row);return {};
+        }};
+      }}};
+    vm.createContext(ctx);
+    vm.runInContext(section(auth,'const _flagsCache','// ── Performance cache'),ctx);
+    vm.runInContext(section(auth,'async function dbLoadFlags(', '// ── App Settings'),ctx);
+    return {ctx,handlers,events};
+  }
+  const a=flags('A',false);
+  assert.equal(a.ctx.toggleFlag('module','q1'),true);
+  assert.equal(a.ctx.toggleFlag('module','q2'),true);
+  assert.equal(a.ctx.toggleFlag('module','q2'),false);
+  assert.deepEqual(writes,[]);
+  assert.equal(flags('B',false).ctx.isFlagged('module','q1'),false);
+  const replay=flags('A',true);
+  assert.equal(replay.ctx.isFlagged('module','q1'),true);
+  assert.equal(replay.ctx.isFlagged('other','q1'),false);
+  replay.handlers.online();
+  await replay.ctx.dbLoadFlags('module');
+  assert.deepEqual(writes,[['add','A|module|q1'],['delete','A|module|q2']]);
+  assert.equal(flags('A',false).ctx.isFlagged('module','q1'),true);
+  let resume;
+  pausedWrite=new Promise(resolve=>{resume=resolve;});
+  replay.ctx.toggleFlag('module','q3');
+  replay.ctx.toggleFlag('module','q3');
+  resume();await replay.ctx.dbLoadFlags('module');
+  assert.equal(saved.has('A|module|q3'),false);
+  assert.equal(replay.ctx.isFlagged('module','q3'),false);
+  const guest=flags(null,false);
+  guest.ctx.toggleFlag('module','q4');
+  assert.equal(flags(null,false).ctx.isFlagged('module','q4'),true);
+  assert.equal(flags('A',false).ctx.isFlagged('module','q4'),false);
+});
+
 function tutorialHarness(timerEnabled=false) {
   const elements=new Map(), saved=new Map(), routes=[];
   const element=()=>({style:{setProperty(){}},classList:{add(){},remove(){}},remove(){},value:'',innerHTML:''});
@@ -168,7 +227,7 @@ test('V2 timer waits through pause then completes once at resumed expiry',async(
 
 test('V2 header exposes native pause state and paused exam can finish before the last question',()=>{
   const state={screen:'examQuiz',current:1,questions:[{id:'a'},{id:'b'},{id:'c'}],timerPaused:true};
-  const ctx={state,formatTime:String,window:{}};
+  const ctx={state,formatTime:String,window:{addEventListener(){}}};
   vm.createContext(ctx);vm.runInContext(section(app,'function renderV2Quiz()', 'function revealV2Navigation('),ctx);
   const paused=ctx.renderV2Quiz();
   assert.match(paused,/<button[^>]+id="pauseTimerBtn"[^>]+aria-pressed="true"[^>]*>Resume<\/button>/);
