@@ -69,3 +69,31 @@ Start the synthetic server with `$env:MORA_TEST_PORT='4278'; node tests/serve.cj
 Use [Modules](http://127.0.0.1:4278/home-chat-test?reactModules=1&view=modules)
 and [the study path](http://127.0.0.1:4278/home-chat-test?reactModules=1&view=path),
 or run `node tests/question-react-preview/review-modules.browser.cjs`.
+
+## Sign-in and You design review
+
+Start the same Vite preview and open [Sign in](http://127.0.0.1:4276/account-you.html)
+or [You](http://127.0.0.1:4276/account-you.html?view=you). Sign in with
+`student@example.test` and `mora-demo`, or create a demo account and choose a
+batch. Password recovery shows a local confirmation. The Google control opens
+the sample You view. These actions stay in memory and use no backend.
+
+Review the three flagged cards and open **Detailed view** for all five samples.
+On **Overview**, check the separate Flagged Questions, Smart Practice, and
+Learning Activity cards, and read the ranking descriptions alongside their bars.
+Switch the activity period and hover, focus, or tap a bar. Open a module under
+**Modules & Papers** to compare the single question coverage bars and archive
+score badges. Then compare the batch and semester layouts under
+**Leaderboards** and look for the batch badges on the podium and standings.
+The sample values and actions illustrate the layout. Live
+profiles, Smart Practice, progress, and ranking connections are separate work.
+
+Run `node tests/question-react-preview/review-account-you.browser.cjs` to save
+Brave captures at 1440×900, 1246×774, 1024×768, 390×844, and 360×800 under
+`.local-reports/account-you-preview/`. Use the `activity=empty`, `activity=error`,
+or `activity=manual` query parameter with `view=you` to review those states.
+
+Owner-selected source files and SHA-256 values:
+
+- `mora_sign_in_screen_tsx.tsx` — `50e0ff35c38504aae137fd81ead79cd5700ce65b9ed189fdbcf6f0c4053806bc`
+- `mora_you_tab_tsx.tsx` — `3ff1383e3953e189ae8905f5925e6829216b00ede377c6e6b466025e6270c2fd`

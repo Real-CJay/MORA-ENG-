@@ -1,0 +1,103 @@
+@import "tailwindcss" source(none);
+@source ".";
+
+@font-face {
+  font-family: "Mora Inter";
+  src: url('../../../../vendor/inter/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+body {
+  background: #fff;
+  font-family: "Mora Inter", system-ui, sans-serif;
+}
+
+.preview-auth { min-height: calc(100svh - 3rem); }
+
+.preview-nav {
+  min-height: 3rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+  padding: 0.375rem 0.75rem;
+  border-bottom: 1px solid #e5e5e5;
+  color: #595959;
+  font-size: 0.75rem;
+}
+
+.preview-nav div { display: flex; gap: 0.25rem; }
+.preview-nav button { padding: 0.375rem 0.625rem; border-radius: 999px; cursor: pointer; }
+.preview-nav button[aria-pressed="true"] { background: #f1f2f3; color: #191919; }
+.no-scrollbar { scrollbar-width: none; }
+
+.you-overview-card {
+  background: #fff;
+  border: 2px solid #e5e5e5;
+  border-radius: 24px;
+  padding: clamp(1rem, 3vw, 1.75rem);
+}
+
+.you-coverage-meter {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: #efeff1;
+  overflow: hidden;
+}
+
+.you-coverage-meter::-webkit-progress-bar { background: #efeff1; }
+.you-coverage-meter::-webkit-progress-value { background: currentColor; border-radius: 999px; }
+.you-coverage-meter::-moz-progress-bar { background: currentColor; border-radius: 999px; }
+
+.you-batch-badge {
+  padding: 0.125rem 0.5625rem;
+  border: 1px solid #d5c6fb;
+  border-radius: 999px;
+  background: #f5f0ff;
+  color: #47268a;
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
+:where(button, select, input, [role="button"]):focus-visible {
+  outline: 2px solid #3855b0;
+  outline-offset: 2px;
+}
+
+.preview-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+}
+
+.preview-dialog:not([open]) { display: none; }
+.preview-dialog::backdrop { background: transparent; }
+body:has(.preview-dialog[open]) { overflow: hidden; }
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+.animate-float-slow { animation: float-slow 4.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

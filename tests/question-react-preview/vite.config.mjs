@@ -1,15 +1,17 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   build: {
     rollupOptions: {
       input: [
         fileURLToPath(new URL('./index.html', import.meta.url)),
-        fileURLToPath(new URL('./tsx-player.html', import.meta.url))
+        fileURLToPath(new URL('./tsx-player.html', import.meta.url)),
+        fileURLToPath(new URL('./account-you.html', import.meta.url))
       ]
     }
   },
