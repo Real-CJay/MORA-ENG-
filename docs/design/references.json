@@ -24,7 +24,7 @@
       "path": "docs/design/references/owner-home-activity.png",
       "sha256": "21203dbeb09cd1a76f8a5ccaf9188c690cd5e8223112dfd5a789dad852462dcf",
       "status": "owner-selected-design-input",
-      "use": "Home practice days card composition. Use the app\u2019s real activity and current layout.",
+      "use": "Home practice days card composition. Use the app’s real activity and current layout.",
       "pixels": [
         1024,
         696
@@ -356,6 +356,27 @@
         647
       ],
       "notes": "2026-11-18 metadata/type input: explicit semester number and topic number. Owner chose MODULE NAME as the large heading, overriding this screenshot topic title. Keep real module/semester identities and selected practice destination; not finished-screen approval."
+    },
+    {
+      "id": "owner-settings",
+      "path": "docs/design/references/owner-settings.tsx",
+      "sha256": "2c5fa08ed71365012c3bb26ecb9d4fda5eda8c6e7bcc7ddf07399551a16a9a38",
+      "status": "owner-selected-design-input",
+      "use": "Owner-selected Settings UI from mora_settings_page_tsx_1.tsx. Preserve layout and artwork and wire real functions."
+    },
+    {
+      "id": "owner-unavailable",
+      "path": "docs/design/references/owner-unavailable.tsx",
+      "sha256": "84d3f1401b1d96cc3ffe25a6d01617ce8ccbbcd76a6bb4b1754d58dc0e83e9a2",
+      "status": "owner-selected-design-input",
+      "use": "Neutral recovery strips and truthful content states. Ready progress meters remain Mora’s current version."
+    },
+    {
+      "id": "owner-status-pills",
+      "path": "docs/design/references/owner-status-pills.tsx",
+      "sha256": "55eaa014a2f061ccb4e0553319ccb0e8d6b00828c72364d34ebe367cb77e885c",
+      "status": "owner-selected-design-input",
+      "use": "Semantic pop-up messages and actions. The header Install control is outside this reference."
     }
   ]
 }

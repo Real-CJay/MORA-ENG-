@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, Award, BookOpen, Flag, Settings, Sparkles, X, Zap } from 'lucide-react';
+import { ArrowRight, Award, BarChart3, BookOpen, CloudOff, Flag, Settings, Sparkles, X, Zap } from 'lucide-react';
 import { PreviewDialog } from './PreviewDialog';
+import { BuiltInAvatarGlyph, MoraSettings, isBuiltInAvatar, type BatchOption, type MoraSettingsState } from './MoraSettings';
 import { previewBatches } from './SignInPreview';
 
 type Attempt = { completed_at: string; score: number; total: number; time_taken: number; manual_total?: number; manual_completed?: number };
@@ -50,11 +51,32 @@ export type LiveYouProps = {
   updateProfile: (patch: Partial<Profile>) => Promise<Profile>;
   uploadAvatar: (input: HTMLInputElement) => Promise<Profile | undefined>;
   exportRecovery: () => void;
+  readSettingsAccount: () => { email: string; googleConnected: boolean; googleEmail?: string; semester: MoraSettingsState['semester'] };
+  updateEmail: (email: string) => Promise<boolean>;
+  changePassword: (current: string, next: string) => Promise<void>;
+  toggleGoogle: () => Promise<boolean | null>;
+  clearFlags: () => Promise<void>;
+  signOut: () => Promise<void>;
   navigate: (page: YouScreen | 'dashboard') => void;
   signIn: () => void;
 };
 
 const button = 'inline-flex items-center justify-center gap-2 rounded-full border border-[#E5E5E5] bg-white px-4 py-2.5 text-xs font-medium hover:border-[#191919] cursor-pointer';
+function StudyStatus({ title, detail, retry, error = false, empty = false }: {
+  title: string; detail?: string; retry?: () => void; error?: boolean; empty?: boolean;
+}) {
+  const Icon = empty ? BarChart3 : CloudOff;
+  return (
+    <div className="you-status">
+      <span className="you-status-icon"><Icon size={17} aria-hidden="true" /></span>
+      <div className="min-w-0 flex-1 wrap-anywhere" role={error ? 'alert' : undefined}>
+        <strong>{title}</strong>
+        {detail && <small>{detail}</small>}
+      </div>
+      {retry && <button className={button} type="button" onClick={retry}>Retry</button>}
+    </div>
+  );
+}
 const primary = 'inline-flex items-center justify-center gap-2 rounded-full bg-[#140404] px-4 py-2.5 text-xs font-semibold text-white hover:opacity-85 cursor-pointer';
 const panelTitle = 'text-xl font-semibold tracking-[-0.3px]';
 const secondary = 'mt-1 text-xs leading-relaxed text-[#666666]';
@@ -102,89 +124,6 @@ function History({ attempts, takeReview, showResponses, goBack }: {
         </ul>
       ) : <p className={secondary}>Complete a quiz to see it here.</p>}
     </section>
-  );
-}
-
-function ProfileSettings({ profile, avatars, batch, canChooseBatch, chooseBatch, onSave, onUpload, onChange, exportRecovery, goBack }: {
-  profile: Profile; avatars: Avatar[]; batch: number | null; canChooseBatch: boolean; chooseBatch: () => void;
-  onSave: LiveYouProps['updateProfile']; onUpload: LiveYouProps['uploadAvatar']; onChange: (value: Profile) => void;
-  exportRecovery: LiveYouProps['exportRecovery']; goBack: () => void;
-}) {
-  const [draft, setDraft] = useState(profile);
-  const [message, setMessage] = useState('');
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  const field = 'mt-1 block w-full rounded-xl border border-[#E5E5E5] bg-[#F7F7F8] px-3 py-2.5 text-sm';
-
-  async function save(work: () => Promise<Profile | undefined>, keepEdits = false) {
-    setStatus('saving');
-    setMessage('');
-    try {
-      const next = await work();
-      if (!next) throw new Error('Could not save your profile. Try again.');
-      setDraft(previous => keepEdits ? { ...previous, avatar_icon: next.avatar_icon, avatar_style: next.avatar_style, avatar_url: next.avatar_url } : next);
-      onChange(next);
-      setStatus('saved');
-      setMessage('Profile saved.');
-    } catch (error) {
-      setStatus('error');
-      setMessage(error instanceof Error ? error.message : 'Could not save your profile. Try again.');
-    }
-  }
-  return (
-    <div className="space-y-6">
-      <section className="you-overview-card" aria-label="Profile settings">
-        <button type="button" className={`${button} mb-4`} onClick={goBack}>← Overview</button>
-        <h2 className={panelTitle}>Profile settings</h2>
-        <p className={secondary}>{batch ? `Intake batch: Batch ${batch}` : 'Intake batch not selected.'}</p>
-        {canChooseBatch && <button type="button" className={`${button} mt-3`} onClick={chooseBatch}>Choose your intake batch</button>}
-        <form className="mt-5 space-y-4" onSubmit={event => {
-          event.preventDefault();
-          const { display_name, avatar_style, avatar_icon, avatar_color, avatar_bg, avatar_url, public_profile, leaderboard_visible } = draft;
-          if (!display_name.trim()) { setStatus('error'); setMessage('Enter your display name.'); return; }
-          void save(() => onSave({ display_name: display_name.trim(), avatar_style, avatar_icon,
-            avatar_color, avatar_bg, avatar_url, public_profile, leaderboard_visible }));
-        }}>
-          <label className="block text-sm font-medium">Display name
-            <input className={field} required maxLength={80} value={draft.display_name} onChange={event => setDraft({ ...draft, display_name: event.target.value })} />
-          </label>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <label className="block text-sm font-medium">Built-in avatar
-              <select className={field} value={draft.avatar_url ? '' : draft.avatar_icon || 'initials'} onChange={event => {
-                const choice = avatars.find(item => item.id === event.target.value);
-                if (choice) setDraft({ ...draft, avatar_icon: choice.id, avatar_style: choice.style, avatar_url: '',
-                  avatar_color: choice.color || draft.avatar_color, avatar_bg: choice.bg || draft.avatar_bg });
-              }}>
-                {draft.avatar_url && <option value="" disabled>Uploaded photo</option>}
-                {avatars.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-              </select>
-            </label>
-            <label className="block text-sm font-medium">Avatar color
-              <input className="mt-1 block h-10 w-20" type="color" value={draft.avatar_color || '#8fa6f5'} onChange={event => setDraft({ ...draft, avatar_color: event.target.value })} />
-            </label>
-            <label className="block text-sm font-medium">Background color
-              <input className="mt-1 block h-10 w-20" type="color" value={draft.avatar_bg || '#182033'} onChange={event => setDraft({ ...draft, avatar_bg: event.target.value })} />
-            </label>
-          </div>
-          <label className="block text-sm font-medium">Upload a profile picture
-            <input className={field} type="file" accept="image/*" disabled={status === 'saving'} onChange={event => {
-              const input = event.currentTarget;
-              if (input.files?.length) void save(() => onUpload(input), true);
-            }} />
-          </label>
-          {draft.avatar_url && <button type="button" className={button} onClick={() => setDraft({ ...draft, avatar_url: '', avatar_icon: 'initials', avatar_style: 'basic' })}>Remove photo</button>}
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.public_profile ?? true}
-            onChange={event => setDraft({ ...draft, public_profile: event.target.checked })} /> Public profile</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.leaderboard_visible ?? true}
-            onChange={event => setDraft({ ...draft, leaderboard_visible: event.target.checked })} /> Show me on leaderboards</label>
-          <button type="submit" className={primary} disabled={status === 'saving'}>Save profile</button>
-          {message && <p className={secondary} role={status === 'error' ? 'alert' : 'status'}>{message}</p>}
-        </form>
-      </section>
-      <section className="you-overview-card">
-        <h2 className={panelTitle}>Offline recovery</h2>
-        <button type="button" className={`${button} mt-4`} onClick={exportRecovery}>Export offline recovery copy</button>
-      </section>
-    </div>
   );
 }
 
@@ -290,14 +229,14 @@ function Activity({ sessions, openHistory }: { sessions: Attempt[]; openHistory:
             </>
           )}
         </>
-      ) : <p className="my-5 text-sm text-[#666666]">No learning activity in this period.</p>}
+      ) : <StudyStatus title="No learning activity in this period." empty />}
       <button type="button" className={`${button} mt-5`} onClick={openHistory}>View quiz history <ArrowRight size={14} /></button>
     </section>
   );
 }
 
 function CoverageTrack({ coverage, label, color }: { coverage: Coverage | null; label: string; color: string }) {
-  if (!coverage) return <span className="rounded-full bg-[#F7F7F8] px-3 py-1 text-xs text-[#666666]">Coverage unavailable</span>;
+  if (!coverage) return <StudyStatus title="Coverage unavailable" />;
   if (coverage.total === 0) return <span className="text-xs text-[#666666]">No eligible questions</span>;
   return (
     <div className="space-y-1.5">
@@ -397,16 +336,15 @@ export function LiveYou(props: LiveYouProps) {
   if (!props.owner) return (
     <main className="mx-auto max-w-[980px] p-6">
       <section className="you-overview-card">
-        <h1 className={panelTitle}>Your study space</h1>
-        <p className={secondary}>Sign in to see your flags, activity and module progress.</p>
+        <h1 className={panelTitle}>{props.screen === 'profile' ? 'Settings' : 'Your study space'}</h1>
+        <p className={secondary}>{props.screen === 'profile' ? 'Sign in to manage your account and study data.' : 'Sign in to see your flags, activity and module progress.'}</p>
         <button className={`${primary} mt-4`} type="button" onClick={props.signIn}>Sign in</button>
       </section>
     </main>
   );
   if (!data) return (
     <section className="mx-auto max-w-[980px] p-6">
-      <p role="alert">Your study progress could not load.</p>
-      <button type="button" className={`${button} mt-3`} onClick={() => setRequest(request + 1)}>Retry</button>
+      <StudyStatus title="Your study progress could not load." detail="Try again to load your activity." retry={() => setRequest(request + 1)} error />
     </section>
   );
 
@@ -439,6 +377,66 @@ export function LiveYou(props: LiveYouProps) {
   const hasReview = props.screen === 'weakAreas' || (props.screen !== 'stats' && (flags.length > 0 || !!top));
   const goOverview = () => { setTab('Overview'); props.navigate('analytics'); };
   const avatar = data.avatars.find(item => item.id === data.profile.avatar_icon);
+  const avatarPreset = isBuiltInAvatar(data.profile.avatar_icon) ? data.profile.avatar_icon : '';
+  const legacyAvatar = avatar && avatar.id !== 'initials' ? avatar.icon : data.profile.display_name.trim().slice(0, 2).toUpperCase();
+
+  if (props.screen === 'profile') {
+    const account = props.readSettingsAccount();
+    const saveProfile = async (patch: Partial<Profile>) => {
+      const profile = await props.updateProfile(patch);
+      if (!profile) throw new Error('Could not save your profile. Try again.');
+      setData(previous => previous && { ...previous, profile });
+    };
+    return <MoraSettings
+      initialSettings={{ ...account, displayName: data.profile.display_name,
+        batch: data.batch === null ? '' : ('Batch ' + data.batch) as BatchOption,
+        avatarPreset, avatarBg: data.profile.avatar_bg || '#E0F2FE', avatarPhotoUrl: data.profile.avatar_url || null }}
+      googleEmail={account.googleEmail}
+      legacyAvatar={<span className="text-sm font-semibold" style={{ color: data.profile.avatar_color || '#140404' }}>{legacyAvatar}</span>}
+      onBack={goOverview}
+      onSignOut={props.signOut}
+      onSaveProfile={async (name, email) => {
+        const changedName = name !== data.profile.display_name;
+        if (changedName) await saveProfile({ display_name: name });
+        if (email !== account.email) {
+          try { return await props.updateEmail(email) ? 'Check your inbox to confirm the email change.' : 'Account details saved.'; }
+          catch (error) {
+            if (changedName) throw new Error('Display name saved. ' + (error instanceof Error ? error.message : 'Email change could not be requested.'));
+            throw error;
+          }
+        }
+        return 'Account details saved.';
+      }}
+      onSetBatch={async value => {
+        if (!data.batchAvailable) throw new Error('Batch settings are unavailable. Try again later.');
+        if (data.batch !== null) throw new Error('Your intake batch is set. Ask an admin to correct it.');
+        const batch = await props.setBatch(Number(value.replace('Batch ', '')));
+        setData(previous => previous && { ...previous, batch });
+        setBatchDialog(false);
+        return ('Batch ' + batch) as BatchOption;
+      }}
+      onUploadAvatar={async input => {
+        const profile = await props.uploadAvatar(input);
+        if (!profile?.avatar_url) throw new Error('Could not upload your profile picture. Try again.');
+        setData(previous => previous && { ...previous, profile });
+        return profile.avatar_url;
+      }}
+      onSaveAvatar={async (preset, background, keepPhoto) => {
+        const appearance: Partial<Profile> = { avatar_bg: background };
+        if (!keepPhoto && preset) Object.assign(appearance, { avatar_icon: preset, avatar_style: 'built-in', avatar_url: '' });
+        else if (!keepPhoto && data.profile.avatar_url) Object.assign(appearance, { avatar_icon: 'initials', avatar_style: 'initials', avatar_url: '' });
+        await saveProfile(appearance);
+      }}
+      onChangePassword={props.changePassword}
+      onGoogle={props.toggleGoogle}
+      onClearFlags={async () => {
+        await props.clearFlags();
+        setData(previous => previous && { ...previous, flags: [] });
+      }}
+      onExport={props.exportRecovery}
+    />;
+  }
+
   const milestones = (
     <section className="you-overview-card" aria-label="Milestones">
       <h2 className={panelTitle}>Milestones</h2>
@@ -474,7 +472,7 @@ export function LiveYou(props: LiveYouProps) {
           <span className="size-12 shrink-0 rounded-full text-white grid place-items-center overflow-hidden"
             style={{ background: data.profile.avatar_bg || '#140404', color: data.profile.avatar_color || '#fff' }}>
             {data.profile.avatar_url ? <img src={data.profile.avatar_url} alt="" className="size-full object-cover" /> :
-              avatar && avatar.id !== 'initials' ? avatar.icon : data.profile.display_name.trim().slice(0, 2).toUpperCase()}
+              avatarPreset ? <BuiltInAvatarGlyph preset={avatarPreset} /> : legacyAvatar}
           </span>
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-medium tracking-tight break-words">{data.profile.display_name}</h1>
@@ -497,14 +495,9 @@ export function LiveYou(props: LiveYouProps) {
             className={`border-b-2 pb-3 text-xs min-[380px]:text-sm cursor-pointer ${tab === value ? 'border-[#140404] font-semibold' : 'border-transparent text-[#666666]'}`}>{value}</button>
         ))}
       </nav>
-      {failure && <p role="alert" className="mb-4 text-sm">Could not refresh your progress. <button type="button" className="underline" onClick={() => setRequest(request + 1)}>Retry</button></p>}
+      {failure && <StudyStatus title="Could not refresh your progress." detail="Previously loaded activity is still available." retry={() => setRequest(request + 1)} error />}
       {props.screen === 'history' ? (
         <History attempts={data.attempts} takeReview={props.takeReview} showResponses={props.showResponses} goBack={goOverview} />
-      ) : props.screen === 'profile' ? (
-        <ProfileSettings profile={data.profile} avatars={data.avatars} batch={data.batch}
-          canChooseBatch={data.batch === null && data.batchAvailable} chooseBatch={() => setBatchDialog(true)}
-          onSave={props.updateProfile} onUpload={props.uploadAvatar} exportRecovery={props.exportRecovery}
-          onChange={profile => setData(previous => previous && ({ ...previous, profile }))} goBack={goOverview} />
       ) : tab === 'Overview' && (
         <div className="you-overview space-y-6 sm:space-y-8">
           {props.screen === 'analytics' && (flags.length > 0 || !data.flags) && (
@@ -517,7 +510,7 @@ export function LiveYou(props: LiveYouProps) {
                 {flags.length > 0 && <button className={button} type="button" onClick={() => { setFlagModule(''); setAllFlags(true); }}>Detailed view</button>}
               </div>
               {data.flags ? <div className="mt-4 grid gap-4 md:grid-cols-3">{flags.slice(0, 3).map(renderFlag)}</div>
-                : <p className={secondary}>Flags could not be loaded. <button type="button" className="underline" onClick={() => setRequest(request + 1)}>Retry</button></p>}
+                : <StudyStatus title="Flags could not be loaded." retry={() => setRequest(request + 1)} error />}
             </section>
           )}
           {!hasReview && activity}
@@ -531,8 +524,8 @@ export function LiveYou(props: LiveYouProps) {
             </div>
             {!smart ? <LoadingStudySection label="Loading Smart Practice…" /> : (
               <>
-                {!smart.complete && <p className={secondary}>Some Smart Practice priorities are unavailable. <button className="underline" type="button" onClick={() => setRequest(request + 1)}>Retry</button></p>}
-                {smart.complete && !top && <p className={secondary}>Complete some practice to see topics to revisit.</p>}
+                {!smart.complete && <StudyStatus title="Some Smart Practice priorities are unavailable." retry={() => setRequest(request + 1)} />}
+                {smart.complete && !top && <StudyStatus title="Complete some practice to see topics to revisit." empty />}
                 {!!smart.topics.length && <ol className="mt-4 divide-y divide-[#E5E5E5] border-t border-[#E5E5E5]">
                   {smart.topics.slice(0, 5).map((topic, index) => (
                     <li key={`${topic.subject}:${topic.unit}`} className="py-3 grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)_auto] items-center gap-3">
@@ -588,7 +581,7 @@ export function LiveYou(props: LiveYouProps) {
                   </div>
                 </li>
               ))}
-            </ul> : <p className={secondary}>No completed papers in your saved history yet.</p>}
+            </ul> : <StudyStatus title="No completed papers in your saved history yet." empty />}
           </section>
         </div>
       )}
@@ -602,7 +595,7 @@ export function LiveYou(props: LiveYouProps) {
                 <button type="button" className={value === board ? primary : button} aria-pressed={value === board}
                   key={value} onClick={() => setBoard(value)}>{value}</button>)}
             </div>
-            <p className={secondary}>{board} rankings are not available yet.</p>
+            <StudyStatus title={`${board} rankings are not available yet.`} />
             {data.batch === null && data.batchAvailable && <button className={`${button} mt-4`} type="button" onClick={() => setBatchDialog(true)}>Choose your intake batch</button>}
           </section>
           {props.screen !== 'achievements' && milestones}
@@ -632,7 +625,7 @@ export function LiveYou(props: LiveYouProps) {
             <header className="flex justify-between items-center gap-2"><h2 className={panelTitle}>{module.label}</h2>
               <button type="button" className={button} onClick={() => setModule(null)} aria-label="Close module mastery"><X size={16} /></button>
             </header>
-            {detailError ? <p role="alert">Module progress could not load. <button type="button" className="underline" onClick={() => setDetailRequest(detailRequest + 1)}>Retry</button></p>
+            {detailError ? <StudyStatus title="Module progress could not load." retry={() => setDetailRequest(detailRequest + 1)} error />
               : !detail ? <LoadingStudySection label="Loading module progress…" /> : (
                 <>
                   <CoverageTrack coverage={detail.coverage} label={module.label} color={module.color} />

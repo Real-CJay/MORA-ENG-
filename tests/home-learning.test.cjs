@@ -50,7 +50,10 @@ test('inventory deadline ignores a late response while releasing its verified pa
 function navigation(){
  const source=fs.readFileSync('quiz_app.js','utf8'),start=source.indexOf('let _homePracticeStart=null;'),end=source.indexOf('let _pathQuizStart',start),calls=[];
  const c=vm.createContext({state:{screen:'landing',currentSubject:null},authGeneration:1,_navigationEpoch:1,_pendingStudyEntry:false,getUserId:()=> 'student',isRemoteModule:()=>false,
-  openCurriculumModule:(_sem,_dept,key)=>{c._navigationEpoch++;c._pendingStudyEntry=true;c.state.screen='subjectHome';c.state.currentSubject=key},
+  openCurriculumModule:(_sem,_dept,key,_stream,afterEntry)=>{
+   c._navigationEpoch++;c._pendingStudyEntry=true;c.state.screen='subjectHome';c.state.currentSubject=key;
+   afterEntry(key);
+  },
   studyPathTopics:()=>[{unitKey:2,questionCount:40}],requestStudyPathQuiz:(...args)=>calls.push(args),openStudyPathSetup:()=>calls.push('mixed')});
  vm.runInContext(source.slice(start,end),c);return {c,calls,module:{key:'math',locations:[{semesterId:'sem1',available:true}]}};
 }

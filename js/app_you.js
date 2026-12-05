@@ -119,6 +119,7 @@
     if (active && active.owner === owner && active.generation === generation && active.host.isConnected) {
       active.props.ready = authReady;
       active.props.screen = screen;
+      active.host.classList.toggle('mora-account-settings', Boolean(owner && screen === 'profile'));
       if (screen !== 'history') active.host.querySelector('[slot="attempt-review"]')?.remove();
       window.MoraAccount.mountYou(active.host, active.props);
       return true;
@@ -126,6 +127,7 @@
     unmount();
     const host = document.createElement('div');
     host.className = 'mora-account';
+    host.classList.toggle('mora-account-settings', Boolean(owner && screen === 'profile'));
     app.replaceChildren(host);
     const current = () => {
       if (owner !== getUserId() || generation !== authGeneration || !host.isConnected) throw Error('Study view changed');
@@ -139,7 +141,7 @@
     };
     let learning, paperTargets = new Map(), pendingReview = null;
 
-    async function readFlags() {
+    async function readFlags(withPreview = true) {
       if (window._appSettings?.flags_enabled === false) return [];
       const { data, error } = await dbRun('You flags', () =>
         _sb.from('user_flags').select('subject,question_id').eq('user_id', owner).limit(1000));
@@ -155,6 +157,10 @@
         current();
         const ids = [...getFlaggedIds(key)];
         if (!ids.length) continue;
+        if (!withPreview) {
+          for (const id of ids) confirmed.push({ subject:key, id });
+          continue;
+        }
         let inventory;
         try { inventory = await scope(key); } catch (_) { current(); }
         const bundled = legacyQuestions(inventory?.subject);
@@ -166,6 +172,82 @@
         });
       }
       return confirmed;
+    }
+
+    function readSettingsAccount() {
+      const identity = authUser?.identities?.find(row => row.provider === 'google');
+      const semesters = window.MoraSemesterEnrollments?.snapshot();
+      const ids = semesters?.status === 'ready' ? [...new Set((semesters.records || []).map(row => row.semester_id))] : [];
+      const semester = ids.length === 1 ? /^sem([1-8])$/i.exec(ids[0]) : null;
+      return { email:authUser?.email || '', googleConnected:Boolean(identity), googleEmail:identity?.identity_data?.email || identity?.email,
+        semester:semester ? 'Semester ' + semester[1] : '' };
+    }
+
+    function settingsAuth(work) {
+      return runAuthMutation(async () => {
+        current();
+        if (!owner) throw Error('Sign in to manage your account.');
+        return work();
+      });
+    }
+
+    function updateSettingsEmail(email) {
+      return settingsAuth(async () => {
+        const { data, error } = await _sb.auth.updateUser({email}, {emailRedirectTo:location.origin + '/'});
+        current();
+        if (error) throw Error(_friendlyAuthError(error));
+        if (data?.user?.id === owner) setAuthUser(data.user);
+        return data?.user?.email !== email;
+      });
+    }
+
+    function changeSettingsPassword(currentPassword, password) {
+      return settingsAuth(async () => {
+        const { error } = await _sb.auth.updateUser({current_password:currentPassword,password});
+        current();
+        if (error) throw Error(_friendlyAuthError(error));
+      });
+    }
+
+    function toggleSettingsGoogle() {
+      return settingsAuth(async () => {
+        const { data, error } = await _sb.auth.getUser();
+        current();
+        if (error || data?.user?.id !== owner) throw Error('Could not verify your sign-in methods. Try again.');
+        const identities = data.user.identities || [];
+        const google = identities.find(row => row.provider === 'google');
+        if (google) {
+          if (identities.length < 2) throw Error('Add another sign-in method before disconnecting Google.');
+          const { error:unlinkError } = await _sb.auth.unlinkIdentity(google);
+          current();
+          if (unlinkError) throw Error(_friendlyAuthError(unlinkError));
+          setAuthUser({...data.user,identities:identities.filter(row => row !== google)});
+          return false;
+        }
+        const { data:link, error:linkError } = await _sb.auth.linkIdentity({
+          provider:'google', options:{redirectTo:location.origin + '/',skipBrowserRedirect:true}
+        });
+        current();
+        if (linkError || !link?.url) throw Error(linkError ? _friendlyAuthError(linkError) : 'Google connection is unavailable.');
+        location.assign(link.url);
+        return null;
+      });
+    }
+
+    async function clearSettingsFlags() {
+      current();
+      if (window._appSettings?.flags_enabled === false) throw Error('Question flags are unavailable.');
+      const flags = await readFlags(false);
+      current();
+      if (!flags) throw Error('Could not verify all flagged questions. Try again.');
+      const subjects = new Set();
+      for (const { subject, id } of flags) {
+        if (!isFlagged(subject,id)) continue;
+        toggleFlag(subject,id);
+        subjects.add(subject);
+      }
+      await Promise.all([...subjects].map(key => dbLoadFlags(key)));
+      current();
     }
 
     async function load(retry) {
@@ -305,6 +387,9 @@
       updateProfile:patch=>{current();return updateProfileSetting(patch,true);},
       uploadAvatar:input=>{current();return uploadProfileAvatar(input,true);},
       exportRecovery:()=>{current();return downloadProgressRecovery();},
+      readSettingsAccount, updateEmail:updateSettingsEmail, changePassword:changeSettingsPassword,
+      toggleGoogle:toggleSettingsGoogle, clearFlags:clearSettingsFlags,
+      signOut:()=>{current();return authSignOut();},
       navigate:navigateDesktopPage,signIn:()=>showAuthModal('login') };
     active = { host, owner, generation, props };
     window.MoraAccount.mountYou(host, props);

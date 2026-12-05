@@ -43,6 +43,11 @@ body {
   background: var(--mora-loading-fill, #f0f0f1);
 }
 
+.you-status { display:flex; align-items:center; gap:10px; margin-top:12px; padding:9px 12px; min-height:48px; border:1px solid #e5e5e5; border-radius:20px; background:#f8f8f8; font-size:13px; line-height:1.45; }
+.you-status-icon { display:grid; place-items:center; flex:none; width:28px; height:28px; border-radius:50%; color:#53545a; background:#fff; }
+.you-status strong { font-weight:600; }
+.you-status small { display:block; color:#595959; font-size:12px; }
+
 .you-coverage-meter {
   appearance: none;
   display: block;

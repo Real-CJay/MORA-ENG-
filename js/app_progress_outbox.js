@@ -123,7 +123,11 @@
       link.href = url; link.download = 'mora-offline-recovery.json';
       document.body.appendChild(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) { window.alert('Recovery export failed: ' + error.message); }
+    } catch (error) {
+      const message = 'Recovery export failed. ' + error.message;
+      if (typeof showAuthToast === 'function') showAuthToast(message, 'danger');
+      else window.alert(message);
+    }
   };
   window.MoraProgressOutbox = { enqueue, pending, flush, preserveLegacy, exportRecovery, getOrCreateImport, configure };
 })();

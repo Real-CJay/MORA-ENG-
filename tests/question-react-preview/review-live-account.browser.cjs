@@ -5,13 +5,14 @@ const { chromium } = require(process.env.MORA_PLAYWRIGHT_MODULE ??
   path.join(process.env.USERPROFILE, '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright-core'));
 
 const base = 'http://127.0.0.1:4280';
-const output = '.local-reports/live-account-v200';
+const homeFixtureOrigin = process.env.MORA_HOME_TEST_ORIGIN;
+const output = '.local-reports/live-account-v202';
 const viewports = [[732, 774], [1440, 900], [1920, 997], [1246, 774], [1024, 768], [390, 844], [360, 800]];
 
 async function fixture(page) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.origin !== base) return route.abort();
+    if (url.origin !== base && url.origin !== homeFixtureOrigin) return route.abort();
     if (url.pathname.startsWith('/subject_data/')) return route.fulfill({ contentType:'text/javascript', body:'' });
     return route.continue();
   });
@@ -20,6 +21,7 @@ async function fixture(page) {
       id: '00000000-0000-4000-8000-000000000111',
       email: 'student@example.test', user_metadata:{ display_name:'Synthetic Student' }, created_at:new Date().toISOString()
     };
+    user.identities = [{provider:'email',id:'fixture-email'},{provider:'google',id:'fixture-google',identity_data:{email:'study@example.test'}}];
     const session = { user, access_token:'synthetic' };
     const calls = window.accountFixtureCalls = [];
     window.accountFixtureCase = 'ready';
@@ -93,13 +95,39 @@ async function fixture(page) {
         },
         auth:{
           getSession:async()=>({data:{session:null},error:null}),
+          getUser:async()=>({data:{user},error:null}),
           onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),
           signUp:async input=>{calls.push(['signup',input.options.data]);return {data:{user,session:null},error:null};},
           signInWithPassword:async ({password})=>password==='bad-demo'
             ? {data:null,error:{message:'Invalid login credentials',status:400}}
             : {data:{user,session},error:null},
+          signOut:async()=>{calls.push(['signout']);return {error:null};},
+          updateUser:async values=>{
+            if (values.current_password !== undefined) {
+              const valid = values.current_password === 'test-only-secret' && values.password === 'new-test-only-secret';
+              calls.push(['password',valid]);
+              if (!valid) return {data:null,error:{message:'Current password is incorrect.'}};
+            } else if (values.email) {
+              calls.push(['email',values.email]);
+              return {data:{user:{...user,new_email:values.email}},error:null};
+            } else if (values.data) Object.assign(user.user_metadata,values.data);
+            return {data:{user},error:null};
+          },
+          unlinkIdentity:async identity=>{
+            calls.push(['unlink',identity.provider]);
+            user.identities=user.identities.filter(row=>row.id!==identity.id);
+            return {error:null};
+          },
+          linkIdentity:async input=>{
+            calls.push(['link',input.provider]);
+            return {data:null,error:{message:'Google connection is unavailable.'}};
+          },
           resetPasswordForEmail:async email=>{calls.push(['recovery',email]);await new Promise(resolve=>setTimeout(resolve,600));return {data:{},error:null};}
         },
+        storage:{from:()=>({
+          upload:async (_path,image)=>{calls.push(['upload',image.type]);return {error:null};},
+          getPublicUrl:()=>({data:{publicUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4ioAAAAASUVORK5CYII='}})
+        })},
         functions:{invoke:async()=>({data:null,error:null})}
       };
     } };
@@ -117,7 +145,7 @@ async function review(browser, [width,height]) {
     await page.goto(base+'/analytics');
     const button = name => page.getByRole('button',{name,exact:true});
     const snapshots=[];
-    async function capture(surface,state,area) {
+    async function capture(surface,state,area,role='student') {
       const observations=await area.evaluate(async el=>{
         const style=getComputedStyle(el);
         const faces=await document.fonts.load('400 16px "Mora Inter"');
@@ -134,7 +162,7 @@ async function review(browser, [width,height]) {
       assert.ok(observations.fontLoaded&&observations.noPageOverflow, `${surface}/${state}: ${JSON.stringify(observations)}`);
       const file=`${output}/${surface}-${state}-${width}x${height}.png`;
       await page.screenshot({ path:file,animations:'disabled' });
-      snapshots.push({ surface,state,viewport:[width,height],file,observations });
+      snapshots.push({ surface,state,viewport:[width,height],file,observations,role });
     }
     await page.locator('#app .mora-account').getByRole('button',{name:'Sign in',exact:true}).click();
     const account=page.getByRole('dialog',{name:'Mora account'});
@@ -262,8 +290,10 @@ async function review(browser, [width,height]) {
     await toggle.press('Enter');
     assert.equal(await settings.evaluate(el=>el===document.activeElement && el.matches(':focus-visible')),true);
     await settings.click();
-    const menuDialog = page.getByRole('dialog',{name:'Settings'});
-    await menuDialog.getByRole('button',{name:'Close',exact:true}).click();
+    await page.getByRole('heading',{name:'Settings',exact:true}).waitFor();
+    assert.match(page.url(),/\/profile$/);
+    assert.equal(await page.locator('#moraHeaderPlaceholder[open]').count(),0);
+    await page.getByRole('button',{name:'Back',exact:true}).click();
 
     if(width===1440) {
       await page.evaluate(()=>setThemePreference('dark'));
@@ -295,6 +325,7 @@ async function review(browser, [width,height]) {
       await page.keyboard.press('Escape');
       await button('Modules & Papers').click();
     }
+    await button('Modules & Papers').click();
     await you.getByRole('button',{name:/Materials Science.*completed attempts/}).click();
     const mastery=page.getByRole('dialog',{name:'Module mastery'});
     const coverage=mastery.getByRole('progressbar',{name:/Materials Science question coverage/});
@@ -302,10 +333,10 @@ async function review(browser, [width,height]) {
     assert.equal(await coverage.evaluate(el=>el.position),1/5);
     await page.keyboard.press('Escape');
     await mastery.waitFor({state:'hidden'});
-    await button('Leaderboards').click();
-    await button('Choose your intake batch').click();
-    await prompt.getByRole('combobox').selectOption('23');
-    await prompt.getByRole('button',{name:'Save batch'}).click();
+    await you.getByRole('button',{name:'Profile settings',exact:true}).click();
+    await you.getByRole('combobox',{name:'Intake batch'}).selectOption('Batch 23');
+    await page.getByRole('status').getByText('Intake batch set to Batch 23.').waitFor();
+    await button('Back').click();
     await you.getByText('Batch 23',{exact:true}).waitFor();
     assert.equal(await profileDetails.locator('span').count(),1);
     assert.deepEqual(await page.evaluate(()=>window.accountFixtureCalls.at(-1)),['set_student_intake',23]);
@@ -326,20 +357,79 @@ async function review(browser, [width,height]) {
     },url);
     for (const [url, heading] of [
       ['/achievements','Milestones'], ['/leaderboards','Leaderboards'], ['/stats','Learning activity'],
-      ['/weak-areas','Most Attention Needed'], ['/history','Quiz history'], ['/profile','Profile settings']
+      ['/weak-areas','Most Attention Needed'], ['/history','Quiz history'], ['/profile','Student profile']
     ]) {
       await visit(url);
       await you.getByRole('heading',{name:heading,exact:true}).waitFor();
       assert.equal(await page.locator('#desktopSectionNav').evaluate(el=>el.hidden && !el.children.length),true);
       assert.equal(await page.locator('#app .lp-page').count(),0);
-      assert.equal(await you.getByRole('navigation',{name:'You sections'}).getByRole('button').count(),3);
+      const nav = you.getByRole('navigation',{name:url==='/profile'?'Settings sections':'You sections'});
+      assert.equal(await nav.getByRole('button').count(),url==='/profile'?4:3);
       if (['/achievements','/profile','/history'].includes(url)) await capture('you',url.slice(1),you);
     }
     await you.getByLabel('Display name',{exact:true}).fill('Updated Synthetic Student');
-    await button('Save profile').click();
-    await you.getByText('Profile saved.',{exact:true}).waitFor();
+    await button('Save changes').click();
+    const savedToast=page.getByRole('status').filter({hasText:'Account details saved.'});
+    await savedToast.waitFor();
+    if (width===1440 || mobile) await capture('settings','save-toast',savedToast);
+    if (width===1440) {
+      await you.getByLabel('Email address',{exact:true}).fill('new@example.test');
+      await button('Save changes').click();
+      await page.getByRole('status').getByText('Check your inbox to confirm the email change.').waitFor();
+      assert.deepEqual(await page.evaluate(()=>window.accountFixtureCalls.at(-1)),['email','new@example.test']);
+      await you.getByRole('combobox',{name:'Intake batch'}).selectOption('Batch 24');
+      await page.getByRole('alert').getByText('Your intake batch is set. Ask an admin to correct it.').waitFor();
+      assert.equal(await you.getByRole('combobox',{name:'Intake batch'}).inputValue(),'Batch 23');
+      await you.getByRole('button',{name:'Disconnect',exact:true}).click();
+      await you.getByText('Not connected',{exact:true}).waitFor();
+      await you.getByRole('button',{name:'Connect',exact:true}).click();
+      await page.getByRole('alert').getByText('Google connection is unavailable.').waitFor();
+      await you.getByRole('button',{name:'Change password',exact:true}).click();
+      await you.getByPlaceholder('Current password',{exact:true}).fill('wrong-test-only-secret');
+      await you.getByPlaceholder('New password (min 6 chars)',{exact:true}).fill('new-test-only-secret');
+      await you.getByRole('button',{name:'Update password',exact:true}).click();
+      await you.getByText('Current password is incorrect.',{exact:true}).waitFor();
+      await you.getByPlaceholder('Current password',{exact:true}).fill('test-only-secret');
+      await you.getByRole('button',{name:'Update password',exact:true}).click();
+      await page.getByRole('status').getByText('Password updated successfully.').waitFor();
+    }
+    if (width===1440 || mobile) {
+      const avatar = you.getByRole('button',{name:'Change avatar',exact:true}).last();
+      await avatar.click();
+      const picker=page.getByRole('dialog',{name:'Customize avatar'});
+      await picker.waitFor();
+      await capture('settings','avatar',picker);
+      if (width===1440) {
+        await picker.locator('input[type=file]').setInputFiles({
+          name:'synthetic-avatar.png',mimeType:'image/png',
+          buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4ioAAAAASUVORK5CYII=','base64')
+        });
+        await picker.getByRole('button',{name:'Remove photo',exact:true}).waitFor();
+        assert.deepEqual(await page.evaluate(()=>window.accountFixtureCalls.at(-1)),['upload','image/png']);
+      }
+      await picker.getByRole('button',{name:'Shinobi',exact:true}).click();
+      await picker.getByRole('button',{name:'Done',exact:true}).click();
+      await page.getByRole('status').getByText('Avatar saved.').waitFor();
+      assert.equal(await page.evaluate(()=>userProfile.avatar_icon),'shinobi');
+      assert.equal(await avatar.evaluate(el=>el===el.getRootNode().activeElement),true);
+    }
+    await you.getByRole('button',{name:'Quiz & Study',exact:true}).click();
+    await you.getByRole('heading',{name:'Daily question goal'}).waitFor();
+    if (width===1440 || mobile) await capture('settings','quiz',you);
+    await you.getByRole('button',{name:'Notifications',exact:true}).click();
+    await you.getByRole('heading',{name:'Study reminders'}).waitFor();
+    if (width===1440) {
+      await you.getByRole('switch').first().click();
+      await page.getByRole('alert').getByText('Scheduled study reminders are unavailable.').waitFor();
+      assert.equal(await you.getByRole('switch').first().getAttribute('aria-checked'),'false');
+    }
+    await you.getByRole('button',{name:'Data & Reset',exact:true}).click();
+    const exportButton=you.getByRole('button',{name:'Download JSON'});
+    const downloadPromise=page.waitForEvent('download');
+    await exportButton.click();
+    assert.equal((await downloadPromise).suggestedFilename(),'mora-offline-recovery.json');
+    await button('Back').click();
     await you.getByRole('heading',{name:'Updated Synthetic Student'}).waitFor();
-    await button('← Overview').click();
     await you.getByRole('heading',{name:'Learning activity'}).waitFor();
 
     if(width===1440) {
@@ -384,6 +474,94 @@ async function review(browser, [width,height]) {
       await button('Detailed view').click();
       await page.getByRole('dialog',{name:'Flagged questions'}).getByRole('button',{name:'Practice →',exact:true}).first().click();
       await page.waitForFunction(()=>state.screen==='quiz'&&state.questions.length===1&&state.questions[0].id==='you-sample-1');
+      await page.evaluate(()=>navigateDesktopPage('analytics'));
+      await page.locator('#routeLeaveQuizPrompt').getByRole('button',{name:'Quit',exact:true}).click();
+      await you.getByRole('navigation',{name:'You sections'}).waitFor();
+    }
+    if (width===1440 || mobile) {
+      await page.evaluate(()=>{
+        Object.defineProperty(navigator,'onLine',{ configurable:true, value:false });
+        window.dispatchEvent(new Event('offline'));
+      });
+      const offline=page.locator('#offlineBanner');
+      await offline.waitFor();
+      await capture('settings','offline-toast',offline);
+      await page.evaluate(()=>{
+        delete navigator.onLine;
+        window.dispatchEvent(new Event('online'));
+      });
+      await offline.waitFor({state:'hidden'});
+      await page.locator('#authToast').getByText('Back online',{exact:true}).waitFor();
+      await page.evaluate(()=>{
+        const install=new Event('beforeinstallprompt',{cancelable:true});
+        install.prompt=()=>{window.accountFixtureCalls.push(['install']);};
+        install.userChoice=Promise.resolve({outcome:'accepted'});
+        window.dispatchEvent(install);
+        window.dispatchEvent(new Event('mora-quiz-completed'));
+      });
+      const install=page.locator('#pwaInstallPrompt');
+      await install.waitFor();
+      const dismiss=install.getByRole('button',{name:'Dismiss install message'});
+      assert.equal(await dismiss.evaluate(el=>el.getBoundingClientRect().right<=document.documentElement.clientWidth),true);
+      await capture('settings','install-toast',install);
+      assert.equal(await page.locator('#pwaInstallNavBtn').isVisible(),true);
+      await install.getByRole('button',{name:'Install',exact:true}).click();
+      await install.waitFor({state:'detached'});
+      assert.deepEqual(await page.evaluate(()=>window.accountFixtureCalls.at(-1)),['install']);
+      await visit('/profile');
+      if (width===1440) {
+        await you.getByRole('button',{name:'Data & Reset',exact:true}).click();
+        await you.getByRole('button',{name:'Clear flags',exact:true}).click();
+        const confirmation = page.getByRole('dialog',{name:'Confirm settings action'});
+        await confirmation.getByRole('button',{name:'Clear flags',exact:true}).click();
+        await confirmation.waitFor({state:'hidden'});
+        await page.getByRole('status').getByText('Flagged questions cleared.').waitFor();
+        await button('Back').click();
+        await you.getByRole('heading',{name:'Learning activity'}).waitFor();
+        assert.equal(await you.getByRole('heading',{name:/Flagged questions/}).count(),0);
+        await visit('/profile');
+      }
+      await button('Sign out').click();
+      await page.locator('#authToast').getByText('Signed out of Mora',{exact:true}).waitFor();
+      assert.deepEqual(await page.evaluate(()=>window.accountFixtureCalls.at(-1)),['signout']);
+    }
+    if (homeFixtureOrigin && (width===1440 || width===1024 || mobile)) {
+      await page.goto(homeFixtureOrigin+'/home-chat-test');
+      const coverage=page.locator('.home-module-card:not([data-home-ghost]) .home-coverage');
+      await coverage.getByRole('progressbar',{name:'Progress',exact:true}).waitFor();
+      assert.equal(await coverage.locator('.home-meter > i').count(),1);
+      await page.evaluate(()=>{
+        window.fixtureModuleLoads=0;
+        homeFixture.set({
+          ownerKey:'fixture-unverified-progress',
+          modules:data.modules.map(module=>({...module,coverage:null,detailReady:false})),
+          progressUnknown:true,
+          loadModule:async ()=>{
+            if (++window.fixtureModuleLoads === 1) return {coverage:null,historyUnavailable:true};
+            return {coverage:{attempted:2,total:8,percent:25},historyUnavailable:false};
+          }
+        });
+      });
+      const retry=coverage.getByRole('button',{name:'Retry',exact:true});
+      await retry.waitFor();
+      assert.equal(await coverage.locator('.home-meter').count(),0);
+      assert.equal(await page.locator('.study-home-activity .demo-home-count').count(),0);
+      await capture('home','coverage-unknown',coverage.locator('.mora-fallback'),'admin');
+      await retry.click();
+      await coverage.getByRole('progressbar',{name:'Progress',exact:true}).waitFor();
+      assert.match(await coverage.textContent(),/2 \/ 8/);
+      if (width===1440) {
+        await page.evaluate(()=>homeFixture.set({ownerKey:'fixture-empty',signedIn:true,modules:[],loadModule:null,progressUnknown:false}));
+        await page.getByRole('button',{name:'Choose your modules'}).waitFor();
+        await capture('home','empty',page.locator('.home-empty-feature'),'admin');
+        await page.evaluate(()=>homeFixture.set({ownerKey:'fixture-guest',signedIn:false}));
+        await page.locator('.home-empty-feature').getByRole('button',{name:'Sign in',exact:true}).waitFor();
+        await capture('home','guest',page.locator('.home-empty-feature'),'guest');
+        await page.evaluate(()=>homeFixture.set({ownerKey:'fixture-loading',signedIn:true,pending:true}));
+        const skeleton=page.locator('#app [data-home-loading]');
+        await skeleton.waitFor();
+        await capture('home','loading',skeleton,'admin');
+      }
     }
     assert.deepEqual(failures,[]);
     console.log(`Brave ${width}×${height}: actual routes, real UI, synthetic auth and study responses passed`);
@@ -414,6 +592,23 @@ async function review(browser, [width,height]) {
       await fallback.getByRole('heading',{name:'Sign in could not load'}).waitFor();
       assert.equal(await fallback.locator('#authModal input').count(),0);
     } finally { await fallback.close(); }
+    const update=await browser.newPage({serviceWorkers:'block'});
+    try {
+      await fixture(update);
+      await update.addInitScript(()=>{
+        const registration=new EventTarget();
+        registration.waiting={postMessage:command=>{window.fixtureWorkerCommand=command;}};
+        const worker=new EventTarget();
+        worker.controller={};
+        worker.register=async()=>registration;
+        Object.defineProperty(navigator,'serviceWorker',{value:worker});
+      });
+      await update.goto(base+'/analytics');
+      const updateBanner=update.locator('#updateBanner');
+      await updateBanner.getByRole('button',{name:'Update now'}).click();
+      await updateBanner.getByText('Updating Mora…',{exact:true}).waitFor();
+      assert.deepEqual(await update.evaluate(()=>window.fixtureWorkerCommand),{type:'SKIP_WAITING'});
+    } finally { await update.close(); }
     fs.writeFileSync(`${output}/browser-observations.json`,JSON.stringify(captures,null,2));
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

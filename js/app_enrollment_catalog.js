@@ -216,11 +216,12 @@
     }).join('');
     const published = ['server','cache'].includes(data.status?.source);
     const curriculumNotice = data.status?.loading&&!published?'<p role="status">Loading published curriculum…</p>':
-      !published||data.status?.error?`<p role="status">${cards?'Showing available offline curriculum.':'Published curriculum is unavailable.'}
-        <button type="button" class="btn-home" data-catalog-curriculum-retry>Retry curriculum</button></p>`:'';
+      !published||data.status?.error?`<div class="mora-fallback"><span class="mora-status-icon" aria-hidden="true"></span>
+        <span class="mora-status-copy" role="status">${cards?'Showing available offline curriculum.':'Published curriculum is unavailable.'}</span>
+        <button type="button" data-catalog-curriculum-retry>Retry curriculum</button></div>`:'';
     return `<div class="modules-page enrollment-catalog"><div class="modules-intro"><a class="modules-return" href="/dashboard" data-catalog-dashboard>← Back to My Modules</a><h1>Browse Modules</h1><p>Choose a semester, join it, then select your modules. Automatic modules can be removed.</p></div>
-      ${se.error?`<p role="status">${escape(se.error)} <button type="button" data-semester-retry>Retry</button></p>`:''}
-      ${enrollment?.error?`<p role="status">${escape(enrollment.error)} <button type="button" data-enrollment-retry>Retry enrollment</button></p>`:''}
+      ${se.error?`<div class="mora-fallback"><span class="mora-status-icon" aria-hidden="true"></span><span class="mora-status-copy" role="status">${escape(se.error)}</span><button type="button" data-semester-retry>Retry</button></div>`:''}
+      ${enrollment?.error?`<div class="mora-fallback"><span class="mora-status-icon" aria-hidden="true"></span><span class="mora-status-copy" role="status">${escape(enrollment.error)}</span><button type="button" data-enrollment-retry>Retry enrollment</button></div>`:''}
       ${curriculumNotice}<div class="modules-semesters">${cards||(curriculumNotice?'':'<p>No published semesters are available.</p>')}</div></div>`;
   }
   // Keep the earlier pure helpers available to older tooling; the app uses the semester-first view.

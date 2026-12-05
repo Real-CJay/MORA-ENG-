@@ -105,6 +105,11 @@
 
   function activity(data) {
     const unknown = data.progressUnknown;
+    if (unknown) return '<aside class="study-home-activity"><h2>Study activity</h2>'+
+      '<div class="mora-fallback home-activity-unavailable" data-tone="'+(window.navigator?.onLine===false?'offline':'unavailable')+'">'+
+      '<span class="mora-status-icon" aria-hidden="true"></span><div class="mora-status-copy">'+
+      '<strong>Activity unavailable</strong><small>Your streak and statistics will appear when your progress loads.</small></div></div>'+
+      (data.progressNotice||'')+'<button type="button" data-desktop-home-route="analytics">View activity →</button></aside>';
     const ui = window.MoraDesktopUI;
     const range = ui?.periodRange('Week');
     const week = range && data.sessions ? ui.aggregate(data.sessions, range) : null;
@@ -114,8 +119,8 @@
       const done = week.days.has([date.getFullYear(), date.getMonth(), date.getDate()].join('-'));
       return '<div role="listitem" aria-label="'+day+(done?': practiced':': no practice')+'"><span aria-hidden="true">'+day[0]+'</span><b aria-hidden="true" class="'+(done?'done':'')+'">'+(done?'✓':'')+'</b></div>';
     }).join('') + '</div>' : '';
-    const count = unknown ? '—' : number(data.streak);
-    const accuracy = unknown || !Number(data.answered) || data.accuracy === null ? '—' : number(data.accuracy)+'%';
+    const count = number(data.streak);
+    const accuracy = !Number(data.answered) || data.accuracy === null ? '—' : number(data.accuracy)+'%';
     const ratio = accuracy==='—'?null:Math.max(0,Math.min(100,Number(data.accuracy)));
     return '<aside class="study-home-activity"><div class="demo-home-count"><strong>'+count+
       '</strong><div>DAY STREAK<small>KEEP IT UP!</small></div></div>'+calendar.replaceAll('✓',bolt)+
@@ -123,7 +128,7 @@
       '<div class="home-accuracy-line"><span class="study-activity-bars" aria-hidden="true">'+
       '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="2" y="12" width="5" height="10" rx="1"/><rect x="9.5" y="3" width="5" height="19" rx="1"/><rect x="17" y="8" width="5" height="14" rx="1"/></svg></span>'+
       meter(ratio,'Accuracy')+'</div><div class="demo-home-totals">'+
-      '<div><img src="/assets/mora-design/v1/home-bulb.svg" alt=""><div><strong>'+(unknown?'—':number(data.answered))+'</strong><span>QUESTIONS</span></div></div>'+
+      '<div><img src="/assets/mora-design/v1/home-bulb.svg" alt=""><div><strong>'+number(data.answered)+'</strong><span>QUESTIONS</span></div></div>'+
       '<div><div><strong>'+accuracy.replace('%','<small>%</small>')+'</strong><span>ACCURACY</span></div><img src="/assets/mora-design/v1/home-target.svg" alt=""></div></div>'+(data.progressNotice||'')+
       (data.manualTotal?'<p class="study-home-note">Manual work: '+number(data.manualCompleted)+' / '+number(data.manualTotal)+' completed. Tracked separately.</p>':'')+
       '<button type="button" data-desktop-home-route="analytics">View activity →</button></aside>';
@@ -153,7 +158,7 @@
   function panel(module) {
     const [color,ink,tint,border='#C7D2FE',bar=color,button=ink]=window.MoraDesktopUI?.moduleTheme(module.key,module.label)||module.palette||['#3B5BFF','#253ECC','#EEF2FF'];
     const c=module.coverage, loading=loads.get(module.key)==='loading', failed=loads.get(module.key)==='error';
-    const total=c?.total??module.questionCount;
+    const offline=window.navigator?.onLine===false;
     const topics=module.topics||[], chosen=topicChoices.get(module.key)||module.featuredKey||topics[0]?.key;
     const topic=topics.find(t=>t.key===chosen), mixed=chosen==='mixed';
     const unitNumber=Number(topic?.unitKey);
@@ -163,11 +168,21 @@
     const preview=window.MoraHomeModel?.windowTopics(topics,topic?.key)||topics.slice(0,4);
     const rows=preview.map(t=>'<button type="button" data-home-topic="'+escape(t.key)+'" aria-pressed="'+(chosen===t.key)+'">'+topicPlatform(chosen===t.key)+'<span class="home-topic-label">'+escape(t.label)+'</span><i aria-label="'+(t.completed?'All questions attempted':'Available')+'">'+(t.completed?'✓':'')+'</i></button>').join('')+
       (topics.length?'<button type="button" data-home-topic="mixed" aria-pressed="'+mixed+'">'+topicPlatform(mixed)+'<span class="home-topic-label">Mixed practice</span><i aria-hidden="true"></i></button>':'');
+    const progress = c
+      ? '<div><span>PROGRESS</span><strong>'+number(c.attempted)+' / '+number(c.total)+' Q’S</strong></div>'+meter(c.percent,'Progress')+
+        (failed?'<p class="home-progress-status" role="status">Previously loaded progress <button type="button" data-home-inventory-retry>Retry</button></p>':'')
+      : '<div class="mora-fallback" data-tone="'+(offline?'offline':'unavailable')+'"><span class="mora-status-icon" aria-hidden="true"></span>'+
+        '<span class="mora-status-copy" role="status"><strong>'+(loading?'Syncing your progress…':offline?'Offline mode':'Progress unavailable')+
+        '</strong>'+(!loading&&offline?'<small>Reconnect to check your progress.</small>':'')+'</span>'+
+        (failed?'<button type="button" data-home-inventory-retry>Retry</button>':'')+'</div>';
+    const topicState = loading
+      ? '<p class="study-menu-status" role="status">Preparing your topics…</p><div class="home-topics-skeleton" aria-hidden="true"></div>'
+      : '<div class="mora-fallback"><span class="mora-status-icon" aria-hidden="true"></span>'+
+        '<span class="mora-status-copy" role="status">'+(failed?'Topic practice could not load.':'No topic practice is available yet.')+'</span></div>';
     return '<article class="study-home-continue home-module-card" style="--home-color:'+color+';--home-ink:'+ink+';--home-tint:'+tint+';--home-border:'+border+';--home-bar:'+bar+';--home-button:'+button+'">'+
       '<div class="home-module-content"><span class="home-module-kicker">'+bolt+' UP NEXT</span><div class="home-title-slot"><h2>'+escape(module.label||module.key)+'</h2><p class="home-module-context">'+context+'</p></div>'+
-      '<div class="home-coverage" '+(loading?'aria-busy="true"':'')+'><div><span>PROGRESS</span><strong>'+ (c?number(c.attempted):'—')+' / '+(total==null?'—':number(total))+' Q’S</strong></div>'+meter(c?.percent??null,'Progress')+
-      '<p class="home-progress-status" role="status">'+(!c&&!loading?'Progress unavailable.':'')+(failed?' <button type="button" data-home-inventory-retry>Retry</button>':'')+'</p></div>'+
-      '<div class="home-topic-preview" data-home-topics="'+escape(module.key)+'" role="group" tabindex="0" aria-label="Topic Mastery. Scroll to browse topics.">'+(rows||'<p role="status">'+(loading?'Preparing your topics…':failed?'Topic practice could not load.':'No topic practice is available yet.')+'</p>')+'</div>'+
+      '<div class="home-coverage" '+(loading?'aria-busy="true"':'')+'>'+progress+'</div>'+
+      '<div class="home-topic-preview" data-home-topics="'+escape(module.key)+'" role="group" tabindex="0" aria-label="Topic Mastery. Scroll to browse topics.">'+(rows||topicState)+'</div>'+
       '<div class="home-module-actions"><button type="button" class="home-module-open" data-home-practice="'+escape(module.key)+'" '+(!topics.length?'disabled':'')+'>Continue Practice →</button><button type="button" data-desktop-home-route="enrollmentCatalog">Browse modules</button></div></div></article>';
   }
   function positionCarousel(root) {

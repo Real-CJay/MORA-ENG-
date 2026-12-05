@@ -59,7 +59,7 @@
     } catch (error) {
       console.warn('Offline progress retained for retry:', error.message);
       if (!pendingNoticeShown && typeof showAuthToast === 'function') {
-        showAuthToast('Cloud sync is pending. Do not clear browser data; retry when storage and connection are available.');
+        showAuthToast('Cloud sync is pending. Do not clear browser data; retry when storage and connection are available.', 'warning');
         pendingNoticeShown = true;
       }
     } finally {
@@ -94,20 +94,16 @@
   }
 
   function showInstallPromptCard() {
-    if (!deferredInstallPrompt || isStandalone() || document.getElementById('pwaInstallPrompt')) return;
+    if (!deferredInstallPrompt || isStandalone() || isActiveQuiz() || document.getElementById('pwaInstallPrompt')) return;
     const count = parseInt(localStorage.getItem(COMPLETED_COUNT_KEY) || '0', 10) || 0;
-    document.body.insertAdjacentHTML('beforeend', `
-      <div id="pwaInstallPrompt" class="pwa-install-overlay">
-        <div class="pwa-install-card" role="dialog" aria-modal="true" aria-labelledby="pwaInstallTitle">
-          <button class="pwa-install-close" onclick="pwaDismissInstallPrompt(15)">×</button>
-          <div class="pwa-install-icon">MQ</div>
-          <h2 id="pwaInstallTitle">Install Mora Quiz App to Your Device</h2>
-          <p>Get faster access and study without opening browser tabs or searching for links.</p>
-          <div class="pwa-install-actions">
-            <button class="primary" onclick="pwaPromptInstall()">Install</button>
-            <button onclick="pwaRemindInstallLater(${count})">Remind Me Later</button>
-            <button onclick="pwaDismissInstallPrompt(15)">Dismiss</button>
-          </div>
+    document.getElementById('moraStatusDock')?.insertAdjacentHTML('beforeend', `
+      <div id="pwaInstallPrompt" class="mora-pill" data-tone="install">
+        <span class="mora-status-icon" aria-hidden="true"></span>
+        <strong role="status">Install Mora for faster offline study</strong>
+        <div class="mora-pill-actions">
+          <button type="button" data-primary onclick="pwaPromptInstall()">Install</button>
+          <button type="button" onclick="pwaRemindInstallLater(${count})">Later</button>
+          <button type="button" aria-label="Dismiss install message" onclick="pwaDismissInstallPrompt(15)">×</button>
         </div>
       </div>
     `);
@@ -117,7 +113,7 @@
     const prompt = deferredInstallPrompt;
     document.getElementById('pwaInstallPrompt')?.remove();
     if (!prompt) {
-      if (typeof showAuthToast === 'function') showAuthToast(isIosLike() ? 'Use Share, then Add to Home Screen' : 'Use your browser menu to install Mora Quiz');
+      if (typeof showAuthToast === 'function') showAuthToast(isIosLike() ? 'Use Share, then Add to Home Screen' : 'Use your browser menu to install Mora Quiz', 'info');
       return;
     }
     prompt.prompt();
@@ -135,7 +131,7 @@
     const count = parseInt(localStorage.getItem(COMPLETED_COUNT_KEY) || '0', 10) || 0;
     localStorage.setItem(INSTALL_DISMISSED_KEY, String(count + offset));
     document.getElementById('pwaInstallPrompt')?.remove();
-    if (typeof showAuthToast === 'function') showAuthToast('You can install later from the nav button');
+    if (typeof showAuthToast === 'function') showAuthToast('You can install later from the nav button', 'info');
   };
 
   function showUpdateBanner(worker) {
@@ -159,9 +155,15 @@
   }
 
   window.pwaApplyUpdate = function() {
-    if (!waitingWorker) return;
+    if (!waitingWorker || isActiveQuiz() || refreshingForUpdate) return;
     refreshingForUpdate = true;
     waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+    const banner = document.getElementById('updateBanner');
+    if (banner) {
+      banner.dataset.tone = 'loading';
+      banner.querySelector('strong').textContent = 'Updating Mora…';
+      banner.querySelector('button').disabled = true;
+    }
   };
 
   async function registerServiceWorker() {
@@ -198,8 +200,10 @@
   });
 
   window.addEventListener('online', () => {
+    const recovering = document.getElementById('offlineBanner')?.style.display === 'flex';
     updateOfflineBanner();
     syncPending();
+    if (recovering && typeof showAuthToast === 'function') showAuthToast('Back online', 'info');
   });
   window.addEventListener('offline', updateOfflineBanner);
 

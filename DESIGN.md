@@ -253,9 +253,9 @@ Verify these rules with the loaded font and rendered dimensions in the
 - Where You is visible, use the three-line menu from `owner-header-menu` in
   place of the signed-in account pill. Use a white panel with quiet separators
   and shadow. Use regular Mora Inter at 16px/24px, normal letter spacing, and
-  48px minimum rows. Settings, About and Help open same-page placeholders.
-  Signed-in users can log out from the menu and export offline recovery from
-  Profile.
+  48px minimum rows. Settings opens the existing profile route with the
+  settings layout. About and Help open same-page placeholders. Signed-in
+  users can log out from the menu.
 - Use the two supplied 18px glyphs from `owner-header-icons` beside the labels
   for Sign in and Install. Use the hero's bold Inter for guest Sign in and
   the navigation's medium Inter for Install. Match glyph color to the label.
@@ -567,8 +567,8 @@ Under the student's name, show the saved batch badge and department when
 available. Omit any missing value and leave the university name out of this
 subtitle.
 Former You links open the current interface. Statistics opens Learning Activity,
-Weak Areas opens Smart Practice, and Achievements opens Milestones. Profile and
-Quiz History use panels in You with the same header and three tabs. The old
+Weak Areas opens Smart Practice, and Achievements opens Milestones. Quiz
+History uses a panel in You with the same header and three tabs. The old
 secondary navigation and legacy sign-in form are retired. If the account bundle
 fails to load, offer a reload from a white recovery screen.
 
@@ -580,6 +580,16 @@ accuracy, time), blue activity chart, manual work separately and module progress
 completion percentages or lesson completion. Missing data is not zero activity.
 Manual-only work has no artificial accuracy percentage. Real period labels and
 empty/error/offline states are part of the composition, not follow-up polish.
+
+### Learner settings — `owner-settings`
+
+Both the header menu and the You profile control open Settings at the existing
+profile route. Use the owner's supplied `mora_settings_page_tsx_1.tsx` layout,
+including its own header, four sections, avatar picker and illustrations.
+Preserve the original spacing, classes and artwork. Connect these controls to
+the current account, password, avatar, intake, flag and recovery services.
+Use real account values and report unavailable operations without saving demo
+values. The Settings reference's illustrations and accents apply to Settings.
 
 ### Admin and account/secondary pages
 
@@ -807,6 +817,16 @@ Reveal the ready view together. The updated Home retains confirmed same-account
 content during a background refresh. Keep the quiz and exam player on its own
 loading path. Preserve the [page scrollbar gutter](#shared-desktop-shell) through
 pending and ready states.
+
+- **Unavailable and empty views** (`owner-unavailable`). Use a neutral
+  rounded status strip with an icon and existing recovery action. For a full
+  page failure, use a white recovery card with a thin border. Hide unverifiable
+  progress figures, tracks and streaks while preserving confirmed zero values
+  and the existing ready-state progress meter.
+- **Pop-up statuses** (`owner-status-pills`). Use a white pill with a
+  semantic icon disc and a quiet border for confirmations, install and update
+  prompts, offline notices and warnings. Keep actionable prompts available
+  until handled. The Install button in the header uses its existing styling.
 
 - **Data readiness.** Home waits for the account state needed for its first
   view. My Modules waits for confirmed enrollment. Browse Modules starts any

@@ -444,6 +444,7 @@ async function authSignOut() {
   state.screen = 'landing';
   renderApp();
   renderAuthPill();
+  showAuthToast('Signed out of Mora', 'neutral');
   });
 }
 
@@ -1130,22 +1131,18 @@ function _friendlyAuthError(err) {
   return text || 'Something went wrong.';
 }
 
-function showAuthToast(message = 'Successfully logged in') {
+function showAuthToast(message = 'Successfully logged in', tone = 'success') {
   document.getElementById('authToast')?.remove();
   const toast = document.createElement('div');
   toast.id = 'authToast';
-  toast.className = 'auth-toast';
-  toast.setAttribute('role', 'status');
-  toast.innerHTML = `
-    <span class="auth-toast-check" aria-hidden="true">&#10003;</span>
-    <span>${lpEscape(message)}</span>
-  `;
-  document.body.appendChild(toast);
-  setTimeout(() => toast.classList.add('show'), 20);
-  setTimeout(() => {
-    toast.classList.remove('show');
-    setTimeout(() => toast.remove(), 260);
-  }, 2600);
+  toast.className = 'mora-pill mora-toast';
+  toast.dataset.tone = tone;
+  toast.innerHTML = '<span class="mora-status-icon" aria-hidden="true"></span><strong></strong>';
+  const text = toast.querySelector('strong');
+  text.setAttribute('role', tone === 'danger' ? 'alert' : 'status');
+  (document.getElementById('moraStatusDock') || document.body).append(toast);
+  text.textContent = message;
+  setTimeout(() => toast.remove(), tone === 'success' || tone === 'neutral' ? 3200 : 6500);
 }
 
 // ── History Screen ────────────────────────────────────────────────────────────
@@ -1515,7 +1512,7 @@ function showAccountMenu(e) {
     </button>
     <div class="account-menu-sep"></div>
     <button onclick="downloadProgressRecovery()" class="account-menu-item">Export offline recovery copy</button>
-    <button onclick="authSignOut().catch(error=>showAuthToast(error.message));document.getElementById('accountMenu')?.remove()" class="account-menu-item danger">
+    <button onclick="authSignOut().catch(error=>showAuthToast(error.message,'danger'));document.getElementById('accountMenu')?.remove()" class="account-menu-item danger">
       Sign out
     </button>
   `;
@@ -2127,7 +2124,7 @@ const PROFILE_TUTORIAL_STEPS = [
     text: 'Badges live in the Achievements page. They unlock as you complete quizzes, build streaks, and master subjects.',
     selector: '#profileIdentityPanel',
     action: () => {
-      if (typeof showAuthToast === 'function') showAuthToast('Open Achievements to see your badges');
+      if (typeof showAuthToast === 'function') showAuthToast('Open Achievements to see your badges', 'info');
     }
   }
 ];
@@ -2447,9 +2444,9 @@ function showAuthModal(mode = 'login', initialError = '') {
   }
   const recovery = document.createElement('dialog');
   recovery.id = 'authModal';
-  recovery.className = 'mora-account-recovery';
+  recovery.className = 'mora-account-recovery mora-recovery-card';
   recovery.setAttribute('aria-label','Mora account');
-  recovery.innerHTML = '<h2>Sign in could not load</h2><div><button type="button" class="btn-home" data-auth-close>Close</button><button type="button" class="btn-home" data-auth-reload>Reload page</button></div>';
+  recovery.innerHTML = '<span class="mora-status-icon" aria-hidden="true"></span><h2>Sign in could not load</h2><p>Check your connection and reload this page.</p><div><button type="button" class="btn-home" data-auth-close>Close</button><button type="button" class="btn-home" data-auth-reload>Reload page</button></div>';
   recovery.querySelector('[data-auth-close]').onclick = () => recovery.close();
   recovery.querySelector('[data-auth-reload]').onclick = () => location.reload();
   recovery.addEventListener('close',()=>recovery.remove(),{once:true});

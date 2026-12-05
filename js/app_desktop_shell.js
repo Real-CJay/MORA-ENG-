@@ -42,6 +42,11 @@
       panel.querySelector('button').focus();
     });
     panel.addEventListener('click', event => {
+      if (event.target.closest('[data-menu-settings]')) {
+        close(true);
+        context?.navigate('profile');
+        return;
+      }
       const item = event.target.closest('[data-menu-placeholder]');
       if (!item) return;
       close(true);
@@ -55,7 +60,7 @@
       try {
         await authSignOut();
       } catch (error) {
-        showAuthToast(error.message);
+        showAuthToast(error.message, 'danger');
       } finally {
         logout.disabled = false;
       }

@@ -112,8 +112,6 @@
  body[data-desktop-app=true] .chat-toggle{background:#fff;border:1px solid #eee;box-shadow:none;color:#777;font-size:14px}
  body[data-desktop-app=true] .chat-mark{background:#f0f2ff;color:#4e60f7;box-shadow:none}
  body[data-desktop-app=true] :is(.chat-toggle,.chat-mark){box-shadow:none!important;background:#fff!important;color:#777!important;background-image:none!important}
- body[data-desktop-app=true] .pwa-banner{position:relative;top:auto;left:auto;right:auto;transform:none;max-width:900px;margin:12px auto;background:#f7f7f8!important;color:#555!important;border:1px solid #eee;border-radius:6px;box-shadow:none!important;font-size:14px}
- body[data-desktop-app=true] .pwa-banner button{background:#fff!important;border:1px solid #ddd;color:#555!important;border-radius:5px;box-shadow:none;font-size:14px}
  body[data-desktop-app=true] #app .demo-mode-options :is(.quiz-mode-grid,.topic-grid){display:grid;grid-template-columns:1fr!important;margin:0;gap:20px}
  body[data-desktop-app=true] #app :is(.unit-chip,.question-count-picker,.question-count-custom,.question-count-chip,.unit-chip-actions button){background:#fff!important;color:#555!important;border-color:#ddd!important;box-shadow:none!important;font-family:'Mora Inter',Arial,sans-serif}
  body[data-desktop-app=true] #app :is(.unit-chip.selected,.question-count-chip.selected,.question-count-custom.selected){background:#f0f2ff!important;border-color:#4e60f7!important;color:#4e60f7!important}
@@ -1322,3 +1320,9 @@ button.modules-tile-entry { cursor:pointer; }
 .mora-account-recovery > div { display: flex; gap: .75rem; margin-top: 1rem; }
 .mora-account-recovery::backdrop { background: rgb(0 0 0 / 25%); }
 .mora-account [slot="attempt-review"] { width: 100%; padding-top: .75rem; border-top: 1px solid #e5e5e5; }
+body[data-desktop-screen=profile]:has(#app > .mora-account-settings) #app {
+  width:100%; max-width:none; margin:0; padding:0;
+}
+body[data-desktop-screen=profile]:has(#app > .mora-account-settings) :is(.nav-bar,.mora-mascot-launcher) {
+  display:none!important;
+}

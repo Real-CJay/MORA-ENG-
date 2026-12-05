@@ -136,7 +136,8 @@
         "paper-home",
         "owner-header-menu",
         "owner-header-icons",
-        "paper-states"
+        "paper-states",
+        "owner-status-pills"
       ],
       "cases": [
         "ready",
@@ -155,7 +156,8 @@
         "owner-home-paired-snap",
         "owner-home-spacious-cards",
         "owner-home-centered",
-        "owner-home-context"
+        "owner-home-context",
+        "owner-unavailable"
       ],
       "cases": [
         "ready",
@@ -180,7 +182,8 @@
       "references": [
         "paper-modules",
         "owner-modules-desktop",
-        "owner-modules-mobile"
+        "owner-modules-mobile",
+        "owner-unavailable"
       ],
       "cases": [
         "ready",
@@ -227,7 +230,9 @@
     },
     "you": {
       "references": [
-        "paper-you"
+        "paper-you",
+        "owner-settings",
+        "owner-unavailable"
       ],
       "cases": [
         "ready",
@@ -265,7 +270,8 @@
     "account": {
       "references": [
         "paper-foundations",
-        "paper-you"
+        "paper-you",
+        "owner-settings"
       ],
       "cases": [
         "ready",

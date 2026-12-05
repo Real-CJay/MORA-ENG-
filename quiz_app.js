@@ -304,7 +304,7 @@ async function downloadForOffline(type, subjectKey, id) {
     _markOfflineItem(type, subjectKey, id, true);
   } catch(e) {
     _markOfflineItem(type, subjectKey, id, false);
-    showAuthToast(e.message || 'Offline download failed. Please retry.');
+    showAuthToast(e.message || 'Offline download failed. Please retry.', 'danger');
   }
   renderApp();
 }
@@ -984,7 +984,7 @@ function saveAttemptMetadata() {
 
 function reportSaveFailure(error) {
   console.warn('Progress save pending or failed:', error.message || error);
-  showAuthToast('Progress could not be saved. Keep this page open and retry when storage is available.');
+  showAuthToast('Progress could not be saved. Keep this page open and retry when storage is available.', 'danger');
 }
 
 function revealPracticeAnswer(q, idx) {
@@ -2192,11 +2192,11 @@ let _moduleEnrollmentRefreshKey = '';
 let _historyLoadEpoch = 0;
 let _pendingStudyEntry = null;
 
-function showStudyMenuLoading(app, layout) {
+function showStudyMenuLoading(app, layout, status = layout === 'modules' ? 'Loading modules…' : 'Loading study options…') {
   if (app.firstElementChild?.dataset.studyLoading === layout) return;
   const loading = document.getElementById('studyLoadingTemplate').content.cloneNode(true);
   loading.firstElementChild.dataset.studyLoading = layout;
-  loading.querySelector('[role="status"]').textContent = layout === 'modules' ? 'Loading modules…' : 'Loading study options…';
+  loading.querySelector('[role="status"]').textContent = status;
   app.replaceChildren(loading);
 }
 
@@ -2277,8 +2277,15 @@ function renderAsyncPage(promise, commit) {
   }).catch(error => {
     if (epoch !== _renderEpoch || generation !== authGeneration || screen !== state.screen) return;
     const app = document.getElementById('app');
-    if (app) app.innerHTML = `<p role="alert">Could not load this page. ${lpEscape(error.message)}</p><button onclick="renderApp()">Retry</button>`;
+    if (app) app.innerHTML = renderPageRecovery('Could not load this page', error.message, 'renderApp()');
   });
+}
+
+function renderPageRecovery(heading, detail, action = 'location.reload()', label = 'Retry') {
+  return `<div class="study-menu-load-error"><section class="mora-recovery-card">
+    <span class="mora-status-icon" aria-hidden="true"></span><h1>${lpEscape(heading)}</h1>
+    <p role="alert">${lpEscape(detail)}</p><button type="button" onclick="${lpEscape(action)}">${lpEscape(label)}</button>
+  </section></div>`;
 }
 
 async function loadCurrentSubjectHistory() {
@@ -2489,11 +2496,12 @@ function _doRenderApp() {
   else if (state.screen === 'allDone') app.innerHTML = renderAllDone();
   else if (youScreen) {
     if (!window.MoraYou?.mount(app, state.screen)) {
-      app.innerHTML = '<section class="mora-account-recovery"><h1>You could not load</h1><button type="button" class="btn-home" onclick="location.reload()">Reload page</button></section>';
+      const heading = state.screen === 'profile' ? 'Settings could not load' : 'You could not load';
+      app.innerHTML = renderPageRecovery(heading, 'Check your connection and reload this page.', 'location.reload()', 'Reload page');
     }
   }
   else if (state.screen === 'questionDirectory') {
-    app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading question directory...</div>';
+    showStudyMenuLoading(app, 'directory', 'Loading question directory…');
     renderAsyncPage(renderQuestionDirectoryPage(), html => {
       app.innerHTML = html;
       applyScrollReveal();
@@ -2502,7 +2510,7 @@ function _doRenderApp() {
     });
   }
   else if (state.screen === 'admin') {
-    app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading admin data...</div>';
+    showStudyMenuLoading(app, 'admin', 'Loading admin data…');
     renderAsyncPage(renderAdminPage(), html => { app.innerHTML = html; window.MoraAdminTabs.mount(); applyScrollReveal(); });
   }
   else if (state.screen === 'examQuiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderExamQuiz();
@@ -4193,7 +4201,7 @@ function renderDevCurriculumNav() {
 function renderLanding() {
   const home = window.MoraDesktopHome;
   if (!home?.render || !home?.mount) {
-    return '<main class="study-home study-home-recovery"><h1>Home could not load</h1><p role="alert">Check your connection and try again.</p><button class="study-secondary" type="button" onclick="location.reload()">Retry</button></main>';
+    return renderPageRecovery('Home could not load', 'Check your connection and try again.');
   }
   const allSubjects = Object.values(SUBJECTS);
   const signedIn = typeof isLoggedIn === 'function' && isLoggedIn();
@@ -4223,15 +4231,12 @@ function renderLanding() {
     });
   }
   const progressUnknown = (typeof authReady !== 'undefined' && !authReady) || (signedIn && !learningSnapshot);
-  const progressNotice = progressUnknown
-    ? progress.status === 'error'
-      ? '<p role="alert">Progress is unavailable. <button type="button" onclick="state.landingProgress.status=\'idle\';renderApp()">Retry progress</button></p>'
-      : '<p role="status">Loading your progress…</p>'
-    : snapshotStale
-      ? progress.status === 'error'
-        ? '<p role="alert">Could not refresh progress. Showing previously loaded progress. <button type="button" onclick="state.landingProgress.status=\'idle\';renderApp()">Retry progress</button></p>'
-        : '<p role="status">Refreshing your progress…</p>'
-      : '';
+  const progressNotice = (progressUnknown || snapshotStale) && progress.status === 'error'
+    ? '<div class="mora-fallback study-home-progress-notice"><span class="mora-status-copy" role="alert">'+
+      (progressUnknown ? 'Progress is unavailable.' : 'Showing previously loaded progress.')+
+      '</span><button type="button" onclick="state.landingProgress.status=\'idle\';renderApp()">Retry progress</button></div>'
+    : progressUnknown ? '<p class="study-menu-status" role="status">Loading your progress…</p>'
+    : snapshotStale ? '<p class="study-menu-status" role="status">Refreshing your progress…</p>' : '';
 
   const subjectStats = allSubjects.map(s => {
     let answered = 0, correct = 0;
@@ -4290,7 +4295,7 @@ function renderLanding() {
 
 function renderEnrollmentCatalog() {
   if (!window.MoraEnrollmentCatalog || !curriculumHelpersReady()) {
-    return '<div class="lp-page"><p role="status">Module catalog is unavailable.</p></div>';
+    return renderPageRecovery('Module catalog is unavailable', 'Reload to check the published modules again.');
   }
   return window.MoraEnrollmentCatalog.renderSemester({departmentId:state.enrollmentDepartment,
     semesterId:state.enrollmentSemester,streamId:state.enrollmentStream},
@@ -4300,7 +4305,7 @@ function renderEnrollmentCatalog() {
 
 function renderCurriculumModules() {
   if (!curriculumHelpersReady() || !window.MoraEnrolledDashboard || !window.MoraEnrollments || !window.MoraSemesterEnrollments) {
-    return '<div class="modules-page"><div class="modules-intro"><h1>My Modules</h1></div><p role="alert">Your modules are unavailable. Reload and try again.</p></div>';
+    return renderPageRecovery('Your modules are unavailable', 'Reload to check your enrolment again.');
   }
   const source = {
     getSemesters:()=>getSemesters().filter(semester=>!state.curriculumSemester||semester.id===state.curriculumSemester),
@@ -4414,7 +4419,7 @@ async function startBundledStudySmart(task) {
     const questions=buildSmartPool(task.questions,task.subject).slice(0,task.count);
     startQuiz(false,{...task,questions});
   } catch (_) {
-    if(currentPathSetup(task))showAuthToast('Smart Practice is unavailable. Try again.');
+    if(currentPathSetup(task))showAuthToast('Smart Practice is unavailable. Try again.', 'warning');
   }
 }
 let _pathQuizStart = null;
@@ -4628,13 +4633,13 @@ function renderSubjectHome() {
     ? '<section class="module-published"><h2>Published quizzes</h2>'+renderRemoteCatalogCards()+'</section>' : '';
   const moduleView = window.MoraDesktopUI?.modulePage({key:s.key||state.currentSubject,label:s.label,
     description:s.desc,cards});
-  return (moduleView || '<p role="alert">This module could not load. Reload and try again.</p>') + published;
+  return (moduleView || renderPageRecovery('This module could not load', 'Reload to open the study path again.')) + published;
 }
 
 function renderRemoteSubjectHome() {
   const route=state.curriculumRoute;
   const info=window.MoraCurriculum?.getModuleInfo(state.currentSubject,route?.placementId);
-  if(!info)return '<p role="alert">This module is unavailable.</p>';
+  if(!info)return renderPageRecovery('This module is unavailable', 'Reload to check the published module again.');
   const view=state.remoteCatalog?.view;
   const catalog=state.remoteCatalog;
   if(window.MoraDesktopUI?.modulePath&&(!view||view==='home')&&['ready','offline'].includes(catalog?.status)){
@@ -5044,7 +5049,7 @@ function renderPaperHome() {
       }).join('');
 
   return window.MoraDesktopUI?.paperPage({key:s.key||state.currentSubject,label:s.label,cards:paperCards})
-    || '<p role="alert">Past papers could not load. Reload and try again.</p>';
+    || renderPageRecovery('Past papers could not load', 'Reload to check the paper archive again.');
 }
 
 function renderAllDone() {

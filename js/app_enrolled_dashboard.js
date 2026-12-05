@@ -70,7 +70,7 @@
       ${browse}</div>${body}</div>`;
     if (enrollment?.status === 'guest') return frame('<div class="lp-empty"><h2>Sign in to view your modules</h2><p>You can browse and practice free quizzes as a guest.</p><div class="lp-action-row"><button type="button" class="btn-home" data-dashboard-sign-in>Sign in</button></div></div>');
     if (!enrollment || ['idle','loading'].includes(enrollment.status)) return frame('<p role="status">Loading your enrolled modules…</p>');
-    if (enrollment.status !== 'ready') return frame(`<div class="lp-empty"><h2>Could not load your modules</h2><p role="status">${escape(enrollment.error || 'Please retry when you are online.')}</p><div class="lp-action-row">${retry}</div></div>`);
+    if (enrollment.status !== 'ready') return frame(`<div class="mora-recovery-card"><span class="mora-status-icon" aria-hidden="true"></span><h2>Could not load your modules</h2><p role="status">${escape(enrollment.error || 'Please retry when you are online.')}</p><div class="lp-action-row">${retry}</div></div>`);
     if(semesterEnrollment){
       if(semesterEnrollment.status!=='ready')return frame(`<p role="status">${escape(semesterEnrollment.error||'Loading your semesters…')} <button type="button" data-semester-retry>Retry</button></p>`);
       const catalogStatus=source.getStatus?.();
