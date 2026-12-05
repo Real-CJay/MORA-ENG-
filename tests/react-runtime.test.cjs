@@ -47,13 +47,40 @@ test('account, modules, and question-help bundles execute cleanly against shared
     assert.ok(window.MoraReactRuntime.ReactDOMClient?.createRoot, 'ReactDOMClient.createRoot missing');
     assert.ok(window.MoraReactRuntime.ReactJSXRuntime?.jsx, 'ReactJSXRuntime.jsx missing');
 
-    // Verify account bundle (SignIn / You)
+    // Verify account bundle (SignIn + WelcomeGuide)
     const authHost = window.document.createElement('div');
     window.document.body.append(authHost);
     window.MoraAccount.mountSignIn(authHost, { onClose() {} });
     await new Promise(resolve => setTimeout(resolve, 25));
     assert.ok(authHost.shadowRoot?.querySelector('dialog'), 'mountSignIn did not render dialog inside shadow root');
     window.MoraAccount.unmount(authHost);
+
+    const welcomeHost = window.document.createElement('div');
+    window.document.body.append(welcomeHost);
+    let finished = 0;
+    let skipped = 0;
+    window.MoraAccount.mountWelcomeGuide(welcomeHost, {
+      name: 'C Jay',
+      onFinish: () => { finished++; },
+      onSkip: () => { skipped++; }
+    });
+    await new Promise(resolve => setTimeout(resolve, 25));
+    const welcomeDialog = welcomeHost.shadowRoot?.querySelector('dialog');
+    assert.ok(welcomeDialog, 'mountWelcomeGuide did not render dialog inside shadow root');
+    assert.match(welcomeDialog.textContent, /1 of 3/i);
+    assert.match(welcomeDialog.textContent, /Welcome to Mora, C Jay/);
+    const findBtn = label => [...welcomeDialog.querySelectorAll('button')].find(b => b.textContent.trim() === label);
+    findBtn('Next').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.match(welcomeDialog.textContent, /2 of 3/i);
+    findBtn('Next').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.match(welcomeDialog.textContent, /3 of 3/i);
+    findBtn('Start learning').click();
+    assert.equal(finished, 1);
+    findBtn('Skip').click();
+    assert.equal(skipped, 1);
+    window.MoraAccount.unmount(welcomeHost);
 
     // Verify modules bundle (tiles + Study Path platforms)
     const app = window.document.getElementById('app');

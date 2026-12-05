@@ -119,8 +119,8 @@ test('Home omits semester rows and their placeholder while retaining module choi
   f.paint();const doc=f.c.document;
   assert.equal(doc.querySelector('.study-home-semesters'),null);assert.equal(doc.querySelector('[data-curriculum-semester]'),null);
   assert.doesNotMatch(doc.body.textContent,/My semesters|Synthetic semester/);assert.ok(doc.querySelector('[data-home-module]'));
-  const tutorialSelector=fs.readFileSync('quiz_app.js','utf8').match(/const APP_TUTORIAL_STEPS = \[\s*\{[\s\S]*?selector: '([^']+)'/)[1];
-  assert.ok(doc.querySelector(tutorialSelector)?.querySelector('.home-module-card'),'The existing onboarding selector must still target the module panel');
+  assert.ok(doc.querySelector('#subjectCards')?.querySelector('.home-module-card'),'Home module panel must still render under #subjectCards');
+  assert.doesNotMatch(fs.readFileSync('quiz_app.js','utf8'),/APP_TUTORIAL_STEPS/);
   assert.match(doc.querySelector('[role=alert]').textContent,/Synthetic curriculum unavailable/);
   assert.doesNotMatch(fs.readFileSync('index.html','utf8'),/class="study-home-skeleton-semester"/);
  }finally{f.dom.window.close();}

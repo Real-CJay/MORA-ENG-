@@ -144,7 +144,7 @@ function getQuizModeMeta(mode = state.appMode) {
 }
 
 function getQuizModeSetupScreen(mode = state.appMode) {
-  return state.pathAttempt ? 'subjectHome' : getQuizModeMeta(mode).setupScreen;
+  return state.currentSubject ? 'subjectHome' : 'landing';
 }
 
 function quizModeAdminOptions(keys) {
@@ -373,21 +373,20 @@ function isRemoteModule() {
 function renderSubjectLoading() {
   const s = subj();
   const loadError = getSubjectLoadError(state.currentSubject);
-  const message = loadError
-    ? loadError
-    : 'Loading questions...';
-  const retry = loadError
-    ? `<button class="primary" onclick="ensureSubjectData('${state.currentSubject}').then(renderApp).catch(()=>renderApp())">Retry</button>`
-    : '';
+  if (loadError) {
+    return renderPageRecovery(
+      s.label || 'Could not load module',
+      loadError,
+      "ensureSubjectData('" + escapeHTML(state.currentSubject) + "').then(renderApp).catch(()=>renderApp())",
+      'Retry'
+    );
+  }
   return `
-    <div class="subject-loading-shell">
-      <div class="subject-loading-card" style="--card-color:${s.color};--card-shadow:${s.color}22;">
-        <div class="subject-loading-icon" style="background:${s.colorBg};border-color:${s.color}55;color:${s.color};">${escapeHTML(s.icon)}</div>
-        <h2>${escapeHTML(s.label)}</h2>
-        <p>${message}</p>
-        ${retry}
-      </div>
-    </div>
+    <section class="study-menu-loading" data-study-loading="topic" aria-busy="true">
+      <p class="study-menu-status" role="status">Loading questions…</p>
+      <div class="study-menu-title-placeholder" aria-hidden="true"></div>
+      <div class="study-menu-card-placeholder" aria-hidden="true"></div>
+    </section>
   `;
 }
 
@@ -2243,8 +2242,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=204'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=204') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=205'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=205') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -2431,16 +2430,15 @@ function _doRenderApp() {
   } else if (state.screen === 'examQuiz') {
     back.innerHTML = `<button class="btn-home" onclick="confirmLeaveActiveQuiz()">&larr; Leave Exam</button>`;
   } else if (state.screen === 'quiz' || state.screen === 'results' || state.screen === 'allDone') {
-    const modeMeta = getQuizModeMeta();
-    const dest = state.v2ReturnScreen==='history'?'history':isRemoteModule()?'subjectHome':getQuizModeSetupScreen();
-    const label = state.v2ReturnScreen==='history'?'&larr; History':dest==='subjectHome'?'&larr; Module':modeMeta.backLabel;
+    const dest = state.v2ReturnScreen==='history'?'history':getQuizModeSetupScreen();
+    const label = dest==='history'?'&larr; History':dest==='subjectHome'?'&larr; Module':'&larr; Home';
     back.innerHTML = `<button class="btn-home" onclick="requestLeaveActiveQuizToScreen('${dest}')">${label}</button>`;
   }
 
   if (app && needsBundledSubjectData(state.screen,state.v2Attempt) &&
       !isSubjectLoaded(state.currentSubject)) {
-    if (getSubjectLoadError(state.currentSubject) || !studyLayout) app.innerHTML = renderSubjectLoading();
-    else showStudyMenuLoading(app, studyLayout);
+    if (getSubjectLoadError(state.currentSubject)) app.innerHTML = renderSubjectLoading();
+    else showStudyMenuLoading(app, studyLayout || 'topic', 'Loading questions…');
     if (getSubjectLoadError(state.currentSubject)) return;
     ensureSubjectData(state.currentSubject)
       .then(() => {
@@ -2517,18 +2515,43 @@ function _doRenderApp() {
     renderAsyncPage(renderAdminPage(), html => { app.innerHTML = html; window.MoraAdminTabs.mount(); applyScrollReveal(); });
   }
   else if (state.screen === 'examQuiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderExamQuiz();
-  else if (state.screen === 'quizLoading') app.innerHTML = '<p role="status">Loading verified questions…</p>';
+  else if (state.screen === 'quizLoading') showStudyMenuLoading(app, 'topic', 'Loading verified questions…');
   else if (state.screen === 'viewAll') app.innerHTML = renderViewAll();
   if (['landing','curriculumModules'].includes(state.screen)) {
     const catalogStatus = window.MoraCurriculum?.getStatus();
     if (catalogStatus?.error) {
-      const notice=document.createElement('div');notice.setAttribute('role','status');
-      notice.textContent=catalogStatus.error+' ';
-      const retry=document.createElement('button');retry.type='button';retry.textContent='Retry curriculum';
-      retry.addEventListener('click',()=>window.MoraCurriculum.refresh());notice.appendChild(retry);app.prepend(notice);
+      const notice=document.createElement('div');
+      notice.className='mora-fallback';
+      notice.dataset.tone=window.navigator?.onLine===false?'offline':'unavailable';
+      const icon=document.createElement('span');
+      icon.className='mora-status-icon';
+      icon.setAttribute('aria-hidden','true');
+      const copy=document.createElement('span');
+      copy.className='mora-status-copy';
+      copy.setAttribute('role','status');
+      const title=document.createElement('strong');
+      title.textContent=catalogStatus.error;
+      copy.appendChild(title);
+      const retry=document.createElement('button');
+      retry.type='button';
+      retry.textContent='Retry curriculum';
+      retry.addEventListener('click',()=>window.MoraCurriculum.refresh());
+      notice.append(icon,copy,retry);
+      app.prepend(notice);
     }
-    if (state.screen==='landing' && state.curriculumError) {
-      const notice=document.createElement('p');notice.setAttribute('role','alert');notice.textContent=state.curriculumError;app.prepend(notice);
+    if (state.screen==='landing' && state.curriculumError && !app.querySelector('.study-home-notice')) {
+      const notice=document.createElement('div');
+      notice.className='mora-fallback study-home-notice';
+      notice.dataset.tone='unavailable';
+      const icon=document.createElement('span');
+      icon.className='mora-status-icon';
+      icon.setAttribute('aria-hidden','true');
+      const copy=document.createElement('span');
+      copy.className='mora-status-copy';
+      copy.setAttribute('role','alert');
+      copy.textContent=state.curriculumError;
+      notice.append(icon,copy);
+      app.prepend(notice);
     }
   }
   finishAppRender(app, animateView);
@@ -3392,6 +3415,8 @@ function appTutorialStorageKey() {
   return 'mora_quiz_app_tutorial_v2_seen_' + userPart;
 }
 
+const WELCOME_GUIDE_STEP_COUNT = 3;
+
 function hasSeenAppTutorial() {
   try { return localStorage.getItem(appTutorialStorageKey()) === '1'; } catch(e) { return true; }
 }
@@ -3412,57 +3437,10 @@ function unlockTutorialInteraction() {
 
 function maybeShowAppTutorial() {
   if (_appTutorialActive || hasSeenAppTutorial() || document.getElementById('authModal')) return;
+  if (typeof isGuest === 'function' && isGuest()) return;
   if (state.screen !== 'landing') return;
   startAppTutorial();
 }
-
-const APP_TUTORIAL_STEPS = [
-  {
-    title: 'Choose a subject',
-    text: 'Start by picking the subject you want to practise. Active subjects are saved with your local progress.',
-    selector: '#subjectCards',
-    action: async () => {
-      state.screen = 'landing';
-      renderApp();
-    }
-  },
-  {
-    title: 'Choose quiz type',
-    text: 'Inside a subject, choose Past Papers for exam questions or Target Quiz for curated hard practice.',
-    selector: '.quiz-mode-grid',
-    action: async (isCurrent) => {
-      await ensureSubjectData('materials').catch(() => {});
-      if (!isCurrent()) return;
-      state.currentSubject = 'materials';
-      state.topics = Object.keys(SUBJECTS.materials.units).map(Number);
-      state.screen = 'subjectHome';
-      renderApp();
-    }
-  },
-  {
-    title: 'Select units and question count',
-    text: 'Pick the units you want. Selected cards look different, and non-full-paper quizzes let you choose the question count.',
-    selector: '.topic-grid',
-    action: async (isCurrent) => {
-      await ensureSubjectData('materials').catch(() => {});
-      if (!isCurrent()) return;
-      state.currentSubject = 'materials';
-      state.appMode = 'pastpaper';
-      state.topics = Object.keys(SUBJECTS.materials.units).map(Number).filter(id => SUBJECTS.materials.pastUnit.some(q => q.unit === id));
-      state.screen = 'home';
-      renderApp();
-    }
-  },
-  {
-    title: 'Set timer and start',
-    text: 'When you press Start Quiz, choose a timer or use No Timer. The tutorial stops here and will not start a real quiz.',
-    selector: '#timerModalBox',
-    action: async () => {
-      closeTimerModal();
-      showTimerModal('pastpaper', true, true);
-    }
-  }
-];
 
 async function startAppTutorial() {
   if (_appTutorialActive || isActiveQuizScreen()) return;
@@ -3470,12 +3448,7 @@ async function startAppTutorial() {
   lockTutorialInteraction();
   _appTutorialStep = 0;
   _appTutorialPrevState = {
-    owner: appTutorialStorageKey(),
-    screen: state.screen,
-    currentSubject: state.currentSubject,
-    appMode: state.appMode,
-    topics: Array.isArray(state.topics) ? [...state.topics] : [],
-    targetHardOnly: state.targetHardOnly
+    owner: appTutorialStorageKey()
   };
   await renderAppTutorialStep();
 }
@@ -3484,66 +3457,44 @@ async function renderAppTutorialStep() {
   const generation = ++_appTutorialGeneration;
   const owner = appTutorialStorageKey();
   const isCurrent = () => _appTutorialActive && generation === _appTutorialGeneration && owner === appTutorialStorageKey();
-  const step = APP_TUTORIAL_STEPS[_appTutorialStep];
-  if (!step) return finishAppTutorial();
-  await step.action(isCurrent);
+  if (_appTutorialStep >= WELCOME_GUIDE_STEP_COUNT) return finishAppTutorial();
   if (!isCurrent()) return;
-  document.getElementById('appTutorialOverlay')?.remove();
-  document.body.insertAdjacentHTML('beforeend', `
-    <div id="appTutorialOverlay" class="app-tutorial-overlay">
-      <div id="appTutorialSpotlight" class="app-tutorial-spotlight"></div>
-      <div class="app-tutorial-card" role="dialog" aria-modal="true">
-        <div class="app-tutorial-kicker">Quick start ${_appTutorialStep + 1}/${APP_TUTORIAL_STEPS.length}</div>
-        <h2>${step.title}</h2>
-        <p>${step.text}</p>
-        <div class="app-tutorial-actions">
-          <button onclick="skipAppTutorial()">Skip</button>
-          <button ${_appTutorialStep === 0 ? 'disabled' : ''} onclick="prevAppTutorialStep()">Back</button>
-          <button class="primary" onclick="nextAppTutorialStep()">${_appTutorialStep === APP_TUTORIAL_STEPS.length - 1 ? 'Got it' : 'Next'}</button>
-        </div>
-      </div>
-    </div>
-  `);
-  positionAppTutorialSpotlight(step.selector);
-}
-
-function positionAppTutorialSpotlight(selector) {
-  const target = document.querySelector(selector);
-  const spot = document.getElementById('appTutorialSpotlight');
-  if (!target || !spot) return;
-  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  setTimeout(() => {
-    const rect = target.getBoundingClientRect();
-    spot.style.left = Math.max(10, rect.left - 10) + 'px';
-    spot.style.top = Math.max(10, rect.top - 10) + 'px';
-    spot.style.width = Math.min(window.innerWidth - 20, rect.width + 20) + 'px';
-    spot.style.height = Math.min(window.innerHeight - 20, rect.height + 20) + 'px';
-  }, 260);
-}
-
-function restoreAppTutorialState() {
-  closeTimerModal();
-  if (_appTutorialPrevState) {
-    state.screen = _appTutorialPrevState.screen || 'landing';
-    state.currentSubject = _appTutorialPrevState.currentSubject;
-    state.appMode = _appTutorialPrevState.appMode;
-    state.topics = Array.isArray(_appTutorialPrevState.topics) ? [..._appTutorialPrevState.topics] : state.topics;
-    state.targetHardOnly = !!_appTutorialPrevState.targetHardOnly;
-  } else {
-    state.screen = 'landing';
+  if (!window.MoraAccount?.mountWelcomeGuide) {
+    finishAppTutorial(false);
+    return;
   }
-  _appTutorialPrevState = null;
+  let overlay = document.getElementById('appTutorialOverlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'appTutorialOverlay';
+    overlay.className = 'mora-account';
+    document.body.appendChild(overlay);
+  }
+  window.MoraAccount.mountWelcomeGuide(overlay, {
+    name: typeof getDisplayName === 'function' ? getDisplayName() : '',
+    step: _appTutorialStep,
+    onStepChange: next => {
+      if (!isCurrent()) return;
+      _appTutorialStep = Math.max(0, Math.min(WELCOME_GUIDE_STEP_COUNT - 1, next));
+      renderAppTutorialStep();
+    },
+    onFinish: () => finishAppTutorial(),
+    onSkip: () => skipAppTutorial()
+  });
 }
 
-function finishAppTutorial(render = true, restore = true) {
+function finishAppTutorial(render = false) {
   if (!_appTutorialActive) return;
   if (_appTutorialPrevState?.owner === appTutorialStorageKey()) markAppTutorialSeen();
   ++_appTutorialGeneration;
-  document.getElementById('appTutorialOverlay')?.remove();
+  const overlay = document.getElementById('appTutorialOverlay');
+  if (overlay) {
+    window.MoraAccount?.unmount?.(overlay);
+    overlay.remove();
+  }
   _appTutorialActive = false;
+  _appTutorialPrevState = null;
   unlockTutorialInteraction();
-  if (restore) restoreAppTutorialState();
-  else { closeTimerModal(); _appTutorialPrevState = null; }
   if (render) renderApp();
 }
 
@@ -3553,7 +3504,7 @@ function skipAppTutorial() {
 
 function nextAppTutorialStep() {
   if (!_appTutorialActive) return;
-  if (_appTutorialStep >= APP_TUTORIAL_STEPS.length - 1) return finishAppTutorial();
+  if (_appTutorialStep >= WELCOME_GUIDE_STEP_COUNT - 1) return finishAppTutorial();
   _appTutorialStep++;
   renderAppTutorialStep();
 }
@@ -4598,7 +4549,7 @@ function renderSubjectHome() {
       ...studyPathPlatforms(),papers,
       notice:(published?'<details class="mora-path-notice"><summary>Published quizzes</summary>'+renderRemoteCatalogCards()+'</details>':'')+
         renderRemoteFlaggedAction(),
-      archiveActions:papers.length?action('data-nav-action="fullPapers"','All paper actions and downloads'):''});
+      archiveActions:''});
   }
   const unitwiseCount = subjectCount(s.key, 'pastUnit') + subjectCount(s.key, 'allTarget');
   const paperCount = subjectCount(s.key, 'pastPaper');
@@ -5109,7 +5060,7 @@ function renderAllDone() {
       </div>
     </div>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:2rem;">
-      <button onclick="state.screen='${modeMeta.setupScreen}';renderApp()" style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:0.7rem 1.3rem;cursor:pointer;">← Back to Setup</button>
+      <button onclick="state.screen='${getQuizModeSetupScreen()}';renderApp()" style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:0.7rem 1.3rem;cursor:pointer;">← Back to module</button>
     </div>
   </div>
   <div style="text-align:left;">
@@ -7355,8 +7306,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=204'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=204') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=205'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=205') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }

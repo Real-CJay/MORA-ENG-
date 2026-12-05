@@ -2,6 +2,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MoraSignIn, type MoraSignInProps } from './account-preview/SignInPreview';
 import { PreviewDialog } from './account-preview/PreviewDialog';
 import { LiveYou, type LiveYouProps } from './account-preview/LiveYou';
+import { MoraWelcomeGuide, type MoraWelcomeGuideProps } from './account-preview/WelcomeGuide';
 import styles from './account-preview/preview.css?inline';
 
 const roots = new WeakMap<HTMLElement, Root>();
@@ -29,6 +30,14 @@ export function mountSignIn(host: HTMLElement, props: MoraSignInProps) {
 
 export function mountYou(host: HTMLElement, props: LiveYouProps) {
   rootFor(host).render(<LiveYou key={props.owner ?? 'guest'} {...props} />);
+}
+
+export function mountWelcomeGuide(host: HTMLElement, props: MoraWelcomeGuideProps) {
+  rootFor(host).render(
+    <PreviewDialog label="Welcome to Mora Quiz" onClose={() => props.onSkip()} className="welcome-dialog">
+      <MoraWelcomeGuide {...props} />
+    </PreviewDialog>
+  );
 }
 
 export function unmount(host: HTMLElement) {

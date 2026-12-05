@@ -70,15 +70,25 @@ test('flags survive offline reloads and replay the latest intent only for their 
 });
 
 function tutorialHarness(timerEnabled=false) {
-  const elements=new Map(), saved=new Map(), routes=[];
+  const elements=new Map(), saved=new Map(), routes=[], mounted=[], unmounted=[];
   const element=()=>({style:{setProperty(){}},classList:{add(){},remove(){}},remove(){},value:'',innerHTML:''});
   const ctx={state:{screen:'landing',currentSubject:null,appMode:null,topics:[],targetHardOnly:false},
-    window:{_appSettings:{timer_enabled:timerEnabled}},localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},
-    document:{getElementById:id=>{if(/Overlay|authModal/.test(id))return null;if(!elements.has(id))elements.set(id,element());return elements.get(id)},
-      querySelector:()=>null,body:{classList:{add(){},remove(){}},insertAdjacentHTML(){}}},
-    isActiveQuizScreen:()=>false,ensureSubjectData:async()=>{},SUBJECTS:{materials:{units:{1:{}},pastUnit:[{unit:1}]}},
+    window:{_appSettings:{timer_enabled:timerEnabled},MoraAccount:{
+      mountWelcomeGuide(host,props){mounted.push({host,props})},
+      unmount(host){unmounted.push(host)}
+    }},
+    localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},
+    document:{
+      getElementById:id=>{if(/authModal/.test(id))return null;if(id==='appTutorialOverlay')return elements.get(id)||null;if(!elements.has(id))elements.set(id,element());return elements.get(id)},
+      createElement:()=>element(),
+      querySelector:()=>null,
+      body:{classList:{add(){},remove(){}},appendChild(node){if(node.id)elements.set(node.id,node)},insertAdjacentHTML(){}}
+    },
+    isActiveQuizScreen:()=>false,isGuest:()=>false,getDisplayName:()=>'Synthetic',
+    ensureSubjectData:async()=>{throw Error('Welcome guide must not load subject banks')},
+    SUBJECTS:{materials:{units:{1:{}},pastUnit:[{unit:1}]}},
     getQuizModeMeta:()=>({}),TIMER_PRESETS:[],_pendingStartMode:null,_pendingExamMode:false,_selectedTimerMins:null,
-    setTimeout(){},getUserId:()=> 'guest',renderApp(){ctx.syncRouteFromState()},
+    setTimeout(){},getUserId:()=> 'student-1',renderApp(){ctx.syncRouteFromState()},
     _routerReady:true,_isApplyingRoute:false,canUseAppHistory:()=>true,_lastRoutePath:'/',location:{pathname:'/'},
     routeForState:()=>ctx.state.screen==='landing'?'/':'/materials',routePayloadForState:()=>({}),
     history:{pushState:(a,b,p)=>routes.push(p),replaceState:(a,b,p)=>routes.push(p)},
@@ -90,47 +100,64 @@ function tutorialHarness(timerEnabled=false) {
   vm.runInContext(section(app,'function appTutorialStorageKey()', 'function showGuestQuizPrompt('),ctx);
   vm.runInContext(section(app,'function showTimerModal(', 'function janudaIntroStorageKey('),ctx);
   vm.runInContext(section(app,'function confirmTimer(', '// RENDERERS'),ctx);
-  return {ctx,routes,saved};
+  return {ctx,routes,saved,mounted,unmounted};
 }
 
-test('tutorial timer demo never starts quiz or Januda; complete/skip restore home without history pollution',async()=>{
+test('welcome guide advances 3 steps without mutating screens, loading banks, or starting quizzes',async()=>{
   for(const enabled of [false,true]) for(const exit of ['finish','skip','timer']) {
-    const {ctx,routes}=tutorialHarness(enabled);
+    const {ctx,routes,saved,mounted,unmounted}=tutorialHarness(enabled);
     await ctx.startAppTutorial();
-    for(let i=1;i<=3;i++){vm.runInContext('_appTutorialStep='+i,ctx);await ctx.renderAppTutorialStep();}
+    assert.equal(mounted.length,1);
+    assert.equal(mounted[0].props.step,0);
+    mounted[0].props.onStepChange(1);
+    mounted[1].props.onStepChange(2);
+    assert.equal(mounted.at(-1).props.step,2);
     assert.deepEqual(routes,[]);
-    if(exit==='timer')ctx.confirmTimer(true);else if(exit==='skip')ctx.skipAppTutorial();else ctx.finishAppTutorial();
+    if(exit==='timer')ctx.confirmTimer(true);else if(exit==='skip')mounted.at(-1).props.onSkip();else mounted.at(-1).props.onFinish();
     assert.equal(ctx.state.screen,'landing');assert.equal(ctx.state.currentSubject,null);
     assert.equal(ctx.state.appMode,null);assert.deepEqual(routes,[]);
     assert.equal(ctx._pendingStartMode,null);
+    assert.equal(saved.get('mora_quiz_app_tutorial_v2_seen_student-1'),'1');
+    assert.equal(unmounted.length,1);
   }
 });
 
-test('late tutorial loads cannot undo skip or a newer step; explicit starting screen is preserved',async()=>{
-  const {ctx}=tutorialHarness();let release;
-  await ctx.startAppTutorial();ctx.ensureSubjectData=()=>new Promise(r=>{release=r});
-  vm.runInContext('_appTutorialStep=1',ctx);const pending=ctx.renderAppTutorialStep();
-  ctx.skipAppTutorial();release();await pending;
-  assert.equal(ctx.state.screen,'landing');assert.equal(ctx.state.currentSubject,null);
-  ctx.state.screen='subjectHome';ctx.state.currentSubject='fluid';
-  await ctx.startAppTutorial();ctx.finishAppTutorial();
-  assert.equal(ctx.state.screen,'subjectHome');assert.equal(ctx.state.currentSubject,'fluid');
-  await ctx.startAppTutorial();vm.runInContext('_appTutorialStep=1',ctx);
-  const old=ctx.renderAppTutorialStep();vm.runInContext('_appTutorialStep=0',ctx);
-  await ctx.renderAppTutorialStep();release();await old;
-  assert.equal(ctx.state.screen,'landing');ctx.finishAppTutorial();
+test('welcome guide only auto-opens for signed-in users on landing and preserves any starting screen',async()=>{
+  const guest=tutorialHarness();
+  guest.ctx.isGuest=()=>true;guest.ctx.getUserId=()=>null;
+  guest.ctx.maybeShowAppTutorial();
+  assert.equal(guest.mounted.length,0);
+
+  const signedIn=tutorialHarness();
+  signedIn.ctx.state.screen='subjectHome';signedIn.ctx.state.currentSubject='fluid';
+  signedIn.ctx.maybeShowAppTutorial();
+  assert.equal(signedIn.mounted.length,0);
+  await signedIn.ctx.startAppTutorial();
+  assert.equal(signedIn.mounted.length,1);
+  signedIn.ctx.finishAppTutorial();
+  assert.equal(signedIn.ctx.state.screen,'subjectHome');assert.equal(signedIn.ctx.state.currentSubject,'fluid');
 });
 
-test('account change cancels pending tutorial without marking new account or replacing its screen',async()=>{
-  const {ctx,saved}=tutorialHarness();let release;
-  await ctx.startAppTutorial();ctx.ensureSubjectData=()=>new Promise(r=>{release=r});
-  vm.runInContext('_appTutorialStep=1',ctx);const pending=ctx.renderAppTutorialStep();
+test('account change cancels active welcome guide without marking new account or replacing its screen',async()=>{
+  const {ctx,saved,unmounted}=tutorialHarness();
+  await ctx.startAppTutorial();
   Object.assign(ctx,{_renderEpoch:0,_navigationEpoch:0,_navigationKey:'',_renderScheduled:false,requestAnimationFrame(){}});
   vm.runInContext(section(app,'function renderApp()', 'function _doRenderApp()'),ctx);
   ctx.getUserId=()=> 'new-account';ctx.state.screen='profile';ctx.renderApp();
-  release();await pending;
   assert.equal(ctx.state.screen,'profile');assert.equal(saved.size,0);
   assert.equal(vm.runInContext('_appTutorialActive',ctx),false);
+  assert.equal(unmounted.length,1);
+});
+
+test('quiz setup return routes always point to subjectHome or landing instead of legacy setup screens',()=>{
+  const ctx={state:{currentSubject:'math',appMode:'pastpaper'}};
+  vm.createContext(ctx);
+  vm.runInContext('const QUIZ_MODE_META={};'+section(app,'function getQuizModeSetupScreen(', 'function quizModeAdminOptions('),ctx);
+  assert.equal(ctx.getQuizModeSetupScreen('pastpaper'),'subjectHome');
+  assert.equal(ctx.getQuizModeSetupScreen('target'),'subjectHome');
+  assert.equal(ctx.getQuizModeSetupScreen('fullpaper'),'subjectHome');
+  ctx.state.currentSubject=null;
+  assert.equal(ctx.getQuizModeSetupScreen('pastpaper'),'landing');
 });
 
 test('intentional quiz start still uses Januda tutorial and continues exactly once',()=>{

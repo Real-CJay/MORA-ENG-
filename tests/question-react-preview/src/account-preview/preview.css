@@ -102,6 +102,15 @@ body:has(.preview-dialog[open]) { overflow: hidden; }
   overflow: auto;
 }
 .account-dialog .preview-auth { min-height: 100svh; }
+.preview-dialog.welcome-dialog {
+  margin: 0;
+  border: 0;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  overflow: auto;
+}
 
 @keyframes float-slow {
   0%, 100% { transform: translateY(0); }
