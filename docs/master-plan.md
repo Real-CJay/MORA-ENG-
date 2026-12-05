@@ -21,6 +21,10 @@ This approves the roadmap direction, not service activation or spending.
 - Competitive batch and semester calculation remains the next verified stage.
   Offline competitive eligibility follows online rankings.
 
+The v198 follow-up removes routes into the old You screens. Existing links
+open the corresponding view within the current You design. The legacy
+sign-in form no longer serves as a fallback.
+
 ### Deferred until UI design sign-off
 
 - Extract questions from full past papers and assign them to Topic Mastery.

@@ -109,11 +109,13 @@
     } catch (_) { return false; }
   }
 
-  function mount(app) {
+  function mount(app, screen) {
     if (!window.MoraAccount) return false;
     const owner = getUserId(), generation = authGeneration;
     if (active && active.owner === owner && active.generation === generation && active.host.isConnected) {
       active.props.ready = authReady;
+      active.props.screen = screen;
+      if (screen !== 'history') active.host.querySelector('[slot="attempt-review"]')?.remove();
       window.MoraAccount.mountYou(active.host, active.props);
       return true;
     }
@@ -131,7 +133,7 @@
       }
       return scopes.get(key);
     };
-    let learning, paperTargets = new Map();
+    let learning, paperTargets = new Map(), pendingReview = null;
 
     async function readFlags() {
       if (window._appSettings?.flags_enabled === false) return [];
@@ -175,18 +177,27 @@
       const roster = owned?.status==='ready' && memberships?.status==='ready' ? window.MoraEnrolledDashboard?.build(owned, { getSemesters,getDepartments,getStreams,getModules,
         getStatus:()=>window.MoraCurriculum?.getStatus() }, memberships) || [] : [];
       const keys = [...new Set([...roster.map(module=>module.key), ...Object.keys(snapshot.bySubject)])];
-      paperTargets = new Map();
-      const papers = history.filter(row => row.app_mode === 'fullpaper').map((row, index) => {
+      const attempts = history.map((row, index) => {
         const key = row.module_key || row.subject;
         const label = lpSubjectLabel(key), [color,,tint] = window.MoraDesktopUI.moduleTheme(key, label);
         const total = Number(row._isV2 ? row.client_automatic_total : row.total) || 0;
         const score = Number(row._isV2 ? row.client_automatic_correct : row.score) || 0;
-        const id = 'paper-' + index;
-        paperTargets.set(id, row._isV2 ? row.operation_id : null);
-        return { id, title: label + ' · Full paper', date: row.completed_at, score: total ? Math.round(score / total * 100) : null,
+        const mode = { fullpaper:'Full paper', exam:'Exam', target:'Target practice' }[row.app_mode] || 'Practice';
+        const review = row._isV2 && /^[a-f0-9-]{36}$/i.test(row.operation_id) ? row.operation_id : null;
+        return { id:review || 'attempt-' + (row.id ?? index), title: label + ' · ' + mode, date: row.completed_at,
+          score: total ? Math.round(score / total * 100) : null, fullPaper:row.app_mode==='fullpaper', review,
+          manual:row.manual_total ? row.manual_completed + '/' + row.manual_total + ' written responses' : '',
+          time:Number(row.time_taken || 0), assisted:row.assisted===true,
+          verification:window.MoraRegrading?.label(row) || 'Device-reported',
           automatic: total ? score + '/' + total + ' correct' : 'No automatically graded score', subject: key, color, tint };
       });
-      return { ...intake, profile:snapshot.profile, sessions:snapshot.sessions, flags, papers,
+      paperTargets = new Map(attempts.map(attempt=>[attempt.id,attempt]));
+      return { ...intake, profile:snapshot.profile, sessions:snapshot.sessions, flags, attempts,
+        papers:attempts.filter(attempt=>attempt.fullPaper),
+        avatars:LEARNING_AVATARS.map(({id,label,icon,iconHtml,color,bg,group})=>({
+          id,label,color,bg,style:group.toLowerCase(),
+          icon:icon ?? new DOMParser().parseFromString(iconHtml,'text/html').body.textContent
+        })),
         milestones:snapshot.achievements.map(row=>({ id:row.id,title:row.label||row.title||row.id,progress:row.progress,unlocked:row.unlocked })),
         modules:keys.map(id=>{
           const label=lpSubjectLabel(id), [color,,tint]=window.MoraDesktopUI.moduleTheme(id,label), stats=snapshot.bySubject[id];
@@ -251,27 +262,46 @@
 
     function openPaper(id) {
       current();
-      const target = paperTargets.get(id);
+      pendingReview = id;
       navigateDesktopPage('history');
-      if (target && /^[a-f0-9-]{36}$/i.test(target)) {
-        const observer = new MutationObserver(() => {
-          if (state.screen !== 'history' || generation !== authGeneration) observer.disconnect();
-          else {
-            const button = app.querySelector(`[data-v2-history-review="${target}"]`);
-            if (button) { observer.disconnect(); button.click(); button.scrollIntoView({ block:'center' }); }
-          }
-        });
-        observer.observe(app, { childList:true, subtree:true });
-        setTimeout(()=>observer.disconnect(),12000);
-      }
     }
 
-    const props = { owner, ready:authReady, load, loadSmart, loadModule, setBatch:batch=>{current();return saveIntake(batch);},
+    function showResponses(id) {
+      current();
+      if (state.screen !== 'history') return;
+      const attempt = paperTargets.get(id);
+      if (!attempt?.review) return;
+      host.querySelector('[slot="attempt-review"]')?.remove();
+      releaseV2HistoryEntries();
+      const panel = document.createElement('section');
+      panel.slot = 'attempt-review';
+      const heading = document.createElement('h3');
+      heading.textContent = 'Saved responses';
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'v2-history-review-btn';
+      trigger.dataset.v2HistoryReview = attempt.review;
+      trigger.textContent = 'Reload saved responses';
+      const detail = document.createElement('div');
+      detail.className = 'v2-history-detail';
+      detail.dataset.v2HistoryDetail = attempt.review;
+      detail.setAttribute('aria-live','polite');
+      panel.append(heading,trigger,detail);
+      host.append(panel);
+      trigger.click();
+      panel.scrollIntoView({ block:'nearest' });
+    }
+
+    const props = { owner, screen, ready:authReady, load, loadSmart, loadModule, setBatch:batch=>{current();return saveIntake(batch);},
       batchPromptDismissed:batchDismissed(owner),dismissBatchPrompt:()=>batchDismissed(owner,true),
       clearFlag:(key,id)=>{current();if(isFlagged(key,id))toggleFlag(key,id);},
       practiceFlags:(key,id)=>{current();startYouPractice(moduleLocation(key),{flagged:true,id});},
       practiceTopic:(key,unit)=>{current();startYouPractice(moduleLocation(key),{smart:true,unitKey:unit});},
-      openPaper,navigate:navigateDesktopPage,signIn:()=>showAuthModal('login') };
+      openPaper, showResponses, takeReview:()=>{const id=pendingReview;pendingReview=null;return id;},
+      updateProfile:patch=>{current();return updateProfileSetting(patch,true);},
+      uploadAvatar:input=>{current();return uploadProfileAvatar(input,true);},
+      exportRecovery:()=>{current();return downloadProgressRecovery();},
+      navigate:navigateDesktopPage,signIn:()=>showAuthModal('login') };
     active = { host, owner, generation, props };
     window.MoraAccount.mountYou(host, props);
     return true;

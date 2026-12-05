@@ -1111,9 +1111,6 @@ function showAccountMenu(e) {
 }
 
 // ── Auth Modal (Login / Signup / Reset) ───────────────────────────────────────
-let _authModalMode = 'login'; // 'login' | 'signup' | 'reset'
-let _authCooldownTimer = null;
-
 function _isAuthRateLimit(err) {
   const text = String(err?.message || err || '').toLowerCase();
   return text.includes('rate limit') || text.includes('too many') || err?.status === 429;
@@ -1133,25 +1130,6 @@ function _friendlyAuthError(err) {
   return text || 'Something went wrong.';
 }
 
-function _setAuthError(msg) {
-  const el = document.getElementById('authError');
-  const ok = document.getElementById('authSuccess');
-  if (el) { el.textContent = msg; el.style.display = msg ? 'block' : 'none'; }
-  if (ok) ok.style.display = 'none';
-}
-
-function _setAuthSuccess(msg) {
-  const el = document.getElementById('authSuccess');
-  const err = document.getElementById('authError');
-  if (el) { el.textContent = msg; el.style.display = msg ? 'block' : 'none'; }
-  if (err) err.style.display = 'none';
-}
-
-function _setAuthLoading(loading) {
-  const btn = document.getElementById('authSubmitBtn');
-  if (btn) { btn.disabled = loading; btn.style.opacity = loading ? '0.6' : '1'; }
-}
-
 function showAuthToast(message = 'Successfully logged in') {
   document.getElementById('authToast')?.remove();
   const toast = document.createElement('div');
@@ -1168,41 +1146,6 @@ function showAuthToast(message = 'Successfully logged in') {
     toast.classList.remove('show');
     setTimeout(() => toast.remove(), 260);
   }, 2600);
-}
-
-function _startAuthCooldown(seconds = 45) {
-  const btn = document.getElementById('authSubmitBtn');
-  if (!btn) return;
-  if (_authCooldownTimer) clearInterval(_authCooldownTimer);
-  const originalText = btn.dataset.originalText || btn.textContent;
-  btn.dataset.originalText = originalText;
-  let remaining = seconds;
-  btn.disabled = true;
-  btn.style.opacity = '0.6';
-  btn.textContent = `Try again in ${remaining}s`;
-  _authCooldownTimer = setInterval(() => {
-    remaining -= 1;
-    if (remaining <= 0) {
-      clearInterval(_authCooldownTimer);
-      _authCooldownTimer = null;
-      btn.disabled = false;
-      btn.style.opacity = '1';
-      btn.textContent = originalText;
-    } else {
-      btn.textContent = `Try again in ${remaining}s`;
-    }
-  }, 1000);
-}
-
-async function submitAuthReset() {
-  const email = document.getElementById('authEmail')?.value.trim();
-  if (!email) { _setAuthError('Please enter your email.'); return; }
-  try {
-    await authResetPassword(email);
-    _setAuthSuccess('Reset link sent! Check your inbox.');
-  } catch(err) {
-    _setAuthError(_friendlyAuthError(err));
-  }
 }
 
 // ── History Screen ────────────────────────────────────────────────────────────
@@ -1750,24 +1693,24 @@ async function dbUpdateUserProfile(patch) {
   return data;
 }
 
-async function uploadProfileAvatar(input) {
+async function uploadProfileAvatar(input, reportToCaller = false) {
   const file = input?.files?.[0];
   if (!file) return;
+  const fail = message => {
+    input.value = '';
+    if (reportToCaller) throw Error(message);
+    alert(message);
+  };
   if (!isLoggedIn()) {
-    alert('Please sign in before uploading a profile picture.');
-    return;
+    return fail('Please sign in before uploading a profile picture.');
   }
   const owner=getUserId(),generation=authGeneration;
   const current=()=>getUserId()===owner&&authGeneration===generation;
   if (!file.type.startsWith('image/')) {
-    alert('Please choose an image file.');
-    input.value = '';
-    return;
+    return fail('Please choose an image file.');
   }
   if (file.size > 2 * 1024 * 1024) {
-    alert('Please choose an image smaller than 2 MB.');
-    input.value = '';
-    return;
+    return fail('Please choose an image smaller than 2 MB.');
   }
 
   const ext = (file.name.split('.').pop() || 'png').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'png';
@@ -1779,17 +1722,15 @@ async function uploadProfileAvatar(input) {
   if(!current())return;
 
   if (error) {
-    alert('Avatar upload is not ready yet. Create a Supabase Storage bucket named profile-avatars and allow users to upload their own folder.');
-    input.value = '';
-    return;
+    return fail('Profile picture could not be uploaded. Try again.');
   }
 
   const { data } = _sb.storage.from('profile-avatars').getPublicUrl(objectPath);
-  await updateProfileSetting({
+  return updateProfileSetting({
     avatar_url: data.publicUrl,
     avatar_style: 'custom',
     avatar_icon: 'custom'
-  });
+  }, reportToCaller);
 }
 
 function lpComputeStreaks(sessions) {
@@ -2129,21 +2070,26 @@ async function renderProfilePage() {
   </div>`;
 }
 
-async function updateProfileSetting(patch) {
+async function updateProfileSetting(patch, reportToCaller = false) {
   const owner=getUserId(),generation=authGeneration;
   const current=()=>owner===getUserId()&&generation===authGeneration;
   try {
-    await dbUpdateUserProfile(patch);
+    const saved = await dbUpdateUserProfile(patch);
     if(!current())return;
     if (patch && Object.prototype.hasOwnProperty.call(patch, 'display_name') && _sb?.auth?.updateUser) {
       await _sb.auth.updateUser({ data: { display_name: patch.display_name } }).catch(() => {});
       if(!current())return;
       if (authUser) authUser.user_metadata = { ...(authUser.user_metadata || {}), display_name: patch.display_name };
     }
+    if (reportToCaller) {
+      renderAuthPill();
+      return saved;
+    }
     if (typeof showAuthToast === 'function') showAuthToast('Profile saved', 'success');
     renderApp();
   } catch(e) {
     if(!current())return;
+    if (reportToCaller) throw e;
     alert(e.message || 'Could not update profile.');
   }
 }
@@ -2461,29 +2407,6 @@ authSignIn = async function(email, password) {
   return data;
 };
 
-function authPasswordField(id, label, enterHandler = 'submitAuth()') {
-  return `
-    <label class="auth-label">${label}</label>
-    <div class="auth-pass-wrap">
-      <input id="${id}" type="password" placeholder="Password" class="auth-input"
-        onkeypress="if(event.key==='Enter')${enterHandler}">
-      <button type="button" class="auth-eye" onclick="togglePasswordVisibility('${id}', this)" aria-label="Show password">
-        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"></path>
-          <circle cx="12" cy="12" r="3"></circle>
-        </svg>
-      </button>
-    </div>`;
-}
-
-function togglePasswordVisibility(id, btn) {
-  const input = document.getElementById(id);
-  if (!input) return;
-  const show = input.type === 'password';
-  input.type = show ? 'text' : 'password';
-  if (btn) btn.classList.toggle('visible', show);
-}
-
 function closeMoraAuthModal() {
   const existing = document.getElementById('authModal');
   if (!existing) return;
@@ -2492,7 +2415,6 @@ function closeMoraAuthModal() {
 }
 
 function showAuthModal(mode = 'login', initialError = '') {
-  _authModalMode = mode;
   closeMoraAuthModal();
   const overlay = document.createElement('div');
   overlay.id = 'authModal';
@@ -2523,142 +2445,32 @@ function showAuthModal(mode = 'login', initialError = '') {
     });
     return;
   }
-  overlay.className = 'auth-modal-overlay';
-  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
-  overlay.innerHTML = _buildAuthForm(mode);
-  document.body.appendChild(overlay);
-  if (initialError) _setAuthError(initialError);
-  setTimeout(() => overlay.querySelector('input')?.focus(), 80);
+  const recovery = document.createElement('dialog');
+  recovery.id = 'authModal';
+  recovery.className = 'mora-account-recovery';
+  recovery.setAttribute('aria-label','Mora account');
+  recovery.innerHTML = '<h2>Sign in could not load</h2><div><button type="button" class="btn-home" data-auth-close>Close</button><button type="button" class="btn-home" data-auth-reload>Reload page</button></div>';
+  recovery.querySelector('[data-auth-close]').onclick = () => recovery.close();
+  recovery.querySelector('[data-auth-reload]').onclick = () => location.reload();
+  recovery.addEventListener('close',()=>recovery.remove(),{once:true});
+  document.body.append(recovery);
+  recovery.showModal();
 }
 
-function _buildAuthForm(mode) {
-  if (mode === 'recovery') {
-    return `<div class="auth-card">
-      <button class="auth-close" onclick="document.getElementById('authModal')?.remove()">&times;</button>
-      <h2>Choose a new password</h2>
-      <div id="authError" class="auth-alert error" style="display:none;"></div>
-      <div id="authSuccess" class="auth-alert success" style="display:none;"></div>
-      ${authPasswordField('recoveryPassword', 'New password', 'submitRecoveryPassword()')}
-      ${authPasswordField('recoveryConfirm', 'Confirm password', 'submitRecoveryPassword()')}
-      <button id="authSubmitBtn" class="auth-primary" onclick="submitRecoveryPassword()">Update password</button>
-      <button class="auth-link-btn" onclick="showAuthModal('reset')">Request a new link</button>
-    </div>`;
-  }
-  if (mode === 'reset') {
-    return `
-    <div class="auth-card">
-      <button class="auth-close" onclick="document.getElementById('authModal')?.remove()">&times;</button>
-      <h2>Reset password</h2>
-      <p>Enter your email and we will send a reset link.</p>
-      <div id="authError" class="auth-alert error" style="display:none;"></div>
-      <div id="authSuccess" class="auth-alert success" style="display:none;"></div>
-      <label class="auth-label">Email</label>
-      <input id="authEmail" type="email" placeholder="you@example.com" class="auth-input"
-        onkeypress="if(event.key==='Enter')submitAuthReset()">
-      <button class="auth-primary" onclick="submitAuthReset()">Send reset link</button>
-      <button class="auth-link-btn" onclick="showAuthModal('login')">Back to sign in</button>
-    </div>`;
-  }
-
-  const isLogin = mode === 'login';
-  const rememberChecked = localStorage.getItem(AUTH_REMEMBER_KEY) !== '0';
-  const pendingGuestMode = window._pendingGuestQuizMode || '';
-  const guestOption = pendingGuestMode
-    ? `<button class="auth-guest-top" onclick="document.getElementById('authModal')?.remove();showGuestContinueConfirm('${pendingGuestMode}')">Continue as guest</button>`
-    : '';
-  return `
-  <div class="auth-card">
-    <button class="auth-close" onclick="document.getElementById('authModal')?.remove()">&times;</button>
-    <h2>${isLogin ? 'Sign in' : 'Create account'}</h2>
-    <p>${isLogin ? 'Save progress, analytics, achievements, and recommendations.' : 'Create an account to keep your progress synced.'}</p>
-    ${guestOption}
-    <div id="authError" class="auth-alert error" style="display:none;"></div>
-    <div id="authSuccess" class="auth-alert success" style="display:none;"></div>
-
-    ${!isLogin ? `
-      <label class="auth-label">Display name</label>
-      <input id="authName" type="text" placeholder="Your name" class="auth-input"
-        onkeypress="if(event.key==='Enter')submitAuth()">
-    ` : ''}
-
-    <label class="auth-label">Email</label>
-    <input id="authEmail" type="email" placeholder="you@example.com" class="auth-input"
-      onkeypress="if(event.key==='Enter')submitAuth()">
-
-    ${authPasswordField('authPassword', 'Password')}
-    ${!isLogin ? authPasswordField('authPasswordConfirm', 'Confirm password') : ''}
-
-    ${isLogin ? `
-      <div class="auth-row">
-        <label class="auth-check"><input id="authRemember" type="checkbox" ${rememberChecked ? 'checked' : ''}> Remember me</label>
-        <button class="auth-inline-link" onclick="showAuthModal('reset')">Forgot password?</button>
-      </div>
-    ` : ''}
-
-    <button id="authSubmitBtn" class="auth-primary" onclick="submitAuth()">${isLogin ? 'Sign in' : 'Create account'}</button>
-    <button class="auth-link-btn" onclick="showAuthModal('${isLogin ? 'signup' : 'login'}')">
-      ${isLogin ? 'Need an account? Sign up' : 'Already have an account? Sign in'}
-    </button>
-  </div>`;
-}
-
-async function submitRecoveryPassword() {
-  const button = document.getElementById('authSubmitBtn');
-  if (button?.disabled) return;
-  const password = document.getElementById('recoveryPassword')?.value;
-  const confirm = document.getElementById('recoveryConfirm')?.value;
-  _setAuthError('');
-  if (!_passwordRecoveryActive || isGuest()) {
-    _setAuthError('This recovery link is invalid or expired. Request a new link.');
-    return;
-  }
-  if (!password || password !== confirm) {
-    _setAuthError('Enter matching passwords in both fields.');
-    return;
-  }
-  _setAuthLoading(true);
-  try {
-    const { error } = await _sb.auth.updateUser({ password });
-    if (error) throw error;
-    _passwordRecoveryActive = false;
-    document.getElementById('authModal')?.remove();
-    showAuthToast('Password updated');
-  } catch (error) {
-    _setAuthError(_friendlyAuthError(error));
-  } finally {
-    _setAuthLoading(false);
-  }
-}
-
-async function submitAuth(input) {
+async function submitAuth({ mode, email, password, name, batch, rememberMe }) {
   const modal = document.getElementById('authModal');
-  const mode = input?.mode || _authModalMode;
-  const email = input?.email ?? document.getElementById('authEmail')?.value.trim();
-  const password = input?.password ?? document.getElementById('authPassword')?.value;
-  const confirm = input?.password ?? document.getElementById('authPasswordConfirm')?.value;
-  const name = input?.name ?? document.getElementById('authName')?.value.trim();
-  const intakeBatch = input?.batch ? Number(input.batch.replace('Batch ', '')) : null;
-  const fail = message => {
-    if (input) throw Error(message);
-    _setAuthError(message);
-  };
-
-  _setAuthError('');
-  if (!email || !password) return fail('Please fill in all required fields.');
+  const intakeBatch = batch ? Number(batch.replace('Batch ', '')) : null;
+  if (!email || !password) throw Error('Please fill in all required fields.');
 
   if (mode === 'signup') {
-    if (!name) return fail('Please enter a display name.');
-    if (!confirm) return fail('Please confirm your password.');
-    if (password !== confirm) return fail('Passwords do not match.');
-    if (input && ![21,22,23,24].includes(intakeBatch)) return fail('Choose your intake batch.');
+    if (!name) throw Error('Please enter a display name.');
+    if (![21,22,23,24].includes(intakeBatch)) throw Error('Choose your intake batch.');
   }
 
-  const rememberBox = document.getElementById('authRemember');
   if (mode === 'login') {
-    localStorage.setItem(AUTH_REMEMBER_KEY, (input ? input.rememberMe : rememberBox?.checked !== false) ? '1' : '0');
+    localStorage.setItem(AUTH_REMEMBER_KEY, rememberMe ? '1' : '0');
   }
 
-  _setAuthLoading(true);
   try {
     if (mode === 'signup') {
       localStorage.setItem(AUTH_REMEMBER_KEY, '1');
@@ -2680,10 +2492,7 @@ async function submitAuth(input) {
           setTimeout(() => showTimerModal(mode, true), 120);
         }
       } else {
-        const message = 'Account created. Check your email to confirm, then sign in.';
-        if (input) return message;
-        _setAuthSuccess(message);
-        _setAuthLoading(false);
+        return 'Account created. Check your email to confirm, then sign in.';
       }
     } else {
       await authSignIn(email, password);
@@ -2700,10 +2509,7 @@ async function submitAuth(input) {
       }
     }
   } catch(err) {
-    if (input) throw Object.assign(Error(_friendlyAuthError(err)), { cooldown:_isAuthRateLimit(err) });
-    _setAuthError(_friendlyAuthError(err));
-    _setAuthLoading(false);
-    if (_isAuthRateLimit(err)) _startAuthCooldown();
+    throw Object.assign(Error(_friendlyAuthError(err)), { cooldown:_isAuthRateLimit(err) });
   }
 }
 

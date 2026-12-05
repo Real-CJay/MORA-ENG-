@@ -20,10 +20,13 @@ test('a previously rendered Admin button rechecks the role before invoking navig
  const h=harness();try{h.setAdmin(true);h.sync('landing');const stale=h.c.document.querySelector('[data-desktop-destination=admin]');
  h.setAdmin(false);stale.click();assert.equal(h.visits.length,0);assert.equal(h.c.document.querySelector('[data-desktop-destination=admin]'),null);}finally{h.dom.window.close()}
 });
-test('module and You sections preserve destinations and current-page labels',()=>{
- const h=harness();try{h.sync('history');assert.equal(h.c.document.querySelector('#desktopMainNav [aria-current=page]').textContent,'You');
- assert.equal(h.c.document.querySelector('#desktopSectionNav [aria-current=page]').textContent,'History');
- h.c.document.querySelector('[data-desktop-destination=profile]').click();assert.deepEqual(h.visits,['profile']);
+test('You links share one header and the old section tabs stay hidden',()=>{
+ const h=harness();try{
+ for(const screen of ['analytics','history','stats','profile','weakAreas','achievements','leaderboards']){
+  h.sync(screen);assert.equal(h.c.document.querySelector('#desktopMainNav [aria-current=page]').textContent,'You');
+  assert.equal(h.c.document.getElementById('desktopSectionNav').hidden,true);
+  assert.deepEqual(h.labels('desktopSectionNav'),[]);
+ }
  for(const screen of ['dashboard','enrollmentCatalog','subjectHome']){
   h.sync(screen);
   assert.equal(h.c.document.getElementById('desktopSectionNav').hidden,true);

@@ -1309,3 +1309,15 @@ button.modules-tile-entry { cursor:pointer; }
 @media (prefers-reduced-motion:reduce) {
   #app :is(.v2-player,.studio-v2-question) .mq-option { transition:none; }
 }
+.mora-account-recovery {
+  margin: 3rem auto;
+  width: min(30rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 1px solid #e5e5e5;
+  border-radius: 24px;
+  background: #fff;
+  color: #191919;
+}
+.mora-account-recovery > div { display: flex; gap: .75rem; margin-top: 1rem; }
+.mora-account-recovery::backdrop { background: rgb(0 0 0 / 25%); }
+.mora-account [slot="attempt-review"] { width: 100%; padding-top: .75rem; border-top: 1px solid #e5e5e5; }

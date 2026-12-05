@@ -103,6 +103,8 @@ Run `node tests/question-react-preview/review-live-account.browser.cjs` with
 that server running. It opens the actual routes against synthetic auth and study
 responses. For the intake migration, set `MORA_PGLITE_MODULE` to an installed
 PGlite package and run `node tests/student-intake.sql.cjs` in disposable Postgres.
+The browser run also checks the former You deep links, paper review, profile
+saving and the recovery screen when the account asset is unavailable.
 
 Owner-selected source files and SHA-256 values:
 

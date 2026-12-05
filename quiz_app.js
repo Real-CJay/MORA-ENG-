@@ -2364,7 +2364,8 @@ function navigateDesktopPage(screen) {
   renderApp();
 }
 function _doRenderApp() {
-  if (state.screen !== 'analytics') window.MoraYou?.unmount();
+  const youScreen = ['analytics','history','stats','profile','weakAreas','achievements','leaderboards'].includes(state.screen);
+  if (!youScreen) window.MoraYou?.unmount();
   if(state.screen!=='subjectHome')document.querySelector('.mora-study-setup')?.close();
   const home = state.screen === 'landing';
   if (_pendingStudyEntry?.()) {
@@ -2386,7 +2387,7 @@ function _doRenderApp() {
   syncRouteFromState();
   disposeV2QuestionHelp();
   window.MoraDesktopShell?.sync({screen:state.screen, navigate:navigateDesktopPage,
-    accountLayout:!!window.MoraAccount && !!window.MoraYou, readAdmin:()=>typeof isAdmin==='function' && isAdmin(), readSession:getDesktopSessionState});
+    readAdmin:()=>typeof isAdmin==='function' && isAdmin(), readSession:getDesktopSessionState});
   delete document.documentElement.dataset.homeStartup;
   delete document.documentElement.dataset.studyStartup;
   const app = document.getElementById('app');
@@ -2394,7 +2395,7 @@ function _doRenderApp() {
   const animateView = state.screen !== 'quiz';
   const studyLayout = window.MoraDesktopShell?.studyMenu?.(state.screen);
   if (app) app.classList.remove('app-view-enter');
-  if (state.screen === 'landing' || (state.screen === 'analytics' && window.MoraAccount && window.MoraYou)) {
+  if (state.screen === 'landing' || youScreen) {
     back.innerHTML = '';
   } else if (state.screen === 'curriculumModules') {
     back.innerHTML = `<button class="btn-home" onclick="backToCurriculumSemesters()">&larr; Semesters</button>`;
@@ -2486,39 +2487,10 @@ function _doRenderApp() {
   else if (state.screen === 'quiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderQuiz();
   else if (state.screen === 'results') app.innerHTML = state.v2Attempt ? renderV2Results() : renderResults();
   else if (state.screen === 'allDone') app.innerHTML = renderAllDone();
-  else if (state.screen === 'history') {
-    app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
-    renderAsyncPage(renderHistory(), html => { app.innerHTML = html; applyScrollReveal(); });
-  }
-  else if (state.screen === 'stats') {
-    app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
-    renderAsyncPage(renderStats(), html => { app.innerHTML = html; applyScrollReveal(); });
-  }
-  else if (state.screen === 'profile') {
-    app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
-    renderAsyncPage(renderProfilePage(), html => {
-      app.innerHTML = html;
-      applyScrollReveal();
-      if (typeof maybeShowProfileTutorial === 'function') maybeShowProfileTutorial();
-    });
-  }
-  else if (state.screen === 'analytics') {
-    if (!window.MoraYou?.mount(app)) {
-      app.innerHTML = '<p role="status">Loading your study activity…</p>';
-      renderAsyncPage(renderAnalyticsPage(), html => { app.innerHTML = html; applyScrollReveal(); });
+  else if (youScreen) {
+    if (!window.MoraYou?.mount(app, state.screen)) {
+      app.innerHTML = '<section class="mora-account-recovery"><h1>You could not load</h1><button type="button" class="btn-home" onclick="location.reload()">Reload page</button></section>';
     }
-  }
-  else if (state.screen === 'weakAreas') {
-    app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
-    renderAsyncPage(renderWeakAreasPage(), html => { app.innerHTML = html; applyScrollReveal(); });
-  }
-  else if (state.screen === 'achievements') {
-    app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
-    renderAsyncPage(renderAchievementsPage(), html => { app.innerHTML = html; applyScrollReveal(); });
-  }
-  else if (state.screen === 'leaderboards') {
-    app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
-    renderAsyncPage(renderLeaderboardsPage(), html => { app.innerHTML = html; applyScrollReveal(); });
   }
   else if (state.screen === 'questionDirectory') {
     app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading question directory...</div>';

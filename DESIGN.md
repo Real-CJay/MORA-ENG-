@@ -556,6 +556,11 @@ first. Activity supports Week, Month, Year and All time. Module details show
 verified distinct coverage with one module-colored fill. The paper archive
 pairs module icons with neutral score badges near Review. Personal milestones
 come from saved study activity.
+Former You links open the current interface. Statistics opens Learning Activity,
+Weak Areas opens Smart Practice, and Achievements opens Milestones. Profile and
+Quiz History use panels in You with the same header and three tabs. The old
+secondary navigation and legacy sign-in form are retired. If the account bundle
+fails to load, offer a reload from a white recovery screen.
 
 White/neutral summary; no green weekly banner. Existing activity/history/weak
 areas/achievements/leaderboard/profile destinations remain accessible. Calendar

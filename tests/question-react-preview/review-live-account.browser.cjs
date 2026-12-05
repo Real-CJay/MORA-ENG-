@@ -5,8 +5,8 @@ const { chromium } = require(process.env.MORA_PLAYWRIGHT_MODULE ??
   path.join(process.env.USERPROFILE, '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright-core'));
 
 const base = 'http://127.0.0.1:4280';
-const output = '.local-reports/live-account';
-const viewports = [[1440, 900], [1246, 774], [1024, 768], [390, 844], [360, 800]];
+const output = '.local-reports/live-account-v198';
+const viewports = [[1440, 900], [1920, 997], [1246, 774], [1024, 768], [390, 844], [360, 800]];
 
 async function fixture(page) {
   await page.route('**/*', route => {
@@ -30,17 +30,22 @@ async function fixture(page) {
     let flags=questions.map(question=>({subject:'materials',question_id:question.id}));
     const practice = [{ user_id:user.id, subject:'materials', app_mode:'fullpaper', score:4, total:5,
       time_taken:90, completed_at:new Date().toISOString() }];
+    const v2 = { operation_id:'00000000-0000-4000-8000-000000000333',module_key:'materials',app_mode:'fullpaper',
+      client_automatic_correct:1,client_automatic_total:2,time_taken:40,completed_at:practice[0].completed_at };
+    let profile = { id:user.id, display_name:'Synthetic Student', created_at:user.created_at };
     let intake = null;
     function query(table) {
       let readOne = false;
       let deleting = false;
       let counting = false;
+      let patch;
       const filters = new Map();
       const chain = {
         select:(_fields,options)=>{counting=options?.head===true;return chain;}, eq:(field,value)=>{filters.set(field,value);return chain;},
         order:()=>chain, range:()=>chain, in:()=>chain, limit:()=>chain,
         gt:()=>chain, gte:()=>chain, lte:()=>chain, filter:()=>chain, insert:()=>chain, upsert:()=>chain,
-        update:()=>chain, delete:()=>{deleting=true;return chain;}, single:()=>{readOne=true;return chain;}, maybeSingle:()=>{readOne=true;return chain;},
+        update:values=>{patch=values;return chain;}, delete:()=>{deleting=true;return chain;},
+        single:()=>{readOne=true;return chain;}, maybeSingle:()=>{readOne=true;return chain;},
         then(resolve,reject) {
           const state=window.accountFixtureCase;
           if (table==='quiz_sessions'&&state==='error') return Promise.resolve({data:null,error:{message:'Synthetic history unavailable'}}).then(resolve,reject);
@@ -48,9 +53,11 @@ async function fixture(page) {
             flags=flags.filter(row=>row.question_id!==filters.get('question_id'));
             return Promise.resolve({data:null,error:null}).then(resolve,reject);
           }
+          if (table==='user_profiles' && patch) profile = { ...profile, ...patch };
           const rows = {
-            user_profiles: [{ id:user.id, display_name:'Synthetic Student', created_at:user.created_at }],
+            user_profiles: [profile],
             quiz_sessions:state==='empty'?[]:state==='manual'?practice.map(row=>({...row,score:0,total:0,manual_total:2,manual_completed:1})):practice,
+            v2_quiz_sessions:state==='review'?[v2]:[],
             user_flags:flags.filter(row=>!filters.has('subject')||row.subject===filters.get('subject')),
             question_performance:[{subject:'materials',question_id:questions[0].id,correct_count:1,incorrect_count:1}],
             smart_attempt_history:table==='smart_attempt_history'&&filters.get('module_key')==='materials'?[{
@@ -68,6 +75,9 @@ async function fixture(page) {
       return {
         from:query,
         rpc: async (name,args) => {
+          if(name==='load_v2_attempt_review' && args.p_session_id===v2.operation_id) {
+            return {data:{session:v2,total:1,answers:[{position:1,response:{questionId:'synthetic-receipt-question',value:'Synthetic saved answer'}}]},error:null};
+          }
           if (name==='set_student_intake') {
             calls.push([name,args.p_batch]);
             intake ||= args.p_batch;
@@ -190,7 +200,41 @@ async function review(browser, [width,height]) {
     await prompt.getByRole('button',{name:'Save batch'}).click();
     await you.getByText('Batch 23',{exact:true}).waitFor();
     assert.deepEqual(await page.evaluate(()=>window.accountFixtureCalls.at(-1)),['set_student_intake',23]);
+    const visit = url => page.evaluate(pathname => {
+      history.pushState({},'',pathname);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    },url);
+    for (const [url, heading] of [
+      ['/achievements','Milestones'], ['/leaderboards','Leaderboards'], ['/stats','Learning activity'],
+      ['/weak-areas','Most Attention Needed'], ['/history','Quiz history'], ['/profile','Profile settings']
+    ]) {
+      await visit(url);
+      await you.getByRole('heading',{name:heading,exact:true}).waitFor();
+      assert.equal(await page.locator('#desktopSectionNav').evaluate(el=>el.hidden && !el.children.length),true);
+      assert.equal(await page.locator('#app .lp-page').count(),0);
+      assert.equal(await you.getByRole('navigation',{name:'You sections'}).getByRole('button').count(),3);
+      if (['/achievements','/profile','/history'].includes(url)) await capture('you',url.slice(1),you);
+    }
+    await you.getByLabel('Display name',{exact:true}).fill('Updated Synthetic Student');
+    await button('Save profile').click();
+    await you.getByText('Profile saved.',{exact:true}).waitFor();
+    await you.getByRole('heading',{name:'Updated Synthetic Student'}).waitFor();
+    await button('← Overview').click();
+    await you.getByRole('heading',{name:'Learning activity'}).waitFor();
+
     if(width===1440) {
+      await page.evaluate(()=>{
+        window.accountFixtureCase='review';
+        _learningSnapshotCache=null;
+        window.MoraYou.unmount();
+        renderApp();
+      });
+      await button('Modules & Papers').click();
+      await you.getByRole('listitem').filter({hasText:'1/2 correct'}).getByRole('button',{name:'Review',exact:true}).click();
+      await you.getByRole('heading',{name:'Quiz history',exact:true}).waitFor();
+      await page.getByText('Synthetic saved answer',{exact:true}).waitFor();
+      await capture('you','saved-response',you);
+      await button('← Overview').click();
       for(const [synthetic,state,expected] of [
         ['empty','empty','No learning activity in this period.'],
         ['error','error','Your study progress could not load.'],
@@ -238,6 +282,17 @@ async function review(browser, [width,height]) {
   try {
     const captures=[];
     for(const size of viewports) captures.push(...await review(browser,size));
+    const fallback = await browser.newPage({serviceWorkers:'block'});
+    try {
+      await fixture(fallback);
+      await fallback.route('**/account.min.js?*',route=>route.abort());
+      await fallback.goto(base+'/achievements');
+      await fallback.getByRole('heading',{name:'You could not load'}).waitFor();
+      assert.equal(await fallback.locator('#desktopSectionNav').evaluate(el=>el.hidden),true);
+      await fallback.evaluate(()=>showAuthModal('login'));
+      await fallback.getByRole('heading',{name:'Sign in could not load'}).waitFor();
+      assert.equal(await fallback.locator('#authModal input').count(),0);
+    } finally { await fallback.close(); }
     fs.writeFileSync(`${output}/browser-observations.json`,JSON.stringify(captures,null,2));
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
