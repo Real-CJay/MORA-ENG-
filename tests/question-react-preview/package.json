@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "build:live": "tsc --noEmit && vite build --config vite.live.config.mjs",
     "build:modules": "tsc --noEmit && vite build --config vite.modules.config.mjs",
+    "build:account": "tsc --noEmit && vite build --config vite.account.config.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4276 --strictPort"
   },
   "dependencies": {

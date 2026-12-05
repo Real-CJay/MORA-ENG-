@@ -125,7 +125,7 @@
       button('dashboard','Modules',active==='modules',true),
       button('analytics','You',active==='you',true));
     if (allowedAdmin()) main.appendChild(button('admin','Admin',active==='admin',true));
-    const sections = active === 'you' ? you : [];
+    const sections = active === 'you' && !(screen === 'analytics' && context.accountLayout) ? you : [];
     secondary.replaceChildren(...sections.map(id => button(id,destinations[id],id===screen)));
     main.hidden = session;
     if (focusedDestination && !session) [...main.children].find(node=>node.dataset.desktopDestination===focusedDestination)?.focus({preventScroll:true});

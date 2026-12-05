@@ -195,11 +195,9 @@ async function initAuth() {
   authReady = true;
   refreshUserProfileInBackground(false);
   if (_recoveryLinkParams.has('error')) {
-    showAuthModal('reset');
-    _setAuthError('This link is invalid or expired. Request a new password reset link.');
+    showAuthModal('reset', 'This link is invalid or expired. Request a new password reset link.');
   } else if (_recoveryLinkParams.get('type') === 'recovery' && !session) {
-    showAuthModal('reset');
-    _setAuthError('This recovery link could not be verified. Request a new link.');
+    showAuthModal('reset', 'This recovery link could not be verified. Request a new link.');
   }
   window.dispatchEvent(new Event('mora-auth-ready'));
 }
@@ -412,12 +410,12 @@ async function dbImportGuestV2Progress() {
 }
 
 // ── Sign up ───────────────────────────────────────────────────────────────────
-async function authSignUp(email, password, displayName) {
+async function authSignUp(email, password, displayName, intakeBatch) {
   window.MoraAdminSecurity?.reset();
   return runAuthMutation(async () => {
   const { data, error } = await _sb.auth.signUp({
     email, password,
-    options: { data: { display_name: displayName } }
+    options: { data: { display_name: displayName, ...(intakeBatch ? { intake_batch: intakeBatch } : {}) } }
   });
   if (error) throw error;
   return data;
@@ -2105,6 +2103,7 @@ async function renderProfilePage() {
       {val:'N/A', lbl:'Current rank'}, {val:t.currentStreak, lbl:'Current streak'}, {val:t.longestStreak, lbl:'Longest streak'}
     ])}</div>
     <section class="lp-panel" id="profileSettingsPanel"><h2>Profile Settings</h2>
+      <button type="button" onclick="window.MoraYou?.intakeDialog()">Manage intake batch</button>
       <div class="lp-form-grid">
         <label>Display name<input id="profileNameInput" value="${lpEscape(s.profile.display_name)}"></label>
         <label>Avatar color<input id="profileAvatarColor" type="color" value="${lpColor(s.profile.avatar_color, '#8fa6f5')}"></label>
@@ -2485,15 +2484,50 @@ function togglePasswordVisibility(id, btn) {
   if (btn) btn.classList.toggle('visible', show);
 }
 
-function showAuthModal(mode = 'login') {
+function closeMoraAuthModal() {
+  const existing = document.getElementById('authModal');
+  if (!existing) return;
+  window.MoraAccount?.unmount(existing);
+  existing.remove();
+}
+
+function showAuthModal(mode = 'login', initialError = '') {
   _authModalMode = mode;
-  document.getElementById('authModal')?.remove();
+  closeMoraAuthModal();
   const overlay = document.createElement('div');
   overlay.id = 'authModal';
+  if (window.MoraAccount) {
+    overlay.className = 'mora-account';
+    document.body.appendChild(overlay);
+    const guestMode = window._pendingGuestQuizMode;
+    window.MoraAccount.mountSignIn(overlay, {
+      initialMode: { login:'signin', signup:'signup', reset:'forgot', recovery:'recovery' }[mode],
+      initialRemember: localStorage.getItem(AUTH_REMEMBER_KEY) !== '0',
+      initialError,
+      onClose: closeMoraAuthModal,
+      onContinueGuest: guestMode ? () => { closeMoraAuthModal(); showGuestContinueConfirm(guestMode); } : undefined,
+      onSignIn: input => submitAuth({ ...input, mode:'login' }),
+      onSignUp: input => submitAuth({ ...input, mode:'signup' }),
+      onResetPassword: async email => {
+        try { await authResetPassword(email); }
+        catch (error) { throw Error(_friendlyAuthError(error)); }
+      },
+      onRecoverPassword: async password => {
+        if (!_passwordRecoveryActive || isGuest()) throw Error('This recovery link is invalid or expired. Request a new link.');
+        const { error } = await _sb.auth.updateUser({ password });
+        if (error) throw Error(_friendlyAuthError(error));
+        _passwordRecoveryActive = false;
+        if (overlay.isConnected) closeMoraAuthModal();
+        showAuthToast('Password updated');
+      }
+    });
+    return;
+  }
   overlay.className = 'auth-modal-overlay';
   overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
   overlay.innerHTML = _buildAuthForm(mode);
   document.body.appendChild(overlay);
+  if (initialError) _setAuthError(initialError);
   setTimeout(() => overlay.querySelector('input')?.focus(), 80);
 }
 
@@ -2596,31 +2630,39 @@ async function submitRecoveryPassword() {
   }
 }
 
-async function submitAuth() {
-  const email    = document.getElementById('authEmail')?.value.trim();
-  const password = document.getElementById('authPassword')?.value;
-  const confirm  = document.getElementById('authPasswordConfirm')?.value;
-  const name     = document.getElementById('authName')?.value.trim();
+async function submitAuth(input) {
+  const modal = document.getElementById('authModal');
+  const mode = input?.mode || _authModalMode;
+  const email = input?.email ?? document.getElementById('authEmail')?.value.trim();
+  const password = input?.password ?? document.getElementById('authPassword')?.value;
+  const confirm = input?.password ?? document.getElementById('authPasswordConfirm')?.value;
+  const name = input?.name ?? document.getElementById('authName')?.value.trim();
+  const intakeBatch = input?.batch ? Number(input.batch.replace('Batch ', '')) : null;
+  const fail = message => {
+    if (input) throw Error(message);
+    _setAuthError(message);
+  };
 
   _setAuthError('');
-  if (!email || !password) { _setAuthError('Please fill in all required fields.'); return; }
+  if (!email || !password) return fail('Please fill in all required fields.');
 
-  if (_authModalMode === 'signup') {
-    if (!name) { _setAuthError('Please enter a display name.'); return; }
-    if (!confirm) { _setAuthError('Please confirm your password.'); return; }
-    if (password !== confirm) { _setAuthError('Passwords do not match.'); return; }
+  if (mode === 'signup') {
+    if (!name) return fail('Please enter a display name.');
+    if (!confirm) return fail('Please confirm your password.');
+    if (password !== confirm) return fail('Passwords do not match.');
+    if (input && ![21,22,23,24].includes(intakeBatch)) return fail('Choose your intake batch.');
   }
 
   const rememberBox = document.getElementById('authRemember');
-  if (_authModalMode === 'login') {
-    localStorage.setItem(AUTH_REMEMBER_KEY, rememberBox && !rememberBox.checked ? '0' : '1');
+  if (mode === 'login') {
+    localStorage.setItem(AUTH_REMEMBER_KEY, (input ? input.rememberMe : rememberBox?.checked !== false) ? '1' : '0');
   }
 
   _setAuthLoading(true);
   try {
-    if (_authModalMode === 'signup') {
+    if (mode === 'signup') {
       localStorage.setItem(AUTH_REMEMBER_KEY, '1');
-      const signupData = await authSignUp(email, password, name);
+      const signupData = await authSignUp(email, password, name, intakeBatch);
       if (signupData?.session?.user) {
         setAuthUser(signupData.session.user);
         await dbEnsureUserProfile().catch(() => {});
@@ -2628,7 +2670,7 @@ async function submitAuth() {
         const importedV2 = await dbImportGuestV2Progress().catch(() => false);
         const imported = importedLegacy || importedV2;
         await loadCurrentSubjectHistory();
-        document.getElementById('authModal')?.remove();
+        if (modal?.isConnected) closeMoraAuthModal();
         renderAuthPill();
         renderApp();
         showAuthToast(imported ? 'Guest progress synced to your account' : 'Successfully logged in');
@@ -2638,13 +2680,15 @@ async function submitAuth() {
           setTimeout(() => showTimerModal(mode, true), 120);
         }
       } else {
-        _setAuthSuccess('Account created. Check your email to confirm, then sign in.');
+        const message = 'Account created. Check your email to confirm, then sign in.';
+        if (input) return message;
+        _setAuthSuccess(message);
         _setAuthLoading(false);
       }
     } else {
       await authSignIn(email, password);
       await loadCurrentSubjectHistory();
-      document.getElementById('authModal')?.remove();
+      if (modal?.isConnected) closeMoraAuthModal();
       renderAuthPill();
       renderApp();
       showAuthToast(window._guestProgressImportedOnAuth ? 'Guest progress synced to your account' : 'Successfully logged in');
@@ -2656,6 +2700,7 @@ async function submitAuth() {
       }
     }
   } catch(err) {
+    if (input) throw Object.assign(Error(_friendlyAuthError(err)), { cooldown:_isAuthRateLimit(err) });
     _setAuthError(_friendlyAuthError(err));
     _setAuthLoading(false);
     if (_isAuthRateLimit(err)) _startAuthCooldown();

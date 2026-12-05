@@ -93,6 +93,17 @@ Brave captures at 1440×900, 1246×774, 1024×768, 390×844, and 360×800 under
 `.local-reports/account-you-preview/`. Use the `activity=empty`, `activity=error`,
 or `activity=manual` query parameter with `view=you` to review those states.
 
+Build the real app's classic-script account bundle with
+`npm.cmd --prefix tests/question-react-preview run build:account`. Start the
+normal static app with `$env:MORA_TEST_PORT='4280'; node tests/serve.cjs` and open
+[You](http://127.0.0.1:4280/analytics). The real app uses the existing auth and
+study data services. The intake migration requires its own backend rollout.
+
+Run `node tests/question-react-preview/review-live-account.browser.cjs` with
+that server running. It opens the actual routes against synthetic auth and study
+responses. For the intake migration, set `MORA_PGLITE_MODULE` to an installed
+PGlite package and run `node tests/student-intake.sql.cjs` in disposable Postgres.
+
 Owner-selected source files and SHA-256 values:
 
 - `mora_sign_in_screen_tsx.tsx` — `50e0ff35c38504aae137fd81ead79cd5700ce65b9ed189fdbcf6f0c4053806bc`

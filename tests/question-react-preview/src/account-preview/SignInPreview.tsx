@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Eye,
   EyeOff,
@@ -24,18 +24,24 @@ import moraWordmark from '../../../../assets/mora-design/v1/mora-crest.webp';
 // 1. TYPESCRIPT INTERFACES
 // ============================================================================
 
-export type AuthMode = 'signin' | 'signup' | 'forgot';
+export type AuthMode = 'signin' | 'signup' | 'forgot' | 'recovery';
 export const previewBatches = ['Batch 24', 'Batch 23', 'Batch 22', 'Batch 21'] as const;
 export type BatchOption = typeof previewBatches[number];
 export type PreviewTopicKey = 'math' | 'cs' | 'fluid';
 
 export interface MoraSignInProps {
   /** Callback invoked when the user submits valid sign-in credentials */
-  onSignIn?: (payload: { email: string; password: string; rememberMe: boolean }) => Promise<void> | void;
+  onSignIn?: (payload: { email: string; password: string; rememberMe: boolean }) => Promise<string | void> | string | void;
   /** Callback invoked when the user creates a new account */
-  onSignUp?: (payload: { name: string; email: string; password: string; batch: BatchOption }) => Promise<void> | void;
+  onSignUp?: (payload: { name: string; email: string; password: string; batch: BatchOption }) => Promise<string | void> | string | void;
   /** Callback invoked when the user requests a password reset */
   onResetPassword?: (email: string) => Promise<void> | void;
+  onRecoverPassword?: (password: string) => Promise<void>;
+  onClose?: () => void;
+  onContinueGuest?: () => void;
+  initialMode?: AuthMode;
+  initialRemember?: boolean;
+  initialError?: string;
   /** Callback invoked when clicking Continue with Google */
   onGoogleAuth?: () => Promise<void> | void;
 }
@@ -121,7 +127,7 @@ const SHOWCASE_SAMPLES: ShowcaseSample[] = [
   }
 ];
 
-const InteractiveStemShowcase: React.FC = () => {
+const InteractiveStemShowcase: React.FC<{ showDemoRank: boolean }> = ({ showDemoRank }) => {
   const [activeKey, setActiveKey] = useState<PreviewTopicKey>('math');
   const [pickedIdx, setPickedIdx] = useState<number | null>(null);
 
@@ -136,7 +142,7 @@ const InteractiveStemShowcase: React.FC = () => {
   return (
     <div className="relative w-full max-w-[460px]">
       {/* Floating Top-Right Streak Chip */}
-      <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white border border-[rgba(0,0,0,0.08)] shadow-[0_10px_28px_rgba(20,4,4,0.07)] absolute -top-5 -right-4 z-20 animate-float-slow">
+      {showDemoRank && <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white border border-[rgba(0,0,0,0.08)] shadow-[0_10px_28px_rgba(20,4,4,0.07)] absolute -top-5 -right-4 z-20 animate-float-slow">
         <div className="w-7 h-7 rounded-xl bg-[#FFFCF4] border border-[#F9D25C] flex items-center justify-center">
           <Zap className="w-3.5 h-3.5 text-[#D7A613] fill-[#F9D25C]" />
         </div>
@@ -144,7 +150,7 @@ const InteractiveStemShowcase: React.FC = () => {
           <div className="text-[11px] font-semibold text-[#140404] tabular-nums">7-Day Streak</div>
           <div className="text-[10px] text-[rgba(0,0,0,0.48)]">Batch 24 Top 15%</div>
         </div>
-      </div>
+      </div>}
 
       {/* Main Interactive Mini-Problem Card */}
       <div className="bg-white rounded-[28px] border border-[rgba(0,0,0,0.09)] shadow-[0_18px_50px_rgba(20,4,4,0.06)] p-5 sm:p-6 relative z-10">
@@ -363,39 +369,59 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
   onSignIn,
   onSignUp,
   onResetPassword,
-  onGoogleAuth
+  onGoogleAuth,
+  onRecoverPassword,
+  onClose,
+  onContinueGuest,
+  initialMode = 'signin',
+  initialRemember = true,
+  initialError = ''
 }) => {
-  const [mode, setMode] = useState<AuthMode>('signin');
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [batch, setBatch] = useState<BatchOption | ''>('');
-  const [rememberMe, setRememberMe] = useState<boolean>(true);
+  const [rememberMe, setRememberMe] = useState<boolean>(initialRemember);
   const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [confirmation, setConfirmation] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(initialError);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  const unavailable = isSubmitting || cooldown > 0;
+  const resetting = mode === 'forgot' || mode === 'recovery';
+  const confirming = mode === 'recovery' || (mode === 'signup' && !!onClose);
+
+  useEffect(() => {
+    if (cooldown === 0) return;
+    const timer = window.setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
 
   const switchMode = (nextMode: AuthMode) => {
     if (isSubmitting) return;
     setMode(nextMode);
     setShowPassword(false);
     setPassword('');
+    setConfirmation('');
     setErrorMsg(null);
     setStatusMsg(null);
   };
 
-  const runAction = async (action: () => Promise<void> | void, status: string) => {
+  const runAction = async (action: () => Promise<string | void> | string | void, status: string) => {
     setErrorMsg(null);
     setStatusMsg(null);
     setIsSubmitting(true);
     try {
-      await action();
-      setStatusMsg(status);
+      const result = await action();
+      setStatusMsg(result ?? status);
       setPassword('');
+      setConfirmation('');
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : 'Please try again.');
+      if (error && typeof error === 'object' && 'cooldown' in error && error.cooldown) setCooldown(45);
     } finally {
       setIsSubmitting(false);
     }
@@ -403,11 +429,21 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (unavailable) return;
     const address = email.trim();
 
     if (mode === 'forgot') {
-      void runAction(() => onResetPassword?.(address), 'Demo reset request complete. No email was sent.');
+      void runAction(() => onResetPassword?.(address), onClose ? 'Reset link sent. Check your inbox.' : 'Demo reset request complete. No email was sent.');
+      return;
+    }
+
+    if (confirming && password !== confirmation) {
+      setStatusMsg(null);
+      setErrorMsg('Passwords do not match.');
+      return;
+    }
+    if (mode === 'recovery') {
+      void runAction(() => onRecoverPassword?.(password), 'Password updated.');
       return;
     }
 
@@ -420,12 +456,12 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
       }
       void runAction(
         () => onSignUp?.({ name: displayName, email: address, password, batch }),
-        'Demo account created.'
+        onClose ? '' : 'Demo account created.'
       );
       return;
     }
 
-    void runAction(() => onSignIn?.({ email: address, password, rememberMe }), 'Demo sign-in complete.');
+    void runAction(() => onSignIn?.({ email: address, password, rememberMe }), onClose ? '' : 'Demo sign-in complete.');
   };
 
   return (
@@ -481,10 +517,10 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             </span>
           </h2>
           <p className="text-[14.5px] font-normal text-[rgba(0,0,0,0.58)] leading-relaxed max-w-md mb-10">
-            Interactive past papers, Smart Practice weak-area targeting, and Batch &amp; Semester standings built for Moratuwa undergraduates.
+            Interactive past papers and Smart Practice built for Moratuwa undergraduates.
           </p>
 
-          <InteractiveStemShowcase />
+          <InteractiveStemShowcase showDemoRank={!onClose} />
         </div>
 
         {/* Bottom Module Strip */}
@@ -523,21 +559,24 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
           <div className="flex items-center gap-2.5">
             <MoraWordmark />
           </div>
-          <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.55)]">
+          {!onClose && <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.55)]">
             UoM Engineering
-          </span>
+          </span>}
         </div>
 
         {/* Centered Auth Form Container */}
         <div className="w-full max-w-[408px] mx-auto my-auto">
-          {mode === 'forgot' ? (
+          {onClose && (
+            <button type="button" onClick={onClose} aria-label="Close sign-in" className="absolute top-3 right-3 rounded-full border border-[#E5E5E5] size-10 z-30 bg-white text-xl">×</button>
+          )}
+          {resetting ? (
             <button
               type="button"
-              onClick={() => switchMode('signin')}
+              onClick={() => switchMode(mode === 'recovery' ? 'forgot' : 'signin')}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[rgba(0,0,0,0.55)] hover:text-[#140404] mb-6 cursor-pointer transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to sign in</span>
+              <span>{mode === 'recovery' ? 'Request a new link' : 'Back to sign in'}</span>
             </button>
           ) : (
             /* Tactile Top Mode Switcher (Centered) */
@@ -575,19 +614,19 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                 ? 'Welcome back'
                 : mode === 'signup'
                 ? 'Start your study space'
-                : 'Reset your password'}
+                : mode === 'recovery' ? 'Choose a new password' : 'Reset your password'}
             </h1>
             <p className="text-sm font-normal text-[rgba(0,0,0,0.55)] mt-2 leading-relaxed">
               {mode === 'signin'
-                ? 'Pick up your flagged questions, Smart Practice insights, and Batch standings.'
+                ? 'Pick up your flagged questions, Smart Practice, and study progress.'
                 : mode === 'signup'
                 ? 'Choose your intake batch and set up your study profile.'
-                : 'Enter your email address and we will send you a password reset link.'}
+                : mode === 'recovery' ? 'Enter and confirm a new password.' : 'Enter your email address and we will send you a password reset link.'}
             </p>
           </div>
 
           {/* Google Quick Auth */}
-          {mode !== 'forgot' ? (
+          {!resetting && onGoogleAuth ? (
             <div className="mb-6">
               <button
                 type="button"
@@ -609,6 +648,9 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               </div>
             </div>
           ) : null}
+          {onContinueGuest && !resetting && (
+            <button type="button" className="text-sm underline mb-4" onClick={onContinueGuest}>Continue as guest</button>
+          )}
 
           {/* Inline Error or Success Banner */}
           {errorMsg ? (
@@ -648,7 +690,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               </div>
             ) : null}
 
-            <div>
+            {mode !== 'recovery' && <div>
               <label htmlFor="preview-email" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1.5">
                 Email
               </label>
@@ -665,7 +707,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                   className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
                 />
               </div>
-            </div>
+            </div>}
 
             {mode !== 'forgot' ? (
               <div>
@@ -689,10 +731,10 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                     type={showPassword ? 'text' : 'password'}
                     id="preview-password"
                     required
-                    minLength={mode === 'signup' ? 6 : undefined}
+                    minLength={mode === 'signin' ? undefined : 6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter your password'}
+                    placeholder={mode === 'signin' ? 'Enter your password' : 'At least 6 characters'}
                     autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                     className="w-full pl-10 pr-11 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
                   />
@@ -707,6 +749,16 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                 </div>
               </div>
             ) : null}
+            {confirming && (
+              <div>
+                <label htmlFor="mora-password-confirm" className="block text-xs font-medium text-[#666666] mb-1.5">Confirm password</label>
+                <input
+                  id="mora-password-confirm" type={showPassword ? 'text' : 'password'} autoComplete="new-password"
+                  required value={confirmation} onChange={event => setConfirmation(event.target.value)}
+                  className="w-full rounded-2xl border border-[#E5E5E5] bg-[#F8F8F8] px-4 py-3 text-sm"
+                />
+              </div>
+            )}
 
             {/* Batch Cohort Selector on Sign Up */}
             {mode === 'signup' ? (
@@ -755,17 +807,17 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             {/* Primary Pill CTA */}
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={unavailable}
               className="group w-full mt-2 py-3.5 px-6 rounded-[54px] bg-[#140404] hover:bg-[#1f1212] disabled:opacity-60 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer shadow-[0_6px_18px_rgba(20,4,4,0.12)]"
             >
               <span>
-                {isSubmitting
+                {cooldown ? `Try again in ${cooldown}s` : isSubmitting
                   ? 'Please wait…'
                   : mode === 'signin'
                   ? 'Sign in'
                   : mode === 'signup'
                   ? 'Create account'
-                  : 'Send reset link'}
+                  : mode === 'recovery' ? 'Update password' : 'Send reset link'}
               </span>
               {!isSubmitting ? (
                 <ArrowRight className="w-4 h-4 text-[#2ac852] group-hover:translate-x-0.5 transition-transform" />
@@ -774,7 +826,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
           </form>
 
           {/* Bottom Mode Switcher */}
-          {mode !== 'forgot' ? (
+          {!resetting ? (
             <p className="text-center text-xs font-normal text-[rgba(0,0,0,0.55)] mt-7">
               {mode === 'signin' ? (
                 <span>
@@ -804,9 +856,9 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
         </div>
 
         {/* Subtle Legal Footer */}
-        <div className="mt-8 text-center text-[11px] text-[rgba(0,0,0,0.4)]">
+        {!onClose && <div className="mt-8 text-center text-[11px] text-[rgba(0,0,0,0.4)]">
           Use a demo address such as student@example.test.
-        </div>
+        </div>}
       </main>
     </div>
   );

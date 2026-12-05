@@ -48,9 +48,9 @@
     },
     "question-react-preview": {
       "revision": 1,
-      "paths": ["tests/question-react-preview/*", "vendor/react-question/*", "tests/desktop-ui-harness.cjs"],
+      "paths": ["tests/question-react-preview/*", "vendor/react-question/*", "tests/desktop-ui-harness.cjs", "js/app_you.js"],
       "tests": ["react-question-preview", "design-contract", "desktop-shell", "v2-attempt", "v2-responses", "offline"],
-      "manual": "Build the isolated preview and the classic V2 help and Modules bundles. Use the synthetic V2 harness for hints, assisted receipts, exam privacy, pause and fallback. Use the synthetic Modules harness for module tiles, semester disclosure, pointer and touch platform states, mode return, reduced motion and renderer fallback. Review desktop and phone in Brave."
+      "manual": "Build the isolated preview and the classic V2 help, Modules and Account bundles. Use the synthetic V2 harness for hints, assisted receipts, exam privacy, pause and fallback. Use the synthetic Modules harness for tiles, semester disclosure and platform behavior. Run the real Account and You routes against the synthetic Supabase fixture and check desktop and phone in Brave."
     },
     "design-contract": {
       "revision": 1,
@@ -113,7 +113,7 @@
     },
     "admin-security": {
       "revision": 1,
-      "paths": ["auth.js", "js/app_admin_security.js", "js/app_admin_tabs.js", "js/app_curriculum_admin.js", "js/app_sample_explorer.js", "js/app_content_studio.js", "js/app_content_upload.js", "index.html", "service-worker.js", "supabase/functions/content-upload/admin-auth.mjs", "supabase/functions/content-upload/index.js", "supabase/migrations/*_admin_mfa_boundary.sql", "tests/admin-security*", "docs/security-hardening.md", "docs/admin-mfa.md", "docs/master-plan.md", "tools/check_sync.py", "tools/compatibility.json"],
+      "paths": ["auth.js", "js/app_admin_security.js", "js/app_admin_tabs.js", "js/app_curriculum_admin.js", "js/app_sample_explorer.js", "js/app_content_studio.js", "js/app_content_upload.js", "index.html", "service-worker.js", "supabase/functions/content-upload/admin-auth.mjs", "supabase/functions/content-upload/index.js", "supabase/migrations/*_admin_mfa_boundary.sql", "supabase/migrations/*_student_intakes.sql", "tests/student-intake.sql.cjs", "tests/admin-security*", "docs/security-hardening.md", "docs/admin-mfa.md", "docs/master-plan.md", "tools/check_sync.py", "tools/compatibility.json"],
       "tests": ["admin-security", "security-hardening", "legacy-security", "curriculum-database", "curriculum-admin", "content-uploads", "content-validation", "content-studio", "sample-runtime", "runtime", "offline", "sync"],
       "manual": "Run the local synthetic MFA harness; check setup, bad-code retry, successful verification, expiry, policy outages/recovery, unfinished-setup removal and delayed verification after account changes. Never enroll a real account during agent acceptance. Real enrollment/recovery and matched SQL/Edge activation require owner action; enforcement defaults off and no hosted change is authorized."
     },

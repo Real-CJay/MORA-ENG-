@@ -865,7 +865,7 @@ function startQuiz(onlyWrong = false, pathAttempt = onlyWrong ? state.pathAttemp
 
   const resolved = pathAttempt ? {
     pool: onlyWrong ? pathAttempt.questions.filter(q=>state.results.some(result=>result.id===q.id&&!result.correct))
-      : shuffle(getUnansweredOrOriginalPool(pathAttempt.questions)),
+      : pathAttempt.smart ? pathAttempt.questions : shuffle(getUnansweredOrOriginalPool(pathAttempt.questions)),
     fullScope: pathAttempt.questions
   } : getPracticeQuizPool(onlyWrong);
   const activeMode = resolved.activeMode;
@@ -1454,12 +1454,16 @@ function startFlaggedQuiz(unitId) {
   const s = subj();
   const flagged = getFlaggedIds(s.key);
   const pool = s.pastUnit.filter(q => q.unit === unitId && flagged.has(q.id));
-  if (pool.length === 0) { alert('No flagged questions in this unit.'); return; }
+  startFlaggedPool(pool, [unitId]);
+}
+
+function startFlaggedPool(pool, units) {
+  if (pool.length === 0) { alert('No flagged questions are available.'); return; }
   clearBrowseState();
   resetQuizAttemptState();
   state.resumeOffset = 0;
   state.appMode  = 'pastpaper';
-  state.topics   = [unitId];
+  state.topics   = units;
   state.questions = pool.map(q => ({...q}));
   state.screen   = 'quiz';
   ensureActiveQuizHistoryEntry();
@@ -2360,6 +2364,7 @@ function navigateDesktopPage(screen) {
   renderApp();
 }
 function _doRenderApp() {
+  if (state.screen !== 'analytics') window.MoraYou?.unmount();
   if(state.screen!=='subjectHome')document.querySelector('.mora-study-setup')?.close();
   const home = state.screen === 'landing';
   if (_pendingStudyEntry?.()) {
@@ -2380,7 +2385,8 @@ function _doRenderApp() {
   if (startup && !_routerReady && canUseAppHistory()) return;
   syncRouteFromState();
   disposeV2QuestionHelp();
-  window.MoraDesktopShell?.sync({screen:state.screen, readAdmin:()=>typeof isAdmin==='function' && isAdmin(), navigate:navigateDesktopPage,readSession:getDesktopSessionState});
+  window.MoraDesktopShell?.sync({screen:state.screen, navigate:navigateDesktopPage,
+    accountLayout:!!window.MoraAccount && !!window.MoraYou, readAdmin:()=>typeof isAdmin==='function' && isAdmin(), readSession:getDesktopSessionState});
   delete document.documentElement.dataset.homeStartup;
   delete document.documentElement.dataset.studyStartup;
   const app = document.getElementById('app');
@@ -2388,7 +2394,7 @@ function _doRenderApp() {
   const animateView = state.screen !== 'quiz';
   const studyLayout = window.MoraDesktopShell?.studyMenu?.(state.screen);
   if (app) app.classList.remove('app-view-enter');
-  if (state.screen === 'landing') {
+  if (state.screen === 'landing' || (state.screen === 'analytics' && window.MoraAccount && window.MoraYou)) {
     back.innerHTML = '';
   } else if (state.screen === 'curriculumModules') {
     back.innerHTML = `<button class="btn-home" onclick="backToCurriculumSemesters()">&larr; Semesters</button>`;
@@ -2474,6 +2480,7 @@ function _doRenderApp() {
     const html = renderLanding();
     if (window.MoraDesktopHome?.mount) window.MoraDesktopHome.mount(app, html);
     else app.innerHTML = html;
+    window.MoraYou?.promptIntake();
   }
   else if (state.screen === 'curriculumModules') app.innerHTML = renderCurriculumModules();
   else if (state.screen === 'quiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderQuiz();
@@ -2496,8 +2503,10 @@ function _doRenderApp() {
     });
   }
   else if (state.screen === 'analytics') {
-    app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
-    renderAsyncPage(renderAnalyticsPage(), html => { app.innerHTML = html; applyScrollReveal(); });
+    if (!window.MoraYou?.mount(app)) {
+      app.innerHTML = '<p role="status">Loading your study activity…</p>';
+      renderAsyncPage(renderAnalyticsPage(), html => { app.innerHTML = html; applyScrollReveal(); });
+    }
   }
   else if (state.screen === 'weakAreas') {
     app.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted);">Loading...</div>';
@@ -2682,6 +2691,7 @@ function enterSubjectMode(subjectKey, destination = 'subjectHome', options = {})
     state.curriculumError = '';
     renderApp();
     if(destination==='subjectHome'&&state.curriculumRoute?.placementId)loadRemoteCatalog();
+    options.afterEntry?.(subjectKey);
   };
   if (isSyntheticDevSubject(subjectKey)) {
     answerHistory = {};
@@ -2817,7 +2827,7 @@ function backToCurriculumModules() {
   renderApp();
 }
 
-function openCurriculumModule(semesterId, departmentId, moduleKey, streamId) {
+function openCurriculumModule(semesterId, departmentId, moduleKey, streamId, afterEntry) {
   if (!curriculumHelpersReady()) {
     state.curriculumError = 'Curriculum registry helpers or module adapter unavailable.';
     renderApp();
@@ -2865,7 +2875,8 @@ function openCurriculumModule(semesterId, departmentId, moduleKey, streamId) {
     state.remoteCatalog=null;
     renderApp();
     loadRemoteCatalog();
-  } else enterSubjectMode(resolved.dataKey, 'subjectHome', { curriculumRoute });
+    afterEntry?.(resolved.dataKey);
+  } else enterSubjectMode(resolved.dataKey, 'subjectHome', { curriculumRoute, afterEntry });
 }
 
 window.selectCurriculumSemester = selectCurriculumSemester;
@@ -3710,8 +3721,10 @@ function beginPendingQuizStart(startMode, examMode) {
       if(!pending||!currentPathSetup(pending)||pending.exam!==examMode||(examMode&&!pathExamAllowed()))return;
       if(pending.catalog){
         state.appMode=examMode?'exam':'practice';
-        startV2Quiz(false,pending.rows,false,pending.unitKeys,{mode:state.appMode,count:pending.count,pathSource:pending.source});
+        startV2Quiz(false,pending.rows,false,pending.unitKeys,{mode:state.appMode,count:pending.count,pathSource:pending.source,
+          selectionMode:pending.smart?'smart':'standard'});
       }else if(examMode)startExamQuiz(pending);
+      else if(pending.smart) void startBundledStudySmart(pending);
       else startQuiz(false,pending);
       return;
     }
@@ -4385,10 +4398,17 @@ const studyPathSources = {
 let _homePracticeStart=null;
 function openHomePractice(module,topic){
   const location=module?.locations?.find(l=>l.available);if(!location||!topic)return;
+  startYouPractice({...location,moduleKey:module.key},topic);
+}
+function startYouPractice(location,topic){
+  if(!location||!topic)return;
   _homePracticeStart=null;
-  openCurriculumModule(location.semesterId,location.departmentId,module.key,location.streamId);
-  _homePracticeStart={module:module.key,topic,owner:getUserId(),generation:authGeneration,navigation:_navigationEpoch};
-  flushHomePractice();
+  const owner=getUserId(),generation=authGeneration;
+  openCurriculumModule(location.semesterId,location.departmentId,location.moduleKey,location.streamId,module=>{
+    if(owner!==getUserId()||generation!==authGeneration)return;
+    _homePracticeStart={module,topic,owner,generation,navigation:_navigationEpoch};
+    flushHomePractice();
+  });
 }
 function flushHomePractice(){
   const task=_homePracticeStart;if(!task)return;
@@ -4397,12 +4417,33 @@ function flushHomePractice(){
   if(state.screen!=='subjectHome'||state.currentSubject!==task.module){_homePracticeStart=null;return;}
   if(isRemoteModule()&&!['ready','offline','error'].includes(state.remoteCatalog?.status))return;
   _homePracticeStart=null;
+  if(task.topic.flagged){
+    if (window._appSettings?.flags_enabled === false) return;
+    const id=task.topic.id;
+    if(isRemoteModule()){void startRemoteFlagged(id);return;}
+    const flagged=getFlaggedIds(task.module), source=subj();
+    const pool=uniquePathQuestions(['pastUnit','pastPaper','allTarget'].flatMap(bucket=>source[bucket]||[]))
+      .filter(q=>flagged.has(q.id)&&(!id||q.id===id));
+    startFlaggedPool(pool,[...new Set(pool.map(q=>q.unit).filter(Number.isSafeInteger))]);
+    return;
+  }
   if(task.topic.key==='mixed'){openStudyPathSetup();return;}
   const catalog=isRemoteModule()?state.remoteCatalog:null;
   const topics=studyPathTopics('mixed',catalog),topic=topics.find(t=>t.unitKey===task.topic.unitKey&&t.questionCount);
   if(!topic)return;
   requestStudyPathQuiz({catalog,subject:state.currentSubject,placement:state.curriculumRoute?.placementId,
-    owner:getUserId(),generation:authGeneration,navigation:_navigationEpoch},'mixed',topics,[topic.unitKey],Math.min(20,topic.questionCount));
+    owner:getUserId(),generation:authGeneration,navigation:_navigationEpoch,smart:task.topic.smart===true},'mixed',topics,[topic.unitKey],Math.min(20,topic.questionCount));
+}
+async function startBundledStudySmart(task) {
+  try {
+    await window.MoraSmart.prepare(task.questions);
+    await window.MoraSmart.load(task.subject);
+    if (!currentPathSetup(task)) return;
+    const questions=buildSmartPool(task.questions,task.subject).slice(0,task.count);
+    startQuiz(false,{...task,questions});
+  } catch (_) {
+    if(currentPathSetup(task))showAuthToast('Smart Practice is unavailable. Try again.');
+  }
 }
 let _pathQuizStart = null;
 
@@ -4733,7 +4774,7 @@ function renderRemoteFlaggedAction() {
     'data-remote-flagged-start>Practice Flagged <span>(' + count + ')</span></button></div>' : '';
 }
 
-async function startRemoteFlagged() {
+async function startRemoteFlagged(id) {
   if(state.screen!=='subjectHome')return;
   if(globalThis.navigator?.onLine===false&&state.remoteCatalog?.status==='ready'){
     const generation=authGeneration,navigation=_navigationEpoch;
@@ -4744,14 +4785,16 @@ async function startRemoteFlagged() {
       renderApp();return;
     }
   }
-  const {rows,count}=remoteFlaggedSelection();
+  const selected=remoteFlaggedSelection();
+  const rows=id?selected.rows.filter(row=>row.questionIndex.some(q=>q.id===id)):selected.rows;
+  const count=id?(rows.length?1:0):selected.count;
   if(!count)return;
   if(count>5000){
     state.v2LoadError='This module has more than 5,000 available flagged questions. Unflag some before starting.';
     renderApp();return;
   }
   state.appMode='pastpaper';
-  await startV2Quiz(false,rows,false,null,{mode:'practice',count,selectionMode:'flagged'});
+  await startV2Quiz(false,rows,false,null,{mode:'practice',count,selectionMode:'flagged',flagId:id});
 }
 
 function renderRemoteModeMenu(){
@@ -5466,6 +5509,7 @@ async function renderAdminStatistics() {
           onmouseover="this.style.background='#2b0d0d';this.style.borderColor='#c0392b'"
           onmouseout="this.style.background='transparent';this.style.borderColor='#5c1a1a'"
           title="Reset all quiz history for this user">Reset</button>
+        <button type="button" data-admin-intake-user="${safeId}" data-admin-intake-name="${safeName}">Correct batch</button>
       </td>
     </tr>`;
   }).join('');
@@ -6948,7 +6992,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     let attemptQuestions=entry.questions;
     if(flaggedOnly){
       const flagged=getFlaggedIds(scope.moduleKey);
-      attemptQuestions=attemptQuestions.filter(q=>flagged.has(q.id));
+      attemptQuestions=attemptQuestions.filter(q=>flagged.has(q.id)&&(!practiceOptions.flagId||q.id===practiceOptions.flagId));
       if(!attemptQuestions.length)throw Error('NO_FLAGGED_QUESTIONS');
     }else if(practiceOptions&&!isPaper){
       let history;

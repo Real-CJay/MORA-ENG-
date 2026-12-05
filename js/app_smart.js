@@ -76,13 +76,27 @@
     active=false;return snapshot(moduleKey);
   }
   function snapshot(moduleKey){sync();const s=states.get(moduleKey);return {status:s?.status||'idle',error:s?.error||''};}
+  function priority(summary,question,progress,versionFor){
+    const tracked=summary.get(key(versionFor(question),question.id));
+    const previous=progress[question.id];
+    return {weight:tracked?1+tracked.difficulty:!previous?.completed?5:previous.automatic&&previous.correct===false?3:1,
+      misses:tracked?.wrong||0, correct:tracked?.correct||0};
+  }
+  function topicPriority(moduleKey,questions,progress,versionFor){
+    sync();const state=states.get(moduleKey);
+    if(state?.status!=='ready'||!questions.length)return null;
+    const unique=[...new Map(questions.map(q=>[q.id,q])).values()];
+    const scores=unique.map(question=>priority(state.summary,question,progress,versionFor));
+    const totals=scores.reduce((sum,score)=>({weight:sum.weight+score.weight,misses:sum.misses+score.misses,
+      correct:sum.correct+score.correct}),{weight:0,misses:0,correct:0});
+    return {weight:totals.weight/scores.length,misses:totals.misses,correct:totals.correct};
+  }
   function select(moduleKey,questions,progress,count,versionFor,random=Math.random){
     if(!Array.isArray(questions)||!Number.isSafeInteger(count)||count<1||count>5000)throw Error('Invalid Smart question count');
     sync();const s=states.get(moduleKey);if(s?.status!=='ready')throw Error('Smart progress unavailable. Retry before using Smart.');
     const seen=new Set(),ranked=[];
     for(const q of questions){if(seen.has(q.id))continue;seen.add(q.id);
-      const p=progress[q.id],tracked=s.summary.get(key(versionFor(q),q.id));
-      const weight=tracked?1+tracked.difficulty:!p?.completed?5:p.automatic&&p.correct===false?3:1;
+      const {weight}=priority(s.summary,q,progress,versionFor);
       const u=Math.max(Number.MIN_VALUE,Math.min(1,random()));
       ranked.push({q,rank:-Math.log(u)/weight});
     }
@@ -120,5 +134,5 @@
     if(owner)config.outbox().flush().catch(()=>{});
     root.dispatchEvent?.(new Event('mora-progress-queued'));
   }
-  root.MoraSmart=Object.freeze({configure(options){config=options;sync();},load,snapshot,prepare,version,select,record,guestOperations,importOperations,aggregate});
+  root.MoraSmart=Object.freeze({configure(options){config=options;sync();},load,snapshot,prepare,version,select,topicPriority,record,guestOperations,importOperations,aggregate});
 })(typeof window!=='undefined'?window:globalThis);

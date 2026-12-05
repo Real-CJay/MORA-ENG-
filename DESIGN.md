@@ -548,6 +548,15 @@ is the fallback when the local animation player or assets cannot load.
 
 ### You / analytics — `paper-you`
 
+The approved account layout uses a classic-script React island. The Overview
+gives Flagged Questions, Smart Practice, and Learning Activity separate white
+cards with 24px corners and neutral borders. Preview up to three saved flags
+and put the rest behind Detailed view. When there's no review work, show activity
+first. Activity supports Week, Month, Year and All time. Module details show
+verified distinct coverage with one module-colored fill. The paper archive
+pairs module icons with neutral score badges near Review. Personal milestones
+come from saved study activity.
+
 White/neutral summary; no green weekly banner. Existing activity/history/weak
 areas/achievements/leaderboard/profile destinations remain accessible. Calendar
 Week/Month/Year navigation, three comparable KPI cards (attempts, automatic

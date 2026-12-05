@@ -1,0 +1,37 @@
+import { createRoot, type Root } from 'react-dom/client';
+import { MoraSignIn, type MoraSignInProps } from './account-preview/SignInPreview';
+import { PreviewDialog } from './account-preview/PreviewDialog';
+import { LiveYou, type LiveYouProps } from './account-preview/LiveYou';
+import styles from './account-preview/preview.css?inline';
+
+const roots = new WeakMap<HTMLElement, Root>();
+
+function rootFor(host: HTMLElement) {
+  const current = roots.get(host);
+  if (current) return current;
+  const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+  const style = document.createElement('style');
+  style.textContent = styles;
+  const container = document.createElement('div');
+  shadow.replaceChildren(style, container);
+  const root = createRoot(container);
+  roots.set(host, root);
+  return root;
+}
+
+export function mountSignIn(host: HTMLElement, props: MoraSignInProps) {
+  rootFor(host).render(
+    <PreviewDialog label="Mora account" onClose={() => props.onClose?.()} className="account-dialog">
+      <MoraSignIn {...props} />
+    </PreviewDialog>
+  );
+}
+
+export function mountYou(host: HTMLElement, props: LiveYouProps) {
+  rootFor(host).render(<LiveYou key={props.owner ?? 'guest'} {...props} />);
+}
+
+export function unmount(host: HTMLElement) {
+  roots.get(host)?.unmount();
+  roots.delete(host);
+}

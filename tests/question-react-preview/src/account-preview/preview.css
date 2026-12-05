@@ -1,17 +1,15 @@
 @import "tailwindcss" source(none);
 @source ".";
 
-@font-face {
-  font-family: "Mora Inter";
-  src: url('../../../../vendor/inter/InterVariable.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
 body {
   background: #fff;
   font-family: "Mora Inter", system-ui, sans-serif;
+}
+
+:host {
+  color: #191919;
+  font-family: "Mora Inter", Inter, system-ui, sans-serif;
+  --tw-border-style: solid;
 }
 
 .preview-auth { min-height: calc(100svh - 3rem); }
@@ -55,6 +53,9 @@ body {
 .you-coverage-meter::-webkit-progress-bar { background: #efeff1; }
 .you-coverage-meter::-webkit-progress-value { background: currentColor; border-radius: 999px; }
 .you-coverage-meter::-moz-progress-bar { background: currentColor; border-radius: 999px; }
+.you-coverage-meter::-webkit-meter-bar { height: 0.5rem; background: #efeff1; border: 0; }
+.you-coverage-meter::-webkit-meter-optimum-value { background: #6d28d9; border-radius: 999px; }
+.you-coverage-meter::-moz-meter-bar { background: #6d28d9; border-radius: 999px; }
 
 .you-batch-badge {
   padding: 0.125rem 0.5625rem;
@@ -86,6 +87,12 @@ body {
 .preview-dialog:not([open]) { display: none; }
 .preview-dialog::backdrop { background: transparent; }
 body:has(.preview-dialog[open]) { overflow: hidden; }
+.preview-dialog.account-dialog {
+  margin: 0;
+  background: white;
+  overflow: auto;
+}
+.account-dialog .preview-auth { min-height: 100svh; }
 
 @keyframes float-slow {
   0%, 100% { transform: translateY(0); }

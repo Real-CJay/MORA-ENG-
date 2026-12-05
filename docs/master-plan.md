@@ -9,6 +9,18 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+### Sign-in and You integration — 2026-12-04
+
+- The approved preview is checkpointed at `e7842fd`. Local app v197 uses the
+  redesigned sign-in and You screens on the existing auth and analytics routes.
+- You uses saved flags, Smart Practice priorities, activity, verified module
+  coverage, identifiable full-paper history and milestone progress. Intake
+  selection and Admin correction use the new `student_intakes` migration.
+  The migration has local database evidence and has not been applied to the
+  linked Supabase project.
+- Competitive batch and semester calculation remains the next verified stage.
+  Offline competitive eligibility follows online rankings.
+
 ### Deferred until UI design sign-off
 
 - Extract questions from full past papers and assign them to Topic Mastery.

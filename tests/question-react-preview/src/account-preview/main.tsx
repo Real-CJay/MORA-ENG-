@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { MoraSignIn, type BatchOption } from './SignInPreview';
 import { YouTab, type ActivityFixture } from './YouPreview';
 import './preview.css';
+import './preview-font.css';
 
 type View = 'signin' | 'you';
 
