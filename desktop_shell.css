@@ -1,5 +1,10 @@
 /* Shared shell. The module library also uses it at phone widths. */
 @font-face{font-family:'Mora Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('/vendor/inter/InterVariable.woff2') format('woff2')}
+/* Keep shared page and tab geometry steady when the root scrollbar appears. */
+html { scrollbar-gutter:stable; }
+@supports not (scrollbar-gutter:stable) {
+  html { overflow-y:scroll; }
+}
 .desktop-main-nav,.desktop-section-nav,#desktopSessionNav{display:none}
 .nav-brand {
   flex:none; padding:0; border:0; background:none; cursor:pointer;
@@ -101,9 +106,9 @@ html[data-study-startup] :is(#nav-back,#authPill) { visibility:hidden; }
 .mora-menu-panel>div { padding:8px 0; }
 .mora-menu-panel>div+div { border-top:1px solid #eee; }
 .mora-menu-panel button {
-  display:block; width:100%; min-height:44px; padding:8px 16px;
+  display:block; width:100%; min-height:48px; padding:12px 16px;
   border:0; background:transparent; color:#191919; text-align:left; cursor:pointer;
-  font:500 16px/24px 'Mora Inter',Arial,sans-serif;
+  font:400 16px/24px 'Mora Inter',Arial,sans-serif; letter-spacing:normal;
 }
 .mora-menu-panel button:hover { background:#f6f6f6; }
 .mora-menu-toggle:focus-visible,.mora-menu-panel button:focus-visible {
@@ -115,7 +120,7 @@ html[data-study-startup] :is(#nav-back,#authPill) { visibility:hidden; }
   font:400 16px/24px 'Mora Inter',Arial,sans-serif;
 }
 .mora-header-dialog::backdrop { background:#0006; }
-.mora-header-dialog h2 { font-size:22px; line-height:28px; }
+.mora-header-dialog h2 { font:600 20px/28px 'Mora Inter',Arial,sans-serif; letter-spacing:normal; }
 .mora-header-dialog p { margin:8px 0 20px; color:#666; }
 .mora-header-dialog button {
   min-height:44px; padding:8px 18px; border:1px solid #ddd; border-radius:8px;

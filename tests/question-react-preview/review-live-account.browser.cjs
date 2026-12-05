@@ -5,8 +5,8 @@ const { chromium } = require(process.env.MORA_PLAYWRIGHT_MODULE ??
   path.join(process.env.USERPROFILE, '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright-core'));
 
 const base = 'http://127.0.0.1:4280';
-const output = '.local-reports/live-account-v198';
-const viewports = [[1440, 900], [1920, 997], [1246, 774], [1024, 768], [390, 844], [360, 800]];
+const output = '.local-reports/live-account-v199';
+const viewports = [[732, 774], [1440, 900], [1920, 997], [1246, 774], [1024, 768], [390, 844], [360, 800]];
 
 async function fixture(page) {
   await page.route('**/*', route => {
@@ -28,11 +28,12 @@ async function fixture(page) {
     }));
     window.MORA_SUBJECT_CHUNKS = { materials:{pastUnit:questions} };
     let flags=questions.map(question=>({subject:'materials',question_id:question.id}));
-    const practice = [{ user_id:user.id, subject:'materials', app_mode:'fullpaper', score:4, total:5,
+    const practice = [{ user_id:user.id, subject:'materials', app_mode:innerWidth===732?'practice':'fullpaper', score:4, total:5,
       time_taken:90, completed_at:new Date().toISOString() }];
     const v2 = { operation_id:'00000000-0000-4000-8000-000000000333',module_key:'materials',app_mode:'fullpaper',
       client_automatic_correct:1,client_automatic_total:2,time_taken:40,completed_at:practice[0].completed_at };
     let profile = { id:user.id, display_name:'Synthetic Student', created_at:user.created_at };
+    window.setFixtureAdmin = value => { profile = { ...profile, is_admin:value }; };
     let intake = null;
     function query(table) {
       let readOne = false;
@@ -116,7 +117,10 @@ async function review(browser, [width,height]) {
         const style=getComputedStyle(el);
         const faces=await document.fonts.load('400 16px "Mora Inter"');
         const canvas=el.getBoundingClientRect().width>0 && getComputedStyle(document.body).backgroundColor==='rgb(255, 255, 255)'?'#FFFFFF':'other';
-        return {canvas,uiFont:style.fontFamily.split(',')[0].replaceAll('"','').trim(),
+        const header = document.querySelector('.nav-bar');
+        const headerCanvas = getComputedStyle(header).backgroundColor === 'rgb(255, 255, 255)' ? '#FFFFFF' : 'other';
+        const adminTabVisible = !!document.querySelector('#desktopMainNav [data-desktop-destination=admin]')?.getClientRects().length;
+        return {canvas,headerCanvas,adminTabVisible,uiFont:style.fontFamily.split(',')[0].replaceAll('"','').trim(),
           fontLoaded:faces.length>0 && faces.every(face=>face.status==='loaded'),
           noPageOverflow:document.documentElement.scrollWidth <= innerWidth};
       });
@@ -187,6 +191,89 @@ async function review(browser, [width,height]) {
     await you.getByRole('heading',{name:'Module mastery'}).waitFor();
     await you.getByText('80%',{exact:true}).last().waitFor();
     await capture('you','modules',you);
+    const measure = () => you.evaluate(el => {
+      const viewport = document.documentElement;
+      const round = value => Math.round(value * 100) / 100;
+      const coords = node => {
+        const { left, width } = node.getBoundingClientRect();
+        return [round(left), round(width)];
+      };
+      return {
+        scrolls: viewport.scrollHeight > viewport.clientHeight,
+        documentHeight: viewport.scrollHeight,
+        gutter: round(window.innerWidth - document.body.getBoundingClientRect().width),
+        anchors: [coords(document.querySelector('.nav-bar')), coords(document.querySelector('.mora-brand-logo')),
+          coords(el.getElementsByTagName('nav')[0]),coords(el.getElementsByTagName('section')[0])]
+      };
+    });
+    const shortTab = await measure();
+    await button('Leaderboards').click();
+    await you.getByRole('heading',{name:'Milestones',exact:true}).waitFor();
+    await page.getByText('Batch rankings are not available yet.').waitFor();
+    const longTab = await measure();
+    if (width === 732) {
+      await capture('you','long-tab',you);
+      console.log('732px scrollbar check', JSON.stringify({shortTab,longTab}));
+      assert.equal(shortTab.scrolls,false);
+      assert.equal(longTab.scrolls,true);
+      assert.ok(longTab.gutter>0,'Use a visible desktop scrollbar for the split-width test');
+    }
+    assert.deepEqual(longTab.anchors,shortTab.anchors);
+    await button('Modules & Papers').click();
+    await you.getByRole('heading',{name:'Module mastery'}).waitFor();
+    assert.deepEqual((await measure()).anchors,shortTab.anchors);
+
+    const toggle = button('Open menu');
+    await toggle.click();
+    const panel = page.locator('#moraHeaderMenuPanel');
+    const settings = panel.getByRole('button',{name:'Settings',exact:true});
+    await settings.waitFor();
+    await capture('shell','ready',settings);
+    for (const action of ['Settings','About','Help','Log out']) {
+      const style = await panel.getByRole('button',{name:action,exact:true}).evaluate(el=>{
+        const css=getComputedStyle(el);
+        return [css.fontFamily.split(',')[0].replaceAll('"',''),css.fontSize,css.lineHeight,css.fontWeight,el.offsetHeight];
+      });
+      assert.deepEqual(style,['Mora Inter','16px','24px','400',48]);
+    }
+    await page.keyboard.press('Escape');
+    assert.equal(await toggle.evaluate(el=>el===document.activeElement),true);
+    await toggle.press('Enter');
+    assert.equal(await settings.evaluate(el=>el===document.activeElement && el.matches(':focus-visible')),true);
+    await settings.click();
+    const menuDialog = page.getByRole('dialog',{name:'Settings'});
+    await menuDialog.getByRole('button',{name:'Close',exact:true}).click();
+
+    if(width===1440) {
+      await page.evaluate(()=>setThemePreference('dark'));
+      assert.equal(await page.evaluate(()=>getThemePreference()),'dark');
+      await toggle.click();
+      await capture('shell','saved-theme',settings);
+      await page.keyboard.press('Escape');
+      await page.evaluate(async()=>{
+        window.setFixtureAdmin(true);
+        await loadUserProfile();
+        renderAuthPill();
+      });
+      await button('Admin').waitFor();
+      await page.evaluate(async()=>{
+        window.setFixtureAdmin(false);
+        await loadUserProfile();
+        renderAuthPill();
+      });
+      await button('Admin').waitFor({state:'hidden'});
+      await toggle.click();
+      await capture('shell','role-change',settings);
+      await page.keyboard.press('Escape');
+      await button('Leaderboards').click();
+      await you.getByRole('heading',{name:'Milestones',exact:true}).scrollIntoViewIfNeeded();
+      await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+      await toggle.click();
+      assert.ok(await page.evaluate(()=>scrollY>0));
+      await capture('shell','scroll',settings);
+      await page.keyboard.press('Escape');
+      await button('Modules & Papers').click();
+    }
     await you.getByRole('button',{name:/Materials Science.*completed attempts/}).click();
     const mastery=page.getByRole('dialog',{name:'Module mastery'});
     const coverage=mastery.getByRole('progressbar',{name:/Materials Science question coverage/});
@@ -277,7 +364,8 @@ async function review(browser, [width,height]) {
   fs.mkdirSync(output,{recursive:true});
   const browser=await chromium.launch({
     executablePath:process.env.MORA_BRAVE_PATH??'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe',
-    headless:true
+    headless:true,
+    ignoreDefaultArgs:['--hide-scrollbars']
   });
   try {
     const captures=[];

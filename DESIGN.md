@@ -246,10 +246,16 @@ Verify these rules with the loaded font and rendered dimensions in the
 - Active primary and Admin section tabs use black text and a 2px black underline.
   Keep inactive labels `#666666` and draw the underline outside the text layout.
   Mark only the current destination and its actual parent section.
+- Keep the header, tabs, and content at the same horizontal position and width
+  when switching between shorter and taller tabs. Reserve a stable gutter at
+  the page scroll root, and keep the scrollbar available. Apply this to new
+  tabbed surfaces and check both directions with visible desktop scrollbars.
 - Where You is visible, use the three-line menu from `owner-header-menu` in
   place of the signed-in account pill. Use a white panel with quiet separators
-  and shadow. Settings, About and Help open same-page placeholders. Signed-in
-  users can log out from the menu and export offline recovery from Profile.
+  and shadow. Use regular Mora Inter at 16px/24px, normal letter spacing, and
+  48px minimum rows. Settings, About and Help open same-page placeholders.
+  Signed-in users can log out from the menu and export offline recovery from
+  Profile.
 - Use the two supplied 18px glyphs from `owner-header-icons` beside the labels
   for Sign in and Install. Use the hero's bold Inter for guest Sign in and
   the navigation's medium Inter for Install. Match glyph color to the label.
