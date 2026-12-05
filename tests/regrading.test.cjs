@@ -27,7 +27,7 @@ async function database(){
  await db.exec(read('supabase/migrations/20260905130344_progress_receipts_and_rate_limits.sql'));
  await db.exec(read('supabase/migrations/20260925033628_v2_personal_progress.sql'));
  await db.exec('create table mora_private.content_published_versions(draft_id uuid primary key,module_key text)');
- await db.exec(read('supabase_leaderboard_modes.sql'));
+ await db.exec(read('supabase/legacy/supabase_leaderboard_modes.sql'));
  await db.exec(read('supabase/migrations/20260914203020_public_leaderboard_boundary.sql'));
  await db.exec(read('supabase/migrations/20261101061308_offline_server_regrading.sql'));
  await db.query('insert into auth.users values($1),($2)',[user,other]);

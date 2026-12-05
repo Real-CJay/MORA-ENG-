@@ -128,6 +128,7 @@
         "js/app_content_studio.js",
         "supabase/migrations/*_guest_analytics_intake.sql",
         "tests/security-hardening.test.cjs",
+        "supabase/legacy/supabase_guest_analytics.sql",
         "tests/content-studio-ui.test.cjs",
         "docs/security-hardening.md",
         "docs/master-plan.md",
@@ -168,6 +169,7 @@
         "tools/grading_keys.cjs",
         "tools/build_grading_registry.py",
         "tests/regrading.test.cjs",
+        "supabase/legacy/supabase_leaderboard_modes.sql",
         "tools/check_sync.py",
         "tools/compatibility.json"
       ],
@@ -305,7 +307,7 @@
     },
     "legacy-security": {
       "revision": 1,
-      "paths": ["supabase/migrations/*_legacy_function_permissions.sql", "supabase/migrations/*_public_leaderboard_boundary.sql", "tests/legacy-security.test.cjs", "tests/legacy-functions-fixture.sql", "docs/legacy-security-repair.md"],
+      "paths": ["supabase/migrations/*_legacy_function_permissions.sql", "supabase/migrations/*_public_leaderboard_boundary.sql", "supabase/legacy/*.sql", "admin_setup.sql", "supabase_*.sql", "docs/database-baseline.md", "tests/legacy-security.test.cjs", "tests/legacy-functions-fixture.sql", "docs/legacy-security-repair.md"],
       "tests": ["legacy-security"],
       "manual": "Confirm hosted public rankings and admin statistics. Private schema must remain outside PostgREST; opt-in aggregate disclosure is intentional."
     },
@@ -328,7 +330,7 @@
     },
     "preview-answers": {
       "revision": 1,
-      "paths": ["js/question_renderer.js", "js/app_question_render_bridge.js", "js/app_sample_explorer.js", "js/app_admin_tabs.js", "examples/synthetic/*", "IMAGES/__samples/*", "tests/samples.test.cjs", "tests/sample-explorer.test.cjs", "tests/sample-explorer.browser.js", "tests/admin-tabs.browser.js", "docs/sample-bank-contract.md", "docs/stage-9-sample-explorer.md"],
+      "paths": ["js/question_renderer.js", "js/app_question_render_bridge.js", "js/app_sample_explorer.js", "js/app_admin_tabs.js", "dev/*", "js/legacy_adapter.js", "examples/synthetic/*", "IMAGES/__samples/*", "tests/samples.test.cjs", "tests/sample-explorer.test.cjs", "tests/sample-explorer.browser.js", "tests/admin-tabs.browser.js", "docs/sample-bank-contract.md", "docs/stage-9-sample-explorer.md"],
       "tests": ["sample-runtime", "samples"],
       "manual": "Browser controls, mobile layout and actual admin access need the documented manual/browser checks."
     },

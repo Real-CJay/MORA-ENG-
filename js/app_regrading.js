@@ -1,9 +1,11 @@
 // Offline answers are durable; only backend-owned grading can change provenance.
 (function(root){
   'use strict';
-  let config;
+  let config, probePromise = null;
   const clone=value=>structuredClone(value);
-  function configure(value){config=value;}
+  const missingRpcKey=()=>typeof root.SUPABASE_URL==='string'&&root.SUPABASE_URL&&root.sessionStorage
+    ?'mora_unapplied_regrade_rpc_v1:'+root.SUPABASE_URL:'';
+  function configure(value){config=value;probePromise=null;}
   async function record(moduleKey,kind,mode,answers,timeTaken,metadata){
     if(!metadata.userId)return null; // Guests retain their existing local history.
     if(config.userId()!==metadata.userId)throw Error('Regrading belongs to another account');
@@ -35,11 +37,25 @@
     });
     if(!refs.length)return rows;
     if(refs.length>10000)throw Error('Regrading history exceeds the supported read limit');
+    const storageKey=missingRpcKey();
+    if(storageKey){
+      try{if(root.sessionStorage.getItem(storageKey)==='1')return rows;}catch(_){}
+      if(probePromise){
+        await probePromise;
+        if(config.userId()!==owner||config.generation()!==generation)throw Error('Account changed');
+        try{if(root.sessionStorage.getItem(storageKey)==='1')return rows;}catch(_){}
+      }
+    }
     const batches=[];for(let i=0;i<refs.length;i+=2500)batches.push(refs.slice(i,i+2500));
-    const results=await Promise.all(batches.map(batch=>config.client.rpc('get_regraded_attempts',{p_refs:batch})));
+    const req=Promise.all(batches.map(batch=>config.client.rpc('get_regraded_attempts',{p_refs:batch})));
+    if(storageKey&&!probePromise)probePromise=req.catch(()=>null).finally(()=>{if(probePromise)probePromise=null;});
+    const results=await req;
     if(config.userId()!==owner||config.generation()!==generation)throw Error('Account changed');
     for(const result of results)if(result.error){
-      if(['42P01','PGRST205','42883','PGRST202'].includes(result.error.code))return rows;
+      if(['42P01','PGRST205','42883','PGRST202'].includes(result.error.code)){
+        if(storageKey){try{root.sessionStorage.setItem(storageKey,'1');}catch(_){}}
+        return rows;
+      }
       throw Error('Regrading status could not be loaded. Retry when online.');
     }
     const grades=new Map(results.flatMap(result=>result.data||[]).map(g=>[g.kind+'|'+g.session_id,g]));

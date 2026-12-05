@@ -15,7 +15,7 @@ async function database(){
  create table public.question_performance(user_id uuid,subject text,question_id text,correct_count int,incorrect_count int,primary key(user_id,question_id));
  create table public.quiz_sessions(user_id uuid,subject text,app_mode text,score int,total int,time_taken int,countdown_limit int,completed_at timestamptz);`);
  await db.exec(read('supabase/migrations/20260905130344_progress_receipts_and_rate_limits.sql'));
- await db.exec(read('supabase_guest_analytics.sql'));
+ await db.exec(read('supabase/legacy/supabase_guest_analytics.sql'));
  await db.exec("insert into public.guest_quiz_sessions(guest_id,subject,app_mode,total,score,time_taken) values('old','math','pastpaper',-5,0,-10)");
  await db.exec(read('supabase/migrations/20261101071806_guest_analytics_intake.sql'));return db;
 }

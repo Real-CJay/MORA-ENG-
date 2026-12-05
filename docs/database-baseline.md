@@ -6,7 +6,7 @@ This is a local source review, not certification of the deployed database. No pr
 
 ## Historical scripts
 
-The root SQL files are now explicitly eligible for version control, but were not staged. A secret-pattern scan found no credential matches; this is not proof that arbitrary future SQL is safe to publish. Review the exact diff before staging. SQL remains excluded from static deployment.
+The historical root SQL scripts have been moved into `supabase/legacy/` for archival reference while keeping version control history intact. A secret-pattern scan found no credential matches; this is not proof that arbitrary future SQL is safe to publish. Review the exact diff before staging. SQL remains excluded from static deployment.
 
 | Script | Role / constraint |
 | --- | --- |

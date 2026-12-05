@@ -4,6 +4,8 @@
   let active = null;
   let promptedOwner = null;
   let intakeTableMissing = false;
+  let pendingIntake = null;
+  const intakeMissingKey = () => typeof SUPABASE_URL === 'string' && SUPABASE_URL ? 'mora_unapplied_intake_v1:' + SUPABASE_URL : '';
   const buckets = ['pastUnit', 'pastPaper', 'targetNormal', 'targetHard'];
   const intakeOptions = [21, 22, 23, 24];
 
@@ -84,21 +86,35 @@
   }
 
   async function readIntake(owner) {
-    if (intakeTableMissing) return { batch: null, department: null, batchAvailable: false };
-    const { data, error } = await _sb.from('student_intakes').select('batch,department').eq('user_id', owner).maybeSingle();
-    if (error) {
-      if (error.code === 'PGRST205' || /student_intakes|schema cache/i.test(String(error.message || ''))) {
-        intakeTableMissing = true;
-      } else {
-        dbWarnOnce?.('student intake', error);
-      }
+    const key = intakeMissingKey();
+    let storedMissing = false;
+    try { storedMissing = Boolean(key && sessionStorage.getItem(key) === '1'); } catch (_) {}
+    if (intakeTableMissing || storedMissing) {
+      intakeTableMissing = true;
       return { batch: null, department: null, batchAvailable: false };
     }
-    return {
-      batch: data?.batch ?? null,
-      department: typeof data?.department === 'string' ? data.department.trim() || null : null,
-      batchAvailable: true
-    };
+    if (pendingIntake?.owner === owner) return pendingIntake.promise;
+    const promise = (async () => {
+      const { data, error } = await _sb.from('student_intakes').select('batch,department').eq('user_id', owner).maybeSingle();
+      if (error) {
+        if (error.code === 'PGRST205' || /student_intakes|schema cache/i.test(String(error.message || ''))) {
+          intakeTableMissing = true;
+          try { if (key) sessionStorage.setItem(key, '1'); } catch (_) {}
+        } else {
+          dbWarnOnce?.('student intake', error);
+        }
+        return { batch: null, department: null, batchAvailable: false };
+      }
+      return {
+        batch: data?.batch ?? null,
+        department: typeof data?.department === 'string' ? data.department.trim() || null : null,
+        batchAvailable: true
+      };
+    })().finally(() => {
+      if (pendingIntake?.promise === promise) pendingIntake = null;
+    });
+    pendingIntake = { owner, promise };
+    return promise;
   }
 
   async function saveIntake(batch, student) {

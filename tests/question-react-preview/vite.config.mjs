@@ -11,7 +11,8 @@ export default defineConfig({
       input: [
         fileURLToPath(new URL('./index.html', import.meta.url)),
         fileURLToPath(new URL('./tsx-player.html', import.meta.url)),
-        fileURLToPath(new URL('./account-you.html', import.meta.url))
+        fileURLToPath(new URL('./account-you.html', import.meta.url)),
+        fileURLToPath(new URL('./study-surfaces.html', import.meta.url))
       ]
     }
   },
@@ -22,7 +23,11 @@ export default defineConfig({
         fileURLToPath(new URL('../../assets', import.meta.url)),
         fileURLToPath(new URL('../../js/question_runtime.js', import.meta.url)),
         fileURLToPath(new URL('../../js/content_schema.js', import.meta.url)),
-        fileURLToPath(new URL('../../vendor/inter', import.meta.url))
+        fileURLToPath(new URL('../../vendor/inter', import.meta.url)),
+        fileURLToPath(new URL('../../quiz_style.css', import.meta.url)),
+        fileURLToPath(new URL('../../desktop_shell.css', import.meta.url)),
+        fileURLToPath(new URL('../../desktop_ui.css', import.meta.url)),
+        fileURLToPath(new URL('../../home_carousel.css', import.meta.url))
       ]
     }
   }

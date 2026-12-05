@@ -33,7 +33,7 @@ test('legacy permission repair preserves rankings, admin checks and triggers',as
    create policy own_profile on public.user_profiles to authenticated using(id=auth.uid());`);
   await db.exec(read('tests/legacy-functions-fixture.sql'));
   // Reviewed historical view definitions, not real content or user data.
-  const historical=read('supabase_leaderboard_modes.sql');
+  const historical=read('supabase/legacy/supabase_leaderboard_modes.sql');
   await db.exec(historical.slice(historical.indexOf('create view public.learning_leaderboard_all_time')));
   await db.exec(`create trigger signup_profile after insert on auth.users for each row execute function public.ensure_user_profile();
    create trigger signup_legacy after insert on auth.users for each row execute function public.handle_new_user();

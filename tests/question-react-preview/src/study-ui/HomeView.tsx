@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 
 export interface HomeWeekDay {
@@ -125,6 +125,45 @@ function TopicPlatformGlyph({ active }: { active: boolean }) {
 
 function formatNumber(n: number): string {
   return Number.isFinite(n) ? Math.max(0, n).toLocaleString() : '—';
+}
+
+function CarouselModuleButton(props: {
+  moduleKey: string;
+  label: string;
+  iconHtml: string;
+  distance: number;
+  offset: number;
+  btnStyle: CSSProperties;
+  hovered: boolean;
+  onPointerEnter: (event: PointerEvent<HTMLButtonElement>) => void;
+  onPointerLeave: () => void;
+  onPointerCancel: () => void;
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  onSelect: () => void;
+}) {
+  const htmlProp = useMemo(() => ({ __html: props.iconHtml }), [props.iconHtml]);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (btnRef.current) btnRef.current.inert = props.distance > 2;
+  }, [props.distance]);
+  return (
+    <button
+      ref={btnRef}
+      type="button"
+      data-home-module={props.moduleKey}
+      data-distance={String(props.distance)}
+      aria-label={props.label}
+      aria-pressed={props.offset === 0}
+      style={props.btnStyle}
+      data-home-hover={props.hovered ? '' : undefined}
+      onPointerEnter={props.onPointerEnter}
+      onPointerLeave={props.onPointerLeave}
+      onPointerCancel={props.onPointerCancel}
+      onKeyDown={props.onKeyDown}
+      onClick={props.onSelect}
+      dangerouslySetInnerHTML={htmlProp}
+    />
+  );
 }
 
 export function HomeView(props: HomeViewProps) {
@@ -669,22 +708,20 @@ export function HomeView(props: HomeViewProps) {
                   zIndex: Math.max(1, 10 - distance)
                 } as CSSProperties;
                 return (
-                  <button
+                  <CarouselModuleButton
                     key={m.key}
-                    type="button"
-                    data-home-module={m.key}
-                    data-distance={String(distance)}
-                    aria-label={m.label}
-                    aria-pressed={offset === 0}
-                    inert={distance > 2}
-                    style={btnStyle}
-                    data-home-hover={hoveredModule === m.key ? '' : undefined}
+                    moduleKey={m.key}
+                    label={m.label}
+                    iconHtml={m.iconHtml}
+                    distance={distance}
+                    offset={offset}
+                    btnStyle={btnStyle}
+                    hovered={hoveredModule === m.key}
                     onPointerEnter={pointerEnter(setHoveredModule, m.key)}
                     onPointerLeave={() => setHoveredModule(cur => (cur === m.key ? null : cur))}
                     onPointerCancel={() => setHoveredModule(cur => (cur === m.key ? null : cur))}
                     onKeyDown={handleModuleKeyDown}
-                    onClick={() => onSelectModule(m.key)}
-                    dangerouslySetInnerHTML={{ __html: m.iconHtml }}
+                    onSelect={() => onSelectModule(m.key)}
                   />
                 );
               })}

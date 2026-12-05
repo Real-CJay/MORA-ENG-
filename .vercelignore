@@ -10,6 +10,7 @@ README.md
 node_modules/
 .venv/
 scratch/
+dev/
 __pycache__/
 *.pyc
 # Private signing/database/browser artifacts never belong in a static release.
