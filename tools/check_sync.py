@@ -21,6 +21,7 @@ TESTS = {
     'home-carousel-chat': ['node', '--test', 'tests/home-carousel.test.cjs', 'tests/home-learning.test.cjs'],
     'mascot-lab': ['node', '--test', 'tests/mascot-controller.test.cjs'],
     'react-question-preview': ['node', 'tests/question-react-preview/node_modules/typescript/lib/tsc.js', '--project', 'tests/question-react-preview/tsconfig.json'],
+    'react-runtime': ['node', '--test', 'tests/react-runtime.test.cjs'],
     'design-contract': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_design_contract.py'],
     'desktop-shell': ['node', '--test', 'tests/desktop-shell.test.cjs', 'tests/desktop-home.test.cjs', 'tests/desktop-ui.test.cjs'],
     'security-boundaries': ['node', '--test', '--test-concurrency=1', 'tests/security-boundaries.test.cjs'],
@@ -139,6 +140,15 @@ def relationships(root, manifest):
         require((root / path.lstrip('/')).is_file(), 'APP_ASSET_MISSING')
     for path in cached:
         require((root / path.lstrip('/')).is_file(), 'CACHED_ASSET_MISSING')
+    quiz_app_path = root / 'quiz_app.js'
+    if quiz_app_path.is_file() and quiz_app_path.stat().st_size > 0:
+        dynamic_assets = re.findall(r"['\"](/vendor/react-question/[^'\"?]+\.js)\?v=([^'\"]+)['\"]", read(root, 'quiz_app.js'))
+        require(bool(dynamic_assets), 'MISSING_DYNAMIC_REACT_ASSETS')
+        if version:
+            require(all(v == version[1] for _, v in dynamic_assets), 'OFFLINE_VERSION_DRIFT')
+        for path, _ in dynamic_assets:
+            require(path in cached, 'OFFLINE_ASSET_MISSING')
+            require((root / path.lstrip('/')).is_file(), 'APP_ASSET_MISSING')
     return sorted(set(failures))
 
 

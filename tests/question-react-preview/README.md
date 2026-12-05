@@ -39,9 +39,10 @@ the question player.
 
 ## V2 help
 
-Build the optional classic-script asset with
-`npm.cmd --prefix tests/question-react-preview run build:live`. The static app
-loads it on demand in V2 questions with help content. If the asset fails, it
+Build the shared React runtime and optional classic-script assets with
+`npm.cmd --prefix tests/question-react-preview run build:bundles` (or
+`build:runtime` plus `build:live`). The static app loads `react-runtime.min.js`
+and `question-help.min.js` on demand in V2 questions with help content. If the asset fails, it
 uses the inline controls. The live player keeps its existing quiz engine,
 rendered blocks and authored content.
 

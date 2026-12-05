@@ -2232,17 +2232,20 @@ function commitStudyMenu(app, layout, html) {
   if (markup.content.querySelector('.modules-tile-entry,[data-path-node]')) {
     assets.push(studyMenuAsset('React Modules', () => {
       if (window.MoraReactModules) return true;
-      return new Promise(resolve => {
+      const loadScript = src => new Promise(resolve => {
         const script = document.createElement('script');
-        script.src = '/vendor/react-question/modules.min.js?v=196';
+        script.src = src;
         const done = () => {
           script.remove();
-          resolve(Boolean(window.MoraReactModules));
+          resolve();
         };
         script.addEventListener('load', done, { once: true });
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=204'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=204') : undefined)
+        .then(() => Boolean(window.MoraReactModules));
     }));
   }
   if (document.fonts && !document.fonts.check('500 16px "Mora Inter"')) {
@@ -7341,17 +7344,21 @@ function disposeV2QuestionHelp() {
 function loadV2QuestionHelp() {
   if (window.MoraReactQuestionHelp) return Promise.resolve(window.MoraReactQuestionHelp);
   if (!v2ReactHelpLoading) {
-    v2ReactHelpLoading = new Promise(resolve => {
+    const loadScript = src => new Promise(resolve => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/question-help.min.js?v=196';
+      script.src = src;
       const done = () => {
         script.remove();
-        resolve(window.MoraReactQuestionHelp || null);
+        resolve();
       };
       script.addEventListener('load', done, { once: true });
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
-    }).finally(() => { v2ReactHelpLoading = null; });
+    });
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=204'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=204') : undefined)
+      .then(() => window.MoraReactQuestionHelp || null)
+      .finally(() => { v2ReactHelpLoading = null; });
   }
   return v2ReactHelpLoading;
 }

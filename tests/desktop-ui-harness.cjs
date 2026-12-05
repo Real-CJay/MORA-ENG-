@@ -36,7 +36,7 @@ Which statements are true?`}],
   answer:{mode:'self_mark',value:null},explanation:'Two is divisible by two with a remainder of zero.'}
 };
 const assets=['js/app_helpers.js','vendor/inter/InterVariable.woff2','quiz_style.css','desktop_shell.css','desktop_ui.css','js/app_desktop_ui.js','js/app_desktop_home.js','js/app_desktop_shell.js','js/question_runtime.js','js/app_v2_responses.js','js/app_v2_attempt.js','js/question_renderer.js','vendor/dompurify/purify.min.js','vendor/format-parser/entities.min.js','js/math_protocol.js','js/math_worker_client.js','js/math_worker.js','js/safe_formatting.js','vendor/katex/katex.min.css','vendor/katex/katex.min.js','vendor/katex/contrib/auto-render.min.js'];
-const optionalAssets=['vendor/react-question/question-help.min.js','assets/mascot/v1/mascot.svg'];
+const optionalAssets=['vendor/react-question/react-runtime.min.js','vendor/react-question/question-help.min.js','assets/mascot/v1/mascot.svg'];
 const scripts=assets.filter(x=>x.endsWith('.js')&&!['js/math_worker.js','js/question_renderer.js'].includes(x)).map(x=>'<script src="/'+x+'?v=159"></script>').join('');
 function html(){return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Synthetic desktop acceptance</title>
  ${assets.filter(x=>x.endsWith('.css')).map(x=>'<link rel="stylesheet" href="/'+x+'?v=159">').join('')}

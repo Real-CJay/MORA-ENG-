@@ -24,14 +24,12 @@ If a task seems missing, unsafe, or structurally unclear, stop and escalate.
 
 The app must remain:
 
-- static HTML/CSS/JavaScript
-- classic scripts
-- Supabase backend
-- no React/Next rewrite
-- no TypeScript migration
-- no build-step rewrite
-- no full rewrite
-- no live-app ES-module conversion unless explicitly approved
+- static hosting (HTML/CSS/JavaScript) with classic service/engine scripts
+- owner-approved Vite + React + TypeScript UI layer (`tests/question-react-preview/` compiling shared React UI bundles into `vendor/react-question/`, precached by `service-worker.js`)
+- Supabase backend with existing progress/storage keys, grading runtime, and security boundaries preserved unchanged
+- no Next.js/SSR migration
+- no backend rewrite
+- no full engine or database rewrite
 
 Keep changes small, scoped, and reversible.
 

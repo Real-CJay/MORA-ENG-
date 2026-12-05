@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4276 --strictPort",
     "build": "tsc --noEmit && vite build",
+    "build:runtime": "tsc --noEmit && vite build --config vite.runtime.config.mjs",
     "build:live": "tsc --noEmit && vite build --config vite.live.config.mjs",
     "build:modules": "tsc --noEmit && vite build --config vite.modules.config.mjs",
     "build:account": "tsc --noEmit && vite build --config vite.account.config.mjs",
+    "build:bundles": "npm run build:runtime && npm run build:account && npm run build:modules && npm run build:live",
     "preview": "vite preview --host 127.0.0.1 --port 4276 --strictPort"
   },
   "dependencies": {

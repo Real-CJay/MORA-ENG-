@@ -45,7 +45,7 @@ class SyncTests(unittest.TestCase):
     def fixture(self):
         manifest = json.loads((ROOT / 'tools/compatibility.json').read_text())
         files = ['tools/claude_prompt_generator.py', 'tools/validate_questions.py',
-                 'examples/synthetic/preview.json', 'examples/synthetic/catalog.json', 'index.html', 'service-worker.js']
+                 'examples/synthetic/preview.json', 'examples/synthetic/catalog.json', 'index.html', 'service-worker.js', 'quiz_app.js']
         for name in files:
             dest = self.root / name; dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, dest)
@@ -71,6 +71,13 @@ class SyncTests(unittest.TestCase):
         errors = sync.relationships(self.root, manifest)
         self.assertIn('EXACT_NUMERIC_DRIFT', errors); self.assertIn('OFFLINE_VERSION_DRIFT', errors)
         self.assertNotIn('Enter both numbers', str(errors))
+
+    def test_dynamic_react_asset_version_drift_is_detected(self):
+        manifest = self.fixture()
+        quiz_app = self.root / 'quiz_app.js'
+        source = quiz_app.read_text(encoding='utf-8')
+        quiz_app.write_text(source.replace('/vendor/react-question/modules.min.js?v=', '/vendor/react-question/modules.min.js?v=__test_mismatch__'), encoding='utf-8')
+        self.assertIn('OFFLINE_VERSION_DRIFT', sync.relationships(self.root, manifest))
 
     def test_generator_modes_cannot_drift(self):
         manifest = self.fixture()

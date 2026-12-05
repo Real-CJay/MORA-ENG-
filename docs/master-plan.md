@@ -9,6 +9,17 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+### Unified React UI direction — approved 2026-12-05
+
+- Owner approved Option 1: consolidate Mora's UI into a **single shared Vite + React + TypeScript UI layer** compiled into `vendor/react-question/` on static hosting, while preserving all existing classic Supabase, curriculum, progress/storage key, grading runtime, and security services untouched.
+- Bounded staged rollout:
+  - **Stage A.1:** Shared `react-runtime.min.js` deduplication across live React bundles, `?v=204` offline cache-version sync, and `check_sync.py` dynamic React asset drift checks.
+  - **Stage A.2:** New 3-step React Welcome Guide replacing `APP_TUTORIAL_STEPS` and `PROFILE_TUTORIAL_STEPS`, plus retiring quiz exit/archive legacy trapdoors and unstyled fallback controls.
+  - **Stage A.3:** Unified React Home, Study Path, and Question Player/Results across bundled and V2 quizzes, retiring dormant legacy screen renderers.
+  - **Stage B:** Motion and compositor scroll smoothness (Home carousel layering/title crossfade, Study Path platform ground-shadow separation, and removing the per-frame JS `scroll` layout-read/style-write loops without freezing visible mascots during scroll).
+  - **Stage C:** Dead-code and root SQL/dev file cleanup plus `<1000px`/mobile Onlook review pass.
+  - **Stage D:** Additive Schema V2 pluggable Playground component registry for `.tsx` interactive animations.
+
 ### Sign-in and You integration — 2026-12-04
 
 - The approved preview is checkpointed at `e7842fd`. Local app v197 uses the
@@ -200,9 +211,11 @@ publication. Specify retry/conflict/recovery behavior and synthetic acceptance
 tests. See the approved contract for exact limits and identity rules; no existing
 live question schema or progress key is changed.
 
-- Keep static HTML/CSS/JavaScript, classic scripts and the existing backend.
-  Database-driven content is compatible with static hosting. No Node/React/Next
-  rewrite, build-step migration or second application is planned.
+- Keep static hosting with classic service/engine scripts, the existing Supabase
+  backend, and the owner-approved Vite + React + TypeScript UI layer compiled
+  into `vendor/react-question/`. Database-driven content is compatible with
+  static hosting. No Next.js/SSR migration, backend rewrite, or second
+  application is planned.
 - Introduce focused feature files with explicit interfaces as features are built.
   Keep curriculum administration, content loading, quizzes and later enrollment
   separate. Extract existing code only when the current feature needs it;
