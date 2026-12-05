@@ -1,6 +1,6 @@
 /* Preserve window geometry classes and controls; this sheet owns appearance only. */
 body .chat-toggle.mora-mascot-launcher {
-  display:block; position:fixed; width:144px; height:144px; padding:0; bottom:20px; right:24px; left:auto; z-index:11000;
+  display:block; position:fixed; width:144px; height:144px; padding:0; bottom:20px; right:24px; left:auto; z-index:120;
   border:0!important; border-radius:0; background:transparent!important; background-image:none!important;
   box-shadow:none!important; backdrop-filter:none; transform:none; overflow:visible; isolation:isolate; transition:bottom 320ms ease;
 }

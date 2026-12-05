@@ -834,3 +834,25 @@ test('Statistics uses the real shared loader for published-only success and sour
 test('History rejects a cloud response after an account switch',async()=>{
  const f=historyReadHarness();f.switchDuringRead();await assert.rejects(f.c.dbLoadHistory(),/Account changed/);
 });
+
+test('Stage A.3 retires legacy setup routes and dormant dark setup renderers',()=>{
+ const c={state:{screen:'landing',topics:[],questions:[]},SUBJECTS:{math:{key:'math',label:'Mathematics',desc:'Math',icon:'M',color:'#3b5bff',units:{1:'Vectors'},pastUnit:[],pastPaper:[],targetNormal:[],targetHard:[]}},
+  setupRouteDefaults(){},ensureCurriculumHomeSelection:()=>({}),isArchived:()=>false,isSyntheticDevSubject:()=>false,
+  async loadCurrentSubjectHistory(){},isRemoteModule:()=>false,loadRemoteCatalog(){},reportSaveFailure(){},async dbLoadFlags(){},async dbLoadPerformance(){},
+  enterQuestionDirectoryBrowseState(){},writeRouteForCurrentState(){},renderApp(){},window:{MoraCurriculum:{isModuleAvailable:()=>true,applyPending(){}}},
+  history:{},location:{pathname:'/'},document:{documentElement:{dataset:{}},querySelector:()=>null}};
+ vm.createContext(c);
+ vm.runInContext(section(app,'function applyRoute(','function confirmLeaveActiveQuiz()'),c);
+ for(const path of ['/subjects/math/past-papers','/subjects/math/past-papers/full','/subjects/math/target']){
+  c.applyRoute(path,null);
+  assert.equal(c.state.screen,'subjectHome',`${path} should route to subjectHome`);
+ }
+ for(const path of ['/past-papers','/target-quiz']){
+  c.applyRoute(path,null);
+  assert.equal(c.state.screen,'dashboard',`${path} should route to dashboard`);
+ }
+ vm.runInContext(section(app,'function renderTargetHome()','function buildReviewText()'),c);
+ vm.runInContext(section(app,'function renderDevCurriculumNav()','function renderLanding()'),c);
+ assert.equal(c.renderDevCurriculumNav(),'');
+ assert.doesNotMatch(app,/class="subject-mode-card/);
+});

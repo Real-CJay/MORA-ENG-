@@ -1,0 +1,156 @@
+import { createRef } from 'react';
+import type { ReactNode, RefObject } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { HomeView } from './study-ui/HomeView';
+import type { HomeViewProps } from './study-ui/HomeView';
+import { StudyPathView } from './study-ui/StudyPathView';
+import type { StudyPathViewProps } from './study-ui/StudyPathView';
+import { QuestionPlayerView } from './study-ui/QuestionPlayerView';
+import type { QuestionPlayerHandle, QuestionPlayerProps, V2FlagOptionItem } from './study-ui/QuestionPlayerView';
+import { ResultsView } from './study-ui/ResultsView';
+import type { ResultsViewProps } from './study-ui/ResultsView';
+
+type StudyKind = 'home' | 'study-path' | 'question-player' | 'results';
+
+interface MountedEntry {
+  root: Root;
+  kind: StudyKind;
+  playerHandleRef: RefObject<QuestionPlayerHandle | null>;
+}
+
+const mounted = new WeakMap<HTMLElement, MountedEntry>();
+let activePlayerContainer: HTMLElement | null = null;
+
+function ensureEntry(container: HTMLElement, kind: StudyKind): MountedEntry {
+  const existing = mounted.get(container);
+  if (existing && existing.kind === kind) return existing;
+  if (existing) {
+    existing.root.unmount();
+    mounted.delete(container);
+    if (activePlayerContainer === container) activePlayerContainer = null;
+  }
+  const entry: MountedEntry = {
+    root: createRoot(container, { identifierPrefix: `mora-${kind}-` }),
+    kind,
+    playerHandleRef: createRef<QuestionPlayerHandle | null>()
+  };
+  mounted.set(container, entry);
+  return entry;
+}
+
+function renderInto(container: HTMLElement | null | undefined, kind: StudyKind, node: ReactNode): MountedEntry | null {
+  if (!container) return null;
+  const entry = ensureEntry(container, kind);
+  try {
+    flushSync(() => {
+      entry.root.render(node);
+    });
+    if (kind === 'question-player') activePlayerContainer = container;
+    else if (activePlayerContainer === container) activePlayerContainer = null;
+    return entry;
+  } catch (error) {
+    entry.root.unmount();
+    mounted.delete(container);
+    if (activePlayerContainer === container) activePlayerContainer = null;
+    throw error;
+  }
+}
+
+function mountHome(container: HTMLElement, props: HomeViewProps) {
+  renderInto(container, 'home', <HomeView {...props} />);
+}
+
+function mountStudyPath(container: HTMLElement, props: StudyPathViewProps) {
+  renderInto(container, 'study-path', <StudyPathView {...props} />);
+}
+
+function mountQuestionPlayer(container: HTMLElement, props: QuestionPlayerProps) {
+  const entry = ensureEntry(container, 'question-player');
+  renderInto(container, 'question-player', <QuestionPlayerView props={props} handleRef={entry.playerHandleRef} />);
+}
+
+function mountResults(container: HTMLElement, props: ResultsViewProps) {
+  renderInto(container, 'results', <ResultsView props={props} />);
+}
+
+function activePlayerHandle(): QuestionPlayerHandle | null {
+  if (!activePlayerContainer || !activePlayerContainer.isConnected) return null;
+  const entry = mounted.get(activePlayerContainer);
+  if (!entry || entry.kind !== 'question-player') return null;
+  return entry.playerHandleRef.current;
+}
+
+function chooseLegacyAnswer(index: number): boolean {
+  const handle = activePlayerHandle();
+  if (!handle) return false;
+  let handled = false;
+  flushSync(() => {
+    handled = handle.chooseLegacyAnswer(index);
+  });
+  return handled;
+}
+
+function commitLegacyAnswer(): boolean {
+  return activePlayerHandle()?.commitLegacyAnswer() ?? false;
+}
+
+function syncPause(paused: boolean): boolean {
+  const handle = activePlayerHandle();
+  if (!handle) return false;
+  flushSync(() => {
+    handle.syncPause(paused);
+  });
+  return true;
+}
+
+function refreshV2Nav(patch: {
+  answered?: boolean;
+  paused?: boolean;
+  currentIndex?: number;
+  total?: number;
+  isExam?: boolean;
+  currentFlagged?: boolean;
+  flagOptions?: V2FlagOptionItem[];
+}): boolean {
+  const handle = activePlayerHandle();
+  if (!handle) return false;
+  let updated = false;
+  flushSync(() => {
+    updated = handle.refreshV2Nav(patch);
+  });
+  return updated;
+}
+
+function isMounted(container: HTMLElement | null | undefined, kind?: StudyKind): boolean {
+  if (!container) return false;
+  const entry = mounted.get(container);
+  if (!entry) return false;
+  return kind ? entry.kind === kind : true;
+}
+
+function unmount(container: HTMLElement | null | undefined): boolean {
+  if (!container) return false;
+  const entry = mounted.get(container);
+  if (!entry) return false;
+  mounted.delete(container);
+  if (activePlayerContainer === container) activePlayerContainer = null;
+  entry.root.unmount();
+  return true;
+}
+
+Object.assign(window, {
+  MoraStudyUI: Object.freeze({
+    mountHome,
+    mountStudyPath,
+    mountQuestionPlayer,
+    mountResults,
+    chooseLegacyAnswer,
+    commitLegacyAnswer,
+    syncPause,
+    refreshV2Nav,
+    isMounted,
+    unmount
+  })
+});

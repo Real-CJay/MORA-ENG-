@@ -226,9 +226,113 @@
       if(module.key===selectedKey)refreshPanel();
     }}finally{prefetching=false;}
   }
+  function viewModel(data, isPending) {
+    if (isPending || !data) {
+      return {
+        pending: true, signedIn: false, name: '', streakText: '0', answeredText: '0',
+        accuracyText: '—', accuracyRatio: null, progressUnknown: false, offline: window.navigator?.onLine === false,
+        progressNoticeHtml: '', manualTotal: 0, manualCompleted: 0, manualCompletedText: '0', manualTotalText: '0',
+        weekDays: [], modules: [], selectedKey: '',
+        onSelectModule: () => {}, onSelectTopic: () => {}, onPractice: () => {}, onRoute: () => {},
+        onSignIn: () => {}, onRetryInventory: () => {}, onRetryModules: () => {}, onRetrySemesters: () => {}
+      };
+    }
+    const ui = window.MoraDesktopUI;
+    const range = ui?.periodRange('Week');
+    const week = range && data.sessions ? ui.aggregate(data.sessions, range) : null;
+    const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+    const weekDays = week && !data.progressUnknown ? dayNames.map((day, i) => {
+      const date = new Date(range.start);
+      date.setDate(date.getDate() + i);
+      const done = week.days.has([date.getFullYear(), date.getMonth(), date.getDate()].join('-'));
+      return { day, done };
+    }) : [];
+    const accuracyText = !Number(data.answered) || data.accuracy === null ? '—' : number(data.accuracy) + '%';
+    const accuracyRatio = accuracyText === '—' ? null : Math.max(0, Math.min(100, Number(data.accuracy)));
+    const modules = (data.modules || []).map(raw => {
+      const m = merged(raw);
+      const [color, ink, tint, border = '#C7D2FE', bar = color, button = ink] =
+        ui?.moduleTheme(m.key, m.label) || m.palette || ['#3B5BFF', '#253ECC', '#EEF2FF'];
+      const topics = m.topics || [];
+      const chosen = topicChoices.get(m.key) || m.featuredKey || topics[0]?.key || '';
+      const topic = topics.find(t => t.key === chosen);
+      const mixed = chosen === 'mixed';
+      const unitNumber = Number(topic?.unitKey);
+      const topicNumber = topic ? (Number.isInteger(unitNumber) && unitNumber > 0 ? unitNumber : topics.indexOf(topic) + 1) : null;
+      const preview = window.MoraHomeModel?.windowTopics(topics, topic?.key) || topics.slice(0, 4);
+      const c = m.coverage;
+      return {
+        key: m.key,
+        label: m.label || m.key,
+        iconHtml: icon(m),
+        palette: [color, ink, tint, border, bar, button],
+        semesterLabels: Array.isArray(m.semesterLabels) ? m.semesterLabels : [],
+        topicNumber,
+        mixed,
+        chosenTopicKey: chosen,
+        previewTopics: preview.map(t => ({ key: String(t.key), unitKey: t.unitKey, label: t.label, completed: !!t.completed })),
+        hasTopics: topics.length > 0,
+        loadState: loads.get(m.key) || 'idle',
+        coverage: c ? { attempted: Number(c.attempted) || 0, total: Number(c.total) || 0, percent: Number(c.percent) || 0 } : null
+      };
+    });
+    return {
+      pending: false,
+      signedIn: !!data.signedIn,
+      name: data.name || '',
+      streakText: number(data.streak),
+      answeredText: number(data.answered),
+      accuracyText,
+      accuracyRatio,
+      progressUnknown: !!data.progressUnknown,
+      offline: window.navigator?.onLine === false,
+      progressNoticeHtml: data.progressNotice || '',
+      manualTotal: Number(data.manualTotal) || 0,
+      manualCompleted: Number(data.manualCompleted) || 0,
+      manualCompletedText: number(data.manualCompleted),
+      manualTotalText: number(data.manualTotal),
+      weekDays,
+      modules,
+      selectedKey: selectedKey || '',
+      semesterStatus: data.semesterStatus,
+      semesterError: data.semesterError,
+      moduleStatus: data.moduleStatus,
+      curriculumError: data.curriculumError,
+      initialTopicScrollKey: selectedKey ? topicScroll.get(selectedKey) : undefined,
+      onTopicScrollChange: (modKey, tKey) => { if (modKey && tKey) topicScroll.set(modKey, tKey); },
+      onSelectModule: key => {
+        if (currentData?.modules?.some(m => m.key === key) && selectedKey !== key) {
+          selectedKey = key;
+          refreshPanel();
+        }
+      },
+      onSelectTopic: (modKey, tKey) => {
+        if (modKey) {
+          topicChoices.set(modKey, tKey);
+          topicScroll.delete(modKey);
+          refreshPanel();
+        }
+      },
+      onPractice: key => {
+        const raw = currentData?.modules?.find(m => m.key === key);
+        if (!raw) return;
+        const m = merged(raw);
+        const tKey = topicChoices.get(m.key) || m.featuredKey;
+        if (typeof openHomePractice === 'function') openHomePractice(m, tKey === 'mixed' ? { key: 'mixed' } : m.topics?.find(t => t.key === tKey));
+      },
+      onRoute: route => {
+        if (['dashboard', 'analytics', 'enrollmentCatalog'].includes(route) && typeof navigateDesktopPage === 'function') navigateDesktopPage(route);
+      },
+      onSignIn: () => { if (typeof showAuthModal === 'function') showAuthModal('login'); },
+      onRetryInventory: () => { if (selectedKey) { loads.delete(selectedKey); prepareSelected(); refreshPanel(); } },
+      onRetryModules: () => { window.MoraEnrollments?.refresh(); },
+      onRetrySemesters: () => { window.MoraSemesterEnrollments?.refresh(); }
+    };
+  }
   function refreshPanel(animate = false) {
     if(!currentData||!mountedContainer?.isConnected||!mountedContainer.querySelector('.study-home'))return;
     const next=render(currentData);
+    if(window.MoraStudyUI?.isMounted?.(mountedContainer,'home')){mount(mountedContainer,next);return;}
     if(next===placeholder||mountedContainer.querySelector('[data-home-loading]')){mount(mountedContainer,next);return;}
     if(mounted.get(mountedContainer)?.html===next)return;
     const slot=mountedContainer.querySelector('.study-home .home-feature-slot'),m=currentData?.modules?.find(m=>m.key===selectedKey);
@@ -278,6 +382,14 @@
 
   function mount(container, html) {
     mountedContainer=container;
+    if (window.MoraStudyUI?.mountHome) {
+      releasePreview?.();
+      const isPlaceholder = html === placeholder || !currentData || (!revealed && html !== confirmed);
+      window.MoraStudyUI.mountHome(container, viewModel(currentData, isPlaceholder));
+      mounted.set(container, {html, root:container.firstElementChild,owner:ownerKey});
+      prepareSelected();
+      return;
+    }
     const previous = mounted.get(container);
     if (previous?.html === html && previous.root === container.firstElementChild) return;
     const active = document.activeElement;
@@ -315,6 +427,7 @@
   }
 
   document.addEventListener('click', event => {
+    if (event.target.closest?.('[data-react-home]')) return;
     const topic=event.target.closest?.('[data-home-topic]');
     if(topic){topicChoices.set(selectedKey,topic.dataset.homeTopic);topicScroll.delete(selectedKey);refreshPanel();return;}
     const item=event.target.closest?.('[data-home-module]');
@@ -341,6 +454,7 @@
     if (['dashboard','analytics','enrollmentCatalog'].includes(route) && typeof navigateDesktopPage === 'function') navigateDesktopPage(route);
   });
   document.addEventListener('keydown',event=>{
+    if (event.target.closest?.('[data-react-home]')) return;
     const topic=event.target.closest?.('[data-home-topic]');
     if(topic&&['ArrowUp','ArrowDown'].includes(event.key)){
       const buttons=[...topic.parentElement.querySelectorAll('[data-home-topic]')],index=buttons.indexOf(topic),next=Math.max(0,Math.min(buttons.length-1,index+(event.key==='ArrowDown'?1:-1)));

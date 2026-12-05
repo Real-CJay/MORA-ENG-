@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..');
 const bundleDir = path.join(root, 'vendor/react-question');
 
 test('shared React runtime deduplicates React across live bundles', () => {
-  const files = ['react-runtime.min.js', 'account.min.js', 'modules.min.js', 'question-help.min.js'];
+  const files = ['react-runtime.min.js', 'account.min.js', 'modules.min.js', 'question-help.min.js', 'study-ui.min.js'];
   const sizes = Object.fromEntries(files.map(name => {
     const filePath = path.join(bundleDir, name);
     assert.ok(fs.existsSync(filePath), `${name} must exist`);
@@ -17,6 +17,7 @@ test('shared React runtime deduplicates React across live bundles', () => {
   }));
   assert.ok(sizes['modules.min.js'] < 25000, `modules.min.js unexpectedly large (${sizes['modules.min.js']} bytes)`);
   assert.ok(sizes['question-help.min.js'] < 25000, `question-help.min.js unexpectedly large (${sizes['question-help.min.js']} bytes)`);
+  assert.ok(sizes['study-ui.min.js'] < 75000, `study-ui.min.js unexpectedly large (${sizes['study-ui.min.js']} bytes)`);
   const total = Object.values(sizes).reduce((sum, n) => sum + n, 0);
   assert.ok(total < 500000, `combined React bundle size ${total} bytes exceeds 500 KB budget`);
 });
@@ -36,7 +37,7 @@ test('account, modules, and question-help bundles execute cleanly against shared
   }
 
   try {
-    for (const file of ['react-runtime.min.js', 'account.min.js', 'modules.min.js', 'question-help.min.js']) {
+    for (const file of ['react-runtime.min.js', 'account.min.js', 'modules.min.js', 'question-help.min.js', 'study-ui.min.js']) {
       const code = fs.readFileSync(path.join(bundleDir, file), 'utf8');
       vm.runInContext(code, dom.getInternalVMContext(), { filename: file });
     }
@@ -116,6 +117,123 @@ test('account, modules, and question-help bundles execute cleanly against shared
     });
     assert.ok(action.querySelector('.v2-help-toggle'), 'Get help toggle button did not mount');
     helpHandle.dispose();
+
+    // Verify study-ui bundle (HomeView, StudyPathView, QuestionPlayerView, ResultsView)
+    assert.ok(window.MoraStudyUI && Object.isFrozen(window.MoraStudyUI), 'MoraStudyUI export missing or not frozen');
+    window.MoraStudyUI.mountHome(app, {
+      pending: true, signedIn: false, name: '', streakText: '0', answeredText: '0', accuracyText: '—',
+      accuracyRatio: null, progressUnknown: false, offline: false, progressNoticeHtml: '',
+      manualTotal: 0, manualCompleted: 0, manualCompletedText: '0', manualTotalText: '0',
+      weekDays: [], modules: [], selectedKey: '',
+      onSelectModule() {}, onSelectTopic() {}, onPractice() {}, onRoute() {},
+      onSignIn() {}, onRetryInventory() {}, onRetryModules() {}, onRetrySemesters() {}
+    });
+    assert.ok(app.querySelector('[data-home-loading]'), 'HomeView loading placeholder did not render');
+
+    const homeEvents = [];
+    window.MoraStudyUI.mountHome(app, {
+      pending: false, signedIn: true, name: 'C Jay', streakText: '3', answeredText: '12', accuracyText: '75%',
+      accuracyRatio: 75, progressUnknown: false, offline: false, progressNoticeHtml: '',
+      manualTotal: 0, manualCompleted: 0, manualCompletedText: '0', manualTotalText: '0',
+      weekDays: [{ day: 'Monday', done: true }, { day: 'Tuesday', done: false }],
+      modules: [
+        {
+          key: 'math', label: 'Mathematics', iconHtml: '<span class="modules-outline">M</span>',
+          palette: ['#DB2777', '#BE185D', '#FDF2F8', '#FBCFE8', '#EC4899', '#DB2777'],
+          semesterLabels: ['Semester 1'], topicNumber: 1, mixed: false, chosenTopicKey: 'u1',
+          previewTopics: [{ key: 'u1', unitKey: 1, label: 'Vectors', completed: false }],
+          hasTopics: true, loadState: 'ready', coverage: { attempted: 3, total: 8, percent: 38 }
+        },
+        {
+          key: 'cs', label: 'Computer Science', iconHtml: '<span class="modules-outline">CS</span>',
+          palette: ['#8B5CF6', '#6D28D9', '#F5F3FF', '#DDD6FE', '#8B5CF6', '#7C3AED'],
+          semesterLabels: ['Semester 1'], topicNumber: 1, mixed: false, chosenTopicKey: 'mixed',
+          previewTopics: [], hasTopics: false, loadState: 'ready', coverage: null
+        }
+      ],
+      selectedKey: 'math',
+      onSelectModule: key => homeEvents.push(['mod', key]),
+      onSelectTopic: (mod, key) => homeEvents.push(['topic', mod, key]),
+      onPractice: key => homeEvents.push(['practice', key]),
+      onRoute: r => homeEvents.push(['route', r]),
+      onSignIn() {}, onRetryInventory() {}, onRetryModules() {}, onRetrySemesters() {}
+    });
+    app.querySelector('[data-home-module="cs"]').click();
+    app.querySelector('[data-home-topic="mixed"]').click();
+    assert.deepEqual(homeEvents, [['mod', 'cs'], ['topic', 'math', 'mixed']]);
+
+    let pathSelections = 0;
+    window.MoraStudyUI.mountStudyPath(app, {
+      moduleKey: 'math', placementKey: 'sem1/math', label: 'Mathematics', description: 'Synthetic math',
+      artworkHtml: '<svg></svg>', accent: '#db2777', deep: '#a51a57', topicsCount: 1, papersCount: 1,
+      noticeHtml: '',
+      masteryItems: [{ key: '1', label: 'Vectors', count: 4, detail: '4 questions', actionsHtml: '<button type="button">Start</button>' }],
+      archiveItems: [{ key: '2025', label: '2025 Paper', count: 10, detail: '10 questions', actionsHtml: '<button type="button">Start paper</button>' }],
+      archiveActionsHtml: ''
+    });
+    const pathEl = app.querySelector('[data-react-study-path]');
+    assert.ok(pathEl, 'StudyPathView did not mount');
+    pathEl.addEventListener('mora-path-selection', () => { pathSelections++; });
+    app.querySelector('[data-path-pane="mastery"] [data-path-key="1"]').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(app.querySelector('[data-path-pane="mastery"] .mora-path-dock').hidden, false);
+    app.querySelector('[data-path-mode="archives"]').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(app.querySelector('[data-path-pane="archives"]').hidden, false);
+    assert.ok(pathSelections >= 1, 'StudyPathView should dispatch mora-path-selection');
+
+    const committed = [];
+    const basePractice = {
+      kind: 'legacy-practice', questionKey: 'q1:0:0', displayNum: 1, displayTotal: 2, resumeOffset: 0,
+      pct: 0, score: 0, answeredCount: 0, timerText: '0:05', isLowCountdown: false, paused: false,
+      flagsEnabled: true, flagged: false, questionId: 'q1', isTargetMode: false, modeLabel: 'Practice',
+      unitTag: 'Unit 1', unitClass: '', yearTag: '2025', isHard: false, prevAnswer: null,
+      hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '',
+      rawQuestionText: '1+1?', questionBodyHtml: '<div class="q-text">1+1?</div>',
+      options: [{ letter: 'A', html: '1', isWide: false }, { letter: 'B', html: '2', isWide: false }],
+      answered: false, selected: -1, correctIndex: 1,
+      hasBlockExplanation: false, explanationBlockKey: '', explanationHtml: 'One plus one is two.',
+      nextLabel: 'Next →',
+      onTogglePause() {}, onToggleFlag() {}, onEnlargeFigure() {},
+      onCommitAnswer: idx => committed.push(idx), onNext() {}
+    };
+    window.MoraStudyUI.mountQuestionPlayer(app, basePractice);
+    assert.equal(app.querySelector('#btnCheck').disabled, true);
+    assert.equal(window.MoraStudyUI.chooseLegacyAnswer(1), true);
+    assert.equal(app.querySelector('#btnCheck').disabled, false);
+    assert.equal(window.MoraStudyUI.commitLegacyAnswer(), true);
+    assert.deepEqual(committed, [1]);
+
+    window.MoraStudyUI.mountQuestionPlayer(app, { ...basePractice, answered: true, selected: 1 });
+    assert.match(app.querySelector('.mora-player-feedback').textContent, /Correct/);
+    app.querySelector('.v2-help-toggle').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(app.querySelector('#legacy-question-guide .help-wrap').getAttribute('data-open'), 'true');
+
+    window.MoraStudyUI.mountQuestionPlayer(app, {
+      kind: 'v2', sessionKey: 'v2-practice', isExam: false, displayNum: 1, displayTotal: 2, pct: 0,
+      timerText: '0:00', isLowCountdown: false, paused: false, flagsEnabled: true, currentIndex: 0,
+      currentFlagged: false, flagOptions: [], showPrev: false, showNext: false, showFinish: false,
+      showCheck: true, checkLabel: 'Check',
+      onTogglePause() {}, onToggleFlag() {}, onJumpFlag() {}, onPrev() {}, onNext() {}, onCheck() {}, onFinish() {}
+    });
+    assert.ok(app.querySelector('#v2-question-host') && app.querySelector('#btnCheck'));
+    assert.equal(window.MoraStudyUI.refreshV2Nav({ answered: true, paused: false, currentIndex: 0, total: 2, isExam: false }), true);
+    assert.equal(app.querySelector('#btnCheck'), null);
+    assert.ok(app.querySelector('.nav-btn.next'));
+
+    window.MoraStudyUI.mountResults(app, {
+      kind: 'v2-results', assisted: true, gradeLabel: 'Pass', gradeColor: '#28cc75',
+      automaticPercent: 80, automaticCorrect: 4, automaticTotal: 5,
+      manualCompleted: 0, manualTotal: 0, selfAssessedCorrect: 0, selfAssessedPartial: 0, selfAssessedIncorrect: 0,
+      saveStatus: 'failed', showReview: true, flagsEnabled: true, totalQuestions: 1,
+      flagOptions: [], reviewItems: [{ index: 0, flagged: false }],
+      onToggleReview() {}, onRetrySave() {}, onContinue() {}, onToggleFlag() {}, onJumpFlag() {}
+    });
+    assert.match(app.textContent, /Assisted/);
+    assert.match(app.textContent, /Retry save/);
+    assert.equal(app.querySelector('#v2-review-item-0').textContent, 'Loading...');
+    window.MoraStudyUI.unmount(app);
   } finally {
     window.close();
   }

@@ -461,6 +461,7 @@ function pauseTimer() {
   const timerEl = document.getElementById('quiz-timer');
   if (btn) { btn.textContent = 'Resume'; btn.title = 'Resume timer'; }
   if (timerEl) timerEl.style.opacity = '0.45';
+  window.MoraStudyUI?.syncPause?.(true);
   window.MoraDesktopUI?.mountStudySurface();
   if (state.v2Attempt) renderApp();
 }
@@ -475,6 +476,7 @@ function resumeTimer() {
   const timerEl = document.getElementById('quiz-timer');
   if (btn) { btn.textContent = 'Pause'; btn.title = 'Pause timer'; }
   if (timerEl) timerEl.style.opacity = '';
+  window.MoraStudyUI?.syncPause?.(false);
   window.MoraDesktopUI?.mountStudySurface();
   if (state.v2Attempt) renderApp();
 }
@@ -987,6 +989,7 @@ function reportSaveFailure(error) {
 }
 
 function revealPracticeAnswer(q, idx) {
+  if (typeof window !== 'undefined' && window.MoraStudyUI?.isMounted?.(document.getElementById('app'), 'question-player')) return false;
   const card = document.querySelector('#app .q-card');
   const buttons = card?.querySelectorAll('.options .opt-btn');
   const explanation = card?.querySelector('.explanation');
@@ -1011,7 +1014,7 @@ function revealPracticeAnswer(q, idx) {
 
 function selectAnswer(idx, desktopCommit = false) {
   if (state.answered || state.examSubmitted || state.screen !== 'quiz') return;
-  if(!desktopCommit&&window.MoraDesktopUI?.chooseLegacyAnswer(idx))return;
+  if(!desktopCommit&&(window.MoraStudyUI?.chooseLegacyAnswer?.(idx)||window.MoraDesktopUI?.chooseLegacyAnswer(idx)))return;
   state.answered = true;
   state.selected = idx;
   const q = state.questions[state.current];
@@ -1154,8 +1157,8 @@ window.showShortcutsPanel = showShortcutsPanel;
       return;
     }
 
-    if(e.key==='Enter'&&!state.answered&&window.MoraDesktopUI?.commitLegacyAnswer()){e.preventDefault();return;}
-    if(e.key==='Backspace'&&!state.v2Attempt&&window.MoraDesktopUI?.isDesktop()){e.preventDefault();return;}
+    if(e.key==='Enter'&&!state.answered&&(window.MoraStudyUI?.commitLegacyAnswer?.()||window.MoraDesktopUI?.commitLegacyAnswer())){e.preventDefault();return;}
+    if(e.key==='Backspace'&&!state.v2Attempt&&(window.MoraStudyUI?.isMounted?.(document.getElementById('app'),'question-player')||window.MoraDesktopUI?.isDesktop())){e.preventDefault();return;}
     // Enter → next question
     if (e.key === 'Enter' && state.answered) {
       e.preventDefault();
@@ -1424,6 +1427,10 @@ window.startExamQuiz = startExamQuiz;
 function examSelectAnswer(qId, optIdx) {
   if (state.examSubmitted || state.screen !== 'examQuiz') return;
   state.examAnswers[qId] = optIdx;
+  if (document.querySelector('#app [data-react-player="legacy-exam"]') && typeof mountUnifiedQuestionPlayer === 'function') {
+    mountUnifiedQuestionPlayer(document.getElementById('app'));
+    return;
+  }
   // DOM-only: no full re-render so page position & other answers stay intact
   const card = document.getElementById('eq-' + qId);
   if (card) {
@@ -1442,6 +1449,10 @@ async function toggleFlagUI(subject, qId) {
   const owner=getUserId(),generation=authGeneration;
   const adding = await toggleFlag(subject, qId);
   if(owner!==getUserId()||generation!==authGeneration)return;
+  if (document.querySelector('#app [data-react-player]') && typeof mountUnifiedQuestionPlayer === 'function') {
+    mountUnifiedQuestionPlayer(document.getElementById('app'));
+    return;
+  }
   document.querySelectorAll(`#flag-${qId}, #eflag-${qId}`).forEach(btn => {
     btn.classList.toggle('flagged', adding);
     btn.title = adding ? 'Remove flag' : 'Flag for review';
@@ -1977,21 +1988,10 @@ function applyRoute(path, routeState) {
   } else if (parts[0] === 'subjects' && parts[1] && SUBJECTS[parts[1]]) {
     subjectKey = parts[1];
     setupRouteDefaults(subjectKey);
-    if (parts[2] === 'past-papers' && parts[3] === 'units') {
-      nextScreen = 'home';
-      nextAppMode = 'pastpaper';
-    } else if (parts[2] === 'past-papers' && parts[3] === 'full') {
-      nextScreen = 'paperHome';
-      nextAppMode = 'fullpaper';
-      state.topics = [];
-    } else if (parts[2] === 'past-papers') {
-      nextScreen = 'pastpaperHome';
-    } else if (parts[2] === 'target') {
-      nextScreen = 'targetHome';
-      nextAppMode = 'target';
-    } else {
-      nextScreen = 'subjectHome';
-    }
+    nextScreen = 'subjectHome';
+    if (parts[2] === 'past-papers' && parts[3] === 'full') nextAppMode = 'fullpaper';
+    else if (parts[2] === 'target') nextAppMode = 'target';
+    else if (parts[2] === 'past-papers' && parts[3] === 'units') nextAppMode = 'pastpaper';
   } else if (parts[0] === 'quiz' && parts[1] && SUBJECTS[parts[1]]) {
     subjectKey = parts[1];
     if (parts[2] === 'results') nextScreen = state.questions.length ? 'results' : 'subjectHome';
@@ -2008,8 +2008,8 @@ function applyRoute(path, routeState) {
       'weak-areas': 'weakAreas',
       achievements: 'achievements',
       leaderboards: 'leaderboards',
-      'past-papers': 'categorySubjects',
-      'target-quiz': 'categorySubjects',
+      'past-papers': 'dashboard',
+      'target-quiz': 'dashboard',
       questions: 'questionDirectory',
       admin: 'admin'
     };
@@ -2193,6 +2193,7 @@ let _pendingStudyEntry = null;
 
 function showStudyMenuLoading(app, layout, status = layout === 'modules' ? 'Loading modules…' : 'Loading study options…') {
   if (app.firstElementChild?.dataset.studyLoading === layout) return;
+  window.MoraStudyUI?.unmount?.(app);
   const loading = document.getElementById('studyLoadingTemplate').content.cloneNode(true);
   loading.firstElementChild.dataset.studyLoading = layout;
   loading.querySelector('[role="status"]').textContent = status;
@@ -2242,8 +2243,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=205'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=205') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=206'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=206') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -2253,6 +2254,7 @@ function commitStudyMenu(app, layout, html) {
   const epoch = _renderEpoch, generation = authGeneration;
   const commit = () => {
     if (epoch !== _renderEpoch || generation !== authGeneration) return;
+    window.MoraStudyUI?.unmount?.(app);
     for (const {img, asset} of artwork) {
       if (asset.status !== 'failed') continue;
       if (img.classList.contains('mora-module-art')) img.outerHTML = window.MoraDesktopUI?.artwork(state.currentSubject) || '';
@@ -2319,6 +2321,352 @@ function hydrateBlockRenderSurface(methodName, root = document.getElementById('a
   const hydration = hydrate(root || document);
   settleBlockRenderHydration(hydration);
   return hydration;
+}
+
+function v2FlagOptionsData() {
+  const active = state.screen !== 'results';
+  return state.questions.flatMap((question, index) => {
+    if (!state.v2Attempt?.isFlagged?.(question.id)) return [];
+    const current = active && index === state.current;
+    const locked = state.screen === 'quiz' && index > state.current && !state.answered;
+    return [{ index, label: `Question ${index + 1}${current ? ' (current)' : ''}`, disabled: current || locked }];
+  });
+}
+
+function buildLegacyQuizProps() {
+  const q = state.questions[state.current];
+  const modeMeta = getQuizModeMeta();
+  const isTargetMode = !!modeMeta.isTarget;
+  const _qOffset = state.resumeOffset || 0;
+  const displayNum = _qOffset + state.current + 1;
+  const displayTotal = _qOffset + state.questions.length;
+  const pct = (_qOffset + state.current) / displayTotal * 100;
+  if (state.devBlockFixture) {
+    window._appSettings = window._appSettings || {};
+    window._appSettings.block_renderer_enabled = true;
+    window.MoraDevBlockFixtureActive = true;
+  }
+  const blockRenderPlan = window.MoraQuestionRenderBridge?.prepareActiveQuestion?.(q) || {};
+  const figureHtml = renderStudyFigure(q);
+  const flatBody = `${q.context ? `<div class="q-context mora-question-source"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}<div class="q-text">${formatQuestionText(q.text)}</div>`;
+  const flatExp = renderLegacyHTML(cleanDisplayText(q.exp));
+  const prevRow = answerHistory[q.id];
+  return {
+    kind: 'legacy-practice',
+    questionKey: `${q.id || 'q'}:${state.current}:${_qOffset}`,
+    displayNum,
+    displayTotal,
+    resumeOffset: _qOffset,
+    pct,
+    score: state.score,
+    answeredCount: state.results.length,
+    timerText: state.countdownLimit > 0 ? formatTime(state.countdownRemaining) : formatTime(state.timerSeconds),
+    isLowCountdown: state.countdownLimit > 0 && state.countdownRemaining <= 30,
+    paused: !!state.timerPaused,
+    flagsEnabled: window._appSettings?.flags_enabled !== false && !state.devBlockFixture,
+    flagged: isFlagged(state.currentSubject, q.id),
+    questionId: q.id,
+    isTargetMode,
+    modeLabel: modeMeta.label,
+    unitTag: unitTag(q.unit),
+    unitClass: q.unit ? unitClass(q.unit) : '',
+    yearTag: q.year || 'Past Paper',
+    isHard: !!q.hard,
+    prevAnswer: prevRow && !state.answered ? {
+      correct: !!prevRow.correct,
+      html: `${prevRow.correct ? '&#10003;' : '&#10007;'} prev: ${renderLegacyHTML(cleanDisplayText(q.opts[savedAnswerIndex(q, prevRow)] ?? 'unavailable (legacy answer)'))}`
+    } : null,
+    hasFigure: !!q.img,
+    hasBlockBody: !!blockRenderPlan.hasBody,
+    bodyBlockKey: blockRenderPlan.key || '',
+    figureSrc: q.img ? rootAssetPath(q.img) : '',
+    figureAlt: q.imgAlt || 'Figure',
+    rawQuestionText: cleanDisplayText(q.text),
+    questionBodyHtml: blockRenderPlan.hasBody ? `${figureHtml}${flatBody}` : flatBody,
+    options: (q.opts || []).map((opt, i) => ({
+      letter: letters[i] || String(i + 1),
+      html: normalizePlainMathText(opt),
+      isWide: cleanDisplayText(opt).length > 44 || /\$|\\\[|\\\(|\n|<table|<pre|<code/i.test(String(opt || ''))
+    })),
+    answered: !!state.answered,
+    selected: state.selected,
+    correctIndex: q.ans,
+    hasBlockExplanation: !!blockRenderPlan.hasExplanation,
+    explanationBlockKey: blockRenderPlan.key || '',
+    explanationHtml: flatExp,
+    nextLabel: state.current + 1 < state.questions.length ? 'Next →' : 'View Results →',
+    onTogglePause: togglePauseTimer,
+    onToggleFlag: qId => toggleFlagUI(state.currentSubject, qId),
+    onEnlargeFigure: (src, alt, html) => openImgViewer(src, alt, html),
+    onCommitAnswer: idx => selectAnswer(idx, true),
+    onNext: next
+  };
+}
+
+function buildV2QuizProps() {
+  const q = state.questions[state.current];
+  const isExam = state.screen === 'examQuiz';
+  const total = state.questions.length || 1;
+  const checkLabel = q.answer?.mode === 'self_mark' ? 'Show model answer'
+    : q.answer?.mode === 'manual' ? 'Submit response' : 'Check';
+  return {
+    kind: 'v2',
+    sessionKey: `v2-${isExam ? 'exam' : 'practice'}`,
+    isExam,
+    displayNum: state.current + 1,
+    displayTotal: state.questions.length,
+    pct: (state.current / total) * 100,
+    timerText: formatTime(state.countdownLimit > 0 ? state.countdownRemaining : state.timerSeconds || 0),
+    isLowCountdown: state.countdownLimit > 0 && state.countdownRemaining <= 30,
+    paused: !!state.timerPaused,
+    flagsEnabled: window._appSettings?.flags_enabled !== false,
+    currentIndex: state.current,
+    currentFlagged: !!state.v2Attempt?.isFlagged?.(q?.id),
+    flagOptions: v2FlagOptionsData(),
+    showPrev: state.current > 0,
+    showNext: state.current < state.questions.length - 1 && (state.answered || isExam),
+    showFinish: (state.current >= state.questions.length - 1 && (state.answered || isExam)) || (isExam && !!state.timerPaused && state.current < state.questions.length - 1),
+    showCheck: !isExam && !state.answered,
+    checkLabel,
+    onTogglePause: togglePauseTimer,
+    onToggleFlag: idx => {
+      const btn = document.getElementById('v2-flag-current');
+      if (btn) toggleV2Flag(idx, btn);
+    },
+    onJumpFlag: idx => jumpToV2Flag({ value: String(idx) }),
+    onPrev: () => window.prevQuestion(),
+    onNext: () => window.nextQuestion(),
+    onCheck: checkV2Answer,
+    onFinish: () => finishQuizAttempt(true)
+  };
+}
+
+function buildLegacyExamProps() {
+  const s = subj();
+  const pages = state.examPages;
+  const pageIdx = state.examCurrentPage;
+  const page = pages[pageIdx] || [];
+  if (page.some(isSyntheticDevQuestion)) enableDevBlockRendering();
+  const blockBridge = window.MoraQuestionRenderBridge;
+  blockBridge?.clearExamQuestions?.();
+  let globalStart = 0;
+  for (let i = 0; i < pageIdx; i++) globalStart += pages[i].length;
+  return {
+    kind: 'legacy-exam',
+    pageKey: `exam-${pageIdx}`,
+    subjectLabel: s.label,
+    totalAnswered: Object.keys(state.examAnswers).length,
+    totalQuestions: state.questions.length,
+    timerText: state.countdownLimit > 0 ? formatTime(state.countdownRemaining) : formatTime(state.timerSeconds),
+    isLowCountdown: state.countdownLimit > 0 && state.countdownRemaining < 300,
+    paused: !!state.timerPaused,
+    pageIndex: pageIdx,
+    totalPages: pages.length,
+    pageStart: globalStart + 1,
+    pageEnd: globalStart + page.length,
+    flagsEnabled: window._appSettings?.flags_enabled !== false && !state.devBlockFixture,
+    questions: page.map((q, pIdx) => {
+      const globalNum = globalStart + pIdx + 1;
+      const plan = blockBridge?.prepareExamQuestion?.(q, `exam-${globalNum}-${q.id || 'question'}`) || {};
+      const figureHtml = renderStudyFigure(q);
+      const flatBody = `${q.context ? `<div class="q-context mora-question-source"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}<div class="q-text">${formatQuestionText(q.text)}</div>`;
+      return {
+        id: q.id,
+        globalNum,
+        unitTag: q.unit ? unitTag(q.unit) : '',
+        unitClass: q.unit ? unitClass(q.unit) : '',
+        year: q.year || '',
+        isHard: !!q.hard,
+        flagged: isFlagged(state.currentSubject, q.id),
+        selectedOpt: state.examAnswers[q.id] ?? -1,
+        hasFigure: !!q.img,
+        hasBlockBody: !!plan.hasBody,
+        bodyBlockKey: plan.key || '',
+        figureSrc: q.img ? rootAssetPath(q.img) : '',
+        figureAlt: q.imgAlt || 'Figure',
+        rawQuestionText: cleanDisplayText(q.text),
+        bodyHtml: plan.hasBody ? `${figureHtml}${flatBody}` : flatBody,
+        options: (q.opts || []).map((opt, oi) => ({ letter: letters[oi] || String(oi + 1), html: normalizePlainMathText(opt) }))
+      };
+    }),
+    onTogglePause: togglePauseTimer,
+    onSubmitConfirm: submitExamConfirm,
+    onGoToPage: examGoToPage,
+    onSelectAnswer: examSelectAnswer,
+    onToggleFlag: qId => toggleFlagUI(state.currentSubject, qId),
+    onEnlargeFigure: (src, alt, html) => openImgViewer(src, alt, html)
+  };
+}
+
+function buildLegacyResultsProps() {
+  const pct = Math.round((state.score / Math.max(1, state.questions.length)) * 100) || 0;
+  const grade = getGrade(pct);
+  const wrong = state.results.filter(r => !r.correct).length;
+  const modeMeta = getQuizModeMeta();
+  const isTargetMode = !!modeMeta.isTarget;
+  const blockBridge = window.MoraQuestionRenderBridge;
+  blockBridge?.clearResultReviewQuestions?.();
+
+  const units = subj().units;
+  const unitStats = {};
+  state.results.forEach(r => {
+    const u = r.question?.unit;
+    if (!u) return;
+    if (!unitStats[u]) unitStats[u] = { correct: 0, total: 0, name: units[u] || ('Unit ' + u) };
+    unitStats[u].total++;
+    if (r.correct) unitStats[u].correct++;
+  });
+  const unitBreakdown = Object.keys(unitStats).map(Number).sort((a, b) => a - b).map(u => {
+    const st = unitStats[u];
+    const p = Math.round((st.correct / st.total) * 100);
+    return { unit: u, name: st.name, correct: st.correct, total: st.total, percent: p, tone: p >= 70 ? 'good' : p >= 50 ? 'mid' : 'warn' };
+  });
+
+  let reviewItems = [];
+  if (state.showReview) {
+    if (state.results.some(r => isSyntheticDevQuestion(r.question))) enableDevBlockRendering();
+    reviewItems = state.results.map((r, i) => {
+      const q = r.question || {};
+      const opts = Array.isArray(q.opts) ? q.opts : [];
+      const plan = blockBridge?.prepareResultReviewQuestion?.(q, `results-review-${i}-${q.id || 'question'}`) || {};
+      const figureImg = q.img ? `<div class="mora-review-figure"><img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}"></div>` : '';
+      const rawSingle = cleanDisplayText(q.text).replace(/\n/g, ' ');
+      const flatBody = `${q.context ? `<div class="q-context"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}${plan.hasBody ? figureImg : ''}<div>${renderLegacyHTML(rawSingle)}</div>`;
+      return {
+        key: `${q.id || 'item'}-${i}`,
+        correct: !!r.correct,
+        figureSrc: q.img ? rootAssetPath(q.img) : '',
+        figureAlt: q.imgAlt || 'Figure',
+        rawTextSingleLine: rawSingle,
+        hasBlockBody: !!plan.hasBody,
+        blockKey: plan.key || '',
+        bodyHtml: flatBody,
+        chosenHtml: normalizePlainMathText(opts[r.selected] ?? ''),
+        correctHtml: normalizePlainMathText(opts[q.ans] ?? ''),
+        hasExplanation: !!(q.exp || plan.hasExplanation),
+        hasBlockExplanation: !!plan.hasExplanation,
+        explanationHtml: renderLegacyHTML(cleanDisplayText(q.exp || ''))
+      };
+    });
+  }
+
+  return {
+    kind: 'legacy-results',
+    pct,
+    score: state.score,
+    total: state.questions.length,
+    wrong,
+    timeText: state.countdownLimit > 0 && state.countdownRemaining === 0 ? "Time's up!" : formatTime(state.timerSeconds),
+    isTimeUp: state.countdownLimit > 0 && state.countdownRemaining === 0,
+    gradeLabel: grade.label,
+    gradeMsg: grade.msg,
+    gradeColor: grade.color,
+    isTargetMode,
+    pathAttempt: !!state.pathAttempt,
+    showReview: !!state.showReview,
+    unitBreakdown,
+    postQuizInsightsHtml: typeof renderPostQuizInsights === 'function' ? renderPostQuizInsights() : '',
+    reviewItems,
+    onPrimary: () => {
+      if (state.pathAttempt) requestLeaveActiveQuizToScreen('subjectHome');
+      else if (isTargetMode) startTargetQuiz();
+      else startQuiz();
+    },
+    onRetryWrong: () => startQuiz(true),
+    onToggleReview: () => { state.showReview = !state.showReview; renderApp(); },
+    onSaveHtml: saveReviewAsHTML,
+    onShare: shareReview,
+    onHome: goHome,
+    onEnlargeFigure: (src, alt, html) => openImgViewer(src, alt, html)
+  };
+}
+
+function buildV2ResultsProps() {
+  const sum = state.v2Attempt.summary();
+  const pct = sum.automaticPercent;
+  const grade = pct === null ? null : getGrade(pct);
+  const flagsEnabled = window._appSettings?.flags_enabled !== false;
+  return {
+    kind: 'v2-results',
+    assisted: !!state.v2Attempt.assisted?.(),
+    gradeLabel: grade?.label ?? null,
+    gradeColor: grade?.color ?? null,
+    automaticPercent: pct,
+    automaticCorrect: sum.automaticCorrect,
+    automaticTotal: sum.automaticTotal,
+    manualCompleted: sum.manualCompleted,
+    manualTotal: sum.manualTotal,
+    selfAssessedCorrect: sum.selfAssessedCorrect,
+    selfAssessedPartial: sum.selfAssessedPartial,
+    selfAssessedIncorrect: sum.selfAssessedIncorrect,
+    saveStatus: state.v2SaveStatus || 'idle',
+    showReview: !!state.showReview,
+    flagsEnabled,
+    totalQuestions: state.questions.length,
+    flagOptions: flagsEnabled ? v2FlagOptionsData() : [],
+    reviewItems: state.showReview ? state.questions.map((q, index) => ({
+      index,
+      flagged: !!state.v2Attempt?.isFlagged?.(q.id)
+    })) : [],
+    onToggleReview: () => { state.showReview = !state.showReview; renderApp(); },
+    onRetrySave: retryV2Save,
+    onContinue: leaveV2Results,
+    onToggleFlag: toggleV2Flag,
+    onJumpFlag: index => jumpToV2Flag({ value: String(index) })
+  };
+}
+
+function buildAllDoneProps() {
+  const s = subj();
+  const mode = state.allDoneMode || state.appMode;
+  const modeMeta = getQuizModeMeta(mode);
+  const isTarget = !!modeMeta.isTarget;
+  const pool = isTarget ? targetPoolForSubject(s) : pastPool();
+  const totalQ = pool.length;
+  const answered = Object.keys(answerHistory).filter(id => pool.some(q => q.id === id));
+  const correct = answered.filter(id => answerHistory[id] && answerHistory[id].correct).length;
+  const pct = totalQ > 0 ? Math.round((correct / totalQ) * 100) : 0;
+  const reviewItems = pool.filter(q => answerHistory[q.id]).map((q, i) => {
+    const ah = answerHistory[q.id];
+    return {
+      key: `${q.id}-${i}`,
+      num: i + 1,
+      correct: !!ah.correct,
+      questionHtml: q.text.replace(/\n/g, '<br>'),
+      chosenHtml: q.opts[savedAnswerIndex(q, ah)] ?? 'Unavailable (legacy answer)',
+      correctHtml: q.opts[q.ans] ?? '',
+      expHtml: q.exp || ''
+    };
+  });
+  return {
+    kind: 'all-done',
+    subjectLabel: s.label,
+    modeQuestionLabel: modeMeta.completionQuestionLabel,
+    answeredCount: answered.length,
+    correctCount: correct,
+    incorrectCount: answered.length - correct,
+    percent: pct,
+    reviewItems,
+    onBackToModule: () => { state.screen = getQuizModeSetupScreen(); renderApp(); }
+  };
+}
+
+function mountUnifiedQuestionPlayer(app) {
+  if (!app || !window.MoraStudyUI?.mountQuestionPlayer) return false;
+  const props = state.v2Attempt ? buildV2QuizProps()
+    : state.screen === 'examQuiz' ? buildLegacyExamProps()
+    : buildLegacyQuizProps();
+  window.MoraStudyUI.mountQuestionPlayer(app, props);
+  return true;
+}
+
+function mountUnifiedResults(app) {
+  if (!app || !window.MoraStudyUI?.mountResults) return false;
+  const props = state.screen === 'allDone' ? buildAllDoneProps()
+    : state.v2Attempt ? buildV2ResultsProps()
+    : buildLegacyResultsProps();
+  window.MoraStudyUI.mountResults(app, props);
+  return true;
 }
 
 function needsBundledSubjectData(screen,v2Attempt){
@@ -2437,7 +2785,10 @@ function _doRenderApp() {
 
   if (app && needsBundledSubjectData(state.screen,state.v2Attempt) &&
       !isSubjectLoaded(state.currentSubject)) {
-    if (getSubjectLoadError(state.currentSubject)) app.innerHTML = renderSubjectLoading();
+    if (getSubjectLoadError(state.currentSubject)) {
+      window.MoraStudyUI?.unmount?.(app);
+      app.innerHTML = renderSubjectLoading();
+    }
     else showStudyMenuLoading(app, studyLayout || 'topic', 'Loading questions…');
     if (getSubjectLoadError(state.currentSubject)) return;
     ensureSubjectData(state.currentSubject)
@@ -2451,17 +2802,17 @@ function _doRenderApp() {
   }
 
   if (studyLayout === 'topic') {
+    if (state.screen === 'categorySubjects') {
+      state.screen = 'dashboard';
+      return renderApp();
+    }
     const remote = state.remoteCatalog;
     if (state.screen === 'subjectHome' && state.curriculumRoute?.placementId &&
         (remote?.placementId !== state.curriculumRoute.placementId || remote.status === 'loading' ||
           (['units','targetNormal','targetHard'].includes(remote.view) && remote.progressStatus === 'loading'))) {
       return showStudyMenuLoading(app, studyLayout);
     }
-    const renderMenu = {
-      subjectHome:renderSubjectHome, categorySubjects:renderCategorySubjects,
-      pastpaperHome:renderPastpaperHome, paperHome:renderPaperHome, home:renderHome, targetHome:renderTargetHome
-    }[state.screen];
-    return commitStudyMenu(app, studyLayout, renderMenu());
+    return commitStudyMenu(app, studyLayout, renderSubjectHome());
   }
 
   if (studyLayout === 'modules') {
@@ -2488,14 +2839,30 @@ function _doRenderApp() {
   if (home) {
     const html = renderLanding();
     if (window.MoraDesktopHome?.mount) window.MoraDesktopHome.mount(app, html);
-    else app.innerHTML = html;
+    else { window.MoraStudyUI?.unmount?.(app); app.innerHTML = html; }
     window.MoraYou?.promptIntake();
   }
-  else if (state.screen === 'curriculumModules') app.innerHTML = renderCurriculumModules();
-  else if (state.screen === 'quiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderQuiz();
-  else if (state.screen === 'results') app.innerHTML = state.v2Attempt ? renderV2Results() : renderResults();
-  else if (state.screen === 'allDone') app.innerHTML = renderAllDone();
+  else if (state.screen === 'curriculumModules') { window.MoraStudyUI?.unmount?.(app); app.innerHTML = renderCurriculumModules(); }
+  else if (state.screen === 'quiz') {
+    if (!mountUnifiedQuestionPlayer(app)) {
+      window.MoraStudyUI?.unmount?.(app);
+      app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderQuiz();
+    }
+  }
+  else if (state.screen === 'results') {
+    if (!mountUnifiedResults(app)) {
+      window.MoraStudyUI?.unmount?.(app);
+      app.innerHTML = state.v2Attempt ? renderV2Results() : renderResults();
+    }
+  }
+  else if (state.screen === 'allDone') {
+    if (!mountUnifiedResults(app)) {
+      window.MoraStudyUI?.unmount?.(app);
+      app.innerHTML = renderAllDone();
+    }
+  }
   else if (youScreen) {
+    window.MoraStudyUI?.unmount?.(app);
     if (!window.MoraYou?.mount(app, state.screen)) {
       const heading = state.screen === 'profile' ? 'Settings could not load' : 'You could not load';
       app.innerHTML = renderPageRecovery(heading, 'Check your connection and reload this page.', 'location.reload()', 'Reload page');
@@ -2504,6 +2871,7 @@ function _doRenderApp() {
   else if (state.screen === 'questionDirectory') {
     showStudyMenuLoading(app, 'directory', 'Loading question directory…');
     renderAsyncPage(renderQuestionDirectoryPage(), html => {
+      window.MoraStudyUI?.unmount?.(app);
       app.innerHTML = html;
       applyScrollReveal();
       hydrateBlockRenderSurface('hydrateDirectory', app);
@@ -2512,16 +2880,23 @@ function _doRenderApp() {
   }
   else if (state.screen === 'admin') {
     showStudyMenuLoading(app, 'admin', 'Loading admin data…');
-    renderAsyncPage(renderAdminPage(), html => { app.innerHTML = html; window.MoraAdminTabs.mount(); applyScrollReveal(); });
+    renderAsyncPage(renderAdminPage(), html => { window.MoraStudyUI?.unmount?.(app); app.innerHTML = html; window.MoraAdminTabs.mount(); applyScrollReveal(); });
   }
-  else if (state.screen === 'examQuiz') app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderExamQuiz();
+  else if (state.screen === 'examQuiz') {
+    if (!mountUnifiedQuestionPlayer(app)) {
+      window.MoraStudyUI?.unmount?.(app);
+      app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderExamQuiz();
+    }
+  }
   else if (state.screen === 'quizLoading') showStudyMenuLoading(app, 'topic', 'Loading verified questions…');
-  else if (state.screen === 'viewAll') app.innerHTML = renderViewAll();
+  else if (state.screen === 'viewAll') { window.MoraStudyUI?.unmount?.(app); app.innerHTML = renderViewAll(); }
+  app.querySelectorAll(':scope > [data-curriculum-status-notice], :scope > .study-home-notice').forEach(el => el.remove());
   if (['landing','curriculumModules'].includes(state.screen)) {
     const catalogStatus = window.MoraCurriculum?.getStatus();
     if (catalogStatus?.error) {
       const notice=document.createElement('div');
       notice.className='mora-fallback';
+      notice.dataset.curriculumStatusNotice='';
       notice.dataset.tone=window.navigator?.onLine===false?'offline':'unavailable';
       const icon=document.createElement('span');
       icon.className='mora-status-icon';
@@ -2686,17 +3061,14 @@ function enterSubjectMode(subjectKey, destination = 'subjectHome', options = {})
     if (destination === 'pastpaper') {
       state.appMode = 'fullpaper';
       state.topics = [];
-      state.screen = 'paperHome';
     } else if (destination === 'target') {
       state.appMode = 'target';
       state.targetHardOnly = false;
-      state.screen = 'targetHome';
-    } else {
-      state.screen = 'subjectHome';
     }
+    state.screen = 'subjectHome';
     state.curriculumError = '';
     renderApp();
-    if(destination==='subjectHome'&&state.curriculumRoute?.placementId)loadRemoteCatalog();
+    if(state.screen==='subjectHome'&&state.curriculumRoute?.placementId)loadRemoteCatalog();
     options.afterEntry?.(subjectKey);
   };
   if (isSyntheticDevSubject(subjectKey)) {
@@ -2720,7 +3092,7 @@ window.enterSubjectMode = enterSubjectMode;
 function openCategorySubjectPicker(mode) {
   state.categoryMode = mode === 'target' ? 'target' : 'pastpaper';
   state.categoryEntry = '';
-  state.screen = 'categorySubjects';
+  state.screen = 'dashboard';
   renderApp();
 }
 
@@ -3184,27 +3556,22 @@ document.addEventListener('click', event => {
   if (!action) return;
   event.preventDefault();
 
-  if (action === 'pastpaperHome') {
+  if (action === 'pastpaperHome' || action === 'targetHome' || action === 'pastpaperUnits' || action === 'fullPapers') {
     state.categoryEntry = '';
-    state.screen = 'pastpaperHome';
-  } else if (action === 'targetHome') {
-    state.categoryEntry = '';
-    state.appMode = 'target';
-    state.targetHardOnly = actionEl.hasAttribute('data-path-hard');
-    state.topics = Object.keys(SUBJECTS[state.currentSubject].units).map(Number);
-    state.screen = 'targetHome';
-  } else if (action === 'pastpaperUnits') {
-    state.categoryEntry = '';
-    state.appMode = 'pastpaper';
-    const units = Object.keys(SUBJECTS[state.currentSubject].units).map(Number);
-    const unit = Number(actionEl.getAttribute('data-path-unit'));
-    state.topics = units.includes(unit) ? [unit] : units;
-    state.screen = 'home';
-  } else if (action === 'fullPapers') {
-    state.categoryEntry = '';
-    state.appMode = 'fullpaper';
-    state.topics = [];
-    state.screen = 'paperHome';
+    if (action === 'targetHome') {
+      state.appMode = 'target';
+      state.targetHardOnly = actionEl.hasAttribute('data-path-hard');
+      state.topics = Object.keys(SUBJECTS[state.currentSubject].units).map(Number);
+    } else if (action === 'pastpaperUnits') {
+      state.appMode = 'pastpaper';
+      const units = Object.keys(SUBJECTS[state.currentSubject].units).map(Number);
+      const unit = Number(actionEl.getAttribute('data-path-unit'));
+      state.topics = units.includes(unit) ? [unit] : units;
+    } else if (action === 'fullPapers') {
+      state.appMode = 'fullpaper';
+      state.topics = [];
+    }
+    state.screen = 'subjectHome';
   } else if (action === 'questionDirectory') {
     enterQuestionDirectoryBrowseState();
   } else {
@@ -3240,62 +3607,7 @@ function renderUnitChipPicker({ units, sourcePool, selected, answeredIds, toggle
 }
 
 function renderTargetHome() {
-  const s = subj();
-  const hardCount = s.targetHard.length;
-  const normalCount = s.targetNormal.length;
-  const normalTarget = getTargetVariantMeta(false);
-  const hardTarget = getTargetVariantMeta(true);
-  const targetVariant = getTargetVariantMeta();
-  const allAnswered = Object.keys(answerHistory);
-  const sourcePool = targetPoolForSubject(s);
-  const units = s.units;
-
-  const selectedPool = sourcePool.filter(q => state.topics.includes(q.unit));
-  const rem = selectedPool.filter(q => !allAnswered.includes(q.id)).length;
-  const maxCount = selectedPool.length;
-  const accent = targetVariant.accent;
-  const activeCount = state.targetHardOnly ? hardCount : normalCount;
-  const countText = `${targetVariant.countLabel} - ${activeCount} total`;
-
-  return `
-  <div class="header" style="padding:2rem 0 1.5rem;">
-    <div class="header-badge" style="background:var(--pill-bg);border-color:var(--border);color:var(--accent-light);">${escapeHTML(s.icon)} ${escapeHTML(s.label)} - Target Questions</div>
-    <h1 style="margin-bottom:0.5rem;">${targetModeLabel()}</h1>
-    <p>${state.targetHardOnly ? `<span style="color:#f87171;font-weight:600;">${countText}</span>` : countText}</p>
-  </div>
-
-  <div class="mode-row" style="margin:0 0 1.2rem;">
-    <button class="mode-btn ${!state.targetHardOnly?'active':''}" onclick="state.targetHardOnly=false;selectAllTargetTopics()">${normalTarget.label}</button>
-    <button class="mode-btn ${state.targetHardOnly?'active':''}" onclick="state.targetHardOnly=true;selectAllTargetTopics()" style="${state.targetHardOnly ? hardTarget.selectedStyle : ''}">${hardTarget.label}</button>
-  </div>
-
-  <div class="unit-chip-panel">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:0.75rem;">
-    <h2 style="font-size:1rem;margin:0;color:var(--text);">Select Units</h2>
-    <div style="display:flex;gap:8px;">
-    <button onclick="selectAllTargetTopics()" style="background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--text-muted);padding:4px 12px;font-size:0.74rem;cursor:pointer;font-family:inherit;transition:border-color 0.15s,color 0.15s;" onmouseover="this.style.borderColor='#f87171';this.style.color='#f87171'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-muted)'">Select All</button>
-    <button onclick="deselectAllTargetTopics()" style="background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--text-muted);padding:4px 12px;font-size:0.74rem;cursor:pointer;font-family:inherit;transition:border-color 0.15s,color 0.15s;" onmouseover="this.style.borderColor='var(--border-hover)';this.style.color='var(--text)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-muted)'">Deselect All</button>
-    </div>
-  </div>
-  ${renderUnitChipPicker({ units, sourcePool, selected: state.topics, answeredIds: allAnswered, toggleFn: 'toggleTargetTopic', accent, emptyLabel: 'No questions' })}
-  </div>
-
-  <div style="margin:0.8rem 0;font-size:0.85rem;color:var(--text-muted);">
-    ${selectedPool.length === 0
-      ? `<span style="color:#f87171;">Select at least one unit to start.</span>`
-      : rem > 0
-        ? `<span style="color:var(--accent-light);">${rem} unseen</span> of ${selectedPool.length} questions in selected units`
-        : `<span style="color:var(--correct);">All ${selectedPool.length} questions answered!</span>`
-    }
-  </div>
-
-  <div style="background:var(--surface2);border:1px solid var(--border);border-left:3px solid ${accent};border-radius:0 12px 12px 0;padding:0.9rem 1.1rem;margin-bottom:1.5rem;font-size:0.85rem;color:var(--text-muted);">
-    <strong style="color:${accent};">${targetModeLabel()}:</strong> Already-answered questions are tracked for your statistics.
-  </div>
-
-  ${renderQuestionCountPicker(maxCount, accent)}
-  <button class="start-btn hov-target-red" style="background:${accent};margin-top:1.5rem;" onclick="showTimerModal('target')">Start ${targetModeLabel()} &rarr;</button>
-  `;
+  return renderSubjectHome();
 }
 
 
@@ -4079,77 +4391,7 @@ function getDevCurriculumSelection(semesters) {
 }
 
 function renderDevCurriculumNav() {
-  if (!shouldShowDevCurriculumNav()) return '';
-  if (
-    typeof getSemesters !== 'function'
-    || typeof getDepartments !== 'function'
-    || typeof getModules !== 'function'
-    || typeof isArchived !== 'function'
-    || typeof resolveModuleSelection !== 'function'
-  ) {
-    return '<div id="devCurriculumNav" data-dev-curriculum-nav="1" style="max-width:1120px;margin:0 auto 1rem;padding:12px;border:1px dashed #f59e0b;border-radius:8px;background:rgba(245,158,11,0.08);color:var(--text);">'
-      + '<strong>DEV Curriculum Navigation Prototype</strong>'
-      + '<div style="margin-top:6px;color:var(--text-muted);font-size:0.85rem;">Registry helpers or module adapter unavailable.</div>'
-      + '</div>';
-  }
-
-  const semesters = getSemesters();
-  const selection = getDevCurriculumSelection(semesters);
-  const selectedSemester = semesters.find(semester => semester.id === selection.semesterId);
-  const modules = selection.semesterId ? getModules(selection.semesterId, selection.departmentId || undefined) : [];
-
-  const semesterButtons = semesters.map(semester => {
-    const active = semester.id === selection.semesterId;
-    const archived = isArchived(semester.id);
-    return '<button type="button" data-dev-curriculum-semester="' + escapeHTML(semester.id) + '" '
-      + (archived ? 'disabled ' : '')
-      + 'style="padding:7px 10px;border-radius:6px;border:1px solid ' + (active ? '#f59e0b' : 'var(--border)') + ';background:' + (active ? 'rgba(245,158,11,0.16)' : 'var(--surface2)') + ';color:var(--text);cursor:' + (archived ? 'not-allowed' : 'pointer') + ';font:inherit;font-size:0.84rem;">'
-      + escapeHTML(semester.label || semester.id)
-      + (archived ? ' archived' : '')
-      + '</button>';
-  }).join('');
-
-  const departmentHtml = selection.departments === null
-    ? '<div style="margin-top:10px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;color:var(--text-muted);font-size:0.84rem;">Department picker skipped: ' + escapeHTML(selectedSemester?.label || selection.semesterId || 'Selected semester') + ' is common.</div>'
-    : '<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;">'
-      + selection.departments.map(department => {
-        const active = department.id === selection.departmentId;
-        return '<button type="button" data-dev-curriculum-department="' + escapeHTML(department.id) + '" '
-          + 'style="padding:7px 10px;border-radius:6px;border:1px solid ' + (active ? '#f59e0b' : 'var(--border)') + ';background:' + (active ? 'rgba(245,158,11,0.16)' : 'var(--surface2)') + ';color:var(--text);cursor:pointer;font:inherit;font-size:0.84rem;">'
-          + escapeHTML(department.label || department.id)
-          + '</button>';
-      }).join('')
-      + '</div>';
-
-  const moduleHtml = modules.length
-    ? modules.map(module => {
-      const total = subjectTotalCount(module.key);
-      const empty = total === 0;
-      return '<button type="button" data-dev-curriculum-module="' + escapeHTML(module.key) + '" '
-        + (empty ? 'disabled ' : '')
-        + 'style="text-align:left;padding:10px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--text);cursor:' + (empty ? 'not-allowed' : 'pointer') + ';font:inherit;">'
-        + '<strong style="display:block;color:' + escapeHTML(module.color || 'var(--text)') + ';">' + escapeHTML(module.label || module.key) + '</strong>'
-        + '<span style="display:block;margin-top:4px;color:var(--text-muted);font-size:0.78rem;">' + total + ' questions</span>'
-        + '</button>';
-    }).join('')
-    : '<div style="color:var(--text-muted);font-size:0.84rem;">No modules returned by the registry for this selection.</div>';
-  const errorHtml = state.devCurriculumError
-    ? '<div style="margin-top:10px;padding:8px 10px;border:1px solid #7f1d1d;border-radius:6px;background:rgba(127,29,29,0.18);color:#fca5a5;font-size:0.82rem;">Adapter refused selection: ' + escapeHTML(state.devCurriculumError) + '</div>'
-    : '';
-
-  return '<div id="devCurriculumNav" data-dev-curriculum-nav="1" style="max-width:1120px;margin:0 auto 1rem;padding:12px;border:1px dashed #f59e0b;border-radius:8px;background:rgba(245,158,11,0.08);color:var(--text);">'
-    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">'
-    + '<strong style="font-size:0.88rem;letter-spacing:0.03em;">DEV Curriculum Navigation Prototype</strong>'
-    + '<span style="color:var(--text-muted);font-size:0.78rem;">Flag: devCurriculumNav=1</span>'
-    + '</div>'
-    + '<div style="margin-top:10px;color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;">Semester picker</div>'
-    + '<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:8px;">' + semesterButtons + '</div>'
-    + '<div style="margin-top:10px;color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;">Department picker</div>'
-    + departmentHtml
-    + '<div style="margin-top:10px;color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;">Module list from registry</div>'
-    + '<div style="margin-top:6px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">' + moduleHtml + '</div>'
-    + errorHtml
-    + '</div>';
+  return '';
 }
 
 function renderLanding() {
@@ -4270,55 +4512,7 @@ function renderCurriculumModules() {
 }
 
 function renderCategorySubjects() {
-  const mode = state.categoryMode === 'target' ? 'target' : 'pastpaper';
-  const modeMeta = getQuizModeMeta(mode);
-  const title = modeMeta.categoryTitle;
-  const subtitle = modeMeta.categorySubtitle;
-  const badge = modeMeta.categoryBadge;
-  const accent = modeMeta.categoryAccent;
-  const sorted = Object.values(SUBJECTS).map(s => ({
-    ...s,
-    categoryCount: subjectCategoryCount(s.key, mode)
-  })).sort((a, b) => {
-    if ((a.categoryCount === 0) !== (b.categoryCount === 0)) return a.categoryCount === 0 ? 1 : -1;
-    return b.categoryCount - a.categoryCount;
-  });
-
-  const cards = sorted.map(s => {
-    const empty = s.categoryCount === 0;
-    const tag = empty ? 'div' : 'a';
-    const href = empty ? '' : ` href="#${mode}-${s.key}"`;
-    const clickHandler = empty ? '' : `onclick="selectCategorySubject('${s.key}')"`;
-    const statusLabel = empty ? 'Coming soon' : `${s.categoryCount} questions`;
-    const statusClass = empty ? 'status-coming-soon' : 'status-available';
-    const statusColor = empty ? 'var(--text-muted)' : (modeMeta.isTarget ? modeMeta.categoryAccent : s.color);
-    const arrow = empty ? '' : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="color:' + statusColor + ';opacity:0.8;flex-shrink:0;"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
-    return '<' + tag + href + ' ' + clickHandler + ' class="lp-tile' + (empty ? ' lp-tile-empty' : '') + '" style="--tile-color:' + statusColor + ';--tile-glow:' + statusColor + '14;">'
-      + '<div class="lp-tile-top">'
-      +   '<div class="lp-tile-icon-wrap" style="background:' + s.color + '20;border:1.5px solid ' + s.color + '40;">' + escapeHTML(s.icon) + '</div>'
-      + '</div>'
-      + '<h3 class="lp-tile-title">' + escapeHTML(s.label) + '</h3>'
-      + '<p class="lp-tile-desc">' + escapeHTML(s.desc) + '</p>'
-      + '<div class="lp-tile-footer">'
-      +   '<span class="lp-tile-status ' + statusClass + '" style="color:' + statusColor + ';">' + statusLabel + '</span>'
-      +   arrow
-      + '</div>'
-      + '</' + tag + '>';
-  }).join('');
-
-  return `
-  <div class="header" style="padding:2rem 0 1.5rem;">
-    <div class="header-badge" style="background:var(--surface2);border-color:var(--border);color:var(--text-muted);">${badge} - ${title}</div>
-    <h1 style="margin-bottom:0.5rem;">${title}</h1>
-    <p>${subtitle}</p>
-  </div>
-  <div class="lp-section" style="padding-top:0;">
-    <div class="lp-section-header">
-      <h2 class="lp-section-title">Choose a Subject</h2>
-      <span class="lp-section-sub">${sorted.filter(s => s.categoryCount > 0).length} active</span>
-    </div>
-    <div class="lp-tile-grid">${cards}</div>
-  </div>`;
+  return renderEnrollmentCatalog();
 }
 
 const studyPathSources = {
@@ -4551,43 +4745,7 @@ function renderSubjectHome() {
         renderRemoteFlaggedAction(),
       archiveActions:''});
   }
-  const unitwiseCount = subjectCount(s.key, 'pastUnit') + subjectCount(s.key, 'allTarget');
-  const paperCount = subjectCount(s.key, 'pastPaper');
-  const noUnitwise = unitwiseCount === 0;
-  const noPaper = paperCount === 0;
-
-  function comingSoonBadge() {
-    return '<div class="coming-soon-badge" style="position:absolute;top:12px;right:12px;background:#2a2a3a;border:1px solid #444;border-radius:100px;font-size:9px;font-weight:700;letter-spacing:0.05em;color:#aaa;padding:2px 9px;text-transform:uppercase;">Coming Soon</div>';
-  }
-
-  const unitwiseCard = `
-    <div ${noUnitwise ? '' : `data-nav-action="pastpaperHome"`}
-      class="mode-card quiz-mode-card subject-mode-card${noUnitwise ? ' coming-soon-card' : ''}" style="--card-color:${s.color};--card-shadow:${s.color}22;${noUnitwise ? 'opacity:0.48;cursor:not-allowed;filter:grayscale(0.45);' : 'cursor:pointer;'}">
-      ${noUnitwise ? comingSoonBadge() : ''}
-      <div class="subject-mode-icon">UW</div>
-      <h2>Unit-wise Papers</h2>
-      <p>Practice by unit, including target questions.</p>
-      <div class="subject-mode-meta">${unitwiseCount} questions</div>
-    </div>`;
-  const paperCard = `
-    <div ${noPaper ? '' : `data-nav-action="fullPapers"`}
-      class="mode-card quiz-mode-card subject-mode-card${noPaper ? ' coming-soon-card' : ''}" style="--card-color:#7fa3ff;--card-shadow:#7fa3ff22;${noPaper ? 'opacity:0.48;cursor:not-allowed;filter:grayscale(0.45);' : 'cursor:pointer;'}">
-      ${noPaper ? comingSoonBadge() : ''}
-      <div class="subject-mode-icon">FP</div>
-      <h2>Full Past Papers</h2>
-      <p>Attempt complete papers by batch or year.</p>
-      <div class="subject-mode-meta">${paperCount} questions</div>
-    </div>`;
-  const cards = noUnitwise && !noPaper ? paperCard + unitwiseCard
-              : noPaper && !noUnitwise ? unitwiseCard + paperCard
-              : unitwiseCard + paperCard;
-
-  const published = (state.curriculumRoute?.placementId === state.remoteCatalog?.placementId &&
-    (state.remoteCatalog?.entries?.length || ['loading', 'error'].includes(state.remoteCatalog?.status)))
-    ? '<section class="module-published"><h2>Published quizzes</h2>'+renderRemoteCatalogCards()+'</section>' : '';
-  const moduleView = window.MoraDesktopUI?.modulePage({key:s.key||state.currentSubject,label:s.label,
-    description:s.desc,cards});
-  return (moduleView || renderPageRecovery('This module could not load', 'Reload to open the study path again.')) + published;
+  return renderPageRecovery('This module could not load', 'Reload to open the study path again.');
 }
 
 function renderRemoteSubjectHome() {
@@ -4830,7 +4988,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js');
+    const renderer=await import('/js/question_renderer.js?v=206');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -4898,48 +5056,7 @@ function renderRemoteCatalogCards(){
 }
 
 function renderPastpaperHome() {
-  const s = subj();
-  const unitCount = subjectCount(s.key, 'pastUnit');
-  const targetCount = subjectCount(s.key, 'allTarget');
-  const noUnit = unitCount === 0;
-  const noTarget = targetCount === 0;
-
-  const csTag = '<div class="coming-soon-badge" style="position:absolute;top:10px;right:10px;background:#2a2a3a;border:1px solid #444;border-radius:100px;font-size:9px;font-weight:700;letter-spacing:0.05em;color:#aaa;padding:2px 9px;text-transform:uppercase;">Coming Soon</div>';
-
-  const unitCard = `
-    <div ${noUnit ? '' : "data-nav-action=\"pastpaperUnits\""}
-      class="mode-card quiz-mode-card subject-mode-card${noUnit ? ' coming-soon-card' : ''}" style="--card-color:${s.color};--card-shadow:${s.color}22;${noUnit ? 'opacity:0.48;cursor:not-allowed;filter:grayscale(0.45);' : 'cursor:pointer;'}">
-      ${noUnit ? csTag : ''}
-      <div class="subject-mode-icon">PP</div>
-      <h2>Past Paper Questions</h2>
-      <p>Unit-wise questions from real exam papers.</p>
-      <div class="subject-mode-meta">${unitCount} questions</div>
-    </div>`;
-
-  const targetCard = `
-    <div ${noTarget ? '' : "data-nav-action=\"targetHome\""}
-      class="mode-card quiz-mode-card subject-mode-card${noTarget ? ' coming-soon-card' : ''}" style="--card-color:#43d7ff;--card-shadow:#43d7ff22;${noTarget ? 'opacity:0.48;cursor:not-allowed;filter:grayscale(0.45);' : 'cursor:pointer;'}">
-      ${noTarget ? csTag : ''}
-      <div class="subject-mode-icon">TQ</div>
-      <h2>Target Questions</h2>
-      <p>Normal and hard curated unit practice.</p>
-      <div class="subject-mode-meta">${targetCount} questions</div>
-    </div>`;
-
-  // Active cards first, Coming Soon pushed back
-  const cards = noUnit && !noTarget ? targetCard + unitCard
-              : noTarget && !noUnit ? unitCard + targetCard
-              : unitCard + targetCard;
-
-  return `
-  <div class="header" style="padding:2rem 0 1.5rem;">
-    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)} - Unit-wise Papers</div>
-    <h1 style="margin-bottom:0.5rem;">Unit-wise Papers</h1>
-    <p>Choose a question bank, then select the units you want.</p>
-  </div>
-  <div class="quiz-mode-grid subject-mode-grid">
-    ${cards}
-  </div>`;
+  return renderSubjectHome();
 }
 
 function renderPaperHome() {
@@ -5802,89 +5919,7 @@ function renderViewAll() {
 }
 
 function renderHome() {
-  const s = subj();
-  const units = s.units;
-  const allAnswered = Object.keys(answerHistory);
-  const selectedUnits = state.topics.filter(id => s.pastUnit.some(q => q.unit === id));
-  const selectedPool = s.pastUnit.filter(q => state.topics.includes(q.unit));
-  const selectedActionUnit = selectedUnits.length === 1 ? selectedUnits[0] : null;
-  const selectedActionLabel = selectedActionUnit ? `Unit ${String(selectedActionUnit).padStart(2,'0')} · ${units[selectedActionUnit]}` : '';
-
-  // Sort: in-progress (some answered, not all) → not started → completed
-  const unitIds = Object.keys(units).map(Number).sort((a, b) => {
-    const aQs = s.pastUnit.filter(q => q.unit === a);
-    const bQs = s.pastUnit.filter(q => q.unit === b);
-    const aDone = aQs.filter(q => allAnswered.includes(q.id)).length;
-    const bDone = bQs.filter(q => allAnswered.includes(q.id)).length;
-    const aHas = aQs.length > 0, bHas = bQs.length > 0;
-    const aComplete = aHas && aDone === aQs.length;
-    const bComplete = bHas && bDone === bQs.length;
-    const aProgress = aDone > 0 && !aComplete;
-    const bProgress = bDone > 0 && !bComplete;
-    // No questions → last
-    if (aHas !== bHas) return aHas ? -1 : 1;
-    // Completed → last
-    if (aComplete !== bComplete) return aComplete ? 1 : -1;
-    // In-progress → first among non-completed
-    if (aProgress !== bProgress) return aProgress ? -1 : 1;
-    return a - b;
-  });
-
-  return `
-  <div class="header">
-    <div class="header-badge" style="background:${s.colorBg};border-color:${s.color}44;color:${s.color};">${escapeHTML(s.icon)} ${escapeHTML(s.label)} - Past Paper</div>
-    <h1>Past Paper Quiz</h1>
-    <p>Practice past exam questions with AI explanations</p>
-  </div>
-
-  <div class="unit-chip-panel">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:0.75rem;">
-    <h2 style="font-size:1rem;margin:0;color:var(--text);">Select Units</h2>
-    <div style="display:flex;gap:8px;">
-    <button onclick="selectAllTopics()" style="background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--text-muted);padding:4px 12px;font-size:0.74rem;cursor:pointer;font-family:inherit;transition:border-color 0.15s,color 0.15s;" onmouseover="this.style.borderColor='${s.color}';this.style.color='${s.color}'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-muted)'">Select All</button>
-    <button onclick="deselectAllTopics()" style="background:transparent;border:1px solid var(--border);border-radius:8px;color:var(--text-muted);padding:4px 12px;font-size:0.74rem;cursor:pointer;font-family:inherit;transition:border-color 0.15s,color 0.15s;" onmouseover="this.style.borderColor='var(--border-hover)';this.style.color='var(--text)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-muted)'">Deselect All</button>
-    </div>
-  </div>
-  ${renderUnitChipPicker({ units, sourcePool: s.pastUnit, selected: state.topics, answeredIds: allAnswered, toggleFn: 'toggleTopic', accent: s.color })}
-  ${selectedActionUnit ? `
-    <div class="unit-chip-actions">
-      <button
-        data-token="pastUnit_unit_${selectedActionUnit}"
-        data-title="${escapeHTML(selectedActionLabel)}"
-        data-back="home"
-        onclick="showViewAllConfirm(this.dataset.token,this.dataset.title,this.dataset.back)">
-        Show Selected Unit
-      </button>
-      ${_offlineBtn('unit', s.key, selectedActionUnit)}
-      ${(() => {
-        const uQs = s.pastUnit.filter(q => q.unit === selectedActionUnit);
-        const flagCount = window._appSettings?.flags_enabled !== false && !isSyntheticDevSubject(s.key)
-          ? [...getFlaggedIds(s.key)].filter(fid => uQs.some(q => q.id === fid)).length
-          : 0;
-        return flagCount ? `<button onclick="startFlaggedQuiz(${selectedActionUnit})">Practice ${flagCount} Flagged</button>` : '';
-      })()}
-    </div>` : `<div class="unit-chip-hint">Select one unit to browse or save it offline. Select multiple units to start a mixed quiz.</div>`}
-  </div>
-
-  <div class="mode-row">
-    <button class="mode-btn ${state.mode==='standard'?'active':''}" onclick="setMode('standard')">Standard</button>
-    <button class="mode-btn ${state.mode==='weak'?'active':''}" onclick="setMode('weak')">Weak Areas</button>
-    <button class="mode-btn ${state.mode==='smart'?'active':''}" onclick="setMode('smart')" title="Prioritises questions you got wrong or never attempted">Smart</button>
-  </div>
-
-  <div style="margin:0.8rem 0;font-size:0.85rem;color:var(--text-muted);">
-    ${(() => {
-      const done = selectedPool.filter(q=>allAnswered.includes(q.id)).length;
-      const rem = selectedPool.length - done;
-      return rem > 0
-        ? `<span style="color:var(--accent-light);">${rem} unseen</span> of ${selectedPool.length} questions`
-        : `<span style="color:var(--correct);">All ${selectedPool.length} questions answered!</span>`;
-    })()}
-  </div>
-
-  ${renderQuestionCountPicker(selectedPool.length, s.color)}
-  <button class="start-btn" style="background:${s.color};" onclick="showModePickerModal('pastpaper')">Start Quiz →</button>
-  `;
+  return renderSubjectHome();
 }
 
 // GEMINI CHAT INTEGRATION
@@ -7134,6 +7169,13 @@ window.addEventListener('mora-flags-changed', event=>{
   if(event.detail?.subject!==state.currentSubject)return;
   if(state.screen==='subjectHome'&&state.remoteCatalog){renderApp();return;}
   if(!state.v2Attempt)return;
+  if(window.MoraStudyUI?.isMounted?.(document.getElementById('app'),'question-player')){
+    window.MoraStudyUI.refreshV2Nav({
+      currentFlagged: !!state.v2Attempt.isFlagged(state.questions[state.current]?.id),
+      flagOptions: v2FlagOptionsData()
+    });
+    return;
+  }
   for(const button of document.querySelectorAll('.v2-flag-toggle[data-flag-question]')){
     const question=state.questions[Number(button.dataset.flagQuestion)];
     if(!question)continue;
@@ -7163,6 +7205,10 @@ function renderV2FlagPicker() {
 }
 
 function refreshV2FlagPicker() {
+  if (window.MoraStudyUI?.isMounted?.(document.getElementById('app'), 'question-player')) {
+    window.MoraStudyUI.refreshV2Nav({ flagOptions: v2FlagOptionsData() });
+    return;
+  }
   const picker = document.getElementById('v2-flag-jump');
   if (!picker) return;
   const options = v2FlagOptions();
@@ -7177,6 +7223,14 @@ function toggleV2Flag(index, button) {
   if (window._appSettings?.flags_enabled === false || !attempt || !question ||
       (!review && (!isActiveQuizScreen() || state.timerPaused || index !== state.current))) return;
   const flagged = attempt.toggleFlag(question.id);
+  if (!review && window.MoraStudyUI?.isMounted?.(document.getElementById('app'), 'question-player')) {
+    window.MoraStudyUI.refreshV2Nav({ currentFlagged: flagged, flagOptions: v2FlagOptionsData() });
+    return;
+  }
+  if (review && window.MoraStudyUI?.isMounted?.(document.getElementById('app'), 'results')) {
+    mountUnifiedResults(document.getElementById('app'));
+    return;
+  }
   button.setAttribute('aria-pressed', String(flagged));
   button.querySelector('span').textContent = flagged ? 'Flagged' : 'Flag';
   refreshV2FlagPicker();
@@ -7205,6 +7259,20 @@ function jumpToV2Flag(picker) {
 function revealV2Navigation() {
   const nav = document.querySelector('#app .v2-question-nav');
   if (!nav || (state.screen !== 'quiz' && state.screen !== 'examQuiz')) return false;
+  if (window.MoraStudyUI?.isMounted?.(document.getElementById('app'), 'question-player')) {
+    window.MoraStudyUI.refreshV2Nav({
+      answered: true,
+      paused: !!state.timerPaused,
+      currentIndex: state.current,
+      total: state.questions.length,
+      isExam: state.screen === 'examQuiz',
+      flagOptions: v2FlagOptionsData()
+    });
+    window.MoraDesktopUI?.mountStudySurface();
+    window.MoraDesktopShell?.refreshSession();
+    window.MoraDesktopShell?.mountSessionControls();
+    return true;
+  }
   nav.querySelector('#btnCheck')?.remove();
   refreshV2FlagPicker();
   window.MoraDesktopUI?.mountStudySurface();
@@ -7306,8 +7374,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=205'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=205') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=206'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=206') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -7459,7 +7527,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=196').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=206').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -7546,7 +7614,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js'),
+    Promise.all([import('/js/question_renderer.js?v=206'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

@@ -1,0 +1,703 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
+
+export interface HomeWeekDay {
+  day: string;
+  done: boolean;
+}
+
+export interface HomeTopicItem {
+  key: string;
+  unitKey?: number | string;
+  label: string;
+  completed?: boolean;
+}
+
+export interface HomeCoverage {
+  attempted: number;
+  total: number;
+  percent: number;
+}
+
+export interface HomeModuleViewModel {
+  key: string;
+  label: string;
+  iconHtml: string;
+  palette: [string, string, string, string, string, string];
+  semesterLabels: string[];
+  topicNumber: number | null;
+  mixed: boolean;
+  chosenTopicKey: string;
+  previewTopics: HomeTopicItem[];
+  hasTopics: boolean;
+  loadState: 'idle' | 'loading' | 'ready' | 'error';
+  coverage: HomeCoverage | null;
+}
+
+export interface HomeViewProps {
+  pending: boolean;
+  signedIn: boolean;
+  name: string;
+  streakText: string;
+  answeredText: string;
+  accuracyText: string;
+  accuracyRatio: number | null;
+  progressUnknown: boolean;
+  offline: boolean;
+  progressNoticeHtml: string;
+  manualTotal: number;
+  manualCompleted: number;
+  manualCompletedText: string;
+  manualTotalText: string;
+  weekDays: HomeWeekDay[];
+  modules: HomeModuleViewModel[];
+  selectedKey: string;
+  semesterStatus?: string;
+  semesterError?: string;
+  moduleStatus?: string;
+  curriculumError?: string;
+  initialTopicScrollKey?: string;
+  onTopicScrollChange?: (moduleKey: string, topicKey: string) => void;
+  onSelectModule: (key: string) => void;
+  onSelectTopic: (moduleKey: string, topicKey: string) => void;
+  onPractice: (moduleKey: string) => void;
+  onRoute: (route: string) => void;
+  onSignIn: () => void;
+  onRetryInventory: () => void;
+  onRetryModules: () => void;
+  onRetrySemesters: () => void;
+}
+
+function BoltSvg() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function ExploreArtSvg() {
+  return (
+    <svg viewBox="0 0 96 96" fill="none" aria-hidden="true">
+      <rect x="6" y="6" width="84" height="84" rx="24" fill="#eef2ff" />
+      <path d="M33 32l5-10 32 9a7 7 0 0 1 5 9l-7 25" stroke="#7b90ee" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="21" y="36" width="44" height="39" rx="7" fill="white" stroke="#3b5bff" strokeWidth="5" />
+      <path d="m33 55 7 7 13-14" stroke="#3b5bff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function HomeMeter({ value, label }: { value: number | null; label: string }) {
+  if (value === null) {
+    return (
+      <div className="home-meter" role="img" aria-label={`${label} unavailable`}>
+        <i style={{ width: '0%' }} />
+      </div>
+    );
+  }
+  return (
+    <div
+      className="home-meter"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={value}
+    >
+      <i style={{ width: `${value}%` }} />
+    </div>
+  );
+}
+
+function TopicPlatformGlyph({ active }: { active: boolean }) {
+  return (
+    <span className={`home-topic-symbol${active ? ' home-topic-symbol-active' : ''}`} aria-hidden="true">
+      <span className="home-topic-plate" />
+      <span className="home-topic-top" />
+      {active && (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z" />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+function formatNumber(n: number): string {
+  return Number.isFinite(n) ? Math.max(0, n).toLocaleString() : '—';
+}
+
+export function HomeView(props: HomeViewProps) {
+  const {
+    pending,
+    signedIn,
+    name,
+    streakText,
+    answeredText,
+    accuracyText,
+    accuracyRatio,
+    progressUnknown,
+    offline,
+    progressNoticeHtml,
+    manualTotal,
+    manualCompletedText,
+    manualTotalText,
+    weekDays,
+    modules,
+    selectedKey,
+    semesterStatus,
+    semesterError,
+    moduleStatus,
+    curriculumError,
+    initialTopicScrollKey,
+    onTopicScrollChange,
+    onSelectModule,
+    onSelectTopic,
+    onPractice,
+    onRoute,
+    onSignIn,
+    onRetryInventory,
+    onRetryModules,
+    onRetrySemesters
+  } = props;
+
+  const [hoveredModule, setHoveredModule] = useState<string | null>(null);
+  const [hoveredTopic, setHoveredTopic] = useState<string | null>(null);
+  const [bulbFailed, setBulbFailed] = useState(false);
+  const [targetFailed, setTargetFailed] = useState(false);
+
+  const previewRef = useRef<HTMLDivElement>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
+
+  const selectedModule = modules.find(m => m.key === selectedKey) ?? null;
+  const selectedIndex = selectedModule ? modules.indexOf(selectedModule) : -1;
+
+  // Manage paired-snap topic viewport sizing, fades, and adjacent-pair wheel coalescing
+  useLayoutEffect(() => {
+    const viewport = previewRef.current;
+    if (!viewport || !selectedModule) return;
+
+    const buttons = [...viewport.querySelectorAll<HTMLButtonElement>('[data-home-topic]')];
+    let rowHeight = 0;
+    let width = 0;
+    let disposed = false;
+    let wheelTarget: number | null = null;
+    let wheelDirection = 0;
+    let wheelTimer: number | undefined;
+    let observer: ResizeObserver | undefined;
+
+    const lastPair = () => Math.max(0, buttons.length - 2);
+    const firstIndex = () => Math.max(0, Math.min(lastPair(), Math.round(viewport.scrollTop / (rowHeight || 1))));
+
+    const paint = () => {
+      if (disposed) return;
+      const remaining = Math.max(0, viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop);
+      viewport.style.setProperty('--topic-fade-top', `${Math.min(32, Math.max(0, viewport.scrollTop))}px`);
+      viewport.style.setProperty('--topic-fade-bottom', `${Math.min(64, remaining)}px`);
+    };
+
+    const finishWheel = () => {
+      wheelTarget = null;
+      window.clearTimeout(wheelTimer);
+    };
+
+    const layout = () => {
+      if (!viewport.isConnected) return;
+      const base = parseFloat(window.getComputedStyle(viewport).getPropertyValue('--home-topic-base')) || 88;
+      const padding = buttons[0] ? window.getComputedStyle(buttons[0]) : null;
+      const insets = padding ? parseFloat(padding.paddingTop) + parseFloat(padding.paddingBottom) : 16;
+      const height = Math.max(base, ...buttons.map(btn => (btn.querySelector('.home-topic-label')?.scrollHeight || 0) + insets));
+      const nextWidth = viewport.clientWidth;
+      if (height !== rowHeight || nextWidth !== width) {
+        finishWheel();
+        const remembered = initialTopicScrollKey || selectedModule.chosenTopicKey;
+        const idx = Math.max(0, Math.min(lastPair(), buttons.findIndex(b => b.dataset.homeTopic === remembered)));
+        rowHeight = height;
+        width = nextWidth;
+        viewport.style.setProperty('--home-topic-row', `${height}px`);
+        viewport.scrollTop = idx * height;
+      }
+      paint();
+    };
+
+    const onScroll = () => {
+      if (buttons.length) {
+        const key = buttons[firstIndex()]?.dataset.homeTopic;
+        if (key) onTopicScrollChange?.(selectedModule.key, key);
+      }
+      if (wheelTarget !== null && Math.abs(viewport.scrollTop - wheelTarget * rowHeight) < 1) {
+        finishWheel();
+      }
+      paint();
+    };
+
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY) || buttons.length < 3) return;
+      event.preventDefault();
+      const direction = Math.sign(event.deltaY);
+      if (wheelTarget !== null && direction === wheelDirection) return;
+      const nextIdx = direction > 0
+        ? Math.floor((viewport.scrollTop + 0.5) / (rowHeight || 88)) + 1
+        : Math.ceil((viewport.scrollTop - 0.5) / (rowHeight || 88)) - 1;
+      const target = Math.max(0, Math.min(lastPair(), nextIdx));
+      if (Math.abs(viewport.scrollTop - target * (rowHeight || 88)) < 1) return;
+      wheelTarget = target;
+      wheelDirection = direction;
+      window.clearTimeout(wheelTimer);
+      viewport.scrollTo({
+        top: target * (rowHeight || 88),
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+      });
+      wheelTimer = window.setTimeout(finishWheel, 500);
+    };
+
+    layout();
+    viewport.addEventListener('scroll', onScroll, { passive: true });
+    viewport.addEventListener('wheel', onWheel, { passive: false });
+    viewport.addEventListener('scrollend', finishWheel);
+
+    if (typeof window.ResizeObserver === 'function') {
+      observer = new window.ResizeObserver(layout);
+      observer.observe(viewport);
+      for (const label of viewport.querySelectorAll('.home-topic-label')) observer.observe(label);
+    }
+
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      viewport.removeEventListener('scroll', onScroll);
+      viewport.removeEventListener('wheel', onWheel);
+      viewport.removeEventListener('scrollend', finishWheel);
+      finishWheel();
+    };
+  }, [selectedModule?.key, selectedModule?.previewTopics.length, selectedModule?.chosenTopicKey, initialTopicScrollKey]);
+
+  // Ensure hovered state never lingers across module switches
+  useEffect(() => {
+    setHoveredTopic(null);
+  }, [selectedModule?.key]);
+
+  if (pending) {
+    return (
+      <section className="study-home study-home-skeleton" data-home-loading="" data-react-home="" aria-busy="true">
+        <p className="study-home-loading-status" role="status">Loading Home…</p>
+        <div className="study-home-skeleton-greeting" aria-hidden="true" />
+        <div className="study-home-grid" aria-hidden="true">
+          <div />
+          <div />
+        </div>
+      </section>
+    );
+  }
+
+  function handleModuleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || !modules.length) return;
+    event.preventDefault();
+    const cur = Math.max(0, modules.findIndex(m => m.key === selectedKey));
+    const nextIdx = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? modules.length - 1
+        : (cur + (event.key === 'ArrowRight' ? 1 : -1) + modules.length) % modules.length;
+    const nextKey = modules[nextIdx].key;
+    onSelectModule(nextKey);
+    requestAnimationFrame(() => {
+      const btn = [...(carouselRef.current?.querySelectorAll<HTMLButtonElement>('[data-home-module]') ?? [])].find(
+        el => el.dataset.homeModule === nextKey
+      );
+      btn?.focus();
+    });
+  }
+
+  function handleTopicKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    const viewport = previewRef.current;
+    if (!viewport) return;
+    const buttons = [...viewport.querySelectorAll<HTMLButtonElement>('[data-home-topic]')];
+    const idx = buttons.indexOf(event.currentTarget);
+    if (idx < 0) return;
+    const nextIdx = Math.max(0, Math.min(buttons.length - 1, idx + (event.key === 'ArrowDown' ? 1 : -1)));
+    event.preventDefault();
+    const targetBtn = buttons[nextIdx];
+    targetBtn?.focus({ preventScroll: true });
+    if (targetBtn) {
+      viewport.scrollTo({
+        top: targetBtn.offsetTop,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+      });
+    }
+  }
+
+  const pointerEnter = (setter: (key: string | null) => void, key: string) => (event: PointerEvent) => {
+    if (event.pointerType !== 'touch') setter(key);
+  };
+
+  const renderActivity = () => {
+    if (progressUnknown) {
+      return (
+        <aside className="study-home-activity">
+          <h2>Study activity</h2>
+          <div className="mora-fallback home-activity-unavailable" data-tone={offline ? 'offline' : 'unavailable'}>
+            <span className="mora-status-icon" aria-hidden="true" />
+            <div className="mora-status-copy">
+              <strong>Activity unavailable</strong>
+              <small>Your streak and statistics will appear when your progress loads.</small>
+            </div>
+          </div>
+          {progressNoticeHtml && <div dangerouslySetInnerHTML={{ __html: progressNoticeHtml }} />}
+          <button type="button" data-desktop-home-route="analytics" onClick={() => onRoute('analytics')}>
+            View activity →
+          </button>
+        </aside>
+      );
+    }
+
+    const hasAccuracy = accuracyRatio !== null && accuracyText !== '—';
+    const accuracyParts = hasAccuracy ? accuracyText.replace('%', '') : null;
+
+    return (
+      <aside className="study-home-activity">
+        <div className="demo-home-count">
+          <strong>{streakText}</strong>
+          <div>
+            DAY STREAK
+            <small>KEEP IT UP!</small>
+          </div>
+        </div>
+        <div className="demo-home-week" role="list" aria-label="This week">
+          {weekDays.map(({ day, done }) => (
+            <div key={day} role="listitem" aria-label={`${day}${done ? ': practiced' : ': no practice'}`}>
+              <span aria-hidden="true">{day[0]}</span>
+              <b aria-hidden="true" className={done ? 'done' : ''}>{done ? <BoltSvg /> : ''}</b>
+            </div>
+          ))}
+        </div>
+        <div className="study-activity-divider" aria-hidden="true"><span /></div>
+        <div className="home-accuracy-line">
+          <span className="study-activity-bars" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+              <rect x="2" y="12" width="5" height="10" rx="1" />
+              <rect x="9.5" y="3" width="5" height="19" rx="1" />
+              <rect x="17" y="8" width="5" height="14" rx="1" />
+            </svg>
+          </span>
+          <HomeMeter value={accuracyRatio} label="Accuracy" />
+        </div>
+        <div className="demo-home-totals">
+          <div>
+            {!bulbFailed && (
+              <img src="/assets/mora-design/v1/home-bulb.svg" alt="" onError={() => setBulbFailed(true)} />
+            )}
+            <div>
+              <strong>{answeredText}</strong>
+              <span>QUESTIONS</span>
+            </div>
+          </div>
+          <div>
+            <div>
+              <strong>
+                {accuracyParts !== null ? (
+                  <>
+                    {accuracyParts}
+                    <small>%</small>
+                  </>
+                ) : (
+                  '—'
+                )}
+              </strong>
+              <span>ACCURACY</span>
+            </div>
+            {!targetFailed && (
+              <img src="/assets/mora-design/v1/home-target.svg" alt="" onError={() => setTargetFailed(true)} />
+            )}
+          </div>
+        </div>
+        {progressNoticeHtml && <div dangerouslySetInnerHTML={{ __html: progressNoticeHtml }} />}
+        {manualTotal > 0 && (
+          <p className="study-home-note">
+            Manual work: {manualCompletedText} / {manualTotalText} completed. Tracked separately.
+          </p>
+        )}
+        <button type="button" data-desktop-home-route="analytics" onClick={() => onRoute('analytics')}>
+          View activity →
+        </button>
+      </aside>
+    );
+  };
+
+  const renderEmptyFeature = () => {
+    const semesterFailed = semesterStatus === 'error';
+    const failed = semesterFailed || (signedIn && moduleStatus === 'error');
+    const title = failed
+      ? 'Your modules are unavailable'
+      : signedIn
+        ? 'Your next practice starts here'
+        : 'Your study space';
+    const body = semesterFailed
+      ? semesterError || 'Your semester enrollment could not be checked. Retry to load your modules.'
+      : failed
+        ? 'Your enrollment could not be checked. Retry to load your modules.'
+        : signedIn
+          ? 'Choose your semester and modules to make this space yours.'
+          : 'Sign in to see your modules and track your study activity.';
+
+    return (
+      <section className="study-home-feature" id="subjectCards">
+        <div className="study-home-continue home-empty-feature">
+          <div className="study-home-art">
+            <ExploreArtSvg />
+          </div>
+          <h2>{title}</h2>
+          <p>{body}</p>
+          {failed ? (
+            <button
+              type="button"
+              className="study-primary"
+              data-home-retry={semesterFailed ? 'semesters' : 'modules'}
+              onClick={semesterFailed ? onRetrySemesters : onRetryModules}
+            >
+              Retry modules
+            </button>
+          ) : signedIn ? (
+            <button
+              type="button"
+              className="study-primary"
+              data-desktop-home-route="dashboard"
+              onClick={() => onRoute('dashboard')}
+            >
+              Choose your modules
+            </button>
+          ) : (
+            <button type="button" className="study-primary" data-home-sign-in="" onClick={onSignIn}>
+              Sign in
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  };
+
+  const renderModulePanel = (module: HomeModuleViewModel) => {
+    const [color, ink, tint, border, bar, buttonColor] = module.palette;
+    const cardStyle = {
+      '--home-color': color,
+      '--home-ink': ink,
+      '--home-tint': tint,
+      '--home-border': border,
+      '--home-bar': bar,
+      '--home-button': buttonColor
+    } as CSSProperties;
+
+    const semesters = module.semesterLabels.length ? module.semesterLabels.join(', ') : 'Semester unavailable';
+    const contextSuffix = module.mixed ? 'Mixed practice' : module.topicNumber ? `Topic ${module.topicNumber}` : '';
+    const loading = module.loadState === 'loading';
+    const failed = module.loadState === 'error';
+    const cov = module.coverage;
+
+    return (
+      <article className="study-home-continue home-module-card" style={cardStyle}>
+        <div className="home-module-content">
+          <span className="home-module-kicker">
+            <BoltSvg /> UP NEXT
+          </span>
+          <div className="home-title-slot">
+            <h2>{module.label || module.key}</h2>
+            <p className="home-module-context">
+              {semesters}
+              {contextSuffix ? (
+                <>
+                  <b aria-hidden="true"> · </b>
+                  {contextSuffix}
+                </>
+              ) : null}
+            </p>
+          </div>
+          <div className="home-coverage" aria-busy={loading ? 'true' : undefined}>
+            {cov ? (
+              <>
+                <div>
+                  <span>PROGRESS</span>
+                  <strong>
+                    {formatNumber(cov.attempted)} / {formatNumber(cov.total)} Q’S
+                  </strong>
+                </div>
+                <HomeMeter value={cov.percent} label="Progress" />
+                {failed && (
+                  <p className="home-progress-status" role="status">
+                    Previously loaded progress{' '}
+                    <button type="button" data-home-inventory-retry="" onClick={onRetryInventory}>
+                      Retry
+                    </button>
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="mora-fallback" data-tone={offline ? 'offline' : 'unavailable'}>
+                <span className="mora-status-icon" aria-hidden="true" />
+                <span className="mora-status-copy" role="status">
+                  <strong>{loading ? 'Syncing your progress…' : offline ? 'Offline mode' : 'Progress unavailable'}</strong>
+                  {!loading && offline && <small>Reconnect to check your progress.</small>}
+                </span>
+                {failed && (
+                  <button type="button" data-home-inventory-retry="" onClick={onRetryInventory}>
+                    Retry
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          <div
+            ref={previewRef}
+            className="home-topic-preview"
+            data-home-topics={module.key}
+            role="group"
+            tabIndex={0}
+            aria-label="Topic Mastery. Scroll to browse topics."
+          >
+            {module.hasTopics ? (
+              <>
+                {module.previewTopics.map(topic => {
+                  const active = module.chosenTopicKey === topic.key;
+                  return (
+                    <button
+                      key={topic.key}
+                      type="button"
+                      data-home-topic={topic.key}
+                      aria-pressed={active}
+                      data-home-hover={hoveredTopic === topic.key ? '' : undefined}
+                      onPointerEnter={pointerEnter(setHoveredTopic, topic.key)}
+                      onPointerLeave={() => setHoveredTopic(cur => (cur === topic.key ? null : cur))}
+                      onPointerCancel={() => setHoveredTopic(cur => (cur === topic.key ? null : cur))}
+                      onKeyDown={handleTopicKeyDown}
+                      onClick={() => onSelectTopic(module.key, topic.key)}
+                    >
+                      <TopicPlatformGlyph active={active} />
+                      <span className="home-topic-label">{topic.label}</span>
+                      <i aria-label={topic.completed ? 'All questions attempted' : 'Available'}>
+                        {topic.completed ? '✓' : ''}
+                      </i>
+                    </button>
+                  );
+                })}
+                <button
+                  key="mixed"
+                  type="button"
+                  data-home-topic="mixed"
+                  aria-pressed={module.mixed}
+                  data-home-hover={hoveredTopic === 'mixed' ? '' : undefined}
+                  onPointerEnter={pointerEnter(setHoveredTopic, 'mixed')}
+                  onPointerLeave={() => setHoveredTopic(cur => (cur === 'mixed' ? null : cur))}
+                  onPointerCancel={() => setHoveredTopic(cur => (cur === 'mixed' ? null : cur))}
+                  onKeyDown={handleTopicKeyDown}
+                  onClick={() => onSelectTopic(module.key, 'mixed')}
+                >
+                  <TopicPlatformGlyph active={module.mixed} />
+                  <span className="home-topic-label">Mixed practice</span>
+                  <i aria-hidden="true" />
+                </button>
+              </>
+            ) : loading ? (
+              <>
+                <p className="study-menu-status" role="status">Preparing your topics…</p>
+                <div className="home-topics-skeleton" aria-hidden="true" />
+              </>
+            ) : (
+              <div className="mora-fallback">
+                <span className="mora-status-icon" aria-hidden="true" />
+                <span className="mora-status-copy" role="status">
+                  {failed ? 'Topic practice could not load.' : 'No topic practice is available yet.'}
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="home-module-actions">
+            <button
+              type="button"
+              className="home-module-open"
+              data-home-practice={module.key}
+              disabled={!module.hasTopics}
+              onClick={() => onPractice(module.key)}
+            >
+              Continue Practice →
+            </button>
+            <button
+              type="button"
+              data-desktop-home-route="enrollmentCatalog"
+              onClick={() => onRoute('enrollmentCatalog')}
+            >
+              Browse modules
+            </button>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  return (
+    <main className="study-home" data-react-home="">
+      <header className="study-home-heading">
+        <h1>
+          {signedIn ? (
+            <>
+              Welcome back, {name}.
+              <span className="home-wave" aria-hidden="true">👋</span>
+            </>
+          ) : (
+            'Your study space.'
+          )}
+        </h1>
+      </header>
+      <div className="study-home-grid">
+        {renderActivity()}
+        {!selectedModule ? (
+          renderEmptyFeature()
+        ) : (
+          <section className="study-home-feature" id="subjectCards">
+            <div ref={carouselRef} className="home-carousel" role="group" aria-label="Your enrolled modules">
+              {modules.map((m, i) => {
+                let offset = i - selectedIndex;
+                if (offset > modules.length / 2) offset -= modules.length;
+                if (offset < -modules.length / 2) offset += modules.length;
+                const distance = Math.abs(offset);
+                const x = Math.sign(offset) * (distance === 1 ? 104 : distance === 2 ? 184 : 220);
+                const btnStyle = {
+                  '--carousel-offset': String(offset),
+                  '--carousel-x': `${x}px`,
+                  opacity: distance > 2 ? 0 : distance === 0 ? 1 : distance === 1 ? 0.9 : 0.5,
+                  zIndex: 5 - distance
+                } as CSSProperties;
+                return (
+                  <button
+                    key={m.key}
+                    type="button"
+                    data-home-module={m.key}
+                    data-distance={String(distance)}
+                    aria-label={m.label}
+                    aria-pressed={offset === 0}
+                    inert={distance > 2}
+                    style={btnStyle}
+                    data-home-hover={hoveredModule === m.key ? '' : undefined}
+                    onPointerEnter={pointerEnter(setHoveredModule, m.key)}
+                    onPointerLeave={() => setHoveredModule(cur => (cur === m.key ? null : cur))}
+                    onPointerCancel={() => setHoveredModule(cur => (cur === m.key ? null : cur))}
+                    onKeyDown={handleModuleKeyDown}
+                    onClick={() => onSelectModule(m.key)}
+                    dangerouslySetInnerHTML={{ __html: m.iconHtml }}
+                  />
+                );
+              })}
+            </div>
+            <div className="home-feature-slot" aria-live="polite">
+              {renderModulePanel(selectedModule)}
+            </div>
+          </section>
+        )}
+      </div>
+      {curriculumError && (
+        <p className="study-home-notice" role="alert">
+          {curriculumError}
+        </p>
+      )}
+    </main>
+  );
+}

@@ -69,7 +69,7 @@ function mount(app: HTMLElement) {
     return entry ? [{ card, entry }] : [];
   });
   const platforms = [...app.querySelectorAll<HTMLButtonElement>('[data-path-node]')].flatMap(button =>
-    button.parentElement ? [{ host: button.parentElement, button }] : []);
+    button.parentElement && !button.closest('[data-react-study-path]') ? [{ host: button.parentElement, button }] : []);
   if (!cards.length && !platforms.length) return;
   const container = document.createElement('div');
   container.hidden = true;
