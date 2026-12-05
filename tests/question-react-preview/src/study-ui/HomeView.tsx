@@ -501,16 +501,18 @@ export function HomeView(props: HomeViewProps) {
             <BoltSvg /> UP NEXT
           </span>
           <div className="home-title-slot">
-            <h2>{module.label || module.key}</h2>
-            <p className="home-module-context">
-              {semesters}
-              {contextSuffix ? (
-                <>
-                  <b aria-hidden="true"> · </b>
-                  {contextSuffix}
-                </>
-              ) : null}
-            </p>
+            <div key={module.key} className="home-title-enter">
+              <h2>{module.label || module.key}</h2>
+              <p className="home-module-context">
+                {semesters}
+                {contextSuffix ? (
+                  <>
+                    <b aria-hidden="true"> · </b>
+                    {contextSuffix}
+                  </>
+                ) : null}
+              </p>
+            </div>
           </div>
           <div className="home-coverage" aria-busy={loading ? 'true' : undefined}>
             {cov ? (
@@ -664,7 +666,7 @@ export function HomeView(props: HomeViewProps) {
                   '--carousel-offset': String(offset),
                   '--carousel-x': `${x}px`,
                   opacity: distance > 2 ? 0 : distance === 0 ? 1 : distance === 1 ? 0.9 : 0.5,
-                  zIndex: 5 - distance
+                  zIndex: Math.max(1, 10 - distance)
                 } as CSSProperties;
                 return (
                   <button

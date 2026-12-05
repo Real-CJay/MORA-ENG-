@@ -11,10 +11,6 @@ import {
   Lock,
   User,
   TrendingUp,
-  Sigma,
-  Code2,
-  Droplet,
-  Compass,
   CheckCircle2,
   ChevronDown
 } from 'lucide-react';
@@ -127,9 +123,9 @@ const SHOWCASE_SAMPLES: ShowcaseSample[] = [
   }
 ];
 
-const InteractiveStemShowcase: React.FC<{ showDemoRank: boolean }> = ({ showDemoRank }) => {
+const InteractiveStemShowcase: React.FC = () => {
   const [activeKey, setActiveKey] = useState<PreviewTopicKey>('math');
-  const [pickedIdx, setPickedIdx] = useState<number | null>(null);
+  const [pickedIdx, setPickedIdx] = useState<number | null>(0);
 
   const sample = SHOWCASE_SAMPLES.find((s) => s.key === activeKey) || SHOWCASE_SAMPLES[0];
   const isRight = pickedIdx === sample.correctIdx;
@@ -140,23 +136,12 @@ const InteractiveStemShowcase: React.FC<{ showDemoRank: boolean }> = ({ showDemo
   };
 
   return (
-    <div className="relative w-full max-w-[460px]">
-      {/* Floating Top-Right Streak Chip */}
-      {showDemoRank && <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white border border-[rgba(0,0,0,0.08)] shadow-[0_10px_28px_rgba(20,4,4,0.07)] absolute -top-5 -right-4 z-20 animate-float-slow">
-        <div className="w-7 h-7 rounded-xl bg-[#FFFCF4] border border-[#F9D25C] flex items-center justify-center">
-          <Zap className="w-3.5 h-3.5 text-[#D7A613] fill-[#F9D25C]" />
-        </div>
-        <div className="leading-tight">
-          <div className="text-[11px] font-semibold text-[#140404] tabular-nums">7-Day Streak</div>
-          <div className="text-[10px] text-[rgba(0,0,0,0.48)]">Batch 24 Top 15%</div>
-        </div>
-      </div>}
-
-      {/* Main Interactive Mini-Problem Card */}
-      <div className="bg-white rounded-[28px] border border-[rgba(0,0,0,0.09)] shadow-[0_18px_50px_rgba(20,4,4,0.06)] p-5 sm:p-6 relative z-10">
-        {/* Topic Pill Switcher */}
+    <div className="w-full space-y-3.5">
+      {/* Main Interactive Mini-Problem Card (Full Rail Width, Cleanly Aligned) */}
+      <div className="bg-white rounded-[26px] border border-[rgba(0,0,0,0.08)] shadow-[0_14px_40px_rgba(20,4,4,0.05)] p-5 sm:p-6">
+        {/* Top Bar: Topic Switcher + Module Code */}
         <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-[rgba(0,0,0,0.06)]">
-          <div className="flex items-center gap-1.5">
+          <div className="inline-flex items-center bg-[#F6F6F6] p-1 rounded-[54px] gap-0.5">
             {SHOWCASE_SAMPLES.map((item) => {
               const active = item.key === activeKey;
               return (
@@ -164,10 +149,10 @@ const InteractiveStemShowcase: React.FC<{ showDemoRank: boolean }> = ({ showDemo
                   key={item.key}
                   type="button"
                   onClick={() => handleTabChange(item.key)}
-                  className={`px-3 py-1.5 rounded-[54px] text-[11px] font-medium transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-[54px] text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap ${
                     active
-                      ? 'bg-[#140404] text-white'
-                      : 'bg-[#F6F6F6] text-[rgba(0,0,0,0.58)] hover:text-[#140404]'
+                      ? 'bg-[#140404] text-white shadow-2xs'
+                      : 'text-[rgba(0,0,0,0.58)] hover:text-[#140404]'
                   }`}
                 >
                   {item.label}
@@ -176,48 +161,48 @@ const InteractiveStemShowcase: React.FC<{ showDemoRank: boolean }> = ({ showDemo
             })}
           </div>
           <span
-            className="text-[10px] font-semibold px-2.5 py-1 rounded-[54px] tabular-nums"
+            className="text-[10.5px] font-semibold px-2.5 py-1 rounded-[54px] tabular-nums flex-shrink-0"
             style={{ backgroundColor: sample.softBg, color: sample.accent }}
           >
             {sample.code}
           </span>
         </div>
 
-        {/* Crisp Vector Visual Stage */}
-        <div className="rounded-2xl bg-[#FAFAFA] border border-[rgba(0,0,0,0.06)] h-[142px] mb-4 flex items-center justify-center px-4 overflow-hidden">
+        {/* Crisp Centered Vector Visual Stage */}
+        <div className="rounded-2xl bg-[#FAFAFA] border border-[rgba(0,0,0,0.06)] h-[156px] mb-4 flex items-center justify-center px-4 overflow-hidden">
           {activeKey === 'math' ? (
-            <svg viewBox="0 0 260 120" className="w-full h-full max-h-[126px]">
+            <svg viewBox="0 0 320 136" className="w-full h-full max-h-[136px]">
               <defs>
                 <radialGradient id="originGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#2ac852" stopOpacity="0.32" />
+                  <stop offset="0%" stopColor="#2ac852" stopOpacity="0.34" />
                   <stop offset="100%" stopColor="#2ac852" stopOpacity="0" />
                 </radialGradient>
               </defs>
-              {[50, 90, 130, 170, 210].map((x) => (
-                <line key={x} x1={x} y1="12" x2={x} y2="108" stroke="#EBEBEB" strokeWidth="1" />
+              {[56, 108, 160, 212, 264].map((x) => (
+                <line key={x} x1={x} y1="14" x2={x} y2="122" stroke="#ECECEC" strokeWidth="1" />
               ))}
-              {[24, 60, 96].map((y) => (
-                <line key={y} x1="32" y1={y} x2="228" y2={y} stroke="#EBEBEB" strokeWidth="1" />
+              {[28, 68, 108].map((y) => (
+                <line key={y} x1="36" y1={y} x2="284" y2={y} stroke="#ECECEC" strokeWidth="1" />
               ))}
-              <line x1="30" y1="60" x2="230" y2="60" stroke="#140404" strokeOpacity="0.28" strokeWidth="1.4" />
-              <line x1="130" y1="10" x2="130" y2="110" stroke="#140404" strokeOpacity="0.28" strokeWidth="1.4" />
-              <circle cx="130" cy="60" r="34" fill="none" stroke="#E55F45" strokeOpacity="0.35" strokeDasharray="4 3" strokeWidth="1.5" />
-              <circle cx="130" cy="60" r="22" fill="url(#originGlow)" />
-              <line x1="130" y1="60" x2="176" y2="30" stroke="#140404" strokeWidth="1.6" strokeDasharray="3 3" />
-              <circle cx="176" cy="30" r="5" fill="#E55F45" stroke="#FFFFFF" strokeWidth="2" />
-              <circle cx="130" cy="60" r="5.5" fill="#2ac852" stroke="#FFFFFF" strokeWidth="2" />
-              <text x="214" y="54" fontSize="9.5" fill="#666">Re</text>
-              <text x="136" y="18" fontSize="9.5" fill="#666">Im</text>
-              <text x="184" y="33" fontSize="9.5" fontWeight="600" fill="#140404">z = x + iy</text>
-              <text x="139" y="75" fontSize="9.5" fontWeight="600" fill="#009B2B">z = 0 ✓</text>
+              <line x1="34" y1="68" x2="286" y2="68" stroke="#140404" strokeOpacity="0.28" strokeWidth="1.4" />
+              <line x1="160" y1="12" x2="160" y2="124" stroke="#140404" strokeOpacity="0.28" strokeWidth="1.4" />
+              <circle cx="160" cy="68" r="38" fill="none" stroke="#E55F45" strokeOpacity="0.35" strokeDasharray="4 3" strokeWidth="1.5" />
+              <circle cx="160" cy="68" r="24" fill="url(#originGlow)" />
+              <line x1="160" y1="68" x2="212" y2="34" stroke="#140404" strokeWidth="1.6" strokeDasharray="3 3" />
+              <circle cx="212" cy="34" r="5" fill="#E55F45" stroke="#FFFFFF" strokeWidth="2" />
+              <circle cx="160" cy="68" r="5.5" fill="#2ac852" stroke="#FFFFFF" strokeWidth="2" />
+              <text x="272" y="61" fontSize="10" fontWeight="500" fill="#777">Re</text>
+              <text x="167" y="21" fontSize="10" fontWeight="500" fill="#777">Im</text>
+              <text x="221" y="38" fontSize="10.5" fontWeight="600" fill="#140404">z = x + iy</text>
+              <text x="170" y="84" fontSize="10.5" fontWeight="600" fill="#009B2B">z = 0 ✓</text>
             </svg>
           ) : null}
 
           {activeKey === 'cs' ? (
-            <div className="w-full max-w-[330px] font-mono text-xs space-y-2">
+            <div className="w-full max-w-[350px] font-mono text-xs space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[rgba(0,0,0,0.45)] w-5">A</span>
-                <div className="flex gap-1">
+                <div className="flex gap-1.5">
                   {'01101010'.split('').map((b, i) => (
                     <span
                       key={i}
@@ -227,11 +212,11 @@ const InteractiveStemShowcase: React.FC<{ showDemoRank: boolean }> = ({ showDemo
                     </span>
                   ))}
                 </div>
-                <span className="text-[11px] text-[#009B2B] w-9 text-right">+106</span>
+                <span className="text-[11px] text-[#009B2B] w-10 text-right tabular-nums">+106</span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[rgba(0,0,0,0.45)] w-5">B</span>
-                <div className="flex gap-1">
+                <div className="flex gap-1.5">
                   {'10110110'.split('').map((b, i) => (
                     <span
                       key={i}
@@ -241,12 +226,12 @@ const InteractiveStemShowcase: React.FC<{ showDemoRank: boolean }> = ({ showDemo
                     </span>
                   ))}
                 </div>
-                <span className="text-[11px] text-[#E55F45] w-9 text-right">−74</span>
+                <span className="text-[11px] text-[#E55F45] w-10 text-right tabular-nums">−74</span>
               </div>
               <div className="h-px bg-[rgba(0,0,0,0.1)]" />
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-[#140404] w-5">C</span>
-                <div className="flex gap-1">
+                <div className="flex gap-1.5">
                   {'00100000'.split('').map((b, i) => (
                     <span
                       key={i}
@@ -260,47 +245,47 @@ const InteractiveStemShowcase: React.FC<{ showDemoRank: boolean }> = ({ showDemo
                     </span>
                   ))}
                 </div>
-                <span className="text-[11px] font-semibold text-[#140404] w-9 text-right">+32</span>
+                <span className="text-[11px] font-semibold text-[#140404] w-10 text-right tabular-nums">+32</span>
               </div>
             </div>
           ) : null}
 
           {activeKey === 'fluid' ? (
-            <svg viewBox="0 0 260 120" className="w-full h-full max-h-[126px]">
+            <svg viewBox="0 0 320 136" className="w-full h-full max-h-[136px]">
               <path
-                d="M78 16V84C78 100 98 108 130 108C162 108 182 100 182 84V16"
+                d="M106 18V94C106 112 126 122 160 122C194 122 214 112 214 94V18"
                 stroke="#140404"
                 strokeWidth="15"
                 strokeLinecap="round"
                 fill="none"
               />
               <path
-                d="M78 16V84C78 100 98 108 130 108C162 108 182 100 182 84V16"
+                d="M106 18V94C106 112 126 122 160 122C194 122 214 112 214 94V18"
                 stroke="#DBEAFE"
                 strokeWidth="10"
                 strokeLinecap="round"
                 fill="none"
               />
               <path
-                d="M78 72V84C78 100 98 108 130 108C162 108 182 100 182 84V44"
+                d="M106 80V94C106 112 126 122 160 122C194 122 214 112 214 94V48"
                 stroke="#475569"
                 strokeWidth="10"
                 strokeLinecap="round"
                 fill="none"
               />
-              <line x1="92" y1="44" x2="168" y2="44" stroke="#2563EB" strokeWidth="1.2" strokeDasharray="3 2" />
-              <line x1="92" y1="72" x2="168" y2="72" stroke="#2563EB" strokeWidth="1.2" strokeDasharray="3 2" />
-              <text x="130" y="61" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="#2563EB">
+              <line x1="120" y1="48" x2="200" y2="48" stroke="#2563EB" strokeWidth="1.2" strokeDasharray="3 2" />
+              <line x1="120" y1="80" x2="200" y2="80" stroke="#2563EB" strokeWidth="1.2" strokeDasharray="3 2" />
+              <text x="160" y="67" textAnchor="middle" fontSize="10" fontWeight="600" fill="#2563EB">
                 h = 30 cm Hg
               </text>
-              <text x="48" y="26" fontSize="10" fontWeight="600" fill="#140404">Sec A</text>
-              <text x="194" y="26" fontSize="10" fontWeight="600" fill="#140404">Sec B (+2m)</text>
+              <text x="64" y="28" fontSize="10.5" fontWeight="600" fill="#140404">Sec A</text>
+              <text x="228" y="28" fontSize="10.5" fontWeight="600" fill="#140404">Sec B (+2m)</text>
             </svg>
           ) : null}
         </div>
 
         {/* Prompt & Interactive Quick-Tap Choices */}
-        <p className="text-[13.5px] font-medium text-[#140404] mb-3 leading-snug">
+        <p className="text-[14px] font-medium text-[#140404] mb-3 leading-snug">
           {sample.question}
         </p>
 
@@ -333,28 +318,44 @@ const InteractiveStemShowcase: React.FC<{ showDemoRank: boolean }> = ({ showDemo
           })}
         </div>
 
-        {/* Instant Micro-Feedback */}
-        <div className="mt-3 min-h-[20px] flex items-center justify-between text-[11px]">
+        {/* Clean Aligned Footer Feedback Strip */}
+        <div className="mt-3.5 pt-3 border-t border-[rgba(0,0,0,0.05)] min-h-[24px] flex items-center justify-between gap-2 text-[11.5px]">
           {pickedIdx !== null ? (
             <span className={isRight ? 'text-[#009B2B] font-medium' : 'text-[#926D00] font-medium'}>
               {isRight ? `Spot on — ${sample.note}` : 'Not quite — try the other option!'}
             </span>
           ) : (
-            <span className="text-[rgba(0,0,0,0.42)]">
+            <span className="text-[rgba(0,0,0,0.45)]">
               Tap an answer above to preview instant feedback
             </span>
           )}
         </div>
       </div>
 
-      {/* Floating Bottom-Left Smart Practice Insight Pill */}
-      <div className="hidden sm:flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white border border-[rgba(0,0,0,0.08)] shadow-[0_10px_28px_rgba(20,4,4,0.07)] absolute -bottom-5 -left-4 z-20">
-        <div className="w-7 h-7 rounded-xl bg-[#EAFAEE] border border-[#D4F5DD] flex items-center justify-center">
-          <TrendingUp className="w-3.5 h-3.5 text-[#009B2B]" />
+      {/* Perfectly Aligned 2-Column Capability Strip */}
+      <div className="grid grid-cols-2 gap-3.5">
+        <div className="rounded-2xl bg-white/95 border border-[rgba(0,0,0,0.08)] px-4 py-3.5 flex items-center gap-3 shadow-[0_6px_18px_rgba(20,4,4,0.03)]">
+          <div className="w-9 h-9 rounded-xl bg-[#EAFAEE] border border-[#D4F5DD] flex items-center justify-center flex-shrink-0">
+            <TrendingUp className="w-4 h-4 text-[#009B2B]" />
+          </div>
+          <div className="min-w-0 leading-tight">
+            <div className="text-xs font-semibold text-[#140404] truncate">Smart Practice</div>
+            <div className="text-[11px] text-[rgba(0,0,0,0.52)] truncate mt-0.5">
+              Ranks weak topics first
+            </div>
+          </div>
         </div>
-        <div className="leading-tight">
-          <div className="text-[11px] font-semibold text-[#140404]">Smart Practice Engine</div>
-          <div className="text-[10px] text-[#009B2B] font-medium">Pinpoints weak topics automatically</div>
+
+        <div className="rounded-2xl bg-white/95 border border-[rgba(0,0,0,0.08)] px-4 py-3.5 flex items-center gap-3 shadow-[0_6px_18px_rgba(20,4,4,0.03)]">
+          <div className="w-9 h-9 rounded-xl bg-[#FFFCF4] border border-[#F9D25C] flex items-center justify-center flex-shrink-0">
+            <Zap className="w-4 h-4 text-[#D7A613] fill-[#F9D25C]" />
+          </div>
+          <div className="min-w-0 leading-tight">
+            <div className="text-xs font-semibold text-[#140404] truncate">Batch Standings</div>
+            <div className="text-[11px] text-[rgba(0,0,0,0.52)] truncate mt-0.5">
+              Streaks &amp; cohort leagues
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -470,9 +471,9 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
     >
 
       {/* =================================================================
-          LEFT COLUMN: RICH INTERACTIVE ENGINEERING SHOWCASE (NO PURPLE)
+          LEFT COLUMN: UNIFIED, ALIGNED INTERACTIVE ENGINEERING SHOWCASE
       ================================================================= */}
-      <aside className="hidden lg:flex lg:col-span-6 bg-[#F6F8F7] border-r border-[rgba(0,0,0,0.06)] p-10 xl:p-14 flex-col justify-between relative overflow-hidden">
+      <aside className="hidden lg:flex lg:col-span-6 bg-[#F6F8F7] border-r border-[rgba(0,0,0,0.06)] px-10 xl:px-14 py-10 relative overflow-hidden">
         {/* Crisp Architectural Engineering Grid */}
         <div
           className="absolute inset-0 pointer-events-none opacity-[0.45]"
@@ -497,56 +498,35 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
           }}
         />
 
-        {/* Top Brand Wordmark */}
-        <div className="relative z-10 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <MoraWordmark />
-          </div>
-          <span className="px-3 py-1 rounded-[54px] bg-white/90 border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.6)]">
-            Faculty of Engineering &middot; UoM
-          </span>
-        </div>
-
-        {/* Center Editorial Copy + Interactive STEM Card */}
-        <div className="relative z-10 my-auto py-8 flex flex-col items-start">
-          <h2 className="text-[36px] xl:text-[42px] font-medium tracking-[-1.1px] leading-[1.1] text-[#140404] max-w-md mb-3.5">
-            Think deeper.{' '}
-            <span className="relative inline-block">
-              <span className="relative z-10">Solve faster.</span>
-              <span className="absolute left-0 right-0 bottom-1 h-2.5 bg-[#2ac852]/25 rounded-full -z-0" />
+        {/* Single Centered Rail Container: Header, Hero, Card & Capability Strip Align Edge-to-Edge */}
+        <div className="relative z-10 w-full max-w-[520px] mx-auto flex flex-col justify-between">
+          {/* Top Brand Wordmark */}
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <MoraWordmark />
+            </div>
+            <span className="px-3.5 py-1 rounded-[54px] bg-white/95 border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.6)]">
+              Faculty of Engineering &middot; UoM
             </span>
-          </h2>
-          <p className="text-[14.5px] font-normal text-[rgba(0,0,0,0.58)] leading-relaxed max-w-md mb-10">
-            Interactive past papers and Smart Practice built for Moratuwa undergraduates.
-          </p>
-
-          <InteractiveStemShowcase showDemoRank={!onClose} />
-        </div>
-
-        {/* Bottom Module Strip */}
-        <div className="relative z-10 pt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {[
-              { code: 'MA1014', color: '#E55F45', icon: Sigma },
-              { code: 'CS1033', color: '#0F766E', icon: Code2 },
-              { code: 'CE1023', color: '#2563EB', icon: Droplet },
-              { code: 'MT1022', color: '#15B441', icon: Compass }
-            ].map((m) => {
-              const Icon = m.icon;
-              return (
-                <span
-                  key={m.code}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[54px] bg-white/90 border border-[rgba(0,0,0,0.07)] text-[11px] font-medium text-[#140404]"
-                >
-                  <Icon className="w-3 h-3" style={{ color: m.color }} />
-                  <span>{m.code}</span>
-                </span>
-              );
-            })}
           </div>
-          <span className="text-xs text-[rgba(0,0,0,0.48)] tabular-nums">
-            Sample study activities
-          </span>
+
+          {/* Center Editorial Copy + Interactive STEM Showcase */}
+          <div className="my-auto py-8 w-full">
+            <div className="mb-7">
+              <h2 className="text-[36px] xl:text-[42px] font-medium tracking-[-1.1px] leading-[1.1] text-[#140404] mb-3">
+                Think deeper.{' '}
+                <span className="relative inline-block">
+                  <span className="relative z-10">Solve faster.</span>
+                  <span className="absolute left-0 right-0 bottom-1 h-2.5 bg-[#2ac852]/25 rounded-full -z-0" />
+                </span>
+              </h2>
+              <p className="text-[14.5px] font-normal text-[rgba(0,0,0,0.58)] leading-relaxed">
+                Interactive past papers, Smart Practice weak-area targeting, and Batch &amp; Semester standings built for Moratuwa undergraduates.
+              </p>
+            </div>
+
+            <InteractiveStemShowcase />
+          </div>
         </div>
       </aside>
 

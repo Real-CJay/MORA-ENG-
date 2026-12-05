@@ -160,11 +160,13 @@
  function pathPlatform(completed, paper){
   const glyph = completed?'m-8 0 5 5 11-11':paper?'M-7-9H3l4 4V9H-7ZM3-9v4h4M-3 1h6m-6 4h6':'M-9 6h7l2 3 2-3h7V-7H3L0-4l-3-3h-6ZM0-4V9';
   return `<span class="mora-path-footprint"><svg class="mora-path-platform" viewBox="0 0 142 100" aria-hidden="true" focusable="false">
-   <ellipse cx="72" cy="78" rx="59" ry="11" fill="#19191916"/>
-   <path class="mora-path-edge" d="M15 53h112v11c0 15-25 27-56 27S15 79 15 64Z"/><path class="mora-path-facet" d="M15 57 36 65l-4 16q-17-7-17-17Zm82 16 30-16v7q0 11-22 20Z"/>
-   <ellipse class="mora-path-face" cx="71" cy="53" rx="56" ry="29"/><ellipse class="mora-path-rim" cx="71" cy="48" rx="47" ry="23"/>
-   <ellipse class="mora-path-center" cx="71" cy="47" rx="37" ry="17"/><ellipse class="mora-path-shine" cx="71" cy="47" rx="42" ry="20" pathLength="152"/>
-   <path class="mora-path-icon" d="${glyph}" transform="translate(71 47)"/></svg></span>`;
+   <ellipse class="mora-path-shadow" cx="72" cy="78" rx="59" ry="11" fill="#19191916"/>
+   <g class="mora-path-body">
+    <path class="mora-path-edge" d="M15 53h112v11c0 15-25 27-56 27S15 79 15 64Z"/><path class="mora-path-facet" d="M15 57 36 65l-4 16q-17-7-17-17Zm82 16 30-16v7q0 11-22 20Z"/>
+    <ellipse class="mora-path-face" cx="71" cy="53" rx="56" ry="29"/><ellipse class="mora-path-rim" cx="71" cy="48" rx="47" ry="23"/>
+    <ellipse class="mora-path-center" cx="71" cy="47" rx="37" ry="17"/><ellipse class="mora-path-shine" cx="71" cy="47" rx="42" ry="20" pathLength="152"/>
+    <path class="mora-path-icon" d="${glyph}" transform="translate(71 47)"/>
+   </g></svg></span>`;
  }
  function mixedPlatform(){
   const teeth = Array.from({length:48},(_,i)=>{
@@ -172,12 +174,13 @@
    return [71+Math.cos(a)*r,51+Math.sin(a)*r*.5].map(n=>n.toFixed(1)).join(',');
   }).join(' ');
   return `<span class="mora-path-footprint"><svg class="mora-path-platform" viewBox="0 0 142 100" aria-hidden="true" focusable="false">
-   <ellipse cx="71" cy="79" rx="60" ry="10" fill="#19191916"/>
-   <polygon points="${teeth}" class="mora-path-edge" transform="translate(0 10)"/>
-   <polygon points="${teeth}" class="mora-path-face"/>
-   <ellipse cx="71" cy="50" rx="37" ry="18" class="mora-path-rim"/><ellipse cx="71" cy="49" rx="30" ry="13" class="mora-path-center"/>
-   <path d="M-10-5h3c5 0 6 10 11 10h6m-4-4 4 4-4 4M-10 5h3c5 0 6-10 11-10h6m-4-4 4 4-4 4" class="mora-path-icon" transform="translate(71 49)"/>
-   </svg></span>`;
+   <ellipse class="mora-path-shadow" cx="71" cy="79" rx="60" ry="10" fill="#19191916"/>
+   <g class="mora-path-body">
+    <polygon points="${teeth}" class="mora-path-edge" transform="translate(0 10)"/>
+    <polygon points="${teeth}" class="mora-path-face"/>
+    <ellipse cx="71" cy="50" rx="37" ry="18" class="mora-path-rim"/><ellipse cx="71" cy="49" rx="30" ry="13" class="mora-path-center"/>
+    <path d="M-10-5h3c5 0 6 10 11 10h6m-4-4 4 4-4 4M-10 5h3c5 0 6-10 11-10h6m-4-4 4 4-4 4" class="mora-path-icon" transform="translate(71 49)"/>
+   </g></svg></span>`;
  }
  function modulePath({key,placement,label,description,mastery=[],papers=[],notice='',mixed=null,archiveActions=''}){
   const slug = moduleSlug(key,label);
@@ -250,22 +253,26 @@
    node.addEventListener('pointerleave',()=>{delete node.dataset.pathHover;});
    node.addEventListener('pointercancel',()=>{delete node.dataset.pathHover;});
   }
+  let pinScrollY=Infinity;
   function updatePins(){
    const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0))+(window.innerWidth>660?40:8);
    page.style.setProperty('--path-pin',`${top}px`);
-   page.toggleAttribute('data-path-scrolled',layout.getBoundingClientRect().top<=top);
+   pinScrollY=layout.getBoundingClientRect().top+window.scrollY-top;
+   page.toggleAttribute('data-path-scrolled',window.scrollY>=pinScrollY);
   }
   const onScroll = () => {
    if(scrollFrame!==undefined)return;
    scrollFrame=window.requestAnimationFrame(()=>{
     scrollFrame=undefined;
-    updatePins();
+    page.toggleAttribute('data-path-scrolled',window.scrollY>=pinScrollY);
     if(dockScrollY!==undefined&&Math.abs(window.scrollY-dockScrollY)>1)closeDock();
    });
   };
   window.addEventListener('scroll',onScroll,{passive:true});
+  window.addEventListener('resize',updatePins,{passive:true});
   releasePathScroll=()=>{
    window.removeEventListener('scroll',onScroll);
+   window.removeEventListener('resize',updatePins);
    if(scrollFrame!==undefined)window.cancelAnimationFrame(scrollFrame);
   };
   const memory = pathChoices.get(page.dataset.modulePath) || {};

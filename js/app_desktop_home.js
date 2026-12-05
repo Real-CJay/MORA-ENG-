@@ -196,7 +196,7 @@
       button.dataset.distance=String(distance);button.style.setProperty('--carousel-offset',String(offset));
       button.style.setProperty('--carousel-x',Math.sign(offset)*(distance===1?104:distance===2?184:220)+'px');
       button.style.opacity=distance>2?'0':distance===0?'1':distance===1?'.9':'.5';
-      button.style.zIndex=String(5-distance);button.inert=distance>2;
+      button.style.zIndex=String(Math.max(1,10-distance));button.inert=distance>2;
       button.setAttribute('aria-pressed',String(offset===0));
     }
   }

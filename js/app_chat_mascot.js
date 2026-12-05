@@ -6,7 +6,7 @@
  document.getElementById('moraChatStill')?.remove();
  const perch=document.createElement('div');perch.className='mora-chat-perch';perch.setAttribute('aria-hidden','true');win.querySelector('.chat-input-area')?.before(perch);
  const actor=MoraMascotPlayer.create(host),media=matchMedia('(prefers-reduced-motion: reduce)');
- let open=false,pending=false,token=0,windowEpoch=0,thoughtId=null,move,disposed=false,frame,lastTarget='',outcome=null,lastBox,lastShape='normal',windowMotion,windowFrame;
+ let open=false,pending=false,token=0,windowEpoch=0,thoughtId=null,move,disposed=false,frame,scrollTimer,lastTarget='',outcome=null,lastBox,lastShape='normal',windowMotion,windowFrame;
  const windowBox=()=>({x:win.offsetLeft,y:win.offsetTop,width:win.offsetWidth,height:win.offsetHeight});
  function windowChanged(){
   const shape=['minimized','maximized','split-left','split-right'].find(c=>win.classList.contains(c))||'normal',next=windowBox();
@@ -43,6 +43,7 @@
   if(bottom!==null)launcher.style.setProperty('bottom',bottom+'px','important');else launcher.style.removeProperty('bottom');
  }
  function schedule(){if(frame===undefined)frame=requestAnimationFrame(()=>{frame=undefined;if(open)position();else safeCorner();});}
+ function onScroll(){if(open||disposed)return;clearTimeout(scrollTimer);scrollTimer=setTimeout(schedule,120);}
  function home(){const b=launcher.getBoundingClientRect();move?.cancel();lastTarget='';launcher.removeAttribute('style');const end=launcher.getBoundingClientRect();
   if(!media.matches)move=launcher.animate([{transform:`translate(${b.x-end.x}px,${b.y-end.y}px) scale(${b.width/end.width})`},{transform:'none'}],{duration:380,easing:'cubic-bezier(.22,.9,.3,1)',transformOrigin:'top left'});
  }
@@ -66,7 +67,7 @@
  function reset(){++token;pending=false;outcome=null;thoughtId=null;actor.request('idle');}
  const resize=new ResizeObserver(schedule);resize.observe(win);resize.observe(perch);const observer=new MutationObserver(windowChanged);observer.observe(win,{attributes:true,attributeFilter:['style','class']});
  const contentObserver=new MutationObserver(schedule);const app=document.getElementById('app');if(app)contentObserver.observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','aria-pressed']});
- window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,{passive:true});
- window.addEventListener('pagehide',event=>{if(event.persisted)return;disposed=true;actor.destroy();resize.disconnect();observer.disconnect();contentObserver.disconnect();move?.cancel();windowMotion?.cancel();if(windowFrame!==undefined)cancelAnimationFrame(windowFrame);if(frame!==undefined)cancelAnimationFrame(frame);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule);});
+ window.addEventListener('resize',schedule);window.addEventListener('scroll',onScroll,{passive:true});
+ window.addEventListener('pagehide',event=>{if(event.persisted)return;disposed=true;actor.destroy();resize.disconnect();observer.disconnect();contentObserver.disconnect();move?.cancel();windowMotion?.cancel();clearTimeout(scrollTimer);if(windowFrame!==undefined)cancelAnimationFrame(windowFrame);if(frame!==undefined)cancelAnimationFrame(frame);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',onScroll);});
  window.MoraChatMascot={opened,closed,closing,thinking,answered,failed,reset,snapshot:()=>({...actor.snapshot(),open,pending,token})};
 })();

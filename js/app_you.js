@@ -3,6 +3,7 @@
   'use strict';
   let active = null;
   let promptedOwner = null;
+  let intakeTableMissing = false;
   const buckets = ['pastUnit', 'pastPaper', 'targetNormal', 'targetHard'];
   const intakeOptions = [21, 22, 23, 24];
 
@@ -83,9 +84,16 @@
   }
 
   async function readIntake(owner) {
-    const { data, error } = await dbRun('student intake', () =>
-      _sb.from('student_intakes').select('batch,department').eq('user_id', owner).maybeSingle());
-    if (error) return { batch: null, department: null, batchAvailable: false };
+    if (intakeTableMissing) return { batch: null, department: null, batchAvailable: false };
+    const { data, error } = await _sb.from('student_intakes').select('batch,department').eq('user_id', owner).maybeSingle();
+    if (error) {
+      if (error.code === 'PGRST205' || /student_intakes|schema cache/i.test(String(error.message || ''))) {
+        intakeTableMissing = true;
+      } else {
+        dbWarnOnce?.('student intake', error);
+      }
+      return { batch: null, department: null, batchAvailable: false };
+    }
     return {
       batch: data?.batch ?? null,
       department: typeof data?.department === 'string' ? data.department.trim() || null : null,

@@ -484,17 +484,19 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-node small { display:block; color:#666; line-height:19px; }
 .mora-path-node .mora-path-completed { color:#14532d; }
 .mora-path-node:is(:focus-visible,[aria-pressed=true],[data-path-hover]) strong { color:var(--path-deep); }
-.mora-path-platform { display:block; width:142px; height:100px; transition:transform 320ms cubic-bezier(.22,.8,.3,1), filter 280ms; }
-.mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-platform { transform:translateY(-6px) scale(1.08); filter:drop-shadow(0 4px 4px var(--path-rim)); }
+.mora-path-platform { display:block; width:142px; height:100px; }
+.mora-path-body,.mora-path-shadow { transform-box:fill-box; transform-origin:center; transition:transform 280ms cubic-bezier(.22,.8,.3,1), opacity 280ms ease; }
+.mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-body { transform:translateY(-6px) scale(1.06); }
+.mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-shadow { transform:scale(1.08,.92); opacity:.68; }
 .mora-path-custom { --path-accent:color-mix(in srgb,var(--path-rim) 45%,var(--path-deep)); margin-top:20px; }
 .mora-path-custom .mora-path-platform { transform:scale(1.16); }
-.mora-path-custom .mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-platform { transform:translateY(-6px) scale(1.253); }
+.mora-path-custom .mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-body { transform:translateY(-6px) scale(1.08); }
 @media (hover:hover) and (pointer:fine) {
   .mora-path-node:not([data-react-platform]):hover strong { color:var(--path-deep); }
-  .mora-path-node:not([data-react-platform]):hover .mora-path-platform { transform:translateY(-6px) scale(1.08); filter:drop-shadow(0 4px 4px var(--path-rim)); }
-  .mora-path-custom .mora-path-node:not([data-react-platform]):hover .mora-path-platform { transform:translateY(-6px) scale(1.253); }
+  .mora-path-node:not([data-react-platform]):hover .mora-path-body { transform:translateY(-6px) scale(1.06); }
+  .mora-path-node:not([data-react-platform]):hover .mora-path-shadow { transform:scale(1.08,.92); opacity:.68; }
+  .mora-path-custom .mora-path-node:not([data-react-platform]):hover .mora-path-body { transform:translateY(-6px) scale(1.08); }
 }
-.mora-path-node:focus-visible .mora-path-platform { filter:drop-shadow(0 4px 4px var(--path-rim)); }
 .mora-path-edge { fill:var(--path-deep); }
 .mora-path-face { fill:var(--path-accent); }
 .mora-path-rim,.mora-path-facet { fill:var(--path-rim); }
@@ -567,9 +569,9 @@ body:has(.mora-module-path) .nav-bar #nav-back { display:none!important; }
   body:has(.mora-module-path [data-path-pane]:not([hidden]) .mora-path-dock:not([hidden])) .chat-toggle { right:18px!important; }
 }
 @media(prefers-reduced-motion:reduce){
-  .mora-path-back,.mora-path-back svg,.mora-path-platform { transition:none; }
-  .mora-path-node:is(:hover,:active,[data-path-hover]) .mora-path-platform { transform:none; }
-  .mora-path-custom .mora-path-node:is(:hover,:active,[data-path-hover]) .mora-path-platform { transform:scale(1.16); }
+  .mora-path-back,.mora-path-back svg,.mora-path-platform,.mora-path-body,.mora-path-shadow { transition:none; }
+  .mora-path-node:is(:hover,:active,[data-path-hover]) .mora-path-body { transform:none; }
+  .mora-path-node:is(:hover,:active,[data-path-hover]) .mora-path-shadow { transform:none; opacity:1; }
 }
 body[data-study-menu=topic][data-desktop-app=true] #app :is(.mode-card,.topic-card,.paper-card,.lp-tile,.lp-empty,.unit-chip-panel,.subject-loading-card,.question-count-picker,.remote-unit-selection) {
   background:#fff!important; border-color:#e5e5e5!important; box-shadow:none!important; backdrop-filter:none;

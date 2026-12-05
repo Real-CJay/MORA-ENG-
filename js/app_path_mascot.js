@@ -44,7 +44,7 @@
   }
   host.addEventListener('click',event=>{event.stopPropagation();activity();actor.tap();});
   page.addEventListener('mora-path-selection',onSelection);page.addEventListener('pointerdown',activity);page.addEventListener('keydown',activity);
-  window.addEventListener('resize',schedule);window.addEventListener('scroll',schedule,{passive:true});
+  window.addEventListener('resize',schedule);
   const resize=new ResizeObserver(schedule);resize.observe(page);
   const onMedia=()=>{if(media.matches&&running){++version;move?.cancel();selected=target;running=false;geometry(selected);actor.hold(false);}};media.addEventListener('change',onMedia);
   activity();
@@ -55,7 +55,7 @@
   const previous=completions.get(identity);completions.set(identity,completed);
   if(previous&&[...completed].some(key=>!previous.has(key)))actor.request(completed.size===page.querySelectorAll('[data-path-pane="mastery"] [data-path-key]').length?'big-celebration':'short-celebration');
   release=()=>{disposed=true;++version;clearTimeout(timer);move?.cancel();actor.destroy();resize.disconnect();media.removeEventListener('change',onMedia);
-   if(frame!==undefined)cancelAnimationFrame(frame);page.removeEventListener('mora-path-selection',onSelection);page.removeEventListener('pointerdown',activity);page.removeEventListener('keydown',activity);window.removeEventListener('resize',schedule);window.removeEventListener('scroll',schedule);host.remove();};
+   if(frame!==undefined)cancelAnimationFrame(frame);page.removeEventListener('mora-path-selection',onSelection);page.removeEventListener('pointerdown',activity);page.removeEventListener('keydown',activity);window.removeEventListener('resize',schedule);host.remove();};
   activeMount={identity,remount(next){
    page.removeEventListener('mora-path-selection',onSelection);page.removeEventListener('pointerdown',activity);page.removeEventListener('keydown',activity);resize.unobserve(page);
    page=next;page.append(host);page.moraMascot=diagnostics;
