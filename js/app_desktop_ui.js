@@ -246,7 +246,7 @@
   const layout = page.querySelector('.mora-path-layout');
   const toolbar = page.querySelector('.mora-path-toolbar');
   const nav = document.querySelector('.nav-bar');
-  let scrollFrame, dockScrollY, restoringFocus = false, dockMotion;
+  let scrollFrame, dockScrollY, programmaticScrollUntil = 0, restoringFocus = false, dockMotion;
   const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   for(const node of page.querySelectorAll('[data-path-node]:not([data-react-platform])')){
    node.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')node.dataset.pathHover='';});
@@ -265,7 +265,11 @@
    scrollFrame=window.requestAnimationFrame(()=>{
     scrollFrame=undefined;
     page.toggleAttribute('data-path-scrolled',window.scrollY>=pinScrollY);
-    if(dockScrollY!==undefined&&Math.abs(window.scrollY-dockScrollY)>1)closeDock();
+    if(performance.now()<programmaticScrollUntil){
+     if(dockScrollY!==undefined)dockScrollY=window.scrollY;
+     return;
+    }
+    if(dockScrollY!==undefined&&Math.abs(window.scrollY-dockScrollY)>64)closeDock();
    });
   };
   window.addEventListener('scroll',onScroll,{passive:true});
@@ -368,10 +372,16 @@
    if(restoringFocus||!pane.contains(event.target)||event.target.closest('.mora-path-dock'))return;
    const dock=pane.querySelector('.mora-path-dock:not([hidden])');
    const target=event.target.getBoundingClientRect();
-   const top=toolbar.getBoundingClientRect().bottom+8;
-   const below=target.bottom+8-(dock?.getBoundingClientRect().top??window.innerHeight);
-   if(target.top<top)window.scrollBy(0,target.top-top);
-   else if(below>0)window.scrollBy(0,below);
+   const top=toolbar.getBoundingClientRect().bottom+16;
+   const below=target.bottom+16-(dock?.getBoundingClientRect().top??window.innerHeight);
+   let delta=0;
+   if(target.top<top)delta=target.top-top;
+   else if(below>0)delta=below;
+   if(Math.abs(delta)>2){
+    const isReduced=reduced();
+    programmaticScrollUntil=performance.now()+(isReduced?120:650);
+    window.scrollBy({top:delta,behavior:isReduced?'auto':'smooth'});
+   }
   });
  }
  function paperPage({key,label,cards}){

@@ -250,7 +250,7 @@ function CoverageTrack({ coverage, label, color }: { coverage: Coverage | null; 
 
 function LoadingYou() {
   return (
-    <main className="mx-auto max-w-[980px] px-6 py-8">
+    <main className="mx-auto max-w-[1160px] px-4 pt-6 pb-10 sm:px-6 sm:pt-10 sm:pb-12">
       <p role="status" className="sr-only">Loading your study activity…</p>
       <div aria-hidden="true" className="space-y-7">
         <div className="flex items-center gap-4">
@@ -334,7 +334,7 @@ export function LiveYou(props: LiveYouProps) {
 
   if (!props.ready || (props.owner && !data && !failure)) return <LoadingYou />;
   if (!props.owner) return (
-    <main className="mx-auto max-w-[980px] p-6">
+    <main className="mx-auto max-w-[1160px] px-4 pt-6 pb-10 sm:px-6 sm:pt-10 sm:pb-12">
       <section className="you-overview-card">
         <h1 className={panelTitle}>{props.screen === 'profile' ? 'Settings' : 'Your study space'}</h1>
         <p className={secondary}>{props.screen === 'profile' ? 'Sign in to manage your account and study data.' : 'Sign in to see your flags, activity and module progress.'}</p>
@@ -343,7 +343,7 @@ export function LiveYou(props: LiveYouProps) {
     </main>
   );
   if (!data) return (
-    <section className="mx-auto max-w-[980px] p-6">
+    <section className="mx-auto max-w-[1160px] px-4 pt-6 pb-10 sm:px-6 sm:pt-10 sm:pb-12">
       <StudyStatus title="Your study progress could not load." detail="Try again to load your activity." retry={() => setRequest(request + 1)} error />
     </section>
   );
@@ -466,7 +466,7 @@ export function LiveYou(props: LiveYouProps) {
   );
 
   return (
-    <main className="mx-auto max-w-[980px] px-6 py-8">
+    <main className="mx-auto max-w-[1160px] px-4 pt-6 pb-10 sm:px-6 sm:pt-10 sm:pb-12">
       <header className="flex flex-wrap items-center justify-between gap-4 mb-7">
         <div className="flex items-center gap-4 min-w-0">
           <span className="size-12 shrink-0 rounded-full text-white grid place-items-center overflow-hidden"

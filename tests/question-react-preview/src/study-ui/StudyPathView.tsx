@@ -270,6 +270,7 @@ export function StudyPathView(props: StudyPathViewProps) {
   const masteryDockRef = useRef<HTMLElement>(null);
   const archivesDockRef = useRef<HTMLElement>(null);
   const dockScrollYRef = useRef<number | undefined>(undefined);
+  const programmaticScrollUntilRef = useRef<number>(0);
   const restoringFocusRef = useRef(false);
   const nodeRefs = useRef<{ mastery: Map<string, HTMLButtonElement>; archives: Map<string, HTMLButtonElement> }>({
     mastery: new Map(),
@@ -363,7 +364,11 @@ export function StudyPathView(props: StudyPathViewProps) {
       scrollFrame = window.requestAnimationFrame(() => {
         scrollFrame = undefined;
         page.toggleAttribute('data-path-scrolled', window.scrollY >= pinScrollY);
-        if (dockScrollYRef.current !== undefined && Math.abs(window.scrollY - dockScrollYRef.current) > 1) {
+        if (performance.now() < programmaticScrollUntilRef.current) {
+          if (dockScrollYRef.current !== undefined) dockScrollYRef.current = window.scrollY;
+          return;
+        }
+        if (dockScrollYRef.current !== undefined && Math.abs(window.scrollY - dockScrollYRef.current) > 64) {
           closeMasteryDock();
         }
       });
@@ -395,20 +400,47 @@ export function StudyPathView(props: StudyPathViewProps) {
     setMode(nextMode);
   }
 
+  const scrollTargetIntoView = useCallback((target: HTMLElement, expectDockOpen: boolean) => {
+    if (!toolbarRef.current) return;
+    const dock = mode === 'mastery' ? masteryDockRef.current : archivesDockRef.current;
+    const openDock = dock && !dock.hidden ? dock : null;
+    const rect = target.getBoundingClientRect();
+    const top = toolbarRef.current.getBoundingClientRect().bottom + 16;
+    const bottomLimit = (openDock?.getBoundingClientRect().top ?? (expectDockOpen ? window.innerHeight - 168 : window.innerHeight)) - 16;
+    let delta = 0;
+    if (rect.top < top) delta = rect.top - top;
+    else if (rect.bottom > bottomLimit) delta = rect.bottom - bottomLimit;
+    if (Math.abs(delta) <= 2) return;
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    programmaticScrollUntilRef.current = performance.now() + (reduced ? 120 : 650);
+    window.scrollBy({ top: delta, behavior: reduced ? 'auto' : 'smooth' });
+  }, [mode]);
+
   function handleSelect(paneMode: 'mastery' | 'archives', key: string, fromKeyboard: boolean) {
     if (paneMode === 'mastery') {
+      const sameKey = selectedMastery === key;
       setSelectedMastery(key);
       setMasteryDockOpen(true);
       dockScrollYRef.current = window.scrollY;
-      if (fromKeyboard) {
-        requestAnimationFrame(() => {
+      programmaticScrollUntilRef.current = Math.max(programmaticScrollUntilRef.current, performance.now() + 260);
+      if (sameKey) dispatchSelectionEvent(paneMode, key);
+      requestAnimationFrame(() => {
+        const node = nodeRefs.current.mastery.get(key);
+        if (node) scrollTargetIntoView(node, true);
+        if (fromKeyboard) {
           masteryDockRef.current?.querySelector<HTMLButtonElement>('[data-path-actions]:not([hidden]) button')?.focus({
             preventScroll: true
           });
-        });
-      }
+        }
+      });
     } else {
+      const sameKey = selectedArchives === key;
       setSelectedArchives(key);
+      if (sameKey) dispatchSelectionEvent(paneMode, key);
+      requestAnimationFrame(() => {
+        const node = nodeRefs.current.archives.get(key);
+        if (node) scrollTargetIntoView(node, true);
+      });
     }
   }
 
@@ -423,12 +455,7 @@ export function StudyPathView(props: StudyPathViewProps) {
     const activePane = pageRef.current?.querySelector(`[data-path-pane="${mode}"]`);
     if (!activePane || !activePane.contains(target) || target.closest('.mora-path-dock')) return;
     const dock = mode === 'mastery' ? masteryDockRef.current : archivesDockRef.current;
-    const openDock = dock && !dock.hidden ? dock : null;
-    const rect = target.getBoundingClientRect();
-    const top = toolbarRef.current.getBoundingClientRect().bottom + 8;
-    const below = rect.bottom + 8 - (openDock?.getBoundingClientRect().top ?? window.innerHeight);
-    if (rect.top < top) window.scrollBy(0, rect.top - top);
-    else if (below > 0) window.scrollBy(0, below);
+    scrollTargetIntoView(target, !!(dock && !dock.hidden));
   }
 
   const rootStyle = { '--path-accent': accent, '--path-deep': deep } as CSSProperties;
