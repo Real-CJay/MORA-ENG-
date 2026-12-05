@@ -25,15 +25,15 @@ test('exact numeric sample is reachable and rejects near answers without changin
   assert.equal(checkTextAnswer({value:'Result'},[' Result '],true),true);
 });
 
-test('sample explorer is wired into admin, auth cleanup and offline shell only', () => {
+test('sample explorer is available through the local synthetic harness', () => {
   const app = read('quiz_app.js'), auth = read('auth.js');
   const explorer = read('js/app_sample_explorer.js');
   assert.match(app, /MoraAdminTabs.mount\(\)/);
-  assert.match(read('js/app_admin_tabs.js'), /MoraSampleExplorer.open\(/);
-  assert.match(auth, /MoraSampleExplorer\?\.close\(\)/);
-  assert.match(auth, /MoraSampleExplorer\?\.checkAccess\(\)/);
-  assert.match(read('index.html'), /app_sample_explorer.js\?v=\d+/);
-  assert.match(read('service-worker.js'), /versionedAppAsset\('\/js\/app_sample_explorer.js'\)/);
+  assert.doesNotMatch(read('js/app_admin_tabs.js'), /MoraSampleExplorer|Sample bank/);
+  assert.doesNotMatch(auth, /MoraSampleExplorer/);
+  assert.doesNotMatch(read('index.html'), /app_sample_explorer.js/);
+  assert.doesNotMatch(read('service-worker.js'), /app_sample_explorer.js/);
+  assert.match(read('tests/serve.cjs'), /MoraSampleExplorer\.open\(/);
   assert.doesNotMatch(explorer, /\b(?:localStorage|sessionStorage|indexedDB|_sb|answerHistory|dbSave\w*|renderQuestion)\b/);
   assert.doesNotMatch(read('index.html'), /sample-explorer-test|sampleAccount/);
 });

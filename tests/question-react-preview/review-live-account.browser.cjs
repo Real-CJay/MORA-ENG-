@@ -6,7 +6,7 @@ const { chromium } = require(process.env.MORA_PLAYWRIGHT_MODULE ??
 
 const base = 'http://127.0.0.1:4280';
 const homeFixtureOrigin = process.env.MORA_HOME_TEST_ORIGIN;
-const output = '.local-reports/live-account-v202';
+const output = process.env.MORA_ACCOUNT_TEST_OUTPUT || '.local-reports/live-account-v202';
 const viewports = [[732, 774], [1440, 900], [1920, 997], [1246, 774], [1024, 768], [390, 844], [360, 800]];
 
 async function fixture(page) {
@@ -337,7 +337,7 @@ async function review(browser, [width,height]) {
     await you.getByRole('combobox',{name:'Intake batch'}).selectOption('Batch 23');
     await page.getByRole('status').getByText('Intake batch set to Batch 23.').waitFor();
     await button('Back').click();
-    await you.getByText('Batch 23',{exact:true}).waitFor();
+    await profileDetails.getByText('Batch 23',{exact:true}).waitFor();
     assert.equal(await profileDetails.locator('span').count(),1);
     assert.deepEqual(await page.evaluate(()=>window.accountFixtureCalls.at(-1)),['set_student_intake',23]);
     await page.evaluate(()=>{

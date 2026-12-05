@@ -309,6 +309,8 @@ centers on the same horizontal line (`owner-home-centered`). Desktop offsets
 are 104/184px; at split widths use 88/144px to keep all five logos visible. Phone
 offsets remain 72/128px. User selection alone rotates the carousel. Hover/focus
 may scale or recolor a tile around its center; do not lift it off the shared line.
+Mask the card border directly behind the carousel throughout rotation. Keep the
+carousel tiles mounted during updates to progress or activity for the same roster.
 
 Center ⚡ UP NEXT, the **module name**, and its semester/topic metadata below the
 selected logo. The 2026-11-18 owner choice explicitly supersedes the topic-title
@@ -590,6 +592,9 @@ Preserve the original spacing, classes and artwork. Connect these controls to
 the current account, password, avatar, intake, flag and recovery services.
 Use real account values and report unavailable operations without saving demo
 values. The Settings reference's illustrations and accents apply to Settings.
+Use the Mini Januda avatar on lavender `#EDE9FE` for a default student profile.
+Keep a student's selected avatar, background or photo. Label the profile selects
+**Intake batch** and **Current semester** without trailing captions.
 
 ### Admin and account/secondary pages
 
@@ -606,23 +611,22 @@ authorization, verification and failure states.
 
 #### Admin navigation and spacing
 
-The owner reviewed the local Content Studio hybrid using Kite's header as the
-comparison. These rules define the Admin shell and Content Studio heading
-hierarchy for future scoped UI work. The complete Admin interiors still need
-screen-by-screen review.
+Use `owner-admin-console` for Admin typography, spacing, cards and controls.
+The Content Studio workflow and all Admin panels use Mora's existing data and
+permissions. Keep the Sample bank in the local synthetic harness.
 
 | Element | Rule |
 | --- | --- |
-| Primary header | White, 64px high on one row at widths of 620px and above. Center the wordmark, Home / Modules / You / Admin, and current header actions vertically. Below 620px, allow the primary links to wrap onto a second row. |
-| Admin tabs | White, 52px high, flush beneath the primary header. Use Inter at 14px with a 20px line height in the lower row and in the narrow primary row. Center the lower tab text line with 16px above and below. |
-| Horizontal tab gaps | Use 28px between tabs in each row above 760px. From 620px to 760px, use 18px between primary links and 24px between Admin tabs. |
+| Primary header | Use the same white header across Home, Modules, study paths, You and Admin. Keep its height, wordmark, icons and controls fixed across routes. From 620px use one 64px row. Below 620px use a 52px brand and controls row with a 44px navigation row. Reserve the page scrollbar gutter across routes and tabs. |
+| Admin tabs | Keep the white 52px strip flush beneath the primary header. Show Content Studio, Statistics, Curriculum, Januda Ayya, Security and Settings in that order. Open Content Studio for an unlocked Admin and follow the current MFA policy when access is locked. Use 14/20px Inter. |
+| Horizontal tab gaps | Use 28px between primary links at widths of at least 1000px and 18px below. Use 28px between Admin sections above 760px and 24px below. |
 | Selection and dividers | Both rows have a full-width 1px `border` divider. The active Admin label and active section label use black text with a 2px black underline drawn over the divider, outside the text layout. Inactive labels use `secondary`. |
-| Shared left edge | Use one centered container for the Admin header, tab strip and workspace with 24px side padding. Its cap, including padding, grows from 1160px at a 1440px viewport to 1568px at 1900px. This gives a 1520px content area and 200px side gutters at 1920px. The wordmark, first Admin tab, title and workflow rail align on the content edge. Keep any horizontal tab scrolling inside the tab strip. |
-| Content Studio banner | Start 24px below the Admin bar. Use a compact 24px bold H1 and a 14px subtitle with a 4px gap. Leave 20px between the banner and the workspace grid. |
+| Admin workspace | Align the tab strip, title and workflow rail with the shared header gutters. Keep horizontal tab scrolling local to the tab strip. Use white cards with fine borders and 24px radii. Use quiet pill buttons and a dark fill for primary actions. |
+| Content Studio banner | Start 32px below the Admin bar. Use a 26/34px heading and a 14px subtitle with a 4px gap. Leave 20px between the banner and the workspace grid. |
 | Active step heading | Keep the 20px bold H2 inside the editor column. Put its 13px context line 2px below, then leave 16px from the heading block to the editor card. |
 
-Use `studio-hybrid` for Content Studio. Keep the six numbered steps in a 172px
-left rail with a quiet divider and a blue selected step. In Validate & Merge,
+Use `studio-hybrid` for Content Studio. Keep the six numbered steps in a 192px
+left rail with a quiet border and a green selected step. In Validate & Merge,
 place the editor beside a 276px details column for validation summary, merge
 destination and local draft. Below 1100 CSS px stack details under the editor.
 Below 620 CSS px put the steps in two columns above it. In the side-rail layout,
@@ -648,8 +652,8 @@ evidence to record.
 #### Admin states and interior targets
 
 Use labeled, glow-free status badges with dark semantic text on a pale fill.
-Keep action styling separate. For example, **Validate JSON** is blue and a
-successful check gets a green status badge.
+**Validate JSON** uses the primary action style. A successful check gets a green
+status badge.
 
 | State | Examples | Text | Fill |
 | --- | --- | --- | --- |

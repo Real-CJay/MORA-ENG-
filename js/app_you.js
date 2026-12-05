@@ -278,7 +278,7 @@
           automatic: total ? score + '/' + total + ' correct' : 'No automatically graded score', subject: key, color, tint };
       });
       paperTargets = new Map(attempts.map(attempt=>[attempt.id,attempt]));
-      return { ...intake, profile:snapshot.profile, sessions:snapshot.sessions, flags, attempts,
+      return { ...intake, profile:lpProfileAppearance(snapshot.profile), sessions:snapshot.sessions, flags, attempts,
         papers:attempts.filter(attempt=>attempt.fullPaper),
         avatars:LEARNING_AVATARS.map(({id,label,icon,iconHtml,color,bg,group})=>({
           id,label,color,bg,style:group.toLowerCase(),
@@ -384,7 +384,11 @@
       practiceFlags:(key,id)=>{current();startYouPractice(moduleLocation(key),{flagged:true,id});},
       practiceTopic:(key,unit)=>{current();startYouPractice(moduleLocation(key),{smart:true,unitKey:unit});},
       openPaper, showResponses, takeReview:()=>{const id=pendingReview;pendingReview=null;return id;},
-      updateProfile:patch=>{current();return updateProfileSetting(patch,true);},
+      updateProfile:async patch=>{
+        current();
+        const profile=await updateProfileSetting(patch,true);
+        return profile&&lpProfileAppearance(profile);
+      },
       uploadAvatar:input=>{current();return uploadProfileAvatar(input,true);},
       exportRecovery:()=>{current();return downloadProgressRecovery();},
       readSettingsAccount, updateEmail:updateSettingsEmail, changePassword:changeSettingsPassword,

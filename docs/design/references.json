@@ -377,6 +377,13 @@
       "sha256": "55eaa014a2f061ccb4e0553319ccb0e8d6b00828c72364d34ebe367cb77e885c",
       "status": "owner-selected-design-input",
       "use": "Semantic pop-up messages and actions. The header Install control is outside this reference."
+    },
+    {
+      "id": "owner-admin-console",
+      "path": "docs/design/references/owner-admin-console.tsx",
+      "status": "owner-selected-design-input",
+      "sha256": "7fa34260e1c108924d47c775fe9f92f8e655f002d6bd7c39acf09cf25972621e",
+      "use": "Owner-supplied Admin layout, surface, typography and control reference. Live panels use the existing Admin permissions and data."
     }
   ]
 }

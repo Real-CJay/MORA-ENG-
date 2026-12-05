@@ -11,22 +11,23 @@
   try {
     sampleAccount('student',false); assert(MoraAdminTabs.render().includes('Access denied'),'student denied admin shell');
     sampleStatsImpl=()=>new Promise(resolve=>finish=resolve);sampleTabs();
+    assert([...document.querySelectorAll('[data-admin-tab]')].map(el=>el.textContent).join('|')===
+      'Content Studio|Statistics|Curriculum|Januda Ayya|Security|Settings','approved Admin tab order');
+    assert(panel().textContent==='Synthetic Content Studio','Content Studio opens first');
+    tab('statistics').click();
     assert(panel().textContent.includes('Loading statistics'),'tab shell renders during loading');
-    tab('samples').click();await until(()=>panel().querySelector('nav button'));
-    assert(panel().querySelector('section#mora-sample-explorer'),'sample bank embedded without modal');
+    tab('upload').click();
     const calls=sampleStatsCalls;
     finish('<p>OLD STATISTICS</p>');await tick();
-    assert(!panel().textContent.includes('OLD STATISTICS'),'late statistics cannot overwrite samples');
-    tab('settings').click();assert(panel().textContent==='Synthetic settings only','settings isolated from statistics and samples');
-    assert(!document.querySelector('#mora-sample-explorer'),'leaving samples clears workspace');
-    assert(sampleStatsCalls===calls,'samples and settings do not request statistics');
+    assert(panel().textContent==='Synthetic Content Studio','late statistics cannot overwrite Content Studio');
+    tab('settings').click();assert(panel().textContent==='Synthetic settings only','settings isolated from statistics');
+    assert(sampleStatsCalls===calls,'Content Studio and Settings do not request statistics');
     document.querySelector('#admin-test-host').innerHTML=MoraAdminTabs.render();MoraAdminTabs.mount();
     assert(tab('settings').getAttribute('aria-selected')==='true','settings remains selected after refresh');
     tab('settings').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));
-    assert(document.activeElement===tab('statistics'),'Home moves focus to first tab');
-    tab('statistics').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
-    await until(()=>panel().querySelector('nav button'));
-    assert(tab('samples').getAttribute('aria-selected')==='true','arrow key selects sample tab');
+    assert(document.activeElement===tab('upload'),'Home moves focus to first tab');
+    tab('upload').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+    assert(tab('statistics').getAttribute('aria-selected')==='true','arrow key selects next tab');
     sampleStatsImpl=async()=>{throw Error('synthetic failure');};tab('statistics').click();
     await until(()=>panel().textContent.includes('Retry statistics'));
     const failures=sampleStatsCalls;await tick();assert(sampleStatsCalls===failures,'statistics error does not retry automatically');

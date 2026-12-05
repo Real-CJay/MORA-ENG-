@@ -5448,7 +5448,7 @@ async function renderAdminStatistics() {
     ? Math.round(overview.total_correct / overview.total_questions * 100) : 0;
 
   function statCard(val, lbl, color) {
-    return `<div class="admin-metric" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1.1rem 1.3rem;text-align:center;flex:1;min-width:120px;">
+    return `<div class="admin-metric" style="background:var(--surface);border:1px solid var(--border);text-align:center;flex:1;min-width:120px;">
       <div class="admin-metric-value" style="font-size:1.7rem;font-weight:700;color:${color};font-family:'DM Mono',monospace;">${val}</div>
       <div class="admin-metric-label" style="font-size:0.75rem;color:var(--text-muted);margin-top:3px;">${lbl}</div>
     </div>`;
@@ -5481,10 +5481,7 @@ async function renderAdminStatistics() {
       <td style="padding:9px 12px;text-align:center;font-family:'DM Mono',monospace;font-weight:700;color:${accColor};">${u.total_q ? u.accuracy + '%' : '—'}</td>
       <td style="padding:9px 12px;text-align:right;font-size:0.75rem;color:var(--text-muted);">${lastActive}</td>
       <td style="padding:9px 12px;text-align:center;">
-        <button data-admin-reset-user="${safeId}" data-admin-reset-name="${safeName}"
-          style="background:transparent;border:1px solid #5c1a1a;border-radius:7px;color:#f87171;font-size:0.72rem;padding:3px 10px;cursor:pointer;font-family:inherit;transition:background 0.15s,border-color 0.15s;"
-          onmouseover="this.style.background='#2b0d0d';this.style.borderColor='#c0392b'"
-          onmouseout="this.style.background='transparent';this.style.borderColor='#5c1a1a'"
+        <button type="button" data-admin-reset-user="${safeId}" data-admin-reset-name="${safeName}"
           title="Reset all quiz history for this user">Reset</button>
         <button type="button" data-admin-intake-user="${safeId}" data-admin-intake-name="${safeName}">Correct batch</button>
       </td>

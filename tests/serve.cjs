@@ -76,6 +76,7 @@ http.createServer(async(req,res)=>{
       <script src="/js/app_admin_tabs.js"></script>
       <script>let sampleStatsCalls=0; let sampleStatsImpl=async()=>'<p>Synthetic statistics only</p>';
       function renderAdminStatistics(){sampleStatsCalls++;return sampleStatsImpl();}
+      window.MoraContentStudio={open:({host})=>{host.textContent='Synthetic Content Studio';},close(){},canLeave:()=>true};
       function renderAdminSettings(){return '<h2>Synthetic settings only</h2>';}
       function sampleTabs(){sampleAccount('test-admin',true);document.getElementById('admin-test-host').innerHTML=MoraAdminTabs.render();MoraAdminTabs.mount();}</script>
       <h1>Local synthetic test harness</h1><button onclick="sampleAccount('test-admin',true);MoraSampleExplorer.open()">Open as test admin</button>

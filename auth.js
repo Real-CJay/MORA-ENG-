@@ -68,7 +68,6 @@ function setAuthUser(user) {
   if (authUser?.id !== user?.id) {
     window.MoraAdminSecurity?.reset();
     window.MoraCurriculum?.invalidate();
-    window.MoraSampleExplorer?.close();
     window.MoraAdminTabs?.close();
     releaseV2HistoryEntries();
     authGeneration++;
@@ -148,7 +147,6 @@ function refreshUserProfileInBackground(shouldRender = false) {
     .catch(() => { if (generation === authGeneration) userProfile = null; })
     .finally(() => {
       if (generation !== authGeneration) return;
-      window.MoraSampleExplorer?.checkAccess();
       window.MoraAdminTabs?.checkAccess();
       renderAuthPill();
       if (shouldRender && typeof renderApp === 'function') renderApp();
@@ -1618,10 +1616,24 @@ function lpColor(value, fallback = '#182033') {
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
 }
 
-function lpAvatar(profile, size = 44) {
+function lpProfileAppearance(profile) {
   const p = profile || lpDefaultProfile();
+  if (!p.avatar_url && (!p.avatar_style || p.avatar_style === 'initials') &&
+      (!p.avatar_icon || p.avatar_icon === 'initials') &&
+      /^#8fa6f5$/i.test(p.avatar_color || '#8fa6f5') &&
+      /^#182033$/i.test(p.avatar_bg || '#182033')) {
+    return { ...p, avatar_style: 'built-in', avatar_icon: 'januda', avatar_bg: '#EDE9FE' };
+  }
+  return p;
+}
+
+function lpAvatar(profile, size = 44) {
+  const p = lpProfileAppearance(profile);
   if (p.avatar_url) {
     return `<span class="lp-avatar lp-avatar-image" style="width:${size}px;height:${size}px;"><img src="${lpEscape(p.avatar_url)}" alt="${lpEscape(p.display_name || 'Profile avatar')}"></span>`;
+  }
+  if (p.avatar_icon === 'januda') {
+    return `<span class="lp-avatar" style="width:${size}px;height:${size}px;background:${lpColor(p.avatar_bg,'#EDE9FE')};"><img src="/assets/mora-design/v1/avatar-januda.svg" width="${size}" height="${size}" alt=""></span>`;
   }
   const iconDef = LEARNING_AVATARS.find(a => a.id === p.avatar_icon);
   const text = (p.avatar_icon === 'initials' || !iconDef)

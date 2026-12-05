@@ -1,7 +1,10 @@
 // Stage 9.7: admin-only navigation; existing statistics/settings implementations.
 (function () {
   'use strict';
-  let active = null, selected = 'statistics', owner = null, ownerGeneration = null;
+  const sections = [['upload','Content Studio'],['statistics','Statistics'],['curriculum','Curriculum'],
+    ['januda','Januda Ayya'],['security','Security'],['settings','Settings']];
+  const defaultSection = sections[0][0];
+  let active = null, selected = defaultSection, owner = null, ownerGeneration = null;
   const allowed = () => typeof isAdmin === 'function' && isAdmin() && !!getUserId();
   const generation = () => typeof authGeneration === 'number' ? authGeneration : 0;
   function current(session) {
@@ -11,28 +14,23 @@
   function close() {
     window.MoraAdminSecurity?.unmount();
     if(active) { active.root.replaceChildren(); active=null; }
-    window.MoraSampleExplorer?.close();
     window.MoraCurriculumAdmin?.close();
     window.MoraContentStudio?.close();
     window.MoraContentUploadAdmin?.close();
     window.MoraJanudaAdmin?.close();
-    owner=null; ownerGeneration=null; selected='statistics';
+    owner=null; ownerGeneration=null; selected=defaultSection;
   }
   function checkAccess() { if(active && !current(active)) close(); }
   window.switchAdminStatsTab = function(id) {
     document.querySelectorAll('.stats-panel').forEach(p => p.style.display = 'none');
     document.querySelectorAll('.admin-stats-tabs button').forEach(b => {
       b.setAttribute('aria-pressed','false');
-      b.style.background = 'transparent';
-      b.style.color = 'var(--text)';
     });
     const panel = document.getElementById('stats-panel-' + id);
     if(panel) panel.style.display = 'block';
     const btn = document.getElementById('tab-btn-' + id);
     if(btn) {
       btn.setAttribute('aria-pressed','true');
-      btn.style.background = '#818cf8';
-      btn.style.color = '#fff';
     }
   };
   function render() {
@@ -40,7 +38,7 @@
     return `<section id="mora-admin-tabs">
       <h1 class="mora-admin-title">Admin dashboard</h1>
       <div class="mora-admin-tabstrip"><div role="tablist" aria-label="Admin sections" class="mora-admin-tabs">
-        ${[['statistics','Statistics'],['security','Security'],['samples','Sample bank'],['settings','Settings'],['curriculum','Curriculum'],['upload','Content Studio'],['januda','Januda Ayya']].map(([id,label])=>
+        ${sections.map(([id,label])=>
           `<button type="button" role="tab" id="admin-tab-${id}" data-admin-tab="${id}" aria-controls="admin-panel" aria-selected="false" tabindex="-1">${label}</button>`).join('')}
       </div></div><div id="admin-panel" role="tabpanel" tabindex="0"></div>
     </section>`;
@@ -48,7 +46,7 @@
   function mount() {
     const root=document.getElementById('mora-admin-tabs');
     if(!root || !allowed()) { checkAccess(); return; }
-    if(owner!==getUserId() || ownerGeneration!==generation()) selected='statistics';
+    if(owner!==getUserId() || ownerGeneration!==generation()) selected=defaultSection;
     owner=getUserId(); ownerGeneration=generation();
     const tabs=[...root.querySelectorAll('[data-admin-tab]')], panel=root.querySelector('#admin-panel');
     const session={root,panel,owner,generation:generation(),request:0}; active=session;
@@ -66,7 +64,7 @@
       window.MoraContentUploadAdmin?.close();
       window.MoraJanudaAdmin?.close();
       selected=id; const request=++session.request;
-      window.MoraSampleExplorer?.close(); panel.replaceChildren();
+      panel.replaceChildren();
       panel.inert=false;
       for(const tab of tabs) {
         tab.disabled=tab.dataset.adminTab!=='security'&&!unlocked;
@@ -76,7 +74,6 @@
       panel.setAttribute('aria-labelledby','admin-tab-'+id);
       panel.removeAttribute('aria-busy');
       if(id==='security') { window.MoraAdminSecurity?.mount(panel); return; }
-      if(id==='samples') { window.MoraSampleExplorer.open({host:panel}); return; }
       if(id==='settings') { panel.innerHTML=renderAdminSettings(); return; }
       if(id==='curriculum') { window.MoraCurriculumAdmin.open({host:panel}); return; }
       if(id==='upload') { window.MoraContentStudio.open({host:panel}); return; }

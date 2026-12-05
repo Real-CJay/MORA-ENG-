@@ -1229,9 +1229,6 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
                         >
                           Intake batch
                         </label>
-                        <span className="text-[11px] text-[rgba(0,0,0,0.42)]">
-                          Batch cohort
-                        </span>
                       </div>
                       <div className="relative">
                         <select
@@ -1266,9 +1263,6 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
                         >
                           Current semester
                         </label>
-                        <span className="text-[11px] text-[rgba(0,0,0,0.42)]">
-                          Default modules
-                        </span>
                       </div>
                       <div className="relative">
                         <select

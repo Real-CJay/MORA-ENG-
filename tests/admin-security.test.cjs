@@ -143,6 +143,7 @@ test('an Admin tab and its edits survive a pending same-account recheck, while d
   _sb:{auth:{getSession:async()=>({data:{session:{user:{id:'synthetic-admin'},expires_at:Date.now()/1000+3600}}}),
    mfa:{listFactors:async()=>({data:{all:[]}})}},rpc:()=>({abortSignal:()=>new Promise(resolve=>pending.push(resolve))})}});
  window.MoraJanudaAdmin={open:({host})=>{host.innerHTML='<input aria-label="Model ID">';},close(){}};
+ window.MoraContentStudio={open(){},close(){},canLeave:()=>true};
  try{
   for(const name of ['app_admin_security','app_admin_tabs'])vm.runInContext(read('js/'+name+'.js'),c);
   document.querySelector('#app').innerHTML=window.MoraAdminTabs.render();
