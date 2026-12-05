@@ -562,6 +562,10 @@ first. Activity supports Week, Month, Year and All time. Module details show
 verified distinct coverage with one module-colored fill. The paper archive
 pairs module icons with neutral score badges near Review. Personal milestones
 come from saved study activity.
+
+Under the student's name, show the saved batch badge and department when
+available. Omit any missing value and leave the university name out of this
+subtitle.
 Former You links open the current interface. Statistics opens Learning Activity,
 Weak Areas opens Smart Practice, and Achievements opens Milestones. Profile and
 Quiz History use panels in You with the same header and three tabs. The old
@@ -794,12 +798,15 @@ resolve to a usable outcome/retry, regardless of animation or sound availability
 ### Loading and recovery
 
 Use a white canvas from first paint on the updated Home, My Modules, Browse
-Modules and module, topic, unit and paper menus. Apply it on direct links,
-reloads and in-app navigation, including with a saved dark preference. While
-the first view is pending, show a quiet static placeholder shaped for the
-destination. Reveal the ready view together. The updated Home retains confirmed
-same-account content during a background refresh. Scope these rules to the
-listed routes and keep the quiz and exam player on its own loading path.
+Modules, You and module, topic, unit and paper menus. Apply it on direct links,
+reloads and in-app navigation, including with a saved dark preference. Use the
+Modules loading pattern for pending pages and sections. Show still, soft-gray
+rounded blocks shaped for the destination on the white canvas. Make loading
+status available to assistive technology without showing a bare loading line.
+Reveal the ready view together. The updated Home retains confirmed same-account
+content during a background refresh. Keep the quiz and exam player on its own
+loading path. Preserve the [page scrollbar gutter](#shared-desktop-shell) through
+pending and ready states.
 
 - **Data readiness.** Home waits for the account state needed for its first
   view. My Modules waits for confirmed enrollment. Browse Modules starts any

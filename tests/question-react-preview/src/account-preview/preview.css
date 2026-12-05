@@ -39,6 +39,10 @@ body {
   padding: clamp(1rem, 3vw, 1.75rem);
 }
 
+.you-loading-shape {
+  background: var(--mora-loading-fill, #f0f0f1);
+}
+
 .you-coverage-meter {
   appearance: none;
   display: block;

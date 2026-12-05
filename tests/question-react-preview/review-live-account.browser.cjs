@@ -5,7 +5,7 @@ const { chromium } = require(process.env.MORA_PLAYWRIGHT_MODULE ??
   path.join(process.env.USERPROFILE, '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright-core'));
 
 const base = 'http://127.0.0.1:4280';
-const output = '.local-reports/live-account-v199';
+const output = '.local-reports/live-account-v200';
 const viewports = [[732, 774], [1440, 900], [1920, 997], [1246, 774], [1024, 768], [390, 844], [360, 800]];
 
 async function fixture(page) {
@@ -35,14 +35,18 @@ async function fixture(page) {
     let profile = { id:user.id, display_name:'Synthetic Student', created_at:user.created_at };
     window.setFixtureAdmin = value => { profile = { ...profile, is_admin:value }; };
     let intake = null;
+    let department = null;
+    let intakeGate = Promise.resolve();
+    window.holdFixtureIntake = () => { intakeGate = new Promise(resolve => { window.releaseFixtureIntake = resolve; }); };
+    window.setFixtureDepartment = value => { department = value; };
     function query(table) {
       let readOne = false;
       let deleting = false;
       let counting = false;
-      let patch;
+      let patch, fields;
       const filters = new Map();
       const chain = {
-        select:(_fields,options)=>{counting=options?.head===true;return chain;}, eq:(field,value)=>{filters.set(field,value);return chain;},
+        select:(columns,options)=>{fields=columns;counting=options?.head===true;return chain;}, eq:(field,value)=>{filters.set(field,value);return chain;},
         order:()=>chain, range:()=>chain, in:()=>chain, limit:()=>chain,
         gt:()=>chain, gte:()=>chain, lte:()=>chain, filter:()=>chain, insert:()=>chain, upsert:()=>chain,
         update:values=>{patch=values;return chain;}, delete:()=>{deleting=true;return chain;},
@@ -65,9 +69,10 @@ async function fixture(page) {
               operation_id:'00000000-0000-4000-8000-000000000222',module_key:'materials',occurred_at:practice[0].completed_at,
               answers:[{versionId:window.MoraSmart.version(questions[0]),questionId:questions[0].id,correct:false}]
             }]:[],
-            student_intakes:intake ? [{ batch:intake }] : [],
+            student_intakes:intake ? [{ batch:intake, ...(fields?.split(',').includes('department') ? { department } : {}) }] : [],
           }[table] || [];
-          return Promise.resolve({ data:counting?null:readOne?rows[0]??null:rows, count:counting?rows.length:null,error:null }).then(resolve,reject);
+          const result = { data:counting?null:readOne?rows[0]??null:rows, count:counting?rows.length:null,error:null };
+          return (table==='student_intakes' ? intakeGate.then(()=>result) : Promise.resolve(result)).then(resolve,reject);
         }
       };
       return chain;
@@ -160,13 +165,29 @@ async function review(browser, [width,height]) {
     ]);
     await account.getByRole('button',{name:'Sign in',exact:true}).first().click();
     await account.getByLabel('Password',{exact:true}).fill('test-only-secret');
+    await page.evaluate(()=>window.holdFixtureIntake());
     await account.locator('form').getByRole('button',{name:'Sign in',exact:true}).click();
+    const you=page.locator('#app .mora-account').getByRole('main');
+    const loading=you.getByRole('status').filter({hasText:'Loading your study activity'});
+    await loading.waitFor();
+    const card=you.locator('.you-loading-shape').last();
+    await card.waitFor();
+    assert.deepEqual(await card.evaluate(el=>{
+      const css=getComputedStyle(el);
+      return [css.backgroundColor,css.animationName,el.closest('[aria-hidden=true]')!==null];
+    }),['rgb(240, 240, 241)','none',true]);
+    assert.equal(await loading.evaluate(el=>getComputedStyle(el).clipPath),'inset(50%)');
+    await page.locator('#authToast').waitFor({state:'hidden'});
+    await capture('you','loading',card);
+    await page.evaluate(()=>window.releaseFixtureIntake());
     const prompt = page.getByRole('dialog',{name:'Choose your intake batch'});
     await prompt.getByRole('button',{name:'Skip for now'}).click();
-    const you=page.locator('#app .mora-account').getByRole('main');
+    await loading.waitFor({state:'hidden'});
     await you.getByRole('heading',{name:'Synthetic Student'}).waitFor();
     await you.getByRole('heading',{name:'Flagged questions (5)'}).waitFor();
     await you.getByRole('button',{name:'Start Smart Practice'}).waitFor();
+    const profileDetails = you.locator('header h1 + p');
+    assert.equal(await profileDetails.count(),0);
     assert.equal(await you.getByText(/^Synthetic question [1-5]$/).count(),3);
     await capture('you','ready',you);
     await button('Detailed view').click();
@@ -286,7 +307,19 @@ async function review(browser, [width,height]) {
     await prompt.getByRole('combobox').selectOption('23');
     await prompt.getByRole('button',{name:'Save batch'}).click();
     await you.getByText('Batch 23',{exact:true}).waitFor();
+    assert.equal(await profileDetails.locator('span').count(),1);
     assert.deepEqual(await page.evaluate(()=>window.accountFixtureCalls.at(-1)),['set_student_intake',23]);
+    await page.evaluate(()=>{
+      window.setFixtureDepartment('  Electronic and Telecommunication Engineering  ');
+      window.MoraYou.unmount();
+      renderApp();
+    });
+    const department=you.getByText('Electronic and Telecommunication Engineering',{exact:true});
+    await department.waitFor();
+    assert.equal(await department.textContent(),'Electronic and Telecommunication Engineering');
+    assert.equal(await profileDetails.locator('span').count(),2);
+    assert.equal(await you.getByText('University of Moratuwa',{exact:true}).count(),0);
+    await capture('you','profile-details',you);
     const visit = url => page.evaluate(pathname => {
       history.pushState({},'',pathname);
       window.dispatchEvent(new PopStateEvent('popstate'));

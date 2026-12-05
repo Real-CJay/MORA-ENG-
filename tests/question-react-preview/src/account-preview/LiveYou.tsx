@@ -21,6 +21,7 @@ type YouScreen = 'analytics' | 'history' | 'stats' | 'profile' | 'weakAreas' | '
 type StudyData = {
   profile: Profile;
   batch: number | null;
+  department: string | null;
   batchAvailable: boolean;
   sessions: Attempt[];
   modules: StudyModule[];
@@ -308,6 +309,39 @@ function CoverageTrack({ coverage, label, color }: { coverage: Coverage | null; 
   );
 }
 
+function LoadingYou() {
+  return (
+    <main className="mx-auto max-w-[980px] px-6 py-8">
+      <p role="status" className="sr-only">Loading your study activity…</p>
+      <div aria-hidden="true" className="space-y-7">
+        <div className="flex items-center gap-4">
+          <div className="you-loading-shape size-12 shrink-0 rounded-full" />
+          <div className="space-y-2 w-[min(12rem,60%)]">
+            <div className="you-loading-shape h-6 rounded-full" />
+            <div className="you-loading-shape h-3 w-3/5 rounded-full" />
+          </div>
+        </div>
+        <div className="flex gap-3 border-b border-[#E5E5E5] pb-3 sm:gap-8">
+          <div className="you-loading-shape h-4 w-16 rounded-full" />
+          <div className="you-loading-shape h-4 w-24 rounded-full" />
+          <div className="you-loading-shape h-4 w-20 rounded-full" />
+        </div>
+        <div className="you-loading-shape h-44 rounded-3xl sm:h-52" />
+        <div className="you-loading-shape h-32 rounded-3xl" />
+      </div>
+    </main>
+  );
+}
+
+function LoadingStudySection({ label }: { label: string }) {
+  return (
+    <div className="mt-3">
+      <p role="status" className="sr-only">{label}</p>
+      <div aria-hidden="true" className="you-loading-shape h-16 rounded-2xl" />
+    </div>
+  );
+}
+
 export function LiveYou(props: LiveYouProps) {
   const [selectedTab, setTab] = useState<'Overview' | 'Modules & Papers' | 'Leaderboards'>('Overview');
   const tab = props.screen === 'achievements' || props.screen === 'leaderboards'
@@ -359,7 +393,7 @@ export function LiveYou(props: LiveYouProps) {
     return () => { current = false; };
   }, [module, detailRequest]);
 
-  if (!props.ready || props.owner && !data && !failure) return <p className="p-8 text-sm" role="status">Loading your study activity…</p>;
+  if (!props.ready || (props.owner && !data && !failure)) return <LoadingYou />;
   if (!props.owner) return (
     <main className="mx-auto max-w-[980px] p-6">
       <section className="you-overview-card">
@@ -444,10 +478,12 @@ export function LiveYou(props: LiveYouProps) {
           </span>
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-medium tracking-tight break-words">{data.profile.display_name}</h1>
-            <p className="text-sm text-[#666666] flex flex-wrap items-center gap-2 mt-1">
-              {data.batch && <span className="you-batch-badge">Batch {data.batch}</span>}
-              <span>University of Moratuwa</span>
-            </p>
+            {(data.batch !== null || data.department) && (
+              <p className="text-sm text-[#666666] flex flex-wrap items-center gap-2 mt-1">
+                {data.batch !== null && <span className="you-batch-badge">Batch {data.batch}</span>}
+                {data.department && <span className="min-w-0 wrap-break-word">{data.department}</span>}
+              </p>
+            )}
           </div>
         </div>
         <button type="button" className={button} aria-label="Profile settings" onClick={() => props.navigate('profile')}><Settings size={16} /></button>
@@ -493,7 +529,7 @@ export function LiveYou(props: LiveYouProps) {
               </div>
               {top && <button className={primary} type="button" onClick={() => props.practiceTopic(top.subject, top.unit)}><Zap size={14} /> Start Smart Practice <ArrowRight size={14} /></button>}
             </div>
-            {!smart ? <p className={secondary} role="status">Loading Smart Practice…</p> : (
+            {!smart ? <LoadingStudySection label="Loading Smart Practice…" /> : (
               <>
                 {!smart.complete && <p className={secondary}>Some Smart Practice priorities are unavailable. <button className="underline" type="button" onClick={() => setRequest(request + 1)}>Retry</button></p>}
                 {smart.complete && !top && <p className={secondary}>Complete some practice to see topics to revisit.</p>}
@@ -597,7 +633,7 @@ export function LiveYou(props: LiveYouProps) {
               <button type="button" className={button} onClick={() => setModule(null)} aria-label="Close module mastery"><X size={16} /></button>
             </header>
             {detailError ? <p role="alert">Module progress could not load. <button type="button" className="underline" onClick={() => setDetailRequest(detailRequest + 1)}>Retry</button></p>
-              : !detail ? <p role="status">Loading module progress…</p> : (
+              : !detail ? <LoadingStudySection label="Loading module progress…" /> : (
                 <>
                   <CoverageTrack coverage={detail.coverage} label={module.label} color={module.color} />
                   {detail.topics.map(topic => <div key={topic.label} className="rounded-2xl border border-[#E5E5E5] p-4"><h3 className="text-sm font-medium">{topic.label}</h3>

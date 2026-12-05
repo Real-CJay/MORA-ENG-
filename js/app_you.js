@@ -84,9 +84,13 @@
 
   async function readIntake(owner) {
     const { data, error } = await dbRun('student intake', () =>
-      _sb.from('student_intakes').select('batch').eq('user_id', owner).maybeSingle());
-    if (error) return { batch: null, batchAvailable: false };
-    return { batch: data?.batch ?? null, batchAvailable: true };
+      _sb.from('student_intakes').select('batch,department').eq('user_id', owner).maybeSingle());
+    if (error) return { batch: null, department: null, batchAvailable: false };
+    return {
+      batch: data?.batch ?? null,
+      department: typeof data?.department === 'string' ? data.department.trim() || null : null,
+      batchAvailable: true
+    };
   }
 
   async function saveIntake(batch, student) {

@@ -494,7 +494,8 @@ body #app:has(>[data-study-loading]) { max-width:none; margin:0; padding:0; }
   font:400 16px/24px 'Mora Inter',Arial,sans-serif;
 }
 .study-menu-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-.study-menu-title-placeholder,.study-menu-card-placeholder { background:#f0f0f1; border-radius:20px; }
+:root { --mora-loading-fill:#f0f0f1; }
+.study-menu-title-placeholder,.study-menu-card-placeholder { background:var(--mora-loading-fill); border-radius:20px; }
 .study-menu-title-placeholder { width:min(240px,65%); height:40px; margin-bottom:80px; }
 .study-menu-card-placeholder { min-height:124px; margin-bottom:24px; }
 :is([data-study-loading=modules],[data-module-library=true] .study-menu-load-error) { padding-top:40px; }
