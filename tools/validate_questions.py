@@ -28,7 +28,7 @@ VALID_QUESTION_TYPES = {
     "matching",
     "image_based",
 }
-VALID_BLOCK_TYPES = {"text", "math", "image", "code", "table"}
+VALID_BLOCK_TYPES = {"text", "math", "image", "code", "table", "playground"}
 VALID_ANSWER_MODES = {"single", "multiple", "numeric", "text", "matching", "self_mark", "manual"}
 VALID_MATCH_MODES = {"any", "all"}
 VALID_TOLERANCE_TYPES = {"relative", "absolute"}
@@ -169,6 +169,25 @@ def validate_block(block: Any, path: str, images: dict[str, Any], reporter: Repo
                     for c_index, cell in enumerate(row):
                         check_unsafe(cell, f"{path}.rows[{r_index}][{c_index}]", reporter)
                         check_katex_text(cell, f"{path}.rows[{r_index}][{c_index}]", reporter)
+
+    elif block_type == "playground":
+        kind = block.get("kind")
+        if (
+            not isinstance(kind, str)
+            or not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", kind)
+            or kind in {"__proto__", "constructor", "prototype"}
+        ):
+            reporter.error(path, "playground block requires a valid registered kind id")
+        if "config" in block:
+            config = block.get("config")
+            if not isinstance(config, dict) or len(config) > 40:
+                reporter.error(path, "playground config must be an object with at most 40 keys")
+        if "caption" in block:
+            caption = block.get("caption")
+            if not isinstance(caption, str) or len(caption) > 300:
+                reporter.error(path, "playground caption must be a string up to 300 characters")
+            else:
+                check_unsafe(caption, f"{path}.caption", reporter)
 
 
 def validate_blocks(blocks: Any, path: str, images: dict[str, Any], reporter: Reporter) -> None:

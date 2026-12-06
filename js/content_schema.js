@@ -39,6 +39,7 @@
       else if(b.type==='code') assert(keys(b,['type','value'],['language']) && text(b.value) && (b.language===undefined||typeof b.language==='string'),'INVALID_CODE_BLOCK');
       else if(b.type==='image') assert(keys(b,['type','assetId']) && id(b.assetId) && Object.hasOwn(images,b.assetId),'INVALID_IMAGE_REFERENCE');
       else if(b.type==='table') assert(keys(b,['type','rows'],['header']) && Array.isArray(b.rows) && b.rows.length>0 && b.rows.every(r=>Array.isArray(r)&&r.length>0&&r.every(c=>typeof c==='string')) && (b.header===undefined||typeof b.header==='boolean'),'INVALID_TABLE_BLOCK');
+      else if(b.type==='playground') assert(keys(b,['type','kind'],['config','caption']) && id(b.kind) && (b.config===undefined||(object(b.config)&&Object.keys(b.config).length<=40)) && (b.caption===undefined||(typeof b.caption==='string'&&b.caption.length<=300)),'INVALID_PLAYGROUND_BLOCK');
       else throw Error('INVALID_BLOCK_TYPE');
     }
   }

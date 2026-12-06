@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..');
 const bundleDir = path.join(root, 'vendor/react-question');
 
 test('shared React runtime deduplicates React across live bundles', () => {
-  const files = ['react-runtime.min.js', 'account.min.js', 'modules.min.js', 'question-help.min.js', 'study-ui.min.js'];
+  const files = ['react-runtime.min.js', 'account.min.js', 'modules.min.js', 'question-help.min.js', 'study-ui.min.js', 'playgrounds.min.js'];
   const sizes = Object.fromEntries(files.map(name => {
     const filePath = path.join(bundleDir, name);
     assert.ok(fs.existsSync(filePath), `${name} must exist`);
@@ -18,6 +18,7 @@ test('shared React runtime deduplicates React across live bundles', () => {
   assert.ok(sizes['modules.min.js'] < 25000, `modules.min.js unexpectedly large (${sizes['modules.min.js']} bytes)`);
   assert.ok(sizes['question-help.min.js'] < 25000, `question-help.min.js unexpectedly large (${sizes['question-help.min.js']} bytes)`);
   assert.ok(sizes['study-ui.min.js'] < 75000, `study-ui.min.js unexpectedly large (${sizes['study-ui.min.js']} bytes)`);
+  assert.ok(sizes['playgrounds.min.js'] < 35000, `playgrounds.min.js unexpectedly large (${sizes['playgrounds.min.js']} bytes)`);
   const total = Object.values(sizes).reduce((sum, n) => sum + n, 0);
   assert.ok(total < 500000, `combined React bundle size ${total} bytes exceeds 500 KB budget`);
 });

@@ -167,6 +167,14 @@
         {
           "type": "text",
           "value": "Enter both numbers whose square is 4, one per field."
+        },
+        {
+          "type": "playground",
+          "kind": "quadratic",
+          "config": {
+            "constant": 4
+          },
+          "caption": "Synthetic interactive curve preview"
         }
       ],
       "answer": {

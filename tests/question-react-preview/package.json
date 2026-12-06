@@ -11,7 +11,8 @@
     "build:modules": "tsc --noEmit && vite build --config vite.modules.config.mjs",
     "build:account": "tsc --noEmit && vite build --config vite.account.config.mjs",
     "build:study": "tsc --noEmit && vite build --config vite.study.config.mjs",
-    "build:bundles": "npm run build:runtime && npm run build:account && npm run build:modules && npm run build:live && npm run build:study",
+    "build:playgrounds": "tsc --noEmit && vite build --config vite.playgrounds.config.mjs",
+    "build:bundles": "npm run build:runtime && npm run build:account && npm run build:modules && npm run build:live && npm run build:study && npm run build:playgrounds",
     "preview": "vite preview --host 127.0.0.1 --port 4276 --strictPort"
   },
   "dependencies": {

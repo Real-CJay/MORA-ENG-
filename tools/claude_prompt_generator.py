@@ -29,7 +29,7 @@ VALID_QUESTION_TYPES = (
     "matching",
     "image_based",
 )
-VALID_BLOCK_TYPES = ("text", "math", "image", "code", "table")
+VALID_BLOCK_TYPES = ("text", "math", "image", "code", "table", "playground")
 VALID_ANSWER_MODES = ("single", "multiple", "numeric", "text", "matching", "self_mark", "manual")
 VALID_MATCH_MODES = ("any", "all")
 
@@ -74,6 +74,10 @@ BLOCK_GUIDANCE = {
     "image": (
         "Image blocks: register each asset under pack-level images, then reference it "
         "with {\"type\":\"image\",\"assetId\":\"...\"}. Include useful alt text."
+    ),
+    "playground": (
+        "Playground blocks: use {\"type\":\"playground\",\"kind\":\"<registered_id>\",\"config\":{...},\"caption\":\"...\"} "
+        "only with registered interactive playground IDs when live exploration genuinely aids understanding."
     ),
 }
 

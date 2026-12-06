@@ -1650,3 +1650,61 @@ html body:has(#app [data-react-results])::before { content:none!important; }
 }
 #app .mora-results-shell .ri-exp strong { display:block; color:#191919; margin-bottom:4px; }
 #app .mora-results-save-status { min-height:20px; margin:8px 0 0; font:500 13px/20px 'Mora Inter',Arial,sans-serif; color:#475569; }
+
+/* Interactive Schema V2 Playgrounds (`mq-playground-block`) */
+.mq-playground-block { margin:14px 0; }
+.mq-playground-caption { margin:8px 4px 0; font:500 12.5px/18px 'Mora Inter',Arial,sans-serif; color:#666; }
+.mq-playground-status {
+  margin:0; padding:14px 16px; border:1px solid rgba(0,0,0,0.08); border-radius:16px;
+  background:#fafafa; color:#666; font:500 13.5px/20px 'Mora Inter',Arial,sans-serif;
+}
+.mora-playground-card.question-visual {
+  padding:16px 18px; border:1px solid rgba(0,0,0,0.08); border-radius:20px; background:#fff;
+  color:#140404; font-family:'Mora Inter',Arial,sans-serif;
+}
+.mora-playground-card.question-visual h2 {
+  margin:0 0 12px; font-size:15px; line-height:22px; font-weight:650; color:#140404;
+}
+.mora-playground-card .visual-body { display:grid; gap:10px; min-width:0; }
+.mora-playground-card .question-plot { display:block; width:100%; height:auto; background:#fafafa; border-radius:14px; }
+.mora-playground-card .plot-grid { stroke:#e5e1e7; }
+.mora-playground-card .plot-axis { stroke:#706878; stroke-width:1.1; }
+.mora-playground-card .plot-ticks { fill:#4d4650; font-size:12px; }
+.mora-playground-card .plot-curve { fill:none; stroke:#6f38bf; stroke-width:2.5; }
+.mora-playground-card .plot-guide { stroke:#8255ae; stroke-dasharray:4 4; stroke-width:1.6; }
+.mora-playground-card .plot-point { fill:#6f38bf; stroke:#fff; stroke-width:1.5; }
+.mora-playground-card .plot-hole { fill:#fff; stroke:#562691; stroke-width:2.5; }
+.mora-playground-card .plot-epsilon { fill:#eee5fa; fill-opacity:.75; stroke:#8b5cf6; stroke-width:1.2; }
+.mora-playground-card .plot-delta { fill:#d4e9fa; fill-opacity:.6; }
+.mora-playground-card .plot-selected { stroke:#562691; stroke-width:4; }
+.mora-playground-card .plot-rectangle { fill:#e9def8; stroke:#865bb6; }
+.mora-playground-card .visual-sliders { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; }
+.mora-playground-card .visual-slider { display:grid; grid-template-columns:1fr auto; align-items:center; gap:2px 6px; font-size:13px; min-width:0; }
+.mora-playground-card .visual-slider input { grid-column:1 / -1; width:100%; margin:0; min-height:36px; accent-color:#6f38bf; cursor:pointer; }
+.mora-playground-card .visual-value { font-variant-numeric:tabular-nums; color:#62359e; font-weight:650; }
+.mora-playground-card .visual-select { display:grid; gap:4px; font-size:13px; min-width:0; }
+.mora-playground-card .visual-result { margin:0; overflow-wrap:anywhere; color:#514952; font-size:13.5px; font-weight:500; }
+.mora-playground-card .quiet-button,
+.mora-playground-card .step-controls .pill {
+  min-height:36px; padding:6px 12px; border:1px solid rgba(0,0,0,0.12); border-radius:999px;
+  background:#fff; color:#140404; font:600 12.5px/18px 'Mora Inter',Arial,sans-serif; cursor:pointer;
+}
+.mora-playground-card .step-walkthrough { display:grid; gap:8px; min-width:0; font-size:13.5px; }
+.mora-playground-card .step-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.mora-playground-card .step-controls .pill[aria-disabled=true] { color:#706773; background:#f8f8f8; cursor:default; }
+.mora-playground-card .step-position { margin:0; color:#554d56; font-size:12px; font-variant-numeric:tabular-nums; }
+.mora-playground-card .step-name { margin:0; font-weight:700; }
+.mora-playground-card .step-walkthrough .branching-flowchart { display:block; width:100%; max-height:240px; }
+.mora-playground-card .branching-flowchart [data-active=true] { fill:#e9dcff; stroke:#632db0; stroke-width:4; }
+.mora-playground-card .trace-values { margin:0; display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center; font-variant-numeric:tabular-nums; }
+.mora-playground-card .trace-values div { padding:6px; border-radius:10px; background:#fafafa; }
+.mora-playground-card .trace-values dd { margin:0; font-weight:700; }
+.mora-playground-card .mora-register-walkthrough { margin:0; border:1px solid rgba(0,0,0,0.08); border-radius:14px; background:#fafafa; padding:14px; font-size:13.5px; }
+.mora-playground-card .mora-register-walkthrough figcaption { font-weight:700; }
+.mora-playground-card .mora-register-walkthrough dl { margin:8px 0; }
+.mora-playground-card .mora-register-walkthrough dl div { display:flex; gap:8px; justify-content:space-between; align-items:baseline; flex-wrap:wrap; }
+.mora-playground-card .mora-register-walkthrough dd { margin:0; }
+.mora-playground-card .mora-register-walkthrough code { background:#f5f0ff; padding:2px 6px; border-radius:6px; }
+@media (max-width:600px) {
+  .mora-playground-card .visual-sliders { grid-template-columns:minmax(0,1fr); }
+}

@@ -134,6 +134,14 @@
           "type": "image",
           "img": "/IMAGES/__samples/stage8-diagram.svg",
           "alt": "Synthetic triangle"
+        },
+        {
+          "type": "playground",
+          "kind": "quadratic",
+          "config": {
+            "constant": 4
+          },
+          "caption": "Synthetic interactive curve preview"
         }
       ],
       "explanationBlocks": [

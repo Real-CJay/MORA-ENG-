@@ -200,6 +200,103 @@ function renderTableBlock(block, parent) {
   renderTextMathIfAvailable(table);
 }
 
+let playgroundsBundlePromise = null;
+function loadClassicScript(src) {
+  return new Promise((resolve, reject) => {
+    const existing = [...document.querySelectorAll('script[src]')].find(s => s.getAttribute('src') === src);
+    if (existing) {
+      if (existing.dataset.loaded === '1') { resolve(); return; }
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = false;
+    script.addEventListener('load', () => { script.dataset.loaded = '1'; resolve(); }, { once: true });
+    script.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), { once: true });
+    (document.head || document.documentElement).appendChild(script);
+  });
+}
+
+function loadPlaygroundsBundle() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.reject(new Error('PLAYGROUND_ENVIRONMENT_UNAVAILABLE'));
+  }
+  if (window.MoraPlaygrounds) return Promise.resolve(window.MoraPlaygrounds);
+  if (!playgroundsBundlePromise) {
+    playgroundsBundlePromise = (async () => {
+      if (!window.MoraReactRuntime) {
+        await loadClassicScript('/vendor/react-question/react-runtime.min.js?v=213');
+      }
+      if (!window.MoraPlaygrounds) {
+        await loadClassicScript('/vendor/react-question/playgrounds.min.js?v=213');
+      }
+      if (!window.MoraPlaygrounds) throw new Error('MoraPlaygrounds unavailable');
+      return window.MoraPlaygrounds;
+    })().catch(error => {
+      playgroundsBundlePromise = null;
+      throw error;
+    });
+  }
+  return playgroundsBundlePromise;
+}
+
+function renderPlaygroundBlock(block, parent, context) {
+  const kind = String(block?.kind || '').trim();
+  const figure = createEl('figure', 'mq-playground-block');
+  figure.dataset.playgroundKind = kind;
+
+  const stage = createEl('div', 'mq-playground-stage');
+  const status = createEl('p', 'mq-playground-status', kind ? 'Loading interactive visual…' : 'Interactive visual unavailable.');
+  status.setAttribute('role', 'status');
+  stage.appendChild(status);
+  figure.appendChild(stage);
+
+  if (typeof block?.caption === 'string' && block.caption.trim()) {
+    const caption = createEl('figcaption', 'mq-playground-caption', block.caption.trim());
+    renderTextMathIfAvailable(caption);
+    figure.appendChild(caption);
+  }
+
+  parent.appendChild(figure);
+  if (!kind) return;
+
+  let disposed = false;
+  let handle = null;
+  let disconnectObserver = null;
+  const cleanup = () => {
+    disposed = true;
+    disconnectObserver?.disconnect();
+    disconnectObserver = null;
+    try { handle?.dispose?.(); } catch {}
+    handle = null;
+  };
+  if (Array.isArray(context?.cleanups)) context.cleanups.push(cleanup);
+
+  loadPlaygroundsBundle()
+    .then(api => {
+      if (disposed || !stage.isConnected) return;
+      if (!api || typeof api.has !== 'function' || !api.has(kind)) {
+        status.textContent = `Interactive visual "${kind}" is unavailable. You can continue with the question.`;
+        return;
+      }
+      status.remove();
+      handle = api.mount(stage, { kind, config: block.config });
+      if (typeof MutationObserver === 'function' && stage.parentNode) {
+        disconnectObserver = new MutationObserver(() => {
+          if (!stage.isConnected) cleanup();
+        });
+        disconnectObserver.observe(document.body || document.documentElement, { childList: true, subtree: true });
+      }
+    })
+    .catch(() => {
+      if (disposed) return;
+      if (!status.isConnected) stage.replaceChildren(status);
+      status.textContent = `Interactive visual "${kind}" is unavailable. You can continue with the question.`;
+    });
+}
+
 export function renderBlock(block, parent, context = {}, options = {}) {
   if (block === null || block === undefined) return;
   if (typeof block === 'string' || typeof block === 'number') {
@@ -226,6 +323,8 @@ export function renderBlock(block, parent, context = {}, options = {}) {
     parent.appendChild(renderCodeBlock(block));
   } else if (type === 'table') {
     renderTableBlock(block, parent);
+  } else if (type === 'playground') {
+    renderPlaygroundBlock(block, parent, context);
   } else {
     const warning = createEl('div', 'mq-render-warning');
     warning.textContent = `Unsupported block type: ${String(type ?? 'unknown')}`;
@@ -696,9 +795,10 @@ export function renderQuestion(container, question, context = {}, options = {}) 
     throw new TypeError('renderQuestion requires a DOM container.');
   }
 
+  const cleanups = Array.isArray(context.cleanups) ? context.cleanups : [];
   const state = { answered: false, result: null, selfMark: null };
   const root = createEl('article', 'mq-question mora-math-scope');
-  const localContext = { ...context, question };
+  const localContext = { ...context, question, cleanups };
 
   if (options.questionNumber !== undefined) {
     const eyebrow = createEl('div', 'mq-question-number', `Question ${options.questionNumber}`);
@@ -752,6 +852,12 @@ export function renderQuestion(container, question, context = {}, options = {}) 
     getAnswer: api.getAnswer,
     canCheck: () => canCheckResponse(question, api.getAnswer()),
     checkAnswer: api.checkAnswer,
+    dispose() {
+      while (cleanups.length) {
+        const fn = cleanups.pop();
+        try { fn?.(); } catch {}
+      }
+    },
     showExplanation() {
       explanationPanel.hidden = false;
     }

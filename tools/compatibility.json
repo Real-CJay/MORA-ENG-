@@ -4,7 +4,7 @@
   "schemaVersion": 2,
   "questionTypes": ["mcq", "multi_select", "numeric", "short_answer", "structured", "written", "code_output", "matching", "image_based"],
   "answerModes": ["single", "multiple", "numeric", "text", "matching", "self_mark", "manual"],
-  "blockTypes": ["text", "math", "code", "table", "image"],
+  "blockTypes": ["text", "math", "code", "table", "image", "playground"],
   "excludedUntracked": [
     "AI exports/*",
     ".local-reports/*",
@@ -48,7 +48,7 @@
     },
     "question-react-preview": {
       "revision": 1,
-      "paths": ["tests/question-react-preview/*", "vendor/react-question/*", "tests/desktop-ui-harness.cjs", "tests/react-runtime.test.cjs", "js/app_you.js", "assets/mora-design/v1/avatar-januda.svg"],
+      "paths": ["tests/question-react-preview/*", "vendor/react-question/*", "tests/desktop-ui-harness.cjs", "tests/react-runtime.test.cjs", "tests/playgrounds.test.cjs", "docs/playgrounds.md", "js/app_you.js", "assets/mora-design/v1/avatar-januda.svg"],
       "tests": ["react-question-preview", "react-runtime", "design-contract", "desktop-shell", "v2-attempt", "v2-responses", "offline"],
       "manual": "Build the isolated preview and the classic V2 help, Modules and Account bundles. Use the synthetic V2 harness for hints, assisted receipts, exam privacy, pause and fallback. Use the synthetic Modules harness for tiles, semester disclosure and platform behavior. Run the real Account and You routes against the synthetic Supabase fixture and check desktop and phone in Brave."
     },
