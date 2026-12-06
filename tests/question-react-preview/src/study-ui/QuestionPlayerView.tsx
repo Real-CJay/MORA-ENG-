@@ -1,6 +1,13 @@
 import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { HelpDisclosure } from '../HelpDisclosure';
+import {
+  isSoundEnabled,
+  playCorrectSound,
+  playTapSound,
+  playWrongSound,
+  setSoundEnabled
+} from './soundEffects';
 
 export interface MemoHtmlProps {
   className?: string;
@@ -40,29 +47,41 @@ function StudyFigure({
     setFailed(false);
   }, [src]);
 
+  const handleOpen = () => {
+    if (failed) return;
+    onEnlarge(imgRef.current?.currentSrc || src, alt || 'Figure', rawQuestionText);
+  };
+
   return (
     <figure className="mq-image-block mora-legacy-figure">
-      <img
-        ref={imgRef}
-        className="mq-image"
-        src={src}
-        alt={alt || 'Figure'}
-        hidden={failed}
-        onError={() => setFailed(true)}
-      />
-      <div className="mq-image-unavailable" role="status" hidden={!failed}>
-        Figure unavailable. You can continue with the question.
+      <div className="mora-figure-head">
+        <span className="mora-figure-label">Reference Diagram</span>
+        <button
+          className="demo-enlarge-figure"
+          data-demo-enlarge=""
+          type="button"
+          hidden={failed}
+          onClick={handleOpen}
+        >
+          Enlarge figure ↗
+        </button>
       </div>
-      <figcaption>{alt || 'Figure'}</figcaption>
-      <button
-        className="demo-enlarge-figure"
-        data-demo-enlarge=""
-        type="button"
-        hidden={failed}
-        onClick={() => onEnlarge(imgRef.current?.currentSrc || src, alt || 'Figure', rawQuestionText)}
-      >
-        Enlarge figure ↗
-      </button>
+      <div className="mora-figure-frame">
+        <img
+          ref={imgRef}
+          className="mq-image"
+          src={src}
+          alt={alt || 'Figure'}
+          hidden={failed}
+          title={failed ? undefined : 'Click to enlarge figure'}
+          onClick={handleOpen}
+          onError={() => setFailed(true)}
+        />
+        <div className="mq-image-unavailable" role="status" hidden={!failed}>
+          Figure unavailable. You can continue with the question.
+        </div>
+      </div>
+      {alt && alt !== 'Figure' ? <figcaption>{alt}</figcaption> : null}
     </figure>
   );
 }
@@ -151,6 +170,168 @@ function FlagIcon() {
     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M5 21V4m0 1c5-5 9 4 14 0v11c-5 4-9-5-14 0" />
     </svg>
+  );
+}
+
+function SpeakerIcon({ enabled }: { enabled: boolean }) {
+  return enabled ? (
+    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11 5 6 9H2v6h4l5 4V5z" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+    </svg>
+  ) : (
+    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11 5 6 9H2v6h4l5 4V5z" />
+      <line x1="22" y1="9" x2="16" y2="15" />
+      <line x1="16" y1="9" x2="22" y2="15" />
+    </svg>
+  );
+}
+
+function RetryIcon() {
+  return (
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  );
+}
+
+function SoundMenuButton() {
+  const [open, setOpen] = useState(false);
+  const [enabled, setEnabled] = useState(() => isSoundEnabled());
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: Event) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const toggleSound = () => {
+    const next = !enabled;
+    setEnabled(next);
+    setSoundEnabled(next);
+    if (next) playTapSound();
+  };
+
+  return (
+    <div ref={wrapRef} className="mora-sound-wrap">
+      <button
+        type="button"
+        className="mora-sound-btn"
+        aria-label="Sound settings"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title={enabled ? 'Sound effects on' : 'Sound effects muted'}
+        onClick={() => setOpen(v => !v)}
+      >
+        <SpeakerIcon enabled={enabled} />
+      </button>
+      {open && (
+        <div className="mora-sound-popover" role="dialog" aria-label="Audio preferences">
+          <span className="mora-sound-label">Sound effects</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={enabled}
+            aria-label="Toggle sound effects"
+            className="mora-sound-switch"
+            onClick={toggleSound}
+          >
+            <span className="mora-sound-knob" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FlagJumpPopover({
+  options,
+  disabled,
+  onJumpFlag
+}: {
+  options: V2FlagOptionItem[];
+  disabled: boolean;
+  onJumpFlag: (index: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (options.length === 0 || disabled) setOpen(false);
+  }, [options.length, disabled]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: Event) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={wrapRef} className="mora-flag-wrap" hidden={options.length === 0}>
+      <button
+        id="v2-flag-jump"
+        type="button"
+        className="v2-flag-jump mora-flag-jump-btn"
+        aria-label="Go to flagged question"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen(v => !v)}
+      >
+        <span>Flagged ({options.length})</span>
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && !disabled && (
+        <div className="mora-flag-popover" role="listbox" aria-label="Flagged questions">
+          {options.map(opt => (
+            <button
+              key={opt.index}
+              type="button"
+              role="option"
+              aria-selected="false"
+              className="mora-flag-option"
+              disabled={opt.disabled}
+              onClick={() => {
+                setOpen(false);
+                onJumpFlag(opt.index);
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -294,6 +475,7 @@ export interface QuestionPlayerHandle {
     isExam?: boolean;
     currentFlagged?: boolean;
     flagOptions?: V2FlagOptionItem[];
+    verdict?: 'correct' | 'wrong' | null;
   }): boolean;
 }
 
@@ -306,6 +488,10 @@ export const QuestionPlayerView = function QuestionPlayerView({
 }) {
   const [pendingChoice, setPendingChoice] = useState<number | null>(null);
   const [explanationOpen, setExplanationOpen] = useState(false);
+  const [retryMode, setRetryMode] = useState(false);
+  const [localRetrySelected, setLocalRetrySelected] = useState<number | null>(null);
+  const [localRetryVerdict, setLocalRetryVerdict] = useState<'correct' | 'wrong' | null>(null);
+  const [shakeNonce, setShakeNonce] = useState(0);
   const [localPaused, setLocalPaused] = useState(props.paused);
   const [v2Override, setV2Override] = useState<{
     answered?: boolean;
@@ -315,6 +501,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
     isExam?: boolean;
     currentFlagged?: boolean;
     flagOptions?: V2FlagOptionItem[];
+    verdict?: 'correct' | 'wrong' | null;
   } | null>(null);
 
   const guideHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -325,6 +512,10 @@ export const QuestionPlayerView = function QuestionPlayerView({
   pendingChoiceRef.current = pendingChoice;
   const localPausedRef = useRef(localPaused);
   localPausedRef.current = localPaused;
+  const retryModeRef = useRef(retryMode);
+  retryModeRef.current = retryMode;
+  const localRetryVerdictRef = useRef(localRetryVerdict);
+  localRetryVerdictRef.current = localRetryVerdict;
 
   useEffect(() => {
     setLocalPaused(props.paused);
@@ -338,6 +529,15 @@ export const QuestionPlayerView = function QuestionPlayerView({
   const legacyAnswered = props.kind === 'legacy-practice' ? props.answered : false;
   const v2CheckKey = props.kind === 'v2' ? `${props.sessionKey}:${v2Override?.currentIndex ?? props.currentIndex}` : '';
 
+  const prevLegacyStateRef = useRef<{ key: string; answered: boolean }>({
+    key: legacyKey,
+    answered: legacyAnswered
+  });
+  const prevV2VerdictRef = useRef<{ key: string; verdict: 'correct' | 'wrong' | null | undefined }>({
+    key: v2CheckKey,
+    verdict: v2Override?.verdict
+  });
+
   useLayoutEffect(() => {
     if (props.kind === 'v2' && v2CheckBtnRef.current) {
       v2CheckBtnRef.current.disabled = true;
@@ -348,8 +548,36 @@ export const QuestionPlayerView = function QuestionPlayerView({
     if (props.kind === 'legacy-practice') {
       setPendingChoice(null);
       setExplanationOpen(false);
+      setRetryMode(false);
+      setLocalRetrySelected(null);
+      setLocalRetryVerdict(null);
+      prevLegacyStateRef.current = { key: legacyKey, answered: props.answered };
     }
   }, [legacyKey]);
+
+  useEffect(() => {
+    if (props.kind !== 'legacy-practice') return;
+    const prev = prevLegacyStateRef.current;
+    prevLegacyStateRef.current = { key: legacyKey, answered: props.answered };
+    if (prev.key === legacyKey && !prev.answered && props.answered) {
+      if (props.selected === props.correctIndex) {
+        playCorrectSound();
+      } else {
+        playWrongSound();
+        setShakeNonce(n => n + 1);
+      }
+    }
+  }, [props.kind, legacyKey, legacyAnswered, props.kind === 'legacy-practice' ? props.selected : -1, props.kind === 'legacy-practice' ? props.correctIndex : -1]);
+
+  useEffect(() => {
+    if (props.kind !== 'v2') return;
+    const prev = prevV2VerdictRef.current;
+    const verdict = v2Override?.verdict;
+    prevV2VerdictRef.current = { key: v2CheckKey, verdict };
+    if (prev.key === v2CheckKey && prev.verdict !== 'wrong' && verdict === 'wrong') {
+      setShakeNonce(n => n + 1);
+    }
+  }, [props.kind, v2CheckKey, v2Override?.verdict]);
 
   useEffect(() => {
     if (explanationOpen) {
@@ -360,15 +588,32 @@ export const QuestionPlayerView = function QuestionPlayerView({
   useImperativeHandle(handleRef, () => ({
     chooseLegacyAnswer(index: number) {
       const p = propsRef.current;
-      if (p.kind !== 'legacy-practice' || p.answered || localPausedRef.current) return p.kind === 'legacy-practice';
+      if (p.kind !== 'legacy-practice') return false;
+      const canChoose = !p.answered || (retryModeRef.current && localRetryVerdictRef.current === null);
+      if (!canChoose || localPausedRef.current) return true;
       if (!Number.isInteger(index) || index < 0 || index >= p.options.length) return true;
+      playTapSound();
       setPendingChoice(index);
       return true;
     },
     commitLegacyAnswer() {
       const p = propsRef.current;
+      if (p.kind !== 'legacy-practice') return false;
       const choice = pendingChoiceRef.current;
-      if (p.kind !== 'legacy-practice' || p.answered || localPausedRef.current || choice === null) return false;
+      const inRetry = retryModeRef.current && localRetryVerdictRef.current === null;
+      const canCommit = !p.answered || inRetry;
+      if (!canCommit || localPausedRef.current || choice === null) return false;
+      if (inRetry) {
+        const ok = choice === p.correctIndex;
+        setLocalRetrySelected(choice);
+        setLocalRetryVerdict(ok ? 'correct' : 'wrong');
+        if (ok) playCorrectSound();
+        else {
+          playWrongSound();
+          setShakeNonce(n => n + 1);
+        }
+        return true;
+      }
       p.onCommitAnswer(choice);
       return true;
     },
@@ -385,8 +630,40 @@ export const QuestionPlayerView = function QuestionPlayerView({
 
   if (props.kind === 'legacy-practice') {
     const paused = localPaused;
-    const isCorrect = props.answered && props.selected === props.correctIndex;
-    const isWide = props.options.some(o => o.isWide);
+    const isRetryingActive = retryMode && localRetryVerdict === null;
+    const effectiveAnswered = isRetryingActive ? false : retryMode ? true : props.answered;
+    const effectiveSelected = isRetryingActive ? (pendingChoice ?? -1) : retryMode ? (localRetrySelected ?? -1) : props.selected;
+    const isCorrect = effectiveAnswered && effectiveSelected === props.correctIndex;
+    const useSingleColumn = props.options.some(o => o.isWide) || props.options.length === 5;
+    const canInteract = !effectiveAnswered && !paused;
+
+    const triggerLocalRetry = () => {
+      if (paused) return;
+      playTapSound();
+      setRetryMode(true);
+      setLocalRetrySelected(null);
+      setLocalRetryVerdict(null);
+      setPendingChoice(null);
+      setExplanationOpen(false);
+    };
+
+    const handleCheckClick = () => {
+      if (pendingChoice === null || paused) return;
+      if (isRetryingActive) {
+        const ok = pendingChoice === props.correctIndex;
+        setLocalRetrySelected(pendingChoice);
+        setLocalRetryVerdict(ok ? 'correct' : 'wrong');
+        if (ok) playCorrectSound();
+        else {
+          playWrongSound();
+          setShakeNonce(n => n + 1);
+        }
+        return;
+      }
+      props.onCommitAnswer(pendingChoice);
+    };
+
+    const continueLabel = props.nextLabel === 'Next →' ? 'Continue →' : props.nextLabel;
 
     return (
       <section className="v2-player mora-unified-player" data-react-player="legacy-practice">
@@ -406,8 +683,9 @@ export const QuestionPlayerView = function QuestionPlayerView({
               resetKey="legacy-practice"
               onTogglePause={props.onTogglePause}
             />
-            {props.flagsEnabled && (
-              <div className="v2-flag-actions">
+            <div className="v2-flag-actions">
+              <SoundMenuButton />
+              {props.flagsEnabled && (
                 <button
                   type="button"
                   className={`v2-flag-toggle${props.flagged ? ' flagged' : ''}`}
@@ -419,8 +697,8 @@ export const QuestionPlayerView = function QuestionPlayerView({
                   <FlagIcon />
                   <span>{props.flagged ? 'Flagged' : 'Flag'}</span>
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
           {paused && (
             <p className="v2-pause-status" role="status">
@@ -429,21 +707,27 @@ export const QuestionPlayerView = function QuestionPlayerView({
           )}
         </div>
 
-        <div className="v2-player-workspace" data-guide-open={String(props.answered && explanationOpen)}>
+        <div className="v2-player-workspace" data-guide-open={String(effectiveAnswered && explanationOpen)}>
           <div className="q-body v2-player-content">
-            <div className="q-card mora-math-scope">
-              <div className="q-meta mora-card-tags">
-                <span className={`mora-player-tag ${props.unitClass}`}>
-                  {props.isTargetMode ? props.modeLabel : props.unitTag}
-                </span>
-                {!props.isTargetMode && <span className="mora-player-tag">{props.yearTag || 'Past Paper'}</span>}
-                {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
-                {props.prevAnswer && !props.answered && (
-                  <span
-                    className={`mora-player-tag mora-player-tag-prev ${props.prevAnswer.correct ? 'is-correct' : 'is-wrong'}`}
-                    dangerouslySetInnerHTML={{ __html: props.prevAnswer.html }}
-                  />
-                )}
+            <div
+              className="q-card mora-math-scope"
+              data-verdict={effectiveAnswered ? (isCorrect ? 'correct' : 'wrong') : undefined}
+              data-shake={effectiveAnswered && !isCorrect && shakeNonce > 0 ? String(shakeNonce) : undefined}
+            >
+              <div className="q-meta mora-card-tags mora-card-topbar">
+                <div className="mora-card-badges">
+                  <span className={`mora-player-tag ${props.unitClass}`}>
+                    {props.isTargetMode ? props.modeLabel : props.unitTag}
+                  </span>
+                  {!props.isTargetMode && <span className="mora-player-tag">{props.yearTag || 'Past Paper'}</span>}
+                  {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
+                  {props.prevAnswer && !effectiveAnswered && !retryMode && (
+                    <span
+                      className={`mora-player-tag mora-player-tag-prev ${props.prevAnswer.correct ? 'is-correct' : 'is-wrong'}`}
+                      dangerouslySetInnerHTML={{ __html: props.prevAnswer.html }}
+                    />
+                  )}
+                </div>
               </div>
 
               <div className={`mora-question-layout${props.hasFigure && !props.hasBlockBody ? ' mora-question-with-figure' : ''}`}>
@@ -466,33 +750,36 @@ export const QuestionPlayerView = function QuestionPlayerView({
                         : undefined
                     }
                   />
-                  <div className={`options${isWide ? ' mora-options-wide' : ''}`} role="radiogroup" aria-label="Answer choices">
+                  <div className={`options${useSingleColumn ? ' mora-options-wide' : ''}`} role="radiogroup" aria-label="Answer choices">
                     {props.options.map((opt, idx) => {
                       let stateClass = '';
-                      if (props.answered) {
+                      if (effectiveAnswered) {
                         if (idx === props.correctIndex) stateClass = ' correct';
-                        else if (idx === props.selected && idx !== props.correctIndex) stateClass = ' wrong';
+                        else if (idx === effectiveSelected && idx !== props.correctIndex) stateClass = ' wrong';
                       } else if (pendingChoice === idx) {
                         stateClass = ' demo-selected';
                       }
-                      const ariaPressed = props.answered ? props.selected === idx : pendingChoice === idx;
+                      const ariaPressed = effectiveAnswered ? effectiveSelected === idx : pendingChoice === idx;
                       return (
                         <button
                           key={`${props.questionKey}-opt-${idx}`}
                           type="button"
                           className={`opt-btn${stateClass}`}
                           aria-pressed={ariaPressed}
-                          disabled={props.answered || paused}
+                          disabled={!canInteract}
                           onClick={() => {
-                            if (!props.answered && !paused) setPendingChoice(idx);
+                            if (canInteract) {
+                              playTapSound();
+                              setPendingChoice(idx);
+                            }
                           }}
                         >
                           <span className="opt-letter">{opt.letter}</span>
                           <MemoSpanHtml key={`${props.questionKey}-span-${idx}`} html={opt.html} />
-                          {props.answered && idx === props.correctIndex && (
+                          {effectiveAnswered && idx === props.correctIndex && (
                             <span className="mora-option-verdict" aria-label="Correct">✓ Correct</span>
                           )}
-                          {props.answered && idx === props.selected && idx !== props.correctIndex && (
+                          {effectiveAnswered && idx === effectiveSelected && idx !== props.correctIndex && (
                             <span className="mora-option-verdict" aria-label="Incorrect">× Your choice</span>
                           )}
                         </button>
@@ -511,7 +798,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
             aria-label="Januda Ayya guide"
           >
             <HelpDisclosure
-              open={props.answered && explanationOpen}
+              open={effectiveAnswered && explanationOpen}
               headingRef={guideHeadingRef}
               onClose={() => setExplanationOpen(false)}
               mascot="/assets/mascot/v1/mascot.svg"
@@ -535,15 +822,13 @@ export const QuestionPlayerView = function QuestionPlayerView({
         </div>
 
         <footer className="q-nav v2-question-nav">
-          {!props.answered ? (
+          {!effectiveAnswered ? (
             <button
               id="btnCheck"
               type="button"
               className="btn-check"
               disabled={paused || pendingChoice === null}
-              onClick={() => {
-                if (pendingChoice !== null && !paused) props.onCommitAnswer(pendingChoice);
-              }}
+              onClick={handleCheckClick}
             >
               Check
             </button>
@@ -551,7 +836,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
             <>
               <div className="mora-player-feedback" data-tone={isCorrect ? 'correct' : 'wrong'} role="status">
                 <strong>{isCorrect ? 'Correct' : 'Not quite'}</strong>
-                <span>{isCorrect ? 'Your answer has been checked.' : 'Review the explanation or continue.'}</span>
+                <span>{isCorrect ? 'Nice work!' : 'Review the explanation or try again.'}</span>
               </div>
               <div id="v2-help-action">
                 <button
@@ -562,9 +847,20 @@ export const QuestionPlayerView = function QuestionPlayerView({
                   aria-controls="legacy-question-guide"
                   onClick={() => setExplanationOpen(v => !v)}
                 >
-                  Explanation
+                  {isCorrect ? 'Why?' : 'Get help'}
                 </button>
               </div>
+              {!isCorrect && (
+                <button
+                  type="button"
+                  className="mora-retry-btn"
+                  disabled={paused}
+                  onClick={triggerLocalRetry}
+                >
+                  <RetryIcon />
+                  <span>Try again</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="nav-btn next"
@@ -572,7 +868,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
                 disabled={paused}
                 onClick={props.onNext}
               >
-                {props.nextLabel}
+                {continueLabel}
               </button>
             </>
           )}
@@ -594,6 +890,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
     const showCheck = !isExam && !answered;
     const flagOptions = v2Override?.flagOptions ?? props.flagOptions;
     const currentFlagged = v2Override?.currentFlagged ?? props.currentFlagged;
+    const v2Verdict = !isExam && answered ? v2Override?.verdict ?? undefined : undefined;
 
     return (
       <section className="v2-player mora-unified-player" data-react-player="v2">
@@ -612,43 +909,32 @@ export const QuestionPlayerView = function QuestionPlayerView({
               resetKey={props.sessionKey}
               onTogglePause={props.onTogglePause}
             />
-            {props.flagsEnabled && (
-              <div className="v2-flag-actions">
-                <select
-                  id="v2-flag-jump"
-                  className="v2-flag-jump"
-                  aria-label="Go to flagged question"
-                  hidden={flagOptions.length === 0}
-                  disabled={paused}
-                  value=""
-                  onChange={e => {
-                    const val = e.currentTarget.value;
-                    if (val !== '') props.onJumpFlag(Number(val));
-                  }}
-                >
-                  <option value="">Flagged questions</option>
-                  {flagOptions.map(opt => (
-                    <option key={opt.index} value={opt.index} disabled={opt.disabled}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  id="v2-flag-current"
-                  className="v2-flag-toggle"
-                  type="button"
-                  data-flag-question={currentIndex}
-                  aria-label="Flag question for review"
-                  aria-pressed={currentFlagged}
-                  title="Flag question for review"
-                  disabled={paused}
-                  onClick={() => props.onToggleFlag(currentIndex)}
-                >
-                  <FlagIcon />
-                  <span>{currentFlagged ? 'Flagged' : 'Flag'}</span>
-                </button>
-              </div>
-            )}
+            <div className="v2-flag-actions">
+              <SoundMenuButton />
+              {props.flagsEnabled && (
+                <>
+                  <FlagJumpPopover
+                    options={flagOptions}
+                    disabled={paused}
+                    onJumpFlag={props.onJumpFlag}
+                  />
+                  <button
+                    id="v2-flag-current"
+                    className="v2-flag-toggle"
+                    type="button"
+                    data-flag-question={currentIndex}
+                    aria-label="Flag question for review"
+                    aria-pressed={currentFlagged}
+                    title="Flag question for review"
+                    disabled={paused}
+                    onClick={() => props.onToggleFlag(currentIndex)}
+                  >
+                    <FlagIcon />
+                    <span>{currentFlagged ? 'Flagged' : 'Flag'}</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
           {paused && (
             <p className="v2-pause-status" role="status">
@@ -658,7 +944,11 @@ export const QuestionPlayerView = function QuestionPlayerView({
         </div>
 
         <div className="v2-player-workspace">
-          <div className="q-body v2-player-content">
+          <div
+            className="q-body v2-player-content"
+            data-verdict={v2Verdict}
+            data-shake={v2Verdict === 'wrong' && shakeNonce > 0 ? String(shakeNonce) : undefined}
+          >
             <div id="v2-question-host" data-mora-block-render="" />
             <aside id="v2-question-visual" className="v2-question-visual" aria-label="Question visual" hidden />
           </div>

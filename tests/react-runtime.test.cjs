@@ -207,21 +207,70 @@ test('account, modules, and question-help bundles execute cleanly against shared
 
     window.MoraStudyUI.mountQuestionPlayer(app, { ...basePractice, answered: true, selected: 1 });
     assert.match(app.querySelector('.mora-player-feedback').textContent, /Correct/);
+    assert.equal(app.querySelector('.q-card').getAttribute('data-verdict'), 'correct');
     app.querySelector('.v2-help-toggle').click();
     await new Promise(resolve => setTimeout(resolve, 15));
     assert.equal(app.querySelector('#legacy-question-guide .help-wrap').getAttribute('data-open'), 'true');
 
+    // Stage U2: MoraSoundEffects API + Sound popover toggle
+    assert.ok(window.MoraSoundEffects && Object.isFrozen(window.MoraSoundEffects));
+    for (const method of ['isEnabled', 'setEnabled', 'playCorrect', 'playWrong', 'playTap']) {
+      assert.equal(typeof window.MoraSoundEffects[method], 'function');
+    }
+    assert.doesNotThrow(() => {
+      window.MoraSoundEffects.playCorrect();
+      window.MoraSoundEffects.playWrong();
+      window.MoraSoundEffects.playTap();
+    });
+    app.querySelector('.mora-sound-btn').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    const soundSwitch = app.querySelector('.mora-sound-switch');
+    assert.equal(soundSwitch.getAttribute('aria-checked'), 'true');
+    soundSwitch.click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(soundSwitch.getAttribute('aria-checked'), 'false');
+    assert.equal(window.MoraSoundEffects.isEnabled(), false);
+
+    // Stage U2: Wrong answer Try again unlocks locally without re-invoking onCommitAnswer
+    const commitsBeforeRetry = committed.length;
+    window.MoraStudyUI.mountQuestionPlayer(app, { ...basePractice, questionKey: 'q2:0:0', answered: true, selected: 0 });
+    assert.equal(app.querySelector('.q-card').getAttribute('data-verdict'), 'wrong');
+    assert.equal(app.querySelector('.v2-help-toggle').textContent, 'Get help');
+    const retryBtn = app.querySelector('.mora-retry-btn');
+    assert.ok(retryBtn, 'Try again button should appear on wrong practice answer');
+    retryBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(app.querySelector('.q-card').getAttribute('data-verdict'), null);
+    assert.equal(app.querySelector('#btnCheck').disabled, true);
+    app.querySelectorAll('.opt-btn')[1].click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    app.querySelector('#btnCheck').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.match(app.querySelector('.mora-player-feedback').textContent, /Correct/);
+    assert.equal(committed.length, commitsBeforeRetry, 'Try again local check must not double-commit saved attempt');
+
+    const jumpedFlags = [];
     window.MoraStudyUI.mountQuestionPlayer(app, {
       kind: 'v2', sessionKey: 'v2-practice', isExam: false, displayNum: 1, displayTotal: 2, pct: 0,
       timerText: '0:00', isLowCountdown: false, paused: false, flagsEnabled: true, currentIndex: 0,
-      currentFlagged: false, flagOptions: [], showPrev: false, showNext: false, showFinish: false,
+      currentFlagged: false,
+      flagOptions: [{ index: 1, label: 'Question 2', disabled: false }],
+      showPrev: false, showNext: false, showFinish: false,
       showCheck: true, checkLabel: 'Check',
-      onTogglePause() {}, onToggleFlag() {}, onJumpFlag() {}, onPrev() {}, onNext() {}, onCheck() {}, onFinish() {}
+      onTogglePause() {}, onToggleFlag() {}, onJumpFlag: idx => jumpedFlags.push(idx),
+      onPrev() {}, onNext() {}, onCheck() {}, onFinish() {}
     });
     assert.ok(app.querySelector('#v2-question-host') && app.querySelector('#btnCheck'));
-    assert.equal(window.MoraStudyUI.refreshV2Nav({ answered: true, paused: false, currentIndex: 0, total: 2, isExam: false }), true);
+    assert.equal(app.querySelector('select#v2-flag-jump'), null, 'Native <select> replaced by custom flag popover');
+    app.querySelector('#v2-flag-jump').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    app.querySelector('.mora-flag-option').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.deepEqual(jumpedFlags, [1]);
+    assert.equal(window.MoraStudyUI.refreshV2Nav({ answered: true, paused: false, currentIndex: 0, total: 2, isExam: false, verdict: 'wrong' }), true);
     assert.equal(app.querySelector('#btnCheck'), null);
     assert.ok(app.querySelector('.nav-btn.next'));
+    assert.equal(app.querySelector('.v2-player-content').getAttribute('data-verdict'), 'wrong');
 
     window.MoraStudyUI.mountResults(app, {
       kind: 'v2-results', assisted: true, gradeLabel: 'Pass', gradeColor: '#28cc75',

@@ -9,6 +9,13 @@ import { StudyPathView } from './study-ui/StudyPathView';
 import type { StudyPathViewProps } from './study-ui/StudyPathView';
 import { QuestionPlayerView } from './study-ui/QuestionPlayerView';
 import type { QuestionPlayerHandle, QuestionPlayerProps, V2FlagOptionItem } from './study-ui/QuestionPlayerView';
+import {
+  isSoundEnabled,
+  playCorrectSound,
+  playTapSound,
+  playWrongSound,
+  setSoundEnabled
+} from './study-ui/soundEffects';
 import { ResultsView } from './study-ui/ResultsView';
 import type { ResultsViewProps } from './study-ui/ResultsView';
 
@@ -113,6 +120,7 @@ function refreshV2Nav(patch: {
   isExam?: boolean;
   currentFlagged?: boolean;
   flagOptions?: V2FlagOptionItem[];
+  verdict?: 'correct' | 'wrong' | null;
 }): boolean {
   const handle = activePlayerHandle();
   if (!handle) return false;
@@ -152,5 +160,12 @@ Object.assign(window, {
     refreshV2Nav,
     isMounted,
     unmount
+  }),
+  MoraSoundEffects: Object.freeze({
+    isEnabled: isSoundEnabled,
+    setEnabled: setSoundEnabled,
+    playCorrect: playCorrectSound,
+    playWrong: playWrongSound,
+    playTap: playTapSound
   })
 });

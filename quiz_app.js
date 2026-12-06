@@ -2091,13 +2091,13 @@ function applyRoute(path, routeState) {
 function confirmLeaveActiveQuiz() {
   document.getElementById('routeLeaveQuizPrompt')?.remove();
   document.body.insertAdjacentHTML('beforeend', `
-    <div id="routeLeaveQuizPrompt" class="guest-auth-overlay">
-      <div class="guest-auth-card guest-confirm-card" role="dialog" aria-modal="true">
-        <button class="auth-close" onclick="cancelRouteLeaveQuiz()">×</button>
+    <div id="routeLeaveQuizPrompt" class="guest-auth-overlay" onclick="if(event.target===this)cancelRouteLeaveQuiz()">
+      <div class="guest-auth-card guest-confirm-card mora-exit-modal" role="dialog" aria-modal="true" aria-labelledby="moraExitModalTitle">
+        <button class="auth-close" aria-label="Keep learning" onclick="cancelRouteLeaveQuiz()">×</button>
         <div class="guest-auth-kicker">Active quiz</div>
-        <h2>Are you sure?</h2>
+        <h2 id="moraExitModalTitle">Are you sure?</h2>
         <p>Your current attempt will stop. Answer history already submitted will stay, but this running quiz will end.</p>
-        <div class="guest-auth-actions">
+        <div class="guest-auth-actions mora-exit-actions">
           <button class="primary" onclick="cancelRouteLeaveQuiz()">Keep learning</button>
           <button class="guest-primary" onclick="confirmRouteLeaveQuiz()">Quit</button>
         </div>
@@ -7303,6 +7303,7 @@ function jumpToV2Flag(picker) {
 }
 
 function revealV2Navigation() {
+  const verdict = arguments[0] || null;
   const nav = document.querySelector('#app .v2-question-nav');
   if (!nav || (state.screen !== 'quiz' && state.screen !== 'examQuiz')) return false;
   if (window.MoraStudyUI?.isMounted?.(document.getElementById('app'), 'question-player')) {
@@ -7312,7 +7313,8 @@ function revealV2Navigation() {
       currentIndex: state.current,
       total: state.questions.length,
       isExam: state.screen === 'examQuiz',
-      flagOptions: v2FlagOptionsData()
+      flagOptions: v2FlagOptionsData(),
+      ...(verdict ? { verdict } : {})
     });
     window.MoraDesktopUI?.mountStudySurface();
     window.MoraDesktopShell?.refreshSession();
@@ -7348,11 +7350,16 @@ function checkV2Answer() {
   if (q.answer?.mode === 'self_mark') {
     document.getElementById('btnCheck')?.setAttribute('hidden', '');
     v2ReactHelp?.refresh({ checked: true, paused: false, revealModel: true });
+    if (typeof syncV2VisualSlot === 'function') syncV2VisualSlot();
     return;
   }
+  const verdict = val?.isCorrect === true ? 'correct' : val?.isCorrect === false ? 'wrong' : null;
+  if (verdict === 'correct') window.MoraSoundEffects?.playCorrect?.();
+  else if (verdict === 'wrong') window.MoraSoundEffects?.playWrong?.();
   state.v2Attempt.markChecked(q.id);
   state.answered = true;
-  if (!revealV2Navigation()) {
+  if (typeof syncV2VisualSlot === 'function') syncV2VisualSlot();
+  if (!revealV2Navigation(verdict)) {
     renderApp();
     return;
   }
@@ -7445,11 +7452,39 @@ function enhanceV2QuestionHelp(host, hints, explanation, isCurrent) {
       v2ReactHelp = player.mount(helpHost, { hints, explanation, action, visualRegion }, {
         checked: checkedAtLoad, paused: state.timerPaused
       });
+      if (typeof syncV2VisualSlot === 'function') syncV2VisualSlot();
     } catch {
       if (hints) hintParent?.append(hints);
       if (explanation) explanationParent?.append(explanation);
     }
   });
+}
+
+function syncV2VisualSlot() {
+  const host = typeof document !== 'undefined' && typeof document.getElementById === 'function'
+    ? document.getElementById('v2-question-host') : null;
+  const visualRegion = typeof document !== 'undefined' && typeof document.getElementById === 'function'
+    ? document.getElementById('v2-question-visual') : null;
+  if (!host || !visualRegion || host === visualRegion || typeof visualRegion.append !== 'function') return;
+  const contentWrap = typeof visualRegion.closest === 'function' ? visualRegion.closest('.v2-player-content') : null;
+  const isAnsweredPractice = state.screen === 'quiz' && state.answered;
+  if (!isAnsweredPractice) {
+    visualRegion.hidden = true;
+    contentWrap?.removeAttribute?.('data-has-visual');
+    return;
+  }
+  const guideHost = document.getElementById('v2-question-guide');
+  const hostBlocks = typeof host.querySelectorAll === 'function'
+    ? [...host.querySelectorAll('.mq-explanation .mq-playground-block')] : [];
+  const guideBlocks = guideHost && typeof guideHost.querySelectorAll === 'function'
+    ? [...guideHost.querySelectorAll('.mq-explanation .mq-playground-block')] : [];
+  for (const block of [...hostBlocks, ...guideBlocks]) {
+    if (block.parentElement !== visualRegion) visualRegion.append(block);
+  }
+  const hasVisual = Boolean(visualRegion.children?.length);
+  visualRegion.hidden = !hasVisual;
+  if (hasVisual) contentWrap?.setAttribute?.('data-has-visual', 'true');
+  else contentWrap?.removeAttribute?.('data-has-visual');
 }
 
 function hydrateV2Question() {
@@ -7550,7 +7585,16 @@ function hydrateV2Question() {
       showHint();
     }
     window.MoraDesktopUI?.mountFigures(host);
-    if (state.answered && mode === 'practice') state.v2ResponseApi.checkAnswer();
+    if (state.answered && mode === 'practice') {
+      const val = state.v2ResponseApi.checkAnswer();
+      if (typeof syncV2VisualSlot === 'function') syncV2VisualSlot();
+      const verdict = val?.isCorrect === true ? 'correct' : val?.isCorrect === false ? 'wrong' : null;
+      if (verdict && window.MoraStudyUI?.isMounted?.(document.getElementById('app'), 'question-player')) {
+        window.MoraStudyUI.refreshV2Nav({ verdict });
+      }
+    } else if (typeof syncV2VisualSlot === 'function') {
+      syncV2VisualSlot();
+    }
     window.MoraDesktopUI?.mountStudySurface();
     if (state.timerPaused) for (const control of host.querySelectorAll('input,select,textarea,button')) control.disabled = true;
     const explanation = mode === 'practice' && q.answer.mode !== 'manual' && q.explanation?.length
