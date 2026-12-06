@@ -23,9 +23,14 @@
    let groups;
    try{groups=await Promise.all(buckets.map(bucket=>publishedContentTransport('list',{placementId:placement.placementId,bucket})));}
    catch(error){
-    const saved=await window.MoraPublishedCache?.listReady({project:SUPABASE_URL,moduleKey:key,placementId:placement.placementId});
-    if(!saved?.length)throw error;publishedComplete=false;
-    groups=buckets.map(bucket=>({moduleKey:key,placementId:placement.placementId,entries:saved.filter(e=>e.bucket===bucket).map(e=>({...e,cachedCopy:true}))}));
+    const localBlocked=typeof window!=='undefined'&&window.location?.protocol==='http:'&&(window.location.hostname==='127.0.0.1'||window.location.hostname==='localhost')&&typeof SUPABASE_URL==='string'&&/^https:\/\//.test(SUPABASE_URL)&&!/[?&]remoteContent=1(?:&|$)/.test(window.location.search||'');
+    if(localBlocked&&subject){
+     groups=buckets.map(bucket=>({moduleKey:key,placementId:placement.placementId,entries:[]}));
+    }else{
+     const saved=await window.MoraPublishedCache?.listReady({project:SUPABASE_URL,moduleKey:key,placementId:placement.placementId});
+     if(!saved?.length)throw error;publishedComplete=false;
+     groups=buckets.map(bucket=>({moduleKey:key,placementId:placement.placementId,entries:saved.filter(e=>e.bucket===bucket).map(e=>({...e,cachedCopy:true}))}));
+    }
    }
    if(!current())return null;
    const jobs=[];

@@ -18,12 +18,12 @@ import {
   Sparkles,
   X,
   ArrowLeft,
-  ChevronDown,
   Target,
   Layers,
   FileText,
   Upload
 } from 'lucide-react';
+import { MoraSelect } from './MoraSelect';
 
 // ============================================================================
 // 1. TYPESCRIPT INTERFACES
@@ -1223,71 +1223,51 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label
-                          htmlFor="mora-batch-select"
+                        <span
+                          id="mora-batch-select-label"
                           className="block text-xs font-medium text-[rgba(0,0,0,0.65)]"
                         >
                           Intake batch
-                        </label>
+                        </span>
                       </div>
-                      <div className="relative">
-                        <select
-                          id="mora-batch-select"
-                          value={settings.batch}
-                          onChange={(e) =>
-                            updateSetting(
-                              'batch',
-                              e.target.value as BatchOption
-                            )
-                          }
-                          className="w-full appearance-none pl-4 pr-10 py-2.5 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-medium text-[#140404] transition-all cursor-pointer"
-                        >
-                          <option value="" disabled>Select batch</option>
-                          {(['Batch 24', 'Batch 23', 'Batch 22', 'Batch 21'] as BatchOption[]).map(
-                            (b) => (
-                              <option key={b} value={b}>
-                                {b}
-                              </option>
-                            )
-                          )}
-                        </select>
-                        <ChevronDown className="w-4 h-4 text-[rgba(0,0,0,0.45)] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      </div>
+                      <MoraSelect
+                        id="mora-batch-select"
+                        ariaLabelledBy="mora-batch-select-label"
+                        value={settings.batch}
+                        placeholder="Select batch"
+                        options={(['Batch 24', 'Batch 23', 'Batch 22', 'Batch 21'] as BatchOption[]).map((b) => ({
+                          value: b,
+                          label: b
+                        }))}
+                        onChange={(val) => updateSetting('batch', val as BatchOption)}
+                      />
                     </div>
 
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label
-                          htmlFor="mora-semester-select"
+                        <span
+                          id="mora-semester-select-label"
                           className="block text-xs font-medium text-[rgba(0,0,0,0.65)]"
                         >
                           Current semester
-                        </label>
+                        </span>
                       </div>
-                      <div className="relative">
-                        <select
-                          id="mora-semester-select"
-                          value={settings.semester}
-                          onChange={(e) =>
-                            updateSetting(
-                              'semester',
-                              e.target.value as SemesterOption
-                            )
-                          }
-                          className="w-full appearance-none pl-4 pr-10 py-2.5 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-medium text-[#140404] transition-all cursor-pointer"
-                        >
-                          <option value="" disabled>Select semester</option>
-                          {/^Semester [5-8]$/.test(settings.semester) && <option>{settings.semester}</option>}
-                          {(
-                            ['Semester 1', 'Semester 2', 'Semester 3', 'Semester 4'] as SemesterOption[]
-                          ).map((sem) => (
-                            <option key={sem} value={sem}>
-                              {sem}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="w-4 h-4 text-[rgba(0,0,0,0.45)] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      </div>
+                      <MoraSelect
+                        id="mora-semester-select"
+                        ariaLabelledBy="mora-semester-select-label"
+                        value={settings.semester}
+                        placeholder="Select semester"
+                        options={[
+                          ...(/^Semester [5-8]$/.test(settings.semester)
+                            ? [{ value: settings.semester, label: settings.semester }]
+                            : []),
+                          ...(['Semester 1', 'Semester 2', 'Semester 3', 'Semester 4'] as SemesterOption[]).map((sem) => ({
+                            value: sem,
+                            label: sem
+                          }))
+                        ]}
+                        onChange={(val) => updateSetting('semester', val as SemesterOption)}
+                      />
                     </div>
                   </div>
 

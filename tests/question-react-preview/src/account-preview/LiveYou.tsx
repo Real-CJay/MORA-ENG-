@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Award, BarChart3, BookOpen, CloudOff, Flag, Settings, Sparkles, X, Zap } from 'lucide-react';
 import { PreviewDialog } from './PreviewDialog';
 import { BuiltInAvatarGlyph, MoraSettings, isBuiltInAvatar, type BatchOption, type MoraSettingsState } from './MoraSettings';
+import { MoraSelect } from './MoraSelect';
 import { previewBatches } from './SignInPreview';
 
 type Attempt = { completed_at: string; score: number; total: number; time_taken: number; manual_total?: number; manual_completed?: number };
@@ -356,6 +357,10 @@ export function LiveYou(props: LiveYouProps) {
 
   async function saveBatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!batchInput) {
+      setBatchError('Choose your batch.');
+      return;
+    }
     setSaving(true);
     setBatchError('');
     try {
@@ -408,10 +413,9 @@ export function LiveYou(props: LiveYouProps) {
         return 'Account details saved.';
       }}
       onSetBatch={async value => {
-        if (!data.batchAvailable) throw new Error('Batch settings are unavailable. Try again later.');
         if (data.batch !== null) throw new Error('Your intake batch is set. Ask an admin to correct it.');
         const batch = await props.setBatch(Number(value.replace('Batch ', '')));
-        setData(previous => previous && { ...previous, batch });
+        setData(previous => previous && { ...previous, batch, batchAvailable: true });
         setBatchDialog(false);
         return ('Batch ' + batch) as BatchOption;
       }}
@@ -607,11 +611,19 @@ export function LiveYou(props: LiveYouProps) {
             <header className="flex justify-between items-center gap-2"><h2 className={panelTitle}>All flagged questions ({flags.length})</h2>
               <button type="button" className={button} onClick={() => setAllFlags(false)} aria-label="Close flagged questions"><X size={16} /></button>
             </header>
-            <label className="block text-sm">Module
-              <select className="ml-2 rounded-lg border border-[#E5E5E5] px-3 py-2" value={flagModule} onChange={event => setFlagModule(event.target.value)}>
-                <option value="">All modules</option>{flagGroups.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-              </select>
-            </label>
+            <div className="space-y-1.5">
+              <span id="liveyou-flag-module-label" className="block text-sm font-medium text-[#140404]">Module</span>
+              <MoraSelect
+                ariaLabelledBy="liveyou-flag-module-label"
+                value={flagModule}
+                placeholder="All modules"
+                options={[
+                  { value: '', label: 'All modules' },
+                  ...flagGroups.map(([id, name]) => ({ value: id, label: name }))
+                ]}
+                onChange={setFlagModule}
+              />
+            </div>
             {flagModule && visibleFlags.some(flag => flag.canPractice) && (
               <button type="button" className={primary} onClick={() => props.practiceFlags(flagModule)}>Practice flagged in this module</button>
             )}
@@ -641,13 +653,19 @@ export function LiveYou(props: LiveYouProps) {
           <form onSubmit={saveBatch} className="w-full max-w-md bg-white rounded-3xl p-6 space-y-4">
             <h2 className={panelTitle}>Choose your intake batch</h2>
             <p className={secondary}>Use the batch you entered with. An admin can correct it later.</p>
-            <label className="block text-sm">Intake batch
-              <select className="mt-1 block w-full rounded-xl border border-[#E5E5E5] px-4 py-3" required value={batchInput}
-                onChange={event => setBatchInput(event.target.value)}>
-                <option value="" disabled>Choose your batch</option>
-                {previewBatches.map(option => <option value={Number(option.slice(6))} key={option}>{option}</option>)}
-              </select>
-            </label>
+            <div className="space-y-1.5">
+              <span id="liveyou-batch-dialog-label" className="block text-sm font-medium text-[#140404]">Intake batch</span>
+              <MoraSelect
+                ariaLabelledBy="liveyou-batch-dialog-label"
+                value={batchInput}
+                placeholder="Choose your batch"
+                options={previewBatches.map(option => ({
+                  value: String(Number(option.slice(6))),
+                  label: option
+                }))}
+                onChange={setBatchInput}
+              />
+            </div>
             {batchError && <p className="text-sm text-[#B91C1C]" role="alert">{batchError}</p>}
             <div className="flex gap-2 justify-end"><button className={button} disabled={saving} type="button" onClick={dismissBatch}>Skip for now</button>
               <button className={primary} disabled={saving} type="submit">Save batch</button></div>

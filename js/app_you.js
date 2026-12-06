@@ -38,7 +38,9 @@
     const entries = [], texts = new Map();
     const bundled = subject && !subject._remoteContent && (subject._questionsLoaded || window.MoraSubjectData?.isSubjectLoaded(key)) ? subject : null;
     const complete = locations.length === 1 && (!!authored || !!bundled);
-    if (!authored?.units?.length && !authored?.papers?.length) return { subject: bundled, entries, texts, authored, location, complete };
+    const localBlocked = window.location?.protocol === 'http:' && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') &&
+      typeof SUPABASE_URL === 'string' && /^https:\/\//.test(SUPABASE_URL) && !/[?&]remoteContent=1(?:&|$)/.test(window.location.search || '');
+    if (!authored?.units?.length && !authored?.papers?.length || (localBlocked && bundled)) return { subject: bundled, entries, texts, authored, location, complete };
     const groups = await Promise.all(buckets.map(bucket => publishedContentTransport('list', { placementId: location.placementId, bucket })));
     current();
     const allowed = new Map(buckets.map(bucket => [bucket, new Map((bucket === 'pastPaper' ? authored.papers : authored.units).map(row => [row.id, row.label]))]));
@@ -125,7 +127,15 @@
       if (owner !== getUserId() || generation !== authGeneration) throw Error('Account changed');
       return _sb.rpc('set_student_intake', { p_batch: batch, ...(student ? { p_student: student } : {}) });
     });
-    if (error || !intakeOptions.includes(data) || owner !== getUserId() || generation !== authGeneration) throw Error('Intake could not be saved');
+    if (error) {
+      if (error.code === 'PGRST202' || error.code === 'PGRST205' || /set_student_intake|student_intakes|schema cache/i.test(String(error.message || ''))) {
+        throw Error('Batch setup needs the student_intakes Supabase migration to be applied first.');
+      }
+      throw Error('Intake could not be saved');
+    }
+    if (!intakeOptions.includes(data) || owner !== getUserId() || generation !== authGeneration) throw Error('Intake could not be saved');
+    intakeTableMissing = false;
+    try { const k = intakeMissingKey(); if (k) sessionStorage.removeItem(k); } catch (_) {}
     return data;
   }
 

@@ -161,6 +161,8 @@
   const glyph = completed?'m-8 0 5 5 11-11':paper?'M-7-9H3l4 4V9H-7ZM3-9v4h4M-3 1h6m-6 4h6':'M-9 6h7l2 3 2-3h7V-7H3L0-4l-3-3h-6ZM0-4V9';
   return `<span class="mora-path-footprint"><svg class="mora-path-platform" viewBox="0 0 142 100" aria-hidden="true" focusable="false">
    <ellipse class="mora-path-shadow" cx="72" cy="78" rx="59" ry="11" fill="#19191916"/>
+   <ellipse class="mora-path-glow-halo" cx="71" cy="56" rx="68" ry="36"/>
+   <ellipse class="mora-path-glow-ring" cx="71" cy="56" rx="63" ry="33"/>
    <g class="mora-path-body">
     <path class="mora-path-edge" d="M15 53h112v11c0 15-25 27-56 27S15 79 15 64Z"/><path class="mora-path-facet" d="M15 57 36 65l-4 16q-17-7-17-17Zm82 16 30-16v7q0 11-22 20Z"/>
     <ellipse class="mora-path-face" cx="71" cy="53" rx="56" ry="29"/><ellipse class="mora-path-rim" cx="71" cy="48" rx="47" ry="23"/>
@@ -175,6 +177,8 @@
   }).join(' ');
   return `<span class="mora-path-footprint"><svg class="mora-path-platform" viewBox="0 0 142 100" aria-hidden="true" focusable="false">
    <ellipse class="mora-path-shadow" cx="71" cy="79" rx="60" ry="10" fill="#19191916"/>
+   <ellipse class="mora-path-glow-halo" cx="71" cy="56" rx="68" ry="36"/>
+   <ellipse class="mora-path-glow-ring" cx="71" cy="56" rx="63" ry="33"/>
    <g class="mora-path-body">
     <polygon points="${teeth}" class="mora-path-edge" transform="translate(0 10)"/>
     <polygon points="${teeth}" class="mora-path-face"/>
@@ -255,7 +259,7 @@
   }
   let pinScrollY=Infinity;
   function updatePins(){
-   const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0))+(window.innerWidth>660?40:8);
+   const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0))+(window.innerWidth>660?44:8);
    page.style.setProperty('--path-pin',`${top}px`);
    pinScrollY=layout.getBoundingClientRect().top+window.scrollY-top;
    page.toggleAttribute('data-path-scrolled',window.scrollY>=pinScrollY);
@@ -265,7 +269,7 @@
    scrollFrame=window.requestAnimationFrame(()=>{
     scrollFrame=undefined;
     page.toggleAttribute('data-path-scrolled',window.scrollY>=pinScrollY);
-    if(performance.now()<programmaticScrollUntil){
+    if(Date.now()<programmaticScrollUntil){
      if(dockScrollY!==undefined)dockScrollY=window.scrollY;
      return;
     }
@@ -312,6 +316,20 @@
     }).join(' ')}`);
    }
   }
+  function centerNode(target, expectDockOpen){
+   if(!target||!toolbar)return;
+   const dock=pane?.querySelector('.mora-path-dock');
+   const openDock=dock&&!dock.hidden?dock:null;
+   const rect=target.getBoundingClientRect();
+   const top=toolbar.getBoundingClientRect().bottom+16;
+   const bottomLimit=(openDock?.getBoundingClientRect().top??(expectDockOpen?window.innerHeight-172:window.innerHeight))-16;
+   const anchorY=top+(bottomLimit-top)*0.44;
+   const delta=(rect.top+rect.height*0.5)-anchorY;
+   if(Math.abs(delta)<=8)return;
+   const isReduced=reduced();
+   programmaticScrollUntil=Date.now()+(isReduced?120:750);
+   window.scrollBy({top:delta,behavior:isReduced?'auto':'smooth'});
+  }
   function select(button,keyboard=false,silent=false){
    if(!button){page.dispatchEvent(new window.CustomEvent('mora-path-selection',{detail:{button:null}}));return;}
    memory[pane.dataset.pathPane]=button.dataset.pathKey;
@@ -326,9 +344,11 @@
     dock.hidden=silent;
     if(!silent&&entering&&!reduced()&&typeof dock.animate==='function')dock.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
     dockScrollY=window.scrollY;
+    programmaticScrollUntil=Math.max(programmaticScrollUntil,Date.now()+300);
     if(keyboard)dock.querySelector('[data-path-actions]:not([hidden]) button')?.focus({preventScroll:true});
    }
    page.dispatchEvent(new window.CustomEvent('mora-path-selection',{detail:{button}}));
+   if(!silent&&typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(()=>centerNode(button,true));
   }
   function switchMode(mode){
    const old=pane, box=old?.getBoundingClientRect(), frame=page.getBoundingClientRect();
@@ -379,7 +399,7 @@
    else if(below>0)delta=below;
    if(Math.abs(delta)>2){
     const isReduced=reduced();
-    programmaticScrollUntil=performance.now()+(isReduced?120:650);
+    programmaticScrollUntil=Date.now()+(isReduced?120:650);
     window.scrollBy({top:delta,behavior:isReduced?'auto':'smooth'});
    }
   });

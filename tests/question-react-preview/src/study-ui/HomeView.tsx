@@ -31,6 +31,8 @@ export interface HomeModuleViewModel {
   previewTopics: HomeTopicItem[];
   hasTopics: boolean;
   loadState: 'idle' | 'loading' | 'ready' | 'error';
+  questionCount?: number | null;
+  historyUnavailable?: boolean;
   coverage: HomeCoverage | null;
 }
 
@@ -531,7 +533,17 @@ export function HomeView(props: HomeViewProps) {
     const contextSuffix = module.mixed ? 'Mixed practice' : module.topicNumber ? `Topic ${module.topicNumber}` : '';
     const loading = module.loadState === 'loading';
     const failed = module.loadState === 'error';
-    const cov = module.coverage;
+    const cov =
+      module.coverage ||
+      (!loading &&
+      !offline &&
+      !failed &&
+      !module.historyUnavailable &&
+      typeof module.questionCount === 'number' &&
+      Number.isFinite(module.questionCount)
+        ? { attempted: 0, total: module.questionCount, percent: 0 }
+        : null);
+    const unavailable = !cov && (failed || !!module.historyUnavailable);
 
     return (
       <article className="study-home-continue home-module-card" style={cardStyle}>
@@ -573,11 +585,20 @@ export function HomeView(props: HomeViewProps) {
                 )}
               </>
             ) : (
-              <div className="mora-fallback" data-tone={offline ? 'offline' : 'unavailable'}>
+              <div className="mora-fallback" data-tone={offline ? 'offline' : unavailable ? 'unavailable' : 'empty'}>
                 <span className="mora-status-icon" aria-hidden="true" />
                 <span className="mora-status-copy" role="status">
-                  <strong>{loading ? 'Syncing your progress…' : offline ? 'Offline mode' : 'Progress unavailable'}</strong>
+                  <strong>
+                    {loading
+                      ? 'Syncing your progress…'
+                      : offline
+                        ? 'Offline mode'
+                        : unavailable
+                          ? 'Progress unavailable'
+                          : 'No progress yet'}
+                  </strong>
                   {!loading && offline && <small>Reconnect to check your progress.</small>}
+                  {!loading && !offline && !unavailable && <small>Start practicing to track your progress.</small>}
                 </span>
                 {failed && (
                   <button type="button" data-home-inventory-retry="" onClick={onRetryInventory}>

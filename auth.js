@@ -1970,8 +1970,10 @@ async function dbLoadLearningSnapshot(force = false) {
       checkCurrent();
       const snap = lpAggregateLearning(profile, sessions, perfRes.data || [], answersRes.data || [], achRes.data || []);
       // Presentation-only identities from the existing read, not session totals or new storage.
+      const localRegradeBlocked = typeof window !== 'undefined' && window.location?.protocol === 'http:' && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') && typeof SUPABASE_URL === 'string' && /^https:\/\//.test(SUPABASE_URL) && !/[?&]remoteContent=1(?:&|$)/.test(window.location.search || '');
+      const activePending = localRegradeBlocked ? pending.filter(op => op.type !== 'regrade_attempt') : pending;
       snap.homePerformance = { rows: perfRes.data || [], complete: (perfRes.data || []).length < 20000,
-        pendingModules: [...new Set(pending.map(op=>op.payload?.moduleKey||op.payload?.subject).filter(Boolean))],
+        pendingModules: [...new Set(activePending.map(op=>op.payload?.moduleKey||op.payload?.subject).filter(Boolean))],
         publishedModules: [...new Set([...(v2Res.data || []).map(row=>row.module_key),
           ...pending.filter(op=>op.type==='v2_session').map(op=>op.payload.moduleKey)])] };
       checkCurrent();

@@ -47,6 +47,8 @@ function PlatformFootprint({ completed, paper, mixed }: { completed?: boolean; p
       <span className="mora-path-footprint">
         <svg className="mora-path-platform" viewBox="0 0 142 100" aria-hidden="true" focusable="false">
           <ellipse className="mora-path-shadow" cx="71" cy="79" rx="60" ry="10" fill="#19191916" />
+          <ellipse className="mora-path-glow-halo" cx="71" cy="56" rx="68" ry="36" />
+          <ellipse className="mora-path-glow-ring" cx="71" cy="56" rx="63" ry="33" />
           <g className="mora-path-body">
             <polygon points={MIXED_TEETH} className="mora-path-edge" transform="translate(0 10)" />
             <polygon points={MIXED_TEETH} className="mora-path-face" />
@@ -71,6 +73,8 @@ function PlatformFootprint({ completed, paper, mixed }: { completed?: boolean; p
     <span className="mora-path-footprint">
       <svg className="mora-path-platform" viewBox="0 0 142 100" aria-hidden="true" focusable="false">
         <ellipse className="mora-path-shadow" cx="72" cy="78" rx="59" ry="11" fill="#19191916" />
+        <ellipse className="mora-path-glow-halo" cx="71" cy="56" rx="68" ry="36" />
+        <ellipse className="mora-path-glow-ring" cx="71" cy="56" rx="63" ry="33" />
         <g className="mora-path-body">
           <path className="mora-path-edge" d="M15 53h112v11c0 15-25 27-56 27S15 79 15 64Z" />
           <path className="mora-path-facet" d="M15 57 36 65l-4 16q-17-7-17-17Zm82 16 30-16v7q0 11-22 20Z" />
@@ -353,7 +357,7 @@ export function StudyPathView(props: StudyPathViewProps) {
     let pinScrollY = Number.POSITIVE_INFINITY;
 
     const updatePins = () => {
-      const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0)) + (window.innerWidth > 660 ? 40 : 8);
+      const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0)) + (window.innerWidth > 660 ? 44 : 8);
       page.style.setProperty('--path-pin', `${top}px`);
       pinScrollY = layout.getBoundingClientRect().top + window.scrollY - top;
       page.toggleAttribute('data-path-scrolled', window.scrollY >= pinScrollY);
@@ -400,19 +404,26 @@ export function StudyPathView(props: StudyPathViewProps) {
     setMode(nextMode);
   }
 
-  const scrollTargetIntoView = useCallback((target: HTMLElement, expectDockOpen: boolean) => {
+  const scrollTargetIntoView = useCallback((target: HTMLElement, expectDockOpen: boolean, center = false) => {
     if (!toolbarRef.current) return;
     const dock = mode === 'mastery' ? masteryDockRef.current : archivesDockRef.current;
     const openDock = dock && !dock.hidden ? dock : null;
     const rect = target.getBoundingClientRect();
     const top = toolbarRef.current.getBoundingClientRect().bottom + 16;
-    const bottomLimit = (openDock?.getBoundingClientRect().top ?? (expectDockOpen ? window.innerHeight - 168 : window.innerHeight)) - 16;
+    const bottomLimit = (openDock?.getBoundingClientRect().top ?? (expectDockOpen ? window.innerHeight - 172 : window.innerHeight)) - 16;
     let delta = 0;
-    if (rect.top < top) delta = rect.top - top;
-    else if (rect.bottom > bottomLimit) delta = rect.bottom - bottomLimit;
-    if (Math.abs(delta) <= 2) return;
+    if (center) {
+      const anchorY = top + (bottomLimit - top) * 0.44;
+      delta = (rect.top + rect.height * 0.5) - anchorY;
+    } else if (rect.top < top) {
+      delta = rect.top - top;
+    } else if (rect.bottom > bottomLimit) {
+      delta = rect.bottom - bottomLimit;
+    }
+    const threshold = center ? 8 : 2;
+    if (Math.abs(delta) <= threshold) return;
     const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    programmaticScrollUntilRef.current = performance.now() + (reduced ? 120 : 650);
+    programmaticScrollUntilRef.current = performance.now() + (reduced ? 120 : 750);
     window.scrollBy({ top: delta, behavior: reduced ? 'auto' : 'smooth' });
   }, [mode]);
 
@@ -422,11 +433,11 @@ export function StudyPathView(props: StudyPathViewProps) {
       setSelectedMastery(key);
       setMasteryDockOpen(true);
       dockScrollYRef.current = window.scrollY;
-      programmaticScrollUntilRef.current = Math.max(programmaticScrollUntilRef.current, performance.now() + 260);
+      programmaticScrollUntilRef.current = Math.max(programmaticScrollUntilRef.current, performance.now() + 300);
       if (sameKey) dispatchSelectionEvent(paneMode, key);
       requestAnimationFrame(() => {
         const node = nodeRefs.current.mastery.get(key);
-        if (node) scrollTargetIntoView(node, true);
+        if (node) scrollTargetIntoView(node, true, true);
         if (fromKeyboard) {
           masteryDockRef.current?.querySelector<HTMLButtonElement>('[data-path-actions]:not([hidden]) button')?.focus({
             preventScroll: true
@@ -439,7 +450,7 @@ export function StudyPathView(props: StudyPathViewProps) {
       if (sameKey) dispatchSelectionEvent(paneMode, key);
       requestAnimationFrame(() => {
         const node = nodeRefs.current.archives.get(key);
-        if (node) scrollTargetIntoView(node, true);
+        if (node) scrollTargetIntoView(node, true, true);
       });
     }
   }

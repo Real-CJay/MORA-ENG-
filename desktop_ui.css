@@ -445,6 +445,25 @@ body[data-desktop-app=true][data-desktop-screen=admin] #app {
 #admin-panel :is(.ca-editor,.mora-admin-card,#mora-januda-admin,#mora-content-upload) :is(input:not([type=checkbox],[type=radio]),select,textarea) {
   border:1px solid var(--admin-border-strong); border-radius:14px; background:var(--admin-surface); color:var(--admin-ink); padding:8px 12px;
 }
+#app select:not(.mora-raw-select) {
+  appearance:none;
+  padding:8px 34px 8px 14px;
+  border:1px solid rgba(0,0,0,0.12);
+  border-radius:14px;
+  background-color:#fafafa;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23595959' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:right 10px center;
+  background-size:16px 16px;
+  color:#140404;
+  font-family:'Mora Inter',Arial,sans-serif;
+  font-size:13.5px;
+  font-weight:500;
+  cursor:pointer;
+  transition:border-color 150ms ease, background-color 150ms ease;
+}
+#app select:not(.mora-raw-select):hover { border-color:rgba(0,0,0,0.28); }
+#app select:not(.mora-raw-select):focus { background-color:#fff; border-color:#140404; outline:none; }
 #admin-panel :is(.ca-editor,.mora-admin-card,#mora-januda-admin,#mora-content-upload) :is(input:not([type=checkbox],[type=radio]),select,textarea):focus {
   background:#fff; border-color:var(--admin-ink);
 }
@@ -518,19 +537,35 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-modes button { min-height:46px; padding:6px; border:1px solid transparent; border-radius:11px; background:#fff; font:650 15px/20px 'Mora Inter',Arial,sans-serif; color:#666; cursor:pointer; }
 .mora-path-modes button[aria-pressed=true] { background:var(--path-tint); color:var(--path-deep); }
 .mora-path-track { position:relative; isolation:isolate; }
-.mora-path-track ol { margin:8px 0 0; padding:0; list-style:none; }
+.mora-path-track ol { margin:0; padding:56px 0 48px; list-style:none; }
 .mora-path-track li { padding:0 8px 0 var(--bend,15%); }
 .mora-path-track li[data-path-bend='1'] { --bend:5%; }
 .mora-path-track li[data-path-bend='2'] { --bend:26%; }
 .mora-path-track li[data-path-bend='3'] { --bend:35%; }
 .mora-path-connector { position:absolute; inset:0; z-index:-1; width:100%; height:100%; pointer-events:none; }
 .mora-path-connector path { fill:none; stroke:var(--path-rim); stroke-width:2; stroke-dasharray:3 8; stroke-linecap:round; }
-.mora-path-node { display:grid; width:fit-content; max-width:100%; min-height:158px; grid-template-columns:142px minmax(0,230px); gap:20px; align-items:center; padding:24px 8px 4px 0; border:0; border-radius:18px; background:transparent; color:#191919; font:inherit; text-align:left; cursor:pointer; }
-.mora-path-node strong { display:block; font-size:17px; line-height:24px; overflow-wrap:anywhere; }
-.mora-path-node small { display:block; color:#666; line-height:19px; }
+.mora-path-node { display:grid; width:fit-content; max-width:100%; min-height:176px; grid-template-columns:142px minmax(0,230px); gap:20px; align-items:center; padding:24px 8px 4px 0; border:0; border-radius:18px; background:transparent; color:#191919; font:inherit; text-align:left; cursor:pointer; }
+.mora-path-node strong { display:block; font-size:17px; line-height:24px; overflow-wrap:anywhere; transition:color 200ms ease; }
+.mora-path-node small { display:block; color:#666; line-height:19px; transition:color 200ms ease; }
 .mora-path-node .mora-path-completed { color:#14532d; }
+.mora-path-node[aria-pressed=false] strong { color:#555861; }
+.mora-path-node[aria-pressed=false] small:not(.mora-path-completed) { color:#888c94; }
 .mora-path-node:is(:focus-visible,[aria-pressed=true],[data-path-hover]) strong { color:var(--path-deep); }
-.mora-path-platform { display:block; width:142px; height:100px; }
+.mora-path-node[aria-pressed=true] small:not(.mora-path-completed) { color:#555; }
+.mora-path-platform { display:block; width:142px; height:100px; overflow:visible; transition:opacity 240ms ease, filter 240ms ease; }
+.mora-path-node[aria-pressed=false] .mora-path-platform { opacity:.60; filter:saturate(.52) brightness(1.08); }
+.mora-path-node[aria-pressed=false]:has(.mora-path-completed) .mora-path-platform { opacity:.76; filter:saturate(.72) brightness(1.04); }
+.mora-path-node[aria-pressed=false]:is([data-path-hover],:focus-visible) .mora-path-platform { opacity:.88; filter:saturate(.85) brightness(1.02); }
+.mora-path-node[aria-pressed=true] .mora-path-platform { opacity:1; filter:saturate(1.08); }
+.mora-path-glow-halo,.mora-path-glow-ring { transform-box:fill-box; transform-origin:center; transform:scale(.9); opacity:0; pointer-events:none; transition:opacity 260ms ease, transform 280ms cubic-bezier(.22,.8,.3,1); }
+.mora-path-glow-halo { fill:color-mix(in srgb,var(--path-accent) 16%,transparent); stroke:color-mix(in srgb,var(--path-accent) 34%,transparent); stroke-width:1.5; }
+.mora-path-glow-ring { fill:none; stroke:var(--path-accent); stroke-width:3.2; }
+@keyframes moraPathRingPulse {
+  0%,100% { transform:scale(1); opacity:.86; }
+  50% { transform:scale(1.045); opacity:1; }
+}
+.mora-path-node[aria-pressed=true] .mora-path-glow-halo { opacity:1; transform:scale(1); animation:moraPathRingPulse 2.6s ease-in-out infinite; }
+.mora-path-node[aria-pressed=true] .mora-path-glow-ring { opacity:.92; transform:scale(1); filter:drop-shadow(0 0 7px color-mix(in srgb,var(--path-accent) 62%,transparent)); animation:moraPathRingPulse 2.6s ease-in-out infinite; }
 .mora-path-body,.mora-path-shadow { transform-box:fill-box; transform-origin:center; transition:transform 280ms cubic-bezier(.22,.8,.3,1), opacity 280ms ease; }
 .mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-body { transform:translateY(-6px) scale(1.06); }
 .mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-shadow { transform:scale(1.08,.92); opacity:.68; }
@@ -539,6 +574,7 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-custom .mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-body { transform:translateY(-6px) scale(1.08); }
 @media (hover:hover) and (pointer:fine) {
   .mora-path-node:not([data-react-platform]):hover strong { color:var(--path-deep); }
+  .mora-path-node[aria-pressed=false]:not([data-react-platform]):hover .mora-path-platform { opacity:.88; filter:saturate(.85) brightness(1.02); }
   .mora-path-node:not([data-react-platform]):hover .mora-path-body { transform:translateY(-6px) scale(1.06); }
   .mora-path-node:not([data-react-platform]):hover .mora-path-shadow { transform:scale(1.08,.92); opacity:.68; }
   .mora-path-custom .mora-path-node:not([data-react-platform]):hover .mora-path-body { transform:translateY(-6px) scale(1.08); }
@@ -604,9 +640,10 @@ body:has(.mora-module-path) .nav-bar #nav-back { display:none!important; }
   .mora-path-info h1 { font-size:24px; }
   .mora-path-info dl { clear:both; column-gap:12px; margin-top:12px; padding-top:10px; }
   .mora-path-info dt { font-size:12px; }
+  .mora-path-track ol { padding:36px 0 40px; }
   .mora-path-track li[data-path-bend='2'] { --bend:20%; }
   .mora-path-track li[data-path-bend='3'] { --bend:28%; }
-  .mora-path-node { min-height:132px; grid-template-columns:94px minmax(0,1fr); }
+  .mora-path-node { min-height:146px; grid-template-columns:94px minmax(0,1fr); }
   .mora-path-node strong { font-size:15px; line-height:20px; }
   .mora-path-platform { width:94px; height:70px; }
   .mora-path-dock { bottom:env(safe-area-inset-bottom,0px); padding:10px 66px 10px 10px; border-radius:16px; }
@@ -615,7 +652,8 @@ body:has(.mora-module-path) .nav-bar #nav-back { display:none!important; }
   body:has(.mora-module-path [data-path-pane]:not([hidden]) .mora-path-dock:not([hidden])) .chat-toggle { right:18px!important; }
 }
 @media(prefers-reduced-motion:reduce){
-  .mora-path-back,.mora-path-back svg,.mora-path-platform,.mora-path-body,.mora-path-shadow { transition:none; }
+  .mora-path-back,.mora-path-back svg,.mora-path-platform,.mora-path-body,.mora-path-shadow,.mora-path-glow-halo,.mora-path-glow-ring { transition:none; }
+  .mora-path-node[aria-pressed=true] :is(.mora-path-glow-halo,.mora-path-glow-ring) { animation:none; }
   .mora-path-node:is(:hover,:active,[data-path-hover]) .mora-path-body { transform:none; }
   .mora-path-node:is(:hover,:active,[data-path-hover]) .mora-path-shadow { transform:none; opacity:1; }
 }

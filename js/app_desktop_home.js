@@ -168,12 +168,16 @@
     const preview=window.MoraHomeModel?.windowTopics(topics,topic?.key)||topics.slice(0,4);
     const rows=preview.map(t=>'<button type="button" data-home-topic="'+escape(t.key)+'" aria-pressed="'+(chosen===t.key)+'">'+topicPlatform(chosen===t.key)+'<span class="home-topic-label">'+escape(t.label)+'</span><i aria-label="'+(t.completed?'All questions attempted':'Available')+'">'+(t.completed?'✓':'')+'</i></button>').join('')+
       (topics.length?'<button type="button" data-home-topic="mixed" aria-pressed="'+mixed+'">'+topicPlatform(mixed)+'<span class="home-topic-label">Mixed practice</span><i aria-hidden="true"></i></button>':'');
-    const progress = c
-      ? '<div><span>PROGRESS</span><strong>'+number(c.attempted)+' / '+number(c.total)+' Q’S</strong></div>'+meter(c.percent,'Progress')+
+    const displayCoverage = c || (!loading && !offline && !failed && !module.historyUnavailable && Number.isFinite(module.questionCount)
+      ? { attempted: 0, total: module.questionCount, percent: 0 }
+      : null);
+    const unavailable = !displayCoverage && (failed || module.historyUnavailable);
+    const progress = displayCoverage
+      ? '<div><span>PROGRESS</span><strong>'+number(displayCoverage.attempted)+' / '+number(displayCoverage.total)+' Q’S</strong></div>'+meter(displayCoverage.percent,'Progress')+
         (failed?'<p class="home-progress-status" role="status">Previously loaded progress <button type="button" data-home-inventory-retry>Retry</button></p>':'')
-      : '<div class="mora-fallback" data-tone="'+(offline?'offline':'unavailable')+'"><span class="mora-status-icon" aria-hidden="true"></span>'+
-        '<span class="mora-status-copy" role="status"><strong>'+(loading?'Syncing your progress…':offline?'Offline mode':'Progress unavailable')+
-        '</strong>'+(!loading&&offline?'<small>Reconnect to check your progress.</small>':'')+'</span>'+
+      : '<div class="mora-fallback" data-tone="'+(offline?'offline':unavailable?'unavailable':'empty')+'"><span class="mora-status-icon" aria-hidden="true"></span>'+
+        '<span class="mora-status-copy" role="status"><strong>'+(loading?'Syncing your progress…':offline?'Offline mode':unavailable?'Progress unavailable':'No progress yet')+
+        '</strong>'+(!loading&&offline?'<small>Reconnect to check your progress.</small>':!loading&&!unavailable?'<small>Start practicing to track your progress.</small>':'')+'</span>'+
         (failed?'<button type="button" data-home-inventory-retry>Retry</button>':'')+'</div>';
     const topicState = loading
       ? '<p class="study-menu-status" role="status">Preparing your topics…</p><div class="home-topics-skeleton" aria-hidden="true"></div>'
@@ -273,6 +277,8 @@
         previewTopics: preview.map(t => ({ key: String(t.key), unitKey: t.unitKey, label: t.label, completed: !!t.completed })),
         hasTopics: topics.length > 0,
         loadState: loads.get(m.key) || 'idle',
+        questionCount: Number.isFinite(m.questionCount) ? Number(m.questionCount) : null,
+        historyUnavailable: !!m.historyUnavailable,
         coverage: c ? { attempted: Number(c.attempted) || 0, total: Number(c.total) || 0, percent: Number(c.percent) || 0 } : null
       };
     });

@@ -11,9 +11,9 @@ import {
   Lock,
   User,
   TrendingUp,
-  CheckCircle2,
-  ChevronDown
+  CheckCircle2
 } from 'lucide-react';
+import { MoraSelect } from './MoraSelect';
 import moraWordmark from '../../../../assets/mora-design/v1/mora-crest.webp';
 
 // ============================================================================
@@ -744,26 +744,21 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             {mode === 'signup' ? (
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="preview-batch" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
+                  <span id="preview-batch-label" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
                     Your intake batch
-                  </label>
+                  </span>
                   <span className="text-[11px] text-[rgba(0,0,0,0.42)]">
                     Used for Batch League
                   </span>
                 </div>
-                <div className="relative">
-                  <select
-                    id="preview-batch"
-                    required
-                    value={batch}
-                    onChange={(event) => setBatch(event.target.value as BatchOption | '')}
-                    className="w-full appearance-none rounded-2xl border border-[rgba(0,0,0,0.08)] bg-[#F8F8F8] px-4 py-3 pr-10 text-sm text-[#140404] focus:border-[#15B441] focus:bg-white"
-                  >
-                    <option value="" disabled>Choose your batch</option>
-                    {previewBatches.map((option) => <option key={option}>{option}</option>)}
-                  </select>
-                  <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-[#666666]" />
-                </div>
+                <MoraSelect
+                  id="preview-batch"
+                  ariaLabelledBy="preview-batch-label"
+                  value={batch}
+                  placeholder="Choose your batch"
+                  options={previewBatches.map((option) => ({ value: option, label: option }))}
+                  onChange={(value) => setBatch(value as BatchOption | '')}
+                />
               </div>
             ) : null}
 
