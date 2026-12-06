@@ -45,21 +45,22 @@
   const valid=()=>host.isConnected&&textarea.isConnected&&current();
   const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   const box=node('details');box.className='math-authoring';const summary=node('summary','Math & symbol toolbar');box.append(summary);
-  box.style.cssText='margin:.8rem 0;padding:.8rem;border:1px solid var(--border,#59678e);border-radius:8px;';
   box.append(node('p','Choose a formula or type any supported KaTeX command. Place the JSON cursor in a question text or math string, then insert.'));
   const controls=node('div'),category=node('select'),search=node('input'),list=node('select');
+  controls.className='math-authoring-controls';
   category.setAttribute('aria-label','Math category');search.setAttribute('aria-label','Find a math symbol or command');search.placeholder='Search: integral, matrix, alpha…';
   const all=root.MoraMathCatalogue?.examples||[],categories=[...new Set(all.map(x=>x.category))].sort();
   for(const name of ['All functions',...categories]){const option=node('option',name);option.value=name;category.append(option);}
-  list.setAttribute('aria-label','Formula templates');list.size=7;list.style.cssText='display:block;width:100%;max-width:100%;font-family:monospace;';
-  const quick=node('div');quick.setAttribute('aria-label','Common formulas');
-  controls.append(category,search);const count=node('p');box.append(quick,controls,count,list);
-  const label=node('label','LaTeX expression'),input=node('textarea');input.setAttribute('aria-label','LaTeX expression');input.value='\\frac{a}{b}';input.rows=3;
-  input.style.cssText='display:block;width:100%;box-sizing:border-box;font-family:monospace;';label.append(input);box.append(label);
-  const displayLabel=node('label'),display=node('input');display.type='checkbox';display.checked=true;displayLabel.append(display,document.createTextNode(' Display equation on its own line'));box.append(displayLabel);
-  const preview=node('div'),status=node('p'),button=node('button','Insert equation into JSON');preview.className='mora-math-output';preview.setAttribute('aria-label','Equation preview');status.setAttribute('role','status');
-  preview.style.cssText='padding:1rem;overflow:auto;min-height:3rem;';button.type='button';box.append(preview,button,status);
-  const link=node('a','KaTeX supported-functions reference');link.href='https://katex.org/docs/supported.html';link.target='_blank';link.rel='noopener noreferrer';box.append(link);host.append(box);
+  list.className='math-authoring-list';
+  list.setAttribute('aria-label','Formula templates');list.size=7;
+  const quick=node('div');quick.className='math-authoring-quick';quick.setAttribute('aria-label','Common formulas');
+  controls.append(category,search);const count=node('p');count.className='math-authoring-count';box.append(quick,controls,count,list);
+  const label=node('label','LaTeX expression'),input=node('textarea');label.className='math-authoring-latex';input.setAttribute('aria-label','LaTeX expression');input.value='\\frac{a}{b}';input.rows=3;
+  label.append(input);box.append(label);
+  const displayLabel=node('label'),display=node('input');displayLabel.className='math-authoring-toggle';display.type='checkbox';display.checked=true;displayLabel.append(display,document.createTextNode(' Display equation on its own line'));box.append(displayLabel);
+  const preview=node('div'),status=node('p'),button=node('button','Insert equation into JSON');preview.className='mora-math-output math-authoring-preview';preview.setAttribute('aria-label','Equation preview');status.setAttribute('role','status');
+  button.type='button';button.className='studio-ui-button studio-ui-primary math-authoring-insert';box.append(preview,button,status);
+  const link=node('a','KaTeX supported-functions reference');link.className='math-authoring-link';link.href='https://katex.org/docs/supported.html';link.target='_blank';link.rel='noopener noreferrer';box.append(link);host.append(box);
   let ready=false,timer,generation=0;
   function invalidate(){ready=false;button.disabled=true;generation++;}
   async function render(){

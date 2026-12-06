@@ -64,12 +64,17 @@
     return '<section id="mora-admin-security"><h2 class="mora-admin-page-title">Security</h2>' +
       '<p class="mora-admin-description">Manage authenticator access and review the backend policy.</p>' +
       '<div class="mora-admin-grid admin-security-grid"><section class="mora-admin-card">' +
-      '<h3>Authenticator</h3><p>Use an authenticator app for a second verification step.</p>' +
-      '<div data-factors></div><button type="button" data-enroll>Add authenticator</button>' +
+      '<div class="mora-admin-card-head"><div><h3>Authenticator</h3>' +
+      '<p>Use an authenticator app for a second verification step.</p></div>' +
+      '<span class="mora-admin-icon-badge" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span></div>' +
+      '<div data-factors></div><button type="button" class="mora-admin-primary" data-enroll>Add authenticator</button>' +
       '<div data-setup></div><p data-message role="status" aria-live="polite"></p>' +
-      '<p>Enrollment signs out other sessions after verification.</p></section>' +
-      '<div class="mora-admin-stack"><section class="mora-admin-card"><h3>Backend policy</h3>' +
-      '<span class="mora-admin-status is-pending" data-verdict>Checking policy</span>' +
+      '<p class="mora-admin-footnote">Enrollment signs out other sessions after verification.</p></section>' +
+      '<div class="mora-admin-stack"><section class="mora-admin-card">' +
+      '<div class="mora-admin-card-heading"><h3>Backend policy</h3>' +
+      '<span class="mora-admin-status is-pending" data-verdict>Checking policy</span></div>' +
       '<p data-policy role="status">Checking backend policy…</p></section>' +
       '<section class="mora-admin-card"><h3>Recovery and status</h3>' +
       '<p>Keep secure backup access to your authenticator. Password reset does not remove MFA.</p>' +

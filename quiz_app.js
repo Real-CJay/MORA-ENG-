@@ -2243,8 +2243,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=213'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=213') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=214'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=214') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -4990,7 +4990,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=213');
+    const renderer=await import('/js/question_renderer.js?v=214');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -5430,17 +5430,17 @@ function adminConfirmResetHistory(userId, displayName) {
   document.getElementById('adminResetDlg')?.remove();
   document.body.insertAdjacentHTML('beforeend', `
     <div id="adminResetDlg" class="guest-auth-overlay" onclick="if(event.target===this)document.getElementById('adminResetDlg')?.remove()">
-      <div style="background:var(--surface);border:1.5px solid #5c1a1a;border-radius:20px;padding:1.8rem 1.5rem;max-width:380px;width:calc(100% - 2rem);position:relative;">
-        <button class="auth-close" onclick="document.getElementById('adminResetDlg')?.remove()">×</button>
-        <div style="font-size:0.68rem;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#f87171;margin-bottom:0.7rem;">⚠ Destructive Action</div>
-        <h2 style="font-size:1.05rem;margin-bottom:0.5rem;">Reset history for ${lpEscape(displayName)}?</h2>
-        <p style="font-size:0.85rem;color:var(--text-muted);line-height:1.6;margin-bottom:1.2rem;">
-          This permanently deletes all quiz sessions, answer history, performance data, achievements, and flags for this account.<br>
-          <strong style="color:#f87171;">This cannot be undone.</strong>
+      <div class="mora-admin-modal-card">
+        <button type="button" class="auth-close mora-admin-modal-close" aria-label="Close" onclick="document.getElementById('adminResetDlg')?.remove()">×</button>
+        <span class="mora-admin-status is-blocked">Destructive action</span>
+        <h2 class="mora-admin-modal-title">Reset history for ${lpEscape(displayName)}?</h2>
+        <p class="mora-admin-modal-copy">
+          This permanently deletes all quiz sessions, answer history, performance data, achievements, and flags for this account.
+          <strong>This cannot be undone.</strong>
         </p>
-        <div class="guest-auth-actions">
-          <button id="adminResetConfirmBtn" style="background:#c0392b;border:none;border-radius:10px;color:#fff;font-weight:700;padding:0.6rem 1.4rem;cursor:pointer;font-family:inherit;font-size:0.9rem;">Yes, Reset Everything</button>
-          <button class="guest-primary" onclick="document.getElementById('adminResetDlg')?.remove()">Cancel</button>
+        <div class="guest-auth-actions mora-admin-modal-actions">
+          <button type="button" id="adminResetConfirmBtn" class="mora-admin-danger-btn">Yes, Reset Everything</button>
+          <button type="button" class="mora-admin-cancel-btn" onclick="document.getElementById('adminResetDlg')?.remove()">Cancel</button>
         </div>
       </div>
     </div>
@@ -5520,40 +5520,30 @@ async function renderAdminStatistics() {
   const globalAcc = overview.total_questions > 0
     ? Math.round(overview.total_correct / overview.total_questions * 100) : 0;
 
-  function statCard(val, lbl, color) {
-    return `<div class="admin-metric" style="background:var(--surface);border:1px solid var(--border);text-align:center;flex:1;min-width:120px;">
-      <div class="admin-metric-value" style="font-size:1.7rem;font-weight:700;color:${color};font-family:'DM Mono',monospace;">${val}</div>
-      <div class="admin-metric-label" style="font-size:0.75rem;color:var(--text-muted);margin-top:3px;">${lbl}</div>
+  function statCard(val, lbl, tone = 'neutral') {
+    return `<div class="admin-metric" data-tone="${tone}">
+      <div class="admin-metric-top">
+        <div class="admin-metric-label">${lbl}</div>
+        <span class="admin-metric-dot" aria-hidden="true"></span>
+      </div>
+      <div class="admin-metric-value">${val}</div>
     </div>`;
   }
 
-  // Most missed questions rows
-  const missedRows = missed.map(r => {
-    const q = lookupQuestion(r.question_id);
-    const preview = q ? q.text.replace(/\n/g, ' ').substring(0, 80) + (q.text.length > 80 ? '…' : '') : r.question_id;
-    const accColor = r.accuracy < 30 ? '#f87171' : r.accuracy < 50 ? '#fbbf24' : '#4ade80';
-    return `<tr style="border-top:1px solid #1e2235;">
-      <td style="padding:10px 12px;font-size:0.8rem;color:var(--text-muted);font-family:'DM Mono',monospace;white-space:nowrap;">${lpEscape(r.question_id)}</td>
-      <td style="padding:10px 12px;font-size:0.82rem;color:var(--text);">${lpEscape(preview)}</td>
-      <td style="padding:10px 12px;text-align:center;font-family:'DM Mono',monospace;font-size:0.82rem;color:var(--text-muted);">${r.total_attempts}</td>
-      <td style="padding:10px 12px;text-align:center;font-family:'DM Mono',monospace;font-weight:700;color:${accColor};">${r.accuracy}%</td>
-    </tr>`;
-  }).join('');
-
   // User rows
-  const userRows = users.map((u, i) => {
-    const accColor = !u.total_q ? 'var(--text-muted)' : u.accuracy >= 70 ? '#4ade80' : u.accuracy >= 50 ? '#fbbf24' : '#f87171';
+  const userRows = users.map((u) => {
+    const accTone = !u.total_q ? '' : u.accuracy >= 70 ? 'is-ready' : u.accuracy >= 50 ? 'is-pending' : 'is-blocked';
     const lastActive = u.last_active ? new Date(u.last_active).toLocaleDateString() : '—';
     const safeName = lpEscape(u.display_name || 'this user');
     const safeId   = lpEscape(u.user_id);
-    return `<tr style="border-top:1px solid #1e2235;">
-      <td style="padding:9px 12px;font-size:0.82rem;color:var(--text);font-weight:500;">${lpEscape(u.display_name || '—')}</td>
-      <td style="padding:9px 12px;font-size:0.78rem;color:var(--text-muted);">${lpEscape(u.email || '—')}</td>
-      <td style="padding:9px 12px;text-align:center;font-family:'DM Mono',monospace;font-size:0.82rem;color:var(--text-muted);">${u.quizzes}</td>
-      <td style="padding:9px 12px;text-align:center;font-family:'DM Mono',monospace;font-size:0.82rem;color:var(--text-muted);">${u.total_q}</td>
-      <td style="padding:9px 12px;text-align:center;font-family:'DM Mono',monospace;font-weight:700;color:${accColor};">${u.total_q ? u.accuracy + '%' : '—'}</td>
-      <td style="padding:9px 12px;text-align:right;font-size:0.75rem;color:var(--text-muted);">${lastActive}</td>
-      <td style="padding:9px 12px;text-align:center;">
+    return `<tr>
+      <td class="admin-cell-strong">${lpEscape(u.display_name || '—')}</td>
+      <td class="admin-cell-muted">${lpEscape(u.email || '—')}</td>
+      <td class="admin-cell-num">${u.quizzes}</td>
+      <td class="admin-cell-num">${u.total_q}</td>
+      <td class="admin-cell-num">${u.total_q ? `<span class="mora-admin-status ${accTone}">${u.accuracy}%</span>` : '<span class="admin-cell-muted">—</span>'}</td>
+      <td class="admin-cell-right admin-cell-muted">${lastActive}</td>
+      <td class="admin-cell-actions">
         <button type="button" data-admin-reset-user="${safeId}" data-admin-reset-name="${safeName}"
           title="Reset all quiz history for this user">Reset</button>
         <button type="button" data-admin-intake-user="${safeId}" data-admin-intake-name="${safeName}">Correct batch</button>
@@ -5565,102 +5555,110 @@ async function renderAdminStatistics() {
   const activityDays = activity.slice(0, 14).reverse();
   const maxQ = Math.max(...activityDays.map(d => Number(d.questions)), 1);
   const activityBars = activityDays.map(d => {
-    const h = Math.round(Number(d.questions) / maxQ * 56);
+    const h = Math.round(Number(d.questions) / maxQ * 72);
     const label = new Date(d.day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;">
-      <div style="font-size:9px;color:var(--text-muted);font-family:'DM Mono',monospace;">${d.quizzes}</div>
-      <div class="admin-activity-track" style="width:100%;background:var(--surface2);border-radius:4px;height:60px;display:flex;align-items:flex-end;">
-        <div class="admin-activity-fill" style="width:100%;height:${h}px;background:#5a6ef0;border-radius:3px 3px 0 0;min-height:2px;transition:height 0.6s;"></div>
+    return `<div class="admin-activity-col">
+      <div class="admin-activity-count">${d.quizzes}</div>
+      <div class="admin-activity-track">
+        <div class="admin-activity-fill" style="height:${h}px;"></div>
       </div>
-      <div style="font-size:9px;color:var(--text-muted);font-family:'DM Mono',monospace;transform:rotate(-40deg);transform-origin:top center;margin-top:4px;">${label}</div>
+      <div class="admin-activity-day">${label}</div>
     </div>`;
   }).join('');
 
-  const tableStyle = 'width:100%;border-collapse:collapse;font-size:0.85rem;';
-  const thStyle = 'padding:8px 12px;text-align:left;font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #2e3348;';
-
   return `
   <section class="admin-statistics">
-  <div class="admin-stats-tabs" style="display:flex;gap:8px;margin-bottom:1rem;border-bottom:1px solid #2e3348;padding-bottom:12px;overflow-x:auto;">
-    <button onclick="window.switchAdminStatsTab('overview')" type="button" aria-pressed="true" id="tab-btn-overview" style="background:#818cf8;color:#fff;border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Overview</button>
-    <button onclick="window.switchAdminStatsTab('users')" type="button" aria-pressed="false" id="tab-btn-users" style="background:transparent;color:var(--text);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Users</button>
-    <button onclick="window.switchAdminStatsTab('missed')" type="button" aria-pressed="false" id="tab-btn-missed" style="background:transparent;color:var(--text);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Most Missed</button>
-    <button onclick="window.switchAdminStatsTab('guests')" type="button" aria-pressed="false" id="tab-btn-guests" style="background:transparent;color:var(--text);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:600;">Guests</button>
+  <div class="admin-stats-tabs">
+    <button onclick="window.switchAdminStatsTab('overview')" type="button" aria-pressed="true" id="tab-btn-overview">Overview</button>
+    <button onclick="window.switchAdminStatsTab('users')" type="button" aria-pressed="false" id="tab-btn-users">Users</button>
+    <button onclick="window.switchAdminStatsTab('missed')" type="button" aria-pressed="false" id="tab-btn-missed">Most Missed</button>
+    <button onclick="window.switchAdminStatsTab('guests')" type="button" aria-pressed="false" id="tab-btn-guests">Guests</button>
   </div>
 
   <div id="stats-panel-overview" class="stats-panel" style="display:block;">
-    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:1.5rem;">
-      ${statCard(overview.total_users, 'Total Users', '#7dd3fc')}
-      ${statCard(overview.active_7d, 'Active (7d)', '#4ade80')}
-      ${statCard(overview.active_30d, 'Active (30d)', '#a78bfa')}
-      ${statCard(overview.total_quizzes, 'Total Quizzes', '#fbbf24')}
-      ${statCard(globalAcc + '%', 'Overall Accuracy', globalAcc >= 60 ? '#4ade80' : '#f87171')}
-      ${statCard(overview.quizzes_today, 'Today', '#f9a8d4')}
+    <div class="admin-metric-grid">
+      ${statCard(overview.total_users, 'Total Users', 'neutral')}
+      ${statCard(overview.active_7d, 'Active (7d)', 'emerald')}
+      ${statCard(overview.active_30d, 'Active (30d)', 'violet')}
+      ${statCard(overview.total_quizzes, 'Total Quizzes', 'amber')}
+      ${statCard(globalAcc + '%', 'Overall Accuracy', globalAcc >= 60 ? 'emerald' : 'danger')}
+      ${statCard(overview.quizzes_today, 'Today', 'neutral')}
     </div>
     ${activityDays.length > 0 ? `
-    <div class="admin-surface" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1.2rem 1.3rem;margin-bottom:1.5rem;">
-      <div style="font-size:0.82rem;font-weight:600;color:var(--text);margin-bottom:1rem;">Quiz Activity - Last 14 Days</div>
-      <div style="display:flex;gap:4px;align-items:flex-end;padding-bottom:24px;">${activityBars}</div>
-      <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px;">Numbers above bars = quizzes completed that day</div>
+    <div class="admin-surface admin-activity-card">
+      <div class="admin-surface-head">
+        <div>
+          <h3>Quiz activity</h3>
+          <p class="admin-surface-sub">Questions volume and completed quizzes per day</p>
+        </div>
+        <span class="admin-pill-tag">Last 14 days</span>
+      </div>
+      <div class="admin-activity-bars">${activityBars}</div>
+      <div class="admin-surface-foot">Numbers above bars show quizzes completed that day</div>
     </div>` : ''}
   </div>
 
   <div id="stats-panel-users" class="stats-panel" style="display:none;">
     ${users.length > 0 ? `
-    <div class="admin-surface" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
-      <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;display:flex;justify-content:space-between;align-items:baseline;">
-        <div style="font-size:0.85rem;font-weight:600;color:var(--text);">All Users</div>
-        <div style="font-size:0.75rem;color:var(--text-muted);">${users.length} registered</div>
+    <div class="admin-surface admin-table-card">
+      <div class="admin-surface-head">
+        <div>
+          <h3>All users</h3>
+          <p class="admin-surface-sub">Registered learners and intake actions</p>
+        </div>
+        <span class="admin-pill-tag">${users.length} registered</span>
       </div>
-      <div style="overflow-x:auto;">
-        <table style="${tableStyle}">
+      <div class="admin-table-scroll">
+        <table class="admin-table">
           <thead><tr>
-            <th style="${thStyle}">Name</th>
-            <th style="${thStyle}">Email</th>
-            <th style="${thStyle}text-align:center;">Quizzes</th>
-            <th style="${thStyle}text-align:center;">Questions</th>
-            <th style="${thStyle}text-align:center;">Accuracy</th>
-            <th style="${thStyle}text-align:right;">Last Active</th>
-            <th style="${thStyle}text-align:center;">Actions</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th class="is-center">Quizzes</th>
+            <th class="is-center">Questions</th>
+            <th class="is-center">Accuracy</th>
+            <th class="is-right">Last Active</th>
+            <th class="is-center">Actions</th>
           </tr></thead>
           <tbody>${userRows}</tbody>
         </table>
       </div>
-    </div>` : '<p style="color:var(--text-muted);text-align:center;padding:2rem;">No users yet.</p>'}
+    </div>` : '<div class="admin-surface admin-empty-box">No users yet.</div>'}
   </div>
 
   <div id="stats-panel-missed" class="stats-panel" style="display:none;">
     ${missed.length > 0 ? `
-    <div class="admin-surface" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
-      <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;">
-        <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Most Missed Questions</div>
-        <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Globally lowest accuracy (min. 2 attempts)</div>
+    <div class="admin-surface admin-table-card">
+      <div class="admin-surface-head">
+        <div>
+          <h3>Most missed questions</h3>
+          <p class="admin-surface-sub">Globally lowest accuracy (min. 2 attempts)</p>
+        </div>
       </div>
-      <div style="overflow-x:auto;">
-        <table style="${tableStyle} table-layout:fixed;">
+      <div class="admin-table-scroll">
+        <table class="admin-table admin-table-fixed">
           <thead><tr>
-            <th style="${thStyle} width:90px;">ID</th>
-            <th style="${thStyle}">Question Preview</th>
-            <th style="${thStyle}text-align:center;width:80px;">Attempts</th>
-            <th style="${thStyle}text-align:center;width:80px;">Accuracy</th>
+            <th style="width:110px;">ID</th>
+            <th>Question Preview</th>
+            <th class="is-center" style="width:92px;">Attempts</th>
+            <th class="is-center" style="width:96px;">Accuracy</th>
           </tr></thead>
           <tbody>
             ${missed.map(r => {
               const q = lookupQuestion(r.question_id);
               const preview = (q ? q.text || q.id : r.question_id) || '';
               const previewStr = String(preview).replace(/\n/g, ' ');
-              const accColor = r.accuracy < 30 ? '#f87171' : r.accuracy < 50 ? '#fbbf24' : '#4ade80';
-              return `<tr style="border-top:1px solid #1e2235;">
-                <td style="padding:10px 12px;font-size:0.8rem;color:var(--text-muted);font-family:'DM Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${lpEscape(r.question_id)}">${lpEscape(r.question_id)}</td>
-                <td style="padding:10px 12px;font-size:0.82rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${lpEscape(previewStr)}">${lpEscape(previewStr)}</td>
-                <td style="padding:10px 12px;text-align:center;font-family:'DM Mono',monospace;font-size:0.82rem;color:var(--text-muted);">${r.total_attempts}</td>
-                <td style="padding:10px 12px;text-align:center;font-family:'DM Mono',monospace;font-weight:700;color:${accColor};">${r.accuracy}%</td>
+              const accTone = r.accuracy < 30 ? 'is-blocked' : r.accuracy < 50 ? 'is-pending' : 'is-ready';
+              return `<tr>
+                <td class="admin-cell-mono admin-cell-ellipsis" title="${lpEscape(r.question_id)}">${lpEscape(r.question_id)}</td>
+                <td class="admin-cell-ellipsis" title="${lpEscape(previewStr)}">${lpEscape(previewStr)}</td>
+                <td class="admin-cell-num">${r.total_attempts}</td>
+                <td class="admin-cell-num"><span class="mora-admin-status ${accTone}">${r.accuracy}%</span></td>
               </tr>`;
             }).join('')}
           </tbody>
         </table>
       </div>
-    </div>` : '<div style="color:var(--text-muted);text-align:center;padding:2rem;">No missed questions data available yet.</div>'}
+    </div>` : '<div class="admin-surface admin-empty-box">No missed questions data available yet.</div>'}
   </div>
 
   <div id="stats-panel-guests" class="stats-panel" style="display:none;">
@@ -5668,23 +5666,26 @@ async function renderAdminStatistics() {
       const gAcc = guests.total_questions > 0 ? Math.round(guests.total_correct / guests.total_questions * 100) : 0;
       const convRate = guests.total_guests > 0 ? Math.round(guests.converted / guests.total_guests * 100) : 0;
       return guests.total_guests > 0 ? `
-      <div class="admin-surface" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:1.5rem;">
-        <div style="padding:1rem 1.2rem;border-bottom:1px solid #2e3348;display:flex;align-items:center;gap:8px;">
-          <div style="font-size:0.85rem;font-weight:600;color:var(--text);">Guest Users</div>
-          <div style="font-size:0.72rem;color:var(--text-muted);">Unregistered visitors</div>
+      <div class="admin-surface admin-table-card">
+        <div class="admin-surface-head">
+          <div>
+            <h3>Guest users</h3>
+            <p class="admin-surface-sub">Unregistered visitors</p>
+          </div>
+          <span class="admin-pill-tag">${guests.total_questions ?? 0} questions answered</span>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:12px;padding:1.1rem 1.2rem;">
-          ${statCard(guests.total_guests,    'Unique Guests',    '#7dd3fc')}
-          ${statCard(guests.active_7d,       'Active (7d)',      '#a78bfa')}
-          ${statCard(guests.active_30d,      'Active (30d)',     '#818cf8')}
-          ${statCard(guests.total_quizzes,   'Guest Quizzes',   '#fbbf24')}
-          ${statCard(gAcc + '%',             'Avg Accuracy',    gAcc >= 60 ? '#4ade80' : '#f87171')}
-          ${statCard(convRate + '%',         'Conversion Rate', convRate >= 20 ? '#4ade80' : '#fbbf24')}
+        <div class="admin-metric-grid admin-guest-metrics">
+          ${statCard(guests.total_guests,    'Unique Guests',    'neutral')}
+          ${statCard(guests.active_7d,       'Active (7d)',      'emerald')}
+          ${statCard(guests.active_30d,      'Active (30d)',     'violet')}
+          ${statCard(guests.total_quizzes,   'Guest Quizzes',    'amber')}
+          ${statCard(gAcc + '%',             'Avg Accuracy',     gAcc >= 60 ? 'emerald' : 'danger')}
+          ${statCard(convRate + '%',         'Conversion Rate',  convRate >= 20 ? 'emerald' : 'amber')}
         </div>
-        <div style="padding:0 1.2rem 0.9rem;font-size:0.74rem;color:var(--text-muted);">
-          Conversion rate = guests who later created an account. Total questions answered by guests: <strong style="color:var(--text);">${guests.total_questions ?? 0}</strong>
+        <div class="admin-surface-foot">
+          Conversion rate measures guests who later created an account.
         </div>
-      </div>` : '<div style="color:var(--text-muted);text-align:center;padding:2rem;">No guest statistics available.</div>';
+      </div>` : '<div class="admin-surface admin-empty-box">No guest statistics available.</div>';
     })()}
   </div></section>
   `;
@@ -7380,8 +7381,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=213'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=213') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=214'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=214') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -7533,7 +7534,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=213').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=214').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -7620,7 +7621,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=213'),
+    Promise.all([import('/js/question_renderer.js?v=214'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

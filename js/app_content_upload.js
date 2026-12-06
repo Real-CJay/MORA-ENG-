@@ -430,7 +430,7 @@
   function draw(s) {
     if (!current(s)) return;
     s.host.replaceChildren();
-    const section = node('section'); section.id = 'mora-curriculum-admin';
+    const section = node('section'); section.id = 'mora-curriculum-admin'; section.className = 'mora-upload-panel';
     section.append(node('h2', 'Upload content'), node('p', 'Upload and validate privately, test the exact server copy, then use the separate publication control.'));
     if (s.message) { const message = node('p', s.message); message.setAttribute('role','status'); section.append(message); }
     if (!s.plan && !s.busy && !s.embedded && !s.recoveryOnly) {
@@ -439,7 +439,7 @@
       const files = node('input'); files.type = 'file'; files.multiple = true; files.accept = '.json,.png,.jpg,.jpeg,.webp'; files.required = true;
       const first = node('label','Manifest JSON'); first.append(manifest);
       const second = node('label','All companion files (exclude manifest.json)'); second.append(files);
-      const submit = node('button','Upload and validate'); submit.type = 'submit'; form.append(first, second, submit);
+      const submit = node('button','Upload and validate'); submit.type = 'submit'; submit.className = 'mora-admin-primary'; form.append(first, second, submit);
       form.addEventListener('submit', e => { e.preventDefault(); run(s, manifest.files[0], Array.from(files.files)); }); section.append(form);
     }
     if (s.plan && !s.busy && s.error) section.append(s.existingDraft
@@ -480,7 +480,11 @@
       if (s.publication && s.view!=='test') {
         const active = s.publication.activeDraftId === s.draftId;
         section.append(node('p', active ? 'This validated version is public at revision ' + s.publication.revision + '.' : 'Current public revision: ' + s.publication.revision + '. This draft is still private.'));
-        if (!active && s.publicationEligible !== false) section.append(button('Publish publicly', () => publishValidated(s)));
+        if (!active && s.publicationEligible !== false) {
+          const pubBtn = button('Publish publicly', () => publishValidated(s));
+          pubBtn.className = 'mora-admin-primary';
+          section.append(pubBtn);
+        }
         if(active&&s.gradingPending)section.append(button('Retry server grading setup',()=>publishValidated(s)));
       }
     }

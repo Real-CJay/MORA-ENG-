@@ -102,12 +102,21 @@
   }
   function modelList(s) {
     const section=panel('Models');
-    section.append(button('Add model',()=>{s.editing={};draw(s);s.content.querySelector('.mora-januda-model-form input[type=text]')?.focus();}));
+    const head=el('div',undefined,'mora-januda-card-head');
+    const heading=section.querySelector('h3');
+    if(heading)head.append(heading);
+    const addBtn=button('Add model',()=>{s.editing={};draw(s);s.content.querySelector('.mora-januda-model-form input[type=text]')?.focus();});
+    addBtn.className='mora-januda-soft-btn';
+    head.append(addBtn);
+    section.append(head);
     if(!s.snapshot.settings.models.length)section.append(el('p','No models configured.'));
+    const listWrap=el('div',undefined,'mora-januda-model-list');
     for(const model of s.snapshot.settings.models) {
       const row=el('div',undefined,'mora-januda-model');
-      const names=el('div');
-      names.append(el('strong',model.model),el('div',providerNames[model.provider]+' · '+providerStatus(s,model)));
+      const names=el('div',undefined,'mora-januda-model-meta');
+      const titleLine=el('div',undefined,'mora-januda-model-title');
+      titleLine.append(el('span',providerNames[model.provider],'mora-januda-provider-pill'),el('strong',model.model));
+      names.append(titleLine,el('div',providerStatus(s,model)));
       const used=s.snapshot.usage.find(u=>u.provider===model.provider&&u.model===model.model);
       const quota=model.limits.rpd;
       const requests=used?.requests||0, tokens=used?.tokens||0, failures=used?.failures||0;
@@ -123,13 +132,15 @@
         for(const category of Object.keys(categoryNames))settings.routes[category]=settings.routes[category].filter(key=>key!==keyOf(model));
       })));
       row.append(names,actions);
-      section.append(row);
+      listWrap.append(row);
     }
+    if(s.snapshot.settings.models.length)section.append(listWrap);
     return section;
   }
   function modelForm(s) {
     const model=s.editing;
     const section=panel(model.model?'Edit model':'Add model');
+    section.classList.add('mora-januda-model-card');
     const form=el('form',undefined,'mora-januda-model-form mora-januda-fields');
     const provider=select(Object.entries(providerNames),model.provider||'groq');
     const name=field('text',model.model,{required:true,maxLength:150,spellcheck:false});
@@ -320,7 +331,30 @@
     s.status.setAttribute('role','status');
     s.content.className='mora-januda-admin';
     const heading=el('div',undefined,'mora-januda-toolbar');
-    heading.append(el('h2','Januda Ayya','mora-admin-page-title'),button('Reload settings',()=>load(s)));
+    const titleWrap=el('div',undefined,'mora-januda-title-wrap');
+    const badge=el('div',undefined,'mora-januda-icon-badge');
+    badge.setAttribute('aria-hidden','true');
+    if(typeof document.createElementNS==='function'){
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 24 24');
+      svg.setAttribute('width','20');
+      svg.setAttribute('height','20');
+      svg.setAttribute('fill','none');
+      svg.setAttribute('stroke','currentColor');
+      svg.setAttribute('stroke-width','2');
+      svg.setAttribute('stroke-linecap','round');
+      svg.setAttribute('stroke-linejoin','round');
+      for(const d of ['m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z','M5 3v4','M19 17v4','M3 5h4','M17 19h4']){
+        const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+        p.setAttribute('d',d);
+        svg.appendChild(p);
+      }
+      badge.appendChild(svg);
+    }
+    const copy=el('div');
+    copy.append(el('h2','Januda Ayya','mora-admin-page-title'),el('p','Configure models, fallback routing, student turn allowances, and question lookups.','mora-admin-description'));
+    titleWrap.append(badge,copy);
+    heading.append(titleWrap,button('Reload settings',()=>load(s)));
     host.replaceChildren(heading,s.status,s.content);
     load(s);
   }

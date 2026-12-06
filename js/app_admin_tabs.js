@@ -82,7 +82,8 @@
       try {
         const html=await renderAdminStatistics();
         if(!current(session) || request!==session.request) return;
-        panel.innerHTML='<h2 class="mora-admin-page-title">Statistics</h2>'+html;
+        panel.innerHTML='<div class="mora-admin-header-row"><div><h2 class="mora-admin-page-title">Statistics</h2><p class="mora-admin-description">Live student activity, question volume, and quiz accuracy across batches.</p></div><button type="button" class="mora-admin-refresh" data-admin-stats-refresh>Refresh</button></div>'+html;
+        panel.querySelector('[data-admin-stats-refresh]')?.addEventListener('click',()=>select('statistics'));
         setTimeout(() => {
           if(current(session) && request===session.request) window.MoraFormatting?.renderMath(panel);
         }, 40);

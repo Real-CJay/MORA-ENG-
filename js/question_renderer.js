@@ -227,10 +227,10 @@ function loadPlaygroundsBundle() {
   if (!playgroundsBundlePromise) {
     playgroundsBundlePromise = (async () => {
       if (!window.MoraReactRuntime) {
-        await loadClassicScript('/vendor/react-question/react-runtime.min.js?v=213');
+        await loadClassicScript('/vendor/react-question/react-runtime.min.js?v=214');
       }
       if (!window.MoraPlaygrounds) {
-        await loadClassicScript('/vendor/react-question/playgrounds.min.js?v=213');
+        await loadClassicScript('/vendor/react-question/playgrounds.min.js?v=214');
       }
       if (!window.MoraPlaygrounds) throw new Error('MoraPlaygrounds unavailable');
       return window.MoraPlaygrounds;

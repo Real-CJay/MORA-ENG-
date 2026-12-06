@@ -163,8 +163,11 @@
   };
   function btn(text, action, opts) {
     const b = el('button', text);
-    b.className=(b.className||'')+' studio-ui-button';
-    if(opts?.style?.includes('#818cf8'))b.className=(b.className||'')+' studio-ui-primary';
+    let cls = (b.className || '') + ' studio-ui-button';
+    if (opts?.primary || opts?.style?.includes('#818cf8')) cls += ' studio-ui-primary';
+    if (opts?.variant === 'emerald') cls += ' studio-ui-emerald';
+    if (opts?.variant === 'danger') cls += ' studio-ui-danger';
+    b.className = cls.trim();
     b.type = 'button';
     if (opts?.disabled) b.disabled = true;
     if (opts?.style) b.setAttribute('style', opts.style);
@@ -393,19 +396,27 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
 
   function drawSetupTab(s) {
     const container = el('div');
-    container.style.cssText = 'max-width: 800px;';
+    container.className = 'studio-setup-flow';
 
-    const header = el('h3', '1. Module Setup & Chunking');
-    header.style.marginBottom = '1rem';
-    container.append(header);
+    const setupCard = el('section');
+    setupCard.className = 'studio-panel studio-setup-card';
+    const cardHead = el('div');
+    cardHead.className = 'studio-card-head';
+    cardHead.append(
+      el('h3', '1. Module Setup & Chunking'),
+      btn(s.loading ? 'Loading…' : 'Retry / refresh curriculum', () => loadCatalog(s), { disabled: s.loading || navigator.onLine === false })
+    );
+    setupCard.append(cardHead);
 
     // Form
     const formGrid = el('div');
-    formGrid.className=(formGrid.className||'')+' studio-ui-surface';
-    formGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1rem;background:var(--surface,#1a1d27);padding:1rem;border:1px solid #2e3348;border-radius:8px;margin-bottom:2rem;';
+    formGrid.className = (formGrid.className || '') + ' studio-ui-surface studio-setup-grid';
 
-    container.append(btn(s.loading?'Loading…':'Retry / refresh curriculum',()=>loadCatalog(s),{disabled:s.loading||navigator.onLine===false}));
-    if(!s.catalog){container.append(el('p','The catalog must load before selecting a destination.'));return container;}
+    if (!s.catalog) {
+      setupCard.append(el('p', 'The catalog must load before selecting a destination.'));
+      container.append(setupCard);
+      return container;
+    }
     const choices=window.MoraCurriculumContent.options(s.catalog,s.selection);
     const fields=[
       {id:'semesterId',label:'Semester',rows:choices.semesters},
@@ -418,8 +429,8 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
 
     fields.forEach(f => {
       const wrap = el('div');
+      wrap.className = 'studio-field';
       const lbl = el('label', f.label);
-      lbl.style.cssText = 'display: block; margin-bottom: 0.25rem; font-size: 0.85rem; color: var(--text-muted);';
       wrap.append(lbl);
 
       const input=el('select');input.name=f.id;input.id='studio-'+f.id;lbl.htmlFor=input.id;
@@ -427,8 +438,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
       for(const row of f.rows){const option=el('option',row.label+(row.status?' ['+row.status+']':''));option.value=row.id;input.append(option);}
       input.disabled=s.loading||working(s)||!!f.disabled;
 
-      input.className=(input.className||'')+' studio-ui-surface';
-      input.style.cssText = 'width: 100%; padding: 0.5rem; background: #0f111a; border: 1px solid #2e3348; border-radius: 4px; color: #fff;';
+      input.className = (input.className || '') + ' studio-ui-surface studio-control';
       input.value = s.selection[f.id];
 
       input.addEventListener('change', (e) => {
@@ -450,108 +460,130 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     });
 
     const prefixWrap = el('div');
-    prefixWrap.style.cssText = 'grid-column: 1 / -1; padding-top: 1rem; border-top: 1px solid #2e3348; display: flex; align-items: center; gap: 1rem;';
+    prefixWrap.className = 'studio-prefix-bar';
     prefixWrap.append(el('strong', 'Generated ID Prefix:'));
     const prefixCode = el('code', s.setup.idPrefix || '(complete setup above)');
-    prefixCode.style.cssText = 'color: #818cf8; font-size: 1.1rem;';
+    prefixCode.className = 'studio-prefix-code';
     prefixWrap.append(prefixCode);
-    formGrid.append(prefixWrap);
 
-    container.append(formGrid);
-    if(choices.placement){
-      const manager=el('section');manager.style.cssText='border:1px solid #2e3348;border-radius:8px;padding:1rem;margin-bottom:1.5rem;';
-      manager.append(el('h4','Units & past papers'));
-      manager.append(el('p','Entries created here are saved directly to Curriculum. You do not need to create them again there. Unit numbers and paper keys stay fixed after creation.'));
-      const canEdit=writablePlacement(s,choices)&&navigator.onLine!==false;
-      const actionStyle='margin:.25rem .4rem .25rem 0;padding:.45rem .7rem;background:#29334f;color:#fff;border:1px solid #59678e;border-radius:6px;cursor:pointer;';
-      for(const [entity,label] of [['units','New unit'],['papers','New past paper']]){
-        const add=btn(label,()=>openEntryEditor(s,entity,null,choices.placement));add.style.cssText=actionStyle;add.disabled=!canEdit||working(s);manager.append(add);
+    setupCard.append(formGrid, prefixWrap);
+    if (choices.placement) {
+      const manager = el('section');
+      manager.className = 'studio-inset-card';
+      manager.append(el('h4', 'Units & past papers'));
+      manager.append(el('p', 'Entries created here are saved directly to Curriculum. You do not need to create them again there. Unit numbers and paper keys stay fixed after creation.'));
+      const canEdit = writablePlacement(s, choices) && navigator.onLine !== false;
+      const mgrActions = el('div');
+      mgrActions.className = 'studio-actions-row';
+      for (const [entity, label] of [['units', 'New unit'], ['papers', 'New past paper']]) {
+        const add = btn(label, () => openEntryEditor(s, entity, null, choices.placement));
+        add.disabled = !canEdit || working(s);
+        mgrActions.append(add);
       }
-      const selected=choices.entries.find(row=>row.id===s.selection.entryId),entity=s.selection.bucket==='pastPaper'?'papers':'units';
-      const rename=btn('Rename selected',()=>openEntryEditor(s,entity,selected,choices.placement));
-      rename.style.cssText=actionStyle;
-      rename.disabled=!canEdit||working(s)||!selected||selected.status==='archived';manager.append(rename);
-      const readiness=el('details');readiness.open=true;readiness.append(el('summary','Publication readiness'));
-      const folders=publicationFolders(s,choices),list=el('ul');
-      for(const item of folders)list.append(el('li',(item.entity==='placements'?'Module appearance':item.row.label||item.row.id)+' — '+item.row.status));
+      const selected = choices.entries.find(row => row.id === s.selection.entryId), entity = s.selection.bucket === 'pastPaper' ? 'papers' : 'units';
+      const rename = btn('Rename selected', () => openEntryEditor(s, entity, selected, choices.placement));
+      rename.disabled = !canEdit || working(s) || !selected || selected.status === 'archived';
+      mgrActions.append(rename);
+      manager.append(mgrActions);
+      const readiness = el('details');
+      readiness.className = 'studio-readiness';
+      readiness.open = true;
+      readiness.append(el('summary', 'Publication readiness'));
+      const folders = publicationFolders(s, choices), list = el('ul');
+      for (const item of folders) list.append(el('li', (item.entity === 'placements' ? 'Module appearance' : item.row.label || item.row.id) + ' — ' + item.row.status));
       readiness.append(list);
-      if(s.selection.bucket==='pastPaper'&&!s.mergedPack)readiness.append(el('p','Before importing JSON, this lists all unit folders at this location. After import, it lists only units used by the paper.'));
-      const publish=btn('Publish folders shown above',()=>publishFolders(s,folders));publish.style.cssText=actionStyle;
-      publish.disabled=!canEdit||working(s)||entryEditorDirty(s)||!selected||!folders.some(r=>r.row.status==='draft')||folders.some(r=>r.row.status==='archived');
-      readiness.append(publish,el('p','Folder publication does not release private questions. Use Public Release after validating and previewing your upload.'));
+      if (s.selection.bucket === 'pastPaper' && !s.mergedPack) readiness.append(el('p', 'Before importing JSON, this lists all unit folders at this location. After import, it lists only units used by the paper.'));
+      const publish = btn('Publish folders shown above', () => publishFolders(s, folders));
+      publish.disabled = !canEdit || working(s) || entryEditorDirty(s) || !selected || !folders.some(r => r.row.status === 'draft') || folders.some(r => r.row.status === 'archived');
+      readiness.append(publish, el('p', 'Folder publication does not release private questions. Use Public Release after validating and previewing your upload.'));
       manager.append(readiness);
-      if(!canEdit)manager.append(el('p','Connect to save changes. Archived curriculum locations are read-only.'));
-      if(s.entryEditor){
-        const e=s.entryEditor,form=el('form');form.style.cssText='margin-top:1rem;display:grid;gap:.6rem;max-width:520px;';
-        form.append(el('h4',(e.create?'Create draft ':'Rename ')+(e.entity==='units'?'unit':'past paper')));
-        const keyName=e.entity==='units'?'Unit number':'Paper key (year and optional batch/session)';
-        if(e.create){
-          const label=el('label',keyName),input=el('input');input.name=e.entity==='units'?'unit_key':'paper_key';input.type=e.entity==='units'?'number':'text';
-          if(e.entity==='units'){
-            input.min='1';input.step='1';
-            input.placeholder='Automatic: '+nextUnitNumber(s,e.placementId);
-          }else input.maxLength=120;
-          input.value=e.key;input.disabled=working(s)||e.needsReview||!canEdit;
-          input.className=(input.className||'')+' studio-ui-surface';
-          input.style.cssText='display:block;width:100%;box-sizing:border-box;margin-top:.25rem;padding:.55rem;background:#0f111a;color:#fff;border:1px solid #59678e;border-radius:6px;';
-          input.addEventListener('input',()=>{e.key=e.entity==='units'?(input.value===''?'':Number(input.value)):input.value;});
-          label.append(input);form.append(label);
-          if(e.entity==='units')form.append(el('p','Leave blank to assign the next number automatically.'));
-        }else form.append(el('p',keyName+': '+e.key+' (fixed; only the name can change)'));
-        const nameLabel=el('label','Display name'),name=el('input');name.name='entry_label';name.maxLength=120;name.value=e.label;
-        name.className=(name.className||'')+' studio-ui-surface';
-        name.style.cssText='display:block;width:100%;box-sizing:border-box;margin-top:.25rem;padding:.55rem;background:#0f111a;color:#fff;border:1px solid #59678e;border-radius:6px;';
-        name.disabled=working(s)||e.needsReview||!canEdit;name.addEventListener('input',()=>{e.label=name.value;});nameLabel.append(name);form.append(nameLabel);
-        if(!e.create&&e.originalLabel!==e.label)form.append(el('p','Current saved name: '+e.originalLabel));
-        const actions=el('div'),save=btn(e.needsReview?'Refresh before retry':'Save '+(e.create?'draft':'name'),()=>saveEntryEditor(s));
-        actions.style.cssText='display:flex;flex-wrap:wrap;gap:.5rem;';save.style.cssText='padding:.55rem .85rem;background:#818cf8;color:#fff;border:0;border-radius:6px;cursor:pointer;';
-        save.disabled=working(s)||e.needsReview||!canEdit;actions.append(save);
-        const cancel=btn('Cancel',()=>{if(entryEditorDirty(s)&&!window.confirm('Discard unsaved unit or paper edits?'))return;s.entryEditor=null;draw(s);});cancel.style.cssText=actionStyle;actions.append(cancel);
-        form.addEventListener('submit',event=>{event.preventDefault();saveEntryEditor(s);});
-        form.append(actions);manager.append(form);
+      if (!canEdit) manager.append(el('p', 'Connect to save changes. Archived curriculum locations are read-only.'));
+      if (s.entryEditor) {
+        const e = s.entryEditor, form = el('form');
+        form.className = 'studio-entry-form';
+        form.append(el('h4', (e.create ? 'Create draft ' : 'Rename ') + (e.entity === 'units' ? 'unit' : 'past paper')));
+        const keyName = e.entity === 'units' ? 'Unit number' : 'Paper key (year and optional batch/session)';
+        if (e.create) {
+          const label = el('label', keyName), input = el('input');
+          input.name = e.entity === 'units' ? 'unit_key' : 'paper_key';
+          input.type = e.entity === 'units' ? 'number' : 'text';
+          if (e.entity === 'units') {
+            input.min = '1'; input.step = '1';
+            input.placeholder = 'Automatic: ' + nextUnitNumber(s, e.placementId);
+          } else input.maxLength = 120;
+          input.value = e.key;
+          input.disabled = working(s) || e.needsReview || !canEdit;
+          input.className = (input.className || '') + ' studio-ui-surface studio-control';
+          input.addEventListener('input', () => { e.key = e.entity === 'units' ? (input.value === '' ? '' : Number(input.value)) : input.value; });
+          label.append(input); form.append(label);
+          if (e.entity === 'units') form.append(el('p', 'Leave blank to assign the next number automatically.'));
+        } else form.append(el('p', keyName + ': ' + e.key + ' (fixed; only the name can change)'));
+        const nameLabel = el('label', 'Display name'), name = el('input');
+        name.name = 'entry_label'; name.maxLength = 120; name.value = e.label;
+        name.className = (name.className || '') + ' studio-ui-surface studio-control';
+        name.disabled = working(s) || e.needsReview || !canEdit;
+        name.addEventListener('input', () => { e.label = name.value; });
+        nameLabel.append(name); form.append(nameLabel);
+        if (!e.create && e.originalLabel !== e.label) form.append(el('p', 'Current saved name: ' + e.originalLabel));
+        const actions = el('div'), save = btn(e.needsReview ? 'Refresh before retry' : 'Save ' + (e.create ? 'draft' : 'name'), () => saveEntryEditor(s), { primary: true });
+        actions.className = 'studio-actions-row';
+        save.disabled = working(s) || e.needsReview || !canEdit;
+        actions.append(save);
+        const cancel = btn('Cancel', () => { if (entryEditorDirty(s) && !window.confirm('Discard unsaved unit or paper edits?')) return; s.entryEditor = null; draw(s); });
+        actions.append(cancel);
+        form.addEventListener('submit', event => { event.preventDefault(); saveEntryEditor(s); });
+        form.append(actions); manager.append(form);
       }
-      container.append(manager);
+      setupCard.append(manager);
     }
-    if(!choices.modules.length)container.append(el('p','No modules in this location. Manage module appearances in Curriculum.'));
-    if(s.selection.moduleKey&&!choices.entries.length)container.append(el('p','No entries yet. Use New unit or New past paper above.'));
-    container.append(el('p','Folder names can change; content keys and generated prefixes stay stable. Creating metadata does not upload or publicly release questions.'));
+    if (!choices.modules.length) setupCard.append(el('p', 'No modules in this location. Manage module appearances in Curriculum.'));
+    if (s.selection.moduleKey && !choices.entries.length) setupCard.append(el('p', 'No entries yet. Use New unit or New past paper above.'));
+    setupCard.append(el('p', 'Folder names can change; content keys and generated prefixes stay stable. Creating metadata does not upload or publicly release questions.'));
 
-    const direct=el('section');direct.style.cssText='border:1px solid #59678e;border-radius:8px;padding:1rem;margin-bottom:1.5rem;';
-    direct.append(el('h3','Already have a complete V2 JSON?'));
-    direct.append(el('p','Select the destination above, paste the full question pack, then validate and go straight to Guided Cropping. This does not upload or publish it.'));
-    const fullJson=el('textarea');fullJson.name='full_json';fullJson.value=s.fullJsonText;
-    fullJson.placeholder='{"schemaVersion":2,"subject":"...","bucket":"pastUnit","stimuli":{},"images":{},"questions":[...]}';
-    fullJson.className=(fullJson.className||'')+' studio-ui-surface';
-    fullJson.style.cssText='display:block;width:100%;box-sizing:border-box;min-height:180px;padding:.75rem;background:#0f111a;color:#fff;border:1px solid #59678e;border-radius:6px;font-family:monospace;';
-    fullJson.addEventListener('input',()=>{s.fullJsonText=fullJson.value;s.fullJsonErrors=[];scheduleWorkspace(s);});direct.append(fullJson);
-    window.MoraMathAuthoring?.mount({host:direct,textarea:fullJson,current:()=>current(s)});
-    const importFull=btn('Validate full JSON & open cropping',()=>{
-      if(working(s)||!s.catalog||!s.setup.entryId)return;
-      const result=validateV2Pack(s.fullJsonText);
-      if(result.pack){const destinationError=validateChunkDestination(result.pack,s.setup,s.catalog);if(destinationError)result.errors.push(destinationError);}
-      if(result.errors.length){s.fullJsonErrors=result.errors;s.message='Full JSON was not imported. Fix the errors below and try again.';draw(s);return;}
-      if((s.mergedPack||s.validatedChunks.length||s.crops.length)&&!window.confirm('Replace assembled chunks and crops with this full JSON? Uploaded drafts remain private.'))return;
-      invalidateContent(s);releaseResources(s);s.validatedChunks=[];
-      s.mergedPack=result.pack;s.fullJsonText='';s.fullJsonErrors=[];s.tab='crop';
-      s.message=`Validated ${result.questions.length} questions. Continue with Guided Cropping; nothing was uploaded.`;draw(s);
-    });
-    importFull.disabled=working(s)||!s.setup.entryId;
-    importFull.style.cssText='margin-top:.6rem;padding:.55rem .85rem;background:#818cf8;color:#fff;border:0;border-radius:6px;cursor:pointer;';
+    const direct = el('section');
+    direct.className = 'studio-inset-card';
+    direct.append(el('h3', 'Already have a complete V2 JSON?'));
+    direct.append(el('p', 'Select the destination above, paste the full question pack, then validate and go straight to Guided Cropping. This does not upload or publish it.'));
+    const fullJson = el('textarea');
+    fullJson.name = 'full_json'; fullJson.value = s.fullJsonText;
+    fullJson.placeholder = '{"schemaVersion":2,"subject":"...","bucket":"pastUnit","stimuli":{},"images":{},"questions":[...]}';
+    fullJson.className = (fullJson.className || '') + ' studio-ui-surface studio-json-textarea';
+    fullJson.addEventListener('input', () => { s.fullJsonText = fullJson.value; s.fullJsonErrors = []; scheduleWorkspace(s); });
+    direct.append(fullJson);
+    window.MoraMathAuthoring?.mount({ host: direct, textarea: fullJson, current: () => current(s) });
+    const importFull = btn('Validate full JSON & open cropping', () => {
+      if (working(s) || !s.catalog || !s.setup.entryId) return;
+      const result = validateV2Pack(s.fullJsonText);
+      if (result.pack) { const destinationError = validateChunkDestination(result.pack, s.setup, s.catalog); if (destinationError) result.errors.push(destinationError); }
+      if (result.errors.length) { s.fullJsonErrors = result.errors; s.message = 'Full JSON was not imported. Fix the errors below and try again.'; draw(s); return; }
+      if ((s.mergedPack || s.validatedChunks.length || s.crops.length) && !window.confirm('Replace assembled chunks and crops with this full JSON? Uploaded drafts remain private.')) return;
+      invalidateContent(s); releaseResources(s); s.validatedChunks = [];
+      s.mergedPack = result.pack; s.fullJsonText = ''; s.fullJsonErrors = []; s.tab = 'crop';
+      s.message = `Validated ${result.questions.length} questions. Continue with Guided Cropping; nothing was uploaded.`; draw(s);
+    }, { primary: true });
+    importFull.disabled = working(s) || !s.setup.entryId;
     direct.append(importFull);
-    if(s.fullJsonErrors.length){const errors=el('ul');errors.style.color='#f87171';for(const error of s.fullJsonErrors)errors.append(el('li',error));direct.append(errors);}
-    container.append(direct);
+    if (s.fullJsonErrors.length) {
+      const errors = el('ul');
+      errors.className = 'studio-error-list';
+      for (const error of s.fullJsonErrors) errors.append(el('li', error));
+      direct.append(errors);
+    }
+    setupCard.append(direct);
+    container.append(setupCard);
 
     // Chunking Prompt section
-    container.append(el('h3', '2. Chunking Prompt'));
+    const promptCard = el('section');
+    promptCard.className = 'studio-panel';
+    promptCard.append(el('h3', '2. Chunking Prompt'));
     const pDesc = el('p', 'Copy this prompt and paste it into Claude along with your source PDF/text. Claude will analyze the document and return a chunk plan.');
-    pDesc.style.cssText = 'font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;';
-    container.append(pDesc);
+    pDesc.className = 'studio-subcopy';
+    promptCard.append(pDesc);
 
     const promptText = getChunkingPrompt(s.setup);
     const pre = el('pre', promptText);
-    pre.className=(pre.className||'')+' studio-ui-surface';
-    pre.style.cssText = 'background: #0f111a; border: 1px solid #2e3348; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: 0.85rem; white-space: pre-wrap;';
-    container.append(pre);
+    pre.className = (pre.className || '') + ' studio-ui-surface studio-prompt-pre';
+    promptCard.append(pre);
 
     const copyBtn = btn('Copy Prompt to Clipboard', async () => {
       try {
@@ -561,10 +593,11 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
       } catch (e) {
         alert('Failed to copy: ' + e.message);
       }
-    }, { style: 'margin-top: 1rem; padding: 0.5rem 1rem; background: #818cf8; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;' });
+    }, { primary: true });
 
-    if (!s.setup.idPrefix||s.loading) copyBtn.disabled = true;
-    container.append(copyBtn);
+    if (!s.setup.idPrefix || s.loading) copyBtn.disabled = true;
+    promptCard.append(copyBtn);
+    container.append(promptCard);
 
     return container;
   }
@@ -734,30 +767,33 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
   // ── Tab 2: Master Prompts ───────────────────────────────────────────
   function drawPromptsTab(s) {
     const container = el('div');
-    container.style.cssText = 'max-width: 900px;';
-    container.append(el('h3', '2. Master Prompt & Chunk Instructions'));
+    container.className = 'studio-prompts-flow';
 
     if (!s.setup.moduleKey) {
-      const warn = el('p', '⚠ Complete Tab 1 (Setup) first to generate prompts.');
-      warn.style.cssText = 'color: #f87171; font-weight: bold;';
-      container.append(warn);
+      const card = el('section');
+      card.className = 'studio-panel';
+      card.append(el('h3', '2. Master Prompt & Chunk Instructions'));
+      const warn = el('p', 'Complete Tab 1 (Setup) first to generate prompts.');
+      warn.className = 'studio-error-ink studio-subcopy';
+      card.append(warn);
+      container.append(card);
       return container;
     }
 
     // ── Section A: Chunk Analysis Import ──
-    const importSection = el('div');
-    importSection.style.cssText = 'margin-bottom: 2rem;';
+    const importSection = el('section');
+    importSection.className = 'studio-panel';
+    importSection.append(el('h3', '2. Master Prompt & Chunk Instructions'));
     importSection.append(el('h4', 'Import Chunk Analysis'));
     const importDesc = el('p', 'Paste the chunk analysis JSON array that Claude returned from Tab 1\'s chunking prompt.');
-    importDesc.style.cssText = 'font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;';
+    importDesc.className = 'studio-subcopy';
     importSection.append(importDesc);
 
     const textarea = el('textarea');
-    textarea.className=(textarea.className||'')+' studio-ui-surface';
-    textarea.style.cssText = 'width: 100%; min-height: 120px; background: #0f111a; border: 1px solid #2e3348; border-radius: 8px; padding: 0.75rem; color: #fff; font-family: monospace; font-size: 0.85rem;';
+    textarea.className = (textarea.className || '') + ' studio-ui-surface studio-json-textarea';
     textarea.placeholder = '[{"chunk":1,"questions":"1-10","questionTypes":["mcq"],"blockTypes":["text","code"],"answerModes":["single"]}]';
-    textarea.value=s.analysisDraft||((s.chunkAnalysis?.length)?JSON.stringify(s.chunkAnalysis,null,2):'');
-    textarea.addEventListener('input',()=>{s.analysisDraft=textarea.value;scheduleWorkspace(s);});
+    textarea.value = s.analysisDraft || ((s.chunkAnalysis?.length) ? JSON.stringify(s.chunkAnalysis, null, 2) : '');
+    textarea.addEventListener('input', () => { s.analysisDraft = textarea.value; scheduleWorkspace(s); });
     importSection.append(textarea);
 
     const importBtn = btn('Import Chunks', () => {
@@ -771,30 +807,29 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
           }
         }
         s.chunkAnalysis = parsed;
-        s.analysisDraft=textarea.value;
+        s.analysisDraft = textarea.value;
         s.message = `Imported ${parsed.length} chunk(s) successfully.`;
         draw(s);
       } catch (e) {
         s.message = 'Import failed: ' + e.message;
         draw(s);
       }
-    }, { style: 'margin-top: 0.5rem; padding: 0.5rem 1rem; background: #818cf8; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;' });
+    }, { primary: true });
     importSection.append(importBtn);
     container.append(importSection);
 
     // ── Section B: Master Prompt ──
-    const masterSection = el('div');
-    masterSection.style.cssText = 'margin-bottom: 2rem; border-top: 1px solid #2e3348; padding-top: 1.5rem;';
+    const masterSection = el('section');
+    masterSection.className = 'studio-panel';
     masterSection.append(el('h4', 'Master Prompt (copy once to Claude)'));
     const masterDesc = el('p', 'This is the one-time master prompt. Copy it and paste it into your Claude conversation before sending any chunks.');
-    masterDesc.style.cssText = 'font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;';
+    masterDesc.className = 'studio-subcopy';
     masterSection.append(masterDesc);
 
     const masterText = getMasterPrompt(s.setup, s.catalog);
     const missingUnits = s.setup.bucket === 'pastPaper' && registeredUnits(s.setup, s.catalog).length === 0;
     const masterPre = el('pre', masterText);
-    masterPre.className=(masterPre.className||'')+' studio-ui-surface';
-    masterPre.style.cssText = 'background: #0f111a; border: 1px solid #2e3348; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: 0.8rem; white-space: pre-wrap; max-height: 400px; overflow-y: auto;';
+    masterPre.className = (masterPre.className || '') + ' studio-ui-surface studio-prompt-pre studio-prompt-scroll';
     masterSection.append(masterPre);
 
     const copyMasterBtn = btn('Copy Master Prompt', async () => {
@@ -803,38 +838,36 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
         copyMasterBtn.textContent = 'Copied!';
         setTimeout(() => { copyMasterBtn.textContent = 'Copy Master Prompt'; }, 2000);
       } catch (e) { alert('Failed to copy: ' + e.message); }
-    }, { style: 'padding: 0.5rem 1rem; background: #818cf8; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;' });
+    }, { primary: true });
     copyMasterBtn.disabled = missingUnits;
     masterSection.append(copyMasterBtn);
     container.append(masterSection);
 
     // ── Section C: Per-Chunk Instructions ──
     if (s.chunkAnalysis && s.chunkAnalysis.length > 0) {
-      const chunksSection = el('div');
-      chunksSection.style.cssText = 'border-top: 1px solid #2e3348; padding-top: 1.5rem;';
+      const chunksSection = el('section');
+      chunksSection.className = 'studio-panel';
       chunksSection.append(el('h4', `Chunk Instructions (${s.chunkAnalysis.length} chunks)`));
       const chunksDesc = el('p', 'Copy each chunk instruction one at a time (or a few at a time) and paste it into Claude after the master prompt.');
-      chunksDesc.style.cssText = 'font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;';
+      chunksDesc.className = 'studio-subcopy';
       chunksSection.append(chunksDesc);
 
       s.chunkAnalysis.forEach(chunk => {
         const card = el('div');
-        card.className=(card.className||'')+' studio-ui-surface';
-        card.style.cssText = 'background: #1a1d27; border: 1px solid #2e3348; border-radius: 8px; padding: 1rem; margin-bottom: 1rem;';
+        card.className = (card.className || '') + ' studio-ui-surface studio-inset-card';
 
         const title = el('strong', `Chunk ${chunk.chunk}: Questions ${chunk.questions}`);
-        title.style.cssText = 'color: #818cf8;';
+        title.className = 'studio-chunk-title';
         card.append(title);
 
         const meta = el('div');
-        meta.style.cssText = 'font-size: 0.78rem; color: var(--text-muted); margin: 0.5rem 0;';
-        meta.textContent = `Types: ${(chunk.questionTypes||[]).join(', ')} | Blocks: ${(chunk.blockTypes||[]).join(', ')} | Answers: ${(chunk.answerModes||[]).join(', ')}`;
+        meta.className = 'studio-chunk-meta';
+        meta.textContent = `Types: ${(chunk.questionTypes || []).join(', ')} | Blocks: ${(chunk.blockTypes || []).join(', ')} | Answers: ${(chunk.answerModes || []).join(', ')}`;
         card.append(meta);
 
         const instructionText = getChunkInstruction(s.setup, chunk, s.catalog);
         const pre = el('pre', instructionText);
-        pre.className=(pre.className||'')+' studio-ui-surface';
-        pre.style.cssText = 'background: #0f111a; border: 1px solid #2e3348; padding: 0.75rem; border-radius: 4px; font-size: 0.8rem; white-space: pre-wrap; margin: 0.5rem 0;';
+        pre.className = (pre.className || '') + ' studio-ui-surface studio-prompt-pre';
         card.append(pre);
 
         const copyBtn = btn('Copy', async () => {
@@ -843,7 +876,7 @@ Generate the complete pack JSON for ONLY these questions. Follow the master prom
             copyBtn.textContent = 'Copied!';
             setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2000);
           } catch (e) { alert('Failed: ' + e.message); }
-        }, { style: 'padding: 0.25rem 0.75rem; background: #818cf8; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem;' });
+        }, { primary: true });
         copyBtn.disabled = missingUnits;
         card.append(copyBtn);
         chunksSection.append(card);
@@ -996,7 +1029,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
         s.message = `Chunk ${chunkEntry.index}: ✗ ${result.errors.length} error(s) found. See details below.`;
       }
       draw(s);
-    }, { style: 'margin-top: 0.5rem; padding: 0.5rem 1rem; background: #818cf8; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;' });
+    }, { primary: true });
     const actions = el('div');
     actions.className = 'studio-editor-actions';
     actions.append(validateBtn);
@@ -1022,19 +1055,19 @@ If all units can be assigned from the source, return corrected complete JSON onl
         const title = el('strong', `Upload ${chunk.index}${range}: ${chunk.valid ? '✓ Valid' : '✗ Errors'} (${chunk.result.questions.length} Q)`);
         title.className = chunk.valid ? 'studio-good-ink' : 'studio-error-ink';
         header.append(title);
-        header.append(btn('Edit / replace',()=>{if(working(s))return;s.replacingChunk=idx;s.chunkDraft=chunk.rawText;draw(s);},{style:'font-size:0.72rem;'}));
+        header.append(btn('Edit / replace',()=>{if(working(s))return;s.replacingChunk=idx;s.chunkDraft=chunk.rawText;draw(s);}));
         header.append(btn('Remove', () => {
           if(working(s))return;invalidateContent(s);
           s.validatedChunks.splice(idx, 1);
           s.replacingChunk=null;s.chunkDraft='';
           draw(s);
-        }, { style: 'font-size: 0.72rem; color: #f87171; background: transparent; border: 1px solid #f87171; border-radius: 4px; padding: 2px 8px; cursor: pointer;' }));
+        }, { variant: 'danger' }));
         card.append(header);
 
         // Errors
         if (chunk.result.errors.length > 0) {
           const errList = el('div');
-          errList.style.cssText = 'margin-top: 0.5rem; font-size: 0.8rem;';
+          errList.className = 'studio-chunk-issues';
           errList.append(el('strong', 'Errors:'));
           const ul = el('ul');
           ul.className = 'studio-error-list';
@@ -1049,7 +1082,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
               copyCorr.textContent = 'Copied!';
               setTimeout(() => { copyCorr.textContent = 'Copy Correction Prompt'; }, 2000);
             } catch (e) { alert('Failed: ' + e.message); }
-          }, { style: 'margin-top: 0.5rem; padding: 0.25rem 0.75rem; background: #f87171; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem;' });
+          }, { variant: 'danger' });
           copyCorr.disabled = s.setup.bucket === 'pastPaper' && registeredUnits(s.setup,s.catalog).length === 0;
           if(copyCorr.disabled)errList.append(el('p','Create units for this semester and module in Setup before requesting a corrected pack.'));
           errList.append(copyCorr);
@@ -1059,7 +1092,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
         // Warnings
         if (chunk.result.warnings.length > 0) {
           const warnList = el('div');
-          warnList.style.cssText = 'margin-top: 0.5rem; font-size: 0.8rem;';
+          warnList.className = 'studio-chunk-issues';
           warnList.append(el('strong', `Warnings (${chunk.result.warnings.length}):`));
           const ul = el('ul');
           ul.className = 'studio-warning-list';
@@ -1084,7 +1117,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
         mergeSection.className = 'studio-panel';
         mergeSection.append(el('h4', 'Merge Valid Chunks'));
         const mergeDesc = el('p', `Merge all ${validCount} valid chunk(s) into one source-ordered pack (${totalQ} questions total).`);
-        mergeDesc.style.cssText = 'font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;';
+        mergeDesc.className = 'studio-subcopy';
         mergeSection.append(mergeDesc);
 
         const mergeBtn = btn('Merge & Save to Studio', () => {
@@ -1097,23 +1130,24 @@ If all units can be assigned from the source, return corrected complete JSON onl
           s.mergedPack = merged;
           s.message = `Merged ${validChunks.length} chunk(s) → ${merged.questions.length} questions. Ready for Tab 4 (Cropping).`;
           draw(s);
-        }, { style: 'padding: 0.5rem 1rem; background: #22c55e; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;' });
+        }, { variant: 'emerald' });
         mergeSection.append(mergeBtn);
 
         // Export merged JSON
         if (s.mergedPack) {
           const exportSection = el('div');
-          exportSection.className=(exportSection.className||'')+' studio-ui-surface';
-          exportSection.style.cssText = 'margin-top: 1rem; padding: 1rem; background: #1a1d27; border: 1px solid #22c55e; border-radius: 8px;';
+          exportSection.className = (exportSection.className || '') + ' studio-ui-surface studio-merged-banner';
           exportSection.append(el('strong', `✓ Merged Pack: ${s.mergedPack.questions.length} questions`));
+          const exportActions = el('div');
+          exportActions.className = 'studio-actions-row';
           const exportBtn = btn('Copy Merged JSON', async () => {
             try {
               await navigator.clipboard.writeText(JSON.stringify(s.mergedPack, null, 2));
               exportBtn.textContent = 'Copied!';
               setTimeout(() => { exportBtn.textContent = 'Copy Merged JSON'; }, 2000);
             } catch (e) { alert('Failed: ' + e.message); }
-          }, { style: 'margin-top: 0.5rem; padding: 0.25rem 0.75rem; background: #818cf8; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem;' });
-          exportSection.append(exportBtn);
+          }, { primary: true });
+          exportActions.append(exportBtn);
 
           const downloadBtn = btn('Download merged.json', () => {
             const blob = new Blob([JSON.stringify(s.mergedPack, null, 2)], { type: 'application/json' });
@@ -1122,8 +1156,9 @@ If all units can be assigned from the source, return corrected complete JSON onl
             a.href = url; a.download = (s.setup.idPrefix || 'merged') + '_pack.json';
             a.click();
             URL.revokeObjectURL(url);
-          }, { style: 'margin-top: 0.5rem; margin-left: 0.5rem; padding: 0.25rem 0.75rem; background: #818cf8; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem;' });
-          exportSection.append(downloadBtn);
+          });
+          exportActions.append(downloadBtn);
+          exportSection.append(exportActions);
           mergeSection.append(exportSection);
         }
 
@@ -1210,10 +1245,11 @@ If all units can be assigned from the source, return corrected complete JSON onl
 
   // ── Tab 4: Crop ───────────────────────────────────────
   function drawCropTab(s) {
-    const container = el('div');
+    const container = el('section');
+    container.className = 'studio-panel';
     container.append(el('h3', '4. Guided Cropping'));
-    if(s.pdfName&&!s.pdfDoc)container.append(el('p','Recovered crops are retained. Reselect the source PDF ('+s.pdfName+') to continue cropping.'));
-    
+    if (s.pdfName && !s.pdfDoc) container.append(el('p', 'Recovered crops are retained. Reselect the source PDF (' + s.pdfName + ') to continue cropping.'));
+
     if (!s.mergedPack) {
       container.append(el('p', 'Import a complete V2 JSON in Setup or merge chunks in Tab 3 first.'));
       return container;
@@ -1226,37 +1262,35 @@ If all units can be assigned from the source, return corrected complete JSON onl
     }
 
     const info = el('p', `Found ${required.length} required image(s) in the merged pack.`);
-    info.style.marginBottom = '1rem';
+    info.className = 'studio-subcopy';
     container.append(info);
 
     const split = el('div');
     split.className = 'studio-crop-layout';
 
     const left = el('div');
-    left.className = 'studio-crop-editor';
-    left.className=(left.className||'')+' studio-ui-surface';
-    left.style.cssText = 'background: #1a1d27; border: 1px solid #2e3348; border-radius: 8px; padding: 1rem;';
-    
+    left.className = 'studio-crop-editor studio-ui-surface studio-inset-card';
+
     const fileRow = el('div');
     fileRow.className = 'studio-crop-toolbar';
     const fileInput = el('input');
     fileInput.type = 'file';
     fileInput.accept = 'application/pdf';
     fileRow.append(fileInput);
-    
+
     const pageControls = el('div');
     pageControls.className = 'studio-crop-pages';
     pageControls.style.display = 'none';
-      const zoomControls = el('div');
-      zoomControls.className = 'studio-crop-zoom';
-      const zoomOutBtn = btn('Zoom Out (-)', null, {style:'padding:0.25rem 0.5rem;'});
-      const zoomLabel = el('span', '100%');
-      const zoomInBtn = btn('Zoom In (+)', null, {style:'padding:0.25rem 0.5rem;'});
-      zoomControls.append(zoomOutBtn, zoomLabel, zoomInBtn);
-      fileRow.append(zoomControls);
+    const zoomControls = el('div');
+    zoomControls.className = 'studio-crop-zoom';
+    const zoomOutBtn = btn('Zoom Out (-)', null);
+    const zoomLabel = el('span', '100%');
+    const zoomInBtn = btn('Zoom In (+)', null);
+    zoomControls.append(zoomOutBtn, zoomLabel, zoomInBtn);
+    fileRow.append(zoomControls);
 
-    const prevBtn = btn('◀', null, {style:'padding:0.25rem 0.5rem;'});
-    const nextBtn = btn('▶', null, {style:'padding:0.25rem 0.5rem;'});
+    const prevBtn = btn('◀', null);
+    const nextBtn = btn('▶', null);
     const pageLabel = el('span', 'Page ? / ?');
     pageControls.append(prevBtn, pageLabel, nextBtn);
     fileRow.append(pageControls);
@@ -1264,56 +1298,53 @@ If all units can be assigned from the source, return corrected complete JSON onl
 
     const canvasWrap = el('div');
     canvasWrap.className = 'studio-crop-canvas';
-    canvasWrap.style.cssText = 'position:relative; overflow:auto; background:#000; border:1px solid #444; max-height:70vh;';
     const canvas = el('canvas');
     canvas.style.cssText = 'display:block; cursor:crosshair; touch-action:none; user-select:none;';
-    canvas.setAttribute('aria-label','PDF crop area — drag with a finger, pen or mouse to select an image');
+    canvas.setAttribute('aria-label', 'PDF crop area — drag with a finger, pen or mouse to select an image');
     const overlay = el('div');
-    overlay.style.cssText = 'position:absolute; border:2px dashed #818cf8; background:rgba(129,140,248,0.2); pointer-events:none; display:none;';
+    overlay.style.cssText = 'position:absolute; border:2px dashed #2ac852; background:rgba(42,200,82,0.18); pointer-events:none; display:none;';
     canvasWrap.append(canvas, overlay);
     left.append(canvasWrap);
-    
+
     const cropControls = el('div');
     cropControls.className = 'studio-crop-assignment';
     cropControls.style.display = 'none';
     const assignSelect = el('select');
     assignSelect.setAttribute('aria-label', 'Image to assign this crop to');
-    assignSelect.className=(assignSelect.className||'')+' studio-ui-surface';
-    assignSelect.style.cssText = 'padding:0.5rem; background:#0f111a; color:#fff; border:1px solid #2e3348; border-radius:4px;';
+    assignSelect.className = (assignSelect.className || '') + ' studio-ui-surface studio-control';
     required.forEach(r => {
       const opt = el('option', `${r.assetId} (${r.context})`);
       opt.value = r.assetId;
       assignSelect.append(opt);
     });
-    const saveCropBtn = btn('Save Crop', null, {style:'padding:0.5rem 1rem;background:#4ade80;color:#0d2b1a;border:none;border-radius:4px;font-weight:bold;cursor:pointer;'});
-    cropControls.append(el('span','Assign to:'), assignSelect, saveCropBtn);
+    const saveCropBtn = btn('Save Crop', null, { variant: 'emerald' });
+    cropControls.append(el('span', 'Assign to:'), assignSelect, saveCropBtn);
     left.append(cropControls);
 
     split.append(left);
 
     const right = el('div');
     right.className = 'studio-crop-checklist';
-    
+
     const renderChecklist = () => {
       right.replaceChildren();
       right.append(el('h4', 'Required Images'));
       let allDone = true;
       required.forEach(r => {
         const item = el('div');
-        item.className=(item.className||'')+' studio-ui-surface';
-        item.style.cssText = 'background:#1a1d27; border:1px solid #2e3348; border-radius:8px; padding:0.75rem;';
+        item.className = (item.className || '') + ' studio-ui-surface studio-inset-card';
         const title = el('div', r.assetId);
-        title.style.fontWeight = 'bold';
+        title.className = 'studio-crop-asset-title';
         const ctx = el('div', r.context);
-        ctx.style.cssText = 'font-size:0.8rem; color:var(--text-muted); margin-bottom:0.5rem;';
+        ctx.className = 'studio-crop-asset-ctx';
         item.append(title, ctx);
-        
+
         const existing = s.crops.find(c => c.assetId === r.assetId);
 
         if (existing) {
           const img = el('img');
           img.src = existing.url;
-          img.style.cssText = 'max-width:100%; max-height:100px; border:1px solid #444; border-radius:4px; cursor:zoom-in;';
+          img.className = 'studio-crop-thumb';
           img.title = 'Click to enlarge';
           img.addEventListener('click', () => {
             if(!current(s))return;s.closeLightbox?.();
@@ -1321,7 +1352,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
             overlay.style.cssText = 'position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.8); z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2rem; box-sizing:border-box;';
             const closeBtn = document.createElement('button');
             closeBtn.textContent = 'Close (Esc)';
-            closeBtn.style.cssText = 'position:absolute; top:20px; right:20px; padding:0.5rem 1rem; font-size:1rem; cursor:pointer; z-index:10000; background:#333; color:#fff; border:none; border-radius:4px;';
+            closeBtn.style.cssText = 'position:absolute; top:20px; right:20px; padding:0.5rem 1rem; font-size:1rem; cursor:pointer; z-index:10000; background:#140404; color:#fff; border:none; border-radius:999px;';
             const closeLightbox=()=>{overlay.remove();document.removeEventListener('keydown',handleEsc);s.closeLightbox=null;};
             const handleEsc=e=>{if(e.key==='Escape')closeLightbox();};
             s.closeLightbox=closeLightbox;closeBtn.onclick=closeLightbox;
@@ -1352,25 +1383,25 @@ If all units can be assigned from the source, return corrected complete JSON onl
           });
           item.append(img);
           const remove = btn('Remove', () => {
-            if(working(s))return;invalidateUpload(s);
+            if (working(s)) return; invalidateUpload(s);
 
             URL.revokeObjectURL(existing.url);
             s.crops = s.crops.filter(c => c.assetId !== r.assetId);
             renderChecklist();
             scheduleWorkspace(s);
-          }, {style:'display:block; margin-top:0.5rem; font-size:0.75rem; color:#f87171; background:transparent; border:none; cursor:pointer;'});
+          }, { variant: 'danger' });
           item.append(remove);
         } else {
           allDone = false;
           const badge = el('span', 'Pending');
-          badge.style.cssText = 'font-size:0.75rem; padding:0.2rem 0.5rem; background:#444; border-radius:4px;';
+          badge.className = 'mora-admin-status is-pending studio-crop-badge';
           item.append(badge);
         }
         right.append(item);
       });
       if (allDone) {
         const doneMsg = el('div', 'All images cropped! Proceed to Tab 5.');
-        doneMsg.style.cssText = 'padding:1rem; background:rgba(74,222,128,0.1); border:1px solid #4ade80; color:#4ade80; border-radius:8px; text-align:center;';
+        doneMsg.className = 'studio-merged-banner studio-crop-done';
         right.prepend(doneMsg);
       }
     };
@@ -1595,23 +1626,27 @@ If all units can be assigned from the source, return corrected complete JSON onl
     finally{if(current(s)){s.busy=false;draw(s);}}
   }
   function drawTestTab(s) {
-    const container=el('div');container.append(el('h3','5. Private Testing'));
-    if(s.uploadHost)container.append(s.uploadHost);
-    else{
-      container.append(el('p','Upload the V2 draft and load its verified copy to check the question layout, hints and explanations. Preview answers are never saved.'));
-      if(s.mergedPack)container.append(drawTutorCategories(s),drawQuestionHints(s));
-      container.append(btn('Upload Private Draft',()=>uploadDraft(s),{disabled:working(s)||!s.mergedPack||!s.setup.entryId||navigator.onLine===false}));
+    const container = el('section');
+    container.className = 'studio-panel';
+    container.append(el('h3', '5. Private Testing'));
+    if (s.uploadHost) container.append(s.uploadHost);
+    else {
+      container.append(el('p', 'Upload the V2 draft and load its verified copy to check the question layout, hints and explanations. Preview answers are never saved.'));
+      if (s.mergedPack) container.append(drawTutorCategories(s), drawQuestionHints(s));
+      container.append(btn('Upload Private Draft', () => uploadDraft(s), { primary: true, disabled: working(s) || !s.mergedPack || !s.setup.entryId || navigator.onLine === false }));
     }
     return container;
   }
   function drawReleaseTab(s) {
-    const container=el('div');container.append(el('h3','6. Public Release'));
-    if(s.uploadHost)container.append(s.uploadHost);
+    const container = el('section');
+    container.className = 'studio-panel';
+    container.append(el('h3', '6. Public Release'));
+    if (s.uploadHost) container.append(s.uploadHost);
     else {
-      container.append(el('p','Upload and test a private draft in Tab 5, or find an existing private draft here. Publication requires a separate confirmed action.'));
-      container.append(btn('Find existing private drafts',()=>{
-        s.uploadPackage=null;s.uploadHost=el('div');s.uploadOpened=false;draw(s);
-      },{disabled:working(s)||navigator.onLine===false}));
+      container.append(el('p', 'Upload and test a private draft in Tab 5, or find an existing private draft here. Publication requires a separate confirmed action.'));
+      container.append(btn('Find existing private drafts', () => {
+        s.uploadPackage = null; s.uploadHost = el('div'); s.uploadOpened = false; draw(s);
+      }, { primary: true, disabled: working(s) || navigator.onLine === false }));
     }
     return container;
   }
@@ -1661,10 +1696,12 @@ If all units can be assigned from the source, return corrected complete JSON onl
   function drawTabMenu(s) {
     const nav = el('nav');
     nav.className = 'studio-workflow';
-    nav.setAttribute('aria-label','Paper workflow');
+    nav.setAttribute('aria-label', 'Paper workflow');
     const list = el('ol');
-    steps.forEach(([id,label],i) => {
-      const name = `${i+1}. ${label}`;
+    const activeIndex = steps.findIndex(([stepId]) => stepId === s.tab);
+    steps.forEach(([id, label], i) => {
+      const name = `${i + 1}. ${label}`;
+      const stepState = i === activeIndex ? 'active' : i < activeIndex ? 'completed' : 'upcoming';
       const b = btn(name, () => {
         if (working(s) || s.tab === id) return;
         const intro = s.host.querySelector('.studio-intro');
@@ -1672,21 +1709,43 @@ If all units can be assigned from the source, return corrected complete JSON onl
           intro.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(nav).top);
         s.tab = id;
         draw(s);
-        if (pastIntro) s.host.querySelector('.studio-intro').scrollIntoView({block:'start',behavior:'instant'});
-        s.host.querySelector('#studio-step-'+id)?.focus({preventScroll:true});
-      }, {disabled:working(s),id:'studio-step-'+id});
+        if (pastIntro) s.host.querySelector('.studio-intro').scrollIntoView({ block: 'start', behavior: 'instant' });
+        s.host.querySelector('#studio-step-' + id)?.focus({ preventScroll: true });
+      }, { disabled: working(s), id: 'studio-step-' + id });
       b.className = 'studio-step';
-      b.setAttribute('aria-label',name);
-      if (s.tab === id) b.setAttribute('aria-current','step');
-      const number = el('span',String(i+1));
-      number.className = 'studio-step-number';
-      number.setAttribute('aria-hidden','true');
-      b.replaceChildren(number,el('span',label));
+      b.setAttribute('aria-label', name);
+      b.setAttribute('data-step-state', stepState);
+      if (s.tab === id) b.setAttribute('aria-current', 'step');
+      const number = el('span');
+      number.className = 'studio-step-number' + (stepState === 'completed' ? ' is-done' : '');
+      number.setAttribute('aria-hidden', 'true');
+      if (stepState === 'completed') {
+        if (typeof document.createElementNS === 'function') {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('width', '12');
+          svg.setAttribute('height', '12');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('stroke', 'currentColor');
+          svg.setAttribute('stroke-width', '3');
+          svg.setAttribute('stroke-linecap', 'round');
+          svg.setAttribute('stroke-linejoin', 'round');
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          line.setAttribute('points', '20 6 9 17 4 12');
+          svg.appendChild(line);
+          number.appendChild(svg);
+        } else {
+          number.textContent = '✓';
+        }
+      } else {
+        number.textContent = String(i + 1);
+      }
+      b.replaceChildren(number, el('span', label));
       const item = el('li');
       item.append(b);
       list.append(item);
     });
-    nav.append(el('h3','Paper workflow'),list);
+    nav.append(el('h3', 'Paper workflow'), list);
     return nav;
   }
 
