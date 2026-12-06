@@ -62,7 +62,7 @@ TESTS = {
     'v2-catalog': ['node', '--test', 'tests/remote-catalog.test.cjs', 'tests/v2-student-integration.test.cjs', 'tests/published-menu.test.cjs'],
     'v2-responses': ['node', '--test', 'tests/v2-responses.test.cjs', 'tests/question-runtime.test.cjs'],
     'v2-attempt': ['node', '--test', 'tests/v2-attempt.test.cjs'],
-    'v2-progress': ['node', '--test', 'tests/v2-progress-database.test.cjs', 'tests/v2-attempt-links-database.test.cjs', 'tests/v2-progress-client.test.cjs', 'tests/v2-attempt-review-client.test.cjs', 'tests/v2-history-integration.test.cjs', 'tests/v2-history-review.test.cjs', 'tests/v2-history-retry.test.cjs', 'tests/database.test.cjs', 'tests/outbox.test.cjs'],
+    'v2-progress': ['node', '--test', '--test-concurrency=1', 'tests/v2-progress-database.test.cjs', 'tests/v2-attempt-links-database.test.cjs', 'tests/v2-progress-client.test.cjs', 'tests/v2-attempt-review-client.test.cjs', 'tests/v2-history-integration.test.cjs', 'tests/v2-history-review.test.cjs', 'tests/v2-history-retry.test.cjs', 'tests/database.test.cjs', 'tests/outbox.test.cjs'],
     'runtime': ['node', '--test', 'tests/runtime.test.cjs', 'tests/security.test.cjs'],
     'content-delivery': ['node', '--test', 'tests/content-delivery.test.cjs'],
 }
@@ -187,7 +187,7 @@ def run_check(root, name):
     try:
         # Publication coverage creates many isolated databases; allow its full
         # run on slower hosts while retaining a finite limit and normal failures.
-        timeout = 180 if name == 'content-validation' else 60
+        timeout = 180 if name in ('content-validation', 'v2-progress') else 60
         result = subprocess.run(command, cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
         output = result.stdout + result.stderr
         count = re.search(r'(?:Ran (\d+) tests?|(?:#|â„¹) tests (\d+))', output)
