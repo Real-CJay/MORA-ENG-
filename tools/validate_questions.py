@@ -182,6 +182,8 @@ def validate_block(block: Any, path: str, images: dict[str, Any], reporter: Repo
             config = block.get("config")
             if not isinstance(config, dict) or len(config) > 40:
                 reporter.error(path, "playground config must be an object with at most 40 keys")
+            elif "reveal" in config and config["reveal"] not in {"setup-only", "explore"}:
+                reporter.error(f"{path}.config.reveal", "playground config.reveal must be 'setup-only' or 'explore'")
         if "caption" in block:
             caption = block.get("caption")
             if not isinstance(caption, str) or len(caption) > 300:

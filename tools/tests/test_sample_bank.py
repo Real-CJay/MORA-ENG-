@@ -250,6 +250,21 @@ class SafeReportTest(unittest.TestCase):
             codes = {i['code'] for r in safe.validate_repository(root) for i in r['issues']}
             self.assertEqual(codes, {'MODULE_UNREGISTERED','CHUNK_MISSING'})
 
+    def test_playground_reveal_contract_in_python_validator(self):
+        for valid_reveal in ('setup-only', 'explore'):
+            pack = {
+                'schemaVersion': 2, 'subject': '__sample_shared', 'bucket': 'pastUnit',
+                'stimuli': {}, 'images': {}, 'questions': [{
+                    'id': 'sample_pg_reveal', 'type': 'numeric', 'unit': 1,
+                    'body': [{'type': 'playground', 'kind': 'beam-sfd-bmd', 'config': {'reveal': valid_reveal}}],
+                    'answer': {'mode': 'numeric', 'value': 2, 'tolerance': 0},
+                    'explanation': [],
+                }],
+            }
+            self.assertFalse(schema.validate_pack(pack, None).errors)
+        pack['questions'][0]['body'][0]['config']['reveal'] = 'auto-solve'
+        self.assertTrue(schema.validate_pack(pack, None).errors)
+
 
 if __name__ == '__main__':
     unittest.main()

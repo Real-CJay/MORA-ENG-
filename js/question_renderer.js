@@ -200,6 +200,7 @@ function renderTableBlock(block, parent) {
   renderTextMathIfAvailable(table);
 }
 
+const PLAYGROUND_ASSET_VERSION = '219';
 let playgroundsBundlePromise = null;
 function loadClassicScript(src) {
   return new Promise((resolve, reject) => {
@@ -227,10 +228,10 @@ function loadPlaygroundsBundle() {
   if (!playgroundsBundlePromise) {
     playgroundsBundlePromise = (async () => {
       if (!window.MoraReactRuntime) {
-        await loadClassicScript('/vendor/react-question/react-runtime.min.js?v=219');
+        await loadClassicScript(`/vendor/react-question/react-runtime.min.js?v=${PLAYGROUND_ASSET_VERSION}`);
       }
       if (!window.MoraPlaygrounds) {
-        await loadClassicScript('/vendor/react-question/playgrounds.min.js?v=219');
+        await loadClassicScript(`/vendor/react-question/playgrounds.min.js?v=${PLAYGROUND_ASSET_VERSION}`);
       }
       if (!window.MoraPlaygrounds) throw new Error('MoraPlaygrounds unavailable');
       return window.MoraPlaygrounds;
@@ -242,10 +243,12 @@ function loadPlaygroundsBundle() {
   return playgroundsBundlePromise;
 }
 
-function renderPlaygroundBlock(block, parent, context) {
+function renderPlaygroundBlock(block, parent, context, options = {}) {
   const kind = String(block?.kind || '').trim();
+  const placement = options?.role || 'body';
   const figure = createEl('figure', 'mq-playground-block');
   figure.dataset.playgroundKind = kind;
+  figure.dataset.playgroundRole = placement;
 
   const stage = createEl('div', 'mq-playground-stage');
   const status = createEl('p', 'mq-playground-status', kind ? 'Loading interactive visual…' : 'Interactive visual unavailable.');
@@ -275,14 +278,21 @@ function renderPlaygroundBlock(block, parent, context) {
   if (Array.isArray(context?.cleanups)) context.cleanups.push(cleanup);
 
   loadPlaygroundsBundle()
-    .then(api => {
+    .then(async api => {
       if (disposed || !stage.isConnected) return;
-      if (!api || typeof api.has !== 'function' || !api.has(kind)) {
+      const available = api && (typeof api.load === 'function'
+        ? await api.load(kind, { assetVersion: PLAYGROUND_ASSET_VERSION })
+        : (typeof api.has === 'function' && api.has(kind)));
+      if (disposed || !stage.isConnected) return;
+      if (!available || typeof api.has !== 'function' || !api.has(kind)) {
         status.textContent = `Interactive visual "${kind}" is unavailable. You can continue with the question.`;
         return;
       }
       status.remove();
-      handle = api.mount(stage, { kind, config: block.config });
+      figure.dataset.playgroundReveal = typeof api.resolveReveal === 'function'
+        ? api.resolveReveal(kind, block.config, placement)
+        : 'explore';
+      handle = api.mount(stage, { kind, config: block.config, placement });
       if (typeof MutationObserver === 'function' && stage.parentNode) {
         disconnectObserver = new MutationObserver(() => {
           if (!stage.isConnected) cleanup();
@@ -324,7 +334,7 @@ export function renderBlock(block, parent, context = {}, options = {}) {
   } else if (type === 'table') {
     renderTableBlock(block, parent);
   } else if (type === 'playground') {
-    renderPlaygroundBlock(block, parent, context);
+    renderPlaygroundBlock(block, parent, context, options);
   } else {
     const warning = createEl('div', 'mq-render-warning');
     warning.textContent = `Unsupported block type: ${String(type ?? 'unknown')}`;
