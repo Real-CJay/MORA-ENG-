@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import moraWordmark from '../../../../assets/mora-design/v1/mora-crest.webp';
 import {
   User,
   Sliders,
@@ -82,6 +83,7 @@ export interface MoraSettingsProps {
   googleEmail?: string;
   legacyAvatar: React.ReactNode;
   onBack: () => void;
+  onHome?: () => void;
   onSignOut: () => Promise<void>;
   onSaveProfile: (name: string, email: string) => Promise<string>;
   onSetBatch: (batch: BatchOption) => Promise<BatchOption>;
@@ -607,28 +609,6 @@ const StudentAvatar: React.FC<StudentAvatarProps> = ({
   );
 };
 
-const MoraShieldLogo: React.FC = () => (
-  <svg viewBox="0 0 36 36" className="w-7 h-7 flex-shrink-0" fill="none">
-    <path
-      d="M18 3L29 8.5V19.5C29 26.2 24.1 31.4 18 33C11.9 31.4 7 26.2 7 19.5V8.5L18 3Z"
-      fill="#140404"
-    />
-    <path
-      d="M12.5 13.5V23.5M18 11V25M23.5 13.5V23.5"
-      stroke="#FFFFFF"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-    />
-    <path
-      d="M12.5 14L18 19L23.5 14"
-      stroke="#2ac852"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
 const GoogleLogoSVG: React.FC = () => (
   <svg viewBox="0 0 24 24" className="w-4 h-4 flex-shrink-0">
     <path
@@ -786,6 +766,7 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
   googleEmail,
   legacyAvatar,
   onBack,
+  onHome,
   onSignOut,
   onSaveProfile,
   onSetBatch,
@@ -1018,10 +999,14 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
               </button>
             ) : null}
             <div className="flex items-center gap-2.5">
-              <MoraShieldLogo />
-              <span className="font-serif text-xl font-bold tracking-tight text-[#140404]">
-                MORA
-              </span>
+              <button
+                type="button"
+                onClick={onHome ?? onBack}
+                aria-label="Mora Quiz Home"
+                className="inline-flex items-center rounded-lg cursor-pointer hover:opacity-80 transition-opacity focus-visible:outline-2 focus-visible:outline-[#3855b0]"
+              >
+                <img src={moraWordmark} alt="Mora Quiz" width={640} height={157} className="h-7 w-auto block" />
+              </button>
               <span className="text-[rgba(0,0,0,0.22)]">/</span>
               <span role="heading" aria-level={1} className="text-sm font-medium text-[rgba(0,0,0,0.6)]">Settings</span>
             </div>

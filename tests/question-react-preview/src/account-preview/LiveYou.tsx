@@ -58,7 +58,7 @@ export type LiveYouProps = {
   toggleGoogle: () => Promise<boolean | null>;
   clearFlags: () => Promise<void>;
   signOut: () => Promise<void>;
-  navigate: (page: YouScreen | 'dashboard') => void;
+  navigate: (page: YouScreen | 'dashboard' | 'landing') => void;
   signIn: () => void;
 };
 
@@ -399,6 +399,7 @@ export function LiveYou(props: LiveYouProps) {
       googleEmail={account.googleEmail}
       legacyAvatar={<span className="text-sm font-semibold" style={{ color: data.profile.avatar_color || '#140404' }}>{legacyAvatar}</span>}
       onBack={goOverview}
+      onHome={() => props.navigate('landing')}
       onSignOut={props.signOut}
       onSaveProfile={async (name, email) => {
         const changedName = name !== data.profile.display_name;
