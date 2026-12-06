@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Award, BarChart3, BookOpen, CloudOff, Flag, Settings, Sparkles, X, Zap } from 'lucide-react';
 import { PreviewDialog } from './PreviewDialog';
-import { BuiltInAvatarGlyph, MoraSettings, isBuiltInAvatar, type BatchOption, type MoraSettingsState } from './MoraSettings';
+import { BuiltInAvatarGlyph, MoraSettings, SmartPracticePrismIllustration, isBuiltInAvatar, type BatchOption, type MoraSettingsState } from './MoraSettings';
 import { MoraSelect } from './MoraSelect';
 import { previewBatches } from './SignInPreview';
 
@@ -519,31 +519,74 @@ export function LiveYou(props: LiveYouProps) {
             </section>
           )}
           {!hasReview && activity}
-          <section className="you-overview-card" aria-label="Most Attention Needed">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase text-[#6D28D9]"><Sparkles size={14} /> Smart Practice</p>
-                <h2 className={panelTitle}>Most Attention Needed</h2>
+          <section
+            className="you-overview-card you-smart-practice-card overflow-hidden space-y-4"
+            aria-label="Most Attention Needed"
+            style={{
+              background:
+                'linear-gradient(155deg, #FFFFFF 0%, #FFFFFF 46%, rgba(116,145,255,0.07) 72%, rgba(255,144,224,0.07) 86%, rgba(249,210,92,0.12) 100%)'
+            }}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B7BFF] mb-1">
+                  <Sparkles size={14} aria-hidden="true" />
+                  <span>Smart Practice Engine</span>
+                </p>
+                <h2 className={panelTitle}>
+                  <span
+                    className="bg-clip-text text-transparent font-semibold"
+                    style={{
+                      backgroundImage:
+                        'linear-gradient(90deg, #6382FF 0%, #C97BFF 52%, #FF82C4 82%, #E5A910 100%)'
+                    }}
+                  >
+                    Smart Practice
+                  </span>{' '}
+                  · Most Attention Needed
+                </h2>
+                <p className={secondary}>Topics to revisit based on Smart Practice priorities</p>
               </div>
-              {top && <button className={primary} type="button" onClick={() => props.practiceTopic(top.subject, top.unit)}><Zap size={14} /> Start Smart Practice <ArrowRight size={14} /></button>}
+              <div className="flex items-center gap-3 self-start sm:self-center shrink-0">
+                {top && (
+                  <button className={primary} type="button" onClick={() => props.practiceTopic(top.subject, top.unit)}>
+                    <Zap size={14} className="text-[#F9D25C] fill-[#F9D25C]" aria-hidden="true" />
+                    <span>Start Smart Practice</span>
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </button>
+                )}
+                <SmartPracticePrismIllustration />
+              </div>
             </div>
             {!smart ? <LoadingStudySection label="Loading Smart Practice…" /> : (
               <>
                 {!smart.complete && <StudyStatus title="Some Smart Practice priorities are unavailable." retry={() => setRequest(request + 1)} />}
                 {smart.complete && !top && <StudyStatus title="Complete some practice to see topics to revisit." empty />}
-                {!!smart.topics.length && <ol className="mt-4 divide-y divide-[#E5E5E5] border-t border-[#E5E5E5]">
-                  {smart.topics.slice(0, 5).map((topic, index) => (
-                    <li key={`${topic.subject}:${topic.unit}`} className="py-3 grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)_auto] items-center gap-3">
-                      <div className="col-span-2 md:col-span-1"><h3 className="text-sm font-semibold">{index + 1}. {topic.title}</h3><p className={secondary}>{topic.module} · {topic.misses} recorded misses</p></div>
-                      <div className="space-y-1.5">
-                        <p className="text-xs text-[#666666]">{accuracy(topic.correct, topic.correct + topic.misses)} accuracy</p>
-                        <meter className="you-coverage-meter" aria-label={`${topic.title} Smart Practice accuracy`}
-                          value={topic.correct} max={topic.correct + topic.misses} />
-                      </div>
-                      <button type="button" className={button} onClick={() => props.practiceTopic(topic.subject, topic.unit)}>Practice →</button>
-                    </li>
-                  ))}
-                </ol>}
+                {!!smart.topics.length && (
+                  <ol className="space-y-2.5 pt-1">
+                    {smart.topics.slice(0, 5).map((topic, index) => (
+                      <li
+                        key={`${topic.subject}:${topic.unit}`}
+                        className="rounded-2xl border border-[rgba(116,145,255,0.16)] bg-white/85 px-4 py-3 grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)_auto] items-center gap-3"
+                      >
+                        <div className="col-span-2 md:col-span-1">
+                          <h3 className="text-sm font-semibold text-[#140404]">{index + 1}. {topic.title}</h3>
+                          <p className={secondary}>{topic.module} · {topic.misses} recorded misses</p>
+                        </div>
+                        <div className="space-y-1.5">
+                          <p className="text-xs text-[#666666]">{accuracy(topic.correct, topic.correct + topic.misses)} accuracy</p>
+                          <meter
+                            className="you-coverage-meter"
+                            aria-label={`${topic.title} Smart Practice accuracy`}
+                            value={topic.correct}
+                            max={topic.correct + topic.misses}
+                          />
+                        </div>
+                        <button type="button" className={button} onClick={() => props.practiceTopic(topic.subject, topic.unit)}>Practice →</button>
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </>
             )}
           </section>

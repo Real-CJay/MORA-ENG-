@@ -250,8 +250,53 @@
   const layout = page.querySelector('.mora-path-layout');
   const toolbar = page.querySelector('.mora-path-toolbar');
   const nav = document.querySelector('.nav-bar');
-  let scrollFrame, dockScrollY, programmaticScrollUntil = 0, restoringFocus = false, dockMotion;
+  let scrollFrame, dockScrollY, programmaticScrollUntil = 0, restoringFocus = false, dockMotion, scrollAnimFrame = null, pointerSelecting = false;
   const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function cancelPathScroll(){
+   if(scrollAnimFrame!==null&&typeof window.cancelAnimationFrame==='function')window.cancelAnimationFrame(scrollAnimFrame);
+   scrollAnimFrame=null;
+  }
+  function jumpScrollTo(y){
+   try{window.scrollTo({top:y,left:window.scrollX,behavior:'instant'});}
+   catch{window.scrollTo(window.scrollX,y);}
+  }
+  function animatePathScrollTo(targetY, immediate){
+   const maxScroll=Math.max(0,(document.documentElement?.scrollHeight||0)-window.innerHeight);
+   const clamped=Math.max(0,Math.min(maxScroll,targetY));
+   const startY=window.scrollY;
+   const distance=clamped-startY;
+   if(Math.abs(distance)<1)return;
+   cancelPathScroll();
+   if(immediate||typeof window.requestAnimationFrame!=='function'){
+    programmaticScrollUntil=Date.now()+120;
+    jumpScrollTo(clamped);
+    if(dockScrollY!==undefined)dockScrollY=window.scrollY;
+    return;
+   }
+   const duration=Math.min(620,Math.max(340,240+Math.abs(distance)*0.45));
+   const startTime=typeof performance!=='undefined'?performance.now():Date.now();
+   const easeOutCubic=t=>1-Math.pow(1-t,3);
+   const step=now=>{
+    const elapsed=now-startTime;
+    const progress=Math.min(1,elapsed/duration);
+    const nextY=startY+distance*easeOutCubic(progress);
+    programmaticScrollUntil=Date.now()+180;
+    jumpScrollTo(nextY);
+    if(dockScrollY!==undefined)dockScrollY=window.scrollY;
+    if(progress<1){
+     scrollAnimFrame=window.requestAnimationFrame(step);
+    }else{
+     scrollAnimFrame=null;
+     programmaticScrollUntil=Date.now()+140;
+     if(dockScrollY!==undefined)dockScrollY=window.scrollY;
+    }
+   };
+   programmaticScrollUntil=Date.now()+duration+120;
+   scrollAnimFrame=window.requestAnimationFrame(step);
+  }
+  const onUserScrollKey=event=>{
+   if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key)&&!event.target?.closest?.('.mora-select,[role=listbox]'))cancelPathScroll();
+  };
   for(const node of page.querySelectorAll('[data-path-node]:not([data-react-platform])')){
    node.addEventListener('pointerenter',event=>{if(event.pointerType!=='touch')node.dataset.pathHover='';});
    node.addEventListener('pointerleave',()=>{delete node.dataset.pathHover;});
@@ -269,18 +314,26 @@
    scrollFrame=window.requestAnimationFrame(()=>{
     scrollFrame=undefined;
     page.toggleAttribute('data-path-scrolled',window.scrollY>=pinScrollY);
-    if(Date.now()<programmaticScrollUntil){
+    if(scrollAnimFrame!==null||Date.now()<programmaticScrollUntil){
      if(dockScrollY!==undefined)dockScrollY=window.scrollY;
      return;
     }
     if(dockScrollY!==undefined&&Math.abs(window.scrollY-dockScrollY)>64)closeDock();
    });
   };
+  const onUserPointerScroll=()=>{cancelPathScroll();};
   window.addEventListener('scroll',onScroll,{passive:true});
   window.addEventListener('resize',updatePins,{passive:true});
+  window.addEventListener('wheel',onUserPointerScroll,{passive:true});
+  window.addEventListener('touchstart',onUserPointerScroll,{passive:true});
+  window.addEventListener('keydown',onUserScrollKey,{passive:true});
   releasePathScroll=()=>{
+   cancelPathScroll();
    window.removeEventListener('scroll',onScroll);
    window.removeEventListener('resize',updatePins);
+   window.removeEventListener('wheel',onUserPointerScroll);
+   window.removeEventListener('touchstart',onUserPointerScroll);
+   window.removeEventListener('keydown',onUserScrollKey);
    if(scrollFrame!==undefined)window.cancelAnimationFrame(scrollFrame);
   };
   const memory = pathChoices.get(page.dataset.modulePath) || {};
@@ -322,13 +375,12 @@
    const openDock=dock&&!dock.hidden?dock:null;
    const rect=target.getBoundingClientRect();
    const top=toolbar.getBoundingClientRect().bottom+16;
-   const bottomLimit=(openDock?.getBoundingClientRect().top??(expectDockOpen?window.innerHeight-172:window.innerHeight))-16;
+   const dockHeight=openDock?openDock.getBoundingClientRect().height:(expectDockOpen?168:0);
+   const bottomLimit=window.innerHeight-(dockHeight?dockHeight+24:16);
    const anchorY=top+(bottomLimit-top)*0.44;
    const delta=(rect.top+rect.height*0.5)-anchorY;
-   if(Math.abs(delta)<=8)return;
-   const isReduced=reduced();
-   programmaticScrollUntil=Date.now()+(isReduced?120:750);
-   window.scrollBy({top:delta,behavior:isReduced?'auto':'smooth'});
+   if(Math.abs(delta)<=6)return;
+   animatePathScrollTo(window.scrollY+delta,reduced());
   }
   function select(button,keyboard=false,silent=false){
    if(!button){page.dispatchEvent(new window.CustomEvent('mora-path-selection',{detail:{button:null}}));return;}
@@ -381,15 +433,23 @@
    pathResize.observe(toolbar);
    if(nav)pathResize.observe(nav);
   }
+  page.addEventListener('pointerdown',event=>{
+   pointerSelecting=Boolean(event.target?.closest?.('[data-path-node]'));
+  },true);
   page.addEventListener('click',event=>{
+   pointerSelecting=false;
    const mode=event.target.closest('[data-path-mode]');
    const item=event.target.closest('[data-path-node]');
    if(mode)switchMode(mode.dataset.pathMode);
    else if(item)select(item,event.detail===0);
   });
-  page.addEventListener('keydown',event=>{if(event.key==='Escape')closeDock();});
+  page.addEventListener('keydown',event=>{
+   pointerSelecting=false;
+   if(event.key==='Escape')closeDock();
+  });
   page.addEventListener('focusin',event=>{
-   if(restoringFocus||!pane.contains(event.target)||event.target.closest('.mora-path-dock'))return;
+   if(restoringFocus||pointerSelecting||!pane.contains(event.target)||event.target.closest('.mora-path-dock'))return;
+   if(event.target.matches?.('[data-path-node]')&&!(typeof event.target.matches==='function'&&event.target.matches(':focus-visible')))return;
    const dock=pane.querySelector('.mora-path-dock:not([hidden])');
    const target=event.target.getBoundingClientRect();
    const top=toolbar.getBoundingClientRect().bottom+16;
@@ -397,11 +457,7 @@
    let delta=0;
    if(target.top<top)delta=target.top-top;
    else if(below>0)delta=below;
-   if(Math.abs(delta)>2){
-    const isReduced=reduced();
-    programmaticScrollUntil=Date.now()+(isReduced?120:650);
-    window.scrollBy({top:delta,behavior:isReduced?'auto':'smooth'});
-   }
+   if(Math.abs(delta)>2)animatePathScrollTo(window.scrollY+delta,reduced());
   });
  }
  function paperPage({key,label,cards}){
@@ -423,6 +479,319 @@
    button.addEventListener('click',()=>{const img=figure.querySelector('img.mq-image');if(img&&typeof openImgViewer==='function')openImgViewer(img.currentSrc||img.src,img.alt,'')});figure.append(button);
   }
  }
+ const chevronSvg='<svg class="mora-select-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ const checkSvg='<svg class="mora-select-check" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10.5 8.2 14.2 15.5 6.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ const nativeSelectDescriptor=typeof window.HTMLSelectElement==='function'?Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype,'value'):null;
+ const enhancedSelects=new WeakMap();
+ let openSelectMenu=null, selectMenuCounter=0, typeAheadQuery='', typeAheadTimer=0;
+ function isEnhanceableSelect(select){
+  if(!select||select.tagName!=='SELECT')return false;
+  if(select.multiple||Number(select.getAttribute('size'))>1)return false;
+  if(select.classList?.contains('mora-raw-select')||select.dataset?.moraSelectSkip==='true')return false;
+  return true;
+ }
+ function closeOpenSelectMenu(restoreFocus){
+  if(!openSelectMenu)return;
+  const {menu,trigger,wrapper,onDocPointer,onDocKey,onViewportChange}=openSelectMenu;
+  openSelectMenu=null;
+  document.removeEventListener('pointerdown',onDocPointer,true);
+  document.removeEventListener('keydown',onDocKey,true);
+  window.removeEventListener('resize',onViewportChange);
+  window.removeEventListener('scroll',onViewportChange,true);
+  trigger.setAttribute('aria-expanded','false');
+  trigger.removeAttribute('aria-activedescendant');
+  wrapper.classList.remove('is-open');
+  menu.remove();
+  if(restoreFocus&&trigger.isConnected)trigger.focus({preventScroll:true});
+ }
+ function setNativeSelectValue(select,value){
+  if(nativeSelectDescriptor?.set)nativeSelectDescriptor.set.call(select,value);
+  else select.value=value;
+ }
+ function selectOptionLabel(select){
+  const opt=select.selectedOptions?.[0]||select.options?.[select.selectedIndex]||select.options?.[0];
+  return opt?String(opt.textContent||'').trim():'Select';
+ }
+ function positionFloatingMenu(trigger,menu){
+  const rect=trigger.getBoundingClientRect();
+  const margin=8;
+  const viewH=window.innerHeight||720;
+  const viewW=window.innerWidth||1200;
+  const spaceBelow=Math.max(0,viewH-rect.bottom-margin-6);
+  const spaceAbove=Math.max(0,rect.top-margin-6);
+  const minW=Math.max(rect.width,Math.min(220,viewW-margin*2));
+  menu.style.minWidth=`${Math.round(minW)}px`;
+  menu.style.maxWidth=`${Math.max(160,viewW-margin*2)}px`;
+  menu.style.maxHeight='260px';
+  const naturalH=menu.scrollHeight||180;
+  const flipUp=spaceBelow<Math.min(naturalH+8,220)&&spaceAbove>spaceBelow;
+  const maxAllowed=Math.max(110,Math.min(260,(flipUp?spaceAbove:spaceBelow)-4));
+  menu.style.maxHeight=`${Math.round(maxAllowed)}px`;
+  menu.dataset.placement=flipUp?'top':'bottom';
+  if(flipUp){
+   menu.style.top='auto';
+   menu.style.bottom=`${Math.round(viewH-rect.top+6)}px`;
+  }else{
+   menu.style.bottom='auto';
+   menu.style.top=`${Math.round(rect.bottom+6)}px`;
+  }
+  const measuredW=Math.max(minW,Math.min(menu.offsetWidth||minW,viewW-margin*2));
+  const left=Math.max(margin,Math.min(rect.left,viewW-measuredW-margin));
+  menu.style.left=`${Math.round(left)}px`;
+ }
+ function buildSelectItems(select){
+  const items=[];
+  for(const child of select.children){
+   if(child.tagName==='OPTGROUP'){
+    const label=String(child.getAttribute('label')||'').trim();
+    if(label)items.push({kind:'group',label});
+    for(const opt of child.children){
+     if(opt.tagName==='OPTION'&&!opt.hidden)items.push({kind:'option',option:opt,disabled:Boolean(child.disabled||opt.disabled)});
+    }
+   }else if(child.tagName==='OPTION'&&!child.hidden){
+    items.push({kind:'option',option:child,disabled:Boolean(child.disabled)});
+   }
+  }
+  return items;
+ }
+ function openSelectMenuFor(state){
+  const {select,wrapper,trigger}=state;
+  if(select.disabled||!select.isConnected)return;
+  if(openSelectMenu?.select===select){closeOpenSelectMenu(false);return;}
+  closeOpenSelectMenu(false);
+  const items=buildSelectItems(select);
+  if(!items.some(item=>item.kind==='option'))return;
+  const menu=document.createElement('ul');
+  menu.className='mora-select-menu';
+  menu.id=`mora-select-menu-${++selectMenuCounter}`;
+  menu.setAttribute('role','listbox');
+  const labelText=select.getAttribute('aria-label')||wrapper.closest('label')?.textContent?.trim();
+  if(labelText)menu.setAttribute('aria-label',labelText.slice(0,80));
+  trigger.setAttribute('aria-controls',menu.id);
+  const optionButtons=[];
+  const optionItems=[];
+  let highlighted=-1;
+  const syncHighlight=nextIndex=>{
+   if(nextIndex<0||nextIndex>=optionButtons.length)return;
+   highlighted=nextIndex;
+   optionButtons.forEach((btn,idx)=>{
+    const active=idx===highlighted;
+    btn.classList.toggle('is-highlighted',active);
+    if(active){
+     trigger.setAttribute('aria-activedescendant',btn.id);
+     if(btn.offsetTop<menu.scrollTop)menu.scrollTop=Math.max(0,btn.offsetTop-6);
+     else if(btn.offsetTop+btn.offsetHeight>menu.scrollTop+menu.clientHeight)menu.scrollTop=btn.offsetTop+btn.offsetHeight-menu.clientHeight+6;
+    }
+   });
+  };
+  const commitOption=idx=>{
+   const target=optionItems[idx];
+   if(!target||target.disabled)return;
+   const nextVal=target.option.value;
+   const changed=select.value!==nextVal;
+   setNativeSelectValue(select,nextVal);
+   state.sync();
+   closeOpenSelectMenu(true);
+   if(changed){
+    select.dispatchEvent(new window.Event('input',{bubbles:true}));
+    select.dispatchEvent(new window.Event('change',{bubbles:true}));
+   }
+  };
+  items.forEach(item=>{
+   if(item.kind==='group'){
+    const group=document.createElement('li');
+    group.setAttribute('role','presentation');
+    group.className='mora-select-group';
+    group.textContent=item.label;
+    menu.append(group);
+    return;
+   }
+   const idx=optionButtons.length;
+   const selected=item.option.value===select.value&&select.selectedIndex!==-1;
+   const li=document.createElement('li');
+   li.setAttribute('role','none');
+   const btn=document.createElement('button');
+   btn.type='button';
+   btn.id=`${menu.id}-opt-${idx}`;
+   btn.className='mora-select-option';
+   btn.setAttribute('role','option');
+   btn.setAttribute('aria-selected',String(selected));
+   btn.tabIndex=-1;
+   btn.disabled=item.disabled;
+   const text=document.createElement('span');
+   text.className='mora-select-option-label';
+   text.textContent=String(item.option.textContent||'').trim()||item.option.value;
+   btn.append(text);
+   if(selected){
+    btn.insertAdjacentHTML('beforeend',checkSvg);
+    highlighted=idx;
+   }
+   btn.addEventListener('pointerenter',()=>{if(!item.disabled)syncHighlight(idx);});
+   btn.addEventListener('click',event=>{
+    event.preventDefault();
+    event.stopPropagation();
+    commitOption(idx);
+   });
+   li.append(btn);
+   menu.append(li);
+   optionButtons.push(btn);
+   optionItems.push(item);
+  });
+  const layerHost=select.closest('dialog')||document.body;
+  layerHost.append(menu);
+  wrapper.classList.add('is-open');
+  trigger.setAttribute('aria-expanded','true');
+  positionFloatingMenu(trigger,menu);
+  if(highlighted<0)highlighted=optionItems.findIndex(item=>!item.disabled);
+  if(highlighted>=0)syncHighlight(highlighted);
+  const moveHighlight=step=>{
+   const enabled=optionItems.map((item,idx)=>!item.disabled?idx:-1).filter(idx=>idx>=0);
+   if(!enabled.length)return;
+   if(step==='first'){syncHighlight(enabled[0]);return;}
+   if(step==='last'){syncHighlight(enabled[enabled.length-1]);return;}
+   const pos=enabled.indexOf(highlighted);
+   const next=pos===-1?(step>0?enabled[0]:enabled[enabled.length-1]):enabled[(pos+step+enabled.length)%enabled.length];
+   syncHighlight(next);
+  };
+  const onDocPointer=event=>{
+   const target=event.target;
+   if(menu.contains(target)||wrapper.contains(target))return;
+   closeOpenSelectMenu(false);
+  };
+  const onViewportChange=event=>{
+   if(event?.target&&menu.contains(event.target))return;
+   if(!select.isConnected){closeOpenSelectMenu(false);return;}
+   const r=trigger.getBoundingClientRect();
+   if(r.bottom<=0||r.top>=(window.innerHeight||720))closeOpenSelectMenu(false);
+   else positionFloatingMenu(trigger,menu);
+  };
+  const onDocKey=event=>{
+   if(!select.isConnected){closeOpenSelectMenu(false);return;}
+   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeOpenSelectMenu(true);return;}
+   if(event.key==='Tab'){closeOpenSelectMenu(false);return;}
+   if(event.key==='ArrowDown'){event.preventDefault();moveHighlight(1);return;}
+   if(event.key==='ArrowUp'){event.preventDefault();moveHighlight(-1);return;}
+   if(event.key==='Home'){event.preventDefault();moveHighlight('first');return;}
+   if(event.key==='End'){event.preventDefault();moveHighlight('last');return;}
+   if(event.key==='Enter'||event.key===' '){
+    if(document.activeElement===trigger||menu.contains(document.activeElement)){
+     event.preventDefault();
+     if(highlighted>=0)commitOption(highlighted);
+    }
+    return;
+   }
+   if(event.key.length===1&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+    window.clearTimeout(typeAheadTimer);
+    typeAheadQuery=(typeAheadQuery+event.key.toLowerCase()).slice(0,24);
+    typeAheadTimer=window.setTimeout(()=>{typeAheadQuery='';},600);
+    const match=optionItems.findIndex((item,idx)=>!item.disabled&&optionButtons[idx]?.textContent?.trim().toLowerCase().startsWith(typeAheadQuery));
+    if(match>=0)syncHighlight(match);
+   }
+  };
+  document.addEventListener('pointerdown',onDocPointer,true);
+  document.addEventListener('keydown',onDocKey,true);
+  window.addEventListener('resize',onViewportChange);
+  window.addEventListener('scroll',onViewportChange,true);
+  openSelectMenu={select,menu,trigger,wrapper,moveHighlight,commitOption,onDocPointer,onDocKey,onViewportChange};
+ }
+ function enhanceSelect(select){
+  if(!isEnhanceableSelect(select))return null;
+  const existing=enhancedSelects.get(select);
+  if(existing){existing.sync();return existing.wrapper;}
+  if(select.nextElementSibling?.dataset?.moraSelectOwner==='1')return select.nextElementSibling;
+  select.dataset.moraSelectEnhanced='1';
+  select.classList.add('mora-select-native');
+  select.tabIndex=-1;
+  select.setAttribute('aria-hidden','true');
+  const wrapper=document.createElement('div');
+  wrapper.className='mora-select';
+  wrapper.dataset.moraSelectOwner='1';
+  if(select.id==='chatIntent'||select.classList.contains('v2-flag-jump'))wrapper.classList.add('mora-select--compact');
+  const trigger=document.createElement('button');
+  trigger.type='button';
+  trigger.className='mora-select-trigger';
+  trigger.setAttribute('role','combobox');
+  trigger.setAttribute('aria-haspopup','listbox');
+  trigger.setAttribute('aria-expanded','false');
+  const labelSpan=document.createElement('span');
+  labelSpan.className='mora-select-value';
+  trigger.append(labelSpan);
+  trigger.insertAdjacentHTML('beforeend',chevronSvg);
+  wrapper.append(trigger);
+  select.after(wrapper);
+  const state={
+   select,wrapper,trigger,
+   sync(){
+    const hidden=Boolean(select.hidden||select.style.display==='none');
+    wrapper.hidden=hidden;
+    trigger.disabled=Boolean(select.disabled);
+    const ariaLabel=select.getAttribute('aria-label');
+    if(ariaLabel)trigger.setAttribute('aria-label',ariaLabel);
+    const labelledBy=select.getAttribute('aria-labelledby');
+    if(labelledBy)trigger.setAttribute('aria-labelledby',labelledBy);
+    labelSpan.textContent=selectOptionLabel(select);
+    labelSpan.classList.toggle('is-placeholder',select.value==='');
+    if(openSelectMenu?.select===select&&(hidden||select.disabled||!select.isConnected))closeOpenSelectMenu(false);
+   }
+  };
+  enhancedSelects.set(select,state);
+  if(nativeSelectDescriptor){
+   try{
+    Object.defineProperty(select,'value',{
+     configurable:true,
+     get(){return nativeSelectDescriptor.get.call(this);},
+     set(v){nativeSelectDescriptor.set.call(this,v);state.sync();}
+    });
+   }catch{}
+  }
+  select.addEventListener('change',()=>state.sync());
+  select.addEventListener('focus',()=>{if(!trigger.disabled)trigger.focus({preventScroll:true});});
+  trigger.addEventListener('click',event=>{
+   event.preventDefault();
+   event.stopPropagation();
+   openSelectMenuFor(state);
+  });
+  trigger.addEventListener('keydown',event=>{
+   if(select.disabled)return;
+   if(openSelectMenu?.select===select)return;
+   if(['ArrowDown','ArrowUp','Enter',' '].includes(event.key)){
+    event.preventDefault();
+    openSelectMenuFor(state);
+    if(event.key==='ArrowDown')openSelectMenu?.moveHighlight(1);
+    else if(event.key==='ArrowUp')openSelectMenu?.moveHighlight(-1);
+   }
+  });
+  if(typeof window.MutationObserver==='function'){
+   const observer=new window.MutationObserver(()=>state.sync());
+   observer.observe(select,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','hidden','style','aria-label','aria-labelledby']});
+  }
+  state.sync();
+  return wrapper;
+ }
+ function enhanceSelects(root){
+  const scope=root||document;
+  if(!scope||typeof scope.querySelectorAll!=='function')return;
+  if(scope.tagName==='SELECT')enhanceSelect(scope);
+  for(const select of scope.querySelectorAll('select'))enhanceSelect(select);
+ }
+ if(typeof document.querySelectorAll==='function'){
+  const bootSelectEnhancer=()=>{
+   enhanceSelects(document);
+   if(typeof window.MutationObserver==='function'&&document.body){
+    const bodyObserver=new window.MutationObserver(records=>{
+     for(const record of records){
+      for(const node of record.addedNodes){
+       if(node?.nodeType===1&&(node.tagName==='SELECT'||node.querySelector?.('select')))enhanceSelects(node);
+      }
+      if(record.removedNodes?.length&&openSelectMenu&&!openSelectMenu.select.isConnected)closeOpenSelectMenu(false);
+     }
+    });
+    bodyObserver.observe(document.body,{childList:true,subtree:true});
+   }
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bootSelectEnhancer,{once:true});
+  else bootSelectEnhancer();
+ }
  document.addEventListener('click',event=>{
   const target=event.target.closest?.('[data-demo-route],[data-demo-period],[data-demo-period-shift],[data-demo-back]');if(!target)return;
   if(target.hasAttribute('data-demo-back')){document.querySelector('#nav-back button')?.click();}
@@ -435,5 +804,5 @@
   }
  });
  media.addEventListener?.('change',()=>{if(typeof renderApp==='function')renderApp()});
- window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,moduleArtwork,moduleTheme,semesterArtwork,renderActivity,modulePage,modulePath,mountModulePath,pathPlatform,mixedPlatform,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface};
+ window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,moduleArtwork,moduleTheme,semesterArtwork,renderActivity,modulePage,modulePath,mountModulePath,pathPlatform,mixedPlatform,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface,enhanceSelects};
 })();

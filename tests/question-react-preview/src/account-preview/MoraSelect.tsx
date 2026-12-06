@@ -33,6 +33,7 @@ export function MoraSelect({
   className = ''
 }: MoraSelectProps) {
   const [open, setOpen] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
   const [highlighted, setHighlighted] = useState<number>(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -40,6 +41,17 @@ export function MoraSelect({
   const listboxId = `${id || autoId}-listbox`;
 
   const selected = options.find(opt => opt.value === value);
+
+  const toggleOpen = () => {
+    if (disabled) return;
+    if (!open && triggerRef.current && typeof window !== 'undefined') {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+      setOpenUp(spaceBelow < 240 && spaceAbove > spaceBelow);
+    }
+    setOpen(prev => !prev);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -91,15 +103,15 @@ export function MoraSelect({
     if (disabled) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      if (!open) setOpen(true);
+      if (!open) toggleOpen();
       else moveHighlight(event.key === 'ArrowDown' ? 1 : -1);
     } else if (event.key === 'Home') {
       event.preventDefault();
-      if (!open) setOpen(true);
+      if (!open) toggleOpen();
       moveHighlight('first');
     } else if (event.key === 'End') {
       event.preventDefault();
-      if (!open) setOpen(true);
+      if (!open) toggleOpen();
       moveHighlight('last');
     } else if ((event.key === 'Enter' || event.key === ' ') && open) {
       event.preventDefault();
@@ -125,7 +137,7 @@ export function MoraSelect({
         aria-controls={listboxId}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
-        onClick={() => !disabled && setOpen(prev => !prev)}
+        onClick={toggleOpen}
         onKeyDown={handleTriggerKeyDown}
         className={`w-full flex items-center justify-between gap-2 pl-4 pr-3.5 py-2.5 rounded-2xl border text-sm font-medium transition-all cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed ${
           open
@@ -148,7 +160,10 @@ export function MoraSelect({
         <ul
           id={listboxId}
           role="listbox"
-          className="absolute left-0 right-0 mt-1.5 z-50 rounded-2xl bg-white border border-[rgba(0,0,0,0.08)] shadow-[0_14px_34px_rgba(20,4,4,0.12)] p-1.5 max-h-60 overflow-auto"
+          data-placement={openUp ? 'top' : 'bottom'}
+          className={`absolute left-0 right-0 z-50 rounded-2xl bg-white border border-[rgba(0,0,0,0.08)] shadow-[0_14px_34px_rgba(20,4,4,0.12)] p-1.5 max-h-60 overflow-auto ${
+            openUp ? 'bottom-full mb-1.5' : 'mt-1.5'
+          }`}
         >
           {options.map((option, idx) => {
             const isSelected = option.value === value;

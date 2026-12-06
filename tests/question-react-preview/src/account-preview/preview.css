@@ -39,6 +39,16 @@ body {
   padding: clamp(1rem, 3vw, 1.75rem);
 }
 
+.you-smart-practice-card {
+  border-width: 1.5px;
+  border-color: rgba(116, 145, 255, 0.22);
+}
+
+.you-smart-practice-card .you-status {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(116, 145, 255, 0.18);
+}
+
 .you-loading-shape {
   background: var(--mora-loading-fill, #f0f0f1);
 }

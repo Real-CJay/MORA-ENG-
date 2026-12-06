@@ -361,13 +361,13 @@ body[data-desktop-app=true][data-desktop-screen=admin] #app {
 #admin-panel .mora-admin-status.is-ready { background:var(--admin-green-bg); border-color:var(--admin-green-border); color:var(--admin-green-dark); }
 #admin-panel .mora-admin-status.is-pending { background:var(--admin-amber-bg); border-color:var(--admin-amber-border); color:var(--admin-amber); }
 #admin-panel .mora-admin-status.is-blocked { background:var(--admin-danger-bg); border-color:rgba(196,57,57,0.28); color:var(--admin-danger); }
-#admin-panel :is(.mora-admin-card,#mora-curriculum-admin,#mora-januda-admin,#mora-content-upload) button:not([role=switch]) {
+#admin-panel :is(.mora-admin-card,#mora-curriculum-admin,#mora-januda-admin,#mora-content-upload) button:not([role=switch]):not([role=combobox]) {
   box-sizing:border-box; min-height:38px; margin:0; padding:8px 16px;
   border:1px solid var(--admin-border-strong); border-radius:999px; background:#fff;
   color:var(--admin-ink); font:500 12.5px/18px 'Mora Inter',Arial,sans-serif;
   cursor:pointer; transition:border-color 150ms ease, background-color 150ms ease, opacity 150ms ease;
 }
-#admin-panel :is(.mora-admin-card,#mora-curriculum-admin,#mora-januda-admin,#mora-content-upload) button:not([role=switch]):hover:not(:disabled) {
+#admin-panel :is(.mora-admin-card,#mora-curriculum-admin,#mora-januda-admin,#mora-content-upload) button:not([role=switch]):not([role=combobox]):hover:not(:disabled) {
   border-color:var(--admin-ink); background:var(--admin-surface);
 }
 #admin-panel :is(.mora-admin-card,#mora-curriculum-admin,#mora-januda-admin,#mora-content-upload) button:disabled { opacity:.5; cursor:default; }
@@ -685,20 +685,20 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-node[aria-pressed=false] small:not(.mora-path-completed) { color:#888c94; }
 .mora-path-node:is(:focus-visible,[aria-pressed=true],[data-path-hover]) strong { color:var(--path-deep); }
 .mora-path-node[aria-pressed=true] small:not(.mora-path-completed) { color:#555; }
-.mora-path-platform { display:block; width:142px; height:100px; overflow:visible; transition:opacity 240ms ease, filter 240ms ease; }
+.mora-path-platform { display:block; width:142px; height:100px; overflow:visible; transition:opacity 220ms ease; }
 .mora-path-node[aria-pressed=false] .mora-path-platform { opacity:.60; filter:saturate(.52) brightness(1.08); }
 .mora-path-node[aria-pressed=false]:has(.mora-path-completed) .mora-path-platform { opacity:.76; filter:saturate(.72) brightness(1.04); }
 .mora-path-node[aria-pressed=false]:is([data-path-hover],:focus-visible) .mora-path-platform { opacity:.88; filter:saturate(.85) brightness(1.02); }
 .mora-path-node[aria-pressed=true] .mora-path-platform { opacity:1; filter:saturate(1.08); }
-.mora-path-glow-halo,.mora-path-glow-ring { transform-box:fill-box; transform-origin:center; transform:scale(.9); opacity:0; pointer-events:none; transition:opacity 260ms ease, transform 280ms cubic-bezier(.22,.8,.3,1); }
-.mora-path-glow-halo { fill:color-mix(in srgb,var(--path-accent) 16%,transparent); stroke:color-mix(in srgb,var(--path-accent) 34%,transparent); stroke-width:1.5; }
+.mora-path-glow-halo,.mora-path-glow-ring { transform-box:fill-box; transform-origin:center; transform:scale(.9); opacity:0; pointer-events:none; transition:opacity 240ms ease, transform 260ms cubic-bezier(.22,.8,.3,1); }
+.mora-path-glow-halo { fill:color-mix(in srgb,var(--path-accent) 18%,transparent); stroke:color-mix(in srgb,var(--path-accent) 40%,transparent); stroke-width:3; }
 .mora-path-glow-ring { fill:none; stroke:var(--path-accent); stroke-width:3.2; }
 @keyframes moraPathRingPulse {
   0%,100% { transform:scale(1); opacity:.86; }
   50% { transform:scale(1.045); opacity:1; }
 }
 .mora-path-node[aria-pressed=true] .mora-path-glow-halo { opacity:1; transform:scale(1); animation:moraPathRingPulse 2.6s ease-in-out infinite; }
-.mora-path-node[aria-pressed=true] .mora-path-glow-ring { opacity:.92; transform:scale(1); filter:drop-shadow(0 0 7px color-mix(in srgb,var(--path-accent) 62%,transparent)); animation:moraPathRingPulse 2.6s ease-in-out infinite; }
+.mora-path-node[aria-pressed=true] .mora-path-glow-ring { opacity:.94; transform:scale(1); animation:moraPathRingPulse 2.6s ease-in-out infinite; }
 .mora-path-body,.mora-path-shadow { transform-box:fill-box; transform-origin:center; transition:transform 280ms cubic-bezier(.22,.8,.3,1), opacity 280ms ease; }
 .mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-body { transform:translateY(-6px) scale(1.06); }
 .mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-shadow { transform:scale(1.08,.92); opacity:.68; }
@@ -2063,4 +2063,196 @@ html body:has(#app [data-react-results])::before { content:none!important; }
 .mora-playground-card .mora-register-walkthrough code { background:#f5f0ff; padding:2px 6px; border-radius:6px; }
 @media (max-width:600px) {
   .mora-playground-card .visual-sliders { grid-template-columns:minmax(0,1fr); }
+}
+
+/* Global Custom Mora Dropdowns (replaces native OS blue select popups) */
+select.mora-select-native {
+  position:absolute!important;
+  width:1px!important;
+  height:1px!important;
+  min-width:0!important;
+  min-height:0!important;
+  padding:0!important;
+  margin:-1px!important;
+  border:0!important;
+  overflow:hidden!important;
+  clip-path:inset(50%)!important;
+  white-space:nowrap!important;
+  pointer-events:none!important;
+  opacity:0!important;
+}
+.mora-select {
+  position:relative;
+  display:block;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  font-family:'Mora Inter',Arial,sans-serif;
+}
+.mora-select[hidden] { display:none!important; }
+.mora-select--compact {
+  display:inline-block;
+  width:auto;
+  min-width:160px;
+  max-width:min(100%, 240px);
+}
+#mora-curriculum-admin .ca-editor .mora-select {
+  max-width:min(100%, 480px);
+}
+body .mora-select > button.mora-select-trigger {
+  box-sizing:border-box!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:8px!important;
+  width:100%!important;
+  min-height:40px!important;
+  margin:0!important;
+  padding:8px 14px!important;
+  border:1px solid rgba(0,0,0,0.09)!important;
+  border-radius:16px!important;
+  background:#f8f8f8!important;
+  color:#140404!important;
+  font:500 13px/18px 'Mora Inter',Arial,sans-serif!important;
+  text-align:left!important;
+  cursor:pointer!important;
+  box-shadow:none!important;
+  transition:border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease!important;
+}
+body .mora-select--compact > button.mora-select-trigger {
+  min-height:36px!important;
+  padding:6px 12px!important;
+  border-radius:999px!important;
+  font-size:12.5px!important;
+}
+body .mora-select > button.mora-select-trigger:hover:not(:disabled) {
+  border-color:rgba(0,0,0,0.2)!important;
+  background:#ffffff!important;
+}
+body .mora-select > button.mora-select-trigger[aria-expanded=true] {
+  background:#ffffff!important;
+  border-color:#15b441!important;
+  box-shadow:0 0 0 3px rgba(42,200,82,0.14)!important;
+}
+body .mora-select > button.mora-select-trigger:focus-visible {
+  outline:2px solid #140404!important;
+  outline-offset:2px!important;
+}
+body .mora-select > button.mora-select-trigger:disabled {
+  opacity:.55!important;
+  cursor:not-allowed!important;
+}
+.mora-select-value {
+  min-width:0;
+  flex:1;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.mora-select-value.is-placeholder {
+  color:rgba(20,4,4,0.52);
+  font-weight:400;
+}
+.mora-select-chevron {
+  flex:none;
+  width:16px;
+  height:16px;
+  color:rgba(20,4,4,0.48);
+  transition:transform 150ms ease, color 150ms ease;
+}
+.mora-select > button.mora-select-trigger[aria-expanded=true] .mora-select-chevron {
+  transform:rotate(180deg);
+  color:#140404;
+}
+.mora-select-menu {
+  position:fixed!important;
+  z-index:10050!important;
+  box-sizing:border-box;
+  margin:0;
+  padding:6px;
+  list-style:none;
+  overflow-y:auto;
+  background:#ffffff;
+  border:1px solid rgba(20,4,4,0.09);
+  border-radius:16px;
+  box-shadow:0 14px 36px rgba(20,4,4,0.14), 0 2px 8px rgba(20,4,4,0.06);
+  font-family:'Mora Inter',Arial,sans-serif;
+  overscroll-behavior:contain;
+}
+.mora-select-group {
+  padding:7px 10px 4px;
+  font:600 10.5px/14px 'Mora Inter',Arial,sans-serif;
+  letter-spacing:.05em;
+  text-transform:uppercase;
+  color:rgba(20,4,4,0.48);
+}
+.mora-select-option {
+  box-sizing:border-box;
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin:0;
+  padding:9px 12px;
+  border:0;
+  border-radius:11px;
+  background:transparent;
+  color:#140404;
+  font:500 13px/18px 'Mora Inter',Arial,sans-serif;
+  text-align:left;
+  cursor:pointer;
+  transition:background-color 120ms ease, color 120ms ease;
+}
+.mora-select-option-label {
+  min-width:0;
+  flex:1;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.mora-select-option:hover:not(:disabled),
+.mora-select-option.is-highlighted:not(:disabled) {
+  background:#f5f6f8;
+  color:#140404;
+}
+.mora-select-option[aria-selected=true],
+.mora-select-option[aria-selected=true]:hover,
+.mora-select-option[aria-selected=true].is-highlighted {
+  background:#eafaee;
+  color:#009b2b;
+  font-weight:600;
+}
+.mora-select-option:disabled {
+  opacity:.42;
+  cursor:not-allowed;
+}
+.mora-select-check {
+  flex:none;
+  width:15px;
+  height:15px;
+  color:#009b2b;
+}
+body .chat-window .chat-help-area {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:8px 16px 12px;
+  background:#ffffff;
+  border-top:1px solid #f0f2f6;
+  border-radius:0 0 19px 19px;
+}
+body .chat-window .chat-help-area label {
+  font:500 12px/16px 'Mora Inter',Arial,sans-serif;
+  color:rgba(20,4,4,0.55);
+  white-space:nowrap;
+}
+body .chat-window .chat-help-area .mora-select {
+  flex:1;
+  max-width:220px;
+}
+@media (pointer:coarse) {
+  body .mora-select > button.mora-select-trigger,
+  .mora-select-option { min-height:44px!important; }
 }

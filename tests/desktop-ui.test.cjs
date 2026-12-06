@@ -156,3 +156,45 @@ test('compact explanation preserves the original formatted DOM and reveals it on
  f.c.state.answered=true;f.c.state.selected=0;f.ui.mountStudySurface();assert.equal(original.closest('details').hidden,false);assert.equal(f.c.document.querySelector('.explanation'),original);assert.equal(original.querySelector('sup').textContent,'2');assert.equal(f.c.document.querySelectorAll('.demo-explanation-details').length,1);
  }finally{f.dom.window.close()}
 });
+test('global Mora dropdown enhancer replaces single selects cleanly, flips upward near viewport bottom, and skips multi-row lists',async()=>{
+ const f=fixture();try{
+  f.paint('<form id="f"><label>Module <select id="s1"><option value="a">Alpha</option><option value="b">Beta</option></select></label><select id="multi" multiple><option value="x">X</option></select><select id="sized" size="4"><option value="y">Y</option></select></form>');
+  await new Promise(resolve=>setTimeout(resolve,0));
+  const s1=f.c.document.getElementById('s1'), multi=f.c.document.getElementById('multi'), sized=f.c.document.getElementById('sized');
+  assert.equal(s1.parentElement.tagName,'LABEL');
+  const trigger=f.c.document.querySelector('.mora-select-trigger');
+  assert.ok(trigger);
+  assert.equal(trigger.getAttribute('aria-expanded'),'false');
+  assert.match(trigger.textContent,/Alpha/);
+  assert.equal(multi.nextElementSibling,sized);
+  assert.equal(sized.nextElementSibling,null);
+  trigger.getBoundingClientRect=()=>({left:24,top:860,right:224,bottom:896,width:200,height:36});
+  f.c.window.innerHeight=900; f.c.window.innerWidth=1200;
+  let changes=0; s1.addEventListener('change',()=>changes++);
+  trigger.click();
+  const menu=f.c.document.body.querySelector('.mora-select-menu');
+  assert.ok(menu,'floating menu mounts on body');
+  assert.equal(menu.dataset.placement,'top','flips upward when near viewport bottom');
+  const opts=[...menu.querySelectorAll('.mora-select-option')];
+  assert.equal(opts.length,2);
+  opts[1].click();
+  assert.equal(s1.value,'b');
+  assert.equal(changes,1);
+  assert.match(trigger.textContent,/Beta/);
+  assert.equal(f.c.document.body.querySelector('.mora-select-menu'),null);
+ }finally{f.dom.window.close()}
+});
+test('study path pointer selection does not fire competing focusin smooth scroll',()=>{
+ const f=fixture();try{
+  const app=f.c.document.getElementById('app');
+  const scrollCalls=[]; f.c.window.scrollBy=args=>scrollCalls.push(['by',args]); f.c.window.scrollTo=(x,y)=>scrollCalls.push(['to',x,y]);
+  f.paint(f.ui.modulePath({key:'math',label:'Synthetic',mastery:[{key:'1',label:'Unit 1',count:2,actions:'<button>Go</button>'},{key:'2',label:'Unit 2',count:2,actions:'<button>Go</button>'}],papers:[]}));
+  f.ui.mountModulePath(app);
+  const page=app.querySelector('[data-module-path]'), second=app.querySelector('[data-path-key="2"]');
+  second.getBoundingClientRect=()=>({top:950,bottom:1080,height:130});
+  app.querySelector('.mora-path-toolbar').getBoundingClientRect=()=>({bottom:120});
+  page.dispatchEvent(new f.c.window.Event('pointerdown',{bubbles:true}));
+  second.dispatchEvent(new f.c.window.FocusEvent('focusin',{bubbles:true}));
+  assert.equal(scrollCalls.length,0,'focusin during pointer selection must not trigger competing scroll');
+ }finally{f.dom.window.close()}
+});

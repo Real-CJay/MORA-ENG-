@@ -39,6 +39,11 @@ revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
   movement transition smoothly in both directions. Interrupted motion continues from
   its current visual position; no snapbacks, default-pose resets or transient selected
   pulses. Controls respond immediately. Respect reduced motion and pause offscreen work.
+- **Custom dropdown rule:** raw OS/browser `<select>` popups (such as native Windows
+  blue highlight lists) are forbidden across Mora. All single-value dropdown selectors
+  must use the Mora custom themed floating popover (`MoraSelect` in React surfaces or
+  the global progressive dropdown enhancer in classic HTML/JS surfaces), flipping
+  upward automatically when near the bottom of the viewport.
 
 ## 1. Authority and reference status
 
@@ -229,6 +234,32 @@ fields. Apply them in design frames and in the browser.
 
 Verify these rules with the loaded font and rendered dimensions in the
 [quality checklist](docs/design/QUALITY.md#vertical-alignment-checks).
+
+### Custom dropdown menus
+
+- **Prohibition on native OS `<select>` popups:** every single-value dropdown selector
+  (including Admin Studio, Curriculum, Januda Ayya Admin, Januda Ayya chat `Help with`,
+  Settings/You selectors, and quiz/filter selectors) uses the Mora custom floating popover
+  (`MoraSelect` or the global progressive dropdown enhancer). Do not expose OS-default
+  blue selection highlights anywhere in the UI.
+- **Trigger geometry:** resting state uses `#F8F8F8` surface, `1px solid rgba(0,0,0,0.08)`
+  border, dark `#140404` ink, rounded corners (`14px`–`16px` ordinary, `999px` compact
+  inline variant), and a rotating chevron icon. Open state switches to `#FFFFFF` canvas,
+  `#15B441` border, and a subtle green ring (`rgba(42,200,82,0.15)`).
+- **Floating popover listbox:** `#FFFFFF` canvas, `16px` radius, `1px solid rgba(20,4,4,0.09)`
+  border, and `0 14px 36px rgba(20,4,4,0.14)` elevation. Option rows use `11px` corners,
+  `#F5F6F8` hover/keyboard highlight, and `#EAFAEE` background with `#009B2B` ink plus
+  trailing checkmark for the selected option.
+- **Placement and clipping protection:** mount the active floating popover on `document.body`
+  (`position: fixed`) above drawers, chat windows, and overflow containers. Measure space
+  below vs above the trigger and flip upward (`data-placement="top"`) whenever space below
+  is smaller than the menu height (such as bottom-anchored `Help with` in Januda Ayya chat).
+- **Keyboard and DOM fidelity:** support `ArrowDown`, `ArrowUp`, `Home`, `End`, `Enter`,
+  `Space`, `Escape`, and type-ahead while keeping the underlying `<select>` live in the DOM
+  for form serialization, validation, and screen-reader parity.
+- **Multi-row listbox exception:** `<select multiple>` and `<select size="n">` (`n > 1`)
+  multi-row scrolling listboxes (such as the math symbol catalog list) remain inline scroll
+  lists rather than popup dropdowns.
 
 ## 5. Layout and screen compositions
 

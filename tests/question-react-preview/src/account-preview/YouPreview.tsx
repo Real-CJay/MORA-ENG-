@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PreviewDialog } from './PreviewDialog';
+import { SmartPracticePrismIllustration } from './MoraSettings';
 import {
   ChevronRight,
   Zap,
@@ -921,36 +922,55 @@ export const YouTab: React.FC<YouTabProps> = ({
             )}
 
             {/* ZONE 2: SMART PRACTICE ENGINE */}
-            <section className="you-overview-card space-y-5" aria-labelledby="you-smart-practice-heading">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <section
+              className="you-overview-card you-smart-practice-card overflow-hidden space-y-5"
+              aria-labelledby="you-smart-practice-heading"
+              style={{
+                background:
+                  'linear-gradient(155deg, #FFFFFF 0%, #FFFFFF 46%, rgba(116,145,255,0.07) 72%, rgba(255,144,224,0.07) 86%, rgba(249,210,92,0.12) 100%)'
+              }}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div>
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#9D62FF] mb-1">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B7BFF] mb-1">
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>Smart Practice Engine</span>
                   </div>
                   <h2 id="you-smart-practice-heading" className="text-xl font-semibold tracking-[-0.3px] text-[#140404]">
-                    Most Attention Needed
+                    <span
+                      className="bg-clip-text text-transparent font-semibold"
+                      style={{
+                        backgroundImage:
+                          'linear-gradient(90deg, #6382FF 0%, #C97BFF 52%, #FF82C4 82%, #E5A910 100%)'
+                      }}
+                    >
+                      Smart Practice
+                    </span>{' '}
+                    · Most Attention Needed
                   </h2>
-                  <p className="text-xs text-[rgba(0,0,0,0.5)] mt-0.5">
+                  <p className="text-xs text-[rgba(0,0,0,0.55)] mt-0.5">
                     Topics to revisit based on Smart Practice priorities
                   </p>
                 </div>
 
-                <button
-                  onClick={() => {
-                    const topWeak = SMART_PRACTICE_RANKING[0];
-                    triggerLaunch(
-                      getSubject(topWeak.subjectId),
-                      `Smart Practice · ${topWeak.topic}`,
-                      'topic'
-                    );
-                  }}
-                  className="px-5 py-2.5 rounded-[54px] bg-[#140404] hover:opacity-90 text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer self-start sm:self-center transition-opacity"
-                >
-                  <Zap className="w-3.5 h-3.5 text-[#F9D25C] fill-[#F9D25C]" />
-                  <span>Start Smart Practice</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-3 self-start sm:self-center shrink-0">
+                  <button
+                    onClick={() => {
+                      const topWeak = SMART_PRACTICE_RANKING[0];
+                      triggerLaunch(
+                        getSubject(topWeak.subjectId),
+                        `Smart Practice · ${topWeak.topic}`,
+                        'topic'
+                      );
+                    }}
+                    className="px-5 py-2.5 rounded-[54px] bg-[#140404] hover:opacity-90 text-white text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-opacity"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-[#F9D25C] fill-[#F9D25C]" />
+                    <span>Start Smart Practice</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  <SmartPracticePrismIllustration />
+                </div>
               </div>
 
               {/* 3 Actionable Insight Cards */}

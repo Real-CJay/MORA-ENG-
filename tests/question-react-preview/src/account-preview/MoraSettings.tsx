@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import moraWordmark from '../../../../assets/mora-design/v1/mora-crest.webp';
 import {
   User,
@@ -674,35 +674,40 @@ const BellSparkIllustration: React.FC = () => (
   </svg>
 );
 
-const SmartPracticePrismIllustration: React.FC = () => (
-  <svg viewBox="0 0 56 56" width="52" height="52" className="flex-shrink-0" fill="none">
-    <defs>
-      <linearGradient id="moraPrismMain" x1="6" y1="8" x2="50" y2="48" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#7491FF" />
-        <stop offset="48%" stopColor="#D98BFF" />
-        <stop offset="76%" stopColor="#FF90E0" />
-        <stop offset="100%" stopColor="#F9D25C" />
-      </linearGradient>
-      <linearGradient id="moraPrismSoft" x1="8" y1="10" x2="48" y2="46" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#7491FF" stopOpacity="0.16" />
-        <stop offset="55%" stopColor="#FF90E0" stopOpacity="0.16" />
-        <stop offset="100%" stopColor="#F9D25C" stopOpacity="0.22" />
-      </linearGradient>
-    </defs>
-    <circle cx="28" cy="28" r="22" fill="url(#moraPrismSoft)" />
-    <path
-      d="M28 11L42 19V37L28 45L14 37V19L28 11Z"
-      fill="#FFFFFF"
-      stroke="url(#moraPrismMain)"
-      strokeWidth="2.4"
-      strokeLinejoin="round"
-    />
-    <path d="M28 18L36 28L28 38L20 28L28 18Z" fill="url(#moraPrismMain)" />
-    <path d="M28 22.5L32 28L28 33.5L24 28L28 22.5Z" fill="#FFFFFF" fillOpacity="0.88" />
-    <path d="M46 11L47 13.5L49.5 14.5L47 15.5L46 18L45 15.5L42.5 14.5L45 13.5L46 11Z" fill="#F9D25C" />
-    <circle cx="11" cy="40" r="2.2" fill="#7491FF" />
-  </svg>
-);
+export const SmartPracticePrismIllustration: React.FC = () => {
+  const uid = useId();
+  const mainId = `${uid}-prism-main`;
+  const softId = `${uid}-prism-soft`;
+  return (
+    <svg viewBox="0 0 56 56" width="52" height="52" className="flex-shrink-0" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={mainId} x1="6" y1="8" x2="50" y2="48" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7491FF" />
+          <stop offset="48%" stopColor="#D98BFF" />
+          <stop offset="76%" stopColor="#FF90E0" />
+          <stop offset="100%" stopColor="#F9D25C" />
+        </linearGradient>
+        <linearGradient id={softId} x1="8" y1="10" x2="48" y2="46" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7491FF" stopOpacity="0.16" />
+          <stop offset="55%" stopColor="#FF90E0" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#F9D25C" stopOpacity="0.22" />
+        </linearGradient>
+      </defs>
+      <circle cx="28" cy="28" r="22" fill={`url(#${softId})`} />
+      <path
+        d="M28 11L42 19V37L28 45L14 37V19L28 11Z"
+        fill="#FFFFFF"
+        stroke={`url(#${mainId})`}
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path d="M28 18L36 28L28 38L20 28L28 18Z" fill={`url(#${mainId})`} />
+      <path d="M28 22.5L32 28L28 33.5L24 28L28 22.5Z" fill="#FFFFFF" fillOpacity="0.88" />
+      <path d="M46 11L47 13.5L49.5 14.5L47 15.5L46 18L45 15.5L42.5 14.5L45 13.5L46 11Z" fill="#F9D25C" />
+      <circle cx="11" cy="40" r="2.2" fill="#7491FF" />
+    </svg>
+  );
+};
 
 // ============================================================================
 // 3. REUSABLE SETTING TOGGLE ROW
