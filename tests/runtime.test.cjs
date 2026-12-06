@@ -856,3 +856,121 @@ test('Stage A.3 retires legacy setup routes and dormant dark setup renderers',()
  assert.equal(c.renderDevCurriculumNav(),'');
  assert.doesNotMatch(app,/class="subject-mode-card/);
 });
+
+test('Stage U1 routes /signin and /signup cleanly and restores app route on Back or close',()=>{
+ const elements=new Map();
+ function makeEl(tag){
+  const el={tagName:tag.toUpperCase(),id:'',className:'',isConnected:true,
+   remove(){this.isConnected=false;if(this.id&&elements.get(this.id)===this)elements.delete(this.id);},
+   setAttribute(){},querySelector:()=>({}),addEventListener(){},showModal(){}};
+  return el;
+ }
+ const pushed=[],replaced=[],mounts=[];
+ const loc={protocol:'https:',pathname:'/semester/sem1/math',search:'',hash:''};
+ const listeners={};
+ const c={
+  AUTH_REMEMBER_KEY:'mora_remember',
+  _appTutorialActive:false,_isApplyingRoute:false,_routerReady:true,_lastRoutePath:'/semester/sem1/math',_allowQuizBackOnce:false,
+  loggedIn:false,
+  state:{screen:'subjectHome',currentSubject:'math',topics:[],questions:[]},
+  SUBJECTS:{math:{key:'math',label:'Mathematics',desc:'Math',icon:'M',color:'#3b5bff',units:{1:'Vectors'},pastUnit:[],pastPaper:[],targetNormal:[],targetHard:[]}},
+  localStorage:{getItem:()=> '1'},
+  location:loc,
+  history:{
+   state:null,
+   pushState(st,_,url){this.state=st;loc.pathname=url;pushed.push(url);},
+   replaceState(st,_,url){this.state=st;loc.pathname=url;replaced.push(url);}
+  },
+  document:{
+   documentElement:{dataset:{}},
+   body:{appendChild(el){if(el.id)elements.set(el.id,el);},append(el){if(el.id)elements.set(el.id,el);}},
+   createElement:makeEl,
+   getElementById:id=>elements.get(id)||null,
+   querySelector:()=>null
+  },
+  window:{
+   _pendingGuestQuizMode:null,
+   addEventListener(type,fn){listeners[type]=fn;},
+   MoraAccount:{
+    mountSignIn(host,opts){mounts.push({host,opts});},
+    unmount(){}
+   },
+   MoraCurriculum:{isModuleAvailable:()=>true,applyPending(){}}
+  },
+  isLoggedIn:()=>c.loggedIn,
+  isGuest:()=>!c.loggedIn,
+  routeForState:()=>'/semester/sem1/math',
+  routePayloadForState:()=>({screen:c.state.screen,subject:c.state.currentSubject}),
+  setupRouteDefaults(){},isArchived:()=>false,isSyntheticDevSubject:()=>false,isActiveQuizScreen:()=>false,
+  confirmRouteLeaveQuiz(){},cancelRouteLeaveQuiz(){},resolveCurriculumRoute:()=>null,
+  shouldOpenDevBlockFixture:()=>false,injectSyntheticDevSubjects(){},
+  async loadCurrentSubjectHistory(){},isRemoteModule:()=>false,loadRemoteCatalog(){},reportSaveFailure(){},
+  async dbLoadFlags(){},async dbLoadPerformance(){},enterQuestionDirectoryBrowseState(){},renderApp(){}
+ };
+ c.window.MoraAccount=c.window.MoraAccount;
+ vm.createContext(c);
+ vm.runInContext(
+  section(auth,'const AUTH_ROUTE_PATHS','async function submitAuth(')
+  +section(app,'function canUseAppHistory(','function ensureActiveQuizHistoryEntry()')
+  +section(app,'function writeRouteForCurrentState(','function protectActiveQuizBrowserBack()')
+  +section(app,'function applyRoute(','function confirmLeaveActiveQuiz()')
+  +section(app,'function initRouter()','function renderMath()'),
+  c
+ );
+ c.window._moraSyncLastRoutePath=c._moraSyncLastRoutePath;
+
+ // 1. Opening Sign in from /semester/sem1/math pushes /signin and mounts #authModal
+ c.showAuthModal('login');
+ assert.equal(loc.pathname,'/signin');
+ assert.deepEqual(pushed,['/signin']);
+ assert.ok(c.document.getElementById('authModal'));
+
+ // 5. syncRouteFromState(true) must not overwrite /signin while #authModal is open
+ c.syncRouteFromState(true);
+ assert.equal(loc.pathname,'/signin');
+
+ // 3. Closing via closeMoraAuthModal() restores /semester/sem1/math via replaceState
+ const replacedBefore=replaced.length;
+ c.closeMoraAuthModal();
+ assert.equal(c.document.getElementById('authModal'),null);
+ assert.equal(loc.pathname,'/semester/sem1/math');
+ assert.equal(replaced[replacedBefore],'/semester/sem1/math');
+ assert.equal(c._lastRoutePath,'/semester/sem1/math');
+
+ // 2. Re-open Sign in then simulate browser Back (popstate back to /semester/sem1/math)
+ c._routerReady=false;
+ c.initRouter();
+ c.showAuthModal('login');
+ assert.equal(loc.pathname,'/signin');
+ const pushCountAfterOpen=pushed.length;
+ const replaceCountAfterOpen=replaced.length;
+ loc.pathname='/semester/sem1/math';
+ listeners.popstate({state:{}});
+ assert.equal(c.document.getElementById('authModal'),null);
+ assert.equal(pushed.length,pushCountAfterOpen);
+ assert.equal(replaced.length,replaceCountAfterOpen);
+
+ // 4a. Direct /signin and /signup route opens modal with no extra pushState
+ loc.pathname='/signin';
+ c.applyRoute('/signin',null);
+ assert.equal(c.state.screen,'landing');
+ assert.ok(c.document.getElementById('authModal'));
+ assert.equal(mounts.at(-1).opts.initialMode,'signin');
+ assert.equal(pushed.length,pushCountAfterOpen);
+
+ loc.pathname='/signup';
+ c.applyRoute('/signup',null);
+ assert.equal(c.state.screen,'landing');
+ assert.ok(c.document.getElementById('authModal'));
+ assert.equal(mounts.at(-1).opts.initialMode,'signup');
+ assert.equal(pushed.length,pushCountAfterOpen);
+
+ // 4b. Direct /signin when already logged in redirects cleanly to '/'
+ c.closeMoraAuthModal({fromPopstate:true});
+ const mountsBeforeLoggedIn=mounts.length;
+ c.loggedIn=true;
+ loc.pathname='/signin';
+ c.applyRoute('/signin',null);
+ assert.equal(mounts.length,mountsBeforeLoggedIn);
+ assert.equal(loc.pathname,'/');
+});

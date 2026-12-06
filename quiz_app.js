@@ -1874,6 +1874,11 @@ function canUseAppHistory() {
 function syncRouteFromState(replace = false) {
   if (_appTutorialActive) return; // Demonstration screens are not navigation.
   if (_isApplyingRoute || !_routerReady || !canUseAppHistory() || !history.pushState) return;
+  if (typeof document !== 'undefined' && typeof document.getElementById === 'function'
+      && document.getElementById('authModal')
+      && typeof isAuthRoutePath === 'function' && isAuthRoutePath(location.pathname)) {
+    return;
+  }
   const path = routeForState();
   if (path === _lastRoutePath && location.pathname === path) return;
   const payload = routePayloadForState();
@@ -1960,6 +1965,7 @@ function applyRoute(path, routeState) {
   if (typeof _appTutorialActive !== 'undefined' && _appTutorialActive) finishAppTutorial(false);
   state.curriculumError = '';
   const parts = path.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+  const isAuthRoute = parts.length === 1 && (parts[0] === 'signin' || parts[0] === 'signup' || parts[0] === 'login');
   let nextScreen = 'landing';
   let subjectKey = routeState?.subject || state.currentSubject;
   let nextAppMode = routeState?.appMode ?? state.appMode;
@@ -2060,6 +2066,19 @@ function applyRoute(path, routeState) {
   renderApp();
   _isApplyingRoute = false;
   _lastRoutePath = location.pathname;
+  if (isAuthRoute) {
+    if (typeof isLoggedIn === 'function' && isLoggedIn()) {
+      if (canUseAppHistory() && history.replaceState) {
+        history.replaceState(routePayloadForState(), '', '/');
+        _lastRoutePath = '/';
+      }
+    } else if (typeof showAuthModal === 'function') {
+      showAuthModal(parts[0] === 'signup' ? 'signup' : 'login', '', { fromRoute: true });
+    }
+  } else if (typeof document !== 'undefined' && typeof document.getElementById === 'function'
+      && document.getElementById('authModal') && typeof closeMoraAuthModal === 'function') {
+    closeMoraAuthModal({ fromPopstate: true });
+  }
   if (nextScreen==='subjectHome' && nextCurriculumRoute?.placementId) {
     loadRemoteCatalog();
     if(isRemoteModule())return;
@@ -2140,6 +2159,25 @@ function initRouter() {
   applyRoute(location.pathname, history.state);
   syncRouteFromState(true);
   window.addEventListener('popstate', event => {
+    const authOpen = typeof document !== 'undefined' && typeof document.getElementById === 'function' && !!document.getElementById('authModal');
+    const onAuthPath = typeof isAuthRoutePath === 'function' && isAuthRoutePath(location.pathname);
+    if (authOpen && !onAuthPath) {
+      if (typeof closeMoraAuthModal === 'function') closeMoraAuthModal({ fromPopstate: true });
+      _lastRoutePath = location.pathname;
+      return;
+    }
+    if (onAuthPath) {
+      if (typeof isLoggedIn === 'function' && isLoggedIn()) {
+        if (canUseAppHistory() && history.replaceState) history.replaceState(routePayloadForState(), '', routeForState());
+        _lastRoutePath = location.pathname;
+        return;
+      }
+      if (typeof showAuthModal === 'function') {
+        showAuthModal(location.pathname.replace(/\/+$/, '') === '/signup' ? 'signup' : 'login', '', { fromRoute: true });
+      }
+      _lastRoutePath = location.pathname;
+      return;
+    }
     if (isActiveQuizScreen() && !_allowQuizBackOnce) {
       protectActiveQuizBrowserBack();
       return;
@@ -2151,6 +2189,7 @@ function initRouter() {
 
 window.confirmRouteLeaveQuiz = confirmRouteLeaveQuiz;
 window.cancelRouteLeaveQuiz = cancelRouteLeaveQuiz;
+window._moraSyncLastRoutePath = path => { _lastRoutePath = path; };
 
 function renderMath() {
   const target = document.getElementById('app');

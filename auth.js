@@ -192,6 +192,9 @@ async function initAuth() {
   setAuthUser(session?.user);
   authReady = true;
   refreshUserProfileInBackground(false);
+  if (isLoggedIn() && !_passwordRecoveryActive && typeof document !== 'undefined' && document.getElementById('authModal') && isAuthRoutePath(location.pathname)) {
+    closeMoraAuthModal();
+  }
   if (_recoveryLinkParams.has('error')) {
     showAuthModal('reset', 'This link is invalid or expired. Request a new password reset link.');
   } else if (_recoveryLinkParams.get('type') === 'recovery' && !session) {
@@ -2303,15 +2306,57 @@ authSignIn = async function(email, password) {
   return data;
 };
 
-function closeMoraAuthModal() {
-  const existing = document.getElementById('authModal');
-  if (!existing) return;
-  window.MoraAccount?.unmount(existing);
-  existing.remove();
+const AUTH_ROUTE_PATHS = new Set(['/signin', '/signup', '/login']);
+let _authReturnPath = '/';
+let _authHistoryPushed = false;
+
+function isAuthRoutePath(pathname) {
+  const norm = String(pathname || '').replace(/\/+$/, '') || '/';
+  return AUTH_ROUTE_PATHS.has(norm);
 }
 
-function showAuthModal(mode = 'login', initialError = '') {
-  closeMoraAuthModal();
+function authRoutePathForMode(mode) {
+  return mode === 'signup' ? '/signup' : '/signin';
+}
+
+function canUseAuthHistory() {
+  return typeof location !== 'undefined'
+    && (location.protocol === 'http:' || location.protocol === 'https:')
+    && typeof history !== 'undefined'
+    && typeof history.pushState === 'function';
+}
+
+function closeMoraAuthModal(options = {}) {
+  const existing = document.getElementById('authModal');
+  if (existing) {
+    window.MoraAccount?.unmount(existing);
+    existing.remove();
+  }
+  if (!options.fromPopstate && canUseAuthHistory() && isAuthRoutePath(location.pathname)) {
+    const targetPath = _authReturnPath && !isAuthRoutePath(_authReturnPath)
+      ? _authReturnPath
+      : (typeof routeForState === 'function' ? routeForState() : '/');
+    const payload = typeof routePayloadForState === 'function' ? routePayloadForState() : {};
+    history.replaceState(payload, '', targetPath);
+    window._moraSyncLastRoutePath?.(targetPath);
+  }
+  _authHistoryPushed = false;
+}
+
+function showAuthModal(mode = 'login', initialError = '', options = {}) {
+  if (!options.fromRoute && canUseAuthHistory() && !isAuthRoutePath(location.pathname)) {
+    _authReturnPath = (location.pathname || '/') + (location.search || '') + (location.hash || '');
+  } else if (!_authReturnPath || isAuthRoutePath(_authReturnPath)) {
+    _authReturnPath = '/';
+  }
+  closeMoraAuthModal({ fromPopstate: true });
+  if (!options.fromRoute && mode !== 'recovery' && canUseAuthHistory() && !isAuthRoutePath(location.pathname)) {
+    const authPath = authRoutePathForMode(mode);
+    history.pushState({ ...(history.state || {}), moraAuthRoute: true, authMode: mode }, '', authPath);
+    _authHistoryPushed = true;
+  } else if (options.fromRoute && canUseAuthHistory() && String(location.pathname || '').replace(/\/+$/, '') === '/login') {
+    history.replaceState(history.state || {}, '', '/signin');
+  }
   const overlay = document.createElement('div');
   overlay.id = 'authModal';
   if (window.MoraAccount) {
@@ -2322,7 +2367,7 @@ function showAuthModal(mode = 'login', initialError = '') {
       initialMode: { login:'signin', signup:'signup', reset:'forgot', recovery:'recovery' }[mode],
       initialRemember: localStorage.getItem(AUTH_REMEMBER_KEY) !== '0',
       initialError,
-      onClose: closeMoraAuthModal,
+      onClose: () => closeMoraAuthModal(),
       onContinueGuest: guestMode ? () => { closeMoraAuthModal(); showGuestContinueConfirm(guestMode); } : undefined,
       onSignIn: input => submitAuth({ ...input, mode:'login' }),
       onSignUp: input => submitAuth({ ...input, mode:'signup' }),
@@ -2348,10 +2393,14 @@ function showAuthModal(mode = 'login', initialError = '') {
   recovery.innerHTML = '<span class="mora-status-icon" aria-hidden="true"></span><h2>Sign in could not load</h2><p>Check your connection and reload this page.</p><div><button type="button" class="btn-home" data-auth-close>Close</button><button type="button" class="btn-home" data-auth-reload>Reload page</button></div>';
   recovery.querySelector('[data-auth-close]').onclick = () => recovery.close();
   recovery.querySelector('[data-auth-reload]').onclick = () => location.reload();
-  recovery.addEventListener('close',()=>recovery.remove(),{once:true});
+  recovery.addEventListener('close', () => closeMoraAuthModal(), { once: true });
   document.body.append(recovery);
   recovery.showModal();
 }
+
+window.isAuthRoutePath = isAuthRoutePath;
+window.closeMoraAuthModal = closeMoraAuthModal;
+window.showAuthModal = showAuthModal;
 
 async function submitAuth({ mode, email, password, name, batch, rememberMe }) {
   const modal = document.getElementById('authModal');
