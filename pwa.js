@@ -66,7 +66,12 @@
       const owner = typeof getUserId === 'function' && getUserId();
       if (owner && navigator.onLine) {
         const pending = await MoraProgressOutbox.pending(owner).catch(() => []);
-        if (pending.length) {
+        const localRegradeBlocked = window.location?.protocol === 'http:' &&
+          (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') &&
+          typeof SUPABASE_URL === 'string' && /^https:\/\//.test(SUPABASE_URL) &&
+          !/[?&]remoteContent=1(?:&|$)/.test(window.location.search || '');
+        const retryable = localRegradeBlocked ? pending.filter(op => op.type !== 'regrade_attempt') : pending;
+        if (retryable.length) {
           syncRetryTimer = setTimeout(syncPending, syncRetryDelay);
           syncRetryDelay = Math.min(syncRetryDelay * 2, 60000);
         }

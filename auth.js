@@ -490,6 +490,9 @@ async function dbLoadAnswerHistory(subject) {
 async function dbSendProgressOperation(operation) {
   if (getUserId() !== operation.userId) throw new Error('Progress belongs to another account');
   if(operation.type==='regrade_attempt'){
+    if(typeof window!=='undefined'&&window.location?.protocol==='http:'&&(window.location.hostname==='127.0.0.1'||window.location.hostname==='localhost')&&typeof SUPABASE_URL==='string'&&/^https:\/\//.test(SUPABASE_URL)&&!/[?&]remoteContent=1(?:&|$)/.test(window.location.search||'')){
+      throw Error('Offline regrading is unavailable on localhost');
+    }
     const {data,error}=await _sb.functions.invoke('offline-grade',{body:{operation}});
     if(error)throw error;
     if(data?.operationId!==operation.operationId||data.status!=='server_regraded')throw Error('Regrading was not acknowledged');
