@@ -2838,3 +2838,42 @@ body[data-guest-landing="true"] #app {
   width: 100%;
   min-height: 100dvh;
 }
+
+/* Full-viewport workflow loading & post-quiz celebration overlay */
+.mora-celebration-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: #ffffff;
+  overflow: hidden;
+}
+body[data-celebration-open="true"] {
+  overflow: hidden !important;
+}
+.mora-quiz-loading-host {
+  display: block;
+  width: 100%;
+  min-height: 70dvh;
+}
+@keyframes moraXpFloat {
+  0% { transform: translate(-50%, 10px) scale(0.85); opacity: 0; }
+  25% { transform: translate(-50%, 0) scale(1.05); opacity: 1; }
+  80% { transform: translate(-50%, -8px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -18px) scale(0.95); opacity: 0; }
+}
+.mora-xp-pop {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  z-index: 960;
+  pointer-events: none;
+  padding: 4px 12px;
+  border-radius: 54px;
+  background: #EAFAEE;
+  border: 1px solid rgba(42, 200, 82, 0.35);
+  color: #009B2B;
+  font: 600 12px/16px 'Mora Inter', 'Inter', system-ui, sans-serif;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(42, 200, 82, 0.16);
+  animation: moraXpFloat 1.05s ease-out both;
+}

@@ -356,3 +356,76 @@ test('landing.min.js mounts MoraLandingPage in open Shadow DOM and wires auth ca
     window.close();
   }
 });
+
+test('celebrations.min.js mounts loading and multi-step post-quiz celebration flow in Shadow DOM', async () => {
+  const { window } = new JSDOM('<!doctype html><html><head></head><body><div id="cel-host"></div></body></html>', {
+    url: 'https://mora.example/',
+    runScripts: 'dangerously'
+  });
+  try {
+    window.eval(fs.readFileSync(path.join(bundleDir, 'react-runtime.min.js'), 'utf8'));
+    window.eval(fs.readFileSync(path.join(bundleDir, 'celebrations.min.js'), 'utf8'));
+    assert.ok(window.MoraCelebrations && typeof window.MoraCelebrations.mountLoading === 'function');
+    const host = window.document.getElementById('cel-host');
+
+    window.MoraCelebrations.mountLoading(host, {
+      moduleBadge: 'MT1022 · Crystal Structure',
+      title: 'Preparing your questions…',
+      subtitle: 'Shuffling unit drills & Smart Practice priorities'
+    });
+    assert.ok(host.shadowRoot, 'MoraCelebrations should mount into open Shadow DOM');
+    assert.match(host.shadowRoot.textContent || '', /Preparing your questions/);
+    assert.match(host.shadowRoot.textContent || '', /MT1022 · Crystal Structure/);
+    assert.ok(
+      window.document.head.querySelector('#mora-celebrations-tw-properties'),
+      'MoraCelebrations should register Tailwind v4 @property rules in document.head'
+    );
+
+    let finishedToReview = 0;
+    window.MoraCelebrations.mountPostQuizFlow(host, {
+      studentName: 'C Jay',
+      moduleCode: 'MT1022',
+      moduleLabel: 'Material Science',
+      topicLabel: 'Crystal Structure',
+      kickerLabel: 'Unit Complete',
+      score: 3,
+      total: 3,
+      percent: 100,
+      xpEarned: 50,
+      unitPctBefore: 68,
+      unitPctAfter: 78,
+      solvedBefore: 29,
+      solvedAfter: 32,
+      solvedTotal: 461,
+      newSolvedCount: 3,
+      dailyBefore: 22,
+      dailyAfter: 25,
+      dailyTarget: 25,
+      streakDays: 3,
+      smartHeadline: 'Weak-area priority cooling ↓',
+      smartDetail: 'Crystal Structure mastery is strengthening',
+      unlockedBadges: [{ id: 'perfect_score', title: 'First Perfect Score', desc: 'Score 100% on a quiz.' }],
+      totalBadgesUnlocked: 5,
+      totalBadgesCount: 16,
+      onFinishToReview: () => { finishedToReview++; }
+    });
+    assert.match(host.shadowRoot.textContent || '', /Well done, C Jay!/);
+    const clickByText = async (label) => {
+      const btn = [...host.shadowRoot.querySelectorAll('button')].find(b => b.textContent.includes(label));
+      assert.ok(btn, `Expected button containing "${label}"`);
+      btn.click();
+      await new Promise(resolve => setTimeout(resolve, 15));
+    };
+    await clickByText('Continue');
+    assert.match(host.shadowRoot.textContent || '', /Your mastery is climbing/);
+    assert.match(host.shadowRoot.textContent || '', /Smart Practice/);
+    await clickByText('Claim unlocked badge');
+    assert.match(host.shadowRoot.textContent || '', /New Achievement Unlocked/);
+    assert.match(host.shadowRoot.textContent || '', /First Perfect Score/);
+    await clickByText('View breakdown');
+    assert.equal(finishedToReview, 1);
+    window.MoraCelebrations.unmount(host);
+  } finally {
+    window.close();
+  }
+});

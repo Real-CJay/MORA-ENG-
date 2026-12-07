@@ -897,6 +897,7 @@ function startQuiz(onlyWrong = false, pathAttempt = onlyWrong ? state.pathAttemp
 
   clearBrowseState();
   resetQuizAttemptState();
+  if (typeof snapshotPreQuizCelebrationBaseline === 'function') snapshotPreQuizCelebrationBaseline();
   if(pathAttempt){state.pathAttempt=pathAttempt;state.appMode='practice';state.mode='standard';}
   state.devBlockFixture = devSyntheticAttempt;
   if (devSyntheticAttempt) enableDevBlockRendering();
@@ -905,6 +906,9 @@ function startQuiz(onlyWrong = false, pathAttempt = onlyWrong ? state.pathAttemp
   ensureActiveQuizHistoryEntry();
   startTimer();
   renderApp();
+  if (!onlyWrong && !devSyntheticAttempt) {
+    window.MoraCelebrationController?.showLoadingOverlay?.({ ...(typeof currentQuizLoadingCopy === 'function' ? currentQuizLoadingCopy() : {}), autoHideMs: 1150 });
+  }
   setTimeout(_maybeNudgeShortcuts, 800);
 }
 
@@ -933,12 +937,14 @@ function startTargetQuiz() {
   const pool = prepareTargetQuestionSet(unanswered);
   clearBrowseState();
   resetQuizAttemptState();
+  if (typeof snapshotPreQuizCelebrationBaseline === 'function') snapshotPreQuizCelebrationBaseline();
   state.resumeOffset = 0;
   state.questions = pool;
   state.screen = 'quiz';
   ensureActiveQuizHistoryEntry();
   startTimer();
   renderApp();
+  window.MoraCelebrationController?.showLoadingOverlay?.({ ...(typeof currentQuizLoadingCopy === 'function' ? currentQuizLoadingCopy() : {}), autoHideMs: 1150 });
 }
 
 function goHome() {
@@ -1021,7 +1027,10 @@ function selectAnswer(idx, desktopCommit = false) {
   state.selected = idx;
   const q = state.questions[state.current];
   const correct = window.MoraQuestionRuntime.grade(q, String(canonicalAnswer(q,idx))).correct;
-  if (correct) state.score++;
+  if (correct) {
+    state.score++;
+    if (!state.devBlockFixture) window.MoraCelebrationController?.popXpBurst?.(15);
+  }
   state.results.push({ id: q.id, correct, selected: idx, question: q });
   if (!state.devBlockFixture) {
     // Update in-memory history
@@ -1564,6 +1573,133 @@ function submitExamConfirm() {
 }
 window.submitExamConfirm = submitExamConfirm;
 
+function snapshotPreQuizCelebrationBaseline() {
+  const snap = typeof _learningSnapshotCache !== 'undefined' ? _learningSnapshotCache : null;
+  state._preQuizUnlockedIds = new Set(
+    (snap?.achievements || []).filter(a => a.unlocked).map(a => a.id)
+  );
+  const sub = typeof subj === 'function' ? subj() : null;
+  const bySub = snap?.bySubject?.[state.currentSubject];
+  if (bySub && Number.isFinite(bySub.attempted)) {
+    state._preQuizSolvedCount = bySub.attempted;
+  } else if (sub && typeof answerHistory === 'object' && answerHistory) {
+    state._preQuizSolvedCount = Object.keys(answerHistory).length;
+  } else {
+    state._preQuizSolvedCount = 0;
+  }
+}
+
+function currentQuizLoadingCopy() {
+  const s = typeof subj === 'function' ? subj() : null;
+  const modInfo = window.MoraCurriculum?.getModuleInfo?.(state.currentSubject);
+  const label = s?.label || modInfo?.label || 'Mora Quiz';
+  const code = modInfo?.code || s?.code || '';
+  const isExam = state.appMode === 'fullpaper' || state.screen === 'examQuiz';
+  const topic = state.pathAttempt?.label || (isExam ? 'Past Paper' : state.appMode === 'target' ? 'Target Quiz' : 'Topic Mastery');
+  return {
+    moduleBadge: code ? `${code} · ${topic}` : `${label} · ${topic}`,
+    title: isExam ? 'Preparing your exam paper…' : 'Preparing your questions…',
+    subtitle: isExam
+      ? 'Loading verified past paper questions & timer'
+      : 'Shuffling unit drills & Smart Practice priorities'
+  };
+}
+
+function launchPostQuizCelebration({ isV2, exam, score, total, pct, manualCompleted = 0, manualTotal = 0 }) {
+  if (!window.MoraCelebrationController?.showPostQuizCelebration) return;
+  const s = typeof subj === 'function' ? subj() : null;
+  const modInfo = window.MoraCurriculum?.getModuleInfo?.(state.currentSubject);
+  const moduleLabel = s?.label || modInfo?.label || 'Module';
+  const moduleCode = modInfo?.code || s?.code || '';
+  const isPaper = state.appMode === 'fullpaper' || exam;
+  const topicLabel = state.pathAttempt?.label || (isPaper ? 'Exam Archive' : state.appMode === 'target' ? 'Target Practice' : 'Practice Sprint');
+  const kickerLabel = isPaper ? 'Paper Complete' : state.pathAttempt ? 'Unit Complete' : 'Quiz Complete';
+  const studentName = (typeof isLoggedIn === 'function' && isLoggedIn() && typeof getDisplayName === 'function')
+    ? getDisplayName()
+    : '';
+  const xpEarned = pct === null && manualTotal > 0
+    ? Math.max(10, manualCompleted * 10)
+    : Math.max(10, score * 15 + (pct === 100 && total > 0 ? 15 : 5));
+  const snap = typeof _learningSnapshotCache !== 'undefined' ? _learningSnapshotCache : null;
+  const solvedBefore = Number(state._preQuizSolvedCount) || 0;
+  const newSolvedCount = Math.max(1, total || manualCompleted || 1);
+  const solvedTotal = Math.max(solvedBefore + newSolvedCount, typeof subjectTotalCount === 'function' ? (subjectTotalCount(state.currentSubject) || 0) : 0, 20);
+  const solvedAfter = Math.min(solvedTotal, solvedBefore + newSolvedCount);
+  const unitPctBefore = Math.min(100, Math.round((solvedBefore / Math.max(1, solvedTotal)) * 100));
+  const unitPctAfter = Math.min(100, Math.round((solvedAfter / Math.max(1, solvedTotal)) * 100));
+  const dailyTarget = 25;
+  const prevTotalQ = Number(snap?.totals?.totalQuestions) || 0;
+  const dailyBefore = Math.min(dailyTarget, prevTotalQ % dailyTarget);
+  const dailyAfter = Math.min(dailyTarget, dailyBefore + newSolvedCount);
+  const streakDays = Math.max(1, Number(snap?.totals?.currentStreak) || parseInt(localStorage.getItem('eq_streak') || '1', 10) || 1);
+  const wrongCount = Math.max(0, total - score);
+  const smartHeadline = wrongCount === 0
+    ? 'Weak-area priority cooling ↓'
+    : `${wrongCount} ${wrongCount === 1 ? 'question' : 'questions'} queued for review`;
+  const smartDetail = wrongCount === 0
+    ? `${topicLabel} mastery is strengthening`
+    : 'Smart Practice will prioritize missed concepts next';
+
+  const prevUnlocked = state._preQuizUnlockedIds instanceof Set ? state._preQuizUnlockedIds : new Set();
+  const catalog = typeof LEARNING_ACHIEVEMENTS !== 'undefined' && Array.isArray(LEARNING_ACHIEVEMENTS) ? LEARNING_ACHIEVEMENTS : [];
+  const nextTotalQuizzes = (Number(snap?.totals?.totalQuizzes) || 0) + 1;
+  const nextTotalQuestions = prevTotalQ + newSolvedCount;
+  const unlockedBadges = [];
+  for (const a of catalog) {
+    if (prevUnlocked.has(a.id)) continue;
+    let earned = false;
+    if (a.id === 'first_quiz' && nextTotalQuizzes >= 1) earned = true;
+    else if (a.id === 'perfect_score' && pct === 100 && total > 0) earned = true;
+    else if (a.id === 'first_full_paper' && isPaper) earned = true;
+    else if (a.id === 'q100' && nextTotalQuestions >= 100) earned = true;
+    else if (a.id === 'q500' && nextTotalQuestions >= 500) earned = true;
+    else if (a.id === 'q1000' && nextTotalQuestions >= 1000) earned = true;
+    else if (a.id === 'streak3' && streakDays >= 3) earned = true;
+    else if (a.id === 'streak7' && streakDays >= 7) earned = true;
+    else if (a.id === 'streak30' && streakDays >= 30) earned = true;
+    if (earned) unlockedBadges.push({ id: a.id, title: a.title, desc: a.desc, group: a.group });
+  }
+  const totalBadgesCount = catalog.length || 16;
+  const totalBadgesUnlocked = Math.min(totalBadgesCount, prevUnlocked.size + unlockedBadges.length);
+
+  window.MoraCelebrationController.showPostQuizCelebration({
+    studentName,
+    moduleCode,
+    moduleLabel,
+    topicLabel,
+    kickerLabel,
+    score,
+    total,
+    percent: pct,
+    manualCompleted,
+    manualTotal,
+    xpEarned,
+    unitPctBefore,
+    unitPctAfter,
+    solvedBefore,
+    solvedAfter,
+    solvedTotal,
+    newSolvedCount,
+    dailyBefore,
+    dailyAfter,
+    dailyTarget,
+    streakDays,
+    smartHeadline,
+    smartDetail,
+    unlockedBadges,
+    totalBadgesUnlocked,
+    totalBadgesCount,
+    onFinishToReview: () => {},
+    onBackToModule: isV2
+      ? () => leaveV2Results()
+      : () => {
+          if (state.pathAttempt) requestLeaveActiveQuizToScreen('subjectHome');
+          else goHome();
+        },
+    onReplayQuiz: isV2 ? undefined : () => startQuiz()
+  });
+}
+
 function finishQuizAttempt(exam) {
   if (state.examSubmitted || !isActiveQuizScreen()) return;
   if (state.v2Attempt) {
@@ -1583,6 +1719,17 @@ function finishQuizAttempt(exam) {
     state.screen = 'results';
     state.v2SaveStatus = 'pending';
     renderApp();
+    if (!state.devBlockFixture && typeof launchPostQuizCelebration === 'function') {
+      launchPostQuizCelebration({
+        isV2: true,
+        exam,
+        score: completed.summary.automaticCorrect,
+        total: completed.summary.automaticTotal,
+        pct: completed.summary.automaticPercent,
+        manualCompleted: completed.summary.manualCompleted,
+        manualTotal: completed.summary.manualTotal
+      });
+    }
     attempt.persist().then(() => {
       if (state.v2Attempt === attempt) { state.v2SaveStatus = 'queued'; renderApp(); }
     }).catch(error => {
@@ -1611,6 +1758,16 @@ function finishQuizAttempt(exam) {
   state.screen = 'results';
   // Render before network work; callbacks below never read mutable quiz state.
   renderApp();
+  if (!attempt.dev && typeof launchPostQuizCelebration === 'function') {
+    const legacyPct = attempt.total > 0 ? Math.round((attempt.score / attempt.total) * 100) : 0;
+    launchPostQuizCelebration({
+      isV2: false,
+      exam,
+      score: attempt.score,
+      total: attempt.total,
+      pct: legacyPct
+    });
+  }
   if (attempt.dev) return;
   const writes = [];
   if (exam) {
@@ -2284,8 +2441,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=227'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=227') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=228'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=228') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -2723,6 +2880,12 @@ function renderApp() {
   window.MoraCurriculum?.applyPending();
   if (state.screen !== 'admin') window.MoraAdminTabs?.close();
   _renderEpoch++;
+  if (['subjectHome', 'home', 'pastpaperHome', 'paperHome', 'targetHome'].includes(state.screen)) {
+    window.MoraCelebrationController?.preload?.();
+  }
+  if (!['results', 'quiz', 'examQuiz', 'quizLoading', 'achievements'].includes(state.screen)) {
+    window.MoraCelebrationController?.hideAll?.();
+  }
   const navigationKey = JSON.stringify([state.screen, state.currentSubject, state.curriculumRoute]);
   if (navigationKey !== _navigationKey) {
     _navigationKey = navigationKey;
@@ -2930,7 +3093,11 @@ function _doRenderApp() {
       app.innerHTML = state.v2Attempt ? renderV2Quiz() : renderExamQuiz();
     }
   }
-  else if (state.screen === 'quizLoading') showStudyMenuLoading(app, 'topic', 'Loading verified questions…');
+  else if (state.screen === 'quizLoading') {
+    if (!window.MoraCelebrationController?.mountLoadingInto?.(app, currentQuizLoadingCopy())) {
+      showStudyMenuLoading(app, 'topic', 'Loading verified questions…');
+    }
+  }
   else if (state.screen === 'viewAll') { window.MoraStudyUI?.unmount?.(app); app.innerHTML = renderViewAll(); }
   app.querySelectorAll(':scope > [data-curriculum-status-notice], :scope > .study-home-notice').forEach(el => el.remove());
   if (['landing','curriculumModules'].includes(state.screen)) {
@@ -5051,7 +5218,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=227');
+    const renderer=await import('/js/question_renderer.js?v=228');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -7114,6 +7281,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
   }
   
   resetQuizAttemptState();
+  if (typeof snapshotPreQuizCelebrationBaseline === 'function') snapshotPreQuizCelebrationBaseline();
   state.screen = 'quizLoading';
   renderApp();
   const request=++_remoteAttemptRequest,generation=authGeneration,navigation=_navigationEpoch;
@@ -7507,7 +7675,10 @@ function checkV2Answer() {
     return;
   }
   const verdict = val?.isCorrect === true ? 'correct' : val?.isCorrect === false ? 'wrong' : null;
-  if (verdict === 'correct') window.MoraSoundEffects?.playCorrect?.();
+  if (verdict === 'correct') {
+    window.MoraSoundEffects?.playCorrect?.();
+    if (!state.devBlockFixture) window.MoraCelebrationController?.popXpBurst?.(15);
+  }
   else if (verdict === 'wrong') window.MoraSoundEffects?.playWrong?.();
   state.v2Attempt.markChecked(q.id);
   state.answered = true;
@@ -7582,8 +7753,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=227'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=227') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=228'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=228') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -7772,7 +7943,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=227').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=228').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -7859,7 +8030,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=227'),
+    Promise.all([import('/js/question_renderer.js?v=228'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||
