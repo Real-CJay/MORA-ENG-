@@ -136,13 +136,33 @@
     if(window.matchMedia && !window.matchMedia('(min-width: 1000px)').matches){root.hidden=true;root.replaceChildren();return;}
     const preservedTimer=root.querySelector('.demo-session-timer');
     const data=context?.readSession?.();root.hidden=!data;if(!data){root.replaceChildren();return;}
+    const pct=(data.total?Math.min(100,data.index/data.total*100):0)+'%';
+    const countText=data.total?(data.index+1)+' / '+data.total:'Loading…';
+    const existingFill=root.querySelector('.demo-session-meter > i');
+    const existingNav=root.querySelector('.demo-session-navigation');
+    const existingCount=root.querySelector('.demo-session-count');
+    if(existingFill && existingNav && existingCount){
+      const btns=existingNav.querySelectorAll('button');
+      if(btns[0])btns[0].disabled=!!data.previousDisabled;
+      if(btns[1])btns[1].disabled=!!data.nextDisabled;
+      const meter=existingFill.parentElement;
+      if(meter){
+        meter.setAttribute('aria-valuemax',String(data.total||1));
+        meter.setAttribute('aria-valuenow',String(data.index||0));
+      }
+      existingFill.style.width=pct;
+      existingCount.textContent=countText;
+      return;
+    }
     const exit=document.createElement('button');exit.type='button';exit.textContent='×';exit.setAttribute('aria-label','Exit session');exit.className='demo-session-exit';exit.onclick=()=>context?.readSession?.()?.exit?.();
     const controls=document.createElement('div');controls.className='demo-session-navigation';
     const arrow=(direction,label)=>{const button=document.createElement('button');button.type='button';button.textContent=direction==='previous'?'←':'→';button.setAttribute('aria-label',label);button.disabled=!!data[direction+'Disabled'];button.onclick=()=>{const current=context?.readSession?.();if(current&&!current[direction+'Disabled'])current[direction]?.()};return button};
     const meter=document.createElement('div');meter.className='demo-session-meter';meter.setAttribute('role','progressbar');meter.setAttribute('aria-label','Session progress');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax',String(data.total||1));meter.setAttribute('aria-valuenow',String(data.index||0));
-    const fill=document.createElement('i');fill.style.width=(data.total?Math.min(100,data.index/data.total*100):0)+'%';meter.append(fill);
+    const fill=document.createElement('i');fill.style.width=pct;meter.append(fill);
     controls.append(arrow('previous','Previous question'),meter,arrow('next','Next question'));
-    const info=document.createElement('div');info.className='demo-session-info';info.textContent=data.total?(data.index+1)+' / '+data.total:'Loading…';
+    const info=document.createElement('div');info.className='demo-session-info';
+    const countSpan=document.createElement('span');countSpan.className='demo-session-count';countSpan.textContent=countText;
+    info.append(countSpan);
     if(preservedTimer)info.prepend(preservedTimer);
     root.replaceChildren(exit,controls,info);
   }

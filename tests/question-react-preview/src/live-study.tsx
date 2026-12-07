@@ -10,11 +10,20 @@ import type { StudyPathViewProps } from './study-ui/StudyPathView';
 import { QuestionPlayerView } from './study-ui/QuestionPlayerView';
 import type { QuestionPlayerHandle, QuestionPlayerProps, V2FlagOptionItem } from './study-ui/QuestionPlayerView';
 import {
+  getVoiceProfile,
+  isNarrating,
+  isNarrationEnabled,
   isSoundEnabled,
   playCorrectSound,
   playTapSound,
   playWrongSound,
-  setSoundEnabled
+  setNarrationEnabled,
+  setSoundEnabled,
+  setVoiceProfile,
+  speakIfNarrationEnabled,
+  speakNarration,
+  stopNarration,
+  subscribeAudioPrefs
 } from './study-ui/soundEffects';
 import { ResultsView } from './study-ui/ResultsView';
 import type { ResultsViewProps } from './study-ui/ResultsView';
@@ -167,5 +176,16 @@ Object.assign(window, {
     playCorrect: playCorrectSound,
     playWrong: playWrongSound,
     playTap: playTapSound
+  }),
+  MoraVoice: Object.freeze({
+    isNarrationEnabled,
+    setNarrationEnabled,
+    getVoiceProfile,
+    setVoiceProfile,
+    isSpeaking: isNarrating,
+    speak: (text: string) => speakNarration(text, { force: true }),
+    speakIfEnabled: speakIfNarrationEnabled,
+    stop: stopNarration,
+    subscribe: subscribeAudioPrefs
   })
 });

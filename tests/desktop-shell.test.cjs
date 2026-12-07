@@ -56,3 +56,25 @@ test('ordinary navigation is immediate; active attempts use the existing confirm
  assert.equal(c._pendingStudyEntry,null);assert.equal(c._subjectEntryEpoch,5);
  active=true;state.screen='quiz';c.navigateDesktopPage('landing');assert.equal(state.screen,'quiz');assert.deepEqual(calls,['landing']);assert.equal(renders,1);
 });
+
+test('refreshSession reuses the progress meter fill element across question updates for smooth transitions',()=>{
+ const dom=new JSDOM('<body><nav id="desktopMainNav"></nav><nav id="desktopSectionNav"></nav><div id="desktopSessionNav" hidden></div></body>');
+ try{
+  dom.window.matchMedia=()=>({matches:true});
+  const c={window:dom.window,document:dom.window.document};vm.createContext(c);vm.runInContext(source,c);
+  let idx=0;
+  c.window.MoraDesktopShell.sync({
+   screen:'quiz',readAdmin:()=>false,navigate:()=>{},
+   readSession:()=>({index:idx,total:4,previousDisabled:idx===0,nextDisabled:false,previous:()=>{},next:()=>{},exit:()=>{}})
+  });
+  const firstFill=c.document.querySelector('.demo-session-meter > i');
+  assert.ok(firstFill);
+  assert.equal(firstFill.style.width,'0%');
+  idx=1;
+  c.window.MoraDesktopShell.refreshSession();
+  const secondFill=c.document.querySelector('.demo-session-meter > i');
+  assert.equal(secondFill,firstFill);
+  assert.equal(secondFill.style.width,'25%');
+  assert.equal(c.document.querySelector('.demo-session-count').textContent,'2 / 4');
+ }finally{dom.window.close();}
+});

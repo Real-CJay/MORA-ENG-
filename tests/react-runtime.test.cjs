@@ -212,18 +212,41 @@ test('account, modules, and question-help bundles execute cleanly against shared
     await new Promise(resolve => setTimeout(resolve, 15));
     assert.equal(app.querySelector('#legacy-question-guide .help-wrap').getAttribute('data-open'), 'true');
 
-    // Stage U2: MoraSoundEffects API + Sound popover toggle
+    // Stage U2/U3.1: MoraSoundEffects & MoraVoice APIs + 3-row audio settings popover
     assert.ok(window.MoraSoundEffects && Object.isFrozen(window.MoraSoundEffects));
     for (const method of ['isEnabled', 'setEnabled', 'playCorrect', 'playWrong', 'playTap']) {
       assert.equal(typeof window.MoraSoundEffects[method], 'function');
+    }
+    assert.ok(window.MoraVoice && Object.isFrozen(window.MoraVoice));
+    for (const method of ['isNarrationEnabled', 'setNarrationEnabled', 'getVoiceProfile', 'setVoiceProfile', 'isSpeaking', 'speak', 'speakIfEnabled', 'stop', 'subscribe']) {
+      assert.equal(typeof window.MoraVoice[method], 'function');
     }
     assert.doesNotThrow(() => {
       window.MoraSoundEffects.playCorrect();
       window.MoraSoundEffects.playWrong();
       window.MoraSoundEffects.playTap();
+      window.MoraVoice.speak('Hello');
+      window.MoraVoice.stop();
     });
     app.querySelector('.mora-sound-btn').click();
     await new Promise(resolve => setTimeout(resolve, 15));
+    const narrationSwitch = app.querySelector('.mora-narration-switch');
+    assert.equal(narrationSwitch.getAttribute('aria-checked'), 'false');
+    narrationSwitch.click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(window.MoraVoice.isNarrationEnabled(), true);
+    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(window.MoraVoice.isNarrationEnabled(), false);
+
+    const melodicBtn = [...app.querySelectorAll('.mora-voice-opt')].find(b => b.textContent === 'Melodic');
+    const deepBtn = [...app.querySelectorAll('.mora-voice-opt')].find(b => b.textContent === 'Deep');
+    assert.equal(deepBtn.getAttribute('aria-pressed'), 'true');
+    melodicBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(window.MoraVoice.getVoiceProfile(), 'melodic');
+    assert.equal(melodicBtn.getAttribute('aria-pressed'), 'true');
+
     const soundSwitch = app.querySelector('.mora-sound-switch');
     assert.equal(soundSwitch.getAttribute('aria-checked'), 'true');
     soundSwitch.click();
@@ -231,10 +254,12 @@ test('account, modules, and question-help bundles execute cleanly against shared
     assert.equal(soundSwitch.getAttribute('aria-checked'), 'false');
     assert.equal(window.MoraSoundEffects.isEnabled(), false);
 
-    // Stage U2: Wrong answer Try again unlocks locally without re-invoking onCommitAnswer
+    // Stage U2/U3.1: Wrong answer shake alternates ('a'/'b') and Try again unlocks locally without re-invoking onCommitAnswer
     const commitsBeforeRetry = committed.length;
+    window.MoraStudyUI.mountQuestionPlayer(app, { ...basePractice, questionKey: 'q2:0:0', answered: false, selected: -1 });
     window.MoraStudyUI.mountQuestionPlayer(app, { ...basePractice, questionKey: 'q2:0:0', answered: true, selected: 0 });
     assert.equal(app.querySelector('.q-card').getAttribute('data-verdict'), 'wrong');
+    assert.equal(app.querySelector('.q-card').getAttribute('data-shake'), 'a');
     assert.equal(app.querySelector('.v2-help-toggle').textContent, 'Get help');
     const retryBtn = app.querySelector('.mora-retry-btn');
     assert.ok(retryBtn, 'Try again button should appear on wrong practice answer');
@@ -242,6 +267,15 @@ test('account, modules, and question-help bundles execute cleanly against shared
     await new Promise(resolve => setTimeout(resolve, 15));
     assert.equal(app.querySelector('.q-card').getAttribute('data-verdict'), null);
     assert.equal(app.querySelector('#btnCheck').disabled, true);
+    // Repeated wrong retry increments shake to 'b'
+    app.querySelectorAll('.opt-btn')[0].click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    app.querySelector('#btnCheck').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(app.querySelector('.q-card').getAttribute('data-verdict'), 'wrong');
+    assert.equal(app.querySelector('.q-card').getAttribute('data-shake'), 'b');
+    app.querySelector('.mora-retry-btn').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
     app.querySelectorAll('.opt-btn')[1].click();
     await new Promise(resolve => setTimeout(resolve, 15));
     app.querySelector('#btnCheck').click();

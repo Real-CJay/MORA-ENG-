@@ -2095,10 +2095,8 @@ function confirmLeaveActiveQuiz() {
   document.body.insertAdjacentHTML('beforeend', `
     <div id="routeLeaveQuizPrompt" class="guest-auth-overlay" onclick="if(event.target===this)cancelRouteLeaveQuiz()">
       <div class="guest-auth-card guest-confirm-card mora-exit-modal" role="dialog" aria-modal="true" aria-labelledby="moraExitModalTitle">
-        <button class="auth-close" aria-label="Keep learning" onclick="cancelRouteLeaveQuiz()">×</button>
-        <div class="guest-auth-kicker">Active quiz</div>
         <h2 id="moraExitModalTitle">Are you sure?</h2>
-        <p>Your current attempt will stop. Answer history already submitted will stay, but this running quiz will end.</p>
+        <p>If you quit now, this active session will end. Your answered history is already saved.</p>
         <div class="guest-auth-actions mora-exit-actions">
           <button class="primary" onclick="cancelRouteLeaveQuiz()">Keep learning</button>
           <button class="guest-primary" onclick="confirmRouteLeaveQuiz()">Quit</button>
@@ -2109,6 +2107,7 @@ function confirmLeaveActiveQuiz() {
 }
 
 function confirmRouteLeaveQuiz() {
+  window.MoraVoice?.stop?.();
   document.getElementById('routeLeaveQuizPrompt')?.remove();
   const pendingLeaveAction = _pendingActiveQuizLeaveAction;
   _pendingActiveQuizLeaveAction = null;
@@ -2284,8 +2283,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=216'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=216') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=217'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=217') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -5032,7 +5031,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=216');
+    const renderer=await import('/js/question_renderer.js?v=217');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -6022,6 +6021,7 @@ function toggleChat() {
     renderChatMessages();
     window.MoraChatMascot?.opened(chatState.isTyping);
   } else {
+    window.MoraVoice?.stop?.();
     // Full reset — strip all snap/maximize classes and all inline geometry
     const finishClose=()=>{
     if(chatState.isOpen)return;
@@ -6113,18 +6113,27 @@ function renderChatMessages() {
   body.innerHTML = msgs.map((m, i) => {
     const isModel = m.role === 'model';
     const msgHTML = markdownToHTML(m.text);
-    const copyBtn = isModel ? `
-      <button class="chat-copy-btn" onclick="copyChatMsg(this, ${i})" title="Copy message">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-        </svg>
-        Copy
-      </button>` : '';
+    const modelActions = isModel ? `
+      <div class="chat-msg-actions">
+        <button class="chat-copy-btn" onclick="copyChatMsg(this, ${i})" title="Copy message">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          Copy
+        </button>
+        <button class="chat-copy-btn chat-speak-btn" type="button" data-speak-target="msg:${i}" onclick="speakChatMsgById(${i})" title="Listen">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5 6 9H2v6h4l5 4V5z"></path>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          </svg>
+          <span>Listen</span>
+        </button>
+      </div>` : '';
     const ctxAttr = `oncontextmenu="showChatContextMenu(event, ${i})"`;
     return `<div class="chat-msg-wrap ${m.role === 'user' ? 'user-wrap' : ''}" ${ctxAttr}>
       <div class="chat-msg ${m.role}" id="chat-msg-${i}">${msgHTML}</div>
-      ${copyBtn}
+      ${modelActions}
     </div>`;
   }).join('');
   if (typeof syncChatWalkthroughChrome === 'function') syncChatWalkthroughChrome(body);
@@ -6142,7 +6151,10 @@ function renderChatMessages() {
   } else {
     // After AI responds, scroll so the start of the last model message is visible
     const lastModelIdx = msgs.map(m => m.role).lastIndexOf('model');
-    if (lastModelIdx > 0) {
+    const hasWalkthrough = Boolean(_activeWalkthrough && typeof isActiveQuizScreen === 'function' && isActiveQuizScreen());
+    if (lastModelIdx <= 0 && hasWalkthrough) {
+      body.scrollTop = 0;
+    } else if (lastModelIdx > 0) {
       const lastModelEl = document.getElementById('chat-msg-' + lastModelIdx);
       if (lastModelEl) {
         // Small delay to let DOM paint before scrolling
@@ -6166,9 +6178,53 @@ function renderChatMessages() {
 }
 
 let _activeWalkthrough = null;
+let _speakingChatTarget = null;
+let _voiceSubscribed = false;
+
+function refreshSpeakButtonsState() {
+  const active = Boolean(window.MoraVoice?.isSpeaking?.());
+  if (!active) _speakingChatTarget = null;
+  document.querySelectorAll('[data-speak-target]').forEach(btn => {
+    const isThis = active && btn.getAttribute('data-speak-target') === _speakingChatTarget;
+    btn.classList.toggle('is-speaking', isThis);
+    btn.setAttribute('aria-pressed', isThis ? 'true' : 'false');
+    const labelEl = btn.querySelector('span');
+    if (labelEl) labelEl.textContent = isThis ? 'Stop' : 'Listen';
+  });
+}
+
+function ensureVoiceSubscription() {
+  if (_voiceSubscribed || !window.MoraVoice?.subscribe) return;
+  _voiceSubscribed = true;
+  window.MoraVoice.subscribe(refreshSpeakButtonsState);
+}
+
+function toggleChatSpeech(targetKey, rawText) {
+  ensureVoiceSubscription();
+  if (!window.MoraVoice?.speak) return;
+  if (window.MoraVoice.isSpeaking?.() && _speakingChatTarget === targetKey) {
+    window.MoraVoice.stop?.();
+    _speakingChatTarget = null;
+    refreshSpeakButtonsState();
+    return;
+  }
+  _speakingChatTarget = targetKey;
+  if (!window.MoraVoice.speak(rawText)) {
+    _speakingChatTarget = null;
+  }
+  refreshSpeakButtonsState();
+}
+
+function speakChatMsgById(idx) {
+  const text = chatState.messages?.[idx]?.text;
+  if (!text) return;
+  toggleChatSpeech(`msg:${idx}`, text);
+}
 
 function clearActiveWalkthrough() {
   _activeWalkthrough = null;
+  _speakingChatTarget = null;
+  window.MoraVoice?.stop?.();
   const sub = document.getElementById('chatSubtitle');
   if (sub) sub.textContent = 'Study tutor';
   const chips = document.getElementById('chatQuickChips');
@@ -6179,13 +6235,18 @@ function clearActiveWalkthrough() {
 }
 
 window.openJanudaWithExplanation = function(info) {
+  ensureVoiceSubscription();
   _activeWalkthrough = info && typeof info === 'object' ? info : null;
   const win = document.getElementById('chatWindow');
   if (win && win.dataset) win.dataset.chatPopout = '0';
   openJanudaChat();
+  if (_activeWalkthrough?.explanationHtml) {
+    window.MoraVoice?.speakIfEnabled?.(_activeWalkthrough.explanationHtml);
+  }
 };
 
 function syncChatWalkthroughChrome(body) {
+  ensureVoiceSubscription();
   const sub = document.getElementById('chatSubtitle');
   const chips = document.getElementById('chatQuickChips');
   const active = Boolean(_activeWalkthrough && typeof isActiveQuizScreen === 'function' && isActiveQuizScreen());
@@ -6234,18 +6295,32 @@ function syncChatWalkthroughChrome(body) {
     kicker.className = 'chat-walkthrough-kicker';
     kicker.textContent = 'Official Walkthrough';
     head.appendChild(kicker);
-    if (_activeWalkthrough.correctLetter) {
-      const badge = document.createElement('span');
-      badge.className = 'chat-walkthrough-badge';
-      badge.textContent = `Correct: ${_activeWalkthrough.correctLetter}`;
-      head.appendChild(badge);
-    }
+    const headActions = document.createElement('div');
+    headActions.className = 'chat-walkthrough-actions';
     const content = document.createElement('div');
     content.className = 'chat-walkthrough-body mora-math-scope';
     const rawHtml = String(_activeWalkthrough.explanationHtml || '<p>Review the explanation steps above.</p>');
     content.innerHTML = typeof DOMPurify !== 'undefined' && DOMPurify.sanitize ? DOMPurify.sanitize(rawHtml) : rawHtml;
+    const listenBtn = document.createElement('button');
+    listenBtn.type = 'button';
+    listenBtn.className = 'chat-listen-btn';
+    listenBtn.setAttribute('data-speak-target', 'walkthrough');
+    listenBtn.setAttribute('aria-pressed', 'false');
+    listenBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"></path><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg><span>Listen</span>';
+    listenBtn.onclick = () => toggleChatSpeech('walkthrough', _activeWalkthrough?.explanationHtml || content.textContent || '');
+    headActions.appendChild(listenBtn);
+    if (_activeWalkthrough.correctLetter) {
+      const badge = document.createElement('span');
+      badge.className = 'chat-walkthrough-badge';
+      badge.textContent = `Correct: ${_activeWalkthrough.correctLetter}`;
+      headActions.appendChild(badge);
+    }
+    head.appendChild(headActions);
     card.append(head, content);
-    body.prepend(card);
+    const firstMsgWrap = body.querySelector('.chat-msg-wrap');
+    if (firstMsgWrap) firstMsgWrap.insertAdjacentElement('afterend', card);
+    else body.prepend(card);
+    refreshSpeakButtonsState();
   }
 }
 
@@ -6429,6 +6504,8 @@ async function runJanudaTurn(message) {
     if (!acceptReply()) { window.MoraChatMascot?.failed(mascotRequest); return; }
     chatState.messages.push({role:'model',text,context:inputContext});
     window.MoraChatMascot?.answered(mascotRequest);
+    ensureVoiceSubscription();
+    window.MoraVoice?.speakIfEnabled?.(text);
   } catch (error) {
     if (!acceptReply()) { window.MoraChatMascot?.failed(mascotRequest); return; }
     chatState.messages.push({role:'model',text:error.message||'Januda Ayya is unavailable.',context:inputContext,failed:true});
@@ -7519,8 +7596,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=216'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=216') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=217'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=217') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -7709,7 +7786,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=216').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=217').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -7796,7 +7873,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=216'),
+    Promise.all([import('/js/question_renderer.js?v=217'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||
