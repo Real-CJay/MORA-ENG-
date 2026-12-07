@@ -167,22 +167,22 @@ function PlaygroundSandbox() {
   const [showJson, setShowJson] = useState(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const [fitMetrics, setFitMetrics] = useState<{ scale: number; w: number; h: number }>({ scale: 1, w: 0, h: 0 });
+  const targetW = viewportWidth === '375px' ? 375 : 720;
+  const [fitMetrics, setFitMetrics] = useState<{ scale: number; h: number }>({ scale: 1, h: 0 });
 
   useEffect(() => {
     const stage = stageRef.current;
     const content = contentRef.current;
     if (!stage || !content) return;
     const measure = () => {
-      const availW = Math.max(200, stage.clientWidth - 24);
-      const availH = Math.max(200, stage.clientHeight - 24);
-      const cw = content.offsetWidth || 1;
+      const availW = Math.max(200, stage.clientWidth - 20);
+      const availH = Math.max(200, stage.clientHeight - 16);
       const ch = content.offsetHeight || 1;
-      const scale = Math.max(0.45, Math.min(1, availW / cw, availH / ch));
+      const scale = Math.max(0.45, Math.min(1, availW / targetW, availH / ch));
       setFitMetrics(prev =>
-        Math.abs(prev.scale - scale) < 0.005 && prev.w === cw && prev.h === ch
+        Math.abs(prev.scale - scale) < 0.005 && prev.h === ch
           ? prev
-          : { scale, w: cw, h: ch }
+          : { scale, h: ch }
       );
     };
     measure();
@@ -194,7 +194,7 @@ function PlaygroundSandbox() {
     }
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [selectedKind, placement, viewportWidth, instanceSeed, configText]);
+  }, [selectedKind, placement, targetW, instanceSeed, configText]);
 
   const selectedEntry = catalog.find(item => item.kind === selectedKind) || catalog[0];
   const def = getPlayground(selectedKind);
@@ -438,22 +438,23 @@ function PlaygroundSandbox() {
             >
               <div
                 style={{
-                  width: fitMetrics.w ? fitMetrics.w * fitMetrics.scale : undefined,
+                  position: 'relative',
+                  width: targetW * fitMetrics.scale,
                   height: fitMetrics.h ? fitMetrics.h * fitMetrics.scale : undefined,
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  justifyContent: 'center',
                   flexShrink: 0
                 }}
               >
                 <div
                   ref={contentRef}
                   style={{
-                    width: viewportWidth,
-                    maxWidth: viewportWidth,
-                    transform: fitMetrics.scale < 0.995 ? `scale(${fitMetrics.scale})` : undefined,
-                    transformOrigin: 'top center',
-                    transition: 'width 180ms ease'
+                    position: 'absolute',
+                    top: 0,
+                    left: '50%',
+                    width: targetW,
+                    minWidth: targetW,
+                    maxWidth: targetW,
+                    transform: `translateX(-50%) scale(${fitMetrics.scale})`,
+                    transformOrigin: 'top center'
                   }}
                 >
                   {def && validatedConfig ? (
