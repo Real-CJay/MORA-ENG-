@@ -221,7 +221,7 @@ function PlaygroundSandbox() {
       >
         <div>
           <p style={{ margin: '0 0 4px', fontSize: 12, fontWeight: 650, color: '#666', letterSpacing: '0.04em' }}>
-            MORA DEV WORKBENCH · PHASE P2 (ALL 17 ENGINES)
+            MORA DEV WORKBENCH · PHASE P2.5 (POLISHED)
           </p>
           <h1 style={{ margin: 0, fontSize: 24, lineHeight: '30px', fontWeight: 700 }}>
             Interactive Playground Sandbox

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import type { PointerEvent } from 'react';
 import { PlaygroundPills, PlaygroundSlider, PlaygroundStatRow, PlaygroundToggle } from '../../PlaygroundShell';
 import type { PlaygroundDefinition, PlaygroundReveal } from '../../types';
 import { asObj, clampNum, fmt } from '../shared';
@@ -193,6 +194,18 @@ function TensileCurveWidget(props: TensileCurveConfig & { reveal?: PlaygroundRev
       ? Math.min(0.45, ((cfg.cursorStrain - cfg.utsStrain) / Math.max(1e-5, cfg.fractureStrain - cfg.utsStrain)) * 0.45)
       : 0;
 
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const draggingRef = useRef(false);
+  const scrubFromClientX = (clientX: number) => {
+    const svg = svgRef.current;
+    if (!svg || isSetup) return;
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const vx = ((clientX - rect.left) / rect.width) * W;
+    const frac = Math.max(0, Math.min(1, (vx - padL) / (W - padL - padR)));
+    setCursorStrain(Math.min(cfg.fractureStrain, frac * maxEps));
+  };
+
   return (
     <div className="mora-pg-controls">
       {!isSetup && (
@@ -214,9 +227,35 @@ function TensileCurveWidget(props: TensileCurveConfig & { reveal?: PlaygroundRev
         </div>
       )}
 
-      <svg className="mora-pg-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Engineering stress-strain curve">
+      <svg
+        ref={svgRef}
+        className="mora-pg-svg"
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label="Engineering stress-strain curve"
+        style={isSetup ? undefined : { touchAction: 'none', cursor: 'ew-resize' }}
+        onPointerDown={e => {
+          if (isSetup) return;
+          draggingRef.current = true;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          scrubFromClientX(e.clientX);
+        }}
+        onPointerMove={e => {
+          if (draggingRef.current) scrubFromClientX(e.clientX);
+        }}
+        onPointerUp={() => { draggingRef.current = false; }}
+        onPointerLeave={() => { draggingRef.current = false; }}
+      >
         <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="#64748B" strokeWidth="1.4" />
         <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="#64748B" strokeWidth="1.4" />
+        {[0.25, 0.5, 0.75, 1].map(f => (
+          <g key={f}>
+            <line x1={padL} y1={toY(maxSig * f)} x2={W - padR} y2={toY(maxSig * f)} stroke="#F1F5F9" strokeWidth="1" />
+            <text x={padL - 6} y={toY(maxSig * f) + 3.5} textAnchor="end" fontSize="9.5" fill="#64748B">
+              {Math.round(maxSig * f)}
+            </text>
+          </g>
+        ))}
 
         {!isSetup && showAreas && (
           <>

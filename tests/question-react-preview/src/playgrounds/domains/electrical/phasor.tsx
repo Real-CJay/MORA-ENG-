@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { PlaygroundPills, PlaygroundSlider, PlaygroundStatRow, PlaygroundToggle } from '../../PlaygroundShell';
 import type { PlaygroundDefinition, PlaygroundReveal } from '../../types';
 import { asObj, clampNum, degToRad, fmt, prefersReducedMotion, radToDeg } from '../shared';
@@ -63,6 +63,7 @@ export function analyzeAcPhasor(cfg: AcPhasorConfig) {
 
 function AcPhasorWidget(props: AcPhasorConfig & { reveal?: PlaygroundReveal }) {
   const isSetup = props.reveal === 'setup-only';
+  const uid = useId().replace(/:/g, '');
   const [topology, setTopology] = useState<RlcTopology>(props.topology);
   const [freq, setFreq] = useState(props.freq);
   const [R, setR] = useState(props.R);
@@ -143,13 +144,20 @@ function AcPhasorWidget(props: AcPhasorConfig & { reveal?: PlaygroundReveal }) {
       <div className={isSetup ? '' : 'mora-pg-split'}>
         {!isSetup && (
           <svg className="mora-pg-svg" viewBox="0 0 220 220" role="img" aria-label="Rotating AC phasor diagram">
+            <defs>
+              <marker id={`mAcV-${uid}`} viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,1 L9,5 L0,9 Z" fill="#7C3AED" />
+              </marker>
+              <marker id={`mAcI-${uid}`} viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M0,1 L9,5 L0,9 Z" fill="#2563EB" />
+              </marker>
+            </defs>
             <circle cx={cx} cy={cy} r={rV} fill="none" stroke="#E2E8F0" strokeWidth="1.4" />
             <line x1="18" y1={cy} x2="202" y2={cy} stroke="#CBD5E1" strokeWidth="1" />
             <line x1={cx} y1="18" x2={cx} y2="202" stroke="#CBD5E1" strokeWidth="1" />
-            <line x1={cx} y1={cy} x2={vx} y2={vy} stroke="#7C3AED" strokeWidth="2.8" strokeLinecap="round" />
-            <circle cx={vx} cy={vy} r="4.5" fill="#7C3AED" />
-            <line x1={cx} y1={cy} x2={ix} y2={iy} stroke="#2563EB" strokeWidth="2.6" strokeLinecap="round" />
-            <circle cx={ix} cy={iy} r="4.5" fill="#2563EB" />
+            <line x1={vx} y1={vy} x2="214" y2={vy} stroke="#C4B5FD" strokeWidth="1.2" strokeDasharray="3 3" />
+            <line x1={cx} y1={cy} x2={vx} y2={vy} stroke="#7C3AED" strokeWidth="2.8" strokeLinecap="round" markerEnd={`url(#mAcV-${uid})`} />
+            <line x1={cx} y1={cy} x2={ix} y2={iy} stroke="#2563EB" strokeWidth="2.6" strokeLinecap="round" markerEnd={`url(#mAcI-${uid})`} />
             <text x="12" y="18" fontSize="11" fontWeight="650" fill="#7C3AED">V</text>
             <text x="28" y="18" fontSize="11" fontWeight="650" fill="#2563EB">I (φ = {fmt(info.phiDeg, 1)}°)</text>
           </svg>

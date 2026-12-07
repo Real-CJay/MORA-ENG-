@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
+import type { PointerEvent } from 'react';
 import { PlaygroundPills, PlaygroundSlider, PlaygroundStatRow } from '../../PlaygroundShell';
 import type { PlaygroundDefinition, PlaygroundReveal } from '../../types';
 import { asObj, clampNum, degToRad, fmt, radToDeg } from '../shared';
@@ -79,11 +80,13 @@ export function analyzeMetacentric(cfg: MetacentricConfig) {
 
 function MetacentricWidget(props: MetacentricConfig & { reveal?: PlaygroundReveal }) {
   const isSetup = props.reveal === 'setup-only';
+  const uid = useId().replace(/:/g, '');
   const [planform, setPlanform] = useState<PlanformKind>(props.planform);
   const [draft, setDraft] = useState<number>(props.draft);
   const [kg, setKg] = useState<number>(props.kg);
   const [heelDeg, setHeelDeg] = useState<number>(props.heelDeg);
   const [shiftX, setShiftX] = useState<number>(props.shiftX);
+  const dragRef = useRef<{ x: number; heel: number } | null>(null);
 
   const cfg = useMemo<MetacentricConfig>(
     () => ({ ...props, planform, draft, kg, heelDeg, shiftX }),
@@ -132,7 +135,33 @@ function MetacentricWidget(props: MetacentricConfig & { reveal?: PlaygroundRevea
         </div>
       )}
 
-      <svg className="mora-pg-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Metacentric stability hull cross-section">
+      <svg
+        className="mora-pg-svg"
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label="Metacentric stability hull cross-section"
+        style={isSetup ? undefined : { touchAction: 'none', cursor: 'ew-resize' }}
+        onPointerDown={(e: PointerEvent<SVGSVGElement>) => {
+          if (isSetup) return;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          dragRef.current = { x: e.clientX, heel: heelDeg };
+        }}
+        onPointerMove={(e: PointerEvent<SVGSVGElement>) => {
+          if (!dragRef.current) return;
+          const next = Math.max(-20, Math.min(20, Math.round(dragRef.current.heel + (e.clientX - dragRef.current.x) * 0.15)));
+          setHeelDeg(next);
+        }}
+        onPointerUp={() => { dragRef.current = null; }}
+        onPointerLeave={() => { dragRef.current = null; }}
+      >
+        <defs>
+          <marker id={`moraArrR-${uid}`} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L9,5 L0,9 Z" fill="#DC2626" />
+          </marker>
+          <marker id={`moraArrG-${uid}`} viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0,1 L9,5 L0,9 Z" fill="#059669" />
+          </marker>
+        </defs>
         <rect x="0" y={waterY} width={W} height={H - waterY} fill="#DBEAFE" fillOpacity="0.55" />
         <line x1="0" y1={waterY} x2={W} y2={waterY} stroke="#2563EB" strokeWidth="2" strokeDasharray="6 4" />
 
@@ -165,7 +194,9 @@ function MetacentricWidget(props: MetacentricConfig & { reveal?: PlaygroundRevea
 
         {!isSetup && (
           <>
-            <line x1={pBShift.x} y1={pBShift.y} x2={pBShift.x} y2={Math.max(16, pM.y - 10)} stroke="#059669" strokeWidth="1.8" strokeDasharray="4 3" />
+            <line x1={pG.x} y1={pG.y} x2={pG.x} y2={Math.min(H - 16, pG.y + 42)} stroke="#DC2626" strokeWidth="2.2" markerEnd={`url(#moraArrR-${uid})`} />
+            <line x1={pBShift.x} y1={pBShift.y} x2={pBShift.x} y2={Math.max(16, pBShift.y - 46)} stroke="#059669" strokeWidth="2.2" markerEnd={`url(#moraArrG-${uid})`} />
+            <line x1={pBShift.x} y1={pBShift.y} x2={pBShift.x} y2={Math.max(16, pM.y - 10)} stroke="#059669" strokeWidth="1.4" strokeDasharray="4 3" />
             <circle cx={pB.x} cy={pB.y} r="4" fill="#94A3B8" />
             <circle cx={pBShift.x} cy={pBShift.y} r="5" fill="#059669" />
             <text x={pBShift.x + 8} y={pBShift.y + 4} fontSize="11.5" fontWeight="700" fill="#059669">B&apos;</text>

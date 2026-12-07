@@ -21,6 +21,7 @@ export interface RingState {
   nextCode: number;
   lastFormula: string;
   lastWrapped: boolean;
+  lastTouchedIdx: number | null;
 }
 
 export function validateCircularBufferConfig(raw: unknown): CircularBufferConfig {
@@ -49,7 +50,8 @@ function makeInitialState(cfg: CircularBufferConfig): RingState {
     size: cfg.initialItems.length,
     nextCode: 65 + cfg.initialItems.length,
     lastFormula: `Init: head=${cfg.head}, tail=${tail}, size=${cfg.initialItems.length}/${cfg.capacity}`,
-    lastWrapped: false
+    lastWrapped: false,
+    lastTouchedIdx: null
   };
 }
 
@@ -58,7 +60,7 @@ export function stepEnqueue(state: RingState, value: string, policy: BufferPolic
   const slots = [...state.slots];
   if (state.size >= cap) {
     if (policy === 'drop-on-full') {
-      return { ...state, lastFormula: `Buffer full (${cap}/${cap}): dropped "${value}"`, lastWrapped: false };
+      return { ...state, lastFormula: `Buffer full (${cap}/${cap}): dropped "${value}"`, lastWrapped: false, lastTouchedIdx: null };
     }
     const oldHead = state.head;
     const oldTail = state.tail;
@@ -73,7 +75,8 @@ export function stepEnqueue(state: RingState, value: string, policy: BufferPolic
       size: cap,
       nextCode: state.nextCode + 1,
       lastFormula: `Overwrite "${value}" at [${oldTail}]: tail = (${oldTail} + 1) % ${cap} = ${nextTail}${wrapped ? ' (wrapped!)' : ''}`,
-      lastWrapped: wrapped
+      lastWrapped: wrapped,
+      lastTouchedIdx: oldTail
     };
   }
   const oldTail = state.tail;
@@ -87,14 +90,15 @@ export function stepEnqueue(state: RingState, value: string, policy: BufferPolic
     size: state.size + 1,
     nextCode: state.nextCode + 1,
     lastFormula: `Enqueue "${value}" at [${oldTail}]: tail = (${oldTail} + 1) % ${cap} = ${nextTail}${wrapped ? ' (wrapped!)' : ''}`,
-    lastWrapped: wrapped
+    lastWrapped: wrapped,
+    lastTouchedIdx: oldTail
   };
 }
 
 export function stepDequeue(state: RingState): RingState {
   const cap = state.slots.length;
   if (state.size === 0) {
-    return { ...state, lastFormula: 'Buffer empty: dequeue underflow', lastWrapped: false };
+    return { ...state, lastFormula: 'Buffer empty: dequeue underflow', lastWrapped: false, lastTouchedIdx: null };
   }
   const slots = [...state.slots];
   const oldHead = state.head;
@@ -109,7 +113,8 @@ export function stepDequeue(state: RingState): RingState {
     size: state.size - 1,
     nextCode: state.nextCode,
     lastFormula: `Dequeue "${removed}" from [${oldHead}]: head = (${oldHead} + 1) % ${cap} = ${nextHead}${wrapped ? ' (wrapped!)' : ''}`,
-    lastWrapped: wrapped
+    lastWrapped: wrapped,
+    lastTouchedIdx: oldHead
   };
 }
 
@@ -226,6 +231,15 @@ function CircularBufferWidget(props: CircularBufferConfig & { reveal?: Playgroun
               </g>
             );
           })}
+          {ring.lastWrapped && (
+            <path
+              d={`M${cx - 26},${cy - rOut - 8} Q${cx},${cy - rOut - 22} ${cx + 26},${cy - rOut - 8}`}
+              fill="none"
+              stroke="#D97706"
+              strokeWidth="2.2"
+              strokeDasharray="4 3"
+            />
+          )}
           <text x={cx} y={cy - 4} textAnchor="middle" fontSize="12" fontWeight="700" fill="#334155">
             {ring.size} / {cap}
           </text>
@@ -240,7 +254,7 @@ function CircularBufferWidget(props: CircularBufferConfig & { reveal?: Playgroun
             {ring.slots.map((val, idx) => {
               const tags = [idx === ring.head ? 'H' : '', idx === ring.tail ? 'T' : ''].filter(Boolean);
               return (
-                <div key={idx} className={`mora-ring-cell${val != null ? ' is-filled' : ''}`}>
+                <div key={idx} className={`mora-ring-cell${val != null ? ' is-filled' : ''}${ring.lastTouchedIdx === idx ? ' mora-slot-pop' : ''}`}>
                   <span className="mora-ring-idx">[{idx}]</span>
                   <strong>{val ?? '—'}</strong>
                   {tags.length > 0 && <span className="mora-ring-tag">{tags.join('/')}</span>}

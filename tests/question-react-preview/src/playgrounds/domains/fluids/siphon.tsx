@@ -131,6 +131,20 @@ function SiphonWidget(props: SiphonConfig & { reveal?: PlaygroundReveal }) {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        {!isSetup && !info.cavitates && info.vPipe > 0.05 && (
+          <path
+            className="mora-flow-dash"
+            d={`M105,${Math.min(212, y1 + 36)} L105,${yC} Q105,${yC - 16} 260,${yC} L435,${yC} L435,${y2}`}
+            fill="none"
+            stroke="#2563EB"
+            strokeWidth="2.4"
+            strokeDasharray="8 10"
+            style={{ animationDuration: `${Math.max(0.45, Math.min(2.2, 2.4 / Math.max(0.4, info.vPipe))).toFixed(2)}s` }}
+          />
+        )}
+        {cfg.nozzleDiameter < cfg.diameter * 0.96 && (
+          <polygon points={`429,${y2 - 8} 441,${y2 - 8} 438,${y2 + 4} 432,${y2 + 4}`} fill="#334155" />
+        )}
 
         <text x="270" y={Math.max(16, yC - 14)} textAnchor="middle" fontSize="11" fontWeight="650" fill="#334155">
           Crest z_c = {fmt(cfg.zCrest, 1)} m
@@ -159,9 +173,9 @@ function SiphonWidget(props: SiphonConfig & { reveal?: PlaygroundReveal }) {
             />
             {info.cavitates && (
               <g>
-                <circle cx="258" cy={yC} r="5" fill="#FCA5A5" stroke="#DC2626" strokeWidth="1.5" />
-                <circle cx="272" cy={yC - 2} r="3.5" fill="#FCA5A5" stroke="#DC2626" strokeWidth="1.5" />
-                <circle cx="285" cy={yC + 1} r="4.5" fill="#FCA5A5" stroke="#DC2626" strokeWidth="1.5" />
+                <circle className="mora-bubble-rise" cx="258" cy={yC} r="5" fill="#FCA5A5" stroke="#DC2626" strokeWidth="1.5" />
+                <circle className="mora-bubble-rise" cx="272" cy={yC - 2} r="3.5" fill="#FCA5A5" stroke="#DC2626" strokeWidth="1.5" style={{ animationDelay: '0.25s' }} />
+                <circle className="mora-bubble-rise" cx="285" cy={yC + 1} r="4.5" fill="#FCA5A5" stroke="#DC2626" strokeWidth="1.5" style={{ animationDelay: '0.5s' }} />
               </g>
             )}
             <text x="16" y="18" fontSize="10.5" fontWeight="650" fill="#7C3AED">--- EGL</text>

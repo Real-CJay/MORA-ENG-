@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { PlaygroundPills, PlaygroundSlider, PlaygroundStatRow } from '../../PlaygroundShell';
+import { PlaygroundPills, PlaygroundSlider, PlaygroundStatRow, PlaygroundToggle } from '../../PlaygroundShell';
 import type { PlaygroundDefinition, PlaygroundReveal } from '../../types';
 import { asObj, clampNum, fmt } from '../shared';
 
@@ -73,47 +73,60 @@ export function analyzePumpSystem(cfg: PumpCurveConfig) {
 function PumpCurveWidget(props: PumpCurveConfig & { reveal?: PlaygroundReveal }) {
   const isSetup = props.reveal === 'setup-only';
   const [arrangement, setArrangement] = useState<PumpArrangement>(props.arrangement);
+  const [compareAll, setCompareAll] = useState<boolean>(true);
   const [staticHead, setStaticHead] = useState(props.staticHead);
   const [frictionCoeff, setFrictionCoeff] = useState(props.frictionCoeff);
   const [speedRatio, setSpeedRatio] = useState(props.speedRatio);
 
-  const cfg = useMemo<PumpCurveConfig>(
+  const baseCfg = useMemo<PumpCurveConfig>(
     () => ({ ...props, arrangement, staticHead, frictionCoeff, speedRatio }),
     [props, arrangement, staticHead, frictionCoeff, speedRatio]
   );
-  const info = useMemo(() => analyzePumpSystem(cfg), [cfg]);
+
+  const singleInfo = useMemo(() => analyzePumpSystem({ ...baseCfg, arrangement: 'single' }), [baseCfg]);
+  const parallelInfo = useMemo(() => analyzePumpSystem({ ...baseCfg, arrangement: 'parallel' }), [baseCfg]);
+  const seriesInfo = useMemo(() => analyzePumpSystem({ ...baseCfg, arrangement: 'series' }), [baseCfg]);
+  const info = arrangement === 'parallel' ? parallelInfo : arrangement === 'series' ? seriesInfo : singleInfo;
 
   const W = 520;
-  const H = 250;
+  const H = 260;
   const padL = 50;
   const padR = 24;
-  const padT = 18;
+  const padT = 22;
   const padB = 34;
-  const maxQ = Math.max(35, info.qMax * 1.15);
-  const maxH = Math.max(55, info.h0Eff * 1.15, cfg.staticHead * 1.25);
+
+  const maxQ = Math.max(
+    35,
+    (compareAll && !isSetup ? parallelInfo.qMax : info.qMax) * 1.12
+  );
+  const maxH = Math.max(
+    55,
+    (compareAll && !isSetup ? seriesInfo.h0Eff : info.h0Eff) * 1.12,
+    baseCfg.staticHead * 1.25
+  );
   const toX = (q: number) => padL + (q / maxQ) * (W - padL - padR);
   const toY = (h: number) => H - padB - (h / maxH) * (H - padT - padB);
 
-  const pumpPath = useMemo(() => {
+  const buildPumpPath = (res: ReturnType<typeof analyzePumpSystem>) => {
     const pts: string[] = [];
     for (let i = 0; i <= 60; i++) {
-      const q = (i / 60) * info.qMax;
-      const h = Math.max(0, info.h0Eff - info.aEff * q * q);
+      const q = (i / 60) * res.qMax;
+      const h = Math.max(0, res.h0Eff - res.aEff * q * q);
       pts.push(`${i === 0 ? 'M' : 'L'}${fmt(toX(q), 1)},${fmt(toY(h), 1)}`);
     }
     return pts.join(' ');
-  }, [info, maxQ, maxH]);
+  };
 
   const sysPath = useMemo(() => {
     const pts: string[] = [];
     for (let i = 0; i <= 60; i++) {
       const q = (i / 60) * maxQ;
-      const h = cfg.staticHead + cfg.frictionCoeff * q * q;
+      const h = baseCfg.staticHead + baseCfg.frictionCoeff * q * q;
       if (h > maxH) break;
       pts.push(`${i === 0 ? 'M' : 'L'}${fmt(toX(q), 1)},${fmt(toY(h), 1)}`);
     }
     return pts.join(' ');
-  }, [cfg, maxQ, maxH]);
+  }, [baseCfg, maxQ, maxH]);
 
   const effPath = useMemo(() => {
     const pts: string[] = [];
@@ -125,52 +138,149 @@ function PumpCurveWidget(props: PumpCurveConfig & { reveal?: PlaygroundReveal })
     return pts.join(' ');
   }, [info, maxQ, maxH]);
 
+  const pctGain = (val: number, ref: number) =>
+    ref > 1e-4 ? `${val >= ref ? '+' : ''}${(((val - ref) / ref) * 100).toFixed(1)}%` : '—';
+
   return (
     <div className="mora-pg-controls">
       {!isSetup && (
-        <PlaygroundPills
-          label="Pump arrangement"
-          value={arrangement}
-          onChange={setArrangement}
-          options={[
-            { value: 'single', label: 'Single Pump' },
-            { value: 'parallel', label: '2 in Parallel' },
-            { value: 'series', label: '2 in Series' }
-          ]}
-        />
+        <div className="mora-pg-row">
+          <PlaygroundPills
+            label="Pump arrangement"
+            value={arrangement}
+            onChange={setArrangement}
+            options={[
+              { value: 'single', label: 'Single Pump' },
+              { value: 'parallel', label: '2 in Parallel' },
+              { value: 'series', label: '2 in Series' }
+            ]}
+          />
+          <PlaygroundToggle label="Compare all 3" pressed={compareAll} onChange={setCompareAll} />
+        </div>
       )}
 
       <svg className="mora-pg-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Pump characteristic and system curve">
+        {/* Subtle horizontal & vertical grid ticks */}
+        {[0.25, 0.5, 0.75, 1].map(f => (
+          <g key={`h-${f}`}>
+            <line x1={padL} y1={toY(maxH * f)} x2={W - padR} y2={toY(maxH * f)} stroke="#F1F5F9" strokeWidth="1" />
+            <text x={padL - 6} y={toY(maxH * f) + 3.5} textAnchor="end" fontSize="9.5" fill="#64748B">
+              {Math.round(maxH * f)}
+            </text>
+          </g>
+        ))}
+        {[0.25, 0.5, 0.75, 1].map(f => (
+          <text key={`q-${f}`} x={toX(maxQ * f)} y={H - padB + 14} textAnchor="middle" fontSize="9.5" fill="#64748B">
+            {Math.round(maxQ * f)}
+          </text>
+        ))}
+
         <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="#64748B" strokeWidth="1.4" />
         <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="#64748B" strokeWidth="1.4" />
 
-        <path d={pumpPath} fill="none" stroke="#7C3AED" strokeWidth="2.5" />
+        {/* Compare ghost curves */}
+        {!isSetup && compareAll && (
+          <>
+            <path
+              d={buildPumpPath(singleInfo)}
+              fill="none"
+              stroke="#7C3AED"
+              strokeWidth={arrangement === 'single' ? 3 : 1.5}
+              strokeDasharray={arrangement === 'single' ? undefined : '5 4'}
+              strokeOpacity={arrangement === 'single' ? 1 : 0.6}
+            />
+            <path
+              d={buildPumpPath(parallelInfo)}
+              fill="none"
+              stroke="#059669"
+              strokeWidth={arrangement === 'parallel' ? 3 : 1.5}
+              strokeDasharray={arrangement === 'parallel' ? undefined : '5 4'}
+              strokeOpacity={arrangement === 'parallel' ? 1 : 0.6}
+            />
+            <path
+              d={buildPumpPath(seriesInfo)}
+              fill="none"
+              stroke="#D97706"
+              strokeWidth={arrangement === 'series' ? 3 : 1.5}
+              strokeDasharray={arrangement === 'series' ? undefined : '5 4'}
+              strokeOpacity={arrangement === 'series' ? 1 : 0.6}
+            />
+          </>
+        )}
+
+        {(isSetup || !compareAll) && (
+          <path d={buildPumpPath(info)} fill="none" stroke="#7C3AED" strokeWidth="2.6" />
+        )}
+
         <path d={sysPath} fill="none" stroke="#2563EB" strokeWidth="2.4" />
-        {!isSetup && <path d={effPath} fill="none" stroke="#059669" strokeWidth="1.8" strokeDasharray="4 4" />}
+        {!isSetup && !compareAll && <path d={effPath} fill="none" stroke="#059669" strokeWidth="1.8" strokeDasharray="4 4" />}
+
+        {/* Comparison duty points */}
+        {!isSetup && compareAll && [
+          { tag: '1×', res: singleInfo, color: '#7C3AED', active: arrangement === 'single' },
+          { tag: '2∥', res: parallelInfo, color: '#059669', active: arrangement === 'parallel' },
+          { tag: '2S', res: seriesInfo, color: '#D97706', active: arrangement === 'series' }
+        ].map(pt =>
+          !pt.res.noFlow ? (
+            <g key={pt.tag}>
+              <circle
+                cx={toX(pt.res.qStar)}
+                cy={toY(pt.res.hStar)}
+                r={pt.active ? 5.5 : 3.8}
+                fill={pt.color}
+                stroke="#FFFFFF"
+                strokeWidth="1.6"
+              />
+              <text
+                x={toX(pt.res.qStar) + 7}
+                y={toY(pt.res.hStar) - 5}
+                fontSize="10"
+                fontWeight="700"
+                fill={pt.color}
+              >
+                {pt.tag}
+              </text>
+            </g>
+          ) : null
+        )}
 
         {!isSetup && !info.noFlow && (
           <g>
-            <line x1={toX(info.qStar)} y1={toY(info.hStar)} x2={toX(info.qStar)} y2={H - padB} stroke="#DC2626" strokeWidth="1.3" strokeDasharray="3 3" />
-            <line x1={padL} y1={toY(info.hStar)} x2={toX(info.qStar)} y2={toY(info.hStar)} stroke="#DC2626" strokeWidth="1.3" strokeDasharray="3 3" />
-            <circle cx={toX(info.qStar)} cy={toY(info.hStar)} r="5.5" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1.8" />
+            <line x1={toX(info.qStar)} y1={toY(info.hStar)} x2={toX(info.qStar)} y2={H - padB} stroke="#DC2626" strokeWidth="1.2" strokeDasharray="3 3" />
+            <line x1={padL} y1={toY(info.hStar)} x2={toX(info.qStar)} y2={toY(info.hStar)} stroke="#DC2626" strokeWidth="1.2" strokeDasharray="3 3" />
           </g>
         )}
 
-        <text x={W / 2} y={H - 8} textAnchor="middle" fontSize="11.5" fill="#475569">
+        {!isSetup && compareAll && (
+          <g fontSize="10" fontWeight="650">
+            <text x={padL + 8} y="15" fill="#7C3AED">● Single (1×)</text>
+            <text x={padL + 92} y="15" fill="#059669">● Parallel (2∥)</text>
+            <text x={padL + 186} y="15" fill="#D97706">● Series (2S)</text>
+            <text x={padL + 272} y="15" fill="#2563EB">● System</text>
+          </g>
+        )}
+
+        <text x={W / 2} y={H - 6} textAnchor="middle" fontSize="11.5" fill="#475569">
           Flow Rate Q (L/s)
         </text>
-        <text x="16" y={H / 2} textAnchor="middle" fontSize="11.5" fill="#475569" transform={`rotate(-90 16 ${H / 2})`}>
+        <text x="15" y={H / 2} textAnchor="middle" fontSize="11.5" fill="#475569" transform={`rotate(-90 15 ${H / 2})`}>
           Head H (m)
         </text>
       </svg>
 
       {!isSetup && (
         <>
-          {info.noFlow && (
+          {info.noFlow ? (
             <div className="mora-pg-alert" data-tone="danger">
-              Shut-off condition: static lift ({fmt(cfg.staticHead, 1)} m) ≥ pump shut-off head ({fmt(info.h0Eff, 1)} m). Zero flow.
+              Shut-off condition: static lift ({fmt(baseCfg.staticHead, 1)} m) ≥ pump shut-off head ({fmt(info.h0Eff, 1)} m). Zero flow.
             </div>
-          )}
+          ) : compareAll ? (
+            <div className="mora-pg-alert" data-tone="accent">
+              {arrangement === 'single'
+                ? `Compare vs Single (${fmt(singleInfo.qStar, 1)} L/s): Parallel gives ${fmt(parallelInfo.qStar, 1)} L/s (${pctGain(parallelInfo.qStar, singleInfo.qStar)}), Series gives ${fmt(seriesInfo.qStar, 1)} L/s (${pctGain(seriesInfo.qStar, singleInfo.qStar)}).`
+                : `${arrangement === 'parallel' ? '2 in Parallel' : '2 in Series'} vs Single Pump: Flow ${pctGain(info.qStar, singleInfo.qStar)} (${fmt(singleInfo.qStar, 1)} → ${fmt(info.qStar, 1)} L/s), Head ${pctGain(info.hStar, singleInfo.hStar)} (${fmt(singleInfo.hStar, 1)} → ${fmt(info.hStar, 1)} m).`}
+            </div>
+          ) : null}
 
           <div className="visual-sliders">
             <PlaygroundSlider label="Static head H_st" min={0} max={60} step={1} value={staticHead} unit="m" onChange={setStaticHead} />
@@ -196,7 +306,7 @@ export const PUMP_CURVE_DEF: PlaygroundDefinition<PumpCurveConfig> = {
   kind: 'pump-system-curve',
   title: 'Pump & System Operating Point Lab',
   domain: 'fluids',
-  summary: 'Centrifugal pump characteristic vs system curve, affinity speed scaling, and series/parallel duty-point solver.',
+  summary: 'Centrifugal pump characteristic vs system curve, affinity speed scaling, and side-by-side Single/Parallel/Series comparison.',
   defaultReveal: { prompt: 'setup-only', explanation: 'explore' },
   validate: validatePumpConfig,
   Component: PumpCurveWidget

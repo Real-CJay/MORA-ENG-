@@ -144,8 +144,8 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
       const code = fs.readFileSync(path.join(root, cleanRel), 'utf8');
       vm.runInContext(code, dom.getInternalVMContext(), { filename: cleanRel });
     };
-    assert.equal(await window.MoraPlaygrounds.load('beam-sfd-bmd', { assetVersion: '222', loadScript: realLoader }), true);
-    assert.equal(await window.MoraPlaygrounds.load('calculus-explorer', { assetVersion: '222', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('beam-sfd-bmd', { assetVersion: '223', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('calculus-explorer', { assetVersion: '223', loadScript: realLoader }), true);
 
     for (const kind of ['beam-sfd-bmd', 'truss-2d', 'calculus-explorer', 'matrix-plane', 'complex-lab']) {
       assert.equal(window.MoraPlaygrounds.has(kind), true, `Expected loaded P1 playground ${kind}`);
@@ -330,10 +330,10 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
     p15Rendered.dispose();
 
     // Phase P2: Load materials.min.js, fluids.min.js, electrical.min.js, cs.min.js and verify reveal policy + all 11 engines
-    assert.equal(await window.MoraPlaygrounds.load('crystal-lattice-3d', { assetVersion: '222', loadScript: realLoader }), true);
-    assert.equal(await window.MoraPlaygrounds.load('metacentric-stability', { assetVersion: '222', loadScript: realLoader }), true);
-    assert.equal(await window.MoraPlaygrounds.load('ac-phasor-scope', { assetVersion: '222', loadScript: realLoader }), true);
-    assert.equal(await window.MoraPlaygrounds.load('cs-execution-lab', { assetVersion: '222', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('crystal-lattice-3d', { assetVersion: '223', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('metacentric-stability', { assetVersion: '223', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('ac-phasor-scope', { assetVersion: '223', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('cs-execution-lab', { assetVersion: '223', loadScript: realLoader }), true);
 
     const p2Kinds = [
       'crystal-lattice-3d',
@@ -367,6 +367,7 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
       ],
       explanation: [
         { type: 'playground', kind: 'crystal-lattice-3d', config: { lattice: 'FCC', miller: [1, 1, 1], fullSizeAtoms: false } },
+        { type: 'playground', kind: 'crystal-lattice-3d', config: { lattice: 'HCP', miller: [0, 0, 1], fullSizeAtoms: true } },
         { type: 'playground', kind: 'tensile-curve', config: { material: 'mild-steel' } },
         { type: 'playground', kind: 'metacentric-stability', config: { planform: 'rectangular', breadth: 6, length: 12, height: 4, draft: 2, kg: 2.1 } },
         { type: 'playground', kind: 'metacentric-stability', config: { planform: 'elliptical', breadth: 6, length: 12, height: 4, draft: 2, kg: 2.1 } },
@@ -375,6 +376,7 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
         { type: 'playground', kind: 'pump-system-curve', config: { shutoffHead: 40, pumpCoeff: 0.04, staticHead: 12, frictionCoeff: 0.03, arrangement: 'single' } },
         { type: 'playground', kind: 'ac-phasor-scope', config: { topology: 'series', vRms: 100, freq: 50, R: 30, L: 127.32395, C: 0 } },
         { type: 'playground', kind: 'three-phase-compass', config: { connection: 'star', sequence: 'ABC', vPhase: 230, zMag: 23, zAngleDeg: 30, unbalanceB: 1.5 } },
+        { type: 'playground', kind: 'three-phase-compass', config: { connection: 'delta', sequence: 'ABC', vPhase: 400, zMag: 40, zAngleDeg: 25, unbalanceB: 1.0 } },
         { type: 'playground', kind: 'waveform-rms', config: { wave: 'pulse', amplitude: 10, dcOffset: 0, duty: 0.25, loadR: 10 } },
         { type: 'playground', kind: 'cs-execution-lab', config: { preset: 'factorial-stack', n: 4 } },
         { type: 'playground', kind: 'circular-buffer-ring', config: { capacity: 4, initialItems: ['A', 'B', 'C'], head: 0, policy: 'drop-on-full' } }
@@ -393,16 +395,30 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
     assert.doesNotMatch(host.querySelector('.mq-question-body [data-playground-kind="waveform-rms"]').textContent, /RMS V_rms|Avg Power/);
     assert.doesNotMatch(host.querySelector('.mq-question-body [data-playground-kind="cs-execution-lab"]').textContent, /Final Output|24/);
 
-    // Explanation explore benchmarks for all 11 P2 engines
-    const expCrystal = host.querySelector('.mq-explanation [data-playground-kind="crystal-lattice-3d"]');
+    // Explanation explore benchmarks for all 11 P2 engines (+ P2.5 HCP, Pump Compare, Star vs Delta)
+    const expCrystals = host.querySelectorAll('.mq-explanation [data-playground-kind="crystal-lattice-3d"]');
+    assert.equal(expCrystals.length, 2);
+    const expCrystal = expCrystals[0];
     assert.match(expCrystal.textContent, /APF0\.740/);
     assert.match(expCrystal.textContent, /0\.289 \/ R²/);
+    assert.match(expCrystal.textContent, /Close-packed structure/);
     const fullSizeToggle = [...expCrystal.querySelectorAll('button')].find(b => b.textContent === 'Full-size touching atoms');
     assert.ok(fullSizeToggle);
     assert.equal(fullSizeToggle.getAttribute('aria-pressed'), 'false');
     fullSizeToggle.click();
     await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(fullSizeToggle.getAttribute('aria-pressed'), 'true');
+    const nbToggle = [...expCrystal.querySelectorAll('button')].find(b => b.textContent === 'Highlight touching neighbors');
+    assert.ok(nbToggle);
+    nbToggle.click();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(nbToggle.getAttribute('aria-pressed'), 'true');
+
+    const expHcp = expCrystals[1];
+    assert.ok(expHcp.querySelector('clipPath'), 'HCP full-size unit cell should render clipPath');
+    assert.doesNotMatch(expHcp.textContent, /Plane does not intersect unit cell/);
+    assert.match(expHcp.textContent, /APF0\.740/);
+    assert.match(expHcp.textContent, /0\.289 \/ R²/);
 
     const expTensile = host.querySelector('.mq-explanation [data-playground-kind="tensile-curve"]');
     assert.match(expTensile.textContent, /200 GPa/);
@@ -423,14 +439,19 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
     const expPump = host.querySelector('.mq-explanation [data-playground-kind="pump-system-curve"]');
     assert.match(expPump.textContent, /Duty Flow Q\*20 L\/s/);
     assert.match(expPump.textContent, /Duty Head H\*24 m/);
+    assert.match(expPump.textContent, /Compare vs Single/);
 
     const expAc = host.querySelector('.mq-explanation [data-playground-kind="ac-phasor-scope"]');
     assert.match(expAc.textContent, /Impedance \|Z\|50 Ω/);
     assert.match(expAc.textContent, /Current I_rms2 A/);
 
-    const exp3p = host.querySelector('.mq-explanation [data-playground-kind="three-phase-compass"]');
-    assert.match(exp3p.textContent, /Line Voltage V_L398\.37 V/);
-    assert.doesNotMatch(exp3p.textContent, /Neutral I_N0 A/);
+    const exp3ps = host.querySelectorAll('.mq-explanation [data-playground-kind="three-phase-compass"]');
+    assert.equal(exp3ps.length, 2);
+    assert.match(exp3ps[0].textContent, /Star \(Y\) Circuit/);
+    assert.match(exp3ps[0].textContent, /Line Voltage V_L398\.37 V/);
+    assert.doesNotMatch(exp3ps[0].textContent, /Neutral I_N0 A/);
+    assert.match(exp3ps[1].textContent, /Delta \(Δ\) Circuit/);
+    assert.match(exp3ps[1].textContent, /No neutral wire/);
 
     const expWave = host.querySelector('.mq-explanation [data-playground-kind="waveform-rms"]');
     assert.match(expWave.textContent, /Average V_avg2\.5 V/);

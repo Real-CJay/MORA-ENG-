@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { PlaygroundPills, PlaygroundSlider, PlaygroundStatRow, PlaygroundToggle } from '../../PlaygroundShell';
 import type { PlaygroundDefinition, PlaygroundReveal } from '../../types';
-import { asObj, clampNum, degToRad, fmt } from '../shared';
+import { asObj, clampNum, degToRad, fmt, prefersReducedMotion } from '../shared';
 
 export type LatticeKind = 'SC' | 'BCC' | 'FCC' | 'HCP';
 export type PlaneMode = 'miller' | 'points';
@@ -18,6 +18,9 @@ export interface CrystalLatticeConfig {
 }
 
 type Vec3 = [number, number, number];
+
+const HCP_A_VIS = 0.54;
+const HCP_C_VIS = HCP_A_VIS * Math.sqrt(8 / 3);
 
 function clampMiller(raw: unknown, fallback: [number, number, number]): [number, number, number] {
   if (!Array.isArray(raw) || raw.length < 3) return fallback;
@@ -57,9 +60,10 @@ export function validateCrystalConfig(raw: unknown): CrystalLatticeConfig {
       ? o.lattice
       : 'FCC';
   const planeMode: PlaneMode = o.planeMode === 'points' ? 'points' : 'miller';
+  const defaultMiller: [number, number, number] = lattice === 'HCP' ? [0, 0, 1] : [1, 1, 1];
   return {
     lattice,
-    miller: clampMiller(o.miller, [1, 1, 1]),
+    miller: clampMiller(o.miller, defaultMiller),
     planeMode,
     customPlanePoints: clampPoints(o.customPlanePoints),
     fullSizeAtoms: Boolean(o.fullSizeAtoms),
@@ -85,53 +89,97 @@ function norm3(a: Vec3): Vec3 {
   return L > 1e-9 ? [a[0] / L, a[1] / L, a[2] / L] : [0, 0, 1];
 }
 
+function computeConvexHull2D(pts: [number, number][]): [number, number][] {
+  if (pts.length <= 3) return pts;
+  const sorted = [...pts].sort((a, b) => (a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1]));
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: [number, number][] = [];
+  for (const p of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
+      lower.pop();
+    }
+    lower.push(p);
+  }
+  const upper: [number, number][] = [];
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const p = sorted[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
+      upper.pop();
+    }
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
+
+function formatFracLabel(f: number): string {
+  if (Math.abs(f - 1) < 0.04) return '1';
+  if (Math.abs(f - 0.5) < 0.04) return '½';
+  if (Math.abs(f - 1 / 3) < 0.04) return '⅓';
+  if (Math.abs(f - 0.25) < 0.04) return '¼';
+  if (Math.abs(f - 1 / 6) < 0.04) return '⅙';
+  return fmt(f, 2);
+}
+
 function getUnitCellGeometry(lattice: LatticeKind): {
   atoms: { pos: Vec3; kind: 'corner' | 'body' | 'face' | 'mid' }[];
+  cellVertices: Vec3[];
   edges: [Vec3, Vec3][];
   rOverA: number;
+  rVis: number;
+  aScale: number;
   atomsPerCell: number;
   coordinationNumber: number;
   apf: number;
+  closePacked: boolean;
   aRelation: string;
 } {
   if (lattice === 'HCP') {
-    const cOverA = Math.sqrt(8 / 3); // ~1.633
     const atoms: { pos: Vec3; kind: 'corner' | 'body' | 'face' | 'mid' }[] = [];
     const ring: Vec3[] = [];
     for (let i = 0; i < 6; i++) {
       const ang = (i * Math.PI) / 3;
-      ring.push([0.5 + 0.5 * Math.cos(ang), 0.5 + 0.5 * Math.sin(ang), 0]);
+      ring.push([0.5 + HCP_A_VIS * Math.cos(ang), 0.5 + HCP_A_VIS * Math.sin(ang), 0]);
     }
+    const cellVertices: Vec3[] = [];
     for (const p of ring) {
-      atoms.push({ pos: [p[0], p[1], 0], kind: 'corner' });
-      atoms.push({ pos: [p[0], p[1], cOverA * 0.5], kind: 'corner' });
+      const bot: Vec3 = [p[0], p[1], 0];
+      const top: Vec3 = [p[0], p[1], HCP_C_VIS];
+      cellVertices.push(bot, top);
+      atoms.push({ pos: bot, kind: 'corner' });
+      atoms.push({ pos: top, kind: 'corner' });
     }
     atoms.push({ pos: [0.5, 0.5, 0], kind: 'face' });
-    atoms.push({ pos: [0.5, 0.5, cOverA * 0.5], kind: 'face' });
+    atoms.push({ pos: [0.5, 0.5, HCP_C_VIS], kind: 'face' });
+    const rMid = HCP_A_VIS / Math.sqrt(3);
     for (let i = 0; i < 3; i++) {
       const ang = (i * 2 * Math.PI) / 3 + Math.PI / 6;
-      const rMid = 0.5 / Math.sqrt(3);
       atoms.push({
-        pos: [0.5 + rMid * Math.cos(ang), 0.5 + rMid * Math.sin(ang), cOverA * 0.25],
+        pos: [0.5 + rMid * Math.cos(ang), 0.5 + rMid * Math.sin(ang), HCP_C_VIS * 0.5],
         kind: 'mid'
       });
     }
     const edges: [Vec3, Vec3][] = [];
-    const zTop = cOverA * 0.5;
     for (let i = 0; i < 6; i++) {
       const a = ring[i];
       const b = ring[(i + 1) % 6];
       edges.push([[a[0], a[1], 0], [b[0], b[1], 0]]);
-      edges.push([[a[0], a[1], zTop], [b[0], b[1], zTop]]);
-      edges.push([[a[0], a[1], 0], [a[0], a[1], zTop]]);
+      edges.push([[a[0], a[1], HCP_C_VIS], [b[0], b[1], HCP_C_VIS]]);
+      edges.push([[a[0], a[1], 0], [a[0], a[1], HCP_C_VIS]]);
     }
     return {
       atoms,
+      cellVertices,
       edges,
-      rOverA: 0.25, // scaled by 0.5 in visual prism (a = 0.5)
+      rOverA: 0.5,
+      rVis: HCP_A_VIS * 0.5,
+      aScale: HCP_A_VIS,
       atomsPerCell: 6,
       coordinationNumber: 12,
       apf: (Math.SQRT2 * Math.PI) / 6,
+      closePacked: true,
       aRelation: 'a = 2R, c = 1.633a'
     };
   }
@@ -151,13 +199,18 @@ function getUnitCellGeometry(lattice: LatticeKind): {
   }));
   if (lattice === 'BCC') {
     atoms.push({ pos: [0.5, 0.5, 0.5], kind: 'body' });
+    const r = Math.sqrt(3) / 4;
     return {
       atoms,
+      cellVertices: corners,
       edges,
-      rOverA: Math.sqrt(3) / 4,
+      rOverA: r,
+      rVis: r,
+      aScale: 1,
       atomsPerCell: 2,
       coordinationNumber: 8,
       apf: (Math.sqrt(3) * Math.PI) / 8,
+      closePacked: false,
       aRelation: 'a = 4R / √3'
     };
   }
@@ -168,23 +221,32 @@ function getUnitCellGeometry(lattice: LatticeKind): {
       [0, 0.5, 0.5], [1, 0.5, 0.5]
     ];
     for (const pos of faces) atoms.push({ pos, kind: 'face' });
+    const r = Math.SQRT2 / 4;
     return {
       atoms,
+      cellVertices: corners,
       edges,
-      rOverA: Math.SQRT2 / 4,
+      rOverA: r,
+      rVis: r,
+      aScale: 1,
       atomsPerCell: 4,
       coordinationNumber: 12,
       apf: (Math.SQRT2 * Math.PI) / 6,
+      closePacked: true,
       aRelation: 'a = 4R / √2'
     };
   }
   return {
     atoms,
+    cellVertices: corners,
     edges,
     rOverA: 0.5,
+    rVis: 0.5,
+    aScale: 1,
     atomsPerCell: 1,
     coordinationNumber: 6,
     apf: Math.PI / 6,
+    closePacked: false,
     aRelation: 'a = 2R'
   };
 }
@@ -199,7 +261,29 @@ function getPlaneEquation(cfg: CrystalLatticeConfig): { normal: Vec3; d: number;
     }
   }
   const [h, k, l] = cfg.miller;
-  // Shift origin for negative Miller indices so plane always intersects [0,1]^3
+  const fmtIdx = (n: number) => (n < 0 ? `${Math.abs(n)}̄` : String(n));
+  if (cfg.lattice === 'HCP') {
+    if (h === 0 && k === 0 && Math.abs(l) === 1) {
+      return { normal: [0, 0, 1], d: 0, label: '(0001) Basal' };
+    }
+    if (h === 0 && k === 0 && Math.abs(l) === 2) {
+      return { normal: [0, 0, 1], d: HCP_C_VIS * 0.5, label: '(0002) Mid' };
+    }
+    if (Math.abs(h) === 1 && k === 0 && l === 0) {
+      // Prismatic outer vertical face along edge 0 -> 1
+      const n = norm3([Math.cos(Math.PI / 6), Math.sin(Math.PI / 6), 0]);
+      const distFace = HCP_A_VIS * (Math.sqrt(3) / 2);
+      return { normal: n, d: dot3(n, [0.5, 0.5, 0]) + distFace, label: '(101̄0) Prismatic' };
+    }
+    const normal = norm3([h, k, l]);
+    const center: Vec3 = [0.5, 0.5, HCP_C_VIS * 0.5];
+    const iIdx = -(h + k);
+    return {
+      normal,
+      d: dot3(normal, center),
+      label: `(${fmtIdx(h)}${fmtIdx(k)}${fmtIdx(iIdx)}${fmtIdx(l)})`
+    };
+  }
   const ox = h < 0 ? 1 : 0;
   const oy = k < 0 ? 1 : 0;
   const oz = l < 0 ? 1 : 0;
@@ -207,7 +291,6 @@ function getPlaneEquation(cfg: CrystalLatticeConfig): { normal: Vec3; d: number;
   const L = len3(rawN);
   const normal: Vec3 = [h / L, k / L, l / L];
   const d = (1 + h * ox + k * oy + l * oz) / L;
-  const fmtIdx = (n: number) => (n < 0 ? `${Math.abs(n)}̄` : String(n));
   return { normal, d, label: `(${fmtIdx(h)}${fmtIdx(k)}${fmtIdx(l)})` };
 }
 
@@ -262,7 +345,6 @@ function sliceCellWithPlane(
 function atomFractionInPolygon(pt: [number, number], poly: [number, number][]): number {
   const n = poly.length;
   if (n < 3) return 0;
-  // Check vertex match
   for (let i = 0; i < n; i++) {
     if (Math.hypot(pt[0] - poly[i][0], pt[1] - poly[i][1]) < 1e-3) {
       const prev = poly[(i - 1 + n) % n];
@@ -274,7 +356,6 @@ function atomFractionInPolygon(pt: [number, number], poly: [number, number][]): 
       return angle / (2 * Math.PI);
     }
   }
-  // Check edge match
   for (let i = 0; i < n; i++) {
     const a = poly[i];
     const b = poly[(i + 1) % n];
@@ -289,7 +370,6 @@ function atomFractionInPolygon(pt: [number, number], poly: [number, number][]): 
       return 0.5;
     }
   }
-  // Point-in-convex-polygon check
   let inside = true;
   for (let i = 0; i < n; i++) {
     const a = poly[i];
@@ -307,6 +387,7 @@ export interface CrystalAnalysis {
   atomsPerCell: number;
   coordinationNumber: number;
   apf: number;
+  closePacked: boolean;
   aRelation: string;
   rOverA: number;
   planeLabel: string;
@@ -340,17 +421,18 @@ export function analyzeCrystalLattice(cfg: CrystalLatticeConfig): CrystalAnalysi
       }
     }
   }
-  const planarDensityA2 = slice.area > 1e-5 ? planeAtoms / slice.area : 0;
-  // Convert 1/a² to 1/R²: since R = rOverA * a, a² = R² / rOverA², so PD(1/R²) = PD(1/a²) * rOverA²
+  const areaA2 = slice.area / (geom.aScale * geom.aScale);
+  const planarDensityA2 = areaA2 > 1e-5 ? planeAtoms / areaA2 : 0;
   const planarDensityR2 = planarDensityA2 * geom.rOverA * geom.rOverA;
   return {
     atomsPerCell: geom.atomsPerCell,
     coordinationNumber: geom.coordinationNumber,
     apf: geom.apf,
+    closePacked: geom.closePacked,
     aRelation: geom.aRelation,
     rOverA: geom.rOverA,
     planeLabel: plane.label,
-    planeAreaA2: slice.area,
+    planeAreaA2: areaA2,
     planeAtoms,
     planarDensityA2,
     planarDensityR2,
@@ -362,13 +444,63 @@ export function analyzeCrystalLattice(cfg: CrystalLatticeConfig): CrystalAnalysi
 
 function CrystalLattice3DWidget(props: CrystalLatticeConfig & { reveal?: PlaygroundReveal }) {
   const isSetup = props.reveal === 'setup-only';
+  const uid = useId().replace(/:/g, '');
+  const cellClipId = `mora-cell-clip-${uid}`;
+  const secClipId = `mora-sec-clip-${uid}`;
+
   const [lattice, setLattice] = useState<LatticeKind>(props.lattice);
   const [miller, setMiller] = useState<[number, number, number]>(props.miller);
   const [planeMode, setPlaneMode] = useState<PlaneMode>(props.planeMode);
   const [fullSizeAtoms, setFullSizeAtoms] = useState<boolean>(props.fullSizeAtoms);
+  const [showNeighbors, setShowNeighbors] = useState<boolean>(false);
   const [yaw, setYaw] = useState<number>(props.yaw);
   const [pitch, setPitch] = useState<number>(props.pitch);
+  const [radiusMix, setRadiusMix] = useState<number>(props.fullSizeAtoms ? 1 : 0);
+
   const dragRef = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
+  const camRafRef = useRef<number>(0);
+
+  // Smooth radius growth animation when toggling full-size atoms
+  useEffect(() => {
+    const target = fullSizeAtoms ? 1 : 0;
+    if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
+      setRadiusMix(target);
+      return;
+    }
+    let raf = 0;
+    const startVal = radiusMix;
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const dur = 260;
+    const step = (now: number) => {
+      const u = Math.min(1, (now - t0) / dur);
+      const ease = 1 - Math.pow(1 - u, 3);
+      setRadiusMix(startVal + (target - startVal) * ease);
+      if (u < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [fullSizeAtoms]);
+
+  const animateCameraTo = (targetYaw: number, targetPitch: number) => {
+    if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
+      setYaw(targetYaw);
+      setPitch(targetPitch);
+      return;
+    }
+    cancelAnimationFrame(camRafRef.current);
+    const y0 = yaw;
+    const p0 = pitch;
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const dur = 280;
+    const step = (now: number) => {
+      const u = Math.min(1, (now - t0) / dur);
+      const ease = 1 - Math.pow(1 - u, 3);
+      setYaw(y0 + (targetYaw - y0) * ease);
+      setPitch(p0 + (targetPitch - p0) * ease);
+      if (u < 1) camRafRef.current = requestAnimationFrame(step);
+    };
+    camRafRef.current = requestAnimationFrame(step);
+  };
 
   const cfg: CrystalLatticeConfig = useMemo(
     () => ({
@@ -389,7 +521,7 @@ function CrystalLattice3DWidget(props: CrystalLatticeConfig & { reveal?: Playgro
   const project3D = (p: Vec3) => {
     const cx = 0.5;
     const cy = 0.5;
-    const cz = lattice === 'HCP' ? Math.sqrt(8 / 3) * 0.25 : 0.5;
+    const cz = lattice === 'HCP' ? HCP_C_VIS * 0.5 : 0.5;
     const x = p[0] - cx;
     const y = p[1] - cy;
     const z = p[2] - cz;
@@ -409,7 +541,31 @@ function CrystalLattice3DWidget(props: CrystalLatticeConfig & { reveal?: Playgro
     };
   };
 
+  // Reference atom + touching nearest neighbors for CN highlight
+  const neighborInfo = useMemo(() => {
+    const refIdx =
+      lattice === 'BCC'
+        ? geom.atoms.findIndex(a => a.kind === 'body')
+        : lattice === 'FCC'
+          ? geom.atoms.findIndex(a => a.kind === 'face')
+          : lattice === 'HCP'
+            ? geom.atoms.findIndex(a => a.kind === 'face')
+            : 0;
+    const safeRef = refIdx >= 0 ? refIdx : 0;
+    const refPos = geom.atoms[safeRef].pos;
+    const touchDist = 2 * geom.rVis;
+    const neighbors: number[] = [];
+    geom.atoms.forEach((a, idx) => {
+      if (idx === safeRef) return;
+      const d = len3(sub3(a.pos, refPos));
+      if (Math.abs(d - touchDist) < 0.04) neighbors.push(idx);
+    });
+    return { refIdx: safeRef, neighbors };
+  }, [geom, lattice]);
+
   const handlePointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    cancelAnimationFrame(camRafRef.current);
     e.currentTarget.setPointerCapture?.(e.pointerId);
     dragRef.current = { x: e.clientX, y: e.clientY, yaw, pitch };
   };
@@ -424,6 +580,15 @@ function CrystalLattice3DWidget(props: CrystalLatticeConfig & { reveal?: Playgro
     dragRef.current = null;
   };
 
+  const cellHullStr = useMemo(() => {
+    const pts: [number, number][] = geom.cellVertices.map(v => {
+      const pr = project3D(v);
+      return [pr.sx, pr.sy];
+    });
+    const hull = computeConvexHull2D(pts);
+    return hull.map(([x, y]) => `${fmt(x, 1)},${fmt(y, 1)}`).join(' ');
+  }, [geom.cellVertices, yaw, pitch, lattice]);
+
   const sortedAtoms = useMemo(() => {
     return geom.atoms
       .map((a, idx) => ({ ...a, idx, proj: project3D(a.pos) }))
@@ -437,7 +602,6 @@ function CrystalLattice3DWidget(props: CrystalLatticeConfig & { reveal?: Playgro
     })
     .join(' ');
 
-  // 2D cross-section bounds
   const sec2D = useMemo(() => {
     if (analysis.poly2D.length < 3) return null;
     let minU = Infinity;
@@ -450,11 +614,11 @@ function CrystalLattice3DWidget(props: CrystalLatticeConfig & { reveal?: Playgro
       if (v < minV) minV = v;
       if (v > maxV) maxV = v;
     }
-    const span = Math.max(maxU - minU, maxV - minV, 0.5);
-    const scale = 155 / span;
+    const span = Math.max(maxU - minU, maxV - minV, 0.4);
+    const scale = 152 / span;
     const midU = (minU + maxU) / 2;
     const midV = (minV + maxV) / 2;
-    const mapPt = (u: number, v: number): [number, number] => [130 + (u - midU) * scale, 128 - (v - midV) * scale];
+    const mapPt = (u: number, v: number): [number, number] => [130 + (u - midU) * scale, 134 - (v - midV) * scale];
     return {
       scale,
       polyStr: analysis.poly2D.map(([u, v]) => mapPt(u, v).map(n => fmt(n, 1)).join(',')).join(' '),
@@ -465,12 +629,18 @@ function CrystalLattice3DWidget(props: CrystalLatticeConfig & { reveal?: Playgro
     };
   }, [analysis]);
 
-  const atomColor = (kind: string) => {
-    if (kind === 'body') return '#7C3AED';
-    if (kind === 'face') return '#2563EB';
-    if (kind === 'mid') return '#059669';
-    return '#475569';
+  const atomGradId = (kind: string, idx: number) => {
+    if (!isSetup && showNeighbors) {
+      if (idx === neighborInfo.refIdx) return `url(#moraRef-${uid})`;
+      if (neighborInfo.neighbors.includes(idx)) return `url(#moraNb-${uid})`;
+    }
+    if (kind === 'body') return `url(#moraBody-${uid})`;
+    if (kind === 'face') return `url(#moraFace-${uid})`;
+    if (kind === 'mid') return `url(#moraMid-${uid})`;
+    return `url(#moraCorner-${uid})`;
   };
+
+  const rVisNow = 0.12 + (geom.rVis - 0.12) * radiusMix;
 
   return (
     <div className="mora-pg-controls">
@@ -479,7 +649,11 @@ function CrystalLattice3DWidget(props: CrystalLatticeConfig & { reveal?: Playgro
           <PlaygroundPills
             label="Crystal lattice"
             value={lattice}
-            onChange={setLattice}
+            onChange={next => {
+              setLattice(next);
+              setPlaneMode('miller');
+              setMiller(next === 'HCP' ? [0, 0, 1] : [1, 1, 1]);
+            }}
             options={[
               { value: 'SC', label: 'SC' },
               { value: 'BCC', label: 'BCC' },
@@ -493,7 +667,22 @@ function CrystalLattice3DWidget(props: CrystalLatticeConfig & { reveal?: Playgro
           pressed={fullSizeAtoms}
           onChange={setFullSizeAtoms}
         />
+        {!isSetup && (
+          <PlaygroundToggle
+            label="Highlight touching neighbors"
+            pressed={showNeighbors}
+            onChange={setShowNeighbors}
+          />
+        )}
       </div>
+
+      {!isSetup && (
+        <div className="mora-pg-alert" data-tone={analysis.closePacked ? 'ok' : 'accent'}>
+          {analysis.closePacked
+            ? `Close-packed structure (${lattice} · APF ${(analysis.apf * 100).toFixed(1)}% · CN = ${analysis.coordinationNumber})`
+            : `Non-close-packed structure (${lattice} · APF ${(analysis.apf * 100).toFixed(1)}% · CN = ${analysis.coordinationNumber})`}
+        </div>
+      )}
 
       <div className={isSetup ? '' : 'mora-pg-split'}>
         <svg
@@ -501,66 +690,105 @@ function CrystalLattice3DWidget(props: CrystalLatticeConfig & { reveal?: Playgro
           viewBox="0 0 320 264"
           role="img"
           aria-label={`${lattice} unit cell 3D projection`}
-          style={{ touchAction: 'none', cursor: 'grab' }}
+          style={{ touchAction: 'none', cursor: 'grab', userSelect: 'none', WebkitUserSelect: 'none' }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerUp}
         >
           <defs>
-            <radialGradient id="moraAtomGrad" cx="35%" cy="32%" r="65%">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.85" />
-              <stop offset="100%" stopColor="#000000" stopOpacity="0.18" />
+            <clipPath id={cellClipId}>
+              <polygon points={cellHullStr} />
+            </clipPath>
+            <radialGradient id={`moraCorner-${uid}`} cx="32%" cy="28%" r="68%">
+              <stop offset="0%" stopColor="#94A3B8" />
+              <stop offset="55%" stopColor="#475569" />
+              <stop offset="100%" stopColor="#1E293B" />
+            </radialGradient>
+            <radialGradient id={`moraFace-${uid}`} cx="32%" cy="28%" r="68%">
+              <stop offset="0%" stopColor="#93C5FD" />
+              <stop offset="55%" stopColor="#2563EB" />
+              <stop offset="100%" stopColor="#1E3A8A" />
+            </radialGradient>
+            <radialGradient id={`moraBody-${uid}`} cx="32%" cy="28%" r="68%">
+              <stop offset="0%" stopColor="#C4B5FD" />
+              <stop offset="55%" stopColor="#7C3AED" />
+              <stop offset="100%" stopColor="#4C1D95" />
+            </radialGradient>
+            <radialGradient id={`moraMid-${uid}`} cx="32%" cy="28%" r="68%">
+              <stop offset="0%" stopColor="#6EE7B7" />
+              <stop offset="55%" stopColor="#059669" />
+              <stop offset="100%" stopColor="#064E3B" />
+            </radialGradient>
+            <radialGradient id={`moraRef-${uid}`} cx="32%" cy="28%" r="68%">
+              <stop offset="0%" stopColor="#FDE68A" />
+              <stop offset="55%" stopColor="#F59E0B" />
+              <stop offset="100%" stopColor="#B45309" />
+            </radialGradient>
+            <radialGradient id={`moraNb-${uid}`} cx="32%" cy="28%" r="68%">
+              <stop offset="0%" stopColor="#FDBA74" />
+              <stop offset="55%" stopColor="#EA580C" />
+              <stop offset="100%" stopColor="#9A3412" />
             </radialGradient>
           </defs>
+
+          {/* Back wireframe */}
           {geom.edges.map(([a, b], i) => {
             const pa = project3D(a);
             const pb = project3D(b);
             return (
+              <line key={`b-${i}`} x1={pa.sx} y1={pa.sy} x2={pb.sx} y2={pb.sy} stroke="#CBD5E1" strokeWidth="1.4" />
+            );
+          })}
+
+          {/* Plane polygon */}
+          {poly3DPoints && (
+            <polygon points={poly3DPoints} fill="#8B5CF6" fillOpacity="0.22" stroke="#7C3AED" strokeWidth="2" />
+          )}
+
+          {/* Nearest-neighbor CN bond lines */}
+          {!isSetup && showNeighbors && neighborInfo.neighbors.map(nbIdx => {
+            const pRef = project3D(geom.atoms[neighborInfo.refIdx].pos);
+            const pNb = project3D(geom.atoms[nbIdx].pos);
+            return (
               <line
-                key={i}
-                x1={pa.sx}
-                y1={pa.sy}
-                x2={pb.sx}
-                y2={pb.sy}
-                stroke="#CBD5E1"
-                strokeWidth="1.5"
+                key={`nb-${nbIdx}`}
+                x1={pRef.sx}
+                y1={pRef.sy}
+                x2={pNb.sx}
+                y2={pNb.sy}
+                stroke="#F59E0B"
+                strokeWidth="2.6"
+                strokeDasharray="4 2"
               />
             );
           })}
-          {poly3DPoints && (
-            <polygon
-              points={poly3DPoints}
-              fill="#8B5CF6"
-              fillOpacity="0.22"
-              stroke="#7C3AED"
-              strokeWidth="2"
-            />
+
+          {/* Atoms (clipped strictly inside unit cell hull when fullSizeAtoms is ON) */}
+          <g clipPath={fullSizeAtoms ? `url(#${cellClipId})` : undefined}>
+            {sortedAtoms.map(a => {
+              const radius = Math.max(4, rVisNow * a.proj.scale);
+              return (
+                <circle
+                  key={a.idx}
+                  cx={a.proj.sx}
+                  cy={a.proj.sy}
+                  r={radius}
+                  fill={atomGradId(a.kind, a.idx)}
+                  stroke="#0F172A"
+                  strokeOpacity={fullSizeAtoms ? '0.35' : '0.18'}
+                  strokeWidth="1.1"
+                />
+              );
+            })}
+          </g>
+
+          {/* Crisp front cell outline over clipped spheres */}
+          {fullSizeAtoms && (
+            <polygon points={cellHullStr} fill="none" stroke="#1E293B" strokeWidth="1.8" strokeOpacity="0.65" />
           )}
-          {sortedAtoms.map(a => {
-            const radius = (fullSizeAtoms ? geom.rOverA : 0.125) * a.proj.scale;
-            return (
-              <g key={a.idx}>
-                <circle
-                  cx={a.proj.sx}
-                  cy={a.proj.sy}
-                  r={Math.max(4, radius)}
-                  fill={atomColor(a.kind)}
-                  fillOpacity={fullSizeAtoms ? 0.68 : 0.94}
-                  stroke="#FFFFFF"
-                  strokeWidth="1.3"
-                />
-                <circle
-                  cx={a.proj.sx}
-                  cy={a.proj.sy}
-                  r={Math.max(4, radius)}
-                  fill="url(#moraAtomGrad)"
-                  pointerEvents="none"
-                />
-              </g>
-            );
-          })}
-          <text x="12" y="20" fontSize="11.5" fontWeight="650" fill="#475569">
+
+          <text x="12" y="20" fontSize="11.5" fontWeight="650" fill="#475569" style={{ userSelect: 'none' }}>
             {lattice} · Plane {analysis.planeLabel} (drag to rotate)
           </text>
         </svg>
@@ -572,37 +800,38 @@ function CrystalLattice3DWidget(props: CrystalLatticeConfig & { reveal?: Playgro
             role="img"
             aria-label={`2D atomic cross-section of plane ${analysis.planeLabel}`}
           >
+            <defs>
+              {sec2D && (
+                <clipPath id={secClipId}>
+                  <polygon points={sec2D.polyStr} />
+                </clipPath>
+              )}
+            </defs>
             <text x="12" y="20" fontSize="11.5" fontWeight="650" fill="#475569">
               2D Cross-Section · {analysis.planeLabel}
             </text>
             {sec2D ? (
               <g>
-                <polygon
-                  points={sec2D.polyStr}
-                  fill="#F5F3FF"
-                  stroke="#7C3AED"
-                  strokeWidth="2"
-                />
-                {sec2D.atoms.map((a, idx) => (
-                  <g key={idx}>
+                <polygon points={sec2D.polyStr} fill="#F5F3FF" stroke="#7C3AED" strokeWidth="2" />
+                <g clipPath={`url(#${secClipId})`}>
+                  {sec2D.atoms.map((a, idx) => (
                     <circle
+                      key={idx}
                       cx={a.x}
                       cy={a.y}
-                      r={(fullSizeAtoms ? geom.rOverA : 0.14) * sec2D.scale}
-                      fill={atomColor(a.kind)}
-                      fillOpacity={fullSizeAtoms ? 0.45 : 0.85}
+                      r={Math.max(6, (fullSizeAtoms ? geom.rVis : 0.14) * sec2D.scale)}
+                      fill={atomGradId(a.kind, -1)}
                       stroke="#1E293B"
                       strokeWidth="1.2"
                     />
-                    <text
-                      x={a.x}
-                      y={a.y + 4}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fontWeight="700"
-                      fill="#0F172A"
-                    >
-                      {fmt(a.frac, 2)}
+                  ))}
+                </g>
+                <polygon points={sec2D.polyStr} fill="none" stroke="#7C3AED" strokeWidth="2.2" />
+                {sec2D.atoms.map((a, idx) => (
+                  <g key={`lbl-${idx}`}>
+                    <circle cx={a.x} cy={a.y} r="9" fill="#FFFFFF" fillOpacity="0.9" stroke="#CBD5E1" strokeWidth="1" />
+                    <text x={a.x} y={a.y + 3.5} textAnchor="middle" fontSize="10" fontWeight="700" fill="#0F172A">
+                      {formatFracLabel(a.frac)}
                     </text>
                   </g>
                 ))}
@@ -617,16 +846,24 @@ function CrystalLattice3DWidget(props: CrystalLatticeConfig & { reveal?: Playgro
       </div>
 
       <div className="mora-pg-row">
-        <button type="button" className="mora-pg-pill" onClick={() => { setYaw(32); setPitch(22); }}>Iso</button>
-        <button type="button" className="mora-pg-pill" onClick={() => { setYaw(0); setPitch(0); }}>[100]</button>
-        <button type="button" className="mora-pg-pill" onClick={() => { setYaw(45); setPitch(0); }}>[110]</button>
-        <button type="button" className="mora-pg-pill" onClick={() => { setYaw(45); setPitch(35); }}>[111]</button>
+        <button type="button" className="mora-pg-pill" onClick={() => animateCameraTo(32, 22)}>Iso</button>
+        <button type="button" className="mora-pg-pill" onClick={() => animateCameraTo(0, 0)}>[100]</button>
+        <button type="button" className="mora-pg-pill" onClick={() => animateCameraTo(45, 0)}>[110]</button>
+        <button type="button" className="mora-pg-pill" onClick={() => animateCameraTo(45, 35)}>[111]</button>
         {!isSetup && (
-          <>
-            <button type="button" className="mora-pg-pill" onClick={() => { setPlaneMode('miller'); setMiller([1, 0, 0]); }}>(100)</button>
-            <button type="button" className="mora-pg-pill" onClick={() => { setPlaneMode('miller'); setMiller([1, 1, 0]); }}>(110)</button>
-            <button type="button" className="mora-pg-pill" onClick={() => { setPlaneMode('miller'); setMiller([1, 1, 1]); }}>(111)</button>
-          </>
+          lattice === 'HCP' ? (
+            <>
+              <button type="button" className="mora-pg-pill" onClick={() => { setPlaneMode('miller'); setMiller([0, 0, 1]); }}>(0001) Basal</button>
+              <button type="button" className="mora-pg-pill" onClick={() => { setPlaneMode('miller'); setMiller([0, 0, 2]); }}>(0002) Mid</button>
+              <button type="button" className="mora-pg-pill" onClick={() => { setPlaneMode('miller'); setMiller([1, 0, 0]); }}>(101̄0) Prism</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="mora-pg-pill" onClick={() => { setPlaneMode('miller'); setMiller([1, 0, 0]); }}>(100)</button>
+              <button type="button" className="mora-pg-pill" onClick={() => { setPlaneMode('miller'); setMiller([1, 1, 0]); }}>(110)</button>
+              <button type="button" className="mora-pg-pill" onClick={() => { setPlaneMode('miller'); setMiller([1, 1, 1]); }}>(111)</button>
+            </>
+          )
         )}
       </div>
 
@@ -690,7 +927,7 @@ export const CRYSTAL_LATTICE_DEF: PlaygroundDefinition<CrystalLatticeConfig> = {
   kind: 'crystal-lattice-3d',
   title: '3D Crystal Lattice & Miller Plane Slicer',
   domain: 'materials',
-  summary: 'Rotatable SC/BCC/FCC/HCP unit cell with Miller/3-point plane slicing, 2D atomic cross-section, and touching-sphere toggle.',
+  summary: 'Rotatable SC/BCC/FCC/HCP unit cell with clipped touching atoms, Miller/3-point plane slicing, and 2D atomic cross-section.',
   defaultReveal: { prompt: 'setup-only', explanation: 'explore' },
   validate: validateCrystalConfig,
   Component: CrystalLattice3DWidget
