@@ -144,8 +144,8 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
       const code = fs.readFileSync(path.join(root, cleanRel), 'utf8');
       vm.runInContext(code, dom.getInternalVMContext(), { filename: cleanRel });
     };
-    assert.equal(await window.MoraPlaygrounds.load('beam-sfd-bmd', { assetVersion: '230', loadScript: realLoader }), true);
-    assert.equal(await window.MoraPlaygrounds.load('calculus-explorer', { assetVersion: '230', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('beam-sfd-bmd', { assetVersion: '231', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('calculus-explorer', { assetVersion: '231', loadScript: realLoader }), true);
 
     for (const kind of ['beam-sfd-bmd', 'truss-2d', 'calculus-explorer', 'matrix-plane', 'complex-lab']) {
       assert.equal(window.MoraPlaygrounds.has(kind), true, `Expected loaded P1 playground ${kind}`);
@@ -330,10 +330,10 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
     p15Rendered.dispose();
 
     // Phase P2: Load materials.min.js, fluids.min.js, electrical.min.js, cs.min.js and verify reveal policy + all 11 engines
-    assert.equal(await window.MoraPlaygrounds.load('crystal-lattice-3d', { assetVersion: '230', loadScript: realLoader }), true);
-    assert.equal(await window.MoraPlaygrounds.load('metacentric-stability', { assetVersion: '230', loadScript: realLoader }), true);
-    assert.equal(await window.MoraPlaygrounds.load('ac-phasor-scope', { assetVersion: '230', loadScript: realLoader }), true);
-    assert.equal(await window.MoraPlaygrounds.load('cs-execution-lab', { assetVersion: '230', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('crystal-lattice-3d', { assetVersion: '231', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('metacentric-stability', { assetVersion: '231', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('ac-phasor-scope', { assetVersion: '231', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('cs-execution-lab', { assetVersion: '231', loadScript: realLoader }), true);
 
     const p2Kinds = [
       'crystal-lattice-3d',

@@ -172,7 +172,7 @@ const HERO_CARDS = [
     topic: 'BCC vs FCC Lattice',
     accent: '#009B6B',
     softBg: '#EAFAEE',
-    rotate: 'lg:-rotate-5 lg:translate-y-4',
+    rotate: 'md:-rotate-5 md:translate-y-4',
     icon: Compass
   },
   {
@@ -181,7 +181,7 @@ const HERO_CARDS = [
     topic: '8-Bit Registers',
     accent: '#7C3AED',
     softBg: '#F5F0FF',
-    rotate: 'lg:-rotate-2 lg:translate-y-1',
+    rotate: 'md:-rotate-2 md:translate-y-1',
     icon: Code2
   },
   {
@@ -190,7 +190,7 @@ const HERO_CARDS = [
     topic: 'Complex Plane',
     accent: '#E11D6D',
     softBg: '#FFF1F4',
-    rotate: 'lg:-rotate-1 lg:-translate-y-1',
+    rotate: 'md:-rotate-1 md:-translate-y-1',
     icon: Sigma
   },
   {
@@ -199,7 +199,7 @@ const HERO_CARDS = [
     topic: 'U-Tube Manometry',
     accent: '#2563EB',
     softBg: '#DBEAFE',
-    rotate: 'lg:rotate-1 lg:-translate-y-1',
+    rotate: 'md:rotate-1 md:-translate-y-1',
     icon: Droplet
   },
   {
@@ -208,7 +208,7 @@ const HERO_CARDS = [
     topic: 'Shear & Bending',
     accent: '#D7A613',
     softBg: '#FFFCF4',
-    rotate: 'lg:rotate-2 lg:translate-y-1',
+    rotate: 'md:rotate-2 md:translate-y-1',
     icon: Settings
   },
   {
@@ -217,7 +217,7 @@ const HERO_CARDS = [
     topic: 'RLC Resonance',
     accent: '#0EA5E9',
     softBg: '#E0F2FE',
-    rotate: 'lg:rotate-5 lg:translate-y-4',
+    rotate: 'md:rotate-5 md:translate-y-4',
     icon: Cpu
   }
 ];
@@ -1841,7 +1841,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
       <section
         id="top"
         onMouseMove={(e) => {
-          if (typeof window !== 'undefined' && window.innerWidth < 1024) return;
+          if (typeof window !== 'undefined' && window.innerWidth < 768) return;
           const rect = e.currentTarget.getBoundingClientRect();
           const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 10;
           const ny = ((e.clientY - rect.top) / rect.height - 0.5) * -8;
@@ -1925,7 +1925,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
             transform: `perspective(1200px) rotateX(${heroTilt.y * 0.45}deg) rotateY(${heroTilt.x * 0.45}deg)`
           }}
         >
-          <div className="flex overflow-x-auto lg:overflow-visible lg:flex-nowrap items-center justify-start lg:justify-center snap-x snap-mandatory lg:snap-none gap-3 sm:gap-3.5 px-4 -mx-4 lg:mx-0 lg:px-0 py-3 no-scrollbar">
+          <div className="flex overflow-x-auto md:overflow-visible md:flex-wrap lg:flex-nowrap items-center justify-start md:justify-center snap-x snap-mandatory md:snap-none gap-3 sm:gap-3.5 px-4 -mx-4 md:mx-0 md:px-0 py-5 md:py-3 no-scrollbar">
             {HERO_CARDS.map((card) => (
               <button
                 key={card.code}
@@ -1942,7 +1942,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
                   setCurriculumId(mapId[card.code] || 'mat-sci');
                   scrollToSection('curriculum');
                 }}
-                className={`group snap-center w-[156px] sm:w-[168px] flex-shrink-0 rounded-[22px] bg-white/95 border border-[rgba(0,0,0,0.08)] shadow-[0_14px_34px_rgba(20,4,4,0.06)] p-3.5 text-left transition-all duration-300 hover:-translate-y-3 hover:rotate-0 hover:border-[#140404] hover:shadow-[0_22px_42px_rgba(20,4,4,0.1)] cursor-pointer ${card.rotate}`}
+                className={`group snap-center w-[156px] sm:w-[168px] flex-shrink-0 rounded-[22px] bg-white/95 border border-[rgba(0,0,0,0.08)] shadow-[0_14px_34px_rgba(20,4,4,0.06)] p-3.5 text-left transition-all duration-300 hover:-translate-y-3 hover:rotate-0 md:hover:-translate-y-3 md:hover:rotate-0 hover:border-[#140404] hover:shadow-[0_22px_42px_rgba(20,4,4,0.1)] cursor-pointer ${card.rotate}`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <span
