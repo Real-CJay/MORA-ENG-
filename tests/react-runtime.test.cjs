@@ -212,41 +212,18 @@ test('account, modules, and question-help bundles execute cleanly against shared
     await new Promise(resolve => setTimeout(resolve, 15));
     assert.equal(app.querySelector('#legacy-question-guide .help-wrap').getAttribute('data-open'), 'true');
 
-    // Stage U2/U3.1: MoraSoundEffects & MoraVoice APIs + 3-row audio settings popover
+    // Stage U2/U3.3: MoraSoundEffects API + Sound effects popover toggle
     assert.ok(window.MoraSoundEffects && Object.isFrozen(window.MoraSoundEffects));
     for (const method of ['isEnabled', 'setEnabled', 'playCorrect', 'playWrong', 'playTap']) {
       assert.equal(typeof window.MoraSoundEffects[method], 'function');
-    }
-    assert.ok(window.MoraVoice && Object.isFrozen(window.MoraVoice));
-    for (const method of ['isNarrationEnabled', 'setNarrationEnabled', 'getVoiceProfile', 'setVoiceProfile', 'isSpeaking', 'speak', 'speakIfEnabled', 'stop', 'subscribe']) {
-      assert.equal(typeof window.MoraVoice[method], 'function');
     }
     assert.doesNotThrow(() => {
       window.MoraSoundEffects.playCorrect();
       window.MoraSoundEffects.playWrong();
       window.MoraSoundEffects.playTap();
-      window.MoraVoice.speak('Hello');
-      window.MoraVoice.stop();
     });
     app.querySelector('.mora-sound-btn').click();
     await new Promise(resolve => setTimeout(resolve, 15));
-    const narrationSwitch = app.querySelector('.mora-narration-switch');
-    assert.equal(narrationSwitch.getAttribute('aria-checked'), 'false');
-    narrationSwitch.click();
-    await new Promise(resolve => setTimeout(resolve, 15));
-    assert.equal(window.MoraVoice.isNarrationEnabled(), true);
-    window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'm', bubbles: true }));
-    await new Promise(resolve => setTimeout(resolve, 15));
-    assert.equal(window.MoraVoice.isNarrationEnabled(), false);
-
-    const melodicBtn = [...app.querySelectorAll('.mora-voice-opt')].find(b => b.textContent === 'Melodic');
-    const deepBtn = [...app.querySelectorAll('.mora-voice-opt')].find(b => b.textContent === 'Deep');
-    assert.equal(deepBtn.getAttribute('aria-pressed'), 'true');
-    melodicBtn.click();
-    await new Promise(resolve => setTimeout(resolve, 15));
-    assert.equal(window.MoraVoice.getVoiceProfile(), 'melodic');
-    assert.equal(melodicBtn.getAttribute('aria-pressed'), 'true');
-
     const soundSwitch = app.querySelector('.mora-sound-switch');
     assert.equal(soundSwitch.getAttribute('aria-checked'), 'true');
     soundSwitch.click();

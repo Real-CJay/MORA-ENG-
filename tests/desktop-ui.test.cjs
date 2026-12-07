@@ -228,12 +228,11 @@ test('resetAndCloseJanudaForNextQuestion closes chat, trims history to greeting,
  const snippet=app.slice(fnStart,fnEnd);
  const dom=new JSDOM('<body class="mora-chat-rail-open"><div id="app"></div><button class="mora-mascot-launcher" aria-expanded="true"></button><div id="chatWindow" class="open mora-chat-docked" style="display:flex"><div id="chatSubtitle">Unit 1 · Q1</div><div id="chatQuickChips"><button>Why?</button></div><input id="chatInput" value="follow up"></div></body>');
  try{
-  const w=dom.window;let stops=0,renders=0,closed=0,reset=0;
-  w.MoraVoice={stop(){stops++;}};
+  const w=dom.window;let renders=0,closed=0,reset=0;
   w.MoraChatMascot={closed(){closed++;},reset(){reset++;}};
   w.syncChatDockState=()=>{};
   const chatState={isOpen:true,isTyping:true,messages:[{role:'model',text:'Hello Machan'},{role:'user',text:'Why?'},{role:'model',text:'Because...'}]};
-  const c={window:w,document:w.document,chatState,_activeWalkthrough:{displayNum:1},_speakingChatTarget:'walkthrough',janudaGeneration:1,setJanudaBusy(){},renderChatMessages(){renders++;}};
+  const c={window:w,document:w.document,chatState,_activeWalkthrough:{displayNum:1},janudaGeneration:1,setJanudaBusy(){},renderChatMessages(){renders++;}};
   vm.createContext(c);vm.runInContext(snippet,c);
   c.resetAndCloseJanudaForNextQuestion();
   assert.equal(c._activeWalkthrough,null);
@@ -247,6 +246,6 @@ test('resetAndCloseJanudaForNextQuestion closes chat, trims history to greeting,
   assert.equal(w.document.getElementById('chatInput').value,'');
   assert.equal(w.document.getElementById('chatSubtitle').textContent,'Study tutor');
   assert.equal(w.document.getElementById('chatQuickChips').hidden,true);
-  assert.equal(stops,1);assert.equal(closed,1);assert.equal(reset,1);
+  assert.equal(closed,1);assert.equal(reset,1);
  }finally{dom.window.close()}
 });

@@ -2,19 +2,12 @@ import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState
 import type { RefObject } from 'react';
 import { HelpDisclosure } from '../HelpDisclosure';
 import {
-  getVoiceProfile,
-  isNarrationEnabled,
   isSoundEnabled,
   playCorrectSound,
   playTapSound,
   playWrongSound,
-  setNarrationEnabled,
-  setSoundEnabled,
-  setVoiceProfile,
-  stopNarration,
-  subscribeAudioPrefs
+  setSoundEnabled
 } from './soundEffects';
-import type { VoiceProfile } from './soundEffects';
 
 export interface MemoHtmlProps {
   className?: string;
@@ -207,35 +200,8 @@ function RetryIcon() {
 
 function SoundMenuButton() {
   const [open, setOpen] = useState(false);
-  const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
-  const [narrationOn, setNarrationOn] = useState(() => isNarrationEnabled());
-  const [voice, setVoice] = useState<VoiceProfile>(() => getVoiceProfile());
+  const [enabled, setEnabled] = useState(() => isSoundEnabled());
   const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    return subscribeAudioPrefs(() => {
-      setSoundOn(isSoundEnabled());
-      setNarrationOn(isNarrationEnabled());
-      setVoice(getVoiceProfile());
-    });
-  }, []);
-
-  useEffect(() => {
-    const onGlobalKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key !== 'm' && event.key !== 'M') return;
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
-        return;
-      }
-      event.preventDefault();
-      const next = !isNarrationEnabled();
-      setNarrationEnabled(next);
-      playTapSound();
-    };
-    document.addEventListener('keydown', onGlobalKey);
-    return () => document.removeEventListener('keydown', onGlobalKey);
-  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -256,20 +222,10 @@ function SoundMenuButton() {
   }, [open]);
 
   const toggleSound = () => {
-    const next = !soundOn;
+    const next = !enabled;
+    setEnabled(next);
     setSoundEnabled(next);
     if (next) playTapSound();
-  };
-
-  const toggleNarration = () => {
-    const next = !narrationOn;
-    setNarrationEnabled(next);
-    playTapSound();
-  };
-
-  const chooseVoice = (profile: VoiceProfile) => {
-    setVoiceProfile(profile);
-    playTapSound();
   };
 
   return (
@@ -277,59 +233,22 @@ function SoundMenuButton() {
       <button
         type="button"
         className="mora-sound-btn"
-        aria-label="Audio settings"
+        aria-label="Sound settings"
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={soundOn || narrationOn ? 'Audio settings' : 'Audio muted'}
+        title={enabled ? 'Sound effects on' : 'Sound effects muted'}
         onClick={() => setOpen(v => !v)}
       >
-        <SpeakerIcon enabled={soundOn || narrationOn} />
+        <SpeakerIcon enabled={enabled} />
       </button>
       {open && (
         <div className="mora-sound-popover" role="dialog" aria-label="Audio preferences">
-          <div className="mora-audio-row">
-            <span className="mora-audio-label">
-              <span>Narration</span>
-              <kbd className="mora-key-badge" aria-hidden="true">M</kbd>
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={narrationOn}
-              aria-label="Toggle narration"
-              className="mora-toggle-switch mora-narration-switch"
-              onClick={toggleNarration}
-            >
-              <span className="mora-sound-knob" />
-            </button>
-          </div>
-          <div className="mora-audio-row">
-            <span className="mora-audio-label">Voice</span>
-            <div className="mora-voice-segment" role="group" aria-label="Voice style">
-              <button
-                type="button"
-                className="mora-voice-opt"
-                aria-pressed={voice === 'melodic'}
-                onClick={() => chooseVoice('melodic')}
-              >
-                Melodic
-              </button>
-              <button
-                type="button"
-                className="mora-voice-opt"
-                aria-pressed={voice === 'deep'}
-                onClick={() => chooseVoice('deep')}
-              >
-                Deep
-              </button>
-            </div>
-          </div>
           <div className="mora-audio-row">
             <span className="mora-audio-label">Sound effects</span>
             <button
               type="button"
               role="switch"
-              aria-checked={soundOn}
+              aria-checked={enabled}
               aria-label="Toggle sound effects"
               className="mora-toggle-switch mora-sound-switch"
               onClick={toggleSound}
@@ -628,7 +547,6 @@ export const QuestionPlayerView = function QuestionPlayerView({
   }, [props.kind, v2CheckKey]);
 
   useLayoutEffect(() => {
-    stopNarration();
     if (props.kind === 'legacy-practice') {
       setPendingChoice(null);
       setExplanationOpen(false);
@@ -639,12 +557,6 @@ export const QuestionPlayerView = function QuestionPlayerView({
       prevLegacyStateRef.current = { key: legacyKey, answered: props.answered };
     }
   }, [legacyKey]);
-
-  useLayoutEffect(() => {
-    if (props.kind === 'v2') {
-      stopNarration();
-    }
-  }, [props.kind, v2CheckKey]);
 
   useLayoutEffect(() => {
     if (props.kind !== 'legacy-practice') return;

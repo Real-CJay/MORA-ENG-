@@ -71,22 +71,7 @@ body .chat-window .chat-msg.model {
 body .chat-window .chat-msg.user {
   background:#140404!important; color:#fff!important; border:0; border-bottom-right-radius:6px;
 }
-body .chat-window .chat-msg-actions {
-  position:absolute; bottom:6px; left:4px; display:flex; align-items:center; gap:6px;
-  opacity:0; pointer-events:none; transition:opacity 150ms ease;
-}
-body .chat-window .chat-msg-wrap:hover .chat-msg-actions,
-body .chat-window .chat-msg-wrap:focus-within .chat-msg-actions {
-  opacity:1; pointer-events:auto;
-}
-body .chat-window .chat-msg-actions .chat-copy-btn {
-  position:static; opacity:1; pointer-events:auto; color:rgba(0,0,0,0.52); font-size:11px;
-}
 body .chat-window .chat-copy-btn { color:rgba(0,0,0,0.45); font-size:11px; }
-body .chat-window .chat-speak-btn.is-speaking,
-.chat-listen-btn.is-speaking {
-  background:#F5F0FF!important; border-color:#9D62FF!important; color:#5B21B6!important;
-}
 
 .chat-walkthrough-card {
   background:#F2F8FF; border:1px solid #DCEBFF; border-radius:20px; border-bottom-left-radius:6px;
@@ -98,15 +83,6 @@ body .chat-window .chat-speak-btn.is-speaking,
 .chat-walkthrough-kicker {
   font:700 11px/16px 'Mora Inter',Arial,sans-serif; letter-spacing:0.05em; text-transform:uppercase; color:#1D4ED8;
 }
-.chat-walkthrough-actions {
-  display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap;
-}
-.chat-listen-btn {
-  display:inline-flex; align-items:center; gap:4px; padding:2px 9px; border:1px solid #BFDBFE; border-radius:999px;
-  background:#fff; color:#1D4ED8; font:600 11px/16px 'Mora Inter',Arial,sans-serif; cursor:pointer;
-  transition:background-color 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-.chat-listen-btn:hover { background:#EFF6FF; border-color:#93C5FD; }
 .chat-walkthrough-badge {
   padding:2px 9px; border-radius:999px; background:#EAFAEE; border:1px solid #D4F5DD;
   color:#009B2B; font:650 11.5px/16px 'Mora Inter',Arial,sans-serif;
