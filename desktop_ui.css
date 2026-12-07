@@ -2540,13 +2540,13 @@ body[data-desktop-app=true] #routeLeaveQuizPrompt .mora-exit-actions .guest-prim
 }
 .home-guest-head h2 { margin:0; font:800 24px/30px 'Mora Inter',Arial,sans-serif; color:#191919; }
 .home-guest-head p { margin:0; font:400 14.5px/22px 'Mora Inter',Arial,sans-serif; color:#666; }
-.home-guest-tabs { display:flex; flex-wrap:wrap; gap:8px; }
+.home-guest-tabs { display:flex; flex-wrap:wrap; gap:16px; border-bottom:1px solid #e5e5e5; }
 .home-guest-tabs button {
-  min-height:36px; padding:6px 14px; border-radius:999px; border:1px solid #e5e5e5;
-  background:#f7f7f8; color:#475569; font:600 13px/18px 'Mora Inter',Arial,sans-serif; cursor:pointer;
+  min-height:38px; padding:6px 2px 8px; border:0; border-bottom:2px solid transparent; margin-bottom:-1px;
+  background:transparent; color:#666; font:600 13.5px/18px 'Mora Inter',Arial,sans-serif; cursor:pointer;
 }
 .home-guest-tabs button[aria-selected="true"] {
-  background:#191919; border-color:#191919; color:#fff;
+  border-bottom-color:#3b5bff; color:#191919;
 }
 .home-guest-demo {
   display:grid; gap:12px; padding:16px; border-radius:16px; border:1px solid #e5e5e5; background:#f7f7f8;
@@ -2572,6 +2572,7 @@ body[data-desktop-app=true] #routeLeaveQuizPrompt .mora-exit-actions .guest-prim
 .home-guest-svg { display:block; width:100%; max-width:340px; height:auto; margin:0 auto; }
 .home-guest-note { margin:0; font:400 13.5px/20px 'Mora Inter',Arial,sans-serif; color:#475569; }
 .home-guest-januda { grid-template-columns:56px minmax(0,1fr); align-items:center; gap:14px; }
+.home-guest-januda img { padding:5px; border-radius:14px; background:#ede9fe; border:1px solid #ddd6fe; }
 .home-guest-januda strong { display:block; margin-bottom:4px; font:700 15px/20px 'Mora Inter',Arial,sans-serif; color:#191919; }
 .home-guest-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:4px; }
 .home-guest-secondary {
@@ -2580,40 +2581,24 @@ body[data-desktop-app=true] #routeLeaveQuizPrompt .mora-exit-actions .guest-prim
 }
 .home-guest-secondary:hover { background:#f7f7f8; border-color:#ccc; }
 @keyframes moraCelebrateBounce {
-  0% { transform:translateY(14px) scale(0.82); opacity:0; }
-  60% { transform:translateY(-6px) scale(1.06); opacity:1; }
+  0% { transform:translateY(10px) scale(0.88); opacity:0; }
+  65% { transform:translateY(-3px) scale(1.03); opacity:1; }
   100% { transform:translateY(0) scale(1); opacity:1; }
 }
-@keyframes moraRingExpand {
-  0% { transform:scale(0.65); opacity:0.85; }
-  100% { transform:scale(1.45); opacity:0; }
-}
 .mora-celebrate-stage {
-  position:relative; width:148px; height:112px; margin:0 auto 12px;
-  display:flex; align-items:flex-end; justify-content:center;
-}
-.mora-celebrate-ring {
-  position:absolute; bottom:10px; width:108px; height:42px; border-radius:999px;
-  border:2px solid #28cc75; pointer-events:none;
-}
-.mora-celebrate-ring--1 { animation:moraRingExpand 900ms cubic-bezier(0.22,1,0.36,1) 120ms both; }
-.mora-celebrate-ring--2 { animation:moraRingExpand 1100ms cubic-bezier(0.22,1,0.36,1) 320ms both; }
-.mora-celebrate-disc {
-  position:relative; width:104px; height:36px; border-radius:999px;
-  background:#e9fbf0; border:2px solid #28cc75; box-shadow:0 4px 0 #1fa85e;
+  position:relative; width:132px; height:132px; margin:0 auto 14px;
   display:flex; align-items:center; justify-content:center;
 }
-.mora-celebrate-badge {
-  position:absolute; right:-6px; top:-10px; width:24px; height:24px; border-radius:999px;
-  background:#28cc75; color:#14532d; font:800 13px/24px 'Mora Inter',Arial,sans-serif;
-  text-align:center; border:2px solid #fff;
+.mora-celebrate-arc { position:absolute; inset:0; width:132px; height:132px; }
+.mora-celebrate-lottie {
+  position:relative; width:82px; height:82px; display:flex; align-items:center; justify-content:center;
+  animation:moraCelebrateBounce 480ms cubic-bezier(0.22,1,0.36,1) both;
 }
-.mora-celebrate-mascot {
-  position:absolute; bottom:24px; width:68px; height:68px;
-  animation:moraCelebrateBounce 520ms cubic-bezier(0.22,1,0.36,1) both;
+.mora-celebrate-lottie > span, .mora-celebrate-lottie svg, .mora-celebrate-mascot {
+  width:78px; height:78px; display:block;
 }
 @media (prefers-reduced-motion:reduce) {
-  .mora-pg-breach-dot,.mora-pg-box-breach,.mora-row-swap-up,.mora-row-swap-down,.mora-row-scale,.mora-row-add,.mora-flow-dash,.mora-bubble-rise,.mora-slot-pop,.mora-celebrate-ring,.mora-celebrate-mascot { animation:none!important; }
+  .mora-pg-breach-dot,.mora-pg-box-breach,.mora-row-swap-up,.mora-row-swap-down,.mora-row-scale,.mora-row-add,.mora-flow-dash,.mora-bubble-rise,.mora-slot-pop,.mora-celebrate-lottie { animation:none!important; }
 }
 @media (max-width:520px) {
   .mora-pg-split { grid-template-columns:minmax(0,1fr); }

@@ -40,25 +40,48 @@ function useCountUp(target: number | null, durationMs = 580): number | null {
   return val;
 }
 
-function CompletionHero() {
+function CompletionHero({ percent }: { percent: number | null }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const animPct = useCountUp(percent ?? 100);
+  const pct = animPct ?? percent ?? 100;
+  const r = 56;
+  const circ = 2 * Math.PI * r;
+  const offset = circ * (1 - Math.max(0, Math.min(100, pct)) / 100);
+  const stroke = percent === null ? '#3B5BFF' : percent >= 75 ? '#28CC75' : percent < 50 ? '#FFC800' : '#3B5BFF';
+
   useEffect(() => {
     playCompleteSound();
-  }, []);
+    const el = hostRef.current;
+    const api = (window as unknown as {
+      MoraMascotPlayer?: { create: (h: HTMLElement) => { request: (k: string) => void; destroy: () => void } };
+    }).MoraMascotPlayer;
+    if (!el || !api?.create) return;
+    el.replaceChildren();
+    const player = api.create(el);
+    player.request(percent !== null && percent >= 70 ? 'big-celebration' : 'short-celebration');
+    return () => player.destroy();
+  }, [percent]);
 
   return (
     <div className="mora-celebrate-stage" aria-hidden="true">
-      <div className="mora-celebrate-ring mora-celebrate-ring--1" />
-      <div className="mora-celebrate-ring mora-celebrate-ring--2" />
-      <div className="mora-celebrate-disc">
-        <span className="mora-celebrate-badge">✓</span>
+      <svg className="mora-celebrate-arc" viewBox="0 0 132 132">
+        <circle cx="66" cy="66" r={r} fill="#F7F7F8" stroke="#E5E5E5" strokeWidth="6" />
+        <circle
+          cx="66"
+          cy="66"
+          r={r}
+          fill="none"
+          stroke={stroke}
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          transform="rotate(-90 66 66)"
+        />
+      </svg>
+      <div ref={hostRef} className="mora-celebrate-lottie">
+        <img src="/assets/mascot/v1/mascot.svg" alt="" width={72} height={72} className="mora-celebrate-mascot" />
       </div>
-      <img
-        src="/assets/mascot/v1/mascot.svg"
-        alt=""
-        width={68}
-        height={68}
-        className="mora-celebrate-mascot"
-      />
     </div>
   );
 }
@@ -217,7 +240,7 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
     return (
       <div className="mora-results-shell" data-react-results="v2-results">
         <div className="res-card mora-results-card">
-          <CompletionHero />
+          <CompletionHero percent={props.automaticPercent} />
           <div className="res-title">Quiz Complete</div>
           {props.assisted && (
             <p className="v2-assisted-result">Assisted · hints used · not ranked. Your score is unchanged.</p>
@@ -329,7 +352,7 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
     return (
       <div className="mora-results-shell" data-react-results="all-done">
         <div className="results mora-results-card">
-          <CompletionHero />
+          <CompletionHero percent={props.percent} />
           <div className="mora-results-kicker">Complete Record</div>
           <h1>All Questions Completed!</h1>
           <p className="mora-results-note">
@@ -404,7 +427,7 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
   return (
     <div className="mora-results-shell" data-react-results="legacy-results">
       <div className="results mora-results-card">
-        <CompletionHero />
+        <CompletionHero percent={props.pct} />
         <div className="mora-results-score" style={{ borderColor: props.gradeColor }}>
           <span className="sc-num" style={{ color: props.gradeColor }}>{animLegacyPct ?? props.pct}%</span>
           <span className="sc-label">{props.score}/{props.total}</span>

@@ -76,7 +76,6 @@ export function MoraWelcomeGuide({ name, step, onStepChange, onFinish, onSkip }:
       ? `Welcome to Mora, ${cleanName}`
       : slide.title;
   const isLast = current === WELCOME_SLIDES.length - 1;
-  const pct = Math.round(((current + 1) / WELCOME_SLIDES.length) * 100);
 
   function goTo(next: number) {
     const target = clamp(next);
@@ -90,12 +89,14 @@ export function MoraWelcomeGuide({ name, step, onStepChange, onFinish, onSkip }:
       tabIndex={-1}
       className="w-full max-w-[460px] rounded-[20px] border border-[#E5E5E5] bg-white p-6 sm:p-7 text-[#191919] shadow-[0_20px_48px_rgba(15,23,42,0.16)] outline-none"
     >
-      {/* Brilliant-style top green progress bar */}
-      <div className="h-1.5 w-full rounded-full bg-[#EFEFF1] overflow-hidden mb-4" aria-hidden="true">
-        <div
-          className="h-full rounded-full bg-[#28CC75] transition-all duration-300"
-          style={{ width: `${pct}%` }}
-        />
+      {/* Mora 5-segment Action Blue progress bar */}
+      <div className="grid grid-cols-5 gap-1.5 mb-4" aria-hidden="true">
+        {WELCOME_SLIDES.map((s, i) => (
+          <div
+            key={s.id}
+            className={`h-1.5 rounded-full transition-colors duration-300 ${i <= current ? 'bg-[#3B5BFF]' : 'bg-[#EFEFF1]'}`}
+          />
+        ))}
       </div>
 
       <div className="flex items-center justify-between gap-3 mb-4">
@@ -119,7 +120,7 @@ export function MoraWelcomeGuide({ name, step, onStepChange, onFinish, onSkip }:
             alt=""
             width={52}
             height={52}
-            className="w-[52px] h-[52px] rounded-2xl bg-white border border-[#E5E5E5] p-1.5 shrink-0"
+            className="w-[52px] h-[52px] rounded-2xl bg-[#EDE9FE] border border-[#DDD6FE] p-1.5 shrink-0"
           />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#191919] mb-2">
@@ -132,7 +133,7 @@ export function MoraWelcomeGuide({ name, step, onStepChange, onFinish, onSkip }:
                   key={label}
                   className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
                     idx === slide.steps.length - 1
-                      ? 'bg-[#E9FBF0] border-[#BBF7D0] text-[#14532D]'
+                      ? 'bg-[#EEF2FF] border-[#C7D2FE] text-[#1E3A8A]'
                       : 'bg-white border-[#E5E5E5] text-[#475569]'
                   }`}
                 >
