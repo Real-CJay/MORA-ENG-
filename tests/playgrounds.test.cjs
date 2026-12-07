@@ -137,6 +137,77 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
 
     rendered.dispose();
     assert.equal(host.querySelector('[data-playground-kind="quadratic"] .mora-playground-card'), null);
+
+    // Phase P1: Load real mechanics.min.js and math.min.js bundles and verify reveal policy + benchmark math
+    const realLoader = async src => {
+      const cleanRel = src.split('?')[0].replace(/^\/+/, '');
+      const code = fs.readFileSync(path.join(root, cleanRel), 'utf8');
+      vm.runInContext(code, dom.getInternalVMContext(), { filename: cleanRel });
+    };
+    assert.equal(await window.MoraPlaygrounds.load('beam-sfd-bmd', { assetVersion: '220', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('calculus-explorer', { assetVersion: '220', loadScript: realLoader }), true);
+
+    for (const kind of ['beam-sfd-bmd', 'truss-2d', 'calculus-explorer', 'matrix-plane', 'complex-lab']) {
+      assert.equal(window.MoraPlaygrounds.has(kind), true, `Expected loaded P1 playground ${kind}`);
+    }
+
+    const p1Rendered = renderer.renderQuestion(host, {
+      id: 'q_p1_all',
+      type: 'numeric',
+      unit: 1,
+      body: [
+        { type: 'playground', kind: 'beam-sfd-bmd', config: { length: 8, supports: [0, 8], loads: [{ type: 'point', x: 4, P: 20 }] } },
+        { type: 'playground', kind: 'truss-2d', config: { nodes: [{ id: 'A', x: 0, y: 0, support: 'pin' }, { id: 'B', x: 4, y: 0, support: 'roller-y' }, { id: 'C', x: 2, y: 2 }], members: [[0, 1], [0, 2], [1, 2]], loads: [{ node: 'C', fx: 0, fy: -20 }] } },
+        { type: 'playground', kind: 'calculus-explorer', config: { mode: 'derivative', fn: 'x^2', x0: 2 } },
+        { type: 'playground', kind: 'matrix-plane', config: { matrix: [[2, 1], [0, 3]], vector: [1, 1] } },
+        { type: 'playground', kind: 'complex-lab', config: { mode: 'roots', z1: [4, 0], n: 2 } }
+      ],
+      explanation: [
+        { type: 'playground', kind: 'beam-sfd-bmd', config: { length: 8, supports: [0, 8], cursorX: 4, loads: [{ type: 'point', x: 4, P: 20 }] } },
+        { type: 'playground', kind: 'beam-sfd-bmd', config: { length: 4, supportType: 'cantilever-left', cursorX: 0, loads: [{ type: 'udl', x1: 0, x2: 4, w: 6 }] } },
+        { type: 'playground', kind: 'truss-2d', config: { nodes: [{ id: 'A', x: 0, y: 0, support: 'pin' }, { id: 'B', x: 4, y: 0, support: 'roller-y' }, { id: 'C', x: 2, y: 2 }], members: [[0, 1], [0, 2], [1, 2]], loads: [{ node: 'C', fx: 0, fy: -20 }] } },
+        { type: 'playground', kind: 'calculus-explorer', config: { mode: 'derivative', fn: 'x^2', x0: 2, h: 1 } },
+        { type: 'playground', kind: 'matrix-plane', config: { matrix: [[2, 1], [0, 3]], vector: [1, 1] } },
+        { type: 'playground', kind: 'complex-lab', config: { mode: 'roots', z1: [3, 4], n: 2 } }
+      ],
+      answer: { mode: 'numeric', value: 40, tolerance: 0 }
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 80));
+
+    // Setup-only prompt guards (no solutions/SFD/BMD/eigenvalues leaked in body)
+    for (const kind of ['beam-sfd-bmd', 'truss-2d', 'calculus-explorer', 'matrix-plane', 'complex-lab']) {
+      const promptEl = host.querySelector(`.mq-question-body [data-playground-kind="${kind}"] .mora-playground-card`);
+      assert.ok(promptEl, `Prompt card should mount for ${kind}`);
+      assert.equal(promptEl.getAttribute('data-reveal'), 'setup-only');
+    }
+    const promptBeam = host.querySelector('.mq-question-body [data-playground-kind="beam-sfd-bmd"]');
+    assert.doesNotMatch(promptBeam.textContent, /Shear Force|Bending Moment|kN·m/);
+    const promptTruss = host.querySelector('.mq-question-body [data-playground-kind="truss-2d"]');
+    assert.doesNotMatch(promptTruss.textContent, /Tension|Compression|Reaction/);
+
+    // Explanation explore benchmarks
+    const expBeams = host.querySelectorAll('.mq-explanation [data-playground-kind="beam-sfd-bmd"]');
+    assert.equal(expBeams.length, 2);
+    assert.match(expBeams[0].textContent, /40 kN·m/); // SS central point load P=20, L=8 -> Mmax=40
+    assert.match(expBeams[0].textContent, /RA = 10 kN/);
+    assert.match(expBeams[1].textContent, /R = 24 kN · Mwall = 48 kN·m/); // Cantilever UDL w=6, L=4
+
+    const expTruss = host.querySelector('.mq-explanation [data-playground-kind="truss-2d"]');
+    assert.match(expTruss.textContent, /10 kN/); // Symmetric vertical reactions 10 kN
+    assert.match(expTruss.textContent, /Tension|Compression/);
+
+    const expCalc = host.querySelector('.mq-explanation [data-playground-kind="calculus-explorer"]');
+    assert.match(expCalc.textContent, /Exact f'\(x₀\)4/); // d/dx(x^2) at x=2 is 4
+
+    const expMat = host.querySelector('.mq-explanation [data-playground-kind="matrix-plane"]');
+    assert.match(expMat.textContent, /det\(A\)6/);
+    assert.match(expMat.textContent, /\(3, 3\)/); // [[2,1],[0,3]] * [1,1] = (3,3)
+
+    const expComplex = host.querySelector('.mq-explanation [data-playground-kind="complex-lab"]');
+    assert.match(expComplex.textContent, /\|z₁\|5/); // |3 + 4i| = 5
+
+    p1Rendered.dispose();
   } finally {
     delete globalThis.window;
     delete globalThis.document;

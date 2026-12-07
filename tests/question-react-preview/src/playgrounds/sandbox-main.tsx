@@ -4,8 +4,14 @@ import '../../../../quiz_style.css';
 import '../../../../desktop_shell.css';
 import '../../../../desktop_ui.css';
 import { PlaygroundPills, PlaygroundShellCard } from './PlaygroundShell';
-import { getCatalog, getPlayground, resolveReveal } from './registry';
+import { getCatalog, getPlayground, registerPlayground, resolveReveal } from './registry';
+import { MECHANICS_PLAYGROUNDS } from './domains/mechanics';
+import { MATH_PLAYGROUNDS } from './domains/math';
 import type { PlaygroundPlacement } from './types';
+
+for (const def of [...MECHANICS_PLAYGROUNDS, ...MATH_PLAYGROUNDS]) {
+  registerPlayground(def);
+}
 
 const DEFAULT_CONFIGS: Record<string, Record<string, unknown>> = {
   quadratic: { constant: 4 },
@@ -13,7 +19,31 @@ const DEFAULT_CONFIGS: Record<string, Record<string, unknown>> = {
   'riemann-sum': { partitions: 6, sample: 'midpoint' },
   'flowchart-trace': { input: 3 },
   'register-addition': { left: 45, right: 92 },
-  'complex-plane': { real: 2, imag: 1.5 }
+  'complex-plane': { real: 2, imag: 1.5 },
+  'beam-sfd-bmd': {
+    length: 8,
+    supportType: 'simply-supported',
+    supports: [0, 8],
+    loads: [
+      { type: 'point', x: 3, P: 20 },
+      { type: 'udl', x1: 4, x2: 8, w: 6 }
+    ]
+  },
+  'truss-2d': {
+    nodes: [
+      { id: 'A', x: 0, y: 0, support: 'pin' },
+      { id: 'B', x: 4, y: 0 },
+      { id: 'C', x: 8, y: 0, support: 'roller-y' },
+      { id: 'D', x: 2, y: 3 },
+      { id: 'E', x: 6, y: 3 }
+    ],
+    members: [[0, 1], [1, 2], [0, 3], [1, 3], [1, 4], [2, 4], [3, 4]],
+    loads: [{ node: 'D', fx: 0, fy: -20 }, { node: 'E', fx: 0, fy: -30 }],
+    sectionCut: { x1: 4.9, y1: -0.6, x2: 4.9, y2: 3.6 }
+  },
+  'calculus-explorer': { mode: 'derivative', fn: 'x^2', domain: [-2.5, 3.2], x0: 1.2, h: 0.9 },
+  'matrix-plane': { matrix: [[2, 1], [0, 1.5]], vector: [1.5, 1], showEigenvectors: true, showUnitCircle: true },
+  'complex-lab': { mode: 'roots', z1: [2, 2], z2: [1, 1], operation: 'multiply', n: 5, mapFn: 'z^2' }
 };
 
 function PlaygroundSandbox() {
@@ -82,7 +112,7 @@ function PlaygroundSandbox() {
       >
         <div>
           <p style={{ margin: '0 0 4px', fontSize: 12, fontWeight: 650, color: '#666', letterSpacing: '0.04em' }}>
-            MORA DEV WORKBENCH · PHASE P0
+            MORA DEV WORKBENCH · PHASE P1
           </p>
           <h1 style={{ margin: 0, fontSize: 24, lineHeight: '30px', fontWeight: 700 }}>
             Interactive Playground Sandbox

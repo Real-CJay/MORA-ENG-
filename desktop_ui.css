@@ -2416,6 +2416,20 @@ body[data-desktop-app=true] #routeLeaveQuizPrompt .mora-exit-actions .guest-prim
 .mora-pg-stat[data-tone="ok"] dd { color:#15803d; }
 .mora-pg-stat[data-tone="warn"] dd { color:#b45309; }
 .mora-pg-stat[data-tone="danger"] dd { color:#b91c1c; }
+.mora-pg-stack { display:grid; gap:12px; }
+.mora-pg-svg {
+  display:block; width:100%; height:auto; border:1px solid #ececef; border-radius:14px; background:#fff;
+}
+.mora-pg-controls { display:grid; gap:10px; }
+.mora-pg-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.mora-pg-note {
+  margin:0; padding:8px 12px; border-radius:10px; background:#f8fafc; border:1px solid #e2e8f0;
+  color:#475569; font:500 12.5px/18px 'Mora Inter',Arial,sans-serif;
+}
+.mora-pg-split { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+@media (max-width:520px) {
+  .mora-pg-split { grid-template-columns:minmax(0,1fr); }
+}
 @media (max-width:600px) {
   .mora-playground-card.question-visual { padding:14px; border-radius:16px; }
   .mora-playground-card .visual-sliders { grid-template-columns:minmax(0,1fr); }

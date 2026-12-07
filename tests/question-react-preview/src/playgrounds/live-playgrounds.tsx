@@ -118,17 +118,21 @@ export async function load(
   if (getPlayground(kind)) return true;
   if (!Object.hasOwn(PLAYGROUND_DOMAIN_MAP, kind)) return false;
   const domain = PLAYGROUND_DOMAIN_MAP[kind];
-  let inflight = domainLoadPromises.get(domain);
+  const customLoader = typeof options?.loadScript === 'function';
+  let inflight = customLoader ? undefined : domainLoadPromises.get(domain);
   if (!inflight) {
-    const src = domainBundlePath(domain, options?.assetVersion || '216');
+    const src = domainBundlePath(domain, options?.assetVersion || '220');
     const loader = options?.loadScript || loadClassicScriptTag;
     inflight = Promise.resolve()
       .then(() => loader(src))
+      .then(() => {
+        if (!getPlayground(kind)) domainLoadPromises.delete(domain);
+      })
       .catch(error => {
         domainLoadPromises.delete(domain);
         throw error;
       });
-    domainLoadPromises.set(domain, inflight);
+    if (!customLoader) domainLoadPromises.set(domain, inflight);
   }
   await inflight;
   return Boolean(getPlayground(kind));
