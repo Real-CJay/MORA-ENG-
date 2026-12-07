@@ -1,4 +1,4 @@
-import { StrictMode, useMemo, useState } from 'react';
+import { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../../../quiz_style.css';
 import '../../../../desktop_shell.css';
@@ -164,6 +164,37 @@ function PlaygroundSandbox() {
     JSON.stringify(DEFAULT_CONFIGS['quadratic'] || {}, null, 2)
   );
   const [instanceSeed, setInstanceSeed] = useState(0);
+  const [showJson, setShowJson] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [fitMetrics, setFitMetrics] = useState<{ scale: number; w: number; h: number }>({ scale: 1, w: 0, h: 0 });
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    const content = contentRef.current;
+    if (!stage || !content) return;
+    const measure = () => {
+      const availW = Math.max(200, stage.clientWidth - 24);
+      const availH = Math.max(200, stage.clientHeight - 24);
+      const cw = content.offsetWidth || 1;
+      const ch = content.offsetHeight || 1;
+      const scale = Math.max(0.45, Math.min(1, availW / cw, availH / ch));
+      setFitMetrics(prev =>
+        Math.abs(prev.scale - scale) < 0.005 && prev.w === cw && prev.h === ch
+          ? prev
+          : { scale, w: cw, h: ch }
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(stage);
+      ro.observe(content);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [selectedKind, placement, viewportWidth, instanceSeed, configText]);
 
   const selectedEntry = catalog.find(item => item.kind === selectedKind) || catalog[0];
   const def = getPlayground(selectedKind);
@@ -200,10 +231,11 @@ function PlaygroundSandbox() {
   return (
     <main
       style={{
-        maxWidth: 1120,
+        position: 'relative',
+        maxWidth: 1360,
         height: '100vh',
         margin: '0 auto',
-        padding: '20px 20px 20px',
+        padding: '12px 16px',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
@@ -219,21 +251,21 @@ function PlaygroundSandbox() {
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 16,
-          paddingBottom: 16,
+          gap: 12,
+          paddingBottom: 10,
           borderBottom: '1px solid #EBEBEB',
-          marginBottom: 18
+          marginBottom: 12
         }}
       >
-        <div>
-          <p style={{ margin: '0 0 4px', fontSize: 12, fontWeight: 650, color: '#666', letterSpacing: '0.04em' }}>
-            MORA DEV WORKBENCH · PHASE P2.5 (POLISHED)
-          </p>
-          <h1 style={{ margin: 0, fontSize: 24, lineHeight: '30px', fontWeight: 700 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+          <h1 style={{ margin: 0, fontSize: 18, lineHeight: '24px', fontWeight: 700 }}>
             Interactive Playground Sandbox
           </h1>
+          <span style={{ fontSize: 11.5, fontWeight: 650, color: '#666', letterSpacing: '0.04em' }}>
+            PHASE P2.5 (POLISHED)
+          </span>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
           <PlaygroundPills
             label="Placement mode"
             value={placement}
@@ -252,6 +284,14 @@ function PlaygroundSandbox() {
               { value: '375px', label: 'Mobile 375px' }
             ]}
           />
+          <button
+            type="button"
+            className="mora-pg-pill"
+            aria-pressed={showJson}
+            onClick={() => setShowJson(v => !v)}
+          >
+            {showJson ? 'Hide JSON' : 'Config JSON'}
+          </button>
         </div>
       </header>
 
@@ -337,31 +377,33 @@ function PlaygroundSandbox() {
 
         <section
           style={{
-            display: 'grid',
-            alignContent: 'start',
-            gap: 18,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
             minWidth: 0,
             minHeight: 0,
             maxHeight: '100%',
-            overflowY: 'auto',
-            overscrollBehavior: 'contain',
-            paddingRight: 4
+            overflow: 'hidden'
           }}
         >
           <div
             style={{
+              flex: 1,
+              minHeight: 0,
               border: '1px solid #EBEBEB',
               borderRadius: 16,
-              padding: 16,
+              padding: 12,
               background: '#FAFAFA',
-              display: 'grid',
-              gap: 12
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+              overflow: 'hidden'
             }}
           >
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-              <div style={{ fontSize: 13 }}>
-                Placement: <strong>{placement}</strong> · Resolved reveal: <strong>{resolvedReveal}</strong>
-                {selectedEntry?.summary ? ` — ${selectedEntry.summary}` : ''}
+            <div style={{ flexShrink: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div style={{ fontSize: 12.5, color: '#475569' }}>
+                Placement: <strong>{placement}</strong> · Reveal: <strong>{resolvedReveal}</strong>
+                {fitMetrics.scale < 0.995 ? ` · Auto-fit ${Math.round(fitMetrics.scale * 100)}%` : ''}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                 {(PRESETS[selectedKind] || []).map(p => (
@@ -378,88 +420,126 @@ function PlaygroundSandbox() {
                   </button>
                 ))}
                 <button type="button" className="mora-pg-reset" onClick={resetConfig}>
-                  Reset config
+                  Reset
                 </button>
               </div>
             </div>
 
             <div
+              ref={stageRef}
               style={{
-                width: viewportWidth,
-                maxWidth: '100%',
-                margin: '0 auto',
-                transition: 'width 180ms ease'
+                flex: 1,
+                minHeight: 0,
+                overflow: 'hidden',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
               }}
             >
-              {def && validatedConfig ? (
-                <PlaygroundShellCard
-                  key={`${selectedKind}-${instanceSeed}-${resolvedReveal}`}
-                  kind={selectedKind}
-                  title={def.title}
-                  reveal={resolvedReveal}
-                  placement={placement}
-                  onReset={resetConfig}
+              <div
+                style={{
+                  width: fitMetrics.w ? fitMetrics.w * fitMetrics.scale : undefined,
+                  height: fitMetrics.h ? fitMetrics.h * fitMetrics.scale : undefined,
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'center',
+                  flexShrink: 0
+                }}
+              >
+                <div
+                  ref={contentRef}
+                  style={{
+                    width: viewportWidth,
+                    maxWidth: viewportWidth,
+                    transform: fitMetrics.scale < 0.995 ? `scale(${fitMetrics.scale})` : undefined,
+                    transformOrigin: 'top center',
+                    transition: 'width 180ms ease'
+                  }}
                 >
-                  <def.Component {...validatedConfig} reveal={resolvedReveal} placement={placement} />
-                </PlaygroundShellCard>
-              ) : !def ? (
-                <div className="mora-playground-card question-visual">
-                  <div className="mora-pg-head">
-                    <h2>{selectedKind}</h2>
-                    <span className="mora-pg-badge">Planned (Phase P1/P2)</span>
-                  </div>
-                  <p className="mq-playground-status">
-                    Domain chunk <code>playgrounds/{selectedEntry?.domain}.min.js</code> is scheduled in Phase P1/P2.
-                    The Phase P0 domain map and lazy loader already route this kind to{' '}
-                    <code>/vendor/react-question/playgrounds/{selectedEntry?.domain}.min.js</code>.
-                  </p>
+                  {def && validatedConfig ? (
+                    <PlaygroundShellCard
+                      key={`${selectedKind}-${instanceSeed}-${resolvedReveal}`}
+                      kind={selectedKind}
+                      title={def.title}
+                      reveal={resolvedReveal}
+                      placement={placement}
+                      onReset={resetConfig}
+                    >
+                      <def.Component {...validatedConfig} reveal={resolvedReveal} placement={placement} />
+                    </PlaygroundShellCard>
+                  ) : !def ? (
+                    <div className="mora-playground-card question-visual">
+                      <div className="mora-pg-head">
+                        <h2>{selectedKind}</h2>
+                        <span className="mora-pg-badge">Planned (Phase P1/P2)</span>
+                      </div>
+                      <p className="mq-playground-status">
+                        Domain chunk <code>playgrounds/{selectedEntry?.domain}.min.js</code> is scheduled in Phase P1/P2.
+                        The Phase P0 domain map and lazy loader already route this kind to{' '}
+                        <code>/vendor/react-question/playgrounds/{selectedEntry?.domain}.min.js</code>.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mq-playground-status" role="status">
+                      Fix JSON config syntax to preview.
+                    </p>
+                  )}
                 </div>
-              ) : (
-                <p className="mq-playground-status" role="status">
-                  Fix JSON config syntax to preview.
-                </p>
-              )}
+              </div>
             </div>
           </div>
 
-          <div
-            style={{
-              border: '1px solid #EBEBEB',
-              borderRadius: 16,
-              padding: 16,
-              background: '#FFFFFF',
-              display: 'grid',
-              gap: 8
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <label htmlFor="pg-config-json" style={{ fontSize: 13, fontWeight: 700 }}>
-                Config JSON (live validated)
-              </label>
-              <span style={{ fontSize: 12, color: parsed.error ? '#B91C1C' : '#15803D', fontWeight: 600 }}>
-                {parsed.error ? `Invalid JSON: ${parsed.error}` : 'Valid JSON'}
-              </span>
-            </div>
-            <textarea
-              id="pg-config-json"
-              value={configText}
-              onChange={e => setConfigText(e.currentTarget.value)}
-              rows={6}
-              spellCheck={false}
+          {showJson && (
+            <div
               style={{
-                width: '100%',
-                boxSizing: 'border-box',
-                padding: 12,
-                borderRadius: 12,
+                position: 'absolute',
+                right: 20,
+                bottom: 20,
+                width: 'min(480px, 90%)',
+                zIndex: 20,
                 border: '1px solid #D4D4D4',
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                fontSize: 12.5,
-                lineHeight: '18px',
-                background: '#FAFAFA',
-                color: '#140404'
+                borderRadius: 16,
+                padding: 14,
+                background: '#FFFFFF',
+                boxShadow: '0 16px 40px rgba(15, 23, 42, 0.16)',
+                display: 'grid',
+                gap: 8
               }}
-            />
-          </div>
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <label htmlFor="pg-config-json" style={{ fontSize: 13, fontWeight: 700 }}>
+                  Config JSON (live validated)
+                </label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 12, color: parsed.error ? '#B91C1C' : '#15803D', fontWeight: 600 }}>
+                    {parsed.error ? `Invalid JSON: ${parsed.error}` : 'Valid JSON'}
+                  </span>
+                  <button type="button" className="mora-pg-reset" onClick={() => setShowJson(false)}>
+                    Close
+                  </button>
+                </div>
+              </div>
+              <textarea
+                id="pg-config-json"
+                value={configText}
+                onChange={e => setConfigText(e.currentTarget.value)}
+                rows={7}
+                spellCheck={false}
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: 10,
+                  borderRadius: 10,
+                  border: '1px solid #D4D4D4',
+                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                  fontSize: 12,
+                  lineHeight: '17px',
+                  background: '#FAFAFA',
+                  color: '#140404'
+                }}
+              />
+            </div>
+          )}
         </section>
       </div>
     </main>
