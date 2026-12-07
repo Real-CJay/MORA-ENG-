@@ -144,8 +144,8 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
       const code = fs.readFileSync(path.join(root, cleanRel), 'utf8');
       vm.runInContext(code, dom.getInternalVMContext(), { filename: cleanRel });
     };
-    assert.equal(await window.MoraPlaygrounds.load('beam-sfd-bmd', { assetVersion: '221', loadScript: realLoader }), true);
-    assert.equal(await window.MoraPlaygrounds.load('calculus-explorer', { assetVersion: '221', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('beam-sfd-bmd', { assetVersion: '222', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('calculus-explorer', { assetVersion: '222', loadScript: realLoader }), true);
 
     for (const kind of ['beam-sfd-bmd', 'truss-2d', 'calculus-explorer', 'matrix-plane', 'complex-lab']) {
       assert.equal(window.MoraPlaygrounds.has(kind), true, `Expected loaded P1 playground ${kind}`);
@@ -328,6 +328,126 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
     assert.match(expComplexSub.textContent, /Result w2 \+ 3i/); // (3+4i) - (1+i) = 2 + 3i
 
     p15Rendered.dispose();
+
+    // Phase P2: Load materials.min.js, fluids.min.js, electrical.min.js, cs.min.js and verify reveal policy + all 11 engines
+    assert.equal(await window.MoraPlaygrounds.load('crystal-lattice-3d', { assetVersion: '222', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('metacentric-stability', { assetVersion: '222', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('ac-phasor-scope', { assetVersion: '222', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('cs-execution-lab', { assetVersion: '222', loadScript: realLoader }), true);
+
+    const p2Kinds = [
+      'crystal-lattice-3d',
+      'tensile-curve',
+      'metacentric-stability',
+      'siphon-bernoulli',
+      'fluid-free-surface',
+      'pump-system-curve',
+      'ac-phasor-scope',
+      'three-phase-compass',
+      'waveform-rms',
+      'cs-execution-lab',
+      'circular-buffer-ring'
+    ];
+    for (const kind of p2Kinds) {
+      assert.equal(window.MoraPlaygrounds.has(kind), true, `Expected loaded P2 playground ${kind}`);
+    }
+
+    const p2Rendered = renderer.renderQuestion(host, {
+      id: 'q_p2_all',
+      type: 'numeric',
+      unit: 1,
+      body: [
+        { type: 'playground', kind: 'crystal-lattice-3d', config: { lattice: 'FCC', miller: [1, 1, 1] } },
+        { type: 'playground', kind: 'tensile-curve', config: { material: 'mild-steel' } },
+        { type: 'playground', kind: 'metacentric-stability', config: { planform: 'rectangular', breadth: 6, draft: 2, kg: 2.1 } },
+        { type: 'playground', kind: 'siphon-bernoulli', config: { z1: 6, zCrest: 16.5, z2: 0 } },
+        { type: 'playground', kind: 'ac-phasor-scope', config: { topology: 'series', vRms: 100, freq: 50, R: 30, L: 127.32, C: 0 } },
+        { type: 'playground', kind: 'waveform-rms', config: { wave: 'pulse', amplitude: 10, duty: 0.25, loadR: 10 } },
+        { type: 'playground', kind: 'cs-execution-lab', config: { preset: 'factorial-stack', n: 4 } }
+      ],
+      explanation: [
+        { type: 'playground', kind: 'crystal-lattice-3d', config: { lattice: 'FCC', miller: [1, 1, 1], fullSizeAtoms: false } },
+        { type: 'playground', kind: 'tensile-curve', config: { material: 'mild-steel' } },
+        { type: 'playground', kind: 'metacentric-stability', config: { planform: 'rectangular', breadth: 6, length: 12, height: 4, draft: 2, kg: 2.1 } },
+        { type: 'playground', kind: 'metacentric-stability', config: { planform: 'elliptical', breadth: 6, length: 12, height: 4, draft: 2, kg: 2.1 } },
+        { type: 'playground', kind: 'siphon-bernoulli', config: { z1: 6, zCrest: 16.5, z2: 0 } },
+        { type: 'playground', kind: 'fluid-free-surface', config: { mode: 'linear', width: 2, height: 1.5, depth: 0.9, ax: 9.81, az: 0 } },
+        { type: 'playground', kind: 'pump-system-curve', config: { shutoffHead: 40, pumpCoeff: 0.04, staticHead: 12, frictionCoeff: 0.03, arrangement: 'single' } },
+        { type: 'playground', kind: 'ac-phasor-scope', config: { topology: 'series', vRms: 100, freq: 50, R: 30, L: 127.32395, C: 0 } },
+        { type: 'playground', kind: 'three-phase-compass', config: { connection: 'star', sequence: 'ABC', vPhase: 230, zMag: 23, zAngleDeg: 30, unbalanceB: 1.5 } },
+        { type: 'playground', kind: 'waveform-rms', config: { wave: 'pulse', amplitude: 10, dcOffset: 0, duty: 0.25, loadR: 10 } },
+        { type: 'playground', kind: 'cs-execution-lab', config: { preset: 'factorial-stack', n: 4 } },
+        { type: 'playground', kind: 'circular-buffer-ring', config: { capacity: 4, initialItems: ['A', 'B', 'C'], head: 0, policy: 'drop-on-full' } }
+      ],
+      answer: { mode: 'numeric', value: 24, tolerance: 0 }
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    // Setup-only prompt guards (no solutions leaked in body)
+    assert.doesNotMatch(host.querySelector('.mq-question-body [data-playground-kind="crystal-lattice-3d"]').textContent, /APF|Planar Density|0\.740/);
+    assert.doesNotMatch(host.querySelector('.mq-question-body [data-playground-kind="tensile-curve"]').textContent, /UTS|0\.2% Proof|Resilience/);
+    assert.doesNotMatch(host.querySelector('.mq-question-body [data-playground-kind="metacentric-stability"]').textContent, /BM = I\/V|Stable equilibrium/);
+    assert.doesNotMatch(host.querySelector('.mq-question-body [data-playground-kind="siphon-bernoulli"]').textContent, /Cavitation at crest|No cavitation|Flow rate Q/);
+    assert.doesNotMatch(host.querySelector('.mq-question-body [data-playground-kind="ac-phasor-scope"]').textContent, /Impedance \|Z\||Current I_rms/);
+    assert.doesNotMatch(host.querySelector('.mq-question-body [data-playground-kind="waveform-rms"]').textContent, /RMS V_rms|Avg Power/);
+    assert.doesNotMatch(host.querySelector('.mq-question-body [data-playground-kind="cs-execution-lab"]').textContent, /Final Output|24/);
+
+    // Explanation explore benchmarks for all 11 P2 engines
+    const expCrystal = host.querySelector('.mq-explanation [data-playground-kind="crystal-lattice-3d"]');
+    assert.match(expCrystal.textContent, /APF0\.740/);
+    assert.match(expCrystal.textContent, /0\.289 \/ R²/);
+    const fullSizeToggle = [...expCrystal.querySelectorAll('button')].find(b => b.textContent === 'Full-size touching atoms');
+    assert.ok(fullSizeToggle);
+    assert.equal(fullSizeToggle.getAttribute('aria-pressed'), 'false');
+    fullSizeToggle.click();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(fullSizeToggle.getAttribute('aria-pressed'), 'true');
+
+    const expTensile = host.querySelector('.mq-explanation [data-playground-kind="tensile-curve"]');
+    assert.match(expTensile.textContent, /200 GPa/);
+    assert.match(expTensile.textContent, /420 MPa/);
+
+    const expMeta = host.querySelectorAll('.mq-explanation [data-playground-kind="metacentric-stability"]');
+    assert.equal(expMeta.length, 2);
+    assert.match(expMeta[0].textContent, /BM = I\/V1\.5 m/);
+    assert.match(expMeta[0].textContent, /Stable equilibrium/);
+    assert.match(expMeta[1].textContent, /BM = I\/V1\.125 m/);
+
+    const expSiphon = host.querySelector('.mq-explanation [data-playground-kind="siphon-bernoulli"]');
+    assert.match(expSiphon.textContent, /Cavitation at crest!/);
+
+    const expFree = host.querySelector('.mq-explanation [data-playground-kind="fluid-free-surface"]');
+    assert.match(expFree.textContent, /Surface Angle θ45°/);
+
+    const expPump = host.querySelector('.mq-explanation [data-playground-kind="pump-system-curve"]');
+    assert.match(expPump.textContent, /Duty Flow Q\*20 L\/s/);
+    assert.match(expPump.textContent, /Duty Head H\*24 m/);
+
+    const expAc = host.querySelector('.mq-explanation [data-playground-kind="ac-phasor-scope"]');
+    assert.match(expAc.textContent, /Impedance \|Z\|50 Ω/);
+    assert.match(expAc.textContent, /Current I_rms2 A/);
+
+    const exp3p = host.querySelector('.mq-explanation [data-playground-kind="three-phase-compass"]');
+    assert.match(exp3p.textContent, /Line Voltage V_L398\.37 V/);
+    assert.doesNotMatch(exp3p.textContent, /Neutral I_N0 A/);
+
+    const expWave = host.querySelector('.mq-explanation [data-playground-kind="waveform-rms"]');
+    assert.match(expWave.textContent, /Average V_avg2\.5 V/);
+    assert.match(expWave.textContent, /RMS V_rms5 V/);
+    assert.match(expWave.textContent, /Avg Power P_avg2\.5 W/);
+
+    const expCs = host.querySelector('.mq-explanation [data-playground-kind="cs-execution-lab"]');
+    assert.match(expCs.textContent, /Final Output24/);
+
+    const expRing = host.querySelector('.mq-explanation [data-playground-kind="circular-buffer-ring"]');
+    const enqBtn = [...expRing.querySelectorAll('button')].find(b => b.textContent === '+ Enqueue');
+    assert.ok(enqBtn);
+    enqBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.match(expRing.textContent, /\(3 \+ 1\) % 4 = 0 \(wrapped!\)/);
+
+    p2Rendered.dispose();
   } finally {
     delete globalThis.window;
     delete globalThis.document;

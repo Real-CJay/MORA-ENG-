@@ -7,9 +7,20 @@ import { PlaygroundPills, PlaygroundShellCard } from './PlaygroundShell';
 import { getCatalog, getPlayground, registerPlayground, resolveReveal } from './registry';
 import { MECHANICS_PLAYGROUNDS } from './domains/mechanics';
 import { MATH_PLAYGROUNDS } from './domains/math';
+import { MATERIALS_PLAYGROUNDS } from './domains/materials';
+import { FLUIDS_PLAYGROUNDS } from './domains/fluids';
+import { ELECTRICAL_PLAYGROUNDS } from './domains/electrical';
+import { CS_PLAYGROUNDS } from './domains/cs';
 import type { PlaygroundPlacement } from './types';
 
-for (const def of [...MECHANICS_PLAYGROUNDS, ...MATH_PLAYGROUNDS]) {
+for (const def of [
+  ...MECHANICS_PLAYGROUNDS,
+  ...MATH_PLAYGROUNDS,
+  ...MATERIALS_PLAYGROUNDS,
+  ...FLUIDS_PLAYGROUNDS,
+  ...ELECTRICAL_PLAYGROUNDS,
+  ...CS_PLAYGROUNDS
+]) {
   registerPlayground(def);
 }
 
@@ -52,7 +63,18 @@ const DEFAULT_CONFIGS: Record<string, Record<string, unknown>> = {
     rhs: [3, 9, 6, 9],
     view: 'rref'
   },
-  'complex-lab': { mode: 'polar', z1: [1.5, 1.5], z2: [1, 1], operation: 'multiply', n: 5, mapFn: 'z^2', snapTargets: [[0, 0], [1, 0], [0, 1], [2, 2]] }
+  'complex-lab': { mode: 'polar', z1: [1.5, 1.5], z2: [1, 1], operation: 'multiply', n: 5, mapFn: 'z^2', snapTargets: [[0, 0], [1, 0], [0, 1], [2, 2]] },
+  'crystal-lattice-3d': { lattice: 'FCC', miller: [1, 1, 1], fullSizeAtoms: false },
+  'tensile-curve': { material: 'mild-steel', showOffset: true, showTrueCurve: false, showAreas: false, showUnload: true },
+  'metacentric-stability': { planform: 'rectangular', breadth: 6, length: 12, height: 4, draft: 2, kg: 2.1, heelDeg: 10 },
+  'siphon-bernoulli': { z1: 6, zCrest: 9, z2: 1, diameter: 0.1, nozzleDiameter: 0.1, frictionFactor: 0.02 },
+  'fluid-free-surface': { mode: 'linear', width: 2, height: 1.5, depth: 0.9, ax: 4.905, az: 0 },
+  'pump-system-curve': { shutoffHead: 40, pumpCoeff: 0.04, staticHead: 12, frictionCoeff: 0.03, speedRatio: 1.0, arrangement: 'single' },
+  'ac-phasor-scope': { topology: 'series', vRms: 120, freq: 50, R: 40, L: 150, C: 100 },
+  'three-phase-compass': { connection: 'star', sequence: 'ABC', vPhase: 230, zMag: 23, zAngleDeg: 30, unbalanceB: 1.0 },
+  'waveform-rms': { wave: 'pulse', amplitude: 10, dcOffset: 0, duty: 0.25, periodMs: 10, loadR: 10, showSquared: true },
+  'cs-execution-lab': { preset: 'binary-search', array: [3, 7, 11, 15, 19, 24, 31, 42], target: 24 },
+  'circular-buffer-ring': { capacity: 6, initialItems: ['A', 'B', 'C'], head: 0, policy: 'drop-on-full', script: ['ENQ:D', 'ENQ:E', 'DEQ', 'ENQ:F', 'ENQ:G'] }
 };
 
 const PRESETS: Record<string, { label: string; config: Record<string, unknown> }[]> = {
@@ -80,6 +102,56 @@ const PRESETS: Record<string, { label: string; config: Record<string, unknown> }
     { label: 'Snap + Polar Ops', config: DEFAULT_CONFIGS['complex-lab'] },
     { label: '5th Roots Polygon', config: { mode: 'roots', z1: [2, 2], n: 5 } },
     { label: 'Conformal w = z²', config: { mode: 'conformal', mapFn: 'z^2' } }
+  ],
+  'crystal-lattice-3d': [
+    { label: 'FCC (111)', config: DEFAULT_CONFIGS['crystal-lattice-3d'] },
+    { label: 'BCC (110) Touching', config: { lattice: 'BCC', miller: [1, 1, 0], fullSizeAtoms: true } },
+    { label: 'HCP Unit Cell', config: { lattice: 'HCP', miller: [0, 0, 1], fullSizeAtoms: true } }
+  ],
+  'tensile-curve': [
+    { label: 'Mild Steel', config: DEFAULT_CONFIGS['tensile-curve'] },
+    { label: 'Brittle Cast Iron', config: { material: 'cast-iron', showOffset: true, showAreas: true } }
+  ],
+  'metacentric-stability': [
+    { label: 'Rectangular Stable', config: DEFAULT_CONFIGS['metacentric-stability'] },
+    { label: 'Elliptical Hull', config: { planform: 'elliptical', breadth: 6, length: 12, height: 4, draft: 2, kg: 2.1, heelDeg: 10 } },
+    { label: 'Unstable High KG', config: { planform: 'rectangular', breadth: 4, length: 10, height: 4, draft: 2, kg: 3.1, heelDeg: 8 } }
+  ],
+  'siphon-bernoulli': [
+    { label: 'Safe Siphon', config: DEFAULT_CONFIGS['siphon-bernoulli'] },
+    { label: 'Cavitation Crest', config: { z1: 6, zCrest: 16.5, z2: 0, diameter: 0.1, nozzleDiameter: 0.1, frictionFactor: 0.02 } }
+  ],
+  'fluid-free-surface': [
+    { label: 'Linear 45° Tilt', config: { mode: 'linear', width: 2, height: 1.5, depth: 0.9, ax: 9.81, az: 0 } },
+    { label: 'Forced Vortex', config: { mode: 'vortex', width: 2, height: 1.5, depth: 0.9, omega: 7 } }
+  ],
+  'pump-system-curve': [
+    { label: 'Single Pump', config: DEFAULT_CONFIGS['pump-system-curve'] },
+    { label: '2 in Parallel', config: { shutoffHead: 40, pumpCoeff: 0.04, staticHead: 12, frictionCoeff: 0.03, arrangement: 'parallel' } },
+    { label: '2 in Series', config: { shutoffHead: 40, pumpCoeff: 0.04, staticHead: 25, frictionCoeff: 0.03, arrangement: 'series' } }
+  ],
+  'ac-phasor-scope': [
+    { label: 'Series RLC', config: DEFAULT_CONFIGS['ac-phasor-scope'] },
+    { label: 'Parallel RLC', config: { topology: 'parallel', vRms: 120, freq: 50, R: 40, L: 150, C: 100 } }
+  ],
+  'three-phase-compass': [
+    { label: 'Balanced Star (Y)', config: DEFAULT_CONFIGS['three-phase-compass'] },
+    { label: 'Unbalanced Star', config: { connection: 'star', sequence: 'ABC', vPhase: 230, zMag: 23, zAngleDeg: 30, unbalanceB: 1.5 } },
+    { label: 'Delta (Δ)', config: { connection: 'delta', sequence: 'ABC', vPhase: 400, zMag: 40, zAngleDeg: 25, unbalanceB: 1.0 } }
+  ],
+  'waveform-rms': [
+    { label: '25% Duty Pulse', config: DEFAULT_CONFIGS['waveform-rms'] },
+    { label: 'Sawtooth Wave', config: { wave: 'sawtooth', amplitude: 12, dcOffset: 0, loadR: 12, showSquared: true } },
+    { label: 'Half-Wave Rectified', config: { wave: 'half-wave', amplitude: 20, dcOffset: 0, loadR: 20, showSquared: true } }
+  ],
+  'cs-execution-lab': [
+    { label: 'Binary Search', config: DEFAULT_CONFIGS['cs-execution-lab'] },
+    { label: 'Factorial Call Stack', config: { preset: 'factorial-stack', n: 4 } },
+    { label: 'Bubble Sort Pass', config: { preset: 'bubble-pass', array: [9, 4, 7, 2, 5] } }
+  ],
+  'circular-buffer-ring': [
+    { label: 'Wrap-Around Script', config: DEFAULT_CONFIGS['circular-buffer-ring'] },
+    { label: 'Overwrite Oldest', config: { capacity: 4, initialItems: ['A', 'B', 'C'], head: 0, policy: 'overwrite-oldest' } }
   ]
 };
 
@@ -149,7 +221,7 @@ function PlaygroundSandbox() {
       >
         <div>
           <p style={{ margin: '0 0 4px', fontSize: 12, fontWeight: 650, color: '#666', letterSpacing: '0.04em' }}>
-            MORA DEV WORKBENCH · PHASE P1.5
+            MORA DEV WORKBENCH · PHASE P2 (ALL 17 ENGINES)
           </p>
           <h1 style={{ margin: 0, fontSize: 24, lineHeight: '30px', fontWeight: 700 }}>
             Interactive Playground Sandbox

@@ -26,10 +26,10 @@ Domain-specific physics and math engines live in lazy domain bundles under `/ven
 - **Core (`playgrounds.min.js`):** `quadratic`, `epsilon-delta`, `riemann-sum`, `flowchart-trace`, `register-addition`, `complex-plane`
 - **Mechanics (`mechanics.min.js`, Phase P1):** `beam-sfd-bmd` (point/UDL/UVL/end-moment beam solver), `truss-2d` (nodal equilibrium + Method-of-Sections cut overlay)
 - **Mathematics (`math.min.js`, Phase P1):** `calculus-explorer` (Darboux/Riemann/tangent/epsilon-delta), `matrix-plane`, `complex-lab` (Argand, Euler unit circle, roots of unity, Cauchy–Riemann grid)
-- **Materials (`materials.min.js`, Phase P2):** `crystal-lattice-3d` (with Miller/corner-midpoint plane slicing, 2D atomic cross-section, and a `fullSizeAtoms` toggle), `tensile-curve`
-- **Fluids (`fluids.min.js`, Phase P2):** `metacentric-stability` (elliptical/rectangular planform & load-shift tilt), `siphon-bernoulli` (nozzle, friction head loss, cavitation threshold), `fluid-free-surface`, `pump-system-curve`
-- **Electrical (`electrical.min.js`, Phase P2):** `ac-phasor-scope`, `three-phase-compass`, `waveform-rms` (square/pulse/sawtooth RMS & average power)
-- **Computer Science (`cs.min.js`, Phase P2):** `cs-execution-lab`, `circular-buffer-ring`
+- **Materials (`materials.min.js`, Phase P2 — implemented):** `crystal-lattice-3d` (with Miller/corner-midpoint plane slicing, 2D atomic cross-section, and a `fullSizeAtoms` toggle), `tensile-curve`
+- **Fluids (`fluids.min.js`, Phase P2 — implemented):** `metacentric-stability` (elliptical/rectangular planform & load-shift tilt), `siphon-bernoulli` (nozzle, friction head loss, cavitation threshold), `fluid-free-surface`, `pump-system-curve`
+- **Electrical (`electrical.min.js`, Phase P2 — implemented):** `ac-phasor-scope`, `three-phase-compass`, `waveform-rms` (square/pulse/sawtooth RMS & average power)
+- **Computer Science (`cs.min.js`, Phase P2 — implemented):** `cs-execution-lab`, `circular-buffer-ring`
 
 ## Local Playground Sandbox
 

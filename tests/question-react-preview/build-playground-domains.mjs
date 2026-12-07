@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 
-const DOMAINS = ['mechanics', 'math'];
+const DOMAINS = ['mechanics', 'math', 'materials', 'fluids', 'electrical', 'cs'];
 
 for (const domain of DOMAINS) {
   console.log(`Building playground domain bundle: ${domain}`);
