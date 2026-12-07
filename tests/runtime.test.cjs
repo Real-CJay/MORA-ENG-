@@ -983,3 +983,32 @@ test('visibleQuestionContext suppresses redundant figure-reference text when a d
   assert.equal(c.visibleQuestionContext({ context: 'Reference for Q28-Q31 (2010): Figure 1 periodic table.' }), 'Reference for Q28-Q31 (2010): Figure 1 periodic table.');
   assert.equal(c.visibleQuestionContext({ img: 'fig1.png', context: 'Given a beam of length L = 4 m with uniform load w.' }), 'Given a beam of length L = 4 m with uniform load w.');
 });
+
+test('computeNewlyUnlockedAchievements only unlocks real crossed achievements for confirmed signed-in snapshots', () => {
+  const c = vm.createContext({});
+  vm.runInContext(section(app, 'function computeNewlyUnlockedAchievements(', 'function currentQuizLoadingCopy('), c);
+  const baseAchievements = [
+    { id: 'first_quiz', title: 'First Quiz', desc: 'Complete your first quiz.', target: 1, metric: 'totalQuizzes', unlocked: true },
+    { id: 'perfect_score', title: 'First Perfect Score', desc: 'Score 100%.', target: 1, metric: 'perfectScores', unlocked: false },
+    { id: 'q100', title: '100 Questions', desc: 'Answer 100 questions.', target: 100, metric: 'totalQuestions', unlocked: false },
+    { id: 'master_math', title: 'Math Master', desc: '85% after 100.', target: 1, metric: 'master_math', unlocked: false }
+  ];
+  const snap = {
+    totals: { totalQuizzes: 5, totalQuestions: 97, totalCorrect: 85, longestStreak: 2, currentStreak: 2 },
+    sessions: [],
+    bySubject: { math: { attempted: 97, correct: 85 } },
+    achievements: baseAchievements
+  };
+  // Guests never unlock badges
+  assert.deepEqual([...c.computeNewlyUnlockedAchievements({ signedIn: false, snap, score: 3, total: 3, pct: 100, subjectKey: 'math' })], []);
+  // Unloaded snapshot never fabricates badges
+  assert.deepEqual([...c.computeNewlyUnlockedAchievements({ signedIn: true, snap: null, score: 3, total: 3, pct: 100, subjectKey: 'math' })], []);
+  // Ordinary quiz crossing no new threshold returns empty
+  assert.deepEqual([...c.computeNewlyUnlockedAchievements({ signedIn: true, snap, score: 1, total: 2, pct: 50, subjectKey: 'math' })], []);
+  // Crossing perfect_score, q100, and master_math returns only those 3 (never re-awards first_quiz)
+  const unlocked = [...c.computeNewlyUnlockedAchievements({ signedIn: true, snap, score: 3, total: 3, pct: 100, subjectKey: 'math' })];
+  assert.deepEqual(unlocked.map(b => b.id), ['perfect_score', 'q100', 'master_math']);
+  // Already-celebrated IDs are never repeated before cache refresh
+  const celebrated = new Set(['perfect_score', 'q100', 'master_math']);
+  assert.deepEqual([...c.computeNewlyUnlockedAchievements({ signedIn: true, snap, celebratedIds: celebrated, score: 3, total: 3, pct: 100, subjectKey: 'math' })], []);
+});

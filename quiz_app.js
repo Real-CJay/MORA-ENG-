@@ -1574,10 +1574,30 @@ function submitExamConfirm() {
 window.submitExamConfirm = submitExamConfirm;
 
 function snapshotPreQuizCelebrationBaseline() {
+  const owner = typeof getUserId === 'function' ? getUserId() : null;
+  if (state._celebratedAchievementOwner !== owner) {
+    state._celebratedAchievementOwner = owner;
+    state._celebratedAchievementIds = new Set();
+  }
   const snap = typeof _learningSnapshotCache !== 'undefined' ? _learningSnapshotCache : null;
-  state._preQuizUnlockedIds = new Set(
-    (snap?.achievements || []).filter(a => a.unlocked).map(a => a.id)
-  );
+  if (snap && Array.isArray(snap.achievements)) {
+    state._preQuizUnlockedIds = new Set(snap.achievements.filter(a => a.unlocked).map(a => a.id));
+    state._preQuizSnapshotConfirmed = true;
+  } else {
+    state._preQuizUnlockedIds = new Set();
+    state._preQuizSnapshotConfirmed = false;
+    if (typeof isLoggedIn === 'function' && isLoggedIn() && typeof dbLoadLearningSnapshot === 'function') {
+      const startOwner = owner;
+      dbLoadLearningSnapshot().then(loaded => {
+        if (!loaded || !Array.isArray(loaded.achievements)) return;
+        if ((typeof getUserId === 'function' ? getUserId() : null) !== startOwner) return;
+        if (!state._preQuizSnapshotConfirmed) {
+          state._preQuizUnlockedIds = new Set(loaded.achievements.filter(a => a.unlocked).map(a => a.id));
+          state._preQuizSnapshotConfirmed = true;
+        }
+      }).catch(() => {});
+    }
+  }
   const sub = typeof subj === 'function' ? subj() : null;
   const bySub = snap?.bySubject?.[state.currentSubject];
   if (bySub && Number.isFinite(bySub.attempted)) {
@@ -1587,6 +1607,68 @@ function snapshotPreQuizCelebrationBaseline() {
   } else {
     state._preQuizSolvedCount = 0;
   }
+}
+
+function computeNewlyUnlockedAchievements({ signedIn, snap, prevUnlockedIds, celebratedIds, subjectKey, appMode, score, total, pct }) {
+  if (!signedIn || !snap || !Array.isArray(snap.achievements)) return [];
+  const alreadyUnlocked = new Set();
+  for (const a of snap.achievements) {
+    if (a?.unlocked) alreadyUnlocked.add(a.id);
+  }
+  if (prevUnlockedIds) {
+    for (const id of prevUnlockedIds) alreadyUnlocked.add(id);
+  }
+  if (celebratedIds) {
+    for (const id of celebratedIds) alreadyUnlocked.add(id);
+  }
+
+  const prevTotalQ = Number(snap.totals?.totalQuestions) || 0;
+  const prevTotalCorrect = Number(snap.totals?.totalCorrect) || 0;
+  const autoTotal = Math.max(0, Number(total) || 0);
+  const autoCorrect = Math.max(0, Number(score) || 0);
+  const nextTotalQuizzes = (Number(snap.totals?.totalQuizzes) || 0) + 1;
+  const nextTotalQuestions = prevTotalQ + autoTotal;
+  const nextTotalCorrect = prevTotalCorrect + autoCorrect;
+  const nextAccuracy = nextTotalQuestions > 0 ? Math.round((nextTotalCorrect / nextTotalQuestions) * 100) : 0;
+
+  const prevLongestStreak = Number(snap.totals?.longestStreak) || 0;
+  const prevCurrentStreak = Number(snap.totals?.currentStreak) || 0;
+  const now = new Date();
+  const todayKey = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  const practicedToday = Array.isArray(snap.sessions) && snap.sessions.some(r => {
+    const d = new Date(r?.completed_at);
+    if (!Number.isFinite(d.getTime())) return false;
+    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-') === todayKey;
+  });
+  const nextCurrentStreak = practicedToday ? prevCurrentStreak : prevCurrentStreak + 1;
+  const nextLongestStreak = Math.max(prevLongestStreak, nextCurrentStreak);
+
+  const subPrev = snap.bySubject?.[subjectKey];
+  const subNextAttempted = (Number(subPrev?.attempted) || 0) + autoTotal;
+  const subNextCorrect = (Number(subPrev?.correct) || 0) + autoCorrect;
+  const subNextAcc = subNextAttempted > 0 ? Math.round((subNextCorrect / subNextAttempted) * 100) : 0;
+
+  const metrics = {
+    totalQuizzes: nextTotalQuizzes,
+    totalQuestions: nextTotalQuestions,
+    accuracy: nextAccuracy,
+    longestStreak: nextLongestStreak,
+    perfectScores: (autoTotal > 0 && autoCorrect === autoTotal && pct === 100) ? 1 : 0,
+    fullPapers: appMode === 'fullpaper' ? 1 : 0
+  };
+  if (subjectKey) {
+    metrics['master_' + subjectKey] = (subNextAttempted >= 100 && subNextAcc >= 85) ? 1 : 0;
+  }
+
+  const unlocked = [];
+  for (const a of snap.achievements) {
+    if (!a || a.unlocked || alreadyUnlocked.has(a.id)) continue;
+    const nextVal = Number(metrics[a.metric] || 0);
+    if (a.target > 0 && nextVal >= a.target) {
+      unlocked.push({ id: a.id, title: a.title, desc: a.desc, group: a.group });
+    }
+  }
+  return unlocked;
 }
 
 function currentQuizLoadingCopy() {
@@ -1640,27 +1722,26 @@ function launchPostQuizCelebration({ isV2, exam, score, total, pct, manualComple
     ? `${topicLabel} mastery is strengthening`
     : 'Smart Practice will prioritize missed concepts next';
 
+  const signedIn = typeof isLoggedIn === 'function' && isLoggedIn();
   const prevUnlocked = state._preQuizUnlockedIds instanceof Set ? state._preQuizUnlockedIds : new Set();
-  const catalog = typeof LEARNING_ACHIEVEMENTS !== 'undefined' && Array.isArray(LEARNING_ACHIEVEMENTS) ? LEARNING_ACHIEVEMENTS : [];
-  const nextTotalQuizzes = (Number(snap?.totals?.totalQuizzes) || 0) + 1;
-  const nextTotalQuestions = prevTotalQ + newSolvedCount;
-  const unlockedBadges = [];
-  for (const a of catalog) {
-    if (prevUnlocked.has(a.id)) continue;
-    let earned = false;
-    if (a.id === 'first_quiz' && nextTotalQuizzes >= 1) earned = true;
-    else if (a.id === 'perfect_score' && pct === 100 && total > 0) earned = true;
-    else if (a.id === 'first_full_paper' && isPaper) earned = true;
-    else if (a.id === 'q100' && nextTotalQuestions >= 100) earned = true;
-    else if (a.id === 'q500' && nextTotalQuestions >= 500) earned = true;
-    else if (a.id === 'q1000' && nextTotalQuestions >= 1000) earned = true;
-    else if (a.id === 'streak3' && streakDays >= 3) earned = true;
-    else if (a.id === 'streak7' && streakDays >= 7) earned = true;
-    else if (a.id === 'streak30' && streakDays >= 30) earned = true;
-    if (earned) unlockedBadges.push({ id: a.id, title: a.title, desc: a.desc, group: a.group });
-  }
-  const totalBadgesCount = catalog.length || 16;
-  const totalBadgesUnlocked = Math.min(totalBadgesCount, prevUnlocked.size + unlockedBadges.length);
+  const celebratedIds = state._celebratedAchievementIds instanceof Set ? state._celebratedAchievementIds : new Set();
+  const unlockedBadges = computeNewlyUnlockedAchievements({
+    signedIn,
+    snap,
+    prevUnlockedIds: prevUnlocked,
+    celebratedIds,
+    subjectKey: state.currentSubject,
+    appMode: state.appMode,
+    score,
+    total,
+    pct
+  });
+  for (const b of unlockedBadges) celebratedIds.add(b.id);
+  const totalBadgesCount = snap?.achievements?.length || 16;
+  const confirmedUnlockedCount = Array.isArray(snap?.achievements)
+    ? snap.achievements.filter(a => a.unlocked).length
+    : prevUnlocked.size;
+  const totalBadgesUnlocked = Math.min(totalBadgesCount, confirmedUnlockedCount + unlockedBadges.length);
 
   window.MoraCelebrationController.showPostQuizCelebration({
     studentName,
@@ -2441,8 +2522,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=229'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=229') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=230'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=230') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -5230,7 +5311,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=229');
+    const renderer=await import('/js/question_renderer.js?v=230');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -7765,8 +7846,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=229'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=229') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=230'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=230') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -7955,7 +8036,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=229').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=230').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -8042,7 +8123,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=229'),
+    Promise.all([import('/js/question_renderer.js?v=230'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||
