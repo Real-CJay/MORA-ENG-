@@ -2441,8 +2441,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=228'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=228') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=229'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=229') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -2531,6 +2531,18 @@ function v2FlagOptionsData() {
   });
 }
 
+function shouldSuppressDiagramContext(q) {
+  if (!q?.img || !q?.context) return false;
+  const ctx = String(q.context).trim();
+  if (!ctx) return true;
+  return /^(?:Reference\s+for\s+Q|Figure\s*\d*\s*[:\-–]|Fig\.?\s*\d*\s*[:\-–])/i.test(ctx);
+}
+
+function visibleQuestionContext(q) {
+  if (!q?.context || shouldSuppressDiagramContext(q)) return '';
+  return q.context;
+}
+
 function buildLegacyQuizProps() {
   const q = state.questions[state.current];
   const modeMeta = getQuizModeMeta();
@@ -2546,7 +2558,7 @@ function buildLegacyQuizProps() {
   }
   const blockRenderPlan = window.MoraQuestionRenderBridge?.prepareActiveQuestion?.(q) || {};
   const figureHtml = renderStudyFigure(q);
-  const flatBody = `${q.context ? `<div class="q-context mora-question-source"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}<div class="q-text">${formatQuestionText(q.text)}</div>`;
+  const flatBody = `${(typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context) ? `<div class="q-context mora-question-source"><pre>${renderLegacyHTML(cleanDisplayText((typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context)))}</pre></div>` : ''}<div class="q-text">${formatQuestionText(q.text)}</div>`;
   const flatExp = renderLegacyHTML(cleanDisplayText(q.exp));
   const prevRow = answerHistory[q.id];
   return {
@@ -2667,7 +2679,7 @@ function buildLegacyExamProps() {
       const globalNum = globalStart + pIdx + 1;
       const plan = blockBridge?.prepareExamQuestion?.(q, `exam-${globalNum}-${q.id || 'question'}`) || {};
       const figureHtml = renderStudyFigure(q);
-      const flatBody = `${q.context ? `<div class="q-context mora-question-source"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}<div class="q-text">${formatQuestionText(q.text)}</div>`;
+      const flatBody = `${(typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context) ? `<div class="q-context mora-question-source"><pre>${renderLegacyHTML(cleanDisplayText((typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context)))}</pre></div>` : ''}<div class="q-text">${formatQuestionText(q.text)}</div>`;
       return {
         id: q.id,
         globalNum,
@@ -2729,7 +2741,7 @@ function buildLegacyResultsProps() {
       const plan = blockBridge?.prepareResultReviewQuestion?.(q, `results-review-${i}-${q.id || 'question'}`) || {};
       const figureImg = q.img ? `<div class="mora-review-figure"><img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}"></div>` : '';
       const rawSingle = cleanDisplayText(q.text).replace(/\n/g, ' ');
-      const flatBody = `${q.context ? `<div class="q-context"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}${plan.hasBody ? figureImg : ''}<div>${renderLegacyHTML(rawSingle)}</div>`;
+      const flatBody = `${(typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context) ? `<div class="q-context"><pre>${renderLegacyHTML(cleanDisplayText((typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context)))}</pre></div>` : ''}${plan.hasBody ? figureImg : ''}<div>${renderLegacyHTML(rawSingle)}</div>`;
       return {
         key: `${q.id || 'item'}-${i}`,
         correct: !!r.correct,
@@ -4399,7 +4411,7 @@ function renderQuiz() {
   const blockRenderKey = escapeHTML(blockRenderPlan.key || '');
   const figureHtml = renderStudyFigure(q);
   const flatQuestionBodyHtml = `
-    ${q.context ? `<div class="q-context mora-question-source"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
+    ${(typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context) ? `<div class="q-context mora-question-source"><pre>${renderLegacyHTML(cleanDisplayText((typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context)))}</pre></div>` : ''}
     <div class="q-text">${formattedText}</div>
   `;
   const questionBodyHtml = blockRenderPlan.hasBody
@@ -4498,7 +4510,7 @@ function renderResults() {
               title="Click to enlarge">
           </div>` : '';
         const flatQuestionBodyHtml = `
-          ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
+          ${(typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context) ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${renderLegacyHTML(cleanDisplayText((typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context)))}</pre></div>` : ''}
           ${imageHtml}
           <div>${renderLegacyHTML(cleanDisplayText(q.text).replace(/\n/g,' '))}</div>
         `;
@@ -5218,7 +5230,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=228');
+    const renderer=await import('/js/question_renderer.js?v=229');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -5465,7 +5477,7 @@ function renderDirectoryResults() {
       ? `<button class="directory-image-btn" data-image="${escapeHTML(rootAssetPath(q.img))}" onclick="openImgViewer(this.dataset.image)">Open image</button>`
       : '';
     const flatQuestionBodyHtml = `
-      ${q.context ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
+      ${(typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context) ? `<div class="q-context" style="margin-bottom:0.6rem;"><pre>${renderLegacyHTML(cleanDisplayText((typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context)))}</pre></div>` : ''}
       ${imageButtonHtml}
       <div>${renderTextBlock(q.text)}</div>
     `;
@@ -5966,7 +5978,7 @@ function renderExamQuiz() {
     const blockRenderKey = escapeHTML(blockRenderPlan.key || '');
     const figureHtml = renderStudyFigure(q);
     const flatQuestionBodyHtml = `
-      ${q.context ? `<div class="q-context mora-question-source"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
+      ${(typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context) ? `<div class="q-context mora-question-source"><pre>${renderLegacyHTML(cleanDisplayText((typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context)))}</pre></div>` : ''}
       <div class="q-text">${formatQuestionText(q.text)}</div>
     `;
     const questionBodyHtml = blockRenderPlan.hasBody
@@ -6052,7 +6064,7 @@ function renderViewAll() {
     const blockRenderPlan = blockBridge?.prepareViewAllQuestion?.(q, `view-all-${i}-${q.id || 'question'}`) || {};
     const blockRenderKey = escapeHTML(blockRenderPlan.key || '');
     const flatQuestionBodyHtml = `
-      ${q.context ? `<div class="q-context" style="margin-bottom:0.7rem;"><pre>${renderLegacyHTML(cleanDisplayText(q.context))}</pre></div>` : ''}
+      ${(typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context) ? `<div class="q-context" style="margin-bottom:0.7rem;"><pre>${renderLegacyHTML(cleanDisplayText((typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context)))}</pre></div>` : ''}
       ${q.img ? `<div style="margin-bottom:0.8rem;text-align:center;">
         <img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}"
           style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid var(--border);background:#fff;padding:6px;cursor:zoom-in;"
@@ -7753,8 +7765,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=228'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=228') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=229'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=229') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -7943,7 +7955,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=228').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=229').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -8030,7 +8042,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=228'),
+    Promise.all([import('/js/question_renderer.js?v=229'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

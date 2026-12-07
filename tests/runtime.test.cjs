@@ -974,3 +974,12 @@ test('Stage U1 routes /signin and /signup cleanly and restores app route on Back
  assert.equal(mounts.length,mountsBeforeLoggedIn);
  assert.equal(loc.pathname,'/');
 });
+
+test('visibleQuestionContext suppresses redundant figure-reference text when a diagram is shown', () => {
+  const c = vm.createContext({});
+  vm.runInContext(section(app, 'function shouldSuppressDiagramContext(', 'function buildLegacyQuizProps('), c);
+  assert.equal(c.visibleQuestionContext({ img: 'fig1.png', context: 'Reference for Q28-Q31 (2010): Figure 1 periodic table.' }), '');
+  assert.equal(c.visibleQuestionContext({ img: 'fig1.png', context: 'Figure 1: Schematic diagram.' }), '');
+  assert.equal(c.visibleQuestionContext({ context: 'Reference for Q28-Q31 (2010): Figure 1 periodic table.' }), 'Reference for Q28-Q31 (2010): Figure 1 periodic table.');
+  assert.equal(c.visibleQuestionContext({ img: 'fig1.png', context: 'Given a beam of length L = 4 m with uniform load w.' }), 'Given a beam of length L = 4 m with uniform load w.');
+});
