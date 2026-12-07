@@ -17,7 +17,23 @@
     if (/^\/(catalog|dashboard)\/?$/.test(path)) dataset.studyStartup = 'modules';
     else if (/^\/(?:semester|subjects)\/[^/]+|^\/(?:past-papers|target-quiz)\/?$/.test(path) ||
         (root && location.hash.startsWith('#subject-'))) dataset.studyStartup = 'topic';
-    else if (root) dataset.homeStartup = '';
+    else if (root) {
+      dataset.homeStartup = '';
+      let hasSession = false;
+      try {
+        hasSession = !!(sessionStorage.getItem('sb-zjjvtqcuaqyccxdklvbs-auth-token')
+          || localStorage.getItem('sb-zjjvtqcuaqyccxdklvbs-auth-token'));
+      } catch (_) {}
+      const hasAuthCallback = /[?#&](?:access_token|refresh_token|code|error_description)=/.test(location.search + location.hash);
+      if (!hasSession && !hasAuthCallback) {
+        dataset.guestStartup = 'true';
+        const preload = document.createElement('link');
+        preload.rel = 'preload';
+        preload.as = 'script';
+        preload.href = '/vendor/react-question/landing.min.js?v=227';
+        document.head.appendChild(preload);
+      }
+    }
   }
 </script>
 <script>
@@ -52,21 +68,21 @@
 </script>
 <script>
   if (location.protocol === 'http:' || location.protocol === 'https:') {
-    document.write('<link rel="manifest" href="/manifest.json?v=226">');
+    document.write('<link rel="manifest" href="/manifest.json?v=227">');
   }
 </script>
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
-<link rel="stylesheet" href="/quiz_style.css?v=226">
-<link rel="stylesheet" href="/desktop_shell.css?v=226">
+<link rel="stylesheet" href="/quiz_style.css?v=227">
+<link rel="stylesheet" href="/desktop_shell.css?v=227">
 <link rel="preload" href="/vendor/inter/InterVariable.woff2" as="font" type="font/woff2" crossorigin media="(min-width:1000px)">
-<link rel="stylesheet" href="/desktop_ui.css?v=226">
-<link rel="stylesheet" href="/home_carousel.css?v=226">
-<link rel="stylesheet" href="/chat_mascot.css?v=226">
-<link rel="stylesheet" href="/path_mascot.css?v=226">
-<link rel="stylesheet" href="/vendor/katex/katex.min.css?v=226">
-<script defer src="/vendor/katex/katex.min.js?v=226"></script>
-<script defer src="/vendor/katex/contrib/auto-render.min.js?v=226"></script>
+<link rel="stylesheet" href="/desktop_ui.css?v=227">
+<link rel="stylesheet" href="/home_carousel.css?v=227">
+<link rel="stylesheet" href="/chat_mascot.css?v=227">
+<link rel="stylesheet" href="/path_mascot.css?v=227">
+<link rel="stylesheet" href="/vendor/katex/katex.min.css?v=227">
+<script defer src="/vendor/katex/katex.min.js?v=227"></script>
+<script defer src="/vendor/katex/contrib/auto-render.min.js?v=227"></script>
 </head>
 <body>
 
@@ -268,65 +284,65 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js" integrity="sha384-CLZeq1dk8+Uzrs7TVvBUdlFoV5F0DMqgRoeHa8g5wJcuPe5SkVfEvdxB0ZuzlnBQ" crossorigin="anonymous"></script>
-<script src="/quiz_data.js?v=226"></script>
-<script src="/js/curriculum_registry.js?v=226"></script>
-<script src="/js/curriculum_module_adapter.js?v=226"></script>
-<script src="/js/app_enrollment_catalog.js?v=226"></script>
-<script src="/js/app_enrollments.js?v=226"></script>
-<script src="/js/app_semester_enrollments.js?v=226"></script>
-<script src="/js/app_enrolled_dashboard.js?v=226"></script>
-<script src="/auth.js?v=226"></script>
-<script src="/js/app_progress_outbox.js?v=226"></script>
-<script src="/vendor/dompurify/purify.min.js?v=226"></script>
-<script src="/vendor/format-parser/entities.min.js?v=226"></script>
-<script src="/js/math_protocol.js?v=226"></script>
-<script src="/js/math_worker_client.js?v=226"></script>
-<script src="/js/safe_formatting.js?v=226"></script>
-<script src="/js/app_helpers.js?v=226"></script>
-<script src="/js/app_subject_loader.js?v=226"></script>
-<script src="/js/app_offline_cache.js?v=226"></script>
-<script src="/js/app_directory_data.js?v=226"></script>
-<script src="/js/app_quiz_utils.js?v=226"></script>
-<script src="/js/app_transition_helpers.js?v=226"></script>
-<script src="/js/app_subject_helpers.js?v=226"></script>
-<script src="/js/app_question_render_bridge.js?v=226"></script>
-<script src="/js/curriculum_content_metadata.js?v=226"></script>
-<script src="/js/app_curriculum_admin.js?v=226"></script>
-<script src="/js/question_runtime.js?v=226"></script>
-<script src="/js/app_v2_responses.js?v=226"></script>
-<script src="/js/app_v2_attempt.js?v=226"></script>
-<script src="/js/app_published_content.js?v=226"></script>
-<script src="/js/app_smart.js?v=226"></script>
-<script src="/js/app_regrading.js?v=226"></script>
-<script src="/js/app_published_menu.js?v=226"></script>
-<script src="/js/app_v2_history_review.js?v=226"></script>
-<script src="/js/app_published_cache.js?v=226"></script>
-<script src="/js/app_content_upload.js?v=226"></script>
-<script src="/js/content_schema.js?v=226"></script>
-<script src="/js/math_catalogue.js?v=226"></script>
-<script src="/js/app_math_authoring.js?v=226"></script>
-<script src="/js/app_studio_workspace.js?v=226"></script>
-<script src="/js/app_content_studio.js?v=226"></script>
-<script src="/js/app_admin_security.js?v=226"></script>
-<script src="/js/app_januda_admin.js?v=226"></script>
-<script src="/js/app_admin_tabs.js?v=226"></script>
-<script src="/js/app_chat_controls.js?v=226"></script>
-<script src="/js/app_desktop_shell.js?v=226"></script>
-<script src="/js/app_desktop_ui.js?v=226"></script>
-<script src="/js/app_home_model.js?v=226"></script>
-<script src="/vendor/react-question/react-runtime.min.js?v=226"></script>
-<script src="/vendor/react-question/account.min.js?v=226"></script>
-<script src="/vendor/react-question/study-ui.min.js?v=226"></script>
-<script src="/js/app_you.js?v=226"></script>
-<script src="/js/app_home_data.js?v=226"></script>
-<script src="/js/app_desktop_home.js?v=226"></script>
-<script src="/vendor/lottie/lottie-light.min.js?v=226"></script>
-<script src="/js/mascot_controller.js?v=226"></script>
-<script src="/js/mascot_loop_data.js?v=226"></script>
-<script src="/js/mascot_player.js?v=226"></script>
-<script src="/js/app_path_mascot.js?v=226"></script>
-<script src="/js/app_chat_mascot.js?v=226"></script>
-<script src="/quiz_app.js?v=226"></script>
-<script src="/pwa.js?v=226"></script>
+<script src="/quiz_data.js?v=227"></script>
+<script src="/js/curriculum_registry.js?v=227"></script>
+<script src="/js/curriculum_module_adapter.js?v=227"></script>
+<script src="/js/app_enrollment_catalog.js?v=227"></script>
+<script src="/js/app_enrollments.js?v=227"></script>
+<script src="/js/app_semester_enrollments.js?v=227"></script>
+<script src="/js/app_enrolled_dashboard.js?v=227"></script>
+<script src="/auth.js?v=227"></script>
+<script src="/js/app_progress_outbox.js?v=227"></script>
+<script src="/vendor/dompurify/purify.min.js?v=227"></script>
+<script src="/vendor/format-parser/entities.min.js?v=227"></script>
+<script src="/js/math_protocol.js?v=227"></script>
+<script src="/js/math_worker_client.js?v=227"></script>
+<script src="/js/safe_formatting.js?v=227"></script>
+<script src="/js/app_helpers.js?v=227"></script>
+<script src="/js/app_subject_loader.js?v=227"></script>
+<script src="/js/app_offline_cache.js?v=227"></script>
+<script src="/js/app_directory_data.js?v=227"></script>
+<script src="/js/app_quiz_utils.js?v=227"></script>
+<script src="/js/app_transition_helpers.js?v=227"></script>
+<script src="/js/app_subject_helpers.js?v=227"></script>
+<script src="/js/app_question_render_bridge.js?v=227"></script>
+<script src="/js/curriculum_content_metadata.js?v=227"></script>
+<script src="/js/app_curriculum_admin.js?v=227"></script>
+<script src="/js/question_runtime.js?v=227"></script>
+<script src="/js/app_v2_responses.js?v=227"></script>
+<script src="/js/app_v2_attempt.js?v=227"></script>
+<script src="/js/app_published_content.js?v=227"></script>
+<script src="/js/app_smart.js?v=227"></script>
+<script src="/js/app_regrading.js?v=227"></script>
+<script src="/js/app_published_menu.js?v=227"></script>
+<script src="/js/app_v2_history_review.js?v=227"></script>
+<script src="/js/app_published_cache.js?v=227"></script>
+<script src="/js/app_content_upload.js?v=227"></script>
+<script src="/js/content_schema.js?v=227"></script>
+<script src="/js/math_catalogue.js?v=227"></script>
+<script src="/js/app_math_authoring.js?v=227"></script>
+<script src="/js/app_studio_workspace.js?v=227"></script>
+<script src="/js/app_content_studio.js?v=227"></script>
+<script src="/js/app_admin_security.js?v=227"></script>
+<script src="/js/app_januda_admin.js?v=227"></script>
+<script src="/js/app_admin_tabs.js?v=227"></script>
+<script src="/js/app_chat_controls.js?v=227"></script>
+<script src="/js/app_desktop_shell.js?v=227"></script>
+<script src="/js/app_desktop_ui.js?v=227"></script>
+<script src="/js/app_home_model.js?v=227"></script>
+<script src="/vendor/react-question/react-runtime.min.js?v=227"></script>
+<script src="/vendor/react-question/account.min.js?v=227"></script>
+<script src="/vendor/react-question/study-ui.min.js?v=227"></script>
+<script src="/js/app_you.js?v=227"></script>
+<script src="/js/app_home_data.js?v=227"></script>
+<script src="/js/app_desktop_home.js?v=227"></script>
+<script src="/vendor/lottie/lottie-light.min.js?v=227"></script>
+<script src="/js/mascot_controller.js?v=227"></script>
+<script src="/js/mascot_loop_data.js?v=227"></script>
+<script src="/js/mascot_player.js?v=227"></script>
+<script src="/js/app_path_mascot.js?v=227"></script>
+<script src="/js/app_chat_mascot.js?v=227"></script>
+<script src="/quiz_app.js?v=227"></script>
+<script src="/pwa.js?v=227"></script>
 </body>
 </html>

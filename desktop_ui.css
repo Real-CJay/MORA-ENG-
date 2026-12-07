@@ -2801,20 +2801,31 @@ body .chat-window .chat-help-area .mora-select {
   .mora-select-option { min-height:44px!important; }
 }
 
-/* Full-bleed guest landing page (React Shadow DOM) */
+/* Full-bleed guest landing page (React Shadow DOM + frame-0 startup) */
+html[data-guest-startup="true"] body,
 body[data-guest-landing="true"] {
   overflow: hidden !important;
-  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: linear-gradient(to right, rgba(20,4,4,0.028) 1px, transparent 1px), linear-gradient(to bottom, rgba(20,4,4,0.028) 1px, transparent 1px) !important;
+  background-size: 32px 32px !important;
   padding: 0 !important;
   margin: 0 !important;
 }
+html[data-guest-startup="true"] .nav-bar,
+html[data-guest-startup="true"] #desktopSectionNav,
+html[data-guest-startup="true"] #desktopSessionNav,
+html[data-guest-startup="true"] .mora-mascot-launcher,
+html[data-guest-startup="true"] #moraMobileBar,
+html[data-guest-startup="true"] [data-home-loading],
 body[data-guest-landing="true"] .nav-bar,
 body[data-guest-landing="true"] #desktopSectionNav,
 body[data-guest-landing="true"] #desktopSessionNav,
 body[data-guest-landing="true"] .mora-mascot-launcher,
-body[data-guest-landing="true"] #moraMobileBar {
+body[data-guest-landing="true"] #moraMobileBar,
+body[data-guest-landing="true"] [data-home-loading] {
   display: none !important;
 }
+html[data-guest-startup="true"] #app,
 body[data-guest-landing="true"] #app {
   padding: 0 !important;
   margin: 0 !important;

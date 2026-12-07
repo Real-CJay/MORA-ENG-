@@ -395,7 +395,7 @@
     if (guestLandingPromise) return guestLandingPromise;
     guestLandingPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/landing.min.js?v=226';
+      script.src = '/vendor/react-question/landing.min.js?v=227';
       script.async = true;
       script.onload = () => {
         if (window.MoraLanding?.mount) resolve(window.MoraLanding);
@@ -413,6 +413,10 @@
     return guestLandingPromise;
   }
 
+  if (document.documentElement?.dataset?.guestStartup === 'true') {
+    loadGuestLandingBundle().catch(() => {});
+  }
+
   function unmountGuestLanding() {
     ++guestLandingEpoch;
     if (guestLandingHost) {
@@ -420,6 +424,7 @@
       guestLandingHost = null;
     }
     delete document.body.dataset.guestLanding;
+    delete document.documentElement.dataset.guestStartup;
   }
 
   function mount(container, html) {
@@ -427,10 +432,12 @@
     if (window.MoraStudyUI?.mountHome) {
       releasePreview?.();
       const isPlaceholder = html === placeholder || !currentData || (!revealed && html !== confirmed);
-      const useGuestLanding = !isPlaceholder && currentData && !currentData.signedIn && !currentData.unavailable && !currentData.curriculumError;
+      const guestBooting = isPlaceholder && document.documentElement?.dataset?.guestStartup === 'true' && !currentData?.signedIn;
+      const useGuestLanding = (!isPlaceholder && currentData && !currentData.signedIn && !currentData.unavailable && !currentData.curriculumError) || guestBooting;
       if (useGuestLanding) {
         const epoch = ++guestLandingEpoch;
         document.body.dataset.guestLanding = 'true';
+        if (!guestBooting) delete document.documentElement.dataset.guestStartup;
         if (window.MoraStudyUI?.isMounted?.(container, 'home')) {
           try { window.MoraStudyUI.unmount?.(container); } catch (_) {}
         }

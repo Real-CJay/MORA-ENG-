@@ -114,6 +114,7 @@
     }
     if (screen !== 'landing' || !guest) {
       delete document.body.dataset.guestLanding;
+      delete document.documentElement.dataset.guestStartup;
     }
     document.body.dataset.desktopApp = 'true';
     document.body.dataset.desktopScreen = screen;
