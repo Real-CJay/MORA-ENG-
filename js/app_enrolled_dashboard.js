@@ -81,7 +81,7 @@
       const groups=source.getSemesters().filter(s=>s.active!==false&&semesterEnrollment.ids.includes(s.id));
       if(!groups.length)return frame(semesterEnrollment.ids.length
         ? '<p role="status">Your enrolled semesters are currently unavailable.</p>'+curriculumActions
-        : '<div class="lp-empty"><h2>Join a semester to see your modules</h2><p>Your existing module selections and quiz progress are kept.</p></div>');
+        : '<div class="lp-empty mora-empty-guide"><img src="/assets/mascot/v1/mascot.svg" alt="" width="56" height="56" class="mora-empty-mascot"><h2>Join a semester to see your modules</h2><p>Pick your semester and join it in one step. Your existing module selections and quiz progress are kept.</p><div class="mora-empty-steps"><span><strong>1</strong> Pick your semester</span><span><strong>2</strong> Join &amp; start practicing</span></div><div class="lp-action-row"><button type="button" class="mora-cta-primary" data-dashboard-catalog>Browse &amp; join a semester →</button></div></div>');
       const modules=build(enrollment,source,semesterEnrollment);
       const {semesterCard,moduleTile}=window.MoraEnrollmentCatalog;
       return frame(`${semesterEnrollment.error?`<p role="status">${escape(semesterEnrollment.error)}</p>`:''}<div class="modules-semesters">${groups.map((semester,index)=>{
@@ -100,7 +100,7 @@
           id:'my-semester-'+escape(semester.id),toggle:`data-dashboard-semester="${escape(semester.id)}"`,actions,body,enrolled:true});
       }).join('')}</div>`);
     }
-    if (!enrollment.ids.length) return frame('<div class="lp-empty"><h2>You haven’t enrolled in any modules yet</h2><p>Browse published modules to choose what you want to study.</p></div>');
+    if (!enrollment.ids.length) return frame('<div class="lp-empty mora-empty-guide"><h2>You haven’t enrolled in any modules yet</h2><p>Browse published modules to choose what you want to study.</p><div class="lp-action-row"><button type="button" class="mora-cta-primary" data-dashboard-catalog>Browse modules →</button></div></div>');
     const catalogStatus = source.getStatus();
     if (!['server','cache'].includes(catalogStatus?.source)) return frame('<div class="lp-empty"><h2>Published curriculum is unavailable</h2><p role="status">Retry the curriculum before opening enrolled modules.</p><button type="button" class="btn-home" data-dashboard-curriculum-retry>Retry curriculum</button></div>');
     const modules = build(enrollment,source);

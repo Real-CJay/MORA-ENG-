@@ -1,5 +1,67 @@
-import { memo, useLayoutEffect, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { V2FlagOptionItem } from './QuestionPlayerView';
+import { playCompleteSound } from './soundEffects';
+
+function useCountUp(target: number | null, durationMs = 580): number | null {
+  const [val, setVal] = useState<number | null>(() => {
+    if (target === null) return null;
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return reduced || typeof requestAnimationFrame !== 'function' ? target : 0;
+  });
+
+  useEffect(() => {
+    if (target === null) {
+      setVal(null);
+      return;
+    }
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || typeof requestAnimationFrame !== 'function') {
+      setVal(target);
+      return;
+    }
+    let raf = 0;
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const tick = (now: number) => {
+      const u = Math.min(1, (now - t0) / durationMs);
+      const ease = 1 - Math.pow(1 - u, 3);
+      setVal(Math.round(target * ease));
+      if (u < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, durationMs]);
+
+  return val;
+}
+
+function CompletionHero() {
+  useEffect(() => {
+    playCompleteSound();
+  }, []);
+
+  return (
+    <div className="mora-celebrate-stage" aria-hidden="true">
+      <div className="mora-celebrate-ring mora-celebrate-ring--1" />
+      <div className="mora-celebrate-ring mora-celebrate-ring--2" />
+      <div className="mora-celebrate-disc">
+        <span className="mora-celebrate-badge">✓</span>
+      </div>
+      <img
+        src="/assets/mascot/v1/mascot.svg"
+        alt=""
+        width={68}
+        height={68}
+        className="mora-celebrate-mascot"
+      />
+    </div>
+  );
+}
 
 const V2ReviewItemHost = memo(function V2ReviewItemHost({ id }: { id: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -136,6 +198,10 @@ export interface AllDoneProps {
 export type ResultsViewProps = LegacyResultsProps | V2ResultsProps | AllDoneProps;
 
 export function ResultsView({ props }: { props: ResultsViewProps }) {
+  const animAutoPct = useCountUp(props.kind === 'v2-results' ? props.automaticPercent : null);
+  const animLegacyPct = useCountUp(props.kind === 'legacy-results' ? props.pct : null);
+  const animDonePct = useCountUp(props.kind === 'all-done' ? props.percent : null);
+
   if (props.kind === 'v2-results') {
     const selfAssessedTotal =
       props.selfAssessedCorrect + props.selfAssessedPartial + props.selfAssessedIncorrect;
@@ -151,6 +217,7 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
     return (
       <div className="mora-results-shell" data-react-results="v2-results">
         <div className="res-card mora-results-card">
+          <CompletionHero />
           <div className="res-title">Quiz Complete</div>
           {props.assisted && (
             <p className="v2-assisted-result">Assisted · hints used · not ranked. Your score is unchanged.</p>
@@ -167,7 +234,7 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
             <p className="mora-results-stat-line">No automatic score for this attempt.</p>
           ) : (
             <p className="mora-results-stat-line">
-              Automatic Score: <strong>{props.automaticCorrect} / {props.automaticTotal}</strong> ({props.automaticPercent}%)
+              Automatic Score: <strong>{props.automaticCorrect} / {props.automaticTotal}</strong> ({animAutoPct ?? props.automaticPercent}%)
             </p>
           )}
           {props.manualTotal > 0 && (
@@ -262,6 +329,7 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
     return (
       <div className="mora-results-shell" data-react-results="all-done">
         <div className="results mora-results-card">
+          <CompletionHero />
           <div className="mora-results-kicker">Complete Record</div>
           <h1>All Questions Completed!</h1>
           <p className="mora-results-note">
@@ -281,7 +349,7 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
               <div className="rs-lbl">Incorrect</div>
             </div>
             <div className="rs-card mid">
-              <div className="rs-val">{props.percent}%</div>
+              <div className="rs-val">{animDonePct ?? props.percent}%</div>
               <div className="rs-lbl">Overall Score</div>
             </div>
           </div>
@@ -336,8 +404,9 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
   return (
     <div className="mora-results-shell" data-react-results="legacy-results">
       <div className="results mora-results-card">
+        <CompletionHero />
         <div className="mora-results-score" style={{ borderColor: props.gradeColor }}>
-          <span className="sc-num" style={{ color: props.gradeColor }}>{props.pct}%</span>
+          <span className="sc-num" style={{ color: props.gradeColor }}>{animLegacyPct ?? props.pct}%</span>
           <span className="sc-label">{props.score}/{props.total}</span>
         </div>
         <h2 className="mora-results-grade" style={{ color: props.gradeColor }}>

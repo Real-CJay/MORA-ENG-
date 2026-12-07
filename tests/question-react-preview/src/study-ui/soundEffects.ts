@@ -94,3 +94,15 @@ export function playTapSound(): void {
     scheduleTone(ctx, 680, 0, 0.024, 'sine', 0.04);
   } catch {}
 }
+
+export function playCompleteSound(): void {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    scheduleTone(ctx, 523.25, 0, 0.1, 'triangle', 0.09);
+    scheduleTone(ctx, 659.25, 0.08, 0.1, 'triangle', 0.1);
+    scheduleTone(ctx, 783.99, 0.16, 0.12, 'triangle', 0.11);
+    scheduleTone(ctx, 1046.5, 0.24, 0.22, 'sine', 0.12);
+  } catch {}
+}

@@ -66,6 +66,10 @@ test('dashboard never treats unavailable curriculum as absent semester membershi
  }
  const html=c.MoraEnrolledDashboard.render(enrollment,source,'Synthetic',semester());
  assert.match(html,/Join a semester to see your modules/);
+ assert.match(html,/data-dashboard-catalog/);
+ const browseHtml=c.MoraEnrollmentCatalog.renderSemester({semesterId:'sem1'},source,modules(),semester());
+ assert.match(browseHtml,/data-join-and-enroll=/);
+ assert.match(browseHtml,/Join &amp; Enroll/);
 });
 
 test('catalog enrollment errors offer a readback retry on both catalog views',async()=>{

@@ -69,15 +69,14 @@ test('account, modules, and question-help bundles execute cleanly against shared
     await new Promise(resolve => setTimeout(resolve, 25));
     const welcomeDialog = welcomeHost.shadowRoot?.querySelector('dialog');
     assert.ok(welcomeDialog, 'mountWelcomeGuide did not render dialog inside shadow root');
-    assert.match(welcomeDialog.textContent, /1 of 3/i);
+    assert.match(welcomeDialog.textContent, /1 of 5/i);
     assert.match(welcomeDialog.textContent, /Welcome to Mora, C Jay/);
     const findBtn = label => [...welcomeDialog.querySelectorAll('button')].find(b => b.textContent.trim() === label);
-    findBtn('Next').click();
-    await new Promise(resolve => setTimeout(resolve, 15));
-    assert.match(welcomeDialog.textContent, /2 of 3/i);
-    findBtn('Next').click();
-    await new Promise(resolve => setTimeout(resolve, 15));
-    assert.match(welcomeDialog.textContent, /3 of 3/i);
+    for (const stepNum of [2, 3, 4, 5]) {
+      findBtn('Next').click();
+      await new Promise(resolve => setTimeout(resolve, 15));
+      assert.match(welcomeDialog.textContent, new RegExp(`${stepNum} of 5`, 'i'));
+    }
     findBtn('Start learning').click();
     assert.equal(finished, 1);
     findBtn('Skip').click();
@@ -130,6 +129,22 @@ test('account, modules, and question-help bundles execute cleanly against shared
       onSignIn() {}, onRetryInventory() {}, onRetryModules() {}, onRetrySemesters() {}
     });
     assert.ok(app.querySelector('[data-home-loading]'), 'HomeView loading placeholder did not render');
+
+    // Stage U4: Guest Home interactive preview showcase
+    window.MoraStudyUI.mountHome(app, {
+      pending: false, signedIn: false, name: '', streakText: '0', answeredText: '0', accuracyText: '—',
+      accuracyRatio: null, progressUnknown: false, offline: false, progressNoticeHtml: '',
+      manualTotal: 0, manualCompleted: 0, manualCompletedText: '0', manualTotalText: '0',
+      weekDays: [], modules: [], selectedKey: '',
+      onSelectModule() {}, onSelectTopic() {}, onPractice() {}, onRoute() {},
+      onSignIn() {}, onRetryInventory() {}, onRetryModules() {}, onRetrySemesters() {}
+    });
+    assert.ok(app.querySelector('.home-guest-showcase'), 'Guest Home should render interactive showcase');
+    app.querySelector('[data-demo-opt="1"]').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    app.querySelector('.home-guest-check').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.match(app.querySelector('.home-guest-feedback').textContent, /Correct/);
 
     const homeEvents = [];
     window.MoraStudyUI.mountHome(app, {
@@ -214,13 +229,14 @@ test('account, modules, and question-help bundles execute cleanly against shared
 
     // Stage U2/U3.3: MoraSoundEffects API + Sound effects popover toggle
     assert.ok(window.MoraSoundEffects && Object.isFrozen(window.MoraSoundEffects));
-    for (const method of ['isEnabled', 'setEnabled', 'playCorrect', 'playWrong', 'playTap']) {
+    for (const method of ['isEnabled', 'setEnabled', 'playCorrect', 'playWrong', 'playTap', 'playComplete']) {
       assert.equal(typeof window.MoraSoundEffects[method], 'function');
     }
     assert.doesNotThrow(() => {
       window.MoraSoundEffects.playCorrect();
       window.MoraSoundEffects.playWrong();
       window.MoraSoundEffects.playTap();
+      window.MoraSoundEffects.playComplete();
     });
     app.querySelector('.mora-sound-btn').click();
     await new Promise(resolve => setTimeout(resolve, 15));
@@ -293,6 +309,7 @@ test('account, modules, and question-help bundles execute cleanly against shared
     });
     assert.match(app.textContent, /Assisted/);
     assert.match(app.textContent, /Retry save/);
+    assert.ok(app.querySelector('.mora-celebrate-stage'), 'ResultsView should render celebration stage');
     assert.equal(app.querySelector('#v2-review-item-0').textContent, 'Loading...');
     window.MoraStudyUI.unmount(app);
   } finally {

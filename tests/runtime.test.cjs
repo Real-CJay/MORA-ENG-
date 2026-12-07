@@ -103,15 +103,15 @@ function tutorialHarness(timerEnabled=false) {
   return {ctx,routes,saved,mounted,unmounted};
 }
 
-test('welcome guide advances 3 steps without mutating screens, loading banks, or starting quizzes',async()=>{
+test('welcome guide advances 5 steps without mutating screens, loading banks, or starting quizzes',async()=>{
   for(const enabled of [false,true]) for(const exit of ['finish','skip','timer']) {
     const {ctx,routes,saved,mounted,unmounted}=tutorialHarness(enabled);
     await ctx.startAppTutorial();
     assert.equal(mounted.length,1);
     assert.equal(mounted[0].props.step,0);
     mounted[0].props.onStepChange(1);
-    mounted[1].props.onStepChange(2);
-    assert.equal(mounted.at(-1).props.step,2);
+    mounted[1].props.onStepChange(4);
+    assert.equal(mounted.at(-1).props.step,4);
     assert.deepEqual(routes,[]);
     if(exit==='timer')ctx.confirmTimer(true);else if(exit==='skip')mounted.at(-1).props.onSkip();else mounted.at(-1).props.onFinish();
     assert.equal(ctx.state.screen,'landing');assert.equal(ctx.state.currentSubject,null);

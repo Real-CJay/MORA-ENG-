@@ -11,6 +11,7 @@ import { QuestionPlayerView } from './study-ui/QuestionPlayerView';
 import type { QuestionPlayerHandle, QuestionPlayerProps, V2FlagOptionItem } from './study-ui/QuestionPlayerView';
 import {
   isSoundEnabled,
+  playCompleteSound,
   playCorrectSound,
   playTapSound,
   playWrongSound,
@@ -166,6 +167,7 @@ Object.assign(window, {
     setEnabled: setSoundEnabled,
     playCorrect: playCorrectSound,
     playWrong: playWrongSound,
-    playTap: playTapSound
+    playTap: playTapSound,
+    playComplete: playCompleteSound
   })
 });

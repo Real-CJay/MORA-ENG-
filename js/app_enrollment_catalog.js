@@ -171,7 +171,7 @@
       <div class="modules-semester-body" id="${id}" ${open?'':'hidden'}>${body}</div>
     </section>`;
   }
-  function browseTile(item,enrollment,se) {
+  function browseTile(item,enrollment,se,canJoin=false) {
     const {module,semesterId,departmentId,streamId}=item;
     const label = module.label||module.key;
     const enrolled = enrollment.ids.includes(module.key);
@@ -179,11 +179,14 @@
     const ready = enrollment.status==='ready';
     const guest = enrollment.status==='guest';
     const joined = se.status==='ready' && se.ids.includes(semesterId);
+    const quickJoin = !guest && ready && !enrolled && !joined && canJoin && se.status==='ready';
     const actionLabel = saving?'Saving…':guest?'Sign in to enroll':!ready?'Enrollment unavailable':
-      enrolled?'Unenroll':!joined?'Join semester first':'Enroll';
+      enrolled?'Unenroll':quickJoin?'Join & Enroll':!joined?'Join semester first':'Enroll';
     const action = guest
       ? '<button type="button" class="enrollment-action" data-catalog-sign-in>Sign in to enroll</button>'
-      : `<button type="button" class="enrollment-action" data-enrollment-toggle="${escape(module.key)}"
+      : quickJoin
+        ? `<button type="button" class="enrollment-action enrollment-action--join" data-join-and-enroll="${escape(module.key)}" data-join-semester="${escape(semesterId)}" aria-label="${escape('Join semester and enroll '+label)}">Join &amp; Enroll</button>`
+        : `<button type="button" class="enrollment-action" data-enrollment-toggle="${escape(module.key)}"
         data-enrollment-action="${enrolled?'remove':'add'}" ${!ready||saving||(!enrolled&&!joined)?'disabled':''}
         aria-label="${escape(actionLabel+' '+label)}">${actionLabel}</button>`;
     return moduleTile({key:module.key,label,location:{semesterId,departmentId,streamId,available:module.available!==false||!!module.remoteCandidate},
@@ -197,15 +200,25 @@
     const pending=se.pending?.includes(data.semesterId),ready=se.status==='ready',joined=!!data.joined;
     const pickDepartment=data.departments.length&&!data.departmentId;
     const canJoin=!pickDepartment&&['server','cache'].includes(data.status?.source);
-    const join=data.semester?`<button type="button" class="btn-home" data-semester-toggle="${escape(data.semesterId)}" data-semester-action="${joined?'remove':'add'}" ${pending||(!ready&&se.status!=='guest')||(!joined&&!canJoin)?'disabled':''}>${pending?'Saving…':se.status==='guest'?'Sign in to join semester':joined?'Leave semester':'Join '+escape(data.semester.label)}</button>`:'';
+    const join=data.semester?`<button type="button" class="btn-home${!joined&&canJoin?' mora-cta-primary':''}" data-semester-toggle="${escape(data.semesterId)}" data-semester-action="${joined?'remove':'add'}" ${pending||(!ready&&se.status!=='guest')||(!joined&&!canJoin)?'disabled':''}>${pending?'Saving…':se.status==='guest'?'Sign in to join semester':joined?'Leave semester':'Join '+escape(data.semester.label)}</button>`:'';
+    const guideBanner = !joined && data.semester
+      ? `<div class="mora-semester-guide">${
+          pickDepartment
+            ? `<strong>Step 1:</strong> Choose your department below to see modules, then click <strong>Join ${escape(data.semester.label)}</strong>.`
+            : se.status==='guest'
+              ? `Sign in to join <strong>${escape(data.semester.label)}</strong> and enroll in modules.`
+              : `<strong>Ready to start?</strong> Click <strong>Join ${escape(data.semester.label)}</strong> above, or tap <strong>Join &amp; Enroll</strong> on any module below.`
+        }</div>`
+      : '';
     const content = `
       <div class="modules-semester-options">
         ${data.departments.length?'<h3>Department</h3>'+choices(data.departments,data.departmentId,'data-enrollment-department',joined):''}
         ${data.streams.length?'<h3>Stream</h3><button type="button" data-enrollment-stream="" '+(joined?'disabled':'')+'>Common modules</button>'+choices(data.streams,data.streamId,'data-enrollment-stream',joined):''}
         ${joined?'<p>Semester joined. Leave it before changing your department or stream. Your module selections and quiz progress will be kept.</p>':''}
       </div>
+      ${guideBanner}
       ${pickDepartment?'<p>Choose a department to see its modules.</p>':
-        data.modules.length?`<div class="modules-grid">${data.modules.map(item=>browseTile(item,enrollment||{status:'loading',ids:[],pending:[]},se)).join('')}</div>`:
+        data.modules.length?`<div class="modules-grid">${data.modules.map(item=>browseTile(item,enrollment||{status:'loading',ids:[],pending:[]},se,canJoin)).join('')}</div>`:
         '<p>No published modules in this semester selection.</p>'}`;
     const cards = data.semesters.map(semester=>{
       const open = semester.id===data.semesterId;

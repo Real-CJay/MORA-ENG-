@@ -11,28 +11,44 @@ export interface MoraWelcomeGuideProps {
 
 const WELCOME_SLIDES = [
   {
-    id: 'modules',
-    title: 'Choose your modules',
+    id: 'semester',
+    title: 'Join your semester & modules',
     description:
-      'Enroll in your semester subjects from Modules, or spin the Home carousel to jump straight into your next topic.',
-    badge: 'Modules · Enroll · Home',
+      'Open Modules, pick your semester (e.g. Semester 1), and click Join Semester — or tap Join & Enroll on any subject to unlock it in one step.',
+    steps: ['Modules', 'Pick Semester', 'Join & Enroll'],
     Icon: Compass
   },
   {
     id: 'paths',
-    title: 'Practise topics or full papers',
+    title: 'Follow Topic Mastery or Exam Archives',
     description:
-      "Pick any platform on a module's Topic Mastery path for focused practice, or switch to Exam Archives for timed past papers.",
-    badge: 'Topic Mastery · Exam Archives',
+      'Tap any platform along a module’s Topic Mastery path for focused practice, or switch to Exam Archives for timed past papers.',
+    steps: ['Topic Mastery', 'Past Papers', 'Mixed Practice'],
     Icon: Layers
   },
   {
-    id: 'check',
-    title: 'Check answers & get unstuck',
+    id: 'walkthroughs',
+    title: 'Answer, check & explore visual labs',
     description:
-      'Select an option and press Check. Stuck on a step? Open Get help for progressive hints or ask Januda Ayya to walk through it.',
-    badge: 'Select · Check · Get help',
+      'Pick an option and press Check for instant feedback. After checking, unlock official step-by-step walkthroughs and interactive simulations.',
+    steps: ['Select & Check', 'Official Walkthrough', 'Interactive Labs'],
+    Icon: CheckCircle2
+  },
+  {
+    id: 'januda',
+    title: 'Meet Januda Ayya, your study tutor',
+    description:
+      'Stuck on a tricky step? Open Get help or click Januda Ayya for progressive hints, concept breakdowns, and guided explanations.',
+    steps: ['Progressive Hints', 'Concept Check', 'Docked Tutor'],
     Icon: Lightbulb
+  },
+  {
+    id: 'smart',
+    title: 'Smart Practice — effortless revision',
+    description:
+      'As you practise, Mora quietly gathers wrong and flagged questions under You → Smart Practice so you can review weak spots whenever you’re ready.',
+    steps: ['Flagged Qs', 'Weak Topics', 'You → Smart Practice'],
+    Icon: CheckCircle2
   }
 ] as const;
 
@@ -60,6 +76,7 @@ export function MoraWelcomeGuide({ name, step, onStepChange, onFinish, onSkip }:
       ? `Welcome to Mora, ${cleanName}`
       : slide.title;
   const isLast = current === WELCOME_SLIDES.length - 1;
+  const pct = Math.round(((current + 1) / WELCOME_SLIDES.length) * 100);
 
   function goTo(next: number) {
     const target = clamp(next);
@@ -71,39 +88,58 @@ export function MoraWelcomeGuide({ name, step, onStepChange, onFinish, onSkip }:
     <div
       ref={cardRef}
       tabIndex={-1}
-      className="w-full max-w-[440px] rounded-[20px] border border-[#E5E5E5] bg-white p-6 sm:p-7 text-[#191919] shadow-[0_20px_48px_rgba(15,23,42,0.16)] outline-none"
+      className="w-full max-w-[460px] rounded-[20px] border border-[#E5E5E5] bg-white p-6 sm:p-7 text-[#191919] shadow-[0_20px_48px_rgba(15,23,42,0.16)] outline-none"
     >
-      <div className="flex items-center justify-between gap-3 mb-5">
-        <div className="flex items-center gap-3 min-w-0">
-          <img
-            src="/assets/mascot/v1/mascot.svg"
-            alt=""
-            width={40}
-            height={40}
-            className="w-10 h-10 rounded-xl bg-[#EEF2FF] p-1.5 shrink-0"
-          />
-          <span className="text-[11px] leading-[14px] font-bold tracking-[0.06em] uppercase text-[#3B5BFF]">
-            Quick guide · {current + 1} of {WELCOME_SLIDES.length}
-          </span>
-        </div>
+      {/* Brilliant-style top green progress bar */}
+      <div className="h-1.5 w-full rounded-full bg-[#EFEFF1] overflow-hidden mb-4" aria-hidden="true">
+        <div
+          className="h-full rounded-full bg-[#28CC75] transition-all duration-300"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <span className="text-[11px] leading-[14px] font-bold tracking-[0.06em] uppercase text-[#3B5BFF]">
+          Januda’s tour · {current + 1} of {WELCOME_SLIDES.length}
+        </span>
         <button
           type="button"
           onClick={onSkip}
-          className="min-h-[40px] px-3 rounded-lg text-[14px] leading-[20px] font-medium text-[#666666] hover:bg-[#F7F7F8] hover:text-[#191919] transition-colors shrink-0 cursor-pointer"
+          className="min-h-[36px] px-3 rounded-lg text-[13px] leading-[18px] font-medium text-[#666666] hover:bg-[#F7F7F8] hover:text-[#191919] transition-colors shrink-0 cursor-pointer"
         >
           Skip
         </button>
       </div>
 
+      {/* Visual workflow stage with Januda peeking beside the card */}
       <div className="rounded-2xl border border-[#E5E5E5] bg-[#F7F7F8] p-4 mb-5">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white border border-[#E5E5E5] text-[#3B5BFF] shrink-0">
-            <SlideIcon className="w-5 h-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#E5E5E5] px-3 py-1 text-[12px] leading-[16px] font-semibold text-[#191919]">
-              {isLast && <CheckCircle2 className="w-3.5 h-3.5 text-[#28CC75] shrink-0" aria-hidden="true" />}
-              <span>{slide.badge}</span>
+        <div className="flex items-center gap-3.5">
+          <img
+            src="/assets/mascot/v1/mascot.svg"
+            alt=""
+            width={52}
+            height={52}
+            className="w-[52px] h-[52px] rounded-2xl bg-white border border-[#E5E5E5] p-1.5 shrink-0"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#191919] mb-2">
+              <SlideIcon className="w-4 h-4 text-[#3B5BFF] shrink-0" aria-hidden="true" />
+              <span>{slide.title}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {slide.steps.map((label, idx) => (
+                <span
+                  key={label}
+                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold border ${
+                    idx === slide.steps.length - 1
+                      ? 'bg-[#E9FBF0] border-[#BBF7D0] text-[#14532D]'
+                      : 'bg-white border-[#E5E5E5] text-[#475569]'
+                  }`}
+                >
+                  {idx > 0 ? '→ ' : ''}
+                  {label}
+                </span>
+              ))}
             </div>
           </div>
         </div>
@@ -117,7 +153,7 @@ export function MoraWelcomeGuide({ name, step, onStepChange, onFinish, onSkip }:
       </p>
 
       <div className="mt-6 pt-4 border-t border-[#E5E5E5] flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2" role="tablist" aria-label="Quick guide steps">
+        <div className="flex items-center gap-1.5" role="tablist" aria-label="Quick guide steps">
           {WELCOME_SLIDES.map((item, index) => {
             const active = index === current;
             return (

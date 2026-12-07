@@ -206,6 +206,9 @@ export function HomeView(props: HomeViewProps) {
   const [hoveredTopic, setHoveredTopic] = useState<string | null>(null);
   const [bulbFailed, setBulbFailed] = useState(false);
   const [targetFailed, setTargetFailed] = useState(false);
+  const [guestTab, setGuestTab] = useState<'quiz' | 'labs' | 'smart'>('quiz');
+  const [demoChoice, setDemoChoice] = useState<number | null>(null);
+  const [demoChecked, setDemoChecked] = useState(false);
 
   const previewRef = useRef<HTMLDivElement>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -469,18 +472,113 @@ export function HomeView(props: HomeViewProps) {
   const renderEmptyFeature = () => {
     const semesterFailed = semesterStatus === 'error';
     const failed = semesterFailed || (signedIn && moduleStatus === 'error');
+    if (!failed && !signedIn) {
+      const demoOpts = ['5 kN', '10 kN', '20 kN'];
+      const demoCorrect = demoChoice === 1;
+      const checkDemo = () => {
+        if (demoChoice === null) return;
+        setDemoChecked(true);
+        const sfx = (window as unknown as { MoraSoundEffects?: { playCorrect?: () => void; playWrong?: () => void } }).MoraSoundEffects;
+        if (demoChoice === 1) sfx?.playCorrect?.();
+        else sfx?.playWrong?.();
+      };
+      return (
+        <section className="study-home-feature" id="subjectCards">
+          <div className="study-home-continue home-guest-showcase">
+            <div className="home-guest-head">
+              <span className="home-guest-kicker">INTERACTIVE PREVIEW</span>
+              <h2>Your study space</h2>
+              <p>Practise university past papers with instant feedback, interactive visual labs, and Januda Ayya tutor help.</p>
+            </div>
+            <div className="home-guest-tabs" role="tablist" aria-label="Preview Mora features">
+              <button type="button" role="tab" aria-selected={guestTab === 'quiz'} onClick={() => setGuestTab('quiz')}>
+                1. Try a Quiz
+              </button>
+              <button type="button" role="tab" aria-selected={guestTab === 'labs'} onClick={() => setGuestTab('labs')}>
+                2. Visual Labs
+              </button>
+              <button type="button" role="tab" aria-selected={guestTab === 'smart'} onClick={() => setGuestTab('smart')}>
+                3. Januda &amp; Smart
+              </button>
+            </div>
+            {guestTab === 'quiz' ? (
+              <div className="home-guest-demo" data-guest-demo="quiz">
+                <p className="home-guest-q">
+                  A simply supported beam carries <strong>20 kN</strong> at its center. What is each support reaction?
+                </p>
+                <div className="home-guest-opts">
+                  {demoOpts.map((label, idx) => {
+                    const selected = demoChoice === idx;
+                    const state = demoChecked ? (idx === 1 ? 'correct' : selected ? 'wrong' : '') : selected ? 'selected' : '';
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        data-demo-opt={idx}
+                        data-state={state}
+                        aria-pressed={selected}
+                        onClick={() => {
+                          setDemoChoice(idx);
+                          setDemoChecked(false);
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="home-guest-demo-foot">
+                  <button type="button" className="home-guest-check" disabled={demoChoice === null} onClick={checkDemo}>
+                    Check
+                  </button>
+                  {demoChecked && (
+                    <span className="home-guest-feedback" data-tone={demoCorrect ? 'ok' : 'retry'} role="status">
+                      {demoCorrect
+                        ? '✓ Correct! Symmetric center loads split equally (20 / 2 = 10 kN).'
+                        : 'Try again — split the central 20 kN load equally between both supports.'}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ) : guestTab === 'labs' ? (
+              <div className="home-guest-demo" data-guest-demo="labs">
+                <p className="home-guest-q">Official walkthroughs &amp; interactive 2D/3D labs</p>
+                <p className="home-guest-note">
+                  Answer first with zero spoilers, then unlock step-by-step explanations and live Beam, Crystal 3D, RREF Matrix, and Circuit simulations.
+                </p>
+              </div>
+            ) : (
+              <div className="home-guest-demo home-guest-januda" data-guest-demo="smart">
+                <img src="/assets/mascot/v1/mascot.svg" alt="" width={52} height={52} />
+                <div>
+                  <strong>Januda Ayya + Smart Practice</strong>
+                  <p className="home-guest-note">
+                    Ask Januda Ayya for progressive hints anytime. Wrong and flagged questions collect quietly in <strong>You → Smart Practice</strong>.
+                  </p>
+                </div>
+              </div>
+            )}
+            <div className="home-guest-actions">
+              <button type="button" className="study-primary" data-home-sign-in="" onClick={onSignIn}>
+                Sign in
+              </button>
+              <button type="button" className="home-guest-secondary" onClick={() => onRoute('enrollmentCatalog')}>
+                Preview semesters →
+              </button>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     const title = failed
       ? 'Your modules are unavailable'
-      : signedIn
-        ? 'Your next practice starts here'
-        : 'Your study space';
+      : 'Your next practice starts here';
     const body = semesterFailed
       ? semesterError || 'Your semester enrollment could not be checked. Retry to load your modules.'
       : failed
         ? 'Your enrollment could not be checked. Retry to load your modules.'
-        : signedIn
-          ? 'Choose your semester and modules to make this space yours.'
-          : 'Sign in to see your modules and track your study activity.';
+        : 'Choose your semester and modules to make this space yours.';
 
     return (
       <section className="study-home-feature" id="subjectCards">
@@ -499,7 +597,7 @@ export function HomeView(props: HomeViewProps) {
             >
               Retry modules
             </button>
-          ) : signedIn ? (
+          ) : (
             <button
               type="button"
               className="study-primary"
@@ -507,10 +605,6 @@ export function HomeView(props: HomeViewProps) {
               onClick={() => onRoute('dashboard')}
             >
               Choose your modules
-            </button>
-          ) : (
-            <button type="button" className="study-primary" data-home-sign-in="" onClick={onSignIn}>
-              Sign in
             </button>
           )}
         </div>
