@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import type { PointerEvent } from 'react';
 import { PlaygroundSlider, PlaygroundStatRow, PlaygroundToggle } from '../PlaygroundShell';
 import type { PlaygroundDefinition, PlaygroundReveal } from '../types';
 import { registerDomainPlaygrounds } from './registerDomain';
@@ -974,11 +975,184 @@ export function solveTruss(cfg: TrussConfig): TrussSolution {
   };
 }
 
+export interface TrussCutAnalysis {
+  valid: boolean;
+  reason: string;
+  cutMembers: number[];
+  leftNodeIds: string[];
+  rightNodeIds: string[];
+}
+
+function pointToSegmentDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const l2 = vx * vx + vy * vy;
+  if (l2 < 1e-9) return Math.hypot(px - ax, py - ay);
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2));
+  return Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
+}
+
+function computeMatrixRank3(rows: number[][]): number {
+  const mat = rows.map(r => [...r]);
+  const m = mat.length;
+  const n = 3;
+  let rank = 0;
+  for (let col = 0; col < n && rank < m; col++) {
+    let pivot = rank;
+    let best = Math.abs(mat[rank][col]);
+    for (let r = rank + 1; r < m; r++) {
+      if (Math.abs(mat[r][col]) > best) {
+        best = Math.abs(mat[r][col]);
+        pivot = r;
+      }
+    }
+    if (best < 1e-6) continue;
+    [mat[rank], mat[pivot]] = [mat[pivot], mat[rank]];
+    for (let r = rank + 1; r < m; r++) {
+      const f = mat[r][col] / mat[rank][col];
+      for (let c = col; c < n; c++) mat[r][c] -= f * mat[rank][c];
+    }
+    rank++;
+  }
+  return rank;
+}
+
+export function analyzeTrussCut(cfg: TrussConfig, sol: TrussSolution, cut: TrussCutPlane): TrussCutAnalysis {
+  const xs = cfg.nodes.map(n => n.x);
+  const ys = cfg.nodes.map(n => n.y);
+  const span = Math.max(1, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const jointTol = Math.max(0.12, span * 0.025);
+
+  for (const n of cfg.nodes) {
+    if (pointToSegmentDist(n.x, n.y, cut.x1, cut.y1, cut.x2, cut.y2) < jointTol) {
+      return {
+        valid: false,
+        reason: `Cut passes through joint ${n.id} — place the cut strictly between joints.`,
+        cutMembers: [],
+        leftNodeIds: [],
+        rightNodeIds: []
+      };
+    }
+  }
+
+  const cutMembers: number[] = [];
+  const cutSet = new Set<number>();
+  cfg.members.forEach(([ia, ib], idx) => {
+    if (segmentsIntersect(cfg.nodes[ia].x, cfg.nodes[ia].y, cfg.nodes[ib].x, cfg.nodes[ib].y, cut.x1, cut.y1, cut.x2, cut.y2)) {
+      cutMembers.push(idx);
+      cutSet.add(idx);
+    }
+  });
+
+  if (cutMembers.length === 0) {
+    return {
+      valid: false,
+      reason: 'Cut does not cross any truss members.',
+      cutMembers: [],
+      leftNodeIds: [],
+      rightNodeIds: []
+    };
+  }
+
+  // Verify the cut splits the truss into disconnected bodies
+  const adj: number[][] = cfg.nodes.map(() => []);
+  cfg.members.forEach(([ia, ib], idx) => {
+    if (cutSet.has(idx)) return;
+    adj[ia].push(ib);
+    adj[ib].push(ia);
+  });
+  const visited = new Set<number>([0]);
+  const q = [0];
+  while (q.length > 0) {
+    const u = q.shift()!;
+    for (const v of adj[u]) {
+      if (!visited.has(v)) {
+        visited.add(v);
+        q.push(v);
+      }
+    }
+  }
+  if (visited.size === cfg.nodes.length) {
+    return {
+      valid: false,
+      reason: 'Cut does not split the truss into two separate free bodies.',
+      cutMembers,
+      leftNodeIds: [],
+      rightNodeIds: []
+    };
+  }
+
+  const leftNodeIds = cfg.nodes.filter((_, idx) => visited.has(idx)).map(n => n.id);
+  const rightNodeIds = cfg.nodes.filter((_, idx) => !visited.has(idx)).map(n => n.id);
+
+  if (cutMembers.length > 3) {
+    return {
+      valid: false,
+      reason: `${cutMembers.length} members cut (max 3 unknowns in 2D equilibrium) — cannot solve directly from this cut.`,
+      cutMembers,
+      leftNodeIds,
+      rightNodeIds
+    };
+  }
+
+  // Check 2D equilibrium linear independence [ux, uy, x*uy - y*ux] of cut members
+  const eqCols: number[][] = cutMembers.map(mIdx => {
+    const [ia, ib] = cfg.members[mIdx];
+    const na = cfg.nodes[ia];
+    const nb = cfg.nodes[ib];
+    const len = Math.max(1e-8, Math.hypot(nb.x - na.x, nb.y - na.y));
+    const ux = (nb.x - na.x) / len;
+    const uy = (nb.y - na.y) / len;
+    return [ux, uy, na.x * uy - na.y * ux];
+  });
+  // Transpose into <= 3 rows of length 3 for rank check
+  const eqMat: number[][] = [0, 1, 2].map(r => eqCols.map(c => c[r]).concat(new Array(3 - eqCols.length).fill(0)));
+  if (computeMatrixRank3(eqMat) < cutMembers.length) {
+    return {
+      valid: false,
+      reason: 'Cut members are concurrent or parallel — equilibrium equations are dependent.',
+      cutMembers,
+      leftNodeIds,
+      rightNodeIds
+    };
+  }
+
+  const summary = cutMembers
+    .map(idx => {
+      const [ia, ib] = cfg.members[idx];
+      const m = sol.members[idx];
+      const name = `${cfg.nodes[ia].id}${cfg.nodes[ib].id}`;
+      if (!m || !sol.solvable) return name;
+      return `${name} = ${m.state === '0' ? '0' : `${fmt(Math.abs(m.force), 1)} kN (${m.state})`}`;
+    })
+    .join(' · ');
+
+  return {
+    valid: true,
+    reason: `Valid cut (${cutMembers.length} unknowns): ${summary}`,
+    cutMembers,
+    leftNodeIds,
+    rightNodeIds
+  };
+}
+
 function Truss2dView(props: TrussConfig & { reveal?: PlaygroundReveal }) {
   const reveal: PlaygroundReveal = props.reveal === 'setup-only' ? 'setup-only' : 'explore';
   const [scale, setScale] = useState(1);
   const [selectedMember, setSelectedMember] = useState<number | null>(props.highlightMember ?? 0);
-  const [showSection, setShowSection] = useState(false);
+  const [showSection, setShowSection] = useState(Boolean(props.sectionCut));
+
+  const xs0 = props.nodes.map(n => n.x);
+  const ys0 = props.nodes.map(n => n.y);
+  const bMinX = Math.min(...xs0);
+  const bMaxX = Math.max(...xs0);
+  const bMinY = Math.min(...ys0);
+  const bMaxY = Math.max(...ys0);
+  const defaultCutX = props.sectionCut ? (props.sectionCut.x1 + props.sectionCut.x2) / 2 : (bMinX + bMaxX) / 2;
+  const [cutX, setCutX] = useState(defaultCutX);
+  const [cutAngleDeg, setCutAngleDeg] = useState(0);
+  const [draggingCut, setDraggingCut] = useState(false);
+  const svgRef = useRef<SVGSVGElement>(null);
 
   const effectiveCfg = useMemo<TrussConfig>(() => {
     const s = reveal === 'setup-only' ? 1 : scale;
@@ -1010,13 +1184,52 @@ function Truss2dView(props: TrussConfig & { reveal?: PlaygroundReveal }) {
 
   const mapX = (x: number) => cxOffset + (x - minX) * sFactor;
   const mapY = (y: number) => cyBottom - (y - minY) * sFactor;
+  const unmapX = (px: number) => minX + (px - cxOffset) / sFactor;
+
+  const activeCut = useMemo<TrussCutPlane>(() => {
+    const midY = (minY + maxY) / 2;
+    const halfH = spanY * 0.72 + 0.6;
+    const dx = Math.tan((cutAngleDeg * Math.PI) / 180) * halfH;
+    return {
+      x1: cutX - dx,
+      y1: midY - halfH,
+      x2: cutX + dx,
+      y2: midY + halfH
+    };
+  }, [cutX, cutAngleDeg, minY, maxY, spanY]);
+
+  const cutAnalysis = useMemo(
+    () => (reveal === 'explore' && showSection ? analyzeTrussCut(effectiveCfg, sol, activeCut) : null),
+    [reveal, showSection, effectiveCfg, sol, activeCut]
+  );
+  const cutSet = useMemo(() => new Set(cutAnalysis?.cutMembers || []), [cutAnalysis]);
 
   const maxForce = Math.max(1, ...sol.members.map(m => Math.abs(m.force)));
   const activeMember = selectedMember !== null && sol.members[selectedMember] ? sol.members[selectedMember] : null;
 
+  const onSvgPointer = (event: PointerEvent<SVGSVGElement>, isMove = false) => {
+    if (reveal !== 'explore' || !showSection) return;
+    if (isMove && !draggingCut) return;
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const svgX = ((event.clientX - rect.left) / rect.width) * W;
+    const worldX = clampNum(unmapX(svgX), minX, maxX, cutX);
+    setCutX(Number(worldX.toFixed(2)));
+  };
+
   return (
     <div className="mora-pg-stack">
-      <svg className="mora-pg-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="2D planar truss diagram">
+      <svg
+        ref={svgRef}
+        className="mora-pg-svg"
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label="2D planar truss diagram"
+        style={{ touchAction: reveal === 'explore' && showSection ? 'none' : undefined }}
+        onPointerMove={e => onSvgPointer(e, true)}
+        onPointerUp={() => setDraggingCut(false)}
+        onPointerLeave={() => setDraggingCut(false)}
+      >
         <rect x="0" y="0" width={W} height={H} rx="14" fill="#FFFFFF" />
 
         {/* Members */}
@@ -1029,7 +1242,7 @@ function Truss2dView(props: TrussConfig & { reveal?: PlaygroundReveal }) {
           const y2 = mapY(nb.y);
           const mRes = sol.members[idx];
           const isSelected = reveal === 'explore' && selectedMember === idx;
-          const isCutHighlight = reveal === 'explore' && showSection && mRes?.cut;
+          const isCutHighlight = reveal === 'explore' && showSection && cutSet.has(idx);
 
           let stroke = '#334155';
           let strokeWidth = 4;
@@ -1057,10 +1270,10 @@ function Truss2dView(props: TrussConfig & { reveal?: PlaygroundReveal }) {
                   y1={y1}
                   x2={x2}
                   y2={y2}
-                  stroke={isCutHighlight ? '#F59E0B' : '#0F172A'}
+                  stroke={isCutHighlight ? (cutAnalysis?.valid ? '#16A34A' : '#F59E0B') : '#0F172A'}
                   strokeWidth={strokeWidth + 6}
                   strokeLinecap="round"
-                  opacity="0.22"
+                  opacity="0.28"
                 />
               )}
               <line
@@ -1089,17 +1302,34 @@ function Truss2dView(props: TrussConfig & { reveal?: PlaygroundReveal }) {
           );
         })}
 
-        {/* Section cut plane */}
-        {reveal === 'explore' && showSection && effectiveCfg.sectionCut && (
-          <line
-            x1={mapX(effectiveCfg.sectionCut.x1)}
-            y1={mapY(effectiveCfg.sectionCut.y1)}
-            x2={mapX(effectiveCfg.sectionCut.x2)}
-            y2={mapY(effectiveCfg.sectionCut.y2)}
-            stroke="#DC2626"
-            strokeWidth="2"
-            strokeDasharray="6 4"
-          />
+        {/* Draggable Section cut plane */}
+        {reveal === 'explore' && showSection && (
+          <g
+            style={{ cursor: 'ew-resize' }}
+            onPointerDown={e => {
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              setDraggingCut(true);
+              onSvgPointer(e as unknown as PointerEvent<SVGSVGElement>, false);
+            }}
+          >
+            <line
+              x1={mapX(activeCut.x1)}
+              y1={mapY(activeCut.y1)}
+              x2={mapX(activeCut.x2)}
+              y2={mapY(activeCut.y2)}
+              stroke={cutAnalysis?.valid ? '#16A34A' : '#DC2626'}
+              strokeWidth="2.5"
+              strokeDasharray="6 4"
+            />
+            <circle
+              cx={mapX(cutX)}
+              cy={(mapY(activeCut.y1) + mapY(activeCut.y2)) / 2}
+              r="8"
+              fill={cutAnalysis?.valid ? '#16A34A' : '#DC2626'}
+              stroke="#FFFFFF"
+              strokeWidth="2"
+            />
+          </g>
         )}
 
         {/* External loads */}
@@ -1164,10 +1394,30 @@ function Truss2dView(props: TrussConfig & { reveal?: PlaygroundReveal }) {
               formatValue={v => `${fmt(v, 1)}×`}
               onChange={setScale}
             />
+            {showSection && (
+              <>
+                <PlaygroundSlider
+                  label="Section cut X"
+                  min={minX}
+                  max={maxX}
+                  step={0.05}
+                  value={cutX}
+                  formatValue={v => `${fmt(v, 2)} m`}
+                  onChange={setCutX}
+                />
+                <PlaygroundSlider
+                  label="Cut tilt"
+                  min={-45}
+                  max={45}
+                  step={1}
+                  value={cutAngleDeg}
+                  formatValue={v => `${v}°`}
+                  onChange={setCutAngleDeg}
+                />
+              </>
+            )}
             <div className="mora-pg-row">
-              {effectiveCfg.sectionCut && (
-                <PlaygroundToggle label="Method of Sections cut" pressed={showSection} onChange={setShowSection} />
-              )}
+              <PlaygroundToggle label="Method of Sections cut" pressed={showSection} onChange={setShowSection} />
               {scale !== 1 && (
                 <button type="button" className="mora-pg-reset" onClick={() => setScale(1)}>
                   Reset scale
@@ -1175,6 +1425,12 @@ function Truss2dView(props: TrussConfig & { reveal?: PlaygroundReveal }) {
               )}
             </div>
           </div>
+
+          {cutAnalysis && (
+            <div className="mora-pg-alert" role="status" data-tone={cutAnalysis.valid ? 'ok' : 'danger'}>
+              {cutAnalysis.reason}
+            </div>
+          )}
 
           {sol.solvable ? (
             <PlaygroundStatRow

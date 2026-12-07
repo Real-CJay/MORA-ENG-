@@ -41,9 +41,46 @@ const DEFAULT_CONFIGS: Record<string, Record<string, unknown>> = {
     loads: [{ node: 'D', fx: 0, fy: -20 }, { node: 'E', fx: 0, fy: -30 }],
     sectionCut: { x1: 4.9, y1: -0.6, x2: 4.9, y2: 3.6 }
   },
-  'calculus-explorer': { mode: 'derivative', fn: 'x^2', domain: [-2.5, 3.2], x0: 1.2, h: 0.9 },
-  'matrix-plane': { matrix: [[2, 1], [0, 1.5]], vector: [1.5, 1], showEigenvectors: true, showUnitCircle: true },
-  'complex-lab': { mode: 'roots', z1: [2, 2], z2: [1, 1], operation: 'multiply', n: 5, mapFn: 'z^2' }
+  'calculus-explorer': { mode: 'darboux', fn: 'x^2', domain: [-0.5, 3.2], a: 0, b: 3, n: 40, sample: 'both' },
+  'matrix-plane': {
+    matrix: [
+      [1, 2, -1, 0],
+      [2, 4, 1, 3],
+      [-1, -2, 4, 3],
+      [3, 6, 0, 3]
+    ],
+    rhs: [3, 9, 6, 9],
+    view: 'rref'
+  },
+  'complex-lab': { mode: 'polar', z1: [1.5, 1.5], z2: [1, 1], operation: 'multiply', n: 5, mapFn: 'z^2', snapTargets: [[0, 0], [1, 0], [0, 1], [2, 2]] }
+};
+
+const PRESETS: Record<string, { label: string; config: Record<string, unknown> }[]> = {
+  'beam-sfd-bmd': [
+    { label: 'SS Point + UDL', config: DEFAULT_CONFIGS['beam-sfd-bmd'] },
+    { label: 'Cantilever UVL', config: { length: 5, supportType: 'cantilever-left', cursorX: 0, loads: [{ type: 'uvl', x1: 0, x2: 5, w1: 0, w2: 12 }] } },
+    { label: 'Overhanging + Moment', config: { length: 10, supports: [2, 8], cursorX: 5, loads: [{ type: 'point', x: 0, P: 10 }, { type: 'moment', x: 5, M: 25 }, { type: 'udl', x1: 2, x2: 10, w: 4 }] } }
+  ],
+  'truss-2d': [
+    { label: 'Warren Bridge (Cuts)', config: DEFAULT_CONFIGS['truss-2d'] },
+    { label: 'Simple Triangle', config: { nodes: [{ id: 'A', x: 0, y: 0, support: 'pin' }, { id: 'B', x: 6, y: 0, support: 'roller-y' }, { id: 'C', x: 3, y: 3 }], members: [[0, 1], [0, 2], [1, 2]], loads: [{ node: 'C', fx: 0, fy: -24 }], sectionCut: { x1: 1.5, y1: -0.5, x2: 1.5, y2: 3.5 } } }
+  ],
+  'calculus-explorer': [
+    { label: 'Darboux n=40', config: DEFAULT_CONFIGS['calculus-explorer'] },
+    { label: 'ε–δ Breach', config: { mode: 'limit', fn: 'x^2', domain: [-1, 3.2], x0: 1.5, epsilon: 0.6, delta: 0.9 } },
+    { label: 'p-Series (Integral Test)', config: { mode: 'series', seriesType: 'p-series', seriesParam: 1.4, seriesN: 30 } },
+    { label: 'Alternating Series', config: { mode: 'series', seriesType: 'alternating-p', seriesParam: 0.7, seriesN: 30 } }
+  ],
+  'matrix-plane': [
+    { label: '4×4 Rank & RREF', config: DEFAULT_CONFIGS['matrix-plane'] },
+    { label: '2×2 Smooth Grid', config: { matrix: [[2, 1], [0, 1.5]], vector: [1.5, 1], showEigenvectors: true, showUnitCircle: true, view: 'visual' } },
+    { label: '3×3 3D Cube + Inv', config: { matrix: [[1.2, 0.4, 0], [0, 1.1, 0.5], [0.2, 0, 1.3]], view: 'visual' } }
+  ],
+  'complex-lab': [
+    { label: 'Snap + Polar Ops', config: DEFAULT_CONFIGS['complex-lab'] },
+    { label: '5th Roots Polygon', config: { mode: 'roots', z1: [2, 2], n: 5 } },
+    { label: 'Conformal w = z²', config: { mode: 'conformal', mapFn: 'z^2' } }
+  ]
 };
 
 function PlaygroundSandbox() {
@@ -112,7 +149,7 @@ function PlaygroundSandbox() {
       >
         <div>
           <p style={{ margin: '0 0 4px', fontSize: 12, fontWeight: 650, color: '#666', letterSpacing: '0.04em' }}>
-            MORA DEV WORKBENCH · PHASE P1
+            MORA DEV WORKBENCH · PHASE P1.5
           </p>
           <h1 style={{ margin: 0, fontSize: 24, lineHeight: '30px', fontWeight: 700 }}>
             Interactive Playground Sandbox
@@ -219,9 +256,24 @@ function PlaygroundSandbox() {
                 Placement: <strong>{placement}</strong> · Resolved reveal: <strong>{resolvedReveal}</strong>
                 {selectedEntry?.summary ? ` — ${selectedEntry.summary}` : ''}
               </div>
-              <button type="button" className="mora-pg-reset" onClick={resetConfig}>
-                Reset config
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+                {(PRESETS[selectedKind] || []).map(p => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    className="mora-pg-pill"
+                    onClick={() => {
+                      setConfigText(JSON.stringify(p.config, null, 2));
+                      setInstanceSeed(s => s + 1);
+                    }}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+                <button type="button" className="mora-pg-reset" onClick={resetConfig}>
+                  Reset config
+                </button>
+              </div>
             </div>
 
             <div

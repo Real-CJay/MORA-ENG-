@@ -144,8 +144,8 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
       const code = fs.readFileSync(path.join(root, cleanRel), 'utf8');
       vm.runInContext(code, dom.getInternalVMContext(), { filename: cleanRel });
     };
-    assert.equal(await window.MoraPlaygrounds.load('beam-sfd-bmd', { assetVersion: '220', loadScript: realLoader }), true);
-    assert.equal(await window.MoraPlaygrounds.load('calculus-explorer', { assetVersion: '220', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('beam-sfd-bmd', { assetVersion: '221', loadScript: realLoader }), true);
+    assert.equal(await window.MoraPlaygrounds.load('calculus-explorer', { assetVersion: '221', loadScript: realLoader }), true);
 
     for (const kind of ['beam-sfd-bmd', 'truss-2d', 'calculus-explorer', 'matrix-plane', 'complex-lab']) {
       assert.equal(window.MoraPlaygrounds.has(kind), true, `Expected loaded P1 playground ${kind}`);
@@ -208,6 +208,126 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
     assert.match(expComplex.textContent, /\|z₁\|5/); // |3 + 4i| = 5
 
     p1Rendered.dispose();
+
+    // Phase P1.5 benchmarks: Darboux n=100, epsilon-delta breach, Series convergence, Truss cut check, 4x4 RREF + Rank, Complex subtract/snap
+    const p15Rendered = renderer.renderQuestion(host, {
+      id: 'q_p15_all',
+      type: 'numeric',
+      unit: 1,
+      body: [
+        {
+          type: 'playground',
+          kind: 'matrix-plane',
+          config: {
+            matrix: [
+              [1, 2, -1, 0],
+              [2, 4, 1, 3],
+              [-1, -2, 4, 3],
+              [3, 6, 0, 3]
+            ],
+            view: 'rref'
+          }
+        }
+      ],
+      explanation: [
+        { type: 'playground', kind: 'calculus-explorer', config: { mode: 'darboux', fn: 'x^2', domain: [0, 3], a: 0, b: 3, n: 100, sample: 'both' } },
+        { type: 'playground', kind: 'calculus-explorer', config: { mode: 'limit', fn: 'x^2', domain: [0, 3], x0: 1.5, epsilon: 0.4, delta: 0.8 } },
+        { type: 'playground', kind: 'calculus-explorer', config: { mode: 'series', seriesType: 'p-series', seriesParam: 1.5, seriesN: 40 } },
+        { type: 'playground', kind: 'calculus-explorer', config: { mode: 'series', seriesType: 'alternating-p', seriesParam: 0.5, seriesN: 30 } },
+        {
+          type: 'playground',
+          kind: 'truss-2d',
+          config: {
+            nodes: [
+              { id: 'A', x: 0, y: 0, support: 'pin' },
+              { id: 'B', x: 4, y: 0 },
+              { id: 'C', x: 8, y: 0, support: 'roller-y' },
+              { id: 'D', x: 2, y: 3 },
+              { id: 'E', x: 6, y: 3 }
+            ],
+            members: [[0, 1], [1, 2], [0, 3], [1, 3], [1, 4], [2, 4], [3, 4]],
+            loads: [{ node: 'D', fx: 0, fy: -20 }, { node: 'E', fx: 0, fy: -30 }],
+            sectionCut: { x1: 4.9, y1: -0.6, x2: 4.9, y2: 3.6 }
+          }
+        },
+        {
+          type: 'playground',
+          kind: 'matrix-plane',
+          config: {
+            matrix: [
+              [1, 2, -1, 0],
+              [2, 4, 1, 3],
+              [-1, -2, 4, 3],
+              [3, 6, 0, 3]
+            ],
+            rhs: [3, 9, 6, 9],
+            view: 'rref'
+          }
+        },
+        {
+          type: 'playground',
+          kind: 'matrix-plane',
+          config: {
+            matrix: [
+              [1, 0, 0],
+              [0, 2, 0],
+              [0, 0, 3]
+            ],
+            view: 'visual'
+          }
+        },
+        {
+          type: 'playground',
+          kind: 'complex-lab',
+          config: { mode: 'polar', z1: [3, 4], z2: [1, 1], operation: 'subtract', snapTargets: [[3, 4]] }
+        }
+      ],
+      answer: { mode: 'numeric', value: 2, tolerance: 0 }
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 90));
+
+    // 4x4 matrix in body must stay setup-only without leaking Rank
+    const bodyMat4 = host.querySelector('.mq-question-body [data-playground-kind="matrix-plane"]');
+    assert.doesNotMatch(bodyMat4.textContent, /Rank\(A\)|RREF/);
+
+    const expCalcs = host.querySelectorAll('.mq-explanation [data-playground-kind="calculus-explorer"]');
+    assert.equal(expCalcs.length, 4);
+    assert.match(expCalcs[0].textContent, /Lower L\(f,P\)/);
+    assert.match(expCalcs[0].textContent, /Upper U\(f,P\)/);
+    assert.match(expCalcs[1].textContent, /Escapes ε-box/);
+    assert.match(expCalcs[2].textContent, /Convergent:/);
+    assert.match(expCalcs[3].textContent, /Conditionally Convergent:/);
+
+    const expTrussCut = host.querySelector('.mq-explanation [data-playground-kind="truss-2d"]');
+    assert.match(expTrussCut.textContent, /Valid cut \(3 unknowns\)/);
+    // Slide section cut onto joint B (x = 4) -> invalid cut through joint B
+    const cutSlider = expTrussCut.querySelector('input[aria-label="Section cut X"]');
+    assert.ok(cutSlider, 'Section cut X slider should render in explore mode');
+    const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    nativeSetter.call(cutSlider, '4');
+    cutSlider.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.match(expTrussCut.textContent, /Cut passes through joint B/);
+
+    const expMats = host.querySelectorAll('.mq-explanation [data-playground-kind="matrix-plane"]');
+    assert.equal(expMats.length, 2);
+    // 4x4 rank-2/3 matrix: columns 2=2*c1, c4=c1+c3 => Rank = 2
+    assert.match(expMats[0].textContent, /Rank\(A\)2/);
+    assert.match(expMats[0].textContent, /Step 1 \//);
+    const nextStepBtn = [...expMats[0].querySelectorAll('button')].find(b => b.textContent === 'Next →');
+    assert.ok(nextStepBtn);
+    nextStepBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.match(expMats[0].textContent, /Step 2 \//);
+
+    // 3x3 cube shows det = 6 and Volume scale 6x
+    assert.match(expMats[1].textContent, /det\(A₃\)6/);
+
+    const expComplexSub = host.querySelector('.mq-explanation [data-playground-kind="complex-lab"]');
+    assert.match(expComplexSub.textContent, /Result w2 \+ 3i/); // (3+4i) - (1+i) = 2 + 3i
+
+    p15Rendered.dispose();
   } finally {
     delete globalThis.window;
     delete globalThis.document;
