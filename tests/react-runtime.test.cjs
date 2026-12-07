@@ -316,3 +316,43 @@ test('account, modules, and question-help bundles execute cleanly against shared
     window.close();
   }
 });
+
+test('landing.min.js mounts MoraLandingPage in open Shadow DOM and wires auth callbacks', () => {
+  const { window } = new JSDOM('<!doctype html><html><head></head><body><div id="landing-host"></div></body></html>', {
+    url: 'https://mora.example/',
+    runScripts: 'dangerously'
+  });
+  try {
+    window.eval(fs.readFileSync(path.join(bundleDir, 'react-runtime.min.js'), 'utf8'));
+    window.eval(fs.readFileSync(path.join(bundleDir, 'landing.min.js'), 'utf8'));
+    assert.ok(window.MoraLanding && typeof window.MoraLanding.mount === 'function');
+    const host = window.document.getElementById('landing-host');
+    let signInClicks = 0;
+    let getStartedClicks = 0;
+    window.MoraLanding.mount(host, {
+      onSignIn: () => { signInClicks++; },
+      onGetStarted: () => { getStartedClicks++; }
+    });
+    assert.ok(host.shadowRoot, 'MoraLanding should mount into an open Shadow DOM');
+    const text = host.shadowRoot.textContent || '';
+    assert.match(text, /Master every module\./);
+    assert.match(text, /Smart Practice/);
+    assert.match(text, /Januda Ayya/);
+    assert.match(text, /Explore all 6 modules/);
+    assert.ok(
+      window.document.head.querySelector('#mora-landing-tw-properties'),
+      'MoraLanding should register Tailwind v4 @property rules in document.head for Shadow DOM'
+    );
+    const buttons = [...host.shadowRoot.querySelectorAll('button')];
+    const signInBtn = buttons.find(b => b.textContent.trim() === 'Sign in');
+    const getStartedBtn = buttons.find(b => b.textContent.trim() === 'Get started');
+    assert.ok(signInBtn && getStartedBtn, 'Navbar Sign in and Get started buttons should be present');
+    signInBtn.click();
+    getStartedBtn.click();
+    assert.equal(signInClicks, 1);
+    assert.equal(getStartedClicks, 1);
+    window.MoraLanding.unmount(host);
+  } finally {
+    window.close();
+  }
+});

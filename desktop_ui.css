@@ -2800,3 +2800,30 @@ body .chat-window .chat-help-area .mora-select {
   body .mora-select > button.mora-select-trigger,
   .mora-select-option { min-height:44px!important; }
 }
+
+/* Full-bleed guest landing page (React Shadow DOM) */
+body[data-guest-landing="true"] {
+  overflow: hidden !important;
+  background: #ffffff !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+body[data-guest-landing="true"] .nav-bar,
+body[data-guest-landing="true"] #desktopSectionNav,
+body[data-guest-landing="true"] #desktopSessionNav,
+body[data-guest-landing="true"] .mora-mascot-launcher,
+body[data-guest-landing="true"] #moraMobileBar {
+  display: none !important;
+}
+body[data-guest-landing="true"] #app {
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: none !important;
+  width: 100% !important;
+  min-height: 100dvh !important;
+}
+.mora-guest-landing-host {
+  display: block;
+  width: 100%;
+  min-height: 100dvh;
+}

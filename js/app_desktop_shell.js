@@ -104,13 +104,16 @@
     const screen = context.screen;
     const session = ['quiz','examQuiz','quizLoading'].includes(screen);
     mountHeaderMenu();
+    const guest = typeof isGuest !== 'function' || isGuest();
     if (headerMenu) {
-      const guest = typeof isGuest !== 'function' || isGuest();
       if (headerMenu.signedInGroup.hidden !== guest || document.body.dataset.desktopScreen !== screen) {
         headerMenu.close();
         if (headerMenu.dialog.open) headerMenu.dialog.close();
       }
       headerMenu.signedInGroup.hidden = guest;
+    }
+    if (screen !== 'landing' || !guest) {
+      delete document.body.dataset.guestLanding;
     }
     document.body.dataset.desktopApp = 'true';
     document.body.dataset.desktopScreen = screen;

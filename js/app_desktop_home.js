@@ -386,16 +386,84 @@
     return html;
   }
 
+  let guestLandingPromise = null;
+  let guestLandingHost = null;
+  let guestLandingEpoch = 0;
+
+  function loadGuestLandingBundle() {
+    if (window.MoraLanding?.mount) return Promise.resolve(window.MoraLanding);
+    if (guestLandingPromise) return guestLandingPromise;
+    guestLandingPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '/vendor/react-question/landing.min.js?v=226';
+      script.async = true;
+      script.onload = () => {
+        if (window.MoraLanding?.mount) resolve(window.MoraLanding);
+        else {
+          guestLandingPromise = null;
+          reject(new Error('MoraLanding bundle did not initialize.'));
+        }
+      };
+      script.onerror = () => {
+        guestLandingPromise = null;
+        reject(new Error('Failed to load MoraLanding bundle.'));
+      };
+      document.head.appendChild(script);
+    });
+    return guestLandingPromise;
+  }
+
+  function unmountGuestLanding() {
+    ++guestLandingEpoch;
+    if (guestLandingHost) {
+      try { window.MoraLanding?.unmount?.(guestLandingHost); } catch (_) {}
+      guestLandingHost = null;
+    }
+    delete document.body.dataset.guestLanding;
+  }
+
   function mount(container, html) {
     mountedContainer=container;
     if (window.MoraStudyUI?.mountHome) {
       releasePreview?.();
       const isPlaceholder = html === placeholder || !currentData || (!revealed && html !== confirmed);
+      const useGuestLanding = !isPlaceholder && currentData && !currentData.signedIn && !currentData.unavailable && !currentData.curriculumError;
+      if (useGuestLanding) {
+        const epoch = ++guestLandingEpoch;
+        document.body.dataset.guestLanding = 'true';
+        if (window.MoraStudyUI?.isMounted?.(container, 'home')) {
+          try { window.MoraStudyUI.unmount?.(container); } catch (_) {}
+        }
+        let host = container.querySelector('.mora-guest-landing-host');
+        if (!host) {
+          host = document.createElement('div');
+          host.className = 'mora-guest-landing-host';
+          container.replaceChildren(host);
+        }
+        guestLandingHost = host;
+        const mountProps = {
+          onSignIn: () => { if (typeof showAuthModal === 'function') showAuthModal('login'); },
+          onGetStarted: () => { if (typeof showAuthModal === 'function') showAuthModal('signup'); }
+        };
+        loadGuestLandingBundle().then(api => {
+          if (epoch !== guestLandingEpoch || !host.isConnected) return;
+          api.mount(host, mountProps);
+          mounted.set(container, {html, root:host, owner:ownerKey});
+        }).catch(() => {
+          if (epoch !== guestLandingEpoch || !container.isConnected) return;
+          unmountGuestLanding();
+          window.MoraStudyUI.mountHome(container, viewModel(currentData, isPlaceholder));
+          mounted.set(container, {html, root:container.firstElementChild, owner:ownerKey});
+        });
+        return;
+      }
+      unmountGuestLanding();
       window.MoraStudyUI.mountHome(container, viewModel(currentData, isPlaceholder));
       mounted.set(container, {html, root:container.firstElementChild,owner:ownerKey});
       prepareSelected();
       return;
     }
+    unmountGuestLanding();
     const previous = mounted.get(container);
     if (previous?.html === html && previous.root === container.firstElementChild) return;
     const active = document.activeElement;
