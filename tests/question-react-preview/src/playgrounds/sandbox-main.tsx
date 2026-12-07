@@ -201,22 +201,28 @@ function PlaygroundSandbox() {
     <main
       style={{
         maxWidth: 1120,
+        height: '100vh',
         margin: '0 auto',
-        padding: '28px 20px 64px',
+        padding: '20px 20px 20px',
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
         fontFamily: "'Mora Inter', Arial, sans-serif",
         color: '#140404'
       }}
     >
       <header
         style={{
+          flexShrink: 0,
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 16,
-          paddingBottom: 20,
+          paddingBottom: 16,
           borderBottom: '1px solid #EBEBEB',
-          marginBottom: 24
+          marginBottom: 18
         }}
       >
         <div>
@@ -251,10 +257,12 @@ function PlaygroundSandbox() {
 
       <div
         style={{
+          flex: 1,
+          minHeight: 0,
           display: 'grid',
           gridTemplateColumns: 'minmax(240px, 290px) minmax(0, 1fr)',
           gap: 24,
-          alignItems: 'start'
+          alignItems: 'stretch'
         }}
       >
         <aside
@@ -263,14 +271,29 @@ function PlaygroundSandbox() {
             borderRadius: 16,
             padding: 14,
             background: '#FFFFFF',
-            display: 'grid',
-            gap: 10
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+            minHeight: 0,
+            maxHeight: '100%',
+            overflow: 'hidden'
           }}
         >
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#555', padding: '0 4px' }}>
+          <div style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, color: '#555', padding: '0 4px' }}>
             Playground Catalog ({catalog.filter(c => c.loaded).length} loaded / {catalog.length} total)
           </div>
-          <div style={{ display: 'grid', gap: 6 }}>
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              overflowY: 'auto',
+              overscrollBehavior: 'contain',
+              display: 'grid',
+              alignContent: 'start',
+              gap: 6,
+              paddingRight: 4
+            }}
+          >
             {catalog.map(item => {
               const active = item.kind === selectedKind;
               return (
@@ -312,7 +335,19 @@ function PlaygroundSandbox() {
           </div>
         </aside>
 
-        <section style={{ display: 'grid', gap: 18, minWidth: 0 }}>
+        <section
+          style={{
+            display: 'grid',
+            alignContent: 'start',
+            gap: 18,
+            minWidth: 0,
+            minHeight: 0,
+            maxHeight: '100%',
+            overflowY: 'auto',
+            overscrollBehavior: 'contain',
+            paddingRight: 4
+          }}
+        >
           <div
             style={{
               border: '1px solid #EBEBEB',
