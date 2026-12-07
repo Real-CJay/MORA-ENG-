@@ -198,3 +198,55 @@ test('study path pointer selection does not fire competing focusin smooth scroll
   assert.equal(scrollCalls.length,0,'focusin during pointer selection must not trigger competing scroll');
  }finally{f.dom.window.close()}
 });
+test('clicking path mascot opens hidden mastery dock on the active platform without swallowing selection',()=>{
+ const dom=new JSDOM('<!doctype html><body><div data-module-path="sem1/math"><div data-path-pane="mastery"><button data-path-node="0" data-path-key="1" aria-pressed="true"><span class="mora-path-footprint"></span></button><section class="mora-path-dock" hidden></section></div></div></body>');
+ try{
+  const w=dom.window;let taps=0,nodeClicks=0;
+  w.MoraMascotPlayer={create:()=>({hold(){},tap(){taps++;},request(){},destroy(){},snapshot:()=>({phase:'idle'})})};
+  w.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};
+  w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});
+  const c={window:w,document:w.document,MoraMascotPlayer:w.MoraMascotPlayer,ResizeObserver:w.ResizeObserver,matchMedia:w.matchMedia,getComputedStyle:w.getComputedStyle.bind(w),requestAnimationFrame:fn=>1,cancelAnimationFrame(){},setTimeout:()=>1,clearTimeout(){},innerWidth:1280};
+  vm.createContext(c);vm.runInContext(fs.readFileSync('js/app_path_mascot.js','utf8'),c);
+  const page=w.document.querySelector('[data-module-path]'),btn=w.document.querySelector('[data-path-key="1"]'),dock=w.document.querySelector('.mora-path-dock');
+  btn.addEventListener('click',()=>{nodeClicks++;dock.hidden=false;});
+  w.MoraPathMascot.mount(page);
+  const mascot=page.querySelector('.mora-path-companion');
+  assert.ok(mascot);
+  mascot.click();
+  assert.equal(taps,1);
+  assert.equal(nodeClicks,1);
+  assert.equal(dock.hidden,false);
+  mascot.click();
+  assert.equal(taps,2);
+  assert.equal(nodeClicks,1,'clicking mascot after dock is open only reacts without re-selecting');
+ }finally{dom.window.close()}
+});
+test('resetAndCloseJanudaForNextQuestion closes chat, trims history to greeting, and clears walkthrough chrome',()=>{
+ const app=fs.readFileSync('quiz_app.js','utf8');
+ const fnStart=app.indexOf('function clearActiveWalkthrough()');
+ const fnEnd=app.indexOf('window.openJanudaWithExplanation =');
+ const snippet=app.slice(fnStart,fnEnd);
+ const dom=new JSDOM('<body class="mora-chat-rail-open"><div id="app"></div><button class="mora-mascot-launcher" aria-expanded="true"></button><div id="chatWindow" class="open mora-chat-docked" style="display:flex"><div id="chatSubtitle">Unit 1 · Q1</div><div id="chatQuickChips"><button>Why?</button></div><input id="chatInput" value="follow up"></div></body>');
+ try{
+  const w=dom.window;let stops=0,renders=0,closed=0,reset=0;
+  w.MoraVoice={stop(){stops++;}};
+  w.MoraChatMascot={closed(){closed++;},reset(){reset++;}};
+  w.syncChatDockState=()=>{};
+  const chatState={isOpen:true,isTyping:true,messages:[{role:'model',text:'Hello Machan'},{role:'user',text:'Why?'},{role:'model',text:'Because...'}]};
+  const c={window:w,document:w.document,chatState,_activeWalkthrough:{displayNum:1},_speakingChatTarget:'walkthrough',janudaGeneration:1,setJanudaBusy(){},renderChatMessages(){renders++;}};
+  vm.createContext(c);vm.runInContext(snippet,c);
+  c.resetAndCloseJanudaForNextQuestion();
+  assert.equal(c._activeWalkthrough,null);
+  assert.equal(chatState.isOpen,false);
+  assert.equal(chatState.isTyping,false);
+  assert.equal(chatState.messages.length,1);
+  assert.equal(chatState.messages[0].text,'Hello Machan');
+  assert.equal(w.document.getElementById('chatWindow').style.display,'none');
+  assert.equal(w.document.getElementById('chatWindow').classList.contains('open'),false);
+  assert.equal(w.document.body.classList.contains('mora-chat-rail-open'),false);
+  assert.equal(w.document.getElementById('chatInput').value,'');
+  assert.equal(w.document.getElementById('chatSubtitle').textContent,'Study tutor');
+  assert.equal(w.document.getElementById('chatQuickChips').hidden,true);
+  assert.equal(stops,1);assert.equal(closed,1);assert.equal(reset,1);
+ }finally{dom.window.close()}
+});

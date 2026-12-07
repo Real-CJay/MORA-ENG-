@@ -60,7 +60,7 @@
   function activity(){clearTimeout(timer);if(['sleep-loop','falling-asleep'].includes(actor.snapshot().phase))actor.request('idle');
    timer=setTimeout(()=>{if(!disposed&&!document.hidden&&!actor.snapshot().paused&&!running)actor.request('sleep');},60000);
   }
-  host.addEventListener('click',event=>{event.stopPropagation();activity();actor.tap();});
+  host.addEventListener('click',event=>{event.stopPropagation();activity();actor.tap();const dockHidden=page.querySelector('[data-path-pane="mastery"]:not([hidden]) .mora-path-dock[hidden]');if(dockHidden&&selected&&page.contains(selected)&&selected.closest('[data-path-pane="mastery"]'))selected.click();});
   page.addEventListener('mora-path-selection',onSelection);page.addEventListener('pointerdown',activity);page.addEventListener('keydown',activity);
   window.addEventListener('resize',schedule);
   const resize=new ResizeObserver(schedule);resize.observe(page);

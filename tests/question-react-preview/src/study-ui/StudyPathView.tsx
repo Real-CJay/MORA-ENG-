@@ -335,7 +335,13 @@ export function StudyPathView(props: StudyPathViewProps) {
   );
 
   useEffect(() => {
-    const cancelOnUserScroll = () => cancelScrollAnimation();
+    const cancelOnUserScroll = () => {
+      if (scrollAnimRef.current !== null) {
+        programmaticScrollUntilRef.current = Math.max(programmaticScrollUntilRef.current, performance.now() + 180);
+        if (dockScrollYRef.current !== undefined) dockScrollYRef.current = window.scrollY;
+      }
+      cancelScrollAnimation();
+    };
     const cancelOnKey = (event: globalThis.KeyboardEvent) => {
       if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) {
         const target = event.target as HTMLElement | null;
@@ -444,7 +450,7 @@ export function StudyPathView(props: StudyPathViewProps) {
           if (dockScrollYRef.current !== undefined) dockScrollYRef.current = window.scrollY;
           return;
         }
-        if (dockScrollYRef.current !== undefined && Math.abs(window.scrollY - dockScrollYRef.current) > 64) {
+        if (dockScrollYRef.current !== undefined && Math.abs(window.scrollY - dockScrollYRef.current) > 96) {
           closeMasteryDock();
         }
       });
@@ -506,9 +512,10 @@ export function StudyPathView(props: StudyPathViewProps) {
       setSelectedMastery(key);
       setMasteryDockOpen(true);
       dockScrollYRef.current = window.scrollY;
-      programmaticScrollUntilRef.current = Math.max(programmaticScrollUntilRef.current, performance.now() + 300);
+      programmaticScrollUntilRef.current = Math.max(programmaticScrollUntilRef.current, performance.now() + 450);
       if (sameKey) dispatchSelectionEvent(paneMode, key);
       requestAnimationFrame(() => {
+        dockScrollYRef.current = window.scrollY;
         const node = nodeRefs.current.mastery.get(key);
         if (node) scrollTargetIntoView(node, true, true);
         if (fromKeyboard) {
