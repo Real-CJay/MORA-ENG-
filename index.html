@@ -52,21 +52,21 @@
 </script>
 <script>
   if (location.protocol === 'http:' || location.protocol === 'https:') {
-    document.write('<link rel="manifest" href="/manifest.json?v=215">');
+    document.write('<link rel="manifest" href="/manifest.json?v=216">');
   }
 </script>
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
-<link rel="stylesheet" href="/quiz_style.css?v=215">
-<link rel="stylesheet" href="/desktop_shell.css?v=215">
+<link rel="stylesheet" href="/quiz_style.css?v=216">
+<link rel="stylesheet" href="/desktop_shell.css?v=216">
 <link rel="preload" href="/vendor/inter/InterVariable.woff2" as="font" type="font/woff2" crossorigin media="(min-width:1000px)">
-<link rel="stylesheet" href="/desktop_ui.css?v=215">
-<link rel="stylesheet" href="/home_carousel.css?v=215">
-<link rel="stylesheet" href="/chat_mascot.css?v=215">
-<link rel="stylesheet" href="/path_mascot.css?v=215">
-<link rel="stylesheet" href="/vendor/katex/katex.min.css?v=215">
-<script defer src="/vendor/katex/katex.min.js?v=215"></script>
-<script defer src="/vendor/katex/contrib/auto-render.min.js?v=215"></script>
+<link rel="stylesheet" href="/desktop_ui.css?v=216">
+<link rel="stylesheet" href="/home_carousel.css?v=216">
+<link rel="stylesheet" href="/chat_mascot.css?v=216">
+<link rel="stylesheet" href="/path_mascot.css?v=216">
+<link rel="stylesheet" href="/vendor/katex/katex.min.css?v=216">
+<script defer src="/vendor/katex/katex.min.js?v=216"></script>
+<script defer src="/vendor/katex/contrib/auto-render.min.js?v=216"></script>
 </head>
 <body>
 
@@ -172,22 +172,31 @@
   <div class="chat-resize-w"  id="chatResizeW"></div>
 
   <div class="chat-header">
-    <h3>Januda Ayya</h3>
+    <div class="chat-header-identity">
+      <span class="chat-avatar-badge" aria-hidden="true">
+        <img src="/assets/mascot/v1/mascot.svg" alt="" width="24" height="24">
+      </span>
+      <div class="chat-title-group">
+        <div class="chat-title-row">
+          <h3>Januda Ayya</h3>
+          <span class="chat-online-dot" aria-hidden="true"></span>
+        </div>
+        <span class="chat-subtitle" id="chatSubtitle">Study tutor</span>
+      </div>
+    </div>
     <div style="display:flex;align-items:center;gap:8px;">
       <div class="chat-win-controls">
-        <button class="chat-wc-btn" id="chatWcMin" onclick="chatWinMinimize()" title="Minimize">
-          <svg width="10" height="10" viewBox="0 0 10 10"><line x1="1" y1="9" x2="9" y2="9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <button class="chat-wc-btn" id="chatWcMin" onclick="chatWinMinimize()" title="Minimize" aria-label="Minimize Januda Ayya">
+          <svg width="11" height="11" viewBox="0 0 12 12"><line x1="2" y1="9.5" x2="10" y2="9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
-        <button class="chat-wc-btn" id="chatWcSnap" title="Snap / Restore"
-          onmouseenter="chatSnapHover(event)" onmouseleave="chatSnapLeave()" onclick="chatSnapClick()">
-          <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="1" y="1" width="4" height="8" rx="1.5" fill="currentColor" opacity="0.25"/></svg>
+        <button class="chat-wc-btn" id="chatWcDock" onclick="chatWinToggleDock()" title="Pop out window" aria-label="Pop out or dock Januda Ayya" aria-pressed="false" hidden>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
         </button>
-        <button class="chat-wc-btn" id="chatWcMax" title="Maximize"
-          onmouseenter="chatMaxHover(event)" onmouseleave="chatMaxLeave()" onclick="chatWinMaximize()">
-          <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
+        <button class="chat-wc-btn" id="chatWcMax" onclick="chatWinMaximize()" title="Fullscreen" aria-label="Toggle fullscreen">
+          <svg width="11" height="11" viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9" rx="2" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>
         </button>
-        <button class="chat-wc-btn" onclick="toggleChat()" title="Close" style="margin-left:2px;">
-          <svg width="10" height="10" viewBox="0 0 10 10"><line x1="2" y1="2" x2="8" y2="8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><line x1="8" y1="2" x2="2" y2="8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <button class="chat-wc-btn chat-wc-close" onclick="toggleChat()" title="Close" aria-label="Close Januda Ayya">
+          <svg width="11" height="11" viewBox="0 0 12 12"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
       </div>
     </div>
@@ -195,10 +204,14 @@
 
   <div class="chat-body" id="chatBody"></div>
 
+  <div class="chat-quick-chips" id="chatQuickChips" hidden></div>
+
   <div class="chat-input-area" id="chatInputArea">
-    <input type="text" id="chatInput" maxlength="2000" aria-label="Message" placeholder="Ask Januda Ayya anything..."
+    <input type="text" id="chatInput" maxlength="2000" aria-label="Message" placeholder="Ask Januda Ayya anything…"
            onkeypress="if(event.key==='Enter') sendChatMessage()">
-    <button id="chatSendBtn" onclick="sendChatMessage()">Send</button>
+    <button id="chatSendBtn" onclick="sendChatMessage()" aria-label="Send message" title="Send">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+    </button>
   </div>
 
   <div class="chat-help-area">
@@ -255,65 +268,65 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js" integrity="sha384-CLZeq1dk8+Uzrs7TVvBUdlFoV5F0DMqgRoeHa8g5wJcuPe5SkVfEvdxB0ZuzlnBQ" crossorigin="anonymous"></script>
-<script src="/quiz_data.js?v=215"></script>
-<script src="/js/curriculum_registry.js?v=215"></script>
-<script src="/js/curriculum_module_adapter.js?v=215"></script>
-<script src="/js/app_enrollment_catalog.js?v=215"></script>
-<script src="/js/app_enrollments.js?v=215"></script>
-<script src="/js/app_semester_enrollments.js?v=215"></script>
-<script src="/js/app_enrolled_dashboard.js?v=215"></script>
-<script src="/auth.js?v=215"></script>
-<script src="/js/app_progress_outbox.js?v=215"></script>
-<script src="/vendor/dompurify/purify.min.js?v=215"></script>
-<script src="/vendor/format-parser/entities.min.js?v=215"></script>
-<script src="/js/math_protocol.js?v=215"></script>
-<script src="/js/math_worker_client.js?v=215"></script>
-<script src="/js/safe_formatting.js?v=215"></script>
-<script src="/js/app_helpers.js?v=215"></script>
-<script src="/js/app_subject_loader.js?v=215"></script>
-<script src="/js/app_offline_cache.js?v=215"></script>
-<script src="/js/app_directory_data.js?v=215"></script>
-<script src="/js/app_quiz_utils.js?v=215"></script>
-<script src="/js/app_transition_helpers.js?v=215"></script>
-<script src="/js/app_subject_helpers.js?v=215"></script>
-<script src="/js/app_question_render_bridge.js?v=215"></script>
-<script src="/js/curriculum_content_metadata.js?v=215"></script>
-<script src="/js/app_curriculum_admin.js?v=215"></script>
-<script src="/js/question_runtime.js?v=215"></script>
-<script src="/js/app_v2_responses.js?v=215"></script>
-<script src="/js/app_v2_attempt.js?v=215"></script>
-<script src="/js/app_published_content.js?v=215"></script>
-<script src="/js/app_smart.js?v=215"></script>
-<script src="/js/app_regrading.js?v=215"></script>
-<script src="/js/app_published_menu.js?v=215"></script>
-<script src="/js/app_v2_history_review.js?v=215"></script>
-<script src="/js/app_published_cache.js?v=215"></script>
-<script src="/js/app_content_upload.js?v=215"></script>
-<script src="/js/content_schema.js?v=215"></script>
-<script src="/js/math_catalogue.js?v=215"></script>
-<script src="/js/app_math_authoring.js?v=215"></script>
-<script src="/js/app_studio_workspace.js?v=215"></script>
-<script src="/js/app_content_studio.js?v=215"></script>
-<script src="/js/app_admin_security.js?v=215"></script>
-<script src="/js/app_januda_admin.js?v=215"></script>
-<script src="/js/app_admin_tabs.js?v=215"></script>
-<script src="/js/app_chat_controls.js?v=215"></script>
-<script src="/js/app_desktop_shell.js?v=215"></script>
-<script src="/js/app_desktop_ui.js?v=215"></script>
-<script src="/js/app_home_model.js?v=215"></script>
-<script src="/vendor/react-question/react-runtime.min.js?v=215"></script>
-<script src="/vendor/react-question/account.min.js?v=215"></script>
-<script src="/vendor/react-question/study-ui.min.js?v=215"></script>
-<script src="/js/app_you.js?v=215"></script>
-<script src="/js/app_home_data.js?v=215"></script>
-<script src="/js/app_desktop_home.js?v=215"></script>
-<script src="/vendor/lottie/lottie-light.min.js?v=215"></script>
-<script src="/js/mascot_controller.js?v=215"></script>
-<script src="/js/mascot_loop_data.js?v=215"></script>
-<script src="/js/mascot_player.js?v=215"></script>
-<script src="/js/app_path_mascot.js?v=215"></script>
-<script src="/js/app_chat_mascot.js?v=215"></script>
-<script src="/quiz_app.js?v=215"></script>
-<script src="/pwa.js?v=215"></script>
+<script src="/quiz_data.js?v=216"></script>
+<script src="/js/curriculum_registry.js?v=216"></script>
+<script src="/js/curriculum_module_adapter.js?v=216"></script>
+<script src="/js/app_enrollment_catalog.js?v=216"></script>
+<script src="/js/app_enrollments.js?v=216"></script>
+<script src="/js/app_semester_enrollments.js?v=216"></script>
+<script src="/js/app_enrolled_dashboard.js?v=216"></script>
+<script src="/auth.js?v=216"></script>
+<script src="/js/app_progress_outbox.js?v=216"></script>
+<script src="/vendor/dompurify/purify.min.js?v=216"></script>
+<script src="/vendor/format-parser/entities.min.js?v=216"></script>
+<script src="/js/math_protocol.js?v=216"></script>
+<script src="/js/math_worker_client.js?v=216"></script>
+<script src="/js/safe_formatting.js?v=216"></script>
+<script src="/js/app_helpers.js?v=216"></script>
+<script src="/js/app_subject_loader.js?v=216"></script>
+<script src="/js/app_offline_cache.js?v=216"></script>
+<script src="/js/app_directory_data.js?v=216"></script>
+<script src="/js/app_quiz_utils.js?v=216"></script>
+<script src="/js/app_transition_helpers.js?v=216"></script>
+<script src="/js/app_subject_helpers.js?v=216"></script>
+<script src="/js/app_question_render_bridge.js?v=216"></script>
+<script src="/js/curriculum_content_metadata.js?v=216"></script>
+<script src="/js/app_curriculum_admin.js?v=216"></script>
+<script src="/js/question_runtime.js?v=216"></script>
+<script src="/js/app_v2_responses.js?v=216"></script>
+<script src="/js/app_v2_attempt.js?v=216"></script>
+<script src="/js/app_published_content.js?v=216"></script>
+<script src="/js/app_smart.js?v=216"></script>
+<script src="/js/app_regrading.js?v=216"></script>
+<script src="/js/app_published_menu.js?v=216"></script>
+<script src="/js/app_v2_history_review.js?v=216"></script>
+<script src="/js/app_published_cache.js?v=216"></script>
+<script src="/js/app_content_upload.js?v=216"></script>
+<script src="/js/content_schema.js?v=216"></script>
+<script src="/js/math_catalogue.js?v=216"></script>
+<script src="/js/app_math_authoring.js?v=216"></script>
+<script src="/js/app_studio_workspace.js?v=216"></script>
+<script src="/js/app_content_studio.js?v=216"></script>
+<script src="/js/app_admin_security.js?v=216"></script>
+<script src="/js/app_januda_admin.js?v=216"></script>
+<script src="/js/app_admin_tabs.js?v=216"></script>
+<script src="/js/app_chat_controls.js?v=216"></script>
+<script src="/js/app_desktop_shell.js?v=216"></script>
+<script src="/js/app_desktop_ui.js?v=216"></script>
+<script src="/js/app_home_model.js?v=216"></script>
+<script src="/vendor/react-question/react-runtime.min.js?v=216"></script>
+<script src="/vendor/react-question/account.min.js?v=216"></script>
+<script src="/vendor/react-question/study-ui.min.js?v=216"></script>
+<script src="/js/app_you.js?v=216"></script>
+<script src="/js/app_home_data.js?v=216"></script>
+<script src="/js/app_desktop_home.js?v=216"></script>
+<script src="/vendor/lottie/lottie-light.min.js?v=216"></script>
+<script src="/js/mascot_controller.js?v=216"></script>
+<script src="/js/mascot_loop_data.js?v=216"></script>
+<script src="/js/mascot_player.js?v=216"></script>
+<script src="/js/app_path_mascot.js?v=216"></script>
+<script src="/js/app_chat_mascot.js?v=216"></script>
+<script src="/quiz_app.js?v=216"></script>
+<script src="/pwa.js?v=216"></script>
 </body>
 </html>

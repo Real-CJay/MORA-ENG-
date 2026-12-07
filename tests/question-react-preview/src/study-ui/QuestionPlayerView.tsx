@@ -683,22 +683,6 @@ export const QuestionPlayerView = function QuestionPlayerView({
               resetKey="legacy-practice"
               onTogglePause={props.onTogglePause}
             />
-            <div className="v2-flag-actions">
-              <SoundMenuButton />
-              {props.flagsEnabled && (
-                <button
-                  type="button"
-                  className={`v2-flag-toggle${props.flagged ? ' flagged' : ''}`}
-                  aria-label={props.flagged ? 'Remove flag' : 'Flag question for review'}
-                  aria-pressed={props.flagged}
-                  disabled={paused}
-                  onClick={() => props.onToggleFlag(props.questionId)}
-                >
-                  <FlagIcon />
-                  <span>{props.flagged ? 'Flagged' : 'Flag'}</span>
-                </button>
-              )}
-            </div>
           </div>
           {paused && (
             <p className="v2-pause-status" role="status">
@@ -726,6 +710,22 @@ export const QuestionPlayerView = function QuestionPlayerView({
                       className={`mora-player-tag mora-player-tag-prev ${props.prevAnswer.correct ? 'is-correct' : 'is-wrong'}`}
                       dangerouslySetInnerHTML={{ __html: props.prevAnswer.html }}
                     />
+                  )}
+                </div>
+                <div className="v2-flag-actions">
+                  <SoundMenuButton />
+                  {props.flagsEnabled && (
+                    <button
+                      type="button"
+                      className={`v2-flag-toggle${props.flagged ? ' flagged' : ''}`}
+                      aria-label={props.flagged ? 'Remove flag' : 'Flag question for review'}
+                      aria-pressed={props.flagged}
+                      disabled={paused}
+                      onClick={() => props.onToggleFlag(props.questionId)}
+                    >
+                      <FlagIcon />
+                      <span>{props.flagged ? 'Flagged' : 'Flag'}</span>
+                    </button>
                   )}
                 </div>
               </div>
@@ -845,7 +845,25 @@ export const QuestionPlayerView = function QuestionPlayerView({
                   disabled={paused}
                   aria-expanded={explanationOpen}
                   aria-controls="legacy-question-guide"
-                  onClick={() => setExplanationOpen(v => !v)}
+                  onClick={() => {
+                    const win = typeof window !== 'undefined'
+                      ? (window as unknown as { openJanudaWithExplanation?: (info: unknown) => void })
+                      : null;
+                    if (win && typeof win.openJanudaWithExplanation === 'function') {
+                      win.openJanudaWithExplanation({
+                        questionKey: props.questionKey,
+                        displayNum: props.displayNum,
+                        unitLabel: props.isTargetMode ? props.modeLabel : props.unitTag,
+                        isCorrect,
+                        correctLetter: props.options[props.correctIndex]?.letter || '',
+                        explanationHtml: props.explanationHtml,
+                        hasBlockExplanation: props.hasBlockExplanation,
+                        explanationBlockKey: props.explanationBlockKey
+                      });
+                      return;
+                    }
+                    setExplanationOpen(v => !v);
+                  }}
                 >
                   {isCorrect ? 'Why?' : 'Get help'}
                 </button>
@@ -909,32 +927,6 @@ export const QuestionPlayerView = function QuestionPlayerView({
               resetKey={props.sessionKey}
               onTogglePause={props.onTogglePause}
             />
-            <div className="v2-flag-actions">
-              <SoundMenuButton />
-              {props.flagsEnabled && (
-                <>
-                  <FlagJumpPopover
-                    options={flagOptions}
-                    disabled={paused}
-                    onJumpFlag={props.onJumpFlag}
-                  />
-                  <button
-                    id="v2-flag-current"
-                    className="v2-flag-toggle"
-                    type="button"
-                    data-flag-question={currentIndex}
-                    aria-label="Flag question for review"
-                    aria-pressed={currentFlagged}
-                    title="Flag question for review"
-                    disabled={paused}
-                    onClick={() => props.onToggleFlag(currentIndex)}
-                  >
-                    <FlagIcon />
-                    <span>{currentFlagged ? 'Flagged' : 'Flag'}</span>
-                  </button>
-                </>
-              )}
-            </div>
           </div>
           {paused && (
             <p className="v2-pause-status" role="status">
@@ -949,6 +941,34 @@ export const QuestionPlayerView = function QuestionPlayerView({
             data-verdict={v2Verdict}
             data-shake={v2Verdict === 'wrong' && shakeNonce > 0 ? String(shakeNonce) : undefined}
           >
+            <div className="mora-v2-topbar">
+              <div className="v2-flag-actions">
+                <SoundMenuButton />
+                {props.flagsEnabled && (
+                  <>
+                    <FlagJumpPopover
+                      options={flagOptions}
+                      disabled={paused}
+                      onJumpFlag={props.onJumpFlag}
+                    />
+                    <button
+                      id="v2-flag-current"
+                      className="v2-flag-toggle"
+                      type="button"
+                      data-flag-question={currentIndex}
+                      aria-label="Flag question for review"
+                      aria-pressed={currentFlagged}
+                      title="Flag question for review"
+                      disabled={paused}
+                      onClick={() => props.onToggleFlag(currentIndex)}
+                    >
+                      <FlagIcon />
+                      <span>{currentFlagged ? 'Flagged' : 'Flag'}</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
             <div id="v2-question-host" data-mora-block-render="" />
             <aside id="v2-question-visual" className="v2-question-visual" aria-label="Question visual" hidden />
           </div>

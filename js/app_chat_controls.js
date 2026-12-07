@@ -121,8 +121,55 @@
   }
 
   function clearSnapClasses(w) {
-    w.classList.remove('maximized','split-left','split-right','minimized');
+    w.classList.remove('maximized','split-left','split-right','minimized','mora-chat-docked');
   }
+
+  function canDockChat() {
+    return typeof window !== 'undefined'
+      && window.innerWidth >= 1000
+      && Boolean(document.body?.classList?.contains?.('mora-session'));
+  }
+
+  window.syncChatDockState = function() {
+    const w = getWin();
+    const dockBtn = document.getElementById('chatWcDock');
+    const desktopQuiz = canDockChat();
+    if (dockBtn) dockBtn.hidden = !desktopQuiz;
+    const isOpen = Boolean(w && w.classList?.contains?.('open') && w.style?.display !== 'none');
+    const poppedOut = Boolean(w?.dataset?.chatPopout === '1');
+    const shouldDock = isOpen && desktopQuiz && _winState === 'normal' && !poppedOut;
+    if (!w) {
+      document.body?.classList?.remove?.('mora-chat-rail-open');
+      return;
+    }
+    if (shouldDock) {
+      ['top','left','right','bottom','width','height','maxHeight','borderRadius','transform','transition'].forEach(p => {
+        if (w.style) w.style[p] = '';
+      });
+      w.classList?.add?.('mora-chat-docked');
+      document.body?.classList?.add?.('mora-chat-rail-open');
+      if (dockBtn) {
+        dockBtn.setAttribute?.('aria-pressed', 'true');
+        dockBtn.title = 'Pop out window';
+      }
+    } else {
+      w.classList?.remove?.('mora-chat-docked');
+      document.body?.classList?.remove?.('mora-chat-rail-open');
+      if (dockBtn) {
+        dockBtn.setAttribute?.('aria-pressed', 'false');
+        dockBtn.title = desktopQuiz ? 'Dock to right panel' : 'Pop out window';
+      }
+    }
+  };
+
+  window.chatWinToggleDock = function() {
+    const w = getWin();
+    if (!w) return;
+    if (_winState !== 'normal') chatWinRestore();
+    if (!w.dataset) w.dataset = {};
+    w.dataset.chatPopout = w.dataset.chatPopout === '1' ? '0' : '1';
+    window.syncChatDockState();
+  };
 
   // ── Minimize ──
   window.chatWinMinimize = function() {
@@ -138,12 +185,15 @@
       if (_winState !== 'normal') { chatWinRestore(); }
       saveGeometry();
       _savedStyle.height = w.style.height || '500px';
+      w.classList.remove('mora-chat-docked');
+      document.body?.classList?.remove?.('mora-chat-rail-open');
       w.style.height = '54px';
       w.style.overflow = 'hidden';
       w.classList.add('minimized');
       _winState = 'minimized';
       document.getElementById('chatWcMin').title = 'Restore';
     }
+    window.syncChatDockState();
   };
 
   // ── Maximize ──
@@ -155,6 +205,7 @@
       if (_winState === 'minimized') chatWinRestore();
       saveGeometry();
       clearSnapClasses(w);
+      document.body?.classList?.remove?.('mora-chat-rail-open');
       w.classList.add('maximized');
       _winState = 'maximized';
       document.getElementById('chatWcMax').title = 'Restore';
@@ -286,6 +337,7 @@
     showZoomControls(false);
     document.getElementById('chatWcMax').title = 'Maximize';
     document.getElementById('chatWcMin').title = 'Minimize';
+    window.syncChatDockState();
   }
   window.chatWinRestore = chatWinRestore;
 
@@ -320,6 +372,7 @@
     showZoomControls(false);
     document.getElementById('chatWcMax').title = 'Maximize';
     document.getElementById('chatWcMin').title = 'Minimize';
+    window.syncChatDockState?.();
   };
 
   function showSnapChoicePreview(btn) {
@@ -408,12 +461,12 @@
     header.addEventListener('mousedown', function(e) {
       // Ignore clicks on buttons
       if (e.target.closest('button') || e.target.closest('.chat-win-controls')) return;
-      if (_winState === 'maximized') return;
+      const w = getWin();
+      if (_winState === 'maximized' || w?.classList?.contains?.('mora-chat-docked')) return;
       if (_winState === 'minimized') chatWinRestore();
       _dragging = true;
       _dragStartX = e.clientX;
       _dragStartY = e.clientY;
-      const w = getWin();
       _dragStartRect = w.getBoundingClientRect();
       header.style.cursor = 'grabbing';
       document.body.style.userSelect = 'none';
@@ -532,4 +585,5 @@
   const initFn = () => initDragSnap();
   if (document.readyState !== 'loading') initFn();
   else document.addEventListener('DOMContentLoaded', initFn);
+  window.addEventListener?.('resize', () => window.syncChatDockState?.());
 }());

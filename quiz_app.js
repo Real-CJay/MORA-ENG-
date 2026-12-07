@@ -164,6 +164,7 @@ function isActiveQuizScreen(screen = state.screen) {
 }
 
 function resetQuizAttemptState() {
+  if (typeof _activeWalkthrough !== 'undefined') _activeWalkthrough = null;
   state.pathAttempt = null;
   state.smartOperationId=window.MoraSmart?crypto.randomUUID():null;
   state.v2Entry?.release?.();
@@ -1039,6 +1040,7 @@ function selectAnswer(idx, desktopCommit = false) {
 
 function next() {
   if (state.screen !== 'quiz' || state.examSubmitted || !state.answered) return;
+  if (typeof clearActiveWalkthrough === 'function') clearActiveWalkthrough();
   state.current++;
   state.answered = false;
   state.selected = -1;
@@ -2282,8 +2284,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=215'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=215') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=216'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=216') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -2784,6 +2786,7 @@ function _doRenderApp() {
   disposeV2QuestionHelp();
   window.MoraDesktopShell?.sync({screen:state.screen, navigate:navigateDesktopPage,
     readAdmin:()=>typeof isAdmin==='function' && isAdmin(), readSession:getDesktopSessionState});
+  window.syncChatDockState?.();
   delete document.documentElement.dataset.homeStartup;
   delete document.documentElement.dataset.studyStartup;
   const app = document.getElementById('app');
@@ -5029,7 +5032,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=215');
+    const renderer=await import('/js/question_renderer.js?v=216');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -6014,6 +6017,7 @@ function toggleChat() {
   if (chatState.isOpen) {
     win.style.display = 'flex';
     win.classList.add('open');
+    window.syncChatDockState?.();
     document.getElementById('chatInput')?.focus();
     renderChatMessages();
     window.MoraChatMascot?.opened(chatState.isTyping);
@@ -6021,7 +6025,8 @@ function toggleChat() {
     // Full reset — strip all snap/maximize classes and all inline geometry
     const finishClose=()=>{
     if(chatState.isOpen)return;
-    win.classList.remove('open', 'maximized', 'split-left', 'split-right');
+    win.classList.remove('open', 'maximized', 'split-left', 'split-right', 'mora-chat-docked');
+    document.body?.classList?.remove?.('mora-chat-rail-open');
     // Clear every inline style so CSS defaults (bottom:90px right:24px 360×500) take over
     ['top','left','right','bottom','width','height','maxHeight','borderRadius','overflow','transform','transition'].forEach(p => win.style[p] = '');
     // Restore app panel if it was shifted for split
@@ -6049,6 +6054,7 @@ function openJanudaChat() {
   }
   win.style.display = 'flex';
   win.classList.add('open');
+  window.syncChatDockState?.();
   renderChatMessages();
   setTimeout(() => document.getElementById('chatInput')?.focus(), 100);
 }
@@ -6121,6 +6127,7 @@ function renderChatMessages() {
       ${copyBtn}
     </div>`;
   }).join('');
+  if (typeof syncChatWalkthroughChrome === 'function') syncChatWalkthroughChrome(body);
   
   if (chatState.isTyping) {
     body.innerHTML += `
@@ -6156,6 +6163,90 @@ function renderChatMessages() {
     // Second pass after a short delay handles any deferred script timing
     setTimeout(applyKatex, 300);
   });
+}
+
+let _activeWalkthrough = null;
+
+function clearActiveWalkthrough() {
+  _activeWalkthrough = null;
+  const sub = document.getElementById('chatSubtitle');
+  if (sub) sub.textContent = 'Study tutor';
+  const chips = document.getElementById('chatQuickChips');
+  if (chips) {
+    chips.hidden = true;
+    chips.replaceChildren();
+  }
+}
+
+window.openJanudaWithExplanation = function(info) {
+  _activeWalkthrough = info && typeof info === 'object' ? info : null;
+  const win = document.getElementById('chatWindow');
+  if (win && win.dataset) win.dataset.chatPopout = '0';
+  openJanudaChat();
+};
+
+function syncChatWalkthroughChrome(body) {
+  const sub = document.getElementById('chatSubtitle');
+  const chips = document.getElementById('chatQuickChips');
+  const active = Boolean(_activeWalkthrough && typeof isActiveQuizScreen === 'function' && isActiveQuizScreen());
+  if (!active) {
+    if (sub) sub.textContent = 'Study tutor';
+    if (chips) {
+      chips.hidden = true;
+      chips.replaceChildren();
+    }
+    return;
+  }
+  if (sub) {
+    const bits = [_activeWalkthrough.unitLabel, _activeWalkthrough.displayNum ? `Q${_activeWalkthrough.displayNum}` : ''].filter(Boolean);
+    sub.textContent = bits.join(' · ') || 'Official Walkthrough';
+  }
+  if (chips) {
+    const quick = _activeWalkthrough.isCorrect
+      ? ['Explain simpler', 'Quick exam shortcut']
+      : [
+          _activeWalkthrough.correctLetter ? `Why is ${_activeWalkthrough.correctLetter} correct?` : 'Why is this correct?',
+          'Explain simpler',
+          'Why not my choice?'
+        ];
+    chips.replaceChildren(...quick.map(text => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chat-quick-chip';
+      btn.textContent = text;
+      btn.onclick = () => {
+        const input = document.getElementById('chatInput');
+        if (!input) return;
+        input.value = text;
+        sendChatMessage();
+      };
+      return btn;
+    }));
+    chips.hidden = false;
+  }
+  if (body) {
+    const card = document.createElement('div');
+    card.className = 'chat-walkthrough-card';
+    card.id = 'chatWalkthroughCard';
+    const head = document.createElement('div');
+    head.className = 'chat-walkthrough-head';
+    const kicker = document.createElement('span');
+    kicker.className = 'chat-walkthrough-kicker';
+    kicker.textContent = 'Official Walkthrough';
+    head.appendChild(kicker);
+    if (_activeWalkthrough.correctLetter) {
+      const badge = document.createElement('span');
+      badge.className = 'chat-walkthrough-badge';
+      badge.textContent = `Correct: ${_activeWalkthrough.correctLetter}`;
+      head.appendChild(badge);
+    }
+    const content = document.createElement('div');
+    content.className = 'chat-walkthrough-body mora-math-scope';
+    const rawHtml = String(_activeWalkthrough.explanationHtml || '<p>Review the explanation steps above.</p>');
+    content.innerHTML = typeof DOMPurify !== 'undefined' && DOMPurify.sanitize ? DOMPurify.sanitize(rawHtml) : rawHtml;
+    card.append(head, content);
+    body.prepend(card);
+  }
 }
 
 // ── Chat context menu ───────────────────────────────────────────────────────
@@ -7394,6 +7485,7 @@ function navigateV2Question(index) {
   if (!state.v2Attempt || (!exam && state.screen !== 'quiz') || state.timerPaused ||
       !Number.isInteger(index) || index < 0 || index >= state.questions.length || index === state.current ||
       (!exam && !state.answered && index > state.current)) return false;
+  if (typeof clearActiveWalkthrough === 'function') clearActiveWalkthrough();
   if (exam && state.v2ResponseApi && state.v2RenderedQuestionId === state.questions[state.current].id)
     state.v2Attempt.setAnswer(state.questions[state.current].id, state.v2ResponseApi.getAnswer());
   state.v2ResponseApi = null;
@@ -7427,8 +7519,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=215'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=215') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=216'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=216') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -7617,7 +7709,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=215').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=216').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -7704,7 +7796,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=215'),
+    Promise.all([import('/js/question_renderer.js?v=216'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||
