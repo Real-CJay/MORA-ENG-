@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @source "./LiveYou.tsx";
+@source "./avatarGlyphs.tsx";
 @source "./MoraSettings.tsx";
 @source "./MoraSelect.tsx";
 @source "./SignInPreview.tsx";

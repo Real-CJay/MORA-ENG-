@@ -17,7 +17,6 @@ import {
   playWrongSound,
   setSoundEnabled
 } from './study-ui/soundEffects';
-import { ResultsView } from './study-ui/ResultsView';
 import type { ResultsViewProps } from './study-ui/ResultsView';
 
 type StudyKind = 'home' | 'study-path' | 'question-player' | 'results';
@@ -80,7 +79,9 @@ function mountQuestionPlayer(container: HTMLElement, props: QuestionPlayerProps)
 }
 
 function mountResults(container: HTMLElement, props: ResultsViewProps) {
-  renderInto(container, 'results', <ResultsView props={props} />);
+  unmount(container);
+  return (window as unknown as { MoraResultsUI?: { mountResults?: (c: HTMLElement, p: ResultsViewProps) => unknown } })
+    .MoraResultsUI?.mountResults?.(container, props);
 }
 
 function activePlayerHandle(): QuestionPlayerHandle | null {
@@ -141,8 +142,10 @@ function isMounted(container: HTMLElement | null | undefined, kind?: StudyKind):
 
 function unmount(container: HTMLElement | null | undefined): boolean {
   if (!container) return false;
+  const rUnmounted = (window as unknown as { MoraResultsUI?: { unmount?: (c: HTMLElement) => boolean } })
+    .MoraResultsUI?.unmount?.(container);
   const entry = mounted.get(container);
-  if (!entry) return false;
+  if (!entry) return !!rUnmounted;
   mounted.delete(container);
   if (activePlayerContainer === container) activePlayerContainer = null;
   entry.root.unmount();

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUNDLE_URL = '/vendor/react-question/celebrations.min.js?v=234';
+  const BUNDLE_URL = '/vendor/react-question/celebrations.min.js?v=235';
   let loadPromise = null;
   let overlayEl = null;
   let overlayEpoch = 0;
@@ -85,19 +85,22 @@
     const onSkip = () => {
       if (epoch === overlayEpoch) hideAll();
     };
+    const minDurationMs = Number(options.minDurationMs) > 0 ? Number(options.minDurationMs) : 1750;
     const props = {
       moduleBadge: options.moduleBadge || 'Mora Quiz',
       title: options.title || 'Preparing your questions…',
       subtitle: options.subtitle || 'Shuffling unit drills & Smart Practice priorities',
+      ready: options.ready !== false,
+      minDurationMs,
+      onComplete: onSkip,
       onSkip
     };
     preload().then(api => {
       if (epoch !== overlayEpoch || !host.isConnected) return;
       api.mountLoading(host, props);
-      const ms = Number(options.autoHideMs) > 0 ? Number(options.autoHideMs) : 1150;
       autoHideTimer = setTimeout(() => {
         if (epoch === overlayEpoch) hideAll();
-      }, ms);
+      }, minDurationMs + 1500);
     }).catch(() => {
       if (epoch === overlayEpoch) hideAll();
     });
@@ -109,7 +112,9 @@
     const props = {
       moduleBadge: options.moduleBadge || 'Mora Quiz',
       title: options.title || 'Preparing your questions…',
-      subtitle: options.subtitle || 'Shuffling unit drills & Smart Practice priorities'
+      subtitle: options.subtitle || 'Shuffling unit drills & Smart Practice priorities',
+      ready: false,
+      minDurationMs: 1750
     };
     if (window.MoraCelebrations?.mountLoading) {
       try { window.MoraStudyUI?.unmount?.(container); } catch (_) {}

@@ -637,7 +637,10 @@ export const QuestionPlayerView = function QuestionPlayerView({
     const effectiveAnswered = isRetryingActive ? false : retryMode ? true : props.answered;
     const effectiveSelected = isRetryingActive ? (pendingChoice ?? -1) : retryMode ? (localRetrySelected ?? -1) : props.selected;
     const isCorrect = effectiveAnswered && effectiveSelected === props.correctIndex;
-    const useSingleColumn = props.options.some(o => o.isWide) || props.options.length === 5;
+    const useSingleColumn =
+      props.options.some(o => o.isWide) ||
+      props.options.length === 5 ||
+      (!props.hasFigure && props.options.some(o => o.html.replace(/<[^>]+>/g, '').trim().length > 16));
     const canInteract = !effectiveAnswered && !paused;
 
     const triggerLocalRetry = () => {
@@ -708,12 +711,6 @@ export const QuestionPlayerView = function QuestionPlayerView({
                   </span>
                   {!props.isTargetMode && <span className="mora-player-tag">{props.yearTag || 'Past Paper'}</span>}
                   {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
-                  {props.prevAnswer && !effectiveAnswered && !retryMode && (
-                    <span
-                      className={`mora-player-tag mora-player-tag-prev ${props.prevAnswer.correct ? 'is-correct' : 'is-wrong'}`}
-                      dangerouslySetInnerHTML={{ __html: props.prevAnswer.html }}
-                    />
-                  )}
                 </div>
                 <div className="v2-flag-actions">
                   <SoundMenuButton />

@@ -1,12 +1,12 @@
 const CACHE_PREFIX = 'mora-quiz';
-const CACHE_VERSION = 'mora-quiz-v242';
+const CACHE_VERSION = 'mora-quiz-v243';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE   = `${CACHE_VERSION}-runtime`;
 // Subject data cache is not versioned; it survives app updates so downloaded
 // modules remain available offline even after the user gets a new app version.
 const SUBJECTS_CACHE  = `${CACHE_PREFIX}-subjects`;
 // This mirrors the cache-busting query currently used by index.html.
-const PRECACHE_ASSET_VERSION = '234';
+const PRECACHE_ASSET_VERSION = '235';
 // Integrity applies during installation as well as document script loading.
 const VENDOR_INTEGRITY = {
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js':'sha384-CLZeq1dk8+Uzrs7TVvBUdlFoV5F0DMqgRoeHa8g5wJcuPe5SkVfEvdxB0ZuzlnBQ',
@@ -130,6 +130,8 @@ const OPTIONAL_APP_SHELL = [
   versionedAppAsset('/vendor/react-question/question-help.min.js'),
   versionedAppAsset('/vendor/react-question/landing.min.js'),
   versionedAppAsset('/vendor/react-question/celebrations.min.js'),
+  versionedAppAsset('/vendor/react-question/results.min.js'),
+  versionedAppAsset('/vendor/react-question/settings.min.js'),
   versionedAppAsset('/vendor/react-question/playgrounds.min.js'),
   versionedAppAsset('/vendor/react-question/playgrounds/mechanics.min.js'),
   versionedAppAsset('/vendor/react-question/playgrounds/math.min.js'),

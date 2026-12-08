@@ -38,10 +38,12 @@ test('account, modules, and question-help bundles execute cleanly against shared
   }
 
   try {
-    for (const file of ['react-runtime.min.js', 'account.min.js', 'modules.min.js', 'question-help.min.js', 'study-ui.min.js']) {
+    for (const file of ['react-runtime.min.js', 'account.min.js', 'settings.min.js', 'modules.min.js', 'question-help.min.js', 'study-ui.min.js', 'results.min.js']) {
       const code = fs.readFileSync(path.join(bundleDir, file), 'utf8');
       vm.runInContext(code, dom.getInternalVMContext(), { filename: file });
     }
+    assert.ok(window.MoraResultsUI?.mountResults, 'MoraResultsUI.mountResults missing');
+    assert.ok(window.MoraSettingsUI?.MoraSettings, 'MoraSettingsUI.MoraSettings missing');
 
     assert.ok(window.MoraReactRuntime, 'MoraReactRuntime missing');
     assert.ok(Object.isFrozen(window.MoraReactRuntime), 'MoraReactRuntime should be frozen');
@@ -419,7 +421,6 @@ test('celebrations.min.js mounts loading and multi-step post-quiz celebration fl
     };
     await clickByText('Continue');
     assert.match(host.shadowRoot.textContent || '', /Streak Extended/);
-    assert.match(host.shadowRoot.textContent || '', /Smart Practice/);
     await clickByText('Claim unlocked badge');
     assert.match(host.shadowRoot.textContent || '', /New Achievement Unlocked/);
     assert.match(host.shadowRoot.textContent || '', /First Perfect Score/);

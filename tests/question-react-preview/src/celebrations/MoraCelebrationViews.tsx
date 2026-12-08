@@ -548,6 +548,9 @@ export interface QuizLoadingProps {
   moduleBadge: string;
   title?: string;
   subtitle?: string;
+  ready?: boolean;
+  minDurationMs?: number;
+  onComplete?: () => void;
   onSkip?: () => void;
 }
 
@@ -555,8 +558,18 @@ export const QuizLoadingStage: React.FC<QuizLoadingProps> = ({
   moduleBadge,
   title = 'Preparing your questions…',
   subtitle = 'Shuffling unit drills & Smart Practice priorities',
+  ready = false,
+  minDurationMs = 1750,
+  onComplete,
   onSkip
 }) => {
+  const [progress, setProgress] = useState<number>(() => (prefersReducedMotion() ? (ready ? 100 : 65) : 6));
+  const completedRef = useRef(false);
+  const readyRef = useRef(ready);
+  const onCompleteRef = useRef(onComplete);
+  readyRef.current = ready;
+  onCompleteRef.current = onComplete;
+
   useEffect(() => {
     if (!onSkip) return undefined;
     const onKey = (e: KeyboardEvent) => {
@@ -565,6 +578,64 @@ export const QuizLoadingStage: React.FC<QuizLoadingProps> = ({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onSkip]);
+
+  useEffect(() => {
+    if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
+      if (ready && !completedRef.current) {
+        completedRef.current = true;
+        setProgress(100);
+        const t = window.setTimeout(() => onCompleteRef.current?.(), 120);
+        return () => window.clearTimeout(t);
+      }
+      return undefined;
+    }
+
+    let rafId = 0;
+    let holdTimer = 0;
+    const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let finishStart: number | null = null;
+    let finishFrom = 86;
+
+    const tick = (now: number) => {
+      const elapsed = Math.max(0, now - startTime);
+      if (finishStart === null) {
+        // Asymptotic honest curve: climbs smoothly to ~85% over minDurationMs,
+        // then gently creeps toward 93% max if remote loading takes longer.
+        const baseRatio = Math.min(1, elapsed / Math.max(800, minDurationMs));
+        const easedBase = 6 + 79 * (1 - Math.pow(1 - baseRatio, 2.4));
+        const extraCrawl =
+          elapsed > minDurationMs
+            ? 8 * (1 - Math.exp(-(elapsed - minDurationMs) / 4500))
+            : 0;
+        const nextVal = Math.min(93, easedBase + extraCrawl);
+        setProgress(nextVal);
+
+        if (readyRef.current && elapsed >= minDurationMs) {
+          finishStart = now;
+          finishFrom = nextVal;
+        }
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      // Smooth finish zip from finishFrom -> 100% over 280ms
+      const u = Math.min(1, (now - finishStart) / 280);
+      const easedFinish = finishFrom + (100 - finishFrom) * (1 - Math.pow(1 - u, 3));
+      setProgress(easedFinish);
+      if (u < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else if (!completedRef.current) {
+        completedRef.current = true;
+        holdTimer = window.setTimeout(() => onCompleteRef.current?.(), 180);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (holdTimer) window.clearTimeout(holdTimer);
+    };
+  }, [minDurationMs]);
 
   return (
     <div
@@ -593,11 +664,19 @@ export const QuizLoadingStage: React.FC<QuizLoadingProps> = ({
             <h2 className="text-xl font-medium tracking-[-0.4px] text-[#140404]">{title}</h2>
             <p className="text-xs text-[rgba(0,0,0,0.48)]">{subtitle}</p>
           </div>
-          <div className="mt-6 w-52 h-1.5 bg-[#F2F2F2] rounded-full overflow-hidden">
-            <div
-              className="qf-load-bar h-full rounded-full"
-              style={{ background: 'linear-gradient(90deg, #9D62FF 0%, #2ac852 100%)' }}
-            />
+          <div className="mt-6 w-56 space-y-1.5">
+            <div className="w-full h-2 bg-[#F2F2F2] rounded-full overflow-hidden">
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${Math.max(4, Math.min(100, progress))}%`,
+                  background: 'linear-gradient(90deg, #9D62FF 0%, #2ac852 100%)'
+                }}
+              />
+            </div>
+            <div className="text-[11px] font-semibold tabular-nums text-[rgba(0,0,0,0.4)]">
+              {Math.round(progress)}%
+            </div>
           </div>
         </div>
       </main>
@@ -918,7 +997,7 @@ export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (prop
             </div>
 
             {/* Weekday Transfer Strip */}
-            <div className="w-full rounded-[22px] bg-[#FAFAFA] border border-[rgba(0,0,0,0.08)] p-4 mb-4">
+            <div className="w-full rounded-[22px] bg-[#FAFAFA] border border-[rgba(0,0,0,0.08)] p-4 mb-7">
               <div className="grid grid-cols-7 gap-2">
                 {WEEKDAYS.map((day, idx) => {
                   const isToday = idx === todayIdx;
@@ -945,14 +1024,6 @@ export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (prop
                   );
                 })}
               </div>
-            </div>
-
-            {/* Compact Mastery & Smart Practice Status Pill */}
-            <div className="w-full rounded-[16px] bg-[#F8FAFF] border border-[rgba(99,91,255,0.2)] px-4 py-2.5 mb-7 flex items-center justify-between gap-2 text-xs">
-              <span className="font-medium text-[rgba(0,0,0,0.62)] truncate">
-                Module mastery <strong className="text-[#140404]">{props.unitPctAfter}%</strong> · {props.smartHeadline || 'Smart Practice updated'}
-              </span>
-              <span className="font-semibold text-[#5B7BFF] flex-shrink-0">Smart Practice</span>
             </div>
 
             {props.unlockedBadges.length > 0 ? (

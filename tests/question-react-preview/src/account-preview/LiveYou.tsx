@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Award, BarChart3, BookOpen, CloudOff, Flag, Settings, Sparkles, X, Zap } from 'lucide-react';
 import { PreviewDialog } from './PreviewDialog';
-import { BuiltInAvatarGlyph, MoraSettings, SmartPracticePrismIllustration, isBuiltInAvatar, type BatchOption, type MoraSettingsState } from './MoraSettings';
+import { BuiltInAvatarGlyph, SmartPracticePrismIllustration, isBuiltInAvatar, type BatchOption, type MoraSettingsProps, type MoraSettingsState } from './avatarGlyphs';
 import { MoraSelect } from './MoraSelect';
 import { previewBatches } from './SignInPreview';
 
@@ -282,6 +282,63 @@ function LoadingStudySection({ label }: { label: string }) {
   );
 }
 
+let settingsLoadPromise: Promise<React.FC<MoraSettingsProps> | null> | null = null;
+function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
+  const existing = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings;
+  if (existing) return Promise.resolve(existing);
+  if (settingsLoadPromise) return settingsLoadPromise;
+  settingsLoadPromise = new Promise(resolve => {
+    const script = document.createElement('script');
+    script.src = '/vendor/react-question/settings.min.js?v=235';
+    script.async = true;
+    script.onload = () => {
+      const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
+      if (!comp) settingsLoadPromise = null;
+      resolve(comp);
+    };
+    script.onerror = () => {
+      settingsLoadPromise = null;
+      resolve(null);
+    };
+    document.head.appendChild(script);
+  });
+  return settingsLoadPromise;
+}
+
+function LazyMoraSettings(props: MoraSettingsProps) {
+  const [Comp, setComp] = useState<React.FC<MoraSettingsProps> | null>(() => {
+    return (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
+  });
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (Comp) return;
+    let active = true;
+    loadSettingsComponent().then(loaded => {
+      if (!active) return;
+      if (loaded) setComp(() => loaded);
+      else setFailed(true);
+    });
+    return () => { active = false; };
+  }, [Comp]);
+
+  if (Comp) return <Comp {...props} />;
+  return (
+    <div className="mx-auto max-w-xl px-6 py-16 text-center text-sm text-[#595959]">
+      {failed ? (
+        <div className="space-y-3">
+          <p>Settings could not load right now.</p>
+          <button type="button" onClick={props.onBack} className="px-4 py-2 rounded-full border border-[#d4d4d8] text-[#140404] font-medium cursor-pointer">
+            ← Back to You
+          </button>
+        </div>
+      ) : (
+        <p role="status">Loading settings…</p>
+      )}
+    </div>
+  );
+}
+
 export function LiveYou(props: LiveYouProps) {
   const [selectedTab, setTab] = useState<'Overview' | 'Modules & Papers' | 'Leaderboards'>('Overview');
   const tab = props.screen === 'achievements' || props.screen === 'leaderboards'
@@ -392,7 +449,7 @@ export function LiveYou(props: LiveYouProps) {
       if (!profile) throw new Error('Could not save your profile. Try again.');
       setData(previous => previous && { ...previous, profile });
     };
-    return <MoraSettings
+    return <LazyMoraSettings
       initialSettings={{ ...account, displayName: data.profile.display_name,
         batch: data.batch === null ? '' : ('Batch ' + data.batch) as BatchOption,
         avatarPreset, avatarBg: data.profile.avatar_bg || '#E0F2FE', avatarPhotoUrl: data.profile.avatar_url || null }}

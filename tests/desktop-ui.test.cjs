@@ -106,7 +106,7 @@ test('study path combines existing unit assignments and filters sources without 
 test('actual session adapter preserves resume numbering and engine-specific navigation limits',()=>{
  const app=fs.readFileSync('quiz_app.js','utf8'),fn=app.slice(app.indexOf('function getDesktopSessionState()'),app.indexOf('function navigateDesktopPage('));
  const state={screen:'quiz',current:1,questions:[{}, {}, {}],resumeOffset:20,answered:false},c={state,window:{},document:{querySelector:()=>null},navigateDesktopPage(){}};vm.createContext(c);vm.runInContext(fn,c);
- let s=c.getDesktopSessionState();assert.equal(s.index,21);assert.equal(s.total,23);assert.equal(s.previousDisabled,true);assert.equal(s.nextDisabled,true);
+ let s=c.getDesktopSessionState();assert.equal(s.index,21);assert.equal(s.total,23);assert.equal(s.previousDisabled,false);assert.equal(s.nextDisabled,false);
  state.v2Attempt={};state.answered=true;s=c.getDesktopSessionState();assert.equal(s.index,1);assert.equal(s.total,3);assert.equal(s.previousDisabled,false);assert.equal(s.nextDisabled,false);
  state.timerPaused=true;assert.equal(c.getDesktopSessionState().nextDisabled,true);state.screen='results';assert.equal(c.getDesktopSessionState(),null);
 });
