@@ -1,18 +1,163 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
-  Check,
   CheckCircle2,
-  Compass,
-  Flame,
   RotateCcw,
   Sparkles,
-  TrendingUp
+  Volume2,
+  VolumeX,
+  Zap
 } from 'lucide-react';
 
 // ============================================================================
-// 1. SHARED KEYFRAMES & BESPOKE SVGS (VERBATIM FROM WORKFLOW CELEBRATIONS TSX)
+// 1. WEB AUDIO SYNTHESIZER (LIGHTWEIGHT, SAFE IN HEADLESS / JSDOM)
+// ============================================================================
+
+class CelebrationAudio {
+  private ctx: AudioContext | null = null;
+  public muted = false;
+
+  private ensure(): AudioContext | null {
+    if (this.muted || typeof window === 'undefined') return null;
+    try {
+      const AC =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return null;
+      if (!this.ctx) this.ctx = new AC();
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return this.ctx;
+    } catch {
+      return null;
+    }
+  }
+
+  playWhooshBuildup() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 1.35);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.06, now + 1.15);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 1.46);
+    } catch {}
+  }
+
+  playVictoryFanfare() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.065);
+        gain.gain.setValueAtTime(0.001, now + i * 0.065);
+        gain.gain.linearRampToValueAtTime(0.08, now + i * 0.065 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.42);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.065);
+        osc.stop(now + i * 0.065 + 0.45);
+      });
+    } catch {}
+  }
+
+  playStreakCharge() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(110, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.85);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(600, now);
+      filter.frequency.exponentialRampToValueAtTime(2200, now + 0.85);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.045, now + 0.72);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.92);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.94);
+    } catch {}
+  }
+
+  playStreakBoom() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const sub = ctx.createOscillator();
+      const subG = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(160, now);
+      sub.frequency.exponentialRampToValueAtTime(48, now + 0.32);
+      subG.gain.setValueAtTime(0.14, now);
+      subG.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      sub.connect(subG);
+      subG.connect(ctx.destination);
+      sub.start(now);
+      sub.stop(now + 0.36);
+
+      [587.33, 880, 1174.66].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + 0.03 + i * 0.055);
+        gain.gain.setValueAtTime(0.001, now + 0.03 + i * 0.055);
+        gain.gain.linearRampToValueAtTime(0.075, now + 0.05 + i * 0.055);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.48 + i * 0.055);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + 0.03 + i * 0.055);
+        osc.stop(now + 0.52 + i * 0.055);
+      });
+    } catch {}
+  }
+
+  playBadgeChime() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      [659.25, 783.99, 987.77, 1318.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.07);
+        gain.gain.setValueAtTime(0.001, now + i * 0.07);
+        gain.gain.linearRampToValueAtTime(0.07, now + i * 0.07 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.5);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.07);
+        osc.stop(now + i * 0.07 + 0.54);
+      });
+    } catch {}
+  }
+}
+
+const audio = new CelebrationAudio();
+
+// ============================================================================
+// 2. KEYFRAMES & SHARED ANIMATION STYLES
 // ============================================================================
 
 const CELEBRATION_STYLES = `
@@ -20,6 +165,18 @@ const CELEBRATION_STYLES = `
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   @keyframes qfBreathe { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-6px) scale(1.03); } }
   @keyframes qfCap { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-3px) rotate(-2deg); } }
+  @keyframes qfCapToss {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    35% { transform: translateY(-28px) rotate(-14deg); }
+    60% { transform: translateY(-34px) rotate(10deg); }
+    85% { transform: translateY(-4px) rotate(-3deg); }
+  }
+  @keyframes qfHeroJump {
+    0%, 100% { transform: translateY(0) scaleX(1) scaleY(1); }
+    16% { transform: translateY(5px) scaleX(1.08) scaleY(0.92); }
+    45% { transform: translateY(-18px) scaleX(0.95) scaleY(1.06); }
+    72% { transform: translateY(2px) scaleX(1.04) scaleY(0.97); }
+  }
   @keyframes qfShadow { 0%, 100% { transform: scaleX(1); opacity: 0.2; } 50% { transform: scaleX(0.85); opacity: 0.11; } }
   @keyframes qfBlink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
   @keyframes qfSpark { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(0.9); } }
@@ -34,15 +191,43 @@ const CELEBRATION_STYLES = `
     80% { transform: translateY(-6px) scale(0.97); }
     100% { transform: translateY(0) scale(1); opacity: 1; }
   }
-  @keyframes qfPedestalRise {
-    0% { transform: scale(0.45) translateY(24px); opacity: 0; }
-    65% { transform: scale(1.06) translateY(-2px); opacity: 1; }
+  @keyframes qfWarpStreak {
+    0% { transform: rotate(var(--ang)) translateX(185px) scaleX(0.2); opacity: 0; }
+    30% { opacity: 0.9; }
+    100% { transform: rotate(var(--ang)) translateX(14px) scaleX(1.8); opacity: 0; }
+  }
+  @keyframes qfShockwave {
+    0% { transform: scale(0.25); opacity: 0.95; border-width: 6px; }
+    100% { transform: scale(2.8); opacity: 0; border-width: 1px; }
+  }
+  @keyframes qfPopSpring {
+    0% { transform: scale(0.35) translateY(24px); opacity: 0; }
+    58% { transform: scale(1.08) translateY(-6px); opacity: 1; }
+    78% { transform: scale(0.96) translateY(2px); }
     100% { transform: scale(1) translateY(0); opacity: 1; }
   }
-  @keyframes qfCelebrateBounce {
-    0%, 100% { transform: translateY(0) scale(1); }
-    40% { transform: translateY(-12px) scale(1.06); }
-    70% { transform: translateY(-3px) scale(0.98); }
+  @keyframes qfBoltWindup {
+    0% { transform: scale(0.96) translateY(0) rotate(0deg); }
+    65% { transform: scaleX(1.14) scaleY(0.82) translateY(10px) rotate(-6deg); }
+    82% { transform: scaleX(1.17) scaleY(0.79) translateY(12px) rotate(-7.5deg); }
+    90% { transform: scaleX(1.15) scaleY(0.81) translateY(11px) rotate(-5.5deg); }
+    100% { transform: scaleX(1.18) scaleY(0.78) translateY(13px) rotate(-7deg); }
+  }
+  @keyframes qfBoltOvershoot {
+    0% { transform: scaleX(1.18) scaleY(0.78) translateY(13px) rotate(-7deg); }
+    38% { transform: scaleX(0.84) scaleY(1.24) translateY(-18px) rotate(5deg); }
+    65% { transform: scaleX(1.06) scaleY(0.95) translateY(3px) rotate(-2deg); }
+    84% { transform: scaleX(0.98) scaleY(1.02) translateY(-2px) rotate(1deg); }
+    100% { transform: scale(1) translateY(0) rotate(0deg); }
+  }
+  @keyframes qfBokehFloat {
+    0% { transform: translate(0, 0) scale(0.2); opacity: 0; }
+    25% { opacity: 0.95; }
+    100% { transform: translate(var(--bx), var(--by)) scale(1.15); opacity: 0; }
+  }
+  @keyframes qfDayRipple {
+    0% { transform: scale(0.7); opacity: 0.9; }
+    100% { transform: scale(1.75); opacity: 0; }
   }
   @keyframes qfBadgePop {
     0% { transform: scale(0.35) rotate(-14deg); opacity: 0; }
@@ -51,12 +236,6 @@ const CELEBRATION_STYLES = `
     100% { transform: scale(1) rotate(0deg); opacity: 1; }
   }
   @keyframes qfSpinSlow { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-  @keyframes qfXpFloat {
-    0% { transform: translateY(10px) scale(0.85); opacity: 0; }
-    25% { transform: translateY(0) scale(1.05); opacity: 1; }
-    80% { transform: translateY(-8px) scale(1); opacity: 1; }
-    100% { transform: translateY(-18px) scale(0.95); opacity: 0; }
-  }
   @keyframes qfConfetti {
     0% { transform: translate(0, 0) scale(0) rotate(0deg); opacity: 1; }
     60% { opacity: 1; }
@@ -71,21 +250,39 @@ const CELEBRATION_STYLES = `
     100% { width: 100%; }
   }
   .qf-breathe { animation: qfBreathe 3.2s ease-in-out infinite; transform-origin: center bottom; }
-  .qf-celebrate-bounce { animation: qfCelebrateBounce 2.6s ease-in-out infinite; transform-origin: center bottom; }
+  .qf-hero-jump { animation: qfHeroJump 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; transform-origin: center bottom; }
   .qf-cap { animation: qfCap 3.2s ease-in-out infinite; transform-origin: center; }
+  .qf-cap-toss { animation: qfCapToss 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; transform-origin: center; }
   .qf-shadow { animation: qfShadow 3.2s ease-in-out infinite; transform-origin: center; }
   .qf-blink { animation: qfBlink 4.4s infinite; transform-origin: center; }
   .qf-spark { animation: qfSpark 2.8s ease-in-out infinite; transform-origin: center; }
   .qf-beam-drop { animation: qfBeamDrop 1.25s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: top center; }
   .qf-dive-in { animation: qfDiveIn 1.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
-  .qf-pedestal-rise { animation: qfPedestalRise 1.25s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .qf-warp-streak { animation: qfWarpStreak 0.72s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+  .qf-shockwave { animation: qfShockwave 0.78s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .qf-pop-spring { animation: qfPopSpring 0.72s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .qf-bolt-windup { animation: qfBoltWindup 0.92s cubic-bezier(0.45, 0, 0.55, 1) forwards; transform-origin: center bottom; }
+  .qf-bolt-overshoot { animation: qfBoltOvershoot 0.72s cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: center bottom; }
+  .qf-bokeh { animation: qfBokehFloat 1.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .qf-day-ripple { animation: qfDayRipple 0.85s ease-out both; }
   .qf-badge-pop { animation: qfBadgePop 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
-  .qf-spin-slow { animation: qfSpinSlow 16s linear infinite; }
-  .qf-xp-float { animation: qfXpFloat 1.05s ease-out both; }
+  .qf-spin-slow { animation: qfSpinSlow 18s linear infinite; }
   .qf-confetti { animation: qfConfetti 1.65s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .qf-fade-up { animation: qfFadeUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .qf-fade-up { animation: qfFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
   .qf-load-bar { animation: qfLoadBar 2.95s cubic-bezier(0.4, 0, 0.2, 1) both; }
 `;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+// ============================================================================
+// 3. BESPOKE SVGS
+// ============================================================================
 
 const JanudaMascotSVG: React.FC<{
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -93,27 +290,13 @@ const JanudaMascotSVG: React.FC<{
   showSparks?: boolean;
 }> = ({ size = 'md', mood = 'neutral', showSparks = true }) => {
   const dims =
-    size === 'sm'
-      ? 'w-12 h-12'
-      : size === 'lg'
-      ? 'w-24 h-24'
-      : size === 'xl'
-      ? 'w-28 h-28'
-      : 'w-16 h-16';
+    size === 'sm' ? 'w-12 h-12' : size === 'lg' ? 'w-24 h-24' : size === 'xl' ? 'w-28 h-28' : 'w-16 h-16';
 
   return (
     <div className={`relative ${dims} select-none flex items-center justify-center flex-shrink-0`}>
       <svg viewBox="0 0 220 220" className="w-full h-full overflow-visible drop-shadow-sm">
-        <ellipse
-          cx="115"
-          cy="202"
-          rx="58"
-          ry="10"
-          fill="#381D66"
-          fillOpacity="0.16"
-          className="qf-shadow"
-        />
-        <g className={mood === 'excited' ? 'qf-celebrate-bounce' : 'qf-breathe'}>
+        <ellipse cx="115" cy="202" rx="58" ry="10" fill="#381D66" fillOpacity="0.16" className="qf-shadow" />
+        <g className={mood === 'excited' ? 'qf-hero-jump' : 'qf-breathe'}>
           {showSparks ? (
             <g className="qf-spark">
               <rect x="28" y="52" width="24" height="10" rx="5" transform="rotate(38 28 52)" fill="#F9D25C" />
@@ -121,36 +304,18 @@ const JanudaMascotSVG: React.FC<{
               <rect x="14" y="102" width="24" height="10" rx="5" transform="rotate(-5 14 102)" fill="#F9D25C" />
             </g>
           ) : null}
-
           <rect x="64" y="166" width="32" height="28" rx="12" fill="#381D66" />
           <rect x="60" y="166" width="26" height="26" rx="11" fill="#9D62FF" />
           <rect x="116" y="166" width="32" height="28" rx="12" fill="#291502" />
           <rect x="112" y="166" width="26" height="26" rx="11" fill="#7C3AED" />
-
-          <path
-            d="M56 76C56 64 66 56 78 56H154C166 56 176 66 176 78V154C176 166 166 176 154 176H78C66 176 56 166 56 154V76Z"
-            fill="#381D66"
-          />
+          <path d="M56 76C56 64 66 56 78 56H154C166 56 176 66 176 78V154C176 166 166 176 154 176H78C66 176 56 166 56 154V76Z" fill="#381D66" />
           <rect x="42" y="64" width="114" height="110" rx="24" fill="#9D62FF" />
           <path d="M62 64H138L158 54H82L62 64Z" fill="#B689FF" opacity="0.7" />
           <rect x="54" y="80" width="90" height="72" rx="16" fill="#140404" />
-
           {mood === 'happy' || mood === 'excited' ? (
             <>
-              <path
-                d="M72 118C76 108 86 108 90 118"
-                stroke="#FFFFFF"
-                strokeWidth="7"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <path
-                d="M108 118C112 108 122 108 126 118"
-                stroke="#FFFFFF"
-                strokeWidth="7"
-                strokeLinecap="round"
-                fill="none"
-              />
+              <path d="M72 118C76 108 86 108 90 118" stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round" fill="none" />
+              <path d="M108 118C112 108 122 108 126 118" stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round" fill="none" />
             </>
           ) : (
             <>
@@ -158,8 +323,7 @@ const JanudaMascotSVG: React.FC<{
               <rect x="110" y="100" width="12" height="30" rx="6" fill="#FFFFFF" className="qf-blink" />
             </>
           )}
-
-          <g className="qf-cap">
+          <g className={mood === 'excited' ? 'qf-cap-toss' : 'qf-cap'}>
             <path d="M88 48C88 53 128 53 128 48L124 38H92L88 48Z" fill="#140404" />
             <path d="M108 16L164 34L108 52L52 34L108 16Z" fill="#9D62FF" stroke="#381D66" strokeWidth="2" />
             <path d="M108 20L154 34L108 48L62 34L108 20Z" fill="#B689FF" />
@@ -172,6 +336,80 @@ const JanudaMascotSVG: React.FC<{
     </div>
   );
 };
+
+const MoraHeroPedestalSVG: React.FC<{ excited: boolean }> = ({ excited }) => (
+  <div className="relative flex flex-col items-center justify-end w-60 h-48 select-none">
+    <div
+      aria-hidden="true"
+      className="absolute bottom-4 w-44 h-32 rounded-full blur-2xl opacity-55"
+      style={{
+        background:
+          'radial-gradient(circle, rgba(99,91,255,0.42) 0%, rgba(42,200,82,0.28) 55%, transparent 100%)'
+      }}
+    />
+    <div className="relative z-20 -mb-5">
+      <JanudaMascotSVG size="lg" mood={excited ? 'excited' : 'happy'} showSparks={true} />
+    </div>
+    <svg viewBox="0 0 220 74" className="relative z-10 w-52 h-18 overflow-visible" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="moraPedTop" x1="25" y1="8" x2="195" y2="50" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#818CF8" />
+          <stop offset="50%" stopColor="#635BFF" />
+          <stop offset="100%" stopColor="#2ac852" />
+        </linearGradient>
+        <linearGradient id="moraPedBase" x1="20" y1="30" x2="200" y2="68" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#3730A3" />
+          <stop offset="100%" stopColor="#1E1B4B" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="110" cy="60" rx="88" ry="14" fill="#1E1B4B" fillOpacity="0.14" />
+      <path d="M26 30V45C26 57 64 66 110 66C156 66 194 57 194 45V30H26Z" fill="url(#moraPedBase)" />
+      <ellipse cx="110" cy="30" rx="84" ry="20" fill="url(#moraPedTop)" />
+      <ellipse cx="110" cy="29" rx="62" ry="13" fill="#FFFFFF" fillOpacity="0.92" />
+      <path d="M98 29L106 36L123 22" stroke="#1EA846" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  </div>
+);
+
+const MoraStreakBoltSVG: React.FC<{ ignited: boolean }> = ({ ignited }) => (
+  <svg viewBox="0 0 180 180" className="w-36 h-36 overflow-visible drop-shadow-[0_14px_28px_rgba(99,91,255,0.32)]" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="moraBoltFace" x1="40" y1="16" x2="140" y2="164" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor={ignited ? '#A78BFA' : '#CBD5E1'} />
+        <stop offset="45%" stopColor={ignited ? '#635BFF' : '#94A3B8'} />
+        <stop offset="100%" stopColor={ignited ? '#4338CA' : '#64748B'} />
+      </linearGradient>
+      <linearGradient id="moraBoltRim" x1="30" y1="20" x2="150" y2="160" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor={ignited ? '#FDE68A' : '#E2E8F0'} />
+        <stop offset="100%" stopColor={ignited ? '#FFFFFF' : '#CBD5E1'} />
+      </linearGradient>
+    </defs>
+    {/* 3D Extruded Depth Layer */}
+    <path
+      d="M104 18L44 100H88L74 166L142 78H96L104 18Z"
+      transform="translate(7 7)"
+      fill={ignited ? '#312E81' : '#475569'}
+      opacity="0.65"
+    />
+    {/* Main Sculptural Bolt */}
+    <path
+      d="M104 18L44 100H88L74 166L142 78H96L104 18Z"
+      fill="url(#moraBoltFace)"
+      stroke="url(#moraBoltRim)"
+      strokeWidth="4"
+      strokeLinejoin="round"
+    />
+    {/* Specular Gloss Highlight */}
+    <path
+      d="M99 30L56 92H88"
+      stroke="#FFFFFF"
+      strokeOpacity={ignited ? '0.65' : '0.35'}
+      strokeWidth="5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
 
 const LatticeMasterBadgeSVG: React.FC = () => (
   <svg viewBox="0 0 180 180" className="w-40 h-40 overflow-visible" fill="none">
@@ -187,7 +425,6 @@ const LatticeMasterBadgeSVG: React.FC = () => (
         <stop offset="100%" stopColor="#FFFFFF" />
       </linearGradient>
     </defs>
-
     <g className="qf-spin-slow" style={{ transformOrigin: '90px 90px' }}>
       {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
         <line
@@ -204,7 +441,6 @@ const LatticeMasterBadgeSVG: React.FC = () => (
         />
       ))}
     </g>
-
     <path
       d="M90 22L148 56V124L90 158L32 124V56L90 22Z"
       fill="#FFFFFF"
@@ -213,7 +449,6 @@ const LatticeMasterBadgeSVG: React.FC = () => (
       strokeLinejoin="round"
       className="drop-shadow-[0_14px_30px_rgba(116,145,255,0.28)]"
     />
-
     <path
       d="M90 34L137 61V119L90 146L43 119V61L90 34Z"
       fill="url(#qfBadgeInner)"
@@ -222,20 +457,8 @@ const LatticeMasterBadgeSVG: React.FC = () => (
       strokeWidth="1.8"
       strokeLinejoin="round"
     />
-
-    <path
-      d="M90 56L118 72V104L90 120L62 104V72L90 56Z"
-      fill="#EAFAEE"
-      stroke="#009B6B"
-      strokeWidth="2.6"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M62 72L90 88L118 72M90 88V120"
-      stroke="#009B6B"
-      strokeWidth="2"
-      strokeDasharray="4 3"
-    />
+    <path d="M90 56L118 72V104L90 120L62 104V72L90 56Z" fill="#EAFAEE" stroke="#009B6B" strokeWidth="2.6" strokeLinejoin="round" />
+    <path d="M62 72L90 88L118 72M90 88V120" stroke="#009B6B" strokeWidth="2" strokeDasharray="4 3" />
     {[
       [90, 56],
       [118, 72],
@@ -247,34 +470,23 @@ const LatticeMasterBadgeSVG: React.FC = () => (
       <circle key={idx} cx={cx} cy={cy} r="5.5" fill="#2ac852" stroke="#140404" strokeWidth="1.5" />
     ))}
     <circle cx="90" cy="88" r="8.5" fill="#F9D25C" stroke="#140404" strokeWidth="1.8" />
-
-    <path
-      d="M156 34L158 40L164 42L158 44L156 50L154 44L148 42L154 40L156 34Z"
-      fill="#F9D25C"
-      className="qf-spark"
-    />
-    <path
-      d="M24 128L25.5 132.5L30 134L25.5 135.5L24 140L22.5 135.5L18 134L22.5 132.5L24 128Z"
-      fill="#7491FF"
-      className="qf-spark"
-    />
-    <circle cx="152" cy="138" r="4" fill="#FF90E0" />
-    <circle cx="28" cy="46" r="3.5" fill="#2ac852" />
+    <path d="M156 34L158 40L164 42L158 44L156 50L154 44L148 42L154 40L156 34Z" fill="#F9D25C" className="qf-spark" />
+    <path d="M24 128L25.5 132.5L30 134L25.5 135.5L24 140L22.5 135.5L18 134L22.5 132.5L24 128Z" fill="#7491FF" className="qf-spark" />
   </svg>
 );
 
 const ConfettiBurst: React.FC = () => {
   const pieces = [
-    { x: '-110px', y: '-80px', r: '45deg', c: '#2ac852', d: '0ms' },
-    { x: '-75px', y: '-115px', r: '-30deg', c: '#7491FF', d: '40ms' },
-    { x: '-28px', y: '-128px', r: '70deg', c: '#F9D25C', d: '70ms' },
-    { x: '34px', y: '-122px', r: '-50deg', c: '#FF90E0', d: '30ms' },
-    { x: '84px', y: '-105px', r: '25deg', c: '#9D62FF', d: '60ms' },
-    { x: '116px', y: '-72px', r: '-65deg', c: '#2ac852', d: '20ms' },
-    { x: '-122px', y: '-22px', r: '15deg', c: '#F9D25C', d: '80ms' },
-    { x: '124px', y: '-18px', r: '-20deg', c: '#7491FF', d: '50ms' },
-    { x: '-92px', y: '34px', r: '55deg', c: '#FF90E0', d: '90ms' },
-    { x: '96px', y: '32px', r: '-45deg', c: '#2ac852', d: '70ms' }
+    { x: '-118px', y: '-86px', r: '45deg', c: '#2ac852', d: '0ms' },
+    { x: '-78px', y: '-122px', r: '-30deg', c: '#635BFF', d: '35ms' },
+    { x: '-28px', y: '-134px', r: '70deg', c: '#F9D25C', d: '65ms' },
+    { x: '34px', y: '-128px', r: '-50deg', c: '#FF90E0', d: '25ms' },
+    { x: '88px', y: '-108px', r: '25deg', c: '#9D62FF', d: '55ms' },
+    { x: '122px', y: '-74px', r: '-65deg', c: '#2ac852', d: '15ms' },
+    { x: '-126px', y: '-22px', r: '15deg', c: '#F9D25C', d: '75ms' },
+    { x: '128px', y: '-18px', r: '-20deg', c: '#7491FF', d: '45ms' },
+    { x: '-96px', y: '38px', r: '55deg', c: '#FF90E0', d: '85ms' },
+    { x: '98px', y: '36px', r: '-45deg', c: '#2ac852', d: '65ms' }
   ];
 
   return (
@@ -300,24 +512,16 @@ const ConfettiBurst: React.FC = () => {
 
 function useAnimatedNumber(target: number, durationMs: number, active: boolean, startFrom = 0) {
   const [val, setVal] = useState<number>(() => {
-    const reduced =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || typeof requestAnimationFrame !== 'function') return active ? target : startFrom;
+    if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') return active ? target : startFrom;
     return startFrom;
   });
 
   useEffect(() => {
-    const reduced =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!active) {
       setVal(startFrom);
       return undefined;
     }
-    if (reduced || typeof requestAnimationFrame !== 'function') {
+    if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
       setVal(target);
       return undefined;
     }
@@ -327,9 +531,7 @@ function useAnimatedNumber(target: number, durationMs: number, active: boolean, 
       const t = Math.min(1, (now - startTime) / durationMs);
       const eased = 1 - Math.pow(1 - t, 3);
       setVal(Math.round(startFrom + (target - startFrom) * eased));
-      if (t < 1) {
-        rafId = requestAnimationFrame(tick);
-      }
+      if (t < 1) rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
@@ -339,7 +541,7 @@ function useAnimatedNumber(target: number, durationMs: number, active: boolean, 
 }
 
 // ============================================================================
-// 2. STAGE 2: LIGHT-BEAM LOADING SCREEN
+// 4. LOADING SCREEN (LIGHT-BEAM)
 // ============================================================================
 
 export interface QuizLoadingProps {
@@ -380,30 +582,21 @@ export const QuizLoadingStage: React.FC<QuizLoadingProps> = ({
             borderRadius: '0 0 999px 999px'
           }}
         />
-
         <div className="relative z-10 flex flex-col items-center text-center max-w-sm">
           <div className="qf-dive-in mb-6">
             <JanudaMascotSVG size="xl" mood="happy" showSparks={true} />
           </div>
-
           <div className="qf-fade-up space-y-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#EAFAEE] text-[#009B2B] text-[11px] font-semibold uppercase tracking-[0.06em]">
               {moduleBadge}
             </span>
-            <h2 className="text-xl font-medium tracking-[-0.4px] text-[#140404]">
-              {title}
-            </h2>
-            <p className="text-xs text-[rgba(0,0,0,0.48)]">
-              {subtitle}
-            </p>
+            <h2 className="text-xl font-medium tracking-[-0.4px] text-[#140404]">{title}</h2>
+            <p className="text-xs text-[rgba(0,0,0,0.48)]">{subtitle}</p>
           </div>
-
           <div className="mt-6 w-52 h-1.5 bg-[#F2F2F2] rounded-full overflow-hidden">
             <div
               className="qf-load-bar h-full rounded-full"
-              style={{
-                background: 'linear-gradient(90deg, #9D62FF 0%, #2ac852 100%)'
-              }}
+              style={{ background: 'linear-gradient(90deg, #9D62FF 0%, #2ac852 100%)' }}
             />
           </div>
         </div>
@@ -413,7 +606,7 @@ export const QuizLoadingStage: React.FC<QuizLoadingProps> = ({
 };
 
 // ============================================================================
-// 3. STAGES 4 → 5 → 6: POST-QUIZ CELEBRATION FLOW
+// 5. POST-QUIZ CELEBRATION FLOW (COMPLETE → STREAK → BADGE)
 // ============================================================================
 
 export interface UnlockedBadgeItem {
@@ -424,7 +617,7 @@ export interface UnlockedBadgeItem {
 }
 
 export interface PostQuizCelebrationProps {
-  initialStep?: 'complete' | 'progress' | 'badge';
+  initialStep?: 'complete' | 'streak' | 'progress' | 'badge';
   studentName?: string;
   moduleCode?: string;
   moduleLabel: string;
@@ -456,43 +649,67 @@ export interface PostQuizCelebrationProps {
   onReplayQuiz?: () => void;
 }
 
+const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
 export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (props) => {
-  const [step, setStep] = useState<'complete' | 'progress' | 'badge'>(props.initialStep || 'complete');
+  const initialNormalized = props.initialStep === 'progress' ? 'streak' : (props.initialStep || 'complete');
+  const [step, setStep] = useState<'complete' | 'streak' | 'badge'>(initialNormalized);
   const [badgeIdx, setBadgeIdx] = useState<number>(0);
-  const [progressFilled, setProgressFilled] = useState<boolean>(false);
+  const [muted, setMuted] = useState<boolean>(false);
+  const [replayNonce, setReplayNonce] = useState<number>(0);
+
+  const instant = prefersReducedMotion() || typeof requestAnimationFrame !== 'function';
+  const [completePhase, setCompletePhase] = useState<'warp' | 'revealed'>(instant ? 'revealed' : 'warp');
+  const [streakPhase, setStreakPhase] = useState<'windup' | 'ignited' | 'transfer'>(instant ? 'transfer' : 'windup');
+  const timersRef = useRef<number[]>([]);
+
+  const clearTimers = () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  };
 
   useEffect(() => {
-    if (step !== 'progress') {
-      setProgressFilled(false);
-      return undefined;
-    }
-    const id = setTimeout(() => setProgressFilled(true), 450);
-    return () => clearTimeout(id);
-  }, [step]);
+    audio.muted = muted;
+  }, [muted]);
 
-  const displayXp = useAnimatedNumber(props.xpEarned, 1650, step === 'complete', 0);
+  useEffect(() => {
+    clearTimers();
+    if (instant) {
+      setCompletePhase('revealed');
+      setStreakPhase('transfer');
+      return clearTimers;
+    }
+    if (step === 'complete') {
+      setCompletePhase('warp');
+      audio.playWhooshBuildup();
+      timersRef.current.push(
+        window.setTimeout(() => {
+          setCompletePhase('revealed');
+          audio.playVictoryFanfare();
+        }, 1250)
+      );
+    } else if (step === 'streak') {
+      setStreakPhase('windup');
+      audio.playStreakCharge();
+      timersRef.current.push(
+        window.setTimeout(() => {
+          setStreakPhase('ignited');
+          audio.playStreakBoom();
+        }, 950),
+        window.setTimeout(() => {
+          setStreakPhase('transfer');
+        }, 1600)
+      );
+    } else if (step === 'badge') {
+      audio.playBadgeChime();
+    }
+    return clearTimers;
+  }, [step, replayNonce, instant]);
+
+  const displayXp = useAnimatedNumber(props.xpEarned, 1100, step === 'complete' && completePhase === 'revealed', 0);
   const scoreTarget = props.percent === null && props.manualTotal ? (props.manualCompleted ?? 0) : props.score;
   const scoreDenom = props.percent === null && props.manualTotal ? props.manualTotal : props.total;
-  const displayScore = useAnimatedNumber(scoreTarget, 1300, step === 'complete', 0);
-
-  const displayUnitPct = useAnimatedNumber(
-    props.unitPctAfter,
-    1750,
-    step === 'progress' && progressFilled,
-    props.unitPctBefore
-  );
-  const displaySolvedCount = useAnimatedNumber(
-    props.solvedAfter,
-    1750,
-    step === 'progress' && progressFilled,
-    props.solvedBefore
-  );
-  const displayDailyGoal = useAnimatedNumber(
-    props.dailyAfter,
-    1750,
-    step === 'progress' && progressFilled,
-    props.dailyBefore
-  );
+  const displayScore = useAnimatedNumber(scoreTarget, 900, step === 'complete' && completePhase === 'revealed', 0);
 
   const name = props.studentName?.trim();
   const isStrong = props.percent === null || props.percent >= 50;
@@ -500,10 +717,9 @@ export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (prop
     ? (name ? `Well done, ${name}!` : 'Well done!')
     : (name ? `Good practice, ${name}!` : 'Good practice!');
 
-  const unitDelta = Math.max(0, props.unitPctAfter - props.unitPctBefore);
-  const dailyRatioBefore = Math.min(1, Math.max(0, props.dailyBefore / Math.max(1, props.dailyTarget)));
-  const dailyRatioAfter = Math.min(1, Math.max(0, props.dailyAfter / Math.max(1, props.dailyTarget)));
-  const ringCirc = 2 * Math.PI * 22;
+  const streakCount = Math.max(1, props.streakDays || 1);
+  const prevStreak = Math.max(0, streakCount - 1);
+  const todayIdx = (new Date().getDay() + 6) % 7;
 
   const currentBadge = props.unlockedBadges[badgeIdx] || props.unlockedBadges[0];
   const hasMoreBadges = badgeIdx < props.unlockedBadges.length - 1;
@@ -513,47 +729,87 @@ export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (prop
     Math.max(1, Math.round((props.totalBadgesUnlocked / Math.max(1, props.totalBadgesCount)) * milestoneSlots))
   );
 
+  const bokehDots = [
+    { x: '-92px', y: '-74px', s: 10, c: '#F9D25C', d: '0ms' },
+    { x: '96px', y: '-68px', s: 12, c: '#A78BFA', d: '60ms' },
+    { x: '-112px', y: '12px', s: 8, c: '#2ac852', d: '120ms' },
+    { x: '110px', y: '18px', s: 9, c: '#F9D25C', d: '90ms' },
+    { x: '-44px', y: '-110px', s: 11, c: '#635BFF', d: '40ms' },
+    { x: '48px', y: '-104px', s: 8, c: '#FF90E0', d: '140ms' }
+  ];
+
   return (
-    <div className="min-h-[100dvh] w-full bg-[#FFFFFF] text-[#140404] antialiased flex flex-col overflow-y-auto overflow-x-hidden">
+    <div className="min-h-[100dvh] w-full bg-[#FFFFFF] text-[#140404] antialiased flex flex-col overflow-y-auto overflow-x-hidden relative">
       <style dangerouslySetInnerHTML={{ __html: CELEBRATION_STYLES }} />
 
+      {/* Minimal Top Utility Strip */}
+      <div className="absolute top-4 right-4 z-30 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setMuted((m) => !m)}
+          className="px-3 py-1.5 rounded-[54px] bg-white/90 border border-[rgba(0,0,0,0.1)] hover:border-[#140404] text-[11px] font-semibold text-[#140404] inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-[#635BFF]" />}
+          <span>{muted ? 'Muted' : 'Sound on'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setReplayNonce((n) => n + 1)}
+          className="px-3 py-1.5 rounded-[54px] bg-white/90 border border-[rgba(0,0,0,0.1)] hover:border-[#140404] text-[11px] font-semibold text-[#140404] inline-flex items-center gap-1 cursor-pointer"
+        >
+          <RotateCcw className="w-3 h-3" />
+          <span>Restart</span>
+        </button>
+        <button
+          type="button"
+          onClick={props.onFinishToReview}
+          className="px-3 py-1.5 rounded-[54px] bg-white/90 border border-[rgba(0,0,0,0.1)] hover:border-[#140404] text-[11px] font-semibold text-[rgba(0,0,0,0.62)] hover:text-[#140404] cursor-pointer"
+        >
+          Skip
+        </button>
+      </div>
+
+      {/* STAGE 1: QUIZ COMPLETE */}
       {step === 'complete' ? (
-        <main className="flex-1 flex flex-col items-center justify-center p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center bg-white">
-          <div className="w-full max-w-[420px] flex flex-col items-center">
-            <div className="relative w-56 h-44 flex flex-col items-center justify-end mb-5">
-              <ConfettiBurst />
-
-              <div
-                aria-hidden="true"
-                className="absolute bottom-6 w-36 h-28 rounded-full blur-xl opacity-45"
-                style={{
-                  background:
-                    'radial-gradient(circle, rgba(42,200,82,0.45) 0%, rgba(116,145,255,0.25) 60%, transparent 100%)'
-                }}
-              />
-
-              <div className="relative z-20 -mb-4 qf-dive-in">
-                <JanudaMascotSVG size="lg" mood={isStrong ? 'excited' : 'happy'} showSparks={true} />
-              </div>
-
-              <div
-                className="qf-pedestal-rise relative z-10 w-36 h-12 rounded-full flex items-center justify-center"
-                style={{
-                  background: 'linear-gradient(180deg, #60A5FA 0%, #2563EB 100%)',
-                  boxShadow: '0 8px 0 #1D4ED8, 0 18px 34px rgba(37,99,235,0.28)'
-                }}
-              >
-                <div className="w-24 h-7 rounded-full bg-white/95 flex items-center justify-center shadow-inner">
-                  <Check className="w-4 h-4 text-[#2563EB] stroke-[3]" />
+        <main className="flex-1 flex flex-col items-center justify-center p-6 pt-16 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center bg-white">
+          <div className="w-full max-w-[440px] flex flex-col items-center">
+            {completePhase === 'warp' ? (
+              <div className="relative w-64 h-56 flex items-center justify-center mb-6">
+                {Array.from({ length: 14 }, (_, i) => (
+                  <span
+                    key={i}
+                    className="qf-warp-streak absolute h-[3px] w-10 rounded-full"
+                    style={
+                      {
+                        background: i % 2 === 0 ? 'linear-gradient(90deg, #635BFF, transparent)' : 'linear-gradient(90deg, #2ac852, transparent)',
+                        animationDelay: `${(i % 5) * 90}ms`,
+                        '--ang': `${i * (360 / 14)}deg`
+                      } as React.CSSProperties
+                    }
+                  />
+                ))}
+                <div className="w-16 h-16 rounded-full bg-[#EEF2FF] border-2 border-[#635BFF] flex items-center justify-center animate-pulse">
+                  <Sparkles className="w-7 h-7 text-[#635BFF]" />
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="relative w-64 h-48 flex flex-col items-center justify-end mb-5">
+                <span
+                  aria-hidden="true"
+                  className="qf-shockwave absolute w-28 h-28 rounded-full border-[#635BFF]/45 pointer-events-none"
+                />
+                <ConfettiBurst />
+                <div className="qf-pop-spring">
+                  <MoraHeroPedestalSVG excited={isStrong} />
+                </div>
+              </div>
+            )}
 
             <div className="qf-fade-up space-y-1.5 mb-7">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#EAFAEE] text-[#009B2B] text-[11px] font-semibold uppercase tracking-[0.06em]">
                 {props.kickerLabel || 'Unit Complete'}
               </span>
-              <h1 className="text-[28px] sm:text-[30px] font-medium tracking-[-0.7px] text-[#140404]">
+              <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.7px] text-[#140404]">
                 {headline}
               </h1>
               <p className="text-xs sm:text-sm text-[rgba(0,0,0,0.52)]">
@@ -561,26 +817,26 @@ export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (prop
               </p>
             </div>
 
-            <div className="w-full grid grid-cols-2 gap-3.5 mb-8">
-              <div className="qf-fade-up rounded-[22px] bg-white border border-[rgba(0,0,0,0.08)] shadow-[0_10px_28px_rgba(20,4,4,0.04)] p-5 flex flex-col items-center">
-                <div className="flex items-center gap-1.5 text-[28px] sm:text-[30px] font-semibold tracking-[-0.6px] text-[#140404] tabular-nums">
+            <div className="w-full grid grid-cols-2 gap-4 mb-8">
+              <div className="qf-fade-up rounded-[22px] bg-white border-2 border-[rgba(0,0,0,0.08)] shadow-[0_5px_0_rgba(0,0,0,0.06)] p-5 flex flex-col items-center">
+                <div className="flex items-center gap-1.5 text-[28px] sm:text-[30px] font-bold tracking-[-0.6px] text-[#140404] tabular-nums">
                   <span>+{displayXp}</span>
                   <Sparkles className="w-5 h-5 text-[#2ac852]" />
                 </div>
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[rgba(0,0,0,0.45)] mt-1">
+                <span className="text-[10.5px] font-bold uppercase tracking-[0.07em] text-[rgba(0,0,0,0.45)] mt-1">
                   Total XP
                 </span>
               </div>
 
               <div
-                style={{ animationDelay: '220ms' }}
-                className="qf-fade-up rounded-[22px] bg-white border border-[rgba(0,0,0,0.08)] shadow-[0_10px_28px_rgba(20,4,4,0.04)] p-5 flex flex-col items-center"
+                style={{ animationDelay: '160ms' }}
+                className="qf-fade-up rounded-[22px] bg-white border-2 border-[rgba(0,0,0,0.08)] shadow-[0_5px_0_rgba(0,0,0,0.06)] p-5 flex flex-col items-center"
               >
-                <div className="flex items-baseline gap-0.5 text-[28px] sm:text-[30px] font-semibold tracking-[-0.6px] text-[#140404] tabular-nums">
+                <div className="flex items-baseline gap-0.5 text-[28px] sm:text-[30px] font-bold tracking-[-0.6px] text-[#140404] tabular-nums">
                   <span>{displayScore}</span>
                   <span className="text-lg font-medium text-[rgba(0,0,0,0.38)]">/{scoreDenom}</span>
                 </div>
-                <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[rgba(0,0,0,0.45)] mt-1">
+                <span className="text-[10.5px] font-bold uppercase tracking-[0.07em] text-[rgba(0,0,0,0.45)] mt-1">
                   {props.percent === null ? 'Completed' : `Accuracy · ${props.percent}%`}
                 </span>
               </div>
@@ -588,145 +844,122 @@ export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (prop
 
             <button
               type="button"
-              onClick={() => setStep('progress')}
-              className="w-full py-3.5 rounded-[54px] bg-[#140404] hover:opacity-90 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-opacity cursor-pointer shadow-[0_8px_22px_rgba(20,4,4,0.14)]"
+              onClick={() => setStep('streak')}
+              className="w-full py-3.5 rounded-[54px] bg-[#1EA846] hover:bg-[#17943B] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-[0_5px_0_#147A31]"
             >
               <span>Continue</span>
-              <ArrowRight className="w-4 h-4 text-[#2ac852]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={props.onFinishToReview}
-              className="mt-3 text-xs font-medium text-[rgba(0,0,0,0.48)] hover:text-[#140404] py-2 px-4 cursor-pointer transition-colors"
-            >
-              Skip to full review &amp; breakdown
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </main>
       ) : null}
 
-      {step === 'progress' ? (
-        <main className="flex-1 flex flex-col items-center justify-center p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] bg-white">
-          <div className="w-full max-w-[480px] space-y-6">
-            <div className="text-center qf-fade-up space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#F5F0FF] text-[#7C3AED] text-[11px] font-semibold uppercase tracking-[0.06em]">
-                <TrendingUp className="w-3.5 h-3.5" />
-                <span>Progress Updated</span>
+      {/* STAGE 2: HIGH-ANTICIPATION STREAK EXTENDED */}
+      {step === 'streak' ? (
+        <main className="flex-1 flex flex-col items-center justify-center p-6 pt-16 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center bg-white">
+          <div className="w-full max-w-[460px] flex flex-col items-center">
+            <div className="relative w-56 h-48 flex items-center justify-center mb-4">
+              {streakPhase !== 'windup' ? (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="absolute w-44 h-44 rounded-full blur-2xl opacity-55"
+                    style={{
+                      background:
+                        'radial-gradient(circle, rgba(249,210,92,0.5) 0%, rgba(99,91,255,0.3) 55%, transparent 100%)'
+                    }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="qf-shockwave absolute w-24 h-24 rounded-full border-[#F9D25C]/80 pointer-events-none"
+                  />
+                  <span
+                    aria-hidden="true"
+                    style={{ animationDelay: '110ms' }}
+                    className="qf-shockwave absolute w-20 h-20 rounded-full border-[#635BFF]/55 pointer-events-none"
+                  />
+                  {bokehDots.map((b, i) => (
+                    <span
+                      key={i}
+                      aria-hidden="true"
+                      className="qf-bokeh absolute rounded-full pointer-events-none"
+                      style={
+                        {
+                          width: `${b.s}px`,
+                          height: `${b.s}px`,
+                          backgroundColor: b.c,
+                          animationDelay: b.d,
+                          '--bx': b.x,
+                          '--by': b.y
+                        } as React.CSSProperties
+                      }
+                    />
+                  ))}
+                </>
+              ) : null}
+
+              <div className={streakPhase === 'windup' ? 'qf-bolt-windup' : 'qf-bolt-overshoot'}>
+                <MoraStreakBoltSVG ignited={streakPhase !== 'windup'} />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 mb-6">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#EEF2FF] text-[#4F46E5] text-[11px] font-semibold uppercase tracking-[0.06em]">
+                <Zap className="w-3.5 h-3.5 fill-[#635BFF] text-[#635BFF]" />
+                <span>Streak Extended</span>
               </span>
-              <h1 className="text-[26px] sm:text-[28px] font-medium tracking-[-0.6px] text-[#140404]">
-                Your mastery is climbing
+              <h1 className="text-[32px] sm:text-[36px] font-bold tracking-[-0.8px] text-[#140404] tabular-nums">
+                {streakPhase === 'windup' ? prevStreak : streakCount}{' '}
+                {streakCount === 1 ? 'day streak!' : 'days streak!'}
               </h1>
               <p className="text-xs sm:text-sm text-[rgba(0,0,0,0.52)]">
-                Every completed sprint raises your module mastery and cools weak areas.
+                Consistency builds real engineering mastery. Keep your momentum going!
               </p>
             </div>
 
-            <div className="qf-fade-up rounded-[24px] bg-white border border-[rgba(0,0,0,0.08)] shadow-[0_12px_32px_rgba(20,4,4,0.04)] p-5 space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-[#EAFAEE] text-[#009B6B] flex items-center justify-center flex-shrink-0">
-                    <Compass className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#140404] truncate">{props.moduleLabel}</div>
-                    <div className="text-[11px] text-[rgba(0,0,0,0.48)] truncate">
-                      {props.moduleCode ? `${props.moduleCode} · ` : ''}{props.topicLabel}
+            {/* Weekday Transfer Strip */}
+            <div className="w-full rounded-[22px] bg-[#FAFAFA] border border-[rgba(0,0,0,0.08)] p-4 mb-4">
+              <div className="grid grid-cols-7 gap-2">
+                {WEEKDAYS.map((day, idx) => {
+                  const isToday = idx === todayIdx;
+                  const isPriorActive = idx < todayIdx && idx >= Math.max(0, todayIdx - (streakCount - 1));
+                  const lit = isPriorActive || (isToday && streakPhase === 'transfer');
+                  return (
+                    <div key={idx} className="flex flex-col items-center gap-1.5">
+                      <span className="text-[11px] font-semibold text-[rgba(0,0,0,0.45)]">{day}</span>
+                      <div className="relative flex items-center justify-center">
+                        {isToday && streakPhase === 'transfer' ? (
+                          <span className="qf-day-ripple absolute inset-0 rounded-full border-2 border-[#635BFF]" />
+                        ) : null}
+                        <span
+                          className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 ${
+                            lit
+                              ? 'bg-[#635BFF] text-white shadow-[0_4px_12px_rgba(99,91,255,0.35)] scale-105'
+                              : 'bg-white border border-[rgba(0,0,0,0.1)] text-[rgba(0,0,0,0.3)]'
+                          }`}
+                        >
+                          <Zap className={`w-4 h-4 ${lit ? 'fill-[#F9D25C] text-[#F9D25C]' : ''}`} />
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-[54px] bg-[#EAFAEE] text-[#009B2B] text-xs font-semibold tabular-nums flex-shrink-0">
-                  {unitDelta > 0 ? `+${unitDelta}% unit` : `+${props.newSolvedCount} Qs`}
-                </span>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs tabular-nums">
-                  <span className="text-[rgba(0,0,0,0.52)]">Module Mastery</span>
-                  <span className="font-semibold text-[#140404]">{displayUnitPct}%</span>
-                </div>
-                <div className="h-3 w-full bg-[#F2F2F2] rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all duration-[1800ms] ease-out"
-                    style={{
-                      width: `${progressFilled ? props.unitPctAfter : props.unitPctBefore}%`,
-                      background: 'linear-gradient(90deg, #2ac852 0%, #009B6B 100%)'
-                    }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-[rgba(0,0,0,0.46)] tabular-nums">
-                  <span>{displaySolvedCount} / {props.solvedTotal} Q&apos;s solved</span>
-                  <span className="text-[#009B2B] font-medium">+{props.newSolvedCount} this session</span>
-                </div>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div
-                style={{ animationDelay: '220ms' }}
-                className="qf-fade-up rounded-[22px] bg-[#FAFAFA] border border-[rgba(0,0,0,0.08)] p-4 flex items-center gap-3.5"
-              >
-                <div className="relative w-14 h-14 flex items-center justify-center flex-shrink-0">
-                  <svg viewBox="0 0 56 56" className="w-14 h-14 -rotate-90">
-                    <circle cx="28" cy="28" r="22" fill="none" stroke="#E8E8E8" strokeWidth="5" />
-                    <circle
-                      cx="28"
-                      cy="28"
-                      r="22"
-                      fill="none"
-                      stroke="#2ac852"
-                      strokeWidth="5"
-                      strokeLinecap="round"
-                      strokeDasharray={ringCirc}
-                      strokeDashoffset={
-                        progressFilled
-                          ? ringCirc * (1 - dailyRatioAfter)
-                          : ringCirc * (1 - dailyRatioBefore)
-                      }
-                      style={{ transition: 'stroke-dashoffset 1.8s ease-out' }}
-                    />
-                  </svg>
-                  <span className="absolute text-[11px] font-semibold text-[#140404] tabular-nums">
-                    {displayDailyGoal}/{props.dailyTarget}
-                  </span>
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#140404]">
-                    {props.dailyAfter >= props.dailyTarget ? 'Daily goal hit!' : 'Daily progress'}
-                  </div>
-                  <div className="text-[11px] text-[#009B2B] font-medium inline-flex items-center gap-1 mt-0.5">
-                    <Flame className="w-3 h-3 fill-[#F9D25C] text-[#D7A613]" />
-                    <span>{Math.max(1, props.streakDays)}-day streak active</span>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                className="qf-fade-up rounded-[22px] border border-[rgba(116,145,255,0.25)] p-4 flex flex-col justify-center"
-                style={{
-                  animationDelay: '360ms',
-                  background:
-                    'linear-gradient(145deg, #FFFFFF 0%, rgba(116,145,255,0.08) 60%, rgba(249,210,92,0.14) 100%)'
-                }}
-              >
-                <div className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5B7BFF]">
-                  <Sparkles className="w-3 h-3" />
-                  <span>Smart Practice</span>
-                </div>
-                <div className="text-xs font-semibold text-[#140404] mt-1">
-                  {props.smartHeadline}
-                </div>
-                <div className="text-[11px] text-[rgba(0,0,0,0.52)] mt-0.5">
-                  {props.smartDetail}
-                </div>
-              </div>
+            {/* Compact Mastery & Smart Practice Status Pill */}
+            <div className="w-full rounded-[16px] bg-[#F8FAFF] border border-[rgba(99,91,255,0.2)] px-4 py-2.5 mb-7 flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-[rgba(0,0,0,0.62)] truncate">
+                Module mastery <strong className="text-[#140404]">{props.unitPctAfter}%</strong> · {props.smartHeadline || 'Smart Practice updated'}
+              </span>
+              <span className="font-semibold text-[#5B7BFF] flex-shrink-0">Smart Practice</span>
             </div>
 
             {props.unlockedBadges.length > 0 ? (
               <button
                 type="button"
                 onClick={() => setStep('badge')}
-                className="w-full py-3.5 rounded-[54px] bg-[#140404] hover:opacity-90 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-opacity cursor-pointer shadow-[0_8px_22px_rgba(20,4,4,0.14)]"
+                className="w-full py-3.5 rounded-[54px] bg-[#140404] hover:opacity-90 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-opacity cursor-pointer shadow-[0_6px_20px_rgba(20,4,4,0.16)]"
               >
                 <span>Claim unlocked badge</span>
                 <ArrowRight className="w-4 h-4 text-[#F9D25C]" />
@@ -735,22 +968,23 @@ export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (prop
               <button
                 type="button"
                 onClick={props.onFinishToReview}
-                className="w-full py-3.5 rounded-[54px] bg-[#140404] hover:opacity-90 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-opacity cursor-pointer shadow-[0_8px_22px_rgba(20,4,4,0.14)]"
+                className="w-full py-3.5 rounded-[54px] bg-[#1EA846] hover:bg-[#17943B] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-[0_5px_0_#147A31]"
               >
-                <span>View full review &amp; breakdown</span>
-                <ArrowRight className="w-4 h-4 text-[#2ac852]" />
+                <span>View Breakdown</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
             )}
           </div>
         </main>
       ) : null}
 
+      {/* STAGE 3: ACHIEVEMENT UNLOCKED (ONLY WHEN REAL BADGE UNLOCKED) */}
       {step === 'badge' && currentBadge ? (
         <main
-          className="flex-1 flex flex-col items-center justify-center p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center"
+          className="flex-1 flex flex-col items-center justify-center p-6 pt-16 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center"
           style={{
             background:
-              'radial-gradient(circle at 50% 35%, rgba(116,145,255,0.1) 0%, rgba(255,144,224,0.08) 32%, rgba(249,210,92,0.09) 52%, #FFFFFF 75%)'
+              'radial-gradient(circle at 50% 35%, rgba(116,145,255,0.12) 0%, rgba(255,144,224,0.09) 32%, rgba(249,210,92,0.1) 52%, #FFFFFF 75%)'
           }}
         >
           <div className="w-full max-w-[430px] flex flex-col items-center">
@@ -766,11 +1000,9 @@ export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (prop
                 <Award className="w-3.5 h-3.5" />
                 <span>New Achievement Unlocked</span>
               </span>
-
-              <h1 className="text-[28px] sm:text-[30px] font-medium tracking-[-0.7px] text-[#140404]">
+              <h1 className="text-[28px] sm:text-[30px] font-semibold tracking-[-0.7px] text-[#140404]">
                 {currentBadge.title}
               </h1>
-
               <p className="text-xs sm:text-sm text-[rgba(0,0,0,0.58)] leading-relaxed max-w-xs mx-auto">
                 {currentBadge.desc}
               </p>
@@ -812,32 +1044,20 @@ export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (prop
               <button
                 type="button"
                 onClick={() => setBadgeIdx((i) => i + 1)}
-                className="w-full py-3.5 rounded-[54px] bg-[#140404] hover:opacity-90 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-opacity cursor-pointer shadow-[0_8px_22px_rgba(20,4,4,0.14)]"
+                className="w-full py-3.5 rounded-[54px] bg-[#140404] hover:opacity-90 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-opacity cursor-pointer"
               >
                 <span>Next unlocked badge</span>
                 <ArrowRight className="w-4 h-4 text-[#F9D25C]" />
               </button>
             ) : (
-              <div className="w-full flex flex-col sm:flex-row gap-2.5">
-                <button
-                  type="button"
-                  onClick={props.onFinishToReview}
-                  className="flex-1 py-3.5 rounded-[54px] bg-[#2ac852] hover:bg-[#15B441] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-[0_8px_20px_rgba(42,200,82,0.26)]"
-                >
-                  <span>View breakdown</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                {props.onReplayQuiz ? (
-                  <button
-                    type="button"
-                    onClick={props.onReplayQuiz}
-                    className="px-5 py-3.5 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] text-sm font-medium text-[#140404] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Replay</span>
-                  </button>
-                ) : null}
-              </div>
+              <button
+                type="button"
+                onClick={props.onFinishToReview}
+                className="w-full py-3.5 rounded-[54px] bg-[#1EA846] hover:bg-[#17943B] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-[0_5px_0_#147A31]"
+              >
+                <span>View breakdown</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             )}
           </div>
         </main>
@@ -847,7 +1067,7 @@ export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (prop
 };
 
 // ============================================================================
-// 4. STANDALONE BADGE REVEAL MODAL
+// 6. STANDALONE BADGE REVEAL MODAL
 // ============================================================================
 
 export interface BadgeRevealProps {

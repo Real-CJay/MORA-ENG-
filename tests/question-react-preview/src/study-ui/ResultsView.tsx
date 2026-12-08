@@ -45,7 +45,7 @@ function ScoreRing({ percent, sublabel }: { percent: number | null; sublabel: st
   const r = 46;
   const circ = 2 * Math.PI * r;
   const offset = circ * (1 - Math.max(0, Math.min(100, pct)) / 100);
-  const stroke = percent === null ? '#3B5BFF' : percent >= 75 ? '#2ac852' : '#F5B800';
+  const stroke = percent === null ? '#635BFF' : percent >= 75 ? '#2ac852' : '#F5B800';
 
   useEffect(() => {
     playCompleteSound();
@@ -54,7 +54,7 @@ function ScoreRing({ percent, sublabel }: { percent: number | null; sublabel: st
   return (
     <div className="mora-celebrate-stage mora-score-ring" aria-label={percent === null ? sublabel : `${percent}% (${sublabel})`}>
       <svg className="mora-score-ring-svg" viewBox="0 0 112 112" aria-hidden="true">
-        <circle cx="56" cy="56" r={r} fill="none" stroke="#F1F5F9" strokeWidth="9" />
+        <circle cx="56" cy="56" r={r} fill="none" stroke="#F0F0F0" strokeWidth="9" />
         <circle
           cx="56"
           cy="56"
@@ -73,6 +73,27 @@ function ScoreRing({ percent, sublabel }: { percent: number | null; sublabel: st
         <span className="mora-score-ring-sub">{sublabel}</span>
       </div>
     </div>
+  );
+}
+
+function SmartPracticePrismSVG() {
+  return (
+    <svg viewBox="0 0 64 64" className="mora-res-prism-svg" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="moraSpPrismGrad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7491FF" />
+          <stop offset="38%" stopColor="#C97BFF" />
+          <stop offset="72%" stopColor="#FF90E0" />
+          <stop offset="100%" stopColor="#F9D25C" />
+        </linearGradient>
+      </defs>
+      <path d="M32 8L52 20V44L32 56L12 44V20L32 8Z" fill="#FFFFFF" stroke="url(#moraSpPrismGrad)" strokeWidth="3.2" strokeLinejoin="round" />
+      <path d="M32 16L45 24V40L32 48L19 40V24L32 16Z" fill="url(#moraSpPrismGrad)" fillOpacity="0.16" />
+      <circle cx="32" cy="32" r="5" fill="#140404" />
+      <circle cx="32" cy="18" r="2.5" fill="#7491FF" />
+      <circle cx="44" cy="39" r="2.5" fill="#2ac852" />
+      <circle cx="20" cy="39" r="2.5" fill="#F9D25C" />
+    </svg>
   );
 }
 
@@ -107,7 +128,7 @@ const MemoReviewHtml = memo(function MemoReviewHtml({
 function JanudaCallout({ wrong, topicLabel, onAskJanuda }: { wrong: number; topicLabel?: string; onAskJanuda?: () => void }) {
   if (!onAskJanuda) return null;
   return (
-    <div className="mora-res-januda">
+    <section className="mora-res-januda">
       <div className="mora-res-januda-left">
         <div className="mora-res-januda-avatar">
           <img src="/assets/mora-design/v1/avatar-januda.svg" alt="" width={36} height={36} />
@@ -124,13 +145,15 @@ function JanudaCallout({ wrong, topicLabel, onAskJanuda }: { wrong: number; topi
       <button type="button" className="mora-res-januda-btn" onClick={onAskJanuda}>
         Ask Januda →
       </button>
-    </div>
+    </section>
   );
 }
 
 export interface LegacyReviewItemViewModel {
   key: string;
   correct: boolean;
+  unitName?: string;
+  year?: string;
   figureSrc: string;
   figureAlt: string;
   rawTextSingleLine: string;
@@ -182,6 +205,8 @@ export interface LegacyResultsProps {
   onPracticeWeakAreas?: () => void;
   onBackToModule?: () => void;
   onAskJanuda?: () => void;
+  onAskJanudaQuestion?: (index: number) => void;
+  onReplayCelebration?: () => void;
   onOpenReviewAt?: (num: number) => void;
   onToggleReview: () => void;
   onSaveHtml: () => void;
@@ -220,6 +245,7 @@ export interface V2ResultsProps {
   onRetrySave: () => void;
   onContinue: () => void;
   onAskJanuda?: () => void;
+  onReplayCelebration?: () => void;
   onToggleFlag: (index: number, button: HTMLButtonElement) => void;
   onJumpFlag: (index: number) => void;
 }
@@ -250,7 +276,9 @@ export type ResultsViewProps = LegacyResultsProps | V2ResultsProps | AllDoneProp
 
 export function ResultsView({ props }: { props: ResultsViewProps }) {
   const [filter, setFilter] = useState<'all' | 'wrong' | 'correct'>('all');
+  const [selectedQNum, setSelectedQNum] = useState<number | null>(null);
   const [allDoneReviewOpen, setAllDoneReviewOpen] = useState(false);
+  const reviewDrawerRef = useRef<HTMLDivElement>(null);
 
   if (props.kind === 'v2-results') {
     const selfAssessedTotal =
@@ -274,6 +302,13 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
               <span className="mora-res-crumb-text">
                 {props.moduleLabel}{props.topicLabel ? ` · ${props.topicLabel}` : ''}
               </span>
+            )}
+          </div>
+          <div className="mora-res-util">
+            {props.onReplayCelebration && (
+              <button type="button" onClick={props.onReplayCelebration}>
+                Replay Celebration
+              </button>
             )}
           </div>
         </div>
@@ -323,25 +358,35 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
             </div>
 
             <div className="v2-result-actions mora-results-actions">
-              <button type="button" className="btn-check mora-btn-primary" onClick={props.onContinue}>
-                Continue →
-              </button>
-              {props.saveStatus === 'failed' && (
-                <button type="button" className="btn-check mora-btn-warn" onClick={props.onRetrySave}>
-                  Retry save
+              <div className="mora-res-action-row">
+                <button type="button" className="btn-check mora-btn-emerald" onClick={props.onToggleReview}>
+                  {props.showReview ? 'Hide review' : 'Review answers'}
                 </button>
+                <button type="button" className="btn-check mora-btn-prism" onClick={props.onContinue}>
+                  Continue →
+                </button>
+              </div>
+              {props.saveStatus === 'failed' && (
+                <div className="mora-res-back-row">
+                  <button type="button" className="btn-check mora-btn-amber" onClick={props.onRetrySave}>
+                    Retry save
+                  </button>
+                </div>
               )}
-              <button type="button" className="btn-check mora-btn-secondary" onClick={props.onToggleReview}>
-                {props.showReview ? 'Hide review' : 'Review answers'}
-              </button>
             </div>
           </div>
 
           <div className="mora-res-side">
             <div className="mora-res-insights">
               <div className="mora-res-insights-head">
-                <h2>Attempt Summary</h2>
-                <span className="mora-res-smart-pill">Verified</span>
+                <div>
+                  <h2>Attempt Summary</h2>
+                  <p className="mora-res-insights-sub">Verified scoring &amp; sync status</p>
+                </div>
+                <div className="mora-res-insights-badges">
+                  <span className="mora-res-smart-pill">Verified</span>
+                  <SmartPracticePrismSVG />
+                </div>
               </div>
               <div className="mora-res-v2-summary">
                 {props.automaticPercent === null ? (
@@ -443,29 +488,33 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
               You have answered every {props.modeQuestionLabel} question in <strong>{props.subjectLabel}</strong>.
             </p>
             <div className="results-btns mora-results-actions">
-              <button type="button" className="primary mora-btn-primary" onClick={props.onBackToModule}>
-                ← Back to module
-              </button>
-              <button type="button" className="mora-btn-secondary" onClick={() => setAllDoneReviewOpen(o => !o)}>
-                {allDoneReviewOpen ? 'Hide Review ▴' : 'Show Review ▾'}
-              </button>
+              <div className="mora-res-action-row">
+                <button type="button" className="primary mora-btn-emerald" onClick={() => setAllDoneReviewOpen(o => !o)}>
+                  {allDoneReviewOpen ? 'Hide' : 'Review'}
+                </button>
+                <button type="button" className="mora-btn-secondary" onClick={props.onBackToModule}>
+                  ← Back to module
+                </button>
+              </div>
             </div>
           </div>
         </div>
         <div className="results-stats mora-results-stats">
-          <div className="rs-card mid"><div className="rs-val">{props.answeredCount}</div><div className="rs-lbl">Answered</div></div>
           <div className="rs-card good"><div className="rs-val">{props.correctCount}</div><div className="rs-lbl">Correct</div></div>
           <div className="rs-card bad"><div className="rs-val">{props.incorrectCount}</div><div className="rs-lbl">Incorrect</div></div>
+          <div className="rs-card mid"><div className="rs-val">{props.answeredCount}</div><div className="rs-lbl">Answered</div></div>
           <div className="rs-card mid"><div className="rs-val">{props.percent}%</div><div className="rs-lbl">Score</div></div>
         </div>
         {allDoneReviewOpen && (
           <div className="review-list mora-res-review-drawer">
-            <div className="mora-res-filter-row">
-              {(['all', 'wrong', 'correct'] as const).map(f => (
-                <button key={f} type="button" className={`mora-res-filter-pill${filter === f ? ' is-active' : ''}`} onClick={() => setFilter(f)}>
-                  {f === 'all' ? `All (${props.reviewItems.length})` : f === 'wrong' ? `Incorrect (${props.incorrectCount})` : `Correct (${props.correctCount})`}
-                </button>
-              ))}
+            <div className="mora-res-filter-bar">
+              <div className="mora-res-seg">
+                {(['all', 'wrong', 'correct'] as const).map(f => (
+                  <button key={f} type="button" className={`mora-res-seg-btn${filter === f ? ' is-active' : ''}`} onClick={() => setFilter(f)}>
+                    {f === 'all' ? `All (${props.reviewItems.length})` : f === 'wrong' ? `Incorrect (${props.incorrectCount})` : `Correct (${props.correctCount})`}
+                  </button>
+                ))}
+              </div>
             </div>
             {filtered.map(item => (
               <div key={item.key} className={`review-item mora-math-scope mora-review-card ${item.correct ? 'correct-item' : 'wrong-item'}`}>
@@ -483,13 +532,31 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
     );
   }
 
-  // Bundled Results (`legacy-results`) — Zero-Scroll Desktop 2-Column Mora Bento
+  // Bundled Results (`legacy-results`) — Spacious 2-Column Mora Breakdown
   const dots = props.questionDots || props.reviewItems.map((r, i) => ({ num: i + 1, correct: r.correct }));
   const strengths = props.strengths || props.unitBreakdown.filter(u => u.percent >= 70);
   const needsWork = props.needsWork || props.unitBreakdown.filter(u => u.percent < 70);
   const filteredReview = props.reviewItems
-    .map((item, idx) => ({ item, num: idx + 1 }))
+    .map((item, idx) => ({ item, idx, num: idx + 1 }))
     .filter(({ item }) => (filter === 'correct' ? item.correct : filter === 'wrong' ? !item.correct : true));
+
+  const openAndScroll = (num?: number) => {
+    if (typeof num === 'number') {
+      setSelectedQNum(num);
+      if (props.onOpenReviewAt) {
+        props.onOpenReviewAt(num);
+        return;
+      }
+    }
+    if (!props.showReview) {
+      props.onToggleReview();
+      setTimeout(() => {
+        reviewDrawerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      }, 90);
+    } else if (typeof num === 'number') {
+      document.getElementById(`mora-review-q-${num}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    }
+  };
 
   return (
     <div className="mora-results-shell" data-react-results="legacy-results">
@@ -503,6 +570,16 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
           )}
         </div>
         <div className="mora-res-util">
+          {typeof props.streakDays === 'number' && props.streakDays > 0 && (
+            <span className="mora-res-streak-chip" title={`${props.streakDays}-day study streak`}>
+              ⚡ {props.streakDays}d
+            </span>
+          )}
+          {props.onReplayCelebration && (
+            <button type="button" onClick={props.onReplayCelebration}>
+              Replay Celebration
+            </button>
+          )}
           <button type="button" onClick={props.onSaveHtml} title="Save review as HTML file">Save HTML</button>
           <button type="button" onClick={props.onShare} title="Copy results to clipboard">Share</button>
           <button type="button" onClick={props.onHome}>Home</button>
@@ -518,10 +595,7 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
               <p className="mora-results-msg">{props.gradeMsg}</p>
               <div className="mora-res-pills">
                 {typeof props.xpEarned === 'number' && (
-                  <span className="mora-res-pill" data-tone="good">+{props.xpEarned} XP</span>
-                )}
-                {typeof props.streakDays === 'number' && props.streakDays > 0 && (
-                  <span className="mora-res-pill" data-tone="warn">{props.streakDays}-day streak</span>
+                  <span className="mora-res-pill" data-tone="good">✦ +{props.xpEarned} XP</span>
                 )}
                 <span className="mora-res-pill" data-tone="muted">Device score</span>
               </div>
@@ -541,35 +615,45 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
           </div>
 
           <div className="results-btns mora-results-actions">
-            {props.wrong > 0 && !props.isTargetMode && (
-              <button type="button" className="warning mora-btn-warn" onClick={props.onRetryWrong}>
-                Retry Incorrect ({props.wrong})
+            <div className="mora-res-action-row">
+              {props.wrong > 0 && !props.isTargetMode && (
+                <button type="button" className="warning mora-btn-amber" onClick={props.onRetryWrong}>
+                  ↻ Retry Incorrect ({props.wrong})
+                </button>
+              )}
+              {props.onPracticeWeakAreas && props.wrong > 0 ? (
+                <button type="button" className="primary mora-btn-prism" onClick={props.onPracticeWeakAreas}>
+                  ✦ Practice Weak Areas →
+                </button>
+              ) : (
+                <button type="button" className="primary mora-btn-prism" onClick={props.onPrimary}>
+                  {props.pathAttempt ? 'Back to module' : 'New Quiz →'}
+                </button>
+              )}
+            </div>
+            <div className="mora-res-back-row">
+              <button
+                type="button"
+                className="mora-btn-secondary"
+                onClick={props.onBackToModule || props.onPrimary}
+              >
+                ← Back to module
               </button>
-            )}
-            {props.onPracticeWeakAreas && props.wrong > 0 ? (
-              <button type="button" className="primary mora-btn-primary" onClick={props.onPracticeWeakAreas}>
-                Practice Weak Areas →
-              </button>
-            ) : (
-              <button type="button" className="primary mora-btn-primary" onClick={props.onPrimary}>
-                {props.pathAttempt ? 'Back to module' : 'New Quiz →'}
-              </button>
-            )}
-            <button
-              type="button"
-              className="mora-btn-secondary"
-              onClick={props.onBackToModule || props.onPrimary}
-            >
-              ← Back to module
-            </button>
+            </div>
           </div>
         </div>
 
         <div className="mora-res-side">
-          <div className="mora-res-insights">
+          <section className="mora-res-insights">
             <div className="mora-res-insights-head">
-              <h2>Post-Quiz Insights</h2>
-              <span className="mora-res-smart-pill">Smart Practice</span>
+              <div>
+                <h2>Post-Quiz Insights</h2>
+                <p className="mora-res-insights-sub">Topic mastery &amp; Smart Practice queue updates</p>
+              </div>
+              <div className="mora-res-insights-badges">
+                <span className="mora-res-smart-pill">Smart Practice</span>
+                <SmartPracticePrismSVG />
+              </div>
             </div>
             <div className="mora-res-insights-grid">
               <div className="mora-res-box" data-tone="good">
@@ -611,108 +695,159 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
                 )}
               </div>
             </div>
-          </div>
+            <div className="mora-res-insights-foot">
+              <span>⚡ Smart Practice priority updated automatically</span>
+              <strong>{props.wrong > 0 ? `+${props.wrong} queued` : 'Mastery cooling ↓'}</strong>
+            </div>
+          </section>
 
           <JanudaCallout wrong={props.wrong} topicLabel={props.topicLabel} onAskJanuda={props.onAskJanuda} />
         </div>
       </div>
 
-      <section className="mora-res-breakdown-bar" aria-label="Question Breakdown">
-        <div className="mora-res-breakdown-left">
+      <section className="mora-res-breakdown-card" aria-label="Question Breakdown">
+        <div className="mora-res-breakdown-head">
           <div className="mora-res-breakdown-title">
             <strong>Question Breakdown</strong>
             <span>{props.total} questions</span>
           </div>
+          <div className="mora-res-legend">
+            <span><i className="is-good" />Correct ({props.score})</span>
+            <span><i className="is-warn" />Incorrect ({props.wrong})</span>
+          </div>
+        </div>
+
+        <div className="mora-res-breakdown-bar">
           {dots.length > 0 && (
             <div className="mora-q-dots">
               {dots.map(d => (
                 <button
                   key={d.num}
                   type="button"
-                  className={`mora-q-dot ${d.correct ? 'is-good' : 'is-warn'}`}
+                  className={`mora-q-dot ${d.correct ? 'is-good' : 'is-warn'}${props.showReview && selectedQNum === d.num ? ' is-selected' : ''}`}
                   title={`Question ${d.num} (${d.correct ? 'Correct' : 'Needs review'})`}
-                  onClick={() => (props.onOpenReviewAt ? props.onOpenReviewAt(d.num) : props.onToggleReview())}
+                  onClick={() => openAndScroll(d.num)}
                 >
                   {d.num}
                 </button>
               ))}
             </div>
           )}
+          <button
+            type="button"
+            className={`mora-res-review-toggle${props.showReview ? ' is-open' : ''}`}
+            onClick={() => (props.showReview ? props.onToggleReview() : openAndScroll())}
+            aria-expanded={props.showReview}
+          >
+            {props.showReview ? 'Hide' : 'Review'}
+          </button>
         </div>
-        <button type="button" className="mora-res-review-toggle" onClick={props.onToggleReview} aria-expanded={props.showReview}>
-          {props.showReview ? 'Hide Review ▴' : 'Show Review ▾'}
-        </button>
-      </section>
 
-      {props.showReview && (
-        <div className="review-list mora-res-review-drawer">
-          <div className="mora-res-filter-row">
-            {(['all', 'wrong', 'correct'] as const).map(f => (
-              <button key={f} type="button" className={`mora-res-filter-pill${filter === f ? ' is-active' : ''}`} onClick={() => setFilter(f)}>
-                {f === 'all' ? `All (${props.reviewItems.length})` : f === 'wrong' ? `Incorrect (${props.wrong})` : `Correct (${props.score})`}
-              </button>
+        {props.showReview && (
+          <div ref={reviewDrawerRef} className="review-list mora-res-review-drawer">
+            <div className="mora-res-filter-bar">
+              <div className="mora-res-seg">
+                {(['all', 'wrong', 'correct'] as const).map(f => (
+                  <button key={f} type="button" className={`mora-res-seg-btn${filter === f ? ' is-active' : ''}`} onClick={() => setFilter(f)}>
+                    {f === 'all' ? `All (${props.reviewItems.length})` : f === 'wrong' ? `Incorrect (${props.wrong})` : `Correct (${props.score})`}
+                  </button>
+                ))}
+              </div>
+              <div className="mora-res-qjump">
+                {filteredReview.map(({ num }) => (
+                  <button
+                    key={num}
+                    type="button"
+                    className={`mora-res-qjump-pill${selectedQNum === num ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setSelectedQNum(num);
+                      document.getElementById(`mora-review-q-${num}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                    }}
+                  >
+                    Q{num}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredReview.map(({ item, idx, num }) => (
+              <div
+                key={item.key}
+                id={`mora-review-q-${num}`}
+                className={`review-item mora-math-scope mora-review-card ${item.correct ? 'correct-item' : 'wrong-item'}`}
+              >
+                <div className="mora-review-head">
+                  <div className="mora-review-tags">
+                    <span className="mora-review-num">Question {num}</span>
+                    {item.unitName && <span className="mora-review-unit">{item.unitName}</span>}
+                    {item.year && <span className="mora-review-year">{item.year}</span>}
+                  </div>
+                  <span className={`mora-review-badge ${item.correct ? 'is-good' : 'is-warn'}`}>
+                    {item.correct ? '✓ Correct' : '× Incorrect'}
+                  </span>
+                </div>
+                {!item.hasBlockBody && item.figureSrc && (
+                  <div className="mora-review-figure">
+                    <img
+                      src={item.figureSrc}
+                      alt={item.figureAlt || 'Figure'}
+                      title="Click to enlarge"
+                      onClick={e => props.onEnlargeFigure(e.currentTarget.src, e.currentTarget.alt, item.rawTextSingleLine)}
+                    />
+                  </div>
+                )}
+                <MemoReviewHtml
+                  key={`rev-body-${item.key}`}
+                  className="ri-q"
+                  html={item.bodyHtml}
+                  dataAttrs={
+                    item.hasBlockBody
+                      ? { 'data-mora-block-render': 'body', 'data-mora-block-scope': 'results-review', 'data-mora-block-key': item.blockKey }
+                      : undefined
+                  }
+                />
+                <div className="mora-review-choices">
+                  <div className={`mora-review-choice ${item.correct ? 'is-good' : 'is-warn'}`}>
+                    <span className="mora-review-choice-lbl">Your choice</span>
+                    <div className="mora-review-choice-val" dangerouslySetInnerHTML={{ __html: item.correct ? item.correctHtml : item.chosenHtml }} />
+                  </div>
+                  {!item.correct && (
+                    <div className="mora-review-choice is-good">
+                      <span className="mora-review-choice-lbl">Correct answer</span>
+                      <div className="mora-review-choice-val" dangerouslySetInnerHTML={{ __html: item.correctHtml }} />
+                    </div>
+                  )}
+                </div>
+                <div className="mora-review-foot">
+                  {item.hasExplanation ? (
+                    <div className="ri-exp">
+                      <strong>Official Walkthrough</strong>
+                      <MemoReviewHtml
+                        key={`rev-exp-${item.key}`}
+                        html={item.explanationHtml}
+                        dataAttrs={
+                          item.hasBlockExplanation
+                            ? { 'data-mora-block-render': 'explanation', 'data-mora-block-scope': 'results-review', 'data-mora-block-key': item.blockKey }
+                            : undefined
+                        }
+                      />
+                    </div>
+                  ) : <div />}
+                  {props.onAskJanudaQuestion && (
+                    <button
+                      type="button"
+                      className="mora-review-ask-btn"
+                      onClick={() => props.onAskJanudaQuestion?.(idx)}
+                    >
+                      Ask Januda →
+                    </button>
+                  )}
+                </div>
+              </div>
             ))}
           </div>
-          {filteredReview.map(({ item, num }) => (
-            <div
-              key={item.key}
-              id={`mora-review-q-${num}`}
-              className={`review-item mora-math-scope mora-review-card ${item.correct ? 'correct-item' : 'wrong-item'}`}
-            >
-              <div className="mora-review-head">
-                <span className="mora-review-num">Q{num}</span>
-                <span className={`mora-review-badge ${item.correct ? 'is-good' : 'is-warn'}`}>
-                  {item.correct ? '✓ Correct' : '× Needs review'}
-                </span>
-              </div>
-              {!item.hasBlockBody && item.figureSrc && (
-                <div className="mora-review-figure">
-                  <img
-                    src={item.figureSrc}
-                    alt={item.figureAlt || 'Figure'}
-                    title="Click to enlarge"
-                    onClick={e => props.onEnlargeFigure(e.currentTarget.src, e.currentTarget.alt, item.rawTextSingleLine)}
-                  />
-                </div>
-              )}
-              <MemoReviewHtml
-                key={`rev-body-${item.key}`}
-                className="ri-q"
-                html={item.bodyHtml}
-                dataAttrs={
-                  item.hasBlockBody
-                    ? { 'data-mora-block-render': 'body', 'data-mora-block-scope': 'results-review', 'data-mora-block-key': item.blockKey }
-                    : undefined
-                }
-              />
-              <div className="ri-ans">
-                {item.correct ? (
-                  <span className="c">✓ <span dangerouslySetInnerHTML={{ __html: item.correctHtml }} /></span>
-                ) : (
-                  <>
-                    <span className="w">× Your choice: <span dangerouslySetInnerHTML={{ __html: item.chosenHtml }} /></span>
-                    <span className="c">✓ Correct: <span dangerouslySetInnerHTML={{ __html: item.correctHtml }} /></span>
-                  </>
-                )}
-              </div>
-              {item.hasExplanation && (
-                <div className="ri-exp">
-                  <strong>Official Walkthrough</strong>
-                  <MemoReviewHtml
-                    key={`rev-exp-${item.key}`}
-                    html={item.explanationHtml}
-                    dataAttrs={
-                      item.hasBlockExplanation
-                        ? { 'data-mora-block-render': 'explanation', 'data-mora-block-scope': 'results-review', 'data-mora-block-key': item.blockKey }
-                        : undefined
-                    }
-                  />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+        )}
+      </section>
     </div>
   );
 }

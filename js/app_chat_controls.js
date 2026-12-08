@@ -125,9 +125,13 @@
   }
 
   function canDockChat() {
-    return typeof window !== 'undefined'
-      && window.innerWidth >= 1000
-      && Boolean(document.body?.classList?.contains?.('mora-session'));
+    if (typeof window === 'undefined' || window.innerWidth < 1000) return false;
+    const body = document.body;
+    if (!body) return false;
+    const screen = body.dataset?.desktopScreen || '';
+    return Boolean(body.classList?.contains?.('mora-session'))
+      || screen === 'results'
+      || screen === 'allDone';
   }
 
   window.syncChatDockState = function() {

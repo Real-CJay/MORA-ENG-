@@ -1743,7 +1743,7 @@ function launchPostQuizCelebration({ isV2, exam, score, total, pct, manualComple
     : prevUnlocked.size;
   const totalBadgesUnlocked = Math.min(totalBadgesCount, confirmedUnlockedCount + unlockedBadges.length);
 
-  window.MoraCelebrationController.showPostQuizCelebration({
+  const celebrationPayload = {
     studentName,
     moduleCode,
     moduleLabel,
@@ -1774,11 +1774,13 @@ function launchPostQuizCelebration({ isV2, exam, score, total, pct, manualComple
     onBackToModule: isV2
       ? () => leaveV2Results()
       : () => {
-          if (state.pathAttempt) requestLeaveActiveQuizToScreen('subjectHome');
+          if (typeof leaveResultsToModule === 'function') leaveResultsToModule();
           else goHome();
         },
     onReplayQuiz: isV2 ? undefined : () => startQuiz()
-  });
+  };
+  state._lastCelebrationPayload = celebrationPayload;
+  window.MoraCelebrationController.showPostQuizCelebration(celebrationPayload);
 }
 
 function finishQuizAttempt(exam) {
@@ -2522,8 +2524,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=232'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=232') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=233'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=233') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -2789,6 +2791,34 @@ function buildLegacyExamProps() {
   };
 }
 
+function leaveResultsToModule() {
+  state.pathAttempt = null;
+  state.showReview = false;
+  state.screen = 'subjectHome';
+  renderApp();
+}
+
+function askJanudaAboutResultQuestion(index) {
+  if (typeof openJanudaChat === 'function') openJanudaChat({ preferDock: true });
+  const item = Array.isArray(state.results) ? state.results[index] : null;
+  const input = document.getElementById('chatInput');
+  if (!item || !input) return;
+  const q = item.question || {};
+  const opts = Array.isArray(q.opts) ? q.opts : [];
+  const chosen = opts[item.selected] ?? '';
+  const correct = opts[q.ans] ?? '';
+  const lines = [
+    `Explain Question ${index + 1} from my quiz clearly:`,
+    '',
+    cleanDisplayText(q.text || '')
+  ];
+  if (!item.correct && chosen) lines.push('', `My answer: ${chosen}`);
+  if (correct) lines.push(`Correct answer: ${correct}`);
+  lines.push('', 'Walk me through why the correct answer is right and how to avoid mistakes on this concept.');
+  input.value = lines.join('\n');
+  setTimeout(() => input.focus(), 120);
+}
+
 function buildLegacyResultsProps() {
   const pct = Math.round((state.score / Math.max(1, state.questions.length)) * 100) || 0;
   const grade = getGrade(pct);
@@ -2826,6 +2856,8 @@ function buildLegacyResultsProps() {
       return {
         key: `${q.id || 'item'}-${i}`,
         correct: !!r.correct,
+        unitName: units[q.unit] || '',
+        year: q.year ? String(q.year) : '',
         figureSrc: q.img ? rootAssetPath(q.img) : '',
         figureAlt: q.imgAlt || 'Figure',
         rawTextSingleLine: rawSingle,
@@ -2880,14 +2912,24 @@ function buildLegacyResultsProps() {
     postQuizInsightsHtml: typeof renderPostQuizInsights === 'function' ? renderPostQuizInsights() : '',
     reviewItems,
     onPrimary: () => {
-      if (state.pathAttempt) requestLeaveActiveQuizToScreen('subjectHome');
+      if (state.pathAttempt) {
+        if (typeof leaveResultsToModule === 'function') leaveResultsToModule();
+        else { state.screen = 'subjectHome'; renderApp(); }
+      }
       else if (isTargetMode) startTargetQuiz();
       else startQuiz();
     },
     onRetryWrong: () => startQuiz(true),
     onPracticeWeakAreas: () => { state.screen = 'weakAreas'; renderApp(); },
-    onBackToModule: () => requestLeaveActiveQuizToScreen('subjectHome'),
-    onAskJanuda: () => { if (typeof openJanudaChat === 'function') openJanudaChat(); },
+    onBackToModule: () => {
+      if (typeof leaveResultsToModule === 'function') leaveResultsToModule();
+      else { state.screen = 'subjectHome'; renderApp(); }
+    },
+    onAskJanuda: () => { if (typeof openJanudaChat === 'function') openJanudaChat({ preferDock: true }); },
+    onAskJanudaQuestion: idx => { if (typeof askJanudaAboutResultQuestion === 'function') askJanudaAboutResultQuestion(idx); },
+    onReplayCelebration: state._lastCelebrationPayload
+      ? () => window.MoraCelebrationController?.showPostQuizCelebration?.({ ...state._lastCelebrationPayload, initialStep: 'complete' })
+      : undefined,
     onOpenReviewAt: num => {
       if (!state.showReview) {
         state.showReview = true;
@@ -2941,7 +2983,10 @@ function buildV2ResultsProps() {
     onToggleReview: () => { state.showReview = !state.showReview; renderApp(); },
     onRetrySave: retryV2Save,
     onContinue: leaveV2Results,
-    onAskJanuda: () => { if (typeof openJanudaChat === 'function') openJanudaChat(); },
+    onAskJanuda: () => { if (typeof openJanudaChat === 'function') openJanudaChat({ preferDock: true }); },
+    onReplayCelebration: state._lastCelebrationPayload
+      ? () => window.MoraCelebrationController?.showPostQuizCelebration?.({ ...state._lastCelebrationPayload, initialStep: 'complete' })
+      : undefined,
     onToggleFlag: toggleV2Flag,
     onJumpFlag: index => jumpToV2Flag({ value: String(index) })
   };
@@ -5351,7 +5396,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=232');
+    const renderer=await import('/js/question_renderer.js?v=233');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -6364,9 +6409,12 @@ function toggleChat() {
 }
 
 // ── Chat window resize ───────────────────────────────────────────────────────
-function openJanudaChat() {
+function openJanudaChat(opts) {
   const win = document.getElementById('chatWindow');
   if (!win) return;
+  if (opts && opts.preferDock && win.dataset) {
+    win.dataset.chatPopout = '0';
+  }
   if (!chatState.isOpen) {
     toggleChat();
     return;
@@ -7886,8 +7934,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=232'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=232') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=233'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=233') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -8076,7 +8124,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=232').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=233').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -8163,7 +8211,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=232'),
+    Promise.all([import('/js/question_renderer.js?v=233'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

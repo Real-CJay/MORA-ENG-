@@ -418,7 +418,7 @@ test('celebrations.min.js mounts loading and multi-step post-quiz celebration fl
       await new Promise(resolve => setTimeout(resolve, 15));
     };
     await clickByText('Continue');
-    assert.match(host.shadowRoot.textContent || '', /Your mastery is climbing/);
+    assert.match(host.shadowRoot.textContent || '', /Streak Extended/);
     assert.match(host.shadowRoot.textContent || '', /Smart Practice/);
     await clickByText('Claim unlocked badge');
     assert.match(host.shadowRoot.textContent || '', /New Achievement Unlocked/);
