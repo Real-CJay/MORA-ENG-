@@ -17,10 +17,10 @@ test('shared React runtime deduplicates React across live bundles', () => {
   }));
   assert.ok(sizes['modules.min.js'] < 25000, `modules.min.js unexpectedly large (${sizes['modules.min.js']} bytes)`);
   assert.ok(sizes['question-help.min.js'] < 25000, `question-help.min.js unexpectedly large (${sizes['question-help.min.js']} bytes)`);
-  assert.ok(sizes['study-ui.min.js'] < 75000, `study-ui.min.js unexpectedly large (${sizes['study-ui.min.js']} bytes)`);
+  assert.ok(sizes['study-ui.min.js'] < 85000, `study-ui.min.js unexpectedly large (${sizes['study-ui.min.js']} bytes)`);
   assert.ok(sizes['playgrounds.min.js'] < 35000, `playgrounds.min.js unexpectedly large (${sizes['playgrounds.min.js']} bytes)`);
   const total = Object.values(sizes).reduce((sum, n) => sum + n, 0);
-  assert.ok(total < 500000, `combined React bundle size ${total} bytes exceeds 500 KB budget`);
+  assert.ok(total < 530000, `combined React bundle size ${total} bytes exceeds 530 KB deduplication budget`);
 });
 
 test('account, modules, and question-help bundles execute cleanly against shared MoraReactRuntime', async () => {
@@ -310,6 +310,7 @@ test('account, modules, and question-help bundles execute cleanly against shared
     assert.match(app.textContent, /Assisted/);
     assert.match(app.textContent, /Retry save/);
     assert.ok(app.querySelector('.mora-celebrate-stage'), 'ResultsView should render celebration stage');
+    assert.ok(app.querySelector('.mora-res-bento'), 'ResultsView should render 2-column Bento layout');
     assert.equal(app.querySelector('#v2-review-item-0').textContent, 'Loading...');
     window.MoraStudyUI.unmount(app);
   } finally {

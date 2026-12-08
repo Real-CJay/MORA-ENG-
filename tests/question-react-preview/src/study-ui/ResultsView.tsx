@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { V2FlagOptionItem } from './QuestionPlayerView';
 import { playCompleteSound } from './soundEffects';
 
-function useCountUp(target: number | null, durationMs = 580): number | null {
+function useCountUp(target: number | null, durationMs = 680): number | null {
   const [val, setVal] = useState<number | null>(() => {
     if (target === null) return null;
     const reduced =
@@ -29,8 +29,7 @@ function useCountUp(target: number | null, durationMs = 580): number | null {
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const tick = (now: number) => {
       const u = Math.min(1, (now - t0) / durationMs);
-      const ease = 1 - Math.pow(1 - u, 3);
-      setVal(Math.round(target * ease));
+      setVal(Math.round(target * (1 - Math.pow(1 - u, 3))));
       if (u < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -40,47 +39,38 @@ function useCountUp(target: number | null, durationMs = 580): number | null {
   return val;
 }
 
-function CompletionHero({ percent }: { percent: number | null }) {
-  const hostRef = useRef<HTMLDivElement>(null);
+function ScoreRing({ percent, sublabel }: { percent: number | null; sublabel: string }) {
   const animPct = useCountUp(percent ?? 100);
   const pct = animPct ?? percent ?? 100;
-  const r = 56;
+  const r = 46;
   const circ = 2 * Math.PI * r;
   const offset = circ * (1 - Math.max(0, Math.min(100, pct)) / 100);
-  const stroke = percent === null ? '#3B5BFF' : percent >= 75 ? '#28CC75' : percent < 50 ? '#FFC800' : '#3B5BFF';
+  const stroke = percent === null ? '#3B5BFF' : percent >= 75 ? '#2ac852' : '#F5B800';
 
   useEffect(() => {
     playCompleteSound();
-    const el = hostRef.current;
-    const api = (window as unknown as {
-      MoraMascotPlayer?: { create: (h: HTMLElement) => { request: (k: string) => void; destroy: () => void } };
-    }).MoraMascotPlayer;
-    if (!el || !api?.create) return;
-    el.replaceChildren();
-    const player = api.create(el);
-    player.request(percent !== null && percent >= 70 ? 'big-celebration' : 'short-celebration');
-    return () => player.destroy();
-  }, [percent]);
+  }, []);
 
   return (
-    <div className="mora-celebrate-stage" aria-hidden="true">
-      <svg className="mora-celebrate-arc" viewBox="0 0 132 132">
-        <circle cx="66" cy="66" r={r} fill="#F7F7F8" stroke="#E5E5E5" strokeWidth="6" />
+    <div className="mora-celebrate-stage mora-score-ring" aria-label={percent === null ? sublabel : `${percent}% (${sublabel})`}>
+      <svg className="mora-score-ring-svg" viewBox="0 0 112 112" aria-hidden="true">
+        <circle cx="56" cy="56" r={r} fill="none" stroke="#F1F5F9" strokeWidth="9" />
         <circle
-          cx="66"
-          cy="66"
+          cx="56"
+          cy="56"
           r={r}
           fill="none"
           stroke={stroke}
-          strokeWidth="6"
+          strokeWidth="9"
           strokeLinecap="round"
           strokeDasharray={circ}
           strokeDashoffset={offset}
-          transform="rotate(-90 66 66)"
+          transform="rotate(-90 56 56)"
         />
       </svg>
-      <div ref={hostRef} className="mora-celebrate-lottie">
-        <img src="/assets/mascot/v1/mascot.svg" alt="" width={72} height={72} className="mora-celebrate-mascot" />
+      <div className="mora-score-ring-center">
+        <span className="mora-score-ring-num">{percent === null ? '✓' : `${pct}%`}</span>
+        <span className="mora-score-ring-sub">{sublabel}</span>
       </div>
     </div>
   );
@@ -114,6 +104,30 @@ const MemoReviewHtml = memo(function MemoReviewHtml({
   return <div className={className} {...attrs} dangerouslySetInnerHTML={{ __html: html }} />;
 });
 
+function JanudaCallout({ wrong, topicLabel, onAskJanuda }: { wrong: number; topicLabel?: string; onAskJanuda?: () => void }) {
+  if (!onAskJanuda) return null;
+  return (
+    <div className="mora-res-januda">
+      <div className="mora-res-januda-left">
+        <div className="mora-res-januda-avatar">
+          <img src="/assets/mora-design/v1/avatar-januda.svg" alt="" width={36} height={36} />
+        </div>
+        <div className="mora-res-januda-copy">
+          <strong>Ask Januda about your mistakes</strong>
+          <span>
+            {wrong > 0
+              ? `Get step-by-step explanations for the ${wrong} ${topicLabel ? `${topicLabel} ` : ''}question${wrong === 1 ? '' : 's'} you missed.`
+              : `Get deeper intuition and past-paper tips${topicLabel ? ` on ${topicLabel}` : ''}.`}
+          </span>
+        </div>
+      </div>
+      <button type="button" className="mora-res-januda-btn" onClick={onAskJanuda}>
+        Ask Januda →
+      </button>
+    </div>
+  );
+}
+
 export interface LegacyReviewItemViewModel {
   key: string;
   correct: boolean;
@@ -141,6 +155,13 @@ export interface LegacyUnitStatItem {
 
 export interface LegacyResultsProps {
   kind: 'legacy-results';
+  moduleLabel?: string;
+  topicLabel?: string;
+  xpEarned?: number;
+  streakDays?: number;
+  questionDots?: { num: number; correct: boolean }[];
+  strengths?: LegacyUnitStatItem[];
+  needsWork?: LegacyUnitStatItem[];
   pct: number;
   score: number;
   total: number;
@@ -158,6 +179,10 @@ export interface LegacyResultsProps {
   reviewItems: LegacyReviewItemViewModel[];
   onPrimary: () => void;
   onRetryWrong: () => void;
+  onPracticeWeakAreas?: () => void;
+  onBackToModule?: () => void;
+  onAskJanuda?: () => void;
+  onOpenReviewAt?: (num: number) => void;
   onToggleReview: () => void;
   onSaveHtml: () => void;
   onShare: () => void;
@@ -172,6 +197,8 @@ export interface V2ReviewPlaceholderItem {
 
 export interface V2ResultsProps {
   kind: 'v2-results';
+  moduleLabel?: string;
+  topicLabel?: string;
   assisted: boolean;
   gradeLabel: string | null;
   gradeColor: string | null;
@@ -192,6 +219,7 @@ export interface V2ResultsProps {
   onToggleReview: () => void;
   onRetrySave: () => void;
   onContinue: () => void;
+  onAskJanuda?: () => void;
   onToggleFlag: (index: number, button: HTMLButtonElement) => void;
   onJumpFlag: (index: number) => void;
 }
@@ -221,9 +249,8 @@ export interface AllDoneProps {
 export type ResultsViewProps = LegacyResultsProps | V2ResultsProps | AllDoneProps;
 
 export function ResultsView({ props }: { props: ResultsViewProps }) {
-  const animAutoPct = useCountUp(props.kind === 'v2-results' ? props.automaticPercent : null);
-  const animLegacyPct = useCountUp(props.kind === 'legacy-results' ? props.pct : null);
-  const animDonePct = useCountUp(props.kind === 'all-done' ? props.percent : null);
+  const [filter, setFilter] = useState<'all' | 'wrong' | 'correct'>('all');
+  const [allDoneReviewOpen, setAllDoneReviewOpen] = useState(false);
 
   if (props.kind === 'v2-results') {
     const selfAssessedTotal =
@@ -235,61 +262,113 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
           ? 'Queuing progress…'
           : props.saveStatus === 'queued'
             ? 'Progress queued for sync.'
-            : '';
+            : 'Device score · synced to Quiz History.';
+    const autoWrong = Math.max(0, props.automaticTotal - props.automaticCorrect);
 
     return (
       <div className="mora-results-shell" data-react-results="v2-results">
-        <div className="res-card mora-results-card">
-          <CompletionHero percent={props.automaticPercent} />
-          <div className="res-title">Quiz Complete</div>
-          {props.assisted && (
-            <p className="v2-assisted-result">Assisted · hints used · not ranked. Your score is unchanged.</p>
-          )}
-          <p className="mora-results-note">
-            Device score. After syncing, Quiz History shows the server-regraded score. Manual work and time remain self-reported.
-          </p>
-          {props.gradeLabel && (
-            <div className="res-grade" style={props.gradeColor ? { color: props.gradeColor } : undefined}>
-              {props.gradeLabel}
-            </div>
-          )}
-          {props.automaticPercent === null ? (
-            <p className="mora-results-stat-line">No automatic score for this attempt.</p>
-          ) : (
-            <p className="mora-results-stat-line">
-              Automatic Score: <strong>{props.automaticCorrect} / {props.automaticTotal}</strong> ({animAutoPct ?? props.automaticPercent}%)
-            </p>
-          )}
-          {props.manualTotal > 0 && (
-            <p className="mora-results-stat-line">
-              Manual/Self-Assessed: <strong>{props.manualCompleted} / {props.manualTotal}</strong> completed
-            </p>
-          )}
-          {selfAssessedTotal > 0 && (
-            <p className="mora-results-stat-line">
-              Self-Assessed Results: {props.selfAssessedCorrect} correct, {props.selfAssessedPartial} partial, {props.selfAssessedIncorrect} incorrect
-            </p>
-          )}
-          <p className="mora-results-save-status" role="status">
-            {statusText}
-          </p>
-          <div className="v2-result-actions mora-results-actions">
-            <button type="button" className="btn-check mora-btn-secondary" onClick={props.onToggleReview}>
-              {props.showReview ? 'Hide review' : 'Review answers'}
-            </button>
-            {props.saveStatus === 'failed' && (
-              <button type="button" className="btn-check mora-btn-warn" onClick={props.onRetrySave}>
-                Retry save
-              </button>
+        <div className="mora-res-topbar">
+          <div className="mora-res-crumb">
+            <span className="mora-res-eyebrow">Quiz Breakdown</span>
+            {props.moduleLabel && (
+              <span className="mora-res-crumb-text">
+                {props.moduleLabel}{props.topicLabel ? ` · ${props.topicLabel}` : ''}
+              </span>
             )}
-            <button type="button" className="btn-check mora-btn-primary" onClick={props.onContinue}>
-              Continue
-            </button>
+          </div>
+        </div>
+
+        <div className="mora-res-bento">
+          <div className="mora-res-main">
+            <div className="res-card mora-res-hero">
+              <ScoreRing
+                percent={props.automaticPercent}
+                sublabel={props.automaticTotal > 0 ? `${props.automaticCorrect} / ${props.automaticTotal}` : `${props.manualCompleted} / ${props.manualTotal}`}
+              />
+              <div className="mora-res-hero-copy">
+                <h1 className="res-title">{props.gradeLabel || 'Quiz Complete'}</h1>
+                <p className="mora-results-note">
+                  Device score. After syncing, Quiz History shows the server-regraded score.
+                </p>
+                <div className="mora-res-pills">
+                  {props.assisted && (
+                    <span className="mora-res-pill v2-assisted-result" data-tone="warn">
+                      Assisted · hints used · not ranked
+                    </span>
+                  )}
+                  <span className="mora-res-pill mora-results-save-status" role="status" data-tone={props.saveStatus === 'failed' ? 'warn' : 'muted'}>
+                    {statusText}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="results-stats mora-results-stats">
+              <div className="rs-card good">
+                <div className="rs-val">{props.automaticCorrect}</div>
+                <div className="rs-lbl">Correct</div>
+              </div>
+              <div className="rs-card bad">
+                <div className="rs-val">{autoWrong}</div>
+                <div className="rs-lbl">Incorrect</div>
+              </div>
+              <div className="rs-card mid">
+                <div className="rs-val">{props.totalQuestions}</div>
+                <div className="rs-lbl">Total</div>
+              </div>
+              <div className="rs-card mid">
+                <div className="rs-val">{props.manualTotal > 0 ? `${props.manualCompleted}/${props.manualTotal}` : '—'}</div>
+                <div className="rs-lbl">Manual</div>
+              </div>
+            </div>
+
+            <div className="v2-result-actions mora-results-actions">
+              <button type="button" className="btn-check mora-btn-primary" onClick={props.onContinue}>
+                Continue →
+              </button>
+              {props.saveStatus === 'failed' && (
+                <button type="button" className="btn-check mora-btn-warn" onClick={props.onRetrySave}>
+                  Retry save
+                </button>
+              )}
+              <button type="button" className="btn-check mora-btn-secondary" onClick={props.onToggleReview}>
+                {props.showReview ? 'Hide review' : 'Review answers'}
+              </button>
+            </div>
+          </div>
+
+          <div className="mora-res-side">
+            <div className="mora-res-insights">
+              <div className="mora-res-insights-head">
+                <h2>Attempt Summary</h2>
+                <span className="mora-res-smart-pill">Verified</span>
+              </div>
+              <div className="mora-res-v2-summary">
+                {props.automaticPercent === null ? (
+                  <p>No automatic score for this attempt.</p>
+                ) : (
+                  <p>
+                    Automatic Score: <strong>{props.automaticCorrect} / {props.automaticTotal}</strong> ({props.automaticPercent}%)
+                  </p>
+                )}
+                {props.manualTotal > 0 && (
+                  <p>
+                    Manual / Self-Assessed: <strong>{props.manualCompleted} / {props.manualTotal}</strong> completed
+                  </p>
+                )}
+                {selfAssessedTotal > 0 && (
+                  <p>
+                    Self-Assessed: {props.selfAssessedCorrect} correct, {props.selfAssessedPartial} partial, {props.selfAssessedIncorrect} incorrect
+                  </p>
+                )}
+              </div>
+            </div>
+            <JanudaCallout wrong={autoWrong} topicLabel={props.topicLabel} onAskJanuda={props.onAskJanuda} />
           </div>
         </div>
 
         {props.showReview && (
-          <div className="review-list">
+          <div className="review-list mora-res-review-drawer">
             <div className="v2-review-toolbar">
               <h3>Review ({props.totalQuestions} questions)</h3>
               {props.flagsEnabled && props.flagOptions.length > 0 && (
@@ -329,12 +408,8 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
                       data-flag-question={item.index}
                       aria-label={`Flag question ${item.index + 1} for review`}
                       aria-pressed={item.flagged}
-                      title={`Flag question ${item.index + 1} for review`}
                       onClick={e => props.onToggleFlag(item.index, e.currentTarget)}
                     >
-                      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M5 21V4m0 1c5-5 9 4 14 0v11c-5 4-9-5-14 0" />
-                      </svg>
                       <span>{item.flagged ? 'Flagged' : 'Flag'}</span>
                     </button>
                   </div>
@@ -349,179 +424,247 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
   }
 
   if (props.kind === 'all-done') {
+    const filtered = props.reviewItems.filter(item =>
+      filter === 'correct' ? item.correct : filter === 'wrong' ? !item.correct : true
+    );
     return (
       <div className="mora-results-shell" data-react-results="all-done">
-        <div className="results mora-results-card">
-          <CompletionHero percent={props.percent} />
-          <div className="mora-results-kicker">Complete Record</div>
-          <h1>All Questions Completed!</h1>
-          <p className="mora-results-note">
-            You have answered every {props.modeQuestionLabel} question in <strong>{props.subjectLabel}</strong>.
-          </p>
-          <div className="results-stats mora-results-stats">
-            <div className="rs-card mid">
-              <div className="rs-val">{props.answeredCount}</div>
-              <div className="rs-lbl">Answered</div>
-            </div>
-            <div className="rs-card good">
-              <div className="rs-val">{props.correctCount}</div>
-              <div className="rs-lbl">Correct</div>
-            </div>
-            <div className="rs-card bad">
-              <div className="rs-val">{props.incorrectCount}</div>
-              <div className="rs-lbl">Incorrect</div>
-            </div>
-            <div className="rs-card mid">
-              <div className="rs-val">{animDonePct ?? props.percent}%</div>
-              <div className="rs-lbl">Overall Score</div>
+        <div className="mora-res-topbar">
+          <div className="mora-res-crumb">
+            <span className="mora-res-eyebrow">Complete Record</span>
+            <span className="mora-res-crumb-text">{props.subjectLabel}</span>
+          </div>
+        </div>
+        <div className="results mora-res-hero mora-res-hero-solo">
+          <ScoreRing percent={props.percent} sublabel={`${props.correctCount} / ${props.answeredCount}`} />
+          <div className="mora-res-hero-copy">
+            <h1>All Questions Completed!</h1>
+            <p className="mora-results-note">
+              You have answered every {props.modeQuestionLabel} question in <strong>{props.subjectLabel}</strong>.
+            </p>
+            <div className="results-btns mora-results-actions">
+              <button type="button" className="primary mora-btn-primary" onClick={props.onBackToModule}>
+                ← Back to module
+              </button>
+              <button type="button" className="mora-btn-secondary" onClick={() => setAllDoneReviewOpen(o => !o)}>
+                {allDoneReviewOpen ? 'Hide Review ▴' : 'Show Review ▾'}
+              </button>
             </div>
           </div>
+        </div>
+        <div className="results-stats mora-results-stats">
+          <div className="rs-card mid"><div className="rs-val">{props.answeredCount}</div><div className="rs-lbl">Answered</div></div>
+          <div className="rs-card good"><div className="rs-val">{props.correctCount}</div><div className="rs-lbl">Correct</div></div>
+          <div className="rs-card bad"><div className="rs-val">{props.incorrectCount}</div><div className="rs-lbl">Incorrect</div></div>
+          <div className="rs-card mid"><div className="rs-val">{props.percent}%</div><div className="rs-lbl">Score</div></div>
+        </div>
+        {allDoneReviewOpen && (
+          <div className="review-list mora-res-review-drawer">
+            <div className="mora-res-filter-row">
+              {(['all', 'wrong', 'correct'] as const).map(f => (
+                <button key={f} type="button" className={`mora-res-filter-pill${filter === f ? ' is-active' : ''}`} onClick={() => setFilter(f)}>
+                  {f === 'all' ? `All (${props.reviewItems.length})` : f === 'wrong' ? `Incorrect (${props.incorrectCount})` : `Correct (${props.correctCount})`}
+                </button>
+              ))}
+            </div>
+            {filtered.map(item => (
+              <div key={item.key} className={`review-item mora-math-scope mora-review-card ${item.correct ? 'correct-item' : 'wrong-item'}`}>
+                <div className="ri-q"><strong>{item.correct ? '✓' : '×'} Q{item.num}. </strong><span dangerouslySetInnerHTML={{ __html: item.questionHtml }} /></div>
+                <div className="ri-ans">
+                  <span className={item.correct ? 'c' : 'w'}>Your answer: <span dangerouslySetInnerHTML={{ __html: item.chosenHtml }} /></span>
+                  {!item.correct && <span className="c">Correct: <span dangerouslySetInnerHTML={{ __html: item.correctHtml }} /></span>}
+                </div>
+                {item.expHtml && <div className="ri-exp"><strong>Explanation</strong><div dangerouslySetInnerHTML={{ __html: item.expHtml }} /></div>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Bundled Results (`legacy-results`) — Zero-Scroll Desktop 2-Column Mora Bento
+  const dots = props.questionDots || props.reviewItems.map((r, i) => ({ num: i + 1, correct: r.correct }));
+  const strengths = props.strengths || props.unitBreakdown.filter(u => u.percent >= 70);
+  const needsWork = props.needsWork || props.unitBreakdown.filter(u => u.percent < 70);
+  const filteredReview = props.reviewItems
+    .map((item, idx) => ({ item, num: idx + 1 }))
+    .filter(({ item }) => (filter === 'correct' ? item.correct : filter === 'wrong' ? !item.correct : true));
+
+  return (
+    <div className="mora-results-shell" data-react-results="legacy-results">
+      <div className="mora-res-topbar">
+        <div className="mora-res-crumb">
+          <span className="mora-res-eyebrow">Quiz Breakdown</span>
+          {props.moduleLabel && (
+            <span className="mora-res-crumb-text">
+              {props.moduleLabel}{props.topicLabel ? ` · ${props.topicLabel}` : ''}
+            </span>
+          )}
+        </div>
+        <div className="mora-res-util">
+          <button type="button" onClick={props.onSaveHtml} title="Save review as HTML file">Save HTML</button>
+          <button type="button" onClick={props.onShare} title="Copy results to clipboard">Share</button>
+          <button type="button" onClick={props.onHome}>Home</button>
+        </div>
+      </div>
+
+      <div className="mora-res-bento">
+        <div className="mora-res-main">
+          <div className="results mora-res-hero">
+            <ScoreRing percent={props.pct} sublabel={`${props.score} / ${props.total}`} />
+            <div className="mora-res-hero-copy">
+              <h1 className="mora-results-grade">{props.gradeLabel}</h1>
+              <p className="mora-results-msg">{props.gradeMsg}</p>
+              <div className="mora-res-pills">
+                {typeof props.xpEarned === 'number' && (
+                  <span className="mora-res-pill" data-tone="good">+{props.xpEarned} XP</span>
+                )}
+                {typeof props.streakDays === 'number' && props.streakDays > 0 && (
+                  <span className="mora-res-pill" data-tone="warn">{props.streakDays}-day streak</span>
+                )}
+                <span className="mora-res-pill" data-tone="muted">Device score</span>
+              </div>
+              {props.isTargetMode && (
+                <div className="mora-grade-scale">
+                  <span>F &lt;35%</span><span>S 35–50%</span><span>C 50–65%</span><span>B 65–75%</span><span>A 75%+</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="results-stats mora-results-stats">
+            <div className="rs-card good"><div className="rs-val">{props.score}</div><div className="rs-lbl">Correct</div></div>
+            <div className="rs-card bad"><div className="rs-val">{props.wrong}</div><div className="rs-lbl">Incorrect</div></div>
+            <div className="rs-card mid"><div className="rs-val">{props.total}</div><div className="rs-lbl">Total</div></div>
+            <div className="rs-card mid"><div className={`rs-val${props.isTimeUp ? ' is-warn' : ''}`}>{props.timeText}</div><div className="rs-lbl">Time</div></div>
+          </div>
+
           <div className="results-btns mora-results-actions">
-            <button type="button" className="primary mora-btn-primary" onClick={props.onBackToModule}>
+            {props.wrong > 0 && !props.isTargetMode && (
+              <button type="button" className="warning mora-btn-warn" onClick={props.onRetryWrong}>
+                Retry Incorrect ({props.wrong})
+              </button>
+            )}
+            {props.onPracticeWeakAreas && props.wrong > 0 ? (
+              <button type="button" className="primary mora-btn-primary" onClick={props.onPracticeWeakAreas}>
+                Practice Weak Areas →
+              </button>
+            ) : (
+              <button type="button" className="primary mora-btn-primary" onClick={props.onPrimary}>
+                {props.pathAttempt ? 'Back to module' : 'New Quiz →'}
+              </button>
+            )}
+            <button
+              type="button"
+              className="mora-btn-secondary"
+              onClick={props.onBackToModule || props.onPrimary}
+            >
               ← Back to module
             </button>
           </div>
         </div>
 
-        <div className="review-list">
-          <h3>Complete Review</h3>
-          {props.reviewItems.length ? (
-            props.reviewItems.map(item => (
-              <div
-                key={item.key}
-                className={`review-item mora-math-scope mora-review-card ${item.correct ? 'correct-item' : 'wrong-item'}`}
-              >
-                <div className="ri-q">
-                  <strong>{item.correct ? '✓' : '×'} Q{item.num}. </strong>
-                  <span dangerouslySetInnerHTML={{ __html: item.questionHtml }} />
-                </div>
-                <div className="ri-ans">
-                  <span className={item.correct ? 'c' : 'w'}>
-                    Your answer: <span dangerouslySetInnerHTML={{ __html: item.chosenHtml }} />
-                  </span>
-                  {!item.correct && (
-                    <span className="c">
-                      Correct: <span dangerouslySetInnerHTML={{ __html: item.correctHtml }} />
-                    </span>
-                  )}
-                </div>
-                {item.expHtml && (
-                  <div className="ri-exp">
-                    <strong>Explanation</strong>
-                    <div dangerouslySetInnerHTML={{ __html: item.expHtml }} />
+        <div className="mora-res-side">
+          <div className="mora-res-insights">
+            <div className="mora-res-insights-head">
+              <h2>Post-Quiz Insights</h2>
+              <span className="mora-res-smart-pill">Smart Practice</span>
+            </div>
+            <div className="mora-res-insights-grid">
+              <div className="mora-res-box" data-tone="good">
+                <div className="mora-res-box-title">Strengths</div>
+                {strengths.length === 0 ? (
+                  <p className="mora-res-box-empty">Reach 70%+ in a topic to mark it mastered.</p>
+                ) : (
+                  <div className="mora-res-bars">
+                    {strengths.map(row => (
+                      <div key={row.unit} className="mora-res-bar-item">
+                        <div className="mora-res-bar-top">
+                          <span>{row.name}</span>
+                          <strong>{row.percent}% · {row.correct}/{row.total}</strong>
+                        </div>
+                        <div className="mora-res-bar-track"><div className="mora-res-bar-fill" style={{ width: `${row.percent}%` }} /></div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
-            ))
-          ) : (
-            <p className="mora-results-empty">No answers recorded yet.</p>
-          )}
-        </div>
-      </div>
-    );
-  }
 
-  // Bundled Results (`legacy-results`)
-  const primaryLabel = props.pathAttempt ? 'Back to module' : props.isTargetMode ? 'New Quiz' : 'New Quiz';
-
-  return (
-    <div className="mora-results-shell" data-react-results="legacy-results">
-      <div className="results mora-results-card">
-        <CompletionHero percent={props.pct} />
-        <div className="mora-results-score" style={{ borderColor: props.gradeColor }}>
-          <span className="sc-num" style={{ color: props.gradeColor }}>{animLegacyPct ?? props.pct}%</span>
-          <span className="sc-label">{props.score}/{props.total}</span>
-        </div>
-        <h2 className="mora-results-grade" style={{ color: props.gradeColor }}>
-          {props.gradeLabel}
-        </h2>
-        <p className="mora-results-msg">{props.gradeMsg}</p>
-        <p className="mora-results-note">
-          Device score. After syncing, Quiz History shows the server-regraded score. Time remains self-reported.
-        </p>
-
-        {props.isTargetMode && (
-          <div className="mora-grade-scale">
-            <span data-grade="f">F &lt;35%</span>
-            <span data-grade="s">S 35–50%</span>
-            <span data-grade="c">C 50–65%</span>
-            <span data-grade="b">B 65–75%</span>
-            <span data-grade="a">A 75%+</span>
-          </div>
-        )}
-
-        <div className="results-stats mora-results-stats">
-          <div className="rs-card good">
-            <div className="rs-val">{props.score}</div>
-            <div className="rs-lbl">Correct</div>
-          </div>
-          <div className="rs-card bad">
-            <div className="rs-val">{props.wrong}</div>
-            <div className="rs-lbl">Incorrect</div>
-          </div>
-          <div className="rs-card mid">
-            <div className="rs-val">{props.total}</div>
-            <div className="rs-lbl">Total</div>
-          </div>
-          <div className="rs-card mid">
-            <div className={`rs-val${props.isTimeUp ? ' is-warn' : ''}`}>{props.timeText}</div>
-            <div className="rs-lbl">Time</div>
-          </div>
-        </div>
-
-        {props.unitBreakdown.length > 1 && (
-          <div className="mora-results-breakdown">
-            <div className="mora-breakdown-head">Per Unit Breakdown</div>
-            {props.unitBreakdown.map(row => (
-              <div key={row.unit} className="mora-breakdown-row">
-                <div className="mora-breakdown-name">{row.name}</div>
-                <div className="mora-breakdown-track">
-                  <div className="mora-breakdown-fill" data-tone={row.tone} style={{ width: `${row.percent}%` }} />
-                </div>
-                <div className="mora-breakdown-val" data-tone={row.tone}>
-                  {row.correct}/{row.total}
-                </div>
+              <div className="mora-res-box" data-tone="warn">
+                <div className="mora-res-box-title">Needs Work</div>
+                {needsWork.length === 0 ? (
+                  <p className="mora-res-box-empty">Zero weak spots detected in this sprint.</p>
+                ) : (
+                  <div className="mora-res-bars">
+                    {needsWork.map(row => (
+                      <div key={row.unit} className="mora-res-bar-item">
+                        <div className="mora-res-bar-top">
+                          <span>{row.name}</span>
+                          <strong>{row.percent}% · {row.correct}/{row.total}</strong>
+                        </div>
+                        <div className="mora-res-bar-track"><div className="mora-res-bar-fill" style={{ width: `${Math.max(8, row.percent)}%` }} /></div>
+                      </div>
+                    ))}
+                    <p className="mora-res-box-sub">{props.wrong} question{props.wrong === 1 ? '' : 's'} queued for Smart Practice.</p>
+                  </div>
+                )}
               </div>
-            ))}
+            </div>
           </div>
-        )}
 
-        {props.postQuizInsightsHtml ? (
-          <div className="mora-post-quiz-insights" dangerouslySetInnerHTML={{ __html: props.postQuizInsightsHtml }} />
-        ) : null}
-
-        <div className="results-btns mora-results-actions">
-          <button type="button" className="primary mora-btn-primary" onClick={props.onPrimary}>
-            {primaryLabel}
-          </button>
-          {props.wrong > 0 && !props.isTargetMode && (
-            <button type="button" className="warning mora-btn-warn" onClick={props.onRetryWrong}>
-              Retry Incorrect
-            </button>
-          )}
-          <button type="button" className="mora-btn-secondary" onClick={props.onToggleReview}>
-            {props.showReview ? 'Hide' : 'Show'} Review
-          </button>
-          <button type="button" className="mora-btn-secondary" onClick={props.onSaveHtml} title="Save review as HTML file">
-            Save HTML
-          </button>
-          <button type="button" className="mora-btn-secondary" onClick={props.onShare} title="Copy results to clipboard">
-            Share
-          </button>
-          <button type="button" className="mora-btn-secondary" onClick={props.onHome}>
-            Home
-          </button>
+          <JanudaCallout wrong={props.wrong} topicLabel={props.topicLabel} onAskJanuda={props.onAskJanuda} />
         </div>
       </div>
+
+      <section className="mora-res-breakdown-bar" aria-label="Question Breakdown">
+        <div className="mora-res-breakdown-left">
+          <div className="mora-res-breakdown-title">
+            <strong>Question Breakdown</strong>
+            <span>{props.total} questions</span>
+          </div>
+          {dots.length > 0 && (
+            <div className="mora-q-dots">
+              {dots.map(d => (
+                <button
+                  key={d.num}
+                  type="button"
+                  className={`mora-q-dot ${d.correct ? 'is-good' : 'is-warn'}`}
+                  title={`Question ${d.num} (${d.correct ? 'Correct' : 'Needs review'})`}
+                  onClick={() => (props.onOpenReviewAt ? props.onOpenReviewAt(d.num) : props.onToggleReview())}
+                >
+                  {d.num}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <button type="button" className="mora-res-review-toggle" onClick={props.onToggleReview} aria-expanded={props.showReview}>
+          {props.showReview ? 'Hide Review ▴' : 'Show Review ▾'}
+        </button>
+      </section>
 
       {props.showReview && (
-        <div className="review-list">
-          <h3>Review ({props.reviewItems.length} questions)</h3>
-          {props.reviewItems.map(item => (
+        <div className="review-list mora-res-review-drawer">
+          <div className="mora-res-filter-row">
+            {(['all', 'wrong', 'correct'] as const).map(f => (
+              <button key={f} type="button" className={`mora-res-filter-pill${filter === f ? ' is-active' : ''}`} onClick={() => setFilter(f)}>
+                {f === 'all' ? `All (${props.reviewItems.length})` : f === 'wrong' ? `Incorrect (${props.wrong})` : `Correct (${props.score})`}
+              </button>
+            ))}
+          </div>
+          {filteredReview.map(({ item, num }) => (
             <div
               key={item.key}
+              id={`mora-review-q-${num}`}
               className={`review-item mora-math-scope mora-review-card ${item.correct ? 'correct-item' : 'wrong-item'}`}
             >
+              <div className="mora-review-head">
+                <span className="mora-review-num">Q{num}</span>
+                <span className={`mora-review-badge ${item.correct ? 'is-good' : 'is-warn'}`}>
+                  {item.correct ? '✓ Correct' : '× Needs review'}
+                </span>
+              </div>
               {!item.hasBlockBody && item.figureSrc && (
                 <div className="mora-review-figure">
                   <img
@@ -538,43 +681,29 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
                 html={item.bodyHtml}
                 dataAttrs={
                   item.hasBlockBody
-                    ? {
-                        'data-mora-block-render': 'body',
-                        'data-mora-block-scope': 'results-review',
-                        'data-mora-block-key': item.blockKey
-                      }
+                    ? { 'data-mora-block-render': 'body', 'data-mora-block-scope': 'results-review', 'data-mora-block-key': item.blockKey }
                     : undefined
                 }
               />
               <div className="ri-ans">
                 {item.correct ? (
-                  <span className="c">
-                    ✓ <span dangerouslySetInnerHTML={{ __html: item.correctHtml }} />
-                  </span>
+                  <span className="c">✓ <span dangerouslySetInnerHTML={{ __html: item.correctHtml }} /></span>
                 ) : (
                   <>
-                    <span className="w">
-                      × You chose: <span dangerouslySetInnerHTML={{ __html: item.chosenHtml }} />
-                    </span>
-                    <span className="c">
-                      ✓ Correct: <span dangerouslySetInnerHTML={{ __html: item.correctHtml }} />
-                    </span>
+                    <span className="w">× Your choice: <span dangerouslySetInnerHTML={{ __html: item.chosenHtml }} /></span>
+                    <span className="c">✓ Correct: <span dangerouslySetInnerHTML={{ __html: item.correctHtml }} /></span>
                   </>
                 )}
               </div>
               {item.hasExplanation && (
                 <div className="ri-exp">
-                  <strong>Explanation</strong>
+                  <strong>Official Walkthrough</strong>
                   <MemoReviewHtml
                     key={`rev-exp-${item.key}`}
                     html={item.explanationHtml}
                     dataAttrs={
                       item.hasBlockExplanation
-                        ? {
-                            'data-mora-block-render': 'explanation',
-                            'data-mora-block-scope': 'results-review',
-                            'data-mora-block-key': item.blockKey
-                          }
+                        ? { 'data-mora-block-render': 'explanation', 'data-mora-block-scope': 'results-review', 'data-mora-block-key': item.blockKey }
                         : undefined
                     }
                   />

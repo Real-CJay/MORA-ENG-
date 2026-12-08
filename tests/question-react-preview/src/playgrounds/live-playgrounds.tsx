@@ -121,7 +121,7 @@ export async function load(
   const customLoader = typeof options?.loadScript === 'function';
   let inflight = customLoader ? undefined : domainLoadPromises.get(domain);
   if (!inflight) {
-    const src = domainBundlePath(domain, options?.assetVersion || '231');
+    const src = domainBundlePath(domain, options?.assetVersion || '232');
     const loader = options?.loadScript || loadClassicScriptTag;
     inflight = Promise.resolve()
       .then(() => loader(src))
