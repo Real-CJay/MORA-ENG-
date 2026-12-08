@@ -125,6 +125,47 @@ const MemoReviewHtml = memo(function MemoReviewHtml({
   return <div className={className} {...attrs} dangerouslySetInnerHTML={{ __html: html }} />;
 });
 
+function ResultsStatsStrip({
+  items
+}: {
+  items: { tone: 'good' | 'bad' | 'mid'; val: string | number; lbl: string; warnVal?: boolean }[];
+}) {
+  return (
+    <div className="results-stats mora-results-stats">
+      {items.map(it => (
+        <div key={it.lbl} className={`rs-card ${it.tone}`}>
+          <div className={`rs-val${it.warnVal ? ' is-warn' : ''}`}>{it.val}</div>
+          <div className="rs-lbl">{it.lbl}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ReviewFilterSeg({
+  filter,
+  onChange,
+  total,
+  wrong,
+  correct
+}: {
+  filter: 'all' | 'wrong' | 'correct';
+  onChange: (f: 'all' | 'wrong' | 'correct') => void;
+  total: number;
+  wrong: number;
+  correct: number;
+}) {
+  return (
+    <div className="mora-res-seg">
+      {(['all', 'wrong', 'correct'] as const).map(f => (
+        <button key={f} type="button" className={`mora-res-seg-btn${filter === f ? ' is-active' : ''}`} onClick={() => onChange(f)}>
+          {f === 'all' ? `All (${total})` : f === 'wrong' ? `Incorrect (${wrong})` : `Correct (${correct})`}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function JanudaCallout({ wrong, topicLabel, onAskJanuda }: { wrong: number; topicLabel?: string; onAskJanuda?: () => void }) {
   if (!onAskJanuda) return null;
   return (
@@ -338,24 +379,14 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
               </div>
             </div>
 
-            <div className="results-stats mora-results-stats">
-              <div className="rs-card good">
-                <div className="rs-val">{props.automaticCorrect}</div>
-                <div className="rs-lbl">Correct</div>
-              </div>
-              <div className="rs-card bad">
-                <div className="rs-val">{autoWrong}</div>
-                <div className="rs-lbl">Incorrect</div>
-              </div>
-              <div className="rs-card mid">
-                <div className="rs-val">{props.totalQuestions}</div>
-                <div className="rs-lbl">Total</div>
-              </div>
-              <div className="rs-card mid">
-                <div className="rs-val">{props.manualTotal > 0 ? `${props.manualCompleted}/${props.manualTotal}` : '—'}</div>
-                <div className="rs-lbl">Manual</div>
-              </div>
-            </div>
+            <ResultsStatsStrip
+              items={[
+                { tone: 'good', val: props.automaticCorrect, lbl: 'Correct' },
+                { tone: 'bad', val: autoWrong, lbl: 'Incorrect' },
+                { tone: 'mid', val: props.totalQuestions, lbl: 'Total' },
+                { tone: 'mid', val: props.manualTotal > 0 ? `${props.manualCompleted}/${props.manualTotal}` : '—', lbl: 'Manual' }
+              ]}
+            />
 
             <div className="v2-result-actions mora-results-actions">
               <div className="mora-res-action-row">
@@ -499,22 +530,24 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
             </div>
           </div>
         </div>
-        <div className="results-stats mora-results-stats">
-          <div className="rs-card good"><div className="rs-val">{props.correctCount}</div><div className="rs-lbl">Correct</div></div>
-          <div className="rs-card bad"><div className="rs-val">{props.incorrectCount}</div><div className="rs-lbl">Incorrect</div></div>
-          <div className="rs-card mid"><div className="rs-val">{props.answeredCount}</div><div className="rs-lbl">Answered</div></div>
-          <div className="rs-card mid"><div className="rs-val">{props.percent}%</div><div className="rs-lbl">Score</div></div>
-        </div>
+        <ResultsStatsStrip
+          items={[
+            { tone: 'good', val: props.correctCount, lbl: 'Correct' },
+            { tone: 'bad', val: props.incorrectCount, lbl: 'Incorrect' },
+            { tone: 'mid', val: props.answeredCount, lbl: 'Answered' },
+            { tone: 'mid', val: `${props.percent}%`, lbl: 'Score' }
+          ]}
+        />
         {allDoneReviewOpen && (
           <div className="review-list mora-res-review-drawer">
             <div className="mora-res-filter-bar">
-              <div className="mora-res-seg">
-                {(['all', 'wrong', 'correct'] as const).map(f => (
-                  <button key={f} type="button" className={`mora-res-seg-btn${filter === f ? ' is-active' : ''}`} onClick={() => setFilter(f)}>
-                    {f === 'all' ? `All (${props.reviewItems.length})` : f === 'wrong' ? `Incorrect (${props.incorrectCount})` : `Correct (${props.correctCount})`}
-                  </button>
-                ))}
-              </div>
+              <ReviewFilterSeg
+                filter={filter}
+                onChange={setFilter}
+                total={props.reviewItems.length}
+                wrong={props.incorrectCount}
+                correct={props.correctCount}
+              />
             </div>
             {filtered.map(item => (
               <div key={item.key} className={`review-item mora-math-scope mora-review-card ${item.correct ? 'correct-item' : 'wrong-item'}`}>
@@ -607,12 +640,14 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
             </div>
           </div>
 
-          <div className="results-stats mora-results-stats">
-            <div className="rs-card good"><div className="rs-val">{props.score}</div><div className="rs-lbl">Correct</div></div>
-            <div className="rs-card bad"><div className="rs-val">{props.wrong}</div><div className="rs-lbl">Incorrect</div></div>
-            <div className="rs-card mid"><div className="rs-val">{props.total}</div><div className="rs-lbl">Total</div></div>
-            <div className="rs-card mid"><div className={`rs-val${props.isTimeUp ? ' is-warn' : ''}`}>{props.timeText}</div><div className="rs-lbl">Time</div></div>
-          </div>
+          <ResultsStatsStrip
+            items={[
+              { tone: 'good', val: props.score, lbl: 'Correct' },
+              { tone: 'bad', val: props.wrong, lbl: 'Incorrect' },
+              { tone: 'mid', val: props.total, lbl: 'Total' },
+              { tone: 'mid', val: props.timeText, lbl: 'Time', warnVal: props.isTimeUp }
+            ]}
+          />
 
           <div className="results-btns mora-results-actions">
             <div className="mora-res-action-row">
@@ -746,13 +781,13 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
         {props.showReview && (
           <div ref={reviewDrawerRef} className="review-list mora-res-review-drawer">
             <div className="mora-res-filter-bar">
-              <div className="mora-res-seg">
-                {(['all', 'wrong', 'correct'] as const).map(f => (
-                  <button key={f} type="button" className={`mora-res-seg-btn${filter === f ? ' is-active' : ''}`} onClick={() => setFilter(f)}>
-                    {f === 'all' ? `All (${props.reviewItems.length})` : f === 'wrong' ? `Incorrect (${props.wrong})` : `Correct (${props.score})`}
-                  </button>
-                ))}
-              </div>
+              <ReviewFilterSeg
+                filter={filter}
+                onChange={setFilter}
+                total={props.reviewItems.length}
+                wrong={props.wrong}
+                correct={props.score}
+              />
               <div className="mora-res-qjump">
                 {filteredReview.map(({ num }) => (
                   <button

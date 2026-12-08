@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import moraWordmark from '../../../../assets/mora-design/v1/mora-crest.webp';
+const moraWordmark = '/assets/mora-design/v1/mora-crest.webp';
 import {
   User,
   Sliders,

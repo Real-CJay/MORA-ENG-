@@ -14,7 +14,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { MoraSelect } from './MoraSelect';
-import moraWordmark from '../../../../assets/mora-design/v1/mora-crest.webp';
+const moraWordmark = '/assets/mora-design/v1/mora-crest.webp';
 
 // ============================================================================
 // 1. TYPESCRIPT INTERFACES

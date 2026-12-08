@@ -3,7 +3,7 @@ import { MoraSignIn, type MoraSignInProps } from './account-preview/SignInPrevie
 import { PreviewDialog } from './account-preview/PreviewDialog';
 import { LiveYou, type LiveYouProps } from './account-preview/LiveYou';
 import { MoraWelcomeGuide, type MoraWelcomeGuideProps } from './account-preview/WelcomeGuide';
-import styles from './account-preview/preview.css?inline';
+import styles from './account-preview/live-account.css?inline';
 
 const roots = new WeakMap<HTMLElement, Root>();
 

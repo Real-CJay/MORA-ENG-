@@ -30,7 +30,7 @@
   "contracts": {
     "januda": {
       "revision": 1,
-      "paths": ["api/januda.js", "lib/januda-*.cjs", "js/app_januda_admin.js", "supabase/migrations/*_januda_tutor.sql", "tests/januda*.cjs", "tests/published-menu-fixture.cjs", "tests/serve.cjs", "js/content_schema.js", "js/app_content_studio.js", "js/app_published_content.js", "supabase/functions/content-upload/validation.mjs", "tools/claude_prompt_generator.py", "docs/januda.md", "vercel.json"],
+      "paths": ["api/januda.js", "lib/januda-*.cjs", "js/app_januda_admin.js", "supabase/migrations/*_januda_tutor.sql", "tests/januda*.cjs", "tests/api.test.cjs", "tests/published-menu-fixture.cjs", "tests/serve.cjs", "js/content_schema.js", "js/app_content_studio.js", "js/app_published_content.js", "supabase/functions/content-upload/validation.mjs", "tools/claude_prompt_generator.py", "docs/januda.md", "vercel.json"],
       "tests": ["januda", "admin-security", "content-studio", "content-validation", "published-content", "prompt", "chat-controls", "offline"],
       "manual": "Run the opt-in standalone Januda preview with synthetic accounts and questions. Check the help menu, practice, diagram, general chat during exams, account changes, admin model routing, allowances, category changes, keyboard and touch. Verify free-only account status and provider behavior with synthetic inputs before a separate authorized activation."
     },
