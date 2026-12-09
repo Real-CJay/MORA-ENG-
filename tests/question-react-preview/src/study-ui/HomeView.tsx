@@ -776,13 +776,6 @@ export function HomeView(props: HomeViewProps) {
             >
               Continue Practice →
             </button>
-            <button
-              type="button"
-              data-desktop-home-route="enrollmentCatalog"
-              onClick={() => onRoute('enrollmentCatalog')}
-            >
-              Browse modules
-            </button>
           </div>
         </div>
       </article>

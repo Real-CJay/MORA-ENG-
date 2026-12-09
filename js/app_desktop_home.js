@@ -187,7 +187,7 @@
       '<div class="home-module-content"><span class="home-module-kicker">'+bolt+' UP NEXT</span><div class="home-title-slot"><h2>'+escape(module.label||module.key)+'</h2><p class="home-module-context">'+context+'</p></div>'+
       '<div class="home-coverage" '+(loading?'aria-busy="true"':'')+'>'+progress+'</div>'+
       '<div class="home-topic-preview" data-home-topics="'+escape(module.key)+'" role="group" tabindex="0" aria-label="Topic Mastery. Scroll to browse topics.">'+(rows||topicState)+'</div>'+
-      '<div class="home-module-actions"><button type="button" class="home-module-open" data-home-practice="'+escape(module.key)+'" '+(!topics.length?'disabled':'')+'>Continue Practice →</button><button type="button" data-desktop-home-route="enrollmentCatalog">Browse modules</button></div></div></article>';
+      '<div class="home-module-actions"><button type="button" class="home-module-open" data-home-practice="'+escape(module.key)+'" '+(!topics.length?'disabled':'')+'>Continue Practice →</button></div></div></article>';
   }
   function positionCarousel(root) {
     const modules=currentData?.modules||[], selected=modules.findIndex(m=>m.key===selectedKey);
@@ -395,7 +395,7 @@
     if (guestLandingPromise) return guestLandingPromise;
     guestLandingPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/landing.min.js?v=241';
+      script.src = '/vendor/react-question/landing.min.js?v=242';
       script.async = true;
       script.onload = () => {
         if (window.MoraLanding?.mount) resolve(window.MoraLanding);

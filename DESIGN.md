@@ -51,6 +51,7 @@ revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
   - **Quiz Results & Chess.com-style Review:** Render the `mora_quiz_breakdown_redesign.tsx` centerpiece without a `Quiz Breakdown` tag, `Replay`, `Save HTML`, or `Ask Januda` clutter; style Module and Quiz Type as pills; match `Practice Weak Areas` to the Smart Practice Engine palette (`#6382FF → #C97BFF → #FF82C4 → #E5A910`). Review toggles in-place (no reload, no sound replay) and shows one large-font question at a time with a round top-right red flag button, green `Next`, and yellow `Next wrong` (no filter/jump strip).
   - **Once-per-day streak celebration:** Trigger the post-quiz streak animation only once per calendar day when the daily streak activates.
   - **You → Modules & Papers:** Follow `mora_profile_modules_papers.tsx` (`Attempted` tab default on left, `All` on right, immediate preloaded coverage bars, `N attempts` on the top line beside the module title, Smart Practice dark-pill themed percentage badges, and centered pop-up modal instead of a sidebar drawer).
+  - **Home rotating module card:** Show only `Continue Practice →` in the action row (no `Browse modules` button).
 
 ## 1. Authority and reference status
 
