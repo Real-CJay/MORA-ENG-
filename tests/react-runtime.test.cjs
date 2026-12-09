@@ -602,3 +602,12 @@ test('results.min.js renders Quiz Breakdown redesign in open Shadow DOM and keep
     window.close();
   }
 });
+
+test('quiz_app.js defines top-level loadExternalScript and maps array output from MoraEnrolledDashboard.build', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'quiz_app.js'), 'utf8');
+  assert.match(src, /^function loadExternalScript\(src\)/m, 'loadExternalScript must be defined at top level');
+  assert.match(src, /preloadResultsBundle[\s\S]*loadExternalScript\('\/vendor\/react-question\/results\.min\.js\?v=\d+'\)/);
+  assert.match(src, /preloadModulesPagesBundle[\s\S]*loadExternalScript\('\/vendor\/react-question\/modules-pages\.min\.js\?v=\d+'\)/);
+  assert.match(src, /const builtModules = window\.MoraEnrolledDashboard\.build\(enrollment, source, semesterEnrollment\) \|\| \[\]/);
+  assert.match(src, /function isPendingId\(pending, id\)/);
+});
