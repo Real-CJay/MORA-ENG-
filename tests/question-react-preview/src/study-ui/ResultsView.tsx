@@ -348,6 +348,7 @@ export interface LegacyResultsProps {
   kind: 'legacy-results';
   moduleLabel?: string;
   topicLabel?: string;
+  isSmartPractice?: boolean;
   xpEarned?: number;
   streakDays?: number;
   questionDots?: { num: number; correct: boolean }[];
@@ -394,6 +395,7 @@ export interface V2ResultsProps {
   kind: 'v2-results';
   moduleLabel?: string;
   topicLabel?: string;
+  isSmartPractice?: boolean;
   assisted: boolean;
   gradeLabel: string | null;
   gradeColor: string | null;
@@ -494,21 +496,28 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
           <div className="flex flex-col gap-5">
             {/* Sub-header Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-3 min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                 <ShadowBackButton onClick={props.onContinue} />
-                <span className="px-3 py-1 rounded-[54px] bg-[#F3EEFF] border border-[#E5DBFF] text-[#6D28D9] text-[11px] font-bold tracking-[0.08em] uppercase">
-                  Quiz Breakdown
-                </span>
                 {props.moduleLabel ? (
-                  <h1 className="text-base sm:text-[17px] font-semibold text-[#140404] tracking-[-0.25px]">
-                    <span>{props.moduleLabel}</span>
-                    {props.topicLabel ? (
-                      <>
-                        <span className="mx-2 text-[rgba(0,0,0,0.25)] font-normal">&middot;</span>
-                        <span className="text-[rgba(20,4,4,0.58)] font-medium">{props.topicLabel}</span>
-                      </>
-                    ) : null}
-                  </h1>
+                  <span className="px-3.5 py-1.5 rounded-[54px] bg-[#140404] text-white text-xs sm:text-[13px] font-semibold tracking-[-0.15px]">
+                    {props.moduleLabel}
+                  </span>
+                ) : null}
+                {props.topicLabel && (!props.isSmartPractice || props.topicLabel.toLowerCase() !== 'smart practice') ? (
+                  <span className="px-3.5 py-1.5 rounded-[54px] bg-[#F3F4F6] border border-[rgba(0,0,0,0.08)] text-[#140404] text-xs sm:text-[13px] font-semibold tracking-[-0.15px]">
+                    {props.topicLabel}
+                  </span>
+                ) : null}
+                {props.isSmartPractice ? (
+                  <span
+                    data-results-smart-tag=""
+                    className="mora-smart-border inline-flex p-[1.5px] rounded-[54px]"
+                  >
+                    <span className="mora-smart-surface inline-flex items-center gap-1.5 px-3.5 py-1 rounded-[54px] text-xs sm:text-[13px] font-bold text-[#140404]">
+                      <Sparkles className="w-3.5 h-3.5 text-[#6382FF]" />
+                      <span>Smart Practice</span>
+                    </span>
+                  </span>
                 ) : null}
               </div>
 
@@ -825,9 +834,20 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
                   {props.moduleLabel}
                 </span>
               ) : null}
-              {props.topicLabel ? (
+              {props.topicLabel && (!props.isSmartPractice || props.topicLabel.toLowerCase() !== 'smart practice') ? (
                 <span className="px-3.5 py-1.5 rounded-[54px] bg-[#F3F4F6] border border-[rgba(0,0,0,0.08)] text-[#140404] text-xs sm:text-[13px] font-semibold tracking-[-0.15px]">
                   {props.topicLabel}
+                </span>
+              ) : null}
+              {props.isSmartPractice ? (
+                <span
+                  data-results-smart-tag=""
+                  className="mora-smart-border inline-flex p-[1.5px] rounded-[54px]"
+                >
+                  <span className="mora-smart-surface inline-flex items-center gap-1.5 px-3.5 py-1 rounded-[54px] text-xs sm:text-[13px] font-bold text-[#140404]">
+                    <Sparkles className="w-3.5 h-3.5 text-[#6382FF]" />
+                    <span>Smart Practice</span>
+                  </span>
                 </span>
               ) : null}
             </div>

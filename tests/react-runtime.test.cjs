@@ -535,7 +535,8 @@ test('results.min.js renders Quiz Breakdown redesign in open Shadow DOM and keep
     window.MoraResultsUI.mountResults(host, {
       kind: 'legacy-results',
       moduleLabel: 'Materials Science',
-      topicLabel: 'Past Paper Quiz',
+      topicLabel: 'Atomic Bonding',
+      isSmartPractice: true,
       xpEarned: 35,
       pct: 13,
       score: 2,
@@ -585,7 +586,8 @@ test('results.min.js renders Quiz Breakdown redesign in open Shadow DOM and keep
     const shadowText = shadowHost.shadowRoot.textContent || '';
     assert.doesNotMatch(shadowText, /Quiz Breakdown/);
     assert.match(shadowText, /Materials Science/);
-    assert.match(shadowText, /Past Paper Quiz/);
+    assert.match(shadowText, /Atomic Bonding/);
+    assert.ok(shadowHost.shadowRoot.querySelector('[data-results-smart-tag]'), 'Smart Practice rainbow tag should render when isSmartPractice is true');
     assert.match(shadowText, /Retry Incorrect \(14\)/);
     assert.match(shadowText, /Practice Weak Areas/);
     assert.match(shadowText, /Question Breakdown/);

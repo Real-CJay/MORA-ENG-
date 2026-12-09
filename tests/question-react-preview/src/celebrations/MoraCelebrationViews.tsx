@@ -719,6 +719,7 @@ export interface PostQuizCelebrationProps {
   dailyTarget: number;
   streakDays: number;
   showStreak?: boolean;
+  weekDaysDone?: boolean[];
   smartHeadline: string;
   smartDetail: string;
   unlockedBadges: UnlockedBadgeItem[];
@@ -1006,7 +1007,9 @@ export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (prop
               <div className="grid grid-cols-7 gap-2">
                 {WEEKDAYS.map((day, idx) => {
                   const isToday = idx === todayIdx;
-                  const isPriorActive = idx < todayIdx && idx >= Math.max(0, todayIdx - (streakCount - 1));
+                  const isPriorActive = Array.isArray(props.weekDaysDone) && props.weekDaysDone.length === 7
+                    ? Boolean(props.weekDaysDone[idx] && idx !== todayIdx)
+                    : (idx < todayIdx && idx >= Math.max(0, todayIdx - (streakCount - 1)));
                   const lit = isPriorActive || (isToday && streakPhase === 'transfer');
                   return (
                     <div key={idx} className="flex flex-col items-center gap-1.5">

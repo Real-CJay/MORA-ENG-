@@ -11,7 +11,7 @@ type StudyModule = { id: string; label: string; color: string; tint: string; acc
 type Coverage = { attempted: number; total: number };
 type Detail = { coverage: Coverage | null; topics: { label: string; attempted: number | null; count: number }[] };
 type Topic = { subject: string; module: string; unit: number; title: string; priority: number; misses: number; correct: number };
-type Paper = { id: string; title: string; date: string; score: number | null; automatic: string; subject: string; color: string; tint: string };
+type Paper = { id: string; title: string; date: string; score: number | null; automatic: string; subject: string; color: string; tint: string; review?: string | null };
 type SavedAttempt = Paper & { review: string | null; time: number; manual: string; verification: string; assisted: boolean };
 type Milestone = { id: string; title: string; progress: number; unlocked: boolean };
 type Profile = {
@@ -299,7 +299,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=238';
+    script.src = '/vendor/react-question/settings.min.js?v=239';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -910,14 +910,16 @@ export function LiveYou(props: LiveYouProps) {
                         <span className="inline-flex items-center justify-center rounded-[54px] bg-[#140404] px-3.5 py-1.5 text-xs font-semibold text-white tabular-nums">
                           {paper.score === null ? '—' : `${paper.score}%`}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => props.openPaper(paper.id)}
-                          className="px-4 py-2 rounded-[54px] bg-white border border-[rgba(0,0,0,0.14)] hover:bg-[#140404] hover:border-[#140404] hover:text-white text-xs font-bold text-[#140404] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
-                        >
-                          <span>Review</span>
-                          <ArrowRight size={14} aria-hidden="true" />
-                        </button>
+                        {paper.review ? (
+                          <button
+                            type="button"
+                            onClick={() => props.openPaper(paper.id)}
+                            className="px-4 py-2 rounded-[54px] bg-white border border-[rgba(0,0,0,0.14)] hover:bg-[#140404] hover:border-[#140404] hover:text-white text-xs font-bold text-[#140404] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
+                          >
+                            <span>Review</span>
+                            <ArrowRight size={14} aria-hidden="true" />
+                          </button>
+                        ) : null}
                       </div>
                     </div>
                   ))}

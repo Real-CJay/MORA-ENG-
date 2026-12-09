@@ -1773,6 +1773,20 @@ function launchPostQuizCelebration({ isV2, exam, score, total, pct, manualComple
     }
   } catch (_) {}
 
+  let weekDaysDone;
+  try {
+    const ui = window.MoraDesktopUI;
+    const range = ui?.periodRange?.('Week');
+    const week = range && snap?.sessions ? ui.aggregate(snap.sessions, range) : null;
+    if (range && week?.days) {
+      weekDaysDone = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(range.start);
+        d.setDate(d.getDate() + i);
+        return week.days.has([d.getFullYear(), d.getMonth(), d.getDate()].join('-'));
+      });
+    }
+  } catch (_) {}
+
   const celebrationPayload = {
     studentName,
     moduleCode,
@@ -1796,6 +1810,7 @@ function launchPostQuizCelebration({ isV2, exam, score, total, pct, manualComple
     dailyTarget,
     streakDays,
     showStreak,
+    weekDaysDone,
     smartHeadline,
     smartDetail,
     unlockedBadges,
@@ -2556,8 +2571,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=238'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=238') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=239'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=239') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -2908,7 +2923,22 @@ function buildLegacyResultsProps() {
   const s = typeof subj === 'function' ? subj() : null;
   const modInfo = window.MoraCurriculum?.getModuleInfo?.(state.currentSubject);
   const moduleLabel = s?.label || modInfo?.label || 'Module';
-  const topicLabel = state.pathAttempt?.label || modeMeta.label || 'Practice';
+  const isSmartPractice = Boolean(state.pathAttempt?.smart || state.mode === 'smart');
+  let topicLabel = state.pathAttempt?.label || '';
+  if (!topicLabel) {
+    if (state.appMode === 'fullpaper') {
+      topicLabel = state.topics?.length === 1 ? `${state.topics[0]} Past Paper` : 'Past Paper';
+    } else if (state.topics?.length === 1) {
+      topicLabel = units?.[state.topics[0]] || String(state.topics[0]);
+    } else {
+      const uniqueUnits = [...new Set(state.results.map(r => r.question?.unit).filter(Boolean))];
+      if (uniqueUnits.length === 1 && units?.[uniqueUnits[0]]) {
+        topicLabel = units[uniqueUnits[0]];
+      } else {
+        topicLabel = isSmartPractice ? 'Smart Practice' : (modeMeta.label || 'Practice');
+      }
+    }
+  }
   const xpEarned = Math.max(10, state.score * 15 + (pct === 100 && state.questions.length > 0 ? 15 : 5));
   const streakDays = Number(typeof _learningSnapshotCache !== 'undefined' ? _learningSnapshotCache?.totals?.currentStreak : 0)
     || parseInt(localStorage.getItem('eq_streak') || '0', 10) || 0;
@@ -2923,6 +2953,7 @@ function buildLegacyResultsProps() {
     kind: 'legacy-results',
     moduleLabel,
     topicLabel,
+    isSmartPractice,
     xpEarned,
     streakDays,
     questionDots,
@@ -2992,11 +3023,14 @@ function buildV2ResultsProps() {
   const s = typeof subj === 'function' ? subj() : null;
   const modInfo = window.MoraCurriculum?.getModuleInfo?.(state.currentSubject);
   const moduleLabel = s?.label || modInfo?.label || 'Module';
-  const topicLabel = state.pathAttempt?.label || (state.appMode === 'fullpaper' ? 'Exam Archive' : 'Practice');
+  const isSmartPractice = Boolean(state.remoteCatalog?.practiceMode === 'smart' || state.pathAttempt?.smart || state.mode === 'smart');
+  const topicLabel = state.pathAttempt?.label
+    || (state.appMode === 'fullpaper' ? 'Past Paper' : isSmartPractice ? 'Smart Practice' : 'Practice');
   return {
     kind: 'v2-results',
     moduleLabel,
     topicLabel,
+    isSmartPractice,
     assisted: !!state.v2Attempt.assisted?.(),
     gradeLabel: grade?.label ?? null,
     gradeColor: grade?.color ?? null,
@@ -3091,8 +3125,8 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=238'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=238') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=239'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=239') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(err => {
       console.warn('[Mora] Failed to load results bundle:', err);
@@ -3106,8 +3140,8 @@ let _modulesPagesBundlePromise = null;
 function preloadModulesPagesBundle() {
   if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
   if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
-  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=238'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=238') : undefined)
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=239'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=239') : undefined)
     .then(() => window.MoraModulesPages || null)
     .catch(err => {
       console.warn('[Mora] Failed to load modules-pages bundle:', err);
@@ -5785,7 +5819,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=238');
+    const renderer=await import('/js/question_renderer.js?v=239');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -8323,8 +8357,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=238'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=238') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=239'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=239') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -8513,7 +8547,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=238').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=239').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -8600,7 +8634,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=238'),
+    Promise.all([import('/js/question_renderer.js?v=239'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||
