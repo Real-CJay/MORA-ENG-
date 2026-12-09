@@ -39,7 +39,7 @@
     const bundled = subject && !subject._remoteContent && (subject._questionsLoaded || window.MoraSubjectData?.isSubjectLoaded(key)) ? subject : null;
     const complete = locations.length === 1 && (!!authored || !!bundled);
     const localBlocked = window.location?.protocol === 'http:' && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') &&
-      typeof SUPABASE_URL === 'string' && /^https:\/\//.test(SUPABASE_URL) && !/[?&]remoteContent=1(?:&|$)/.test(window.location.search || '');
+      typeof SUPABASE_URL === 'string' && /^https:\/\//.test(SUPABASE_URL) && /[?&]remoteContent=0(?:&|$)/.test(window.location.search || '');
     if (!authored?.units?.length && !authored?.papers?.length || (localBlocked && bundled)) return { subject: bundled, entries, texts, authored, location, complete };
     const groups = await Promise.all(buckets.map(bucket => publishedContentTransport('list', { placementId: location.placementId, bucket })));
     current();

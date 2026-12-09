@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUNDLE_URL = '/vendor/react-question/celebrations.min.js?v=240';
+  const BUNDLE_URL = '/vendor/react-question/celebrations.min.js?v=241';
   let loadPromise = null;
   let overlayEl = null;
   let overlayEpoch = 0;

@@ -23,7 +23,7 @@
    let groups;
    try{groups=await Promise.all(buckets.map(bucket=>publishedContentTransport('list',{placementId:placement.placementId,bucket})));}
    catch(error){
-    const localBlocked=typeof window!=='undefined'&&window.location?.protocol==='http:'&&(window.location.hostname==='127.0.0.1'||window.location.hostname==='localhost')&&typeof SUPABASE_URL==='string'&&/^https:\/\//.test(SUPABASE_URL)&&!/[?&]remoteContent=1(?:&|$)/.test(window.location.search||'');
+    const localBlocked=typeof window!=='undefined'&&window.location?.protocol==='http:'&&(window.location.hostname==='127.0.0.1'||window.location.hostname==='localhost')&&typeof SUPABASE_URL==='string'&&/^https:\/\//.test(SUPABASE_URL)&&/[?&]remoteContent=0(?:&|$)/.test(window.location.search||'');
     if(localBlocked&&subject){
      groups=buckets.map(bucket=>({moduleKey:key,placementId:placement.placementId,entries:[]}));
     }else{
