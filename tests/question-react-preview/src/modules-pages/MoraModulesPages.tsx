@@ -415,7 +415,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                               onOpenModule(mod);
                             }
                           }}
-                          className={`group rounded-[20px] bg-[#FAFAFA] border p-5 flex flex-col justify-between gap-4 transition-all ${
+                          className={`group rounded-[20px] bg-white border p-5 flex flex-col justify-between gap-4 transition-all ${
                             manageMode || !mod.available
                               ? 'border-[rgba(0,0,0,0.1)]'
                               : 'border-[rgba(0,0,0,0.08)] hover:border-[rgba(0,0,0,0.24)] hover:shadow-[0_10px_24px_rgba(20,4,4,0.06)] cursor-pointer'
@@ -448,7 +448,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
 
                           {/* Bottom Row: Slim Progress Bar + Clear Action Pill */}
                           <div className="flex items-center gap-3.5 pt-1">
-                            <div className="flex-1 h-1.5 bg-[#ECECEF] rounded-full overflow-hidden">
+                            <div className="flex-1 h-1.5 bg-[#F2F2F2] rounded-full overflow-hidden">
                               <div
                                 className="h-full rounded-full transition-all duration-300"
                                 style={{
@@ -496,7 +496,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                         type="button"
                         data-modules-browse-more=""
                         onClick={() => onOpenBrowse()}
-                        className="rounded-[20px] bg-[#F1F2F4] hover:bg-[#F3F8F5] border-[1.5px] border-dashed border-[rgba(0,0,0,0.18)] hover:border-[#1EA846] p-5 flex items-center justify-center gap-2.5 text-sm font-medium text-[rgba(0,0,0,0.58)] hover:text-[#008A5E] transition-all cursor-pointer min-h-[120px]"
+                        className="rounded-[20px] bg-[#FAFAFA] hover:bg-[#F3F8F5] border-[1.5px] border-dashed border-[rgba(0,0,0,0.16)] hover:border-[#1EA846] p-5 flex items-center justify-center gap-2.5 text-sm font-medium text-[rgba(0,0,0,0.58)] hover:text-[#008A5E] transition-all cursor-pointer min-h-[120px]"
                       >
                         <span className="w-9 h-9 rounded-full bg-white border border-[rgba(0,0,0,0.1)] flex items-center justify-center">
                           <Plus className="w-4 h-4" />
