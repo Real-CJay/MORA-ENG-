@@ -73,6 +73,11 @@ body[data-desktop-screen=landing] { padding-bottom:0; }
   flex-direction: column;
   justify-content: center;
 }
+.home-coverage .home-meter {
+  flex: 0 0 10px;
+  height: 10px;
+  width: 100%;
+}
 .home-topic-label {
   display: -webkit-box;
   -webkit-line-clamp: 2;
