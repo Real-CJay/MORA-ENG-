@@ -28,7 +28,7 @@ export function getDomainForKind(kind: string): PlaygroundDomain | null {
 
 export function domainBundlePath(
   domain: Exclude<PlaygroundDomain, 'core'>,
-  assetVersion = '235'
+  assetVersion = '236'
 ): string {
   return `/vendor/react-question/playgrounds/${domain}.min.js?v=${assetVersion}`;
 }

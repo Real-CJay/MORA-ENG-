@@ -51,3 +51,15 @@ body[data-desktop-screen=landing] { padding-bottom:0; }
 .home-activity-unavailable,.study-home-progress-notice{margin:12px 0}
 @keyframes homeTitleIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 .home-title-enter{animation:homeTitleIn 220ms cubic-bezier(.22,1,.36,1) both}
+.home-module-actions > button[data-desktop-home-route="enrollmentCatalog"] {
+  border-radius: 54px;
+  background: #ffffff;
+  border: 1px solid rgba(20, 4, 4, 0.14);
+  color: #140404;
+  font-weight: 600;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+.home-module-actions > button[data-desktop-home-route="enrollmentCatalog"]:hover {
+  border-color: #140404;
+  background: #fafafa;
+}

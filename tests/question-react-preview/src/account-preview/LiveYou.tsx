@@ -105,7 +105,17 @@ function History({ attempts, takeReview, showResponses, goBack }: {
   }, [selected]);
   return (
     <section className="you-overview-card" aria-label="Quiz history">
-      <button type="button" className={`${button} mb-4`} onClick={goBack}>← Overview</button>
+      <button
+        type="button"
+        onClick={goBack}
+        aria-label="Back"
+        title="Back"
+        className="w-11 h-11 -ml-2 mb-3 rounded-full inline-flex items-center justify-center text-[#454545] hover:text-[#191919] hover:bg-[rgba(20,4,4,0.05)] transition-colors cursor-pointer"
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={2.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20 12H4m7-7-7 7 7 7" />
+        </svg>
+      </button>
       <h2 className={panelTitle}>Quiz history</h2>
       {attempts.length ? (
         <ul className="mt-4 divide-y divide-[#E5E5E5]">
@@ -289,7 +299,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=235';
+    script.src = '/vendor/react-question/settings.min.js?v=236';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -328,8 +338,16 @@ function LazyMoraSettings(props: MoraSettingsProps) {
       {failed ? (
         <div className="space-y-3">
           <p>Settings could not load right now.</p>
-          <button type="button" onClick={props.onBack} className="px-4 py-2 rounded-full border border-[#d4d4d8] text-[#140404] font-medium cursor-pointer">
-            ← Back to You
+          <button
+            type="button"
+            onClick={props.onBack}
+            aria-label="Back"
+            title="Back"
+            className="w-11 h-11 rounded-full inline-flex items-center justify-center text-[#454545] hover:text-[#191919] hover:bg-[rgba(20,4,4,0.05)] transition-colors cursor-pointer"
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={2.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20 12H4m7-7-7 7 7 7" />
+            </svg>
           </button>
         </div>
       ) : (

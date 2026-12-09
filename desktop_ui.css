@@ -3091,82 +3091,59 @@ body[data-celebration-open="true"] {
   animation: moraXpFloat 1.05s ease-out both;
 }
 
-/* Stage U5.0: Enriched My Modules & Browse Modules (Mora Redesign + Non-Empty Depth) */
-body[data-module-library=true] #app .modules-page {
-  max-width: 1080px;
+/* Stage U5.1: Unified circular icon-only back button (matches .mora-path-back inside modules) */
+.mora-back-icon-btn,
+body[data-desktop-app=true] #app .mora-back-icon-btn,
+body[data-study-menu=topic] .nav-bar .mora-back-icon-btn,
+.nav-bar .mora-back-icon-btn,
+html[data-theme="light"] .mora-back-icon-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: #454545 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 180ms ease, background-color 180ms ease !important;
 }
-body[data-module-library=true] #app .modules-semester {
-  border-radius: 24px;
-  border: 1px solid rgba(20, 4, 4, 0.08);
-  background: #ffffff;
-  box-shadow: 0 4px 18px rgba(20, 4, 4, 0.03);
-  padding: 20px 22px;
-  margin-bottom: 20px;
+.mora-back-icon-btn:hover,
+body[data-desktop-app=true] #app .mora-back-icon-btn:hover,
+.nav-bar .mora-back-icon-btn:hover,
+html[data-theme="light"] .mora-back-icon-btn:hover {
+  color: #191919 !important;
+  background: rgba(20, 4, 4, 0.05) !important;
 }
-body[data-module-library=true] #app .modules-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+.mora-back-icon-btn:focus-visible {
+  outline: 2px solid #3855b0;
+  outline-offset: 2px;
 }
-@media (max-width: 960px) {
-  body[data-module-library=true] #app .modules-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.mora-back-icon-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-@media (max-width: 600px) {
-  body[data-module-library=true] #app .modules-grid {
-    grid-template-columns: 1fr;
-  }
+.mora-res-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
-body[data-module-library=true] #app .modules-tile {
-  border-radius: 20px;
-  border: 1px solid rgba(20, 4, 4, 0.09);
-  background: linear-gradient(155deg, #ffffff 0%, #fafafa 100%);
-  padding: 18px;
-  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+.mora-res-topbar-left .mora-back-icon-btn {
+  margin-left: -10px !important;
 }
-body[data-module-library=true] #app .modules-tile:hover {
-  transform: translateY(-2px);
-  border-color: rgba(20, 4, 4, 0.22);
-  box-shadow: 0 12px 26px rgba(20, 4, 4, 0.07);
-}
-body[data-module-library=true] #app .modules-tile:has(.modules-outline--emerald) {
-  background: linear-gradient(155deg, #ffffff 42%, #eafaee 100%);
-  border-color: rgba(0, 138, 94, 0.2);
-}
-body[data-module-library=true] #app .modules-tile:has(.modules-outline--yellow) {
-  background: linear-gradient(155deg, #ffffff 42%, #fffcf0 100%);
-  border-color: rgba(183, 137, 0, 0.24);
-}
-body[data-module-library=true] #app .modules-tile:has(.modules-outline--blue) {
-  background: linear-gradient(155deg, #ffffff 42%, #eff6ff 100%);
-  border-color: rgba(37, 99, 235, 0.2);
-}
-body[data-module-library=true] #app .modules-tile:has(.modules-outline--pink) {
-  background: linear-gradient(155deg, #ffffff 42%, #fff1f5 100%);
-  border-color: rgba(216, 27, 96, 0.2);
-}
-body[data-module-library=true] #app .modules-tile:has(.modules-outline--purple) {
-  background: linear-gradient(155deg, #ffffff 42%, #f5f0ff 100%);
-  border-color: rgba(124, 58, 237, 0.2);
-}
-body[data-module-library=true] #app .modules-tile:has(.modules-outline--orange) {
-  background: linear-gradient(155deg, #ffffff 42%, #f0f9ff 100%);
-  border-color: rgba(2, 132, 199, 0.2);
-}
-body[data-module-library=true] #app .modules-page .enrollment-filter button[aria-pressed=true] {
-  background: #140404 !important;
-  color: #ffffff !important;
-  border-color: #140404 !important;
-}
-body[data-module-library=true] #app .modules-page .enrollment-action[data-enrollment-action="add"],
-body[data-module-library=true] #app .modules-page [data-dashboard-catalog] {
-  background: #1ea846 !important;
-  border-color: #1ea846 !important;
-  color: #ffffff !important;
-  font-weight: 600;
-}
-body[data-module-library=true] #app .modules-page .enrollment-action[data-enrollment-action="add"]:hover,
-body[data-module-library=true] #app .modules-page [data-dashboard-catalog]:hover {
-  background: #17943b !important;
+body:has(.mora-results-shell) .nav-bar #nav-back {
+  display: none !important;
 }

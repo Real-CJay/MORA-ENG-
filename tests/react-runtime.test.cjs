@@ -309,10 +309,11 @@ test('account, modules, and question-help bundles execute cleanly against shared
       flagOptions: [], reviewItems: [{ index: 0, flagged: false }],
       onToggleReview() {}, onRetrySave() {}, onContinue() {}, onToggleFlag() {}, onJumpFlag() {}
     });
-    assert.match(app.textContent, /Assisted/);
-    assert.match(app.textContent, /Retry save/);
-    assert.ok(app.querySelector('.mora-celebrate-stage'), 'ResultsView should render celebration stage');
-    assert.ok(app.querySelector('.mora-res-bento'), 'ResultsView should render 2-column Bento layout');
+    const resShadow = app.querySelector('[data-results-shadow-host]')?.shadowRoot;
+    assert.ok(resShadow, 'ResultsView should render summary inside open Shadow DOM');
+    assert.match(resShadow.textContent || '', /Assisted/);
+    assert.match(resShadow.textContent || '', /Retry save/);
+    assert.ok(app.querySelector('.mora-res-bento'), 'ResultsView should render Bento shell');
     assert.equal(app.querySelector('#v2-review-item-0').textContent, 'Loading...');
     window.MoraStudyUI.unmount(app);
   } finally {
@@ -427,6 +428,176 @@ test('celebrations.min.js mounts loading and multi-step post-quiz celebration fl
     await clickByText('View breakdown');
     assert.equal(finishedToReview, 1);
     window.MoraCelebrations.unmount(host);
+  } finally {
+    window.close();
+  }
+});
+
+test('modules-pages.min.js mounts MoraModulesPages in open Shadow DOM for My Modules and Browse Modules', () => {
+  const { window } = new JSDOM('<!doctype html><html><head></head><body><div id="host"></div></body></html>', {
+    url: 'https://moraquiz.lk/dashboard',
+    runScripts: 'dangerously'
+  });
+  try {
+    window.eval(fs.readFileSync(path.join(bundleDir, 'react-runtime.min.js'), 'utf8'));
+    window.eval(fs.readFileSync(path.join(bundleDir, 'modules-pages.min.js'), 'utf8'));
+    assert.ok(window.MoraModulesPages && typeof window.MoraModulesPages.mount === 'function');
+    const host = window.document.getElementById('host');
+    let openedMod = null;
+    let browsed = 0;
+    let backed = 0;
+    let toggledSem = null;
+    let toggledMod = null;
+    const sampleMod = {
+      id: 'sem1:materials::',
+      key: 'materials',
+      code: 'MT1022',
+      name: 'Material Science',
+      semesterId: 'sem1',
+      departmentId: '',
+      streamId: '',
+      solvedQs: 45,
+      totalQs: 100,
+      hasUnits: true,
+      available: true,
+      enrolled: true
+    };
+    const baseProps = {
+      signedIn: true,
+      enrollmentStatus: 'ready',
+      semesterStatus: 'ready',
+      myGroups: [{ id: 'sem1', short: 'S1', label: 'Semester 1', joined: true, modules: [sampleMod] }],
+      browseSemesters: [{ id: 'sem1', short: 'S1', label: 'Semester 1', joined: true }],
+      activeSemesterId: 'sem1',
+      activeSemesterJoined: true,
+      departments: [],
+      activeDepartmentId: '',
+      streams: [],
+      activeStreamId: '',
+      browseModules: [sampleMod],
+      onOpenModule: (m) => { openedMod = m.key; },
+      onOpenBrowse: () => { browsed++; },
+      onBackToModules: () => { backed++; },
+      onSelectSemester: () => {},
+      onSelectDepartment: () => {},
+      onSelectStream: () => {},
+      onToggleSemester: (id, join) => { toggledSem = { id, join }; },
+      onToggleModule: (m, add) => { toggledMod = { key: m.key, add }; },
+      onSignIn: () => {},
+      onRetry: () => {}
+    };
+
+    window.MoraModulesPages.mount(host, { ...baseProps, mode: 'modules' });
+    assert.ok(host.shadowRoot, 'MoraModulesPages should mount into an open Shadow DOM');
+    assert.ok(
+      window.document.getElementById('mora-modules-pages-tw-properties'),
+      'MoraModulesPages should register Tailwind v4 @property rules in document.head'
+    );
+    assert.match(host.shadowRoot.textContent || '', /My Modules/);
+    assert.match(host.shadowRoot.textContent || '', /Material Science/);
+    assert.match(host.shadowRoot.textContent || '', /MT1022/);
+    host.shadowRoot.querySelector('[data-module-card="materials"]').click();
+    assert.equal(openedMod, 'materials');
+    host.shadowRoot.querySelector('[data-modules-add]').click();
+    assert.equal(browsed, 1);
+
+    window.MoraModulesPages.mount(host, { ...baseProps, mode: 'browse' });
+    assert.match(host.shadowRoot.textContent || '', /Browse Modules/);
+    const backBtn = host.shadowRoot.querySelector('[data-browse-back]');
+    assert.ok(backBtn, 'Browse Modules should render circular icon-only back button');
+    assert.equal((backBtn.textContent || '').trim(), '', 'Browse back button must have zero visible subtext');
+    backBtn.click();
+    assert.equal(backed, 1);
+    host.shadowRoot.querySelector('[data-browse-toggle-semester="sem1"]').click();
+    assert.deepEqual(toggledSem, { id: 'sem1', join: false });
+    host.shadowRoot.querySelector('[data-browse-toggle-module="materials"]').click();
+    assert.deepEqual(toggledMod, { key: 'materials', add: false });
+
+    window.MoraModulesPages.unmount(host);
+  } finally {
+    window.close();
+  }
+});
+
+test('results.min.js renders Quiz Breakdown redesign in open Shadow DOM and keeps review drawer in light DOM', () => {
+  const { window } = new JSDOM('<!doctype html><html><head></head><body><div id="host"></div></body></html>', {
+    url: 'https://moraquiz.lk/results',
+    runScripts: 'dangerously'
+  });
+  try {
+    window.eval(fs.readFileSync(path.join(bundleDir, 'react-runtime.min.js'), 'utf8'));
+    window.eval(fs.readFileSync(path.join(bundleDir, 'results.min.js'), 'utf8'));
+    assert.ok(window.MoraResultsUI && typeof window.MoraResultsUI.mountResults === 'function');
+    const host = window.document.getElementById('host');
+    let retried = 0;
+    let practicedWeak = 0;
+    let backed = 0;
+    window.MoraResultsUI.mountResults(host, {
+      kind: 'legacy-results',
+      moduleLabel: 'Materials Science',
+      topicLabel: 'Past Paper Quiz',
+      xpEarned: 35,
+      pct: 13,
+      score: 2,
+      total: 16,
+      wrong: 14,
+      timeText: '5:28',
+      isTimeUp: false,
+      gradeLabel: 'Needs work',
+      gradeMsg: '',
+      gradeColor: '#d97706',
+      isTargetMode: false,
+      pathAttempt: false,
+      showReview: true,
+      unitBreakdown: [],
+      postQuizInsightsHtml: '',
+      reviewItems: [{
+        key: 'q1',
+        correct: true,
+        figureSrc: '',
+        figureAlt: '',
+        rawTextSingleLine: 'Q1',
+        hasBlockBody: false,
+        blockKey: '',
+        bodyHtml: 'Sample question',
+        chosenHtml: 'A',
+        correctHtml: 'A',
+        hasExplanation: false,
+        hasBlockExplanation: false,
+        explanationHtml: ''
+      }],
+      onPrimary: () => {},
+      onRetryWrong: () => { retried++; },
+      onPracticeWeakAreas: () => { practicedWeak++; },
+      onBackToModule: () => { backed++; },
+      onToggleReview: () => {},
+      onSaveHtml: () => {},
+      onShare: () => {},
+      onHome: () => {},
+      onEnlargeFigure: () => {}
+    });
+    const shadowHost = host.querySelector('[data-results-shadow-host]');
+    assert.ok(shadowHost && shadowHost.shadowRoot, 'ResultsView should render breakdown summary inside open Shadow DOM');
+    assert.ok(
+      window.document.getElementById('mora-results-tw-properties'),
+      'ResultsView should register Tailwind v4 @property rules in document.head'
+    );
+    const shadowText = shadowHost.shadowRoot.textContent || '';
+    assert.match(shadowText, /Quiz Breakdown/);
+    assert.match(shadowText, /Retry Incorrect \(14\)/);
+    assert.match(shadowText, /Practice Weak Areas/);
+    assert.match(shadowText, /Question Breakdown/);
+    const backBtn = shadowHost.shadowRoot.querySelector('[data-results-back]');
+    assert.ok(backBtn, 'ResultsView should render circular icon-only back button');
+    assert.equal((backBtn.textContent || '').trim(), '', 'Results back button must have zero visible subtext');
+    backBtn.click();
+    assert.equal(backed, 1);
+    shadowHost.shadowRoot.querySelector('[data-results-retry]').click();
+    assert.equal(retried, 1);
+    shadowHost.shadowRoot.querySelector('[data-results-practice-weak]').click();
+    assert.equal(practicedWeak, 1);
+    assert.ok(window.document.getElementById('mora-review-q-1'), 'Review drawer items must stay in light DOM for KaTeX/block hydration');
+    window.MoraResultsUI.unmount(host);
   } finally {
     window.close();
   }

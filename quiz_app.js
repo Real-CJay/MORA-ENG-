@@ -2492,6 +2492,7 @@ let _pendingStudyEntry = null;
 
 function showStudyMenuLoading(app, layout, status = layout === 'modules' ? 'Loading modules…' : 'Loading study options…') {
   if (app.firstElementChild?.dataset.studyLoading === layout) return;
+  unmountModulesPages(app);
   window.MoraStudyUI?.unmount?.(app);
   const loading = document.getElementById('studyLoadingTemplate').content.cloneNode(true);
   loading.firstElementChild.dataset.studyLoading = layout;
@@ -2542,8 +2543,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=235'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=235') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=236'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=236') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -2553,6 +2554,7 @@ function commitStudyMenu(app, layout, html) {
   const epoch = _renderEpoch, generation = authGeneration;
   const commit = () => {
     if (epoch !== _renderEpoch || generation !== authGeneration) return;
+    unmountModulesPages(app);
     window.MoraStudyUI?.unmount?.(app);
     for (const {img, asset} of artwork) {
       if (asset.status !== 'failed') continue;
@@ -3058,11 +3060,294 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=235'))
-    .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/results.min.js?v=235') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=236'))
+    .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/results.min.js?v=236') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(() => { _resultsBundlePromise = null; return null; });
   return _resultsBundlePromise;
+}
+
+let _modulesPagesBundlePromise = null;
+function preloadModulesPagesBundle() {
+  if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
+  if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=236'))
+    .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules-pages.min.js?v=236') : undefined)
+    .then(() => window.MoraModulesPages || null)
+    .catch(() => { _modulesPagesBundlePromise = null; return null; });
+  return _modulesPagesBundlePromise;
+}
+
+function unmountModulesPages(app) {
+  const host = app?.querySelector?.('[data-mora-modules-pages-host]');
+  if (!host) return;
+  window.MoraModulesPages?.unmount?.(host);
+  host.remove();
+}
+
+function shortSemesterBadge(semester) {
+  const m = /^sem(\d+)$/i.exec(String(semester?.id || ''));
+  if (m) return `S${m[1]}`;
+  const label = String(semester?.label || semester?.id || '');
+  const d = /(\d+)/.exec(label);
+  return d ? `S${d[1]}` : label.slice(0, 2).toUpperCase() || 'S';
+}
+
+function getModuleProgressCounts(moduleKey) {
+  const ls = typeof learningSnapshot !== 'undefined' ? learningSnapshot : null;
+  const sub = ls?.subjects?.[moduleKey];
+  if (sub && typeof sub.attempted === 'number') {
+    const total = typeof sub.total === 'number' && sub.total > 0
+      ? sub.total
+      : (typeof subjectTotalCount === 'function' ? subjectTotalCount(moduleKey) : 0);
+    return { solvedQs: Math.max(0, sub.attempted), totalQs: Math.max(0, total || 0) };
+  }
+  const bundled = Array.isArray(SUBJECTS) ? SUBJECTS.find(s => s.key === moduleKey) : null;
+  if (bundled && typeof getSubjectStats === 'function') {
+    const st = getSubjectStats(moduleKey);
+    const total = typeof subjectTotalCount === 'function' ? subjectTotalCount(moduleKey) : 0;
+    return { solvedQs: Math.max(0, st?.answered || 0), totalQs: Math.max(0, total || 0) };
+  }
+  return { solvedQs: 0, totalQs: 0 };
+}
+
+function moduleHasUnits(mod) {
+  if (mod?.hasUnits === true) return true;
+  if (mod?.hasUnits === false) return false;
+  const bundled = Array.isArray(SUBJECTS) ? SUBJECTS.find(s => s.key === mod?.key) : null;
+  if (bundled && Array.isArray(bundled.units) && bundled.units.length > 0) return true;
+  const k = String(mod?.key || '').toLowerCase();
+  return !k.includes('fluid') && !k.includes('math');
+}
+
+function buildModulesPagesProps(mode) {
+  const signedIn = Boolean(typeof getUserId === 'function' && getUserId());
+  const enrollment = window.MoraEnrollments?.snapshot?.() || { status: signedIn ? 'ready' : 'guest', ids: [], pending: {} };
+  const semesterEnrollment = window.MoraSemesterEnrollments?.snapshot?.() || { status: signedIn ? 'ready' : 'guest', ids: [], pending: {} };
+  const catalogStatus = window.MoraCurriculum?.getStatus?.() || { source: 'server', loading: false };
+  const source = {
+    getSemesters,
+    getDepartments,
+    getStreams,
+    getModules,
+    getStatus: () => window.MoraCurriculum?.getStatus?.()
+  };
+
+  const activeSemesters = (typeof getSemesters === 'function' ? getSemesters() : [])
+    .filter(s => s && s.active !== false);
+
+  // Build My Modules grouped by semester
+  const myGroups = [];
+  if (signedIn && curriculumHelpersReady() && window.MoraEnrolledDashboard?.build) {
+    const built = window.MoraEnrolledDashboard.build(enrollment, source, semesterEnrollment);
+    const groups = Array.isArray(built?.semesters) ? built.semesters : [];
+    for (const grp of groups) {
+      const sem = grp.semester;
+      const items = (grp.modules || []).map(item => {
+        const mod = item.module || item;
+        const { solvedQs, totalQs } = getModuleProgressCounts(mod.key);
+        return {
+          id: `${sem.id}:${mod.key}:${item.departmentId || ''}:${item.streamId || ''}`,
+          key: mod.key,
+          code: mod.code || '',
+          name: mod.label || mod.name || mod.key,
+          semesterId: item.semesterId || sem.id,
+          departmentId: item.departmentId || '',
+          streamId: item.streamId || '',
+          streamLabel: item.streamLabel || '',
+          solvedQs,
+          totalQs,
+          hasUnits: moduleHasUnits(mod),
+          available: mod.available !== false || Boolean(mod.remoteCandidate),
+          enrolled: true,
+          pending: Boolean(enrollment.pending?.[mod.key])
+        };
+      });
+      if (items.length > 0) {
+        myGroups.push({
+          id: sem.id,
+          short: shortSemesterBadge(sem),
+          label: sem.label || sem.id,
+          joined: Boolean(semesterEnrollment.ids?.includes(sem.id)),
+          pending: Boolean(semesterEnrollment.pending?.[sem.id]),
+          modules: items
+        });
+      }
+    }
+  }
+
+  // Build Browse Modules state
+  const defaultSemId = state.enrollmentSemester && activeSemesters.some(s => s.id === state.enrollmentSemester)
+    ? state.enrollmentSemester
+    : (activeSemesters[0]?.id || '');
+  if (mode === 'browse' && defaultSemId && state.enrollmentSemester !== defaultSemId) {
+    state.enrollmentSemester = defaultSemId;
+  }
+
+  const browseSemesters = activeSemesters.map(sem => ({
+    id: sem.id,
+    short: shortSemesterBadge(sem),
+    label: sem.label || sem.id,
+    joined: Boolean(semesterEnrollment.ids?.includes(sem.id)),
+    pending: Boolean(semesterEnrollment.pending?.[sem.id])
+  }));
+
+  let departments = [];
+  let activeDepartmentId = state.enrollmentDepartment || '';
+  let streams = [];
+  let activeStreamId = state.enrollmentStream || '';
+  let browseModules = [];
+
+  if (curriculumHelpersReady() && window.MoraEnrollmentCatalog?.buildSemester && defaultSemId) {
+    const model = window.MoraEnrollmentCatalog.buildSemester(
+      { semesterId: defaultSemId, departmentId: activeDepartmentId, streamId: activeStreamId },
+      source,
+      semesterEnrollment
+    );
+    departments = (model.departments || []).map(d => ({ id: d.id, label: d.label }));
+    activeDepartmentId = model.departmentId || '';
+    streams = (model.streams || []).map(st => ({ id: st.id, label: st.label }));
+    activeStreamId = model.streamId || '';
+    browseModules = (model.modules || []).map(item => {
+      const mod = item.module;
+      const { solvedQs, totalQs } = getModuleProgressCounts(mod.key);
+      return {
+        id: `${item.semesterId}:${mod.key}:${item.departmentId || ''}:${item.streamId || ''}`,
+        key: mod.key,
+        code: mod.code || '',
+        name: mod.label || mod.name || mod.key,
+        semesterId: item.semesterId || defaultSemId,
+        departmentId: item.departmentId || '',
+        streamId: item.streamId || '',
+        streamLabel: item.streamLabel || '',
+        solvedQs,
+        totalQs,
+        hasUnits: moduleHasUnits(mod),
+        available: mod.available !== false || Boolean(mod.remoteCandidate),
+        enrolled: Boolean(enrollment.ids?.includes(mod.key)),
+        pending: Boolean(enrollment.pending?.[mod.key] || semesterEnrollment.pending?.[item.semesterId || defaultSemId])
+      };
+    });
+  }
+
+  const curriculumUnavailable = !['server', 'cache'].includes(catalogStatus?.source) && activeSemesters.length === 0;
+  const notice = state.curriculumError || semesterEnrollment.error || enrollment.error || '';
+
+  return {
+    mode,
+    signedIn,
+    enrollmentStatus: enrollment.status || (signedIn ? 'ready' : 'guest'),
+    semesterStatus: semesterEnrollment.status || (signedIn ? 'ready' : 'guest'),
+    curriculumUnavailable,
+    notice,
+    myGroups,
+    browseSemesters,
+    activeSemesterId: defaultSemId,
+    activeSemesterJoined: Boolean(semesterEnrollment.ids?.includes(defaultSemId)),
+    activeSemesterPending: Boolean(semesterEnrollment.pending?.[defaultSemId]),
+    departments,
+    activeDepartmentId,
+    streams,
+    activeStreamId,
+    browseModules,
+    onOpenModule: mod => {
+      if (!mod || !mod.available) return;
+      openCurriculumModule(mod.semesterId, mod.departmentId, mod.key, mod.streamId);
+    },
+    onOpenBrowse: semId => {
+      if (semId) state.enrollmentSemester = semId;
+      else if (!state.enrollmentSemester && activeSemesters[0]?.id) state.enrollmentSemester = activeSemesters[0].id;
+      state.enrollmentDepartment = '';
+      state.enrollmentStream = '';
+      navigateDesktopPage('enrollmentCatalog');
+    },
+    onBackToModules: () => {
+      navigateDesktopPage('dashboard');
+    },
+    onSelectSemester: semId => {
+      state.enrollmentSemester = semId;
+      state.enrollmentDepartment = '';
+      state.enrollmentStream = '';
+      renderApp();
+    },
+    onSelectDepartment: deptId => {
+      state.enrollmentDepartment = deptId;
+      state.enrollmentStream = '';
+      renderApp();
+    },
+    onSelectStream: streamId => {
+      state.enrollmentStream = streamId;
+      renderApp();
+    },
+    onToggleSemester: (semId, join) => {
+      if (!getUserId()) { showAuthModal('login'); return; }
+      const model = window.MoraEnrollmentCatalog?.buildSemester?.(
+        { semesterId: semId, departmentId: state.enrollmentDepartment, streamId: state.enrollmentStream },
+        source,
+        window.MoraSemesterEnrollments?.snapshot?.()
+      );
+      if (!model?.semester || (join && model.departments.length && !model.departmentId)) return;
+      window.MoraSemesterEnrollments?.set(semId, join, model.departmentId, model.streamId);
+    },
+    onToggleModule: (mod, add) => {
+      if (!getUserId()) { showAuthModal('login'); return; }
+      const semState = window.MoraSemesterEnrollments?.snapshot?.();
+      if (add && semState && !semState.ids.includes(mod.semesterId)) {
+        const model = window.MoraEnrollmentCatalog?.buildSemester?.(
+          { semesterId: mod.semesterId, departmentId: state.enrollmentDepartment, streamId: state.enrollmentStream },
+          source,
+          semState
+        );
+        if (!model?.semester || (model.departments.length && !model.departmentId)) return;
+        window.MoraSemesterEnrollments?.set(mod.semesterId, true, model.departmentId, model.streamId).then(res => {
+          if (res?.ok && mod.key && !window.MoraEnrollments?.snapshot?.().ids.includes(mod.key)) {
+            window.MoraEnrollments?.set(mod.key, true);
+          }
+        });
+        return;
+      }
+      window.MoraEnrollments?.set(mod.key, add);
+    },
+    onSignIn: () => showAuthModal('login'),
+    onRetry: () => {
+      window.MoraEnrollments?.refresh?.();
+      window.MoraSemesterEnrollments?.refresh?.();
+      window.MoraCurriculum?.refresh?.();
+    }
+  };
+}
+
+function mountModulesPages(app, mode, fallbackRender) {
+  if (!app) return false;
+  if (window.MoraModulesPages?.mount) {
+    window.MoraStudyUI?.unmount?.(app);
+    window.MoraResultsUI?.unmount?.(app);
+    let host = app.querySelector('[data-mora-modules-pages-host]');
+    if (!host || app.childElementCount !== 1) {
+      host = document.createElement('div');
+      host.setAttribute('data-mora-modules-pages-host', '');
+      app.replaceChildren(host);
+    }
+    window.MoraModulesPages.mount(host, buildModulesPagesProps(mode));
+    finishAppRender(app, false);
+    return true;
+  }
+  showStudyMenuLoading(app, 'modules');
+  const epoch = _renderEpoch;
+  preloadModulesPagesBundle().then(api => {
+    if (epoch !== _renderEpoch) return;
+    if (api?.mount && ['dashboard', 'enrollmentCatalog'].includes(state.screen)) {
+      renderApp();
+    } else if (typeof fallbackRender === 'function' && ['dashboard', 'enrollmentCatalog'].includes(state.screen)) {
+      fallbackRender();
+    }
+  });
+  return true;
+}
+
+function renderNavBackIconButton(ariaLabel, attrHtml) {
+  const safeLabel = escapeHTML(ariaLabel || 'Back');
+  return `<button type="button" class="btn-home mora-back-icon-btn" aria-label="${safeLabel}" title="${safeLabel}" ${attrHtml}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>`;
 }
 
 function mountUnifiedResults(app) {
@@ -3174,35 +3459,33 @@ function _doRenderApp() {
   const animateView = state.screen !== 'quiz';
   const studyLayout = window.MoraDesktopShell?.studyMenu?.(state.screen);
   if (app) app.classList.remove('app-view-enter');
-  if (state.screen === 'landing' || youScreen) {
+  if (state.screen === 'landing' || youScreen || state.screen === 'dashboard' || state.screen === 'enrollmentCatalog') {
     back.innerHTML = '';
   } else if (state.screen === 'curriculumModules') {
-    back.innerHTML = `<button class="btn-home" onclick="backToCurriculumSemesters()">&larr; Semesters</button>`;
-  } else if (['history','stats','dashboard','profile','analytics','weakAreas','achievements','leaderboards','questionDirectory','admin','categorySubjects','enrollmentCatalog'].includes(state.screen)) {
-    back.innerHTML = `<button class="btn-home" onclick="state.screen='landing';renderApp()">&larr; Home</button>`;
+    back.innerHTML = renderNavBackIconButton('Back to Semesters', 'onclick="backToCurriculumSemesters()"');
+  } else if (['history','stats','profile','analytics','weakAreas','achievements','leaderboards','questionDirectory','admin','categorySubjects'].includes(state.screen)) {
+    back.innerHTML = renderNavBackIconButton('Back to Home', 'onclick="state.screen=\'landing\';renderApp()"');
   } else if (state.screen === 'subjectHome') {
     const remoteParent={unitwise:'home',papers:'home',units:'unitwise',targets:'unitwise',targetNormal:'targets',targetHard:'targets'}[state.remoteCatalog?.view];
     back.innerHTML = isRemoteModule()&&remoteParent
-      ? '<button class="btn-home" data-remote-view="'+remoteParent+'">&larr; Back</button>' : state.curriculumRoute
+      ? renderNavBackIconButton('Back', `data-remote-view="${remoteParent}"`) : state.curriculumRoute
       ? state.catalogModuleOrigin
-        ? `<button class="btn-home" onclick="backToEnrollmentCatalog()">&larr; Browse modules</button>`
-        : `<button class="btn-home" onclick="backToCurriculumModules()">&larr; Common Modules</button>`
-      : `<button class="btn-home" onclick="state.screen='landing';renderApp()">&larr; Curriculum</button>`;
+        ? renderNavBackIconButton('Back to Browse Modules', 'onclick="backToEnrollmentCatalog()"')
+        : renderNavBackIconButton('Back to Modules', 'onclick="backToCurriculumModules()"')
+      : renderNavBackIconButton('Back to Home', 'onclick="state.screen=\'landing\';renderApp()"');
   } else if (state.screen === 'viewAll') {
-    back.innerHTML = `<button class="btn-home" onclick="exitViewAllBrowseState()">&larr; Back</button>`;
+    back.innerHTML = renderNavBackIconButton('Back', 'onclick="exitViewAllBrowseState()"');
   } else if (state.screen === 'home' || state.screen === 'targetHome' || state.screen === 'paperHome') {
     const fromCategory = (state.screen === 'home' && state.categoryEntry === 'pastpaper')
       || (state.screen === 'paperHome' && state.categoryEntry === 'pastpaper')
       || (state.screen === 'targetHome' && state.categoryEntry === 'target');
     const backTarget = fromCategory ? 'categorySubjects' : 'subjectHome';
-    const backLabel = fromCategory ? 'Subjects' : subj().label;
-    back.innerHTML = `<button class="btn-home" onclick="state.screen='${backTarget}';renderApp()">&larr; ${escapeHTML(backLabel)}</button>`;
+    back.innerHTML = renderNavBackIconButton('Back', `onclick="state.screen='${backTarget}';renderApp()"`);
   } else if (state.screen === 'examQuiz') {
-    back.innerHTML = `<button class="btn-home" onclick="confirmLeaveActiveQuiz()">&larr; Leave Exam</button>`;
+    back.innerHTML = renderNavBackIconButton('Leave Exam', 'onclick="confirmLeaveActiveQuiz()"');
   } else if (state.screen === 'quiz' || state.screen === 'results' || state.screen === 'allDone') {
     const dest = state.v2ReturnScreen==='history'?'history':getQuizModeSetupScreen();
-    const label = dest==='history'?'&larr; History':dest==='subjectHome'?'&larr; Module':'&larr; Home';
-    back.innerHTML = `<button class="btn-home" onclick="requestLeaveActiveQuizToScreen('${dest}')">${label}</button>`;
+    back.innerHTML = renderNavBackIconButton('Back', `onclick="requestLeaveActiveQuizToScreen('${dest}')"`);
   }
 
   if (app && needsBundledSubjectData(state.screen,state.v2Attempt) &&
@@ -3254,11 +3537,21 @@ function _doRenderApp() {
     }
     const commit = html => commitStudyMenu(app, studyLayout, html);
     if(state.screen==='curriculumModules')return commit(renderCurriculumModules());
-    if (mine) return renderAsyncPage(renderDashboard(), commit);
+    if (mine) {
+      if (typeof mountModulesPages === 'function') {
+        return mountModulesPages(app, 'modules', () => renderAsyncPage(renderDashboard(), commit));
+      }
+      return renderAsyncPage(renderDashboard(), commit);
+    }
+    if (typeof mountModulesPages === 'function') {
+      return mountModulesPages(app, 'browse', () => commit(renderEnrollmentCatalog()));
+    }
     return commit(renderEnrollmentCatalog());
   }
 
+  unmountModulesPages(app);
   if (home) {
+    preloadModulesPagesBundle();
     const html = renderLanding();
     if (window.MoraDesktopHome?.mount) window.MoraDesktopHome.mount(app, html);
     else { window.MoraStudyUI?.unmount?.(app); app.innerHTML = html; }
@@ -5435,7 +5728,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=235');
+    const renderer=await import('/js/question_renderer.js?v=236');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -7973,8 +8266,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=235'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=235') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=236'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=236') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -8163,7 +8456,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=235').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=236').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -8250,7 +8543,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=235'),
+    Promise.all([import('/js/question_renderer.js?v=236'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

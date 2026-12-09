@@ -295,11 +295,13 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
               <button
                 type="button"
                 onClick={onBack}
-                className="w-9 h-9 rounded-full border border-[rgba(0,0,0,0.1)] hover:border-[#140404] flex items-center justify-center text-[#140404] transition-colors cursor-pointer"
+                className="w-11 h-11 -ml-2 rounded-full hover:bg-[rgba(20,4,4,0.05)] flex items-center justify-center text-[#454545] hover:text-[#191919] transition-colors cursor-pointer"
                 aria-label="Back"
                 title="Back"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={2.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M20 12H4m7-7-7 7 7 7" />
+                </svg>
               </button>
             ) : null}
             <div className="flex items-center gap-2.5">
