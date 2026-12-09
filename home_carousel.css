@@ -63,3 +63,26 @@ body[data-desktop-screen=landing] { padding-bottom:0; }
   border-color: #140404;
   background: #fafafa;
 }
+/* Stage U5.2: Lock uniform Home card height across all modules (including Computer Science) */
+.study-home .home-module-card {
+  min-height: 568px;
+}
+.home-coverage {
+  min-height: 68px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.home-topic-label {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (min-width: 720px) {
+  .home-topic-preview {
+    height: 176px;
+    min-height: 176px;
+    max-height: 176px;
+  }
+}

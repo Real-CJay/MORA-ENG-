@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, Award, BarChart3, BookOpen, CloudOff, Flag, Settings, Sparkles, X, Zap } from 'lucide-react';
+import { ArrowRight, Award, BarChart3, BookOpen, Calendar, Check, CheckCircle2, ChevronRight, CloudOff, Code2, Compass, Cpu, Droplet, Flag, Lightbulb, Settings, Sigma, Sparkles, Target, X, Zap } from 'lucide-react';
 import { PreviewDialog } from './PreviewDialog';
 import { BuiltInAvatarGlyph, SmartPracticePrismIllustration, isBuiltInAvatar, type BatchOption, type MoraSettingsProps, type MoraSettingsState } from './avatarGlyphs';
 import { MoraSelect } from './MoraSelect';
@@ -299,7 +299,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=237';
+    script.src = '/vendor/react-question/settings.min.js?v=238';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -357,6 +357,17 @@ function LazyMoraSettings(props: MoraSettingsProps) {
   );
 }
 
+function YouModuleIcon({ id, label, color }: { id: string; label: string; color: string }) {
+  const k = `${id} ${label}`.toLowerCase();
+  if (k.includes('material')) return <Compass size={20} style={{ color }} aria-hidden="true" />;
+  if (k.includes('fluid')) return <Droplet size={20} style={{ color }} aria-hidden="true" />;
+  if (k.includes('mechanic')) return <Lightbulb size={20} style={{ color }} aria-hidden="true" />;
+  if (k.includes('math')) return <Sigma size={20} style={{ color }} aria-hidden="true" />;
+  if (k.includes('computer') || k === 'cs' || k.startsWith('cs ')) return <Code2 size={20} style={{ color }} aria-hidden="true" />;
+  if (k.includes('electric')) return <Cpu size={20} style={{ color }} aria-hidden="true" />;
+  return <BookOpen size={20} style={{ color }} aria-hidden="true" />;
+}
+
 export function LiveYou(props: LiveYouProps) {
   const [selectedTab, setTab] = useState<'Overview' | 'Modules & Papers' | 'Leaderboards'>('Overview');
   const tab = props.screen === 'achievements' || props.screen === 'leaderboards'
@@ -373,6 +384,8 @@ export function LiveYou(props: LiveYouProps) {
   const [detailError, setDetailError] = useState(false);
   const [detailRequest, setDetailRequest] = useState(0);
   const [knownCoverage, setKnownCoverage] = useState<Record<string, Coverage | null>>({});
+  const [moduleDetails, setModuleDetails] = useState<Record<string, Detail>>({});
+  const [masteryFilter, setMasteryFilter] = useState<'active' | 'all'>('active');
   const [batchDialog, setBatchDialog] = useState(false);
   const [batchInput, setBatchInput] = useState('');
   const [batchError, setBatchError] = useState('');
@@ -395,14 +408,35 @@ export function LiveYou(props: LiveYouProps) {
   }, [props.owner, request]);
 
   useEffect(() => {
+    if (!data?.modules?.length) return;
+    let active = true;
+    for (const row of data.modules) {
+      if (Object.hasOwn(knownCoverage, row.id)) continue;
+      props.loadModule(row.id).then(value => {
+        if (!active) return;
+        setKnownCoverage(previous => ({ ...previous, [row.id]: value.coverage }));
+        setModuleDetails(previous => ({ ...previous, [row.id]: value }));
+      }).catch(() => {});
+    }
+    return () => { active = false; };
+  }, [data?.modules]);
+
+  useEffect(() => {
     if (!module) return;
     let current = true;
-    setDetail(null);
+    const cached = moduleDetails[module.id];
+    if (cached && detailRequest === 0) {
+      setDetail(cached);
+      setDetailError(false);
+      return;
+    }
+    setDetail(cached || null);
     setDetailError(false);
     props.loadModule(module.id).then(value => {
       if (current) {
         setDetail(value);
         setKnownCoverage(previous => ({ ...previous, [module.id]: value.coverage }));
+        setModuleDetails(previous => ({ ...previous, [module.id]: value }));
       }
     }).catch(() => { if (current) setDetailError(true); });
     return () => { current = false; };
@@ -620,7 +654,6 @@ export function LiveYou(props: LiveYouProps) {
                   </span>{' '}
                   · Most Attention Needed
                 </h2>
-                <p className={secondary}>Topics to revisit based on Smart Practice priorities</p>
               </div>
               <div className="flex items-center gap-3 self-start sm:self-center shrink-0">
                 {top && (
@@ -668,46 +701,234 @@ export function LiveYou(props: LiveYouProps) {
           {hasReview && activity}
         </div>
       )}
-      {tab === 'Modules & Papers' && (
-        <div className="space-y-6 sm:space-y-8">
-          <section className="you-overview-card">
-            <h2 className={panelTitle}>Module mastery</h2>
-            <p className={secondary}>Open a module for verified question coverage and topic progress.</p>
-            {data.modules.length ? <ul className="mt-4 divide-y divide-[#E5E5E5]">
-              {data.modules.map(row => (
-                <li key={row.id}>
-                  <button type="button" className="flex min-h-14 w-full items-center gap-3 text-left cursor-pointer" onClick={() => setModule(row)}>
-                    <span className="size-10 shrink-0 rounded-xl grid place-items-center" style={{ color: row.color, background: row.tint }}><BookOpen size={18} /></span>
-                    <span className="flex-1"><span className="block text-sm font-medium">{row.label}</span><span className={secondary}>{row.quizzes} completed attempts</span></span>
-                    <span className="text-sm font-medium tabular-nums">{row.accuracy === null ? '—' : `${row.accuracy}%`}</span><ArrowRight size={15} />
-                  </button>
-                  {Object.hasOwn(knownCoverage, row.id) && (
-                    <div className="ml-13 mb-3 max-w-lg"><CoverageTrack coverage={knownCoverage[row.id]} label={row.label} color={row.color} /></div>
-                  )}
-                </li>
-              ))}
-            </ul> : <p className={secondary}>Module progress will appear after you practise.</p>}
-          </section>
-          <section className="you-overview-card" aria-label="Past paper archive">
-            <h2 className={panelTitle}>Past paper archive</h2>
-            <p className={secondary}>Saved results from complete papers.</p>
-            {data.papers.length ? <ul className="divide-y divide-[#E5E5E5] mt-4">
-              {data.papers.slice(0, 15).map(paper => (
-                <li key={paper.id} className="py-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2">
-                  <div className="col-span-2 sm:col-span-1 flex min-w-0 items-center gap-3">
-                    <span className="size-10 shrink-0 rounded-xl grid place-items-center" style={{ color: paper.color, background: paper.tint }}><BookOpen size={18} /></span>
-                    <div><h3 className="text-sm font-medium break-words">{paper.title}</h3><p className={secondary}>{paper.automatic} · {dateLabel(new Date(paper.date))}</p></div>
+      {tab === 'Modules & Papers' && (() => {
+        const attemptedModules = data.modules.filter(m => m.quizzes > 0);
+        const visibleModules = masteryFilter === 'active' ? attemptedModules : data.modules;
+        const coveredTotal = data.modules.reduce((acc, m) => acc + (knownCoverage[m.id]?.attempted || 0), 0);
+        const questionsTotal = data.modules.reduce((acc, m) => acc + (knownCoverage[m.id]?.total || 0), 0);
+        const coveragePctTotal = questionsTotal > 0 ? Math.round((coveredTotal / questionsTotal) * 100) : 0;
+        const scoredMods = data.modules.filter(m => m.accuracy !== null);
+        const avgMastery = scoredMods.length > 0
+          ? Math.round(scoredMods.reduce((acc, m) => acc + (m.accuracy ?? 0), 0) / scoredMods.length)
+          : 0;
+        const totalAttempts = data.modules.reduce((acc, m) => acc + m.quizzes, 0);
+
+        return (
+          <div className="space-y-8">
+            {/* Compact Summary Strip */}
+            <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="rounded-[20px] bg-white border border-[rgba(0,0,0,0.08)] px-5 py-4 flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#EAFAEE] text-[#008A5E] flex items-center justify-center flex-shrink-0">
+                  <CheckCircle2 size={20} strokeWidth={2.2} aria-hidden="true" />
+                </div>
+                <div>
+                  <div className="text-[22px] font-extrabold tracking-[-0.5px] leading-none text-[#140404] tabular-nums">
+                    {coveredTotal}
+                    <span className="text-sm font-semibold text-[rgba(20,4,4,0.38)]"> / {questionsTotal || '—'}</span>
                   </div>
-                  <div className="col-span-2 sm:col-span-1 pl-13 sm:pl-0 flex items-center gap-3">
-                    <span className="min-w-[3.375rem] rounded-lg bg-[#F7F7F8] px-2 py-1 text-center text-sm font-semibold tabular-nums">{paper.score === null ? '—' : `${paper.score}%`}</span>
-                    <button type="button" className={button} onClick={() => props.openPaper(paper.id)}>Review</button>
+                  <div className="mt-1 text-[11px] font-bold uppercase tracking-[0.07em] text-[rgba(20,4,4,0.45)]">
+                    Questions Covered ({coveragePctTotal}%)
                   </div>
-                </li>
-              ))}
-            </ul> : <StudyStatus title="No completed papers in your saved history yet." empty />}
-          </section>
-        </div>
-      )}
+                </div>
+              </div>
+
+              <div className="rounded-[20px] bg-white border border-[rgba(0,0,0,0.08)] px-5 py-4 flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#F3EEFF] text-[#7C3AED] flex items-center justify-center flex-shrink-0">
+                  <Target size={20} strokeWidth={2.2} aria-hidden="true" />
+                </div>
+                <div>
+                  <div className="text-[22px] font-extrabold tracking-[-0.5px] leading-none text-[#140404] tabular-nums">
+                    {avgMastery}%
+                  </div>
+                  <div className="mt-1 text-[11px] font-bold uppercase tracking-[0.07em] text-[rgba(20,4,4,0.45)]">
+                    Avg. Mastery
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-[20px] bg-white border border-[rgba(0,0,0,0.08)] px-5 py-4 flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center flex-shrink-0">
+                  <Award size={20} strokeWidth={2.2} aria-hidden="true" />
+                </div>
+                <div>
+                  <div className="text-[22px] font-extrabold tracking-[-0.5px] leading-none text-[#140404] tabular-nums">
+                    {totalAttempts}
+                  </div>
+                  <div className="mt-1 text-[11px] font-bold uppercase tracking-[0.07em] text-[rgba(20,4,4,0.45)]">
+                    Attempts
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Module Mastery */}
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-[20px] font-bold tracking-[-0.4px] text-[#140404]">Module mastery</h2>
+                {/* Attempted on LEFT (default), All on RIGHT */}
+                <div className="inline-flex items-center p-1 rounded-[54px] border border-[rgba(0,0,0,0.1)] bg-white">
+                  {[
+                    { id: 'active' as const, label: `Attempted (${attemptedModules.length})` },
+                    { id: 'all' as const, label: `All (${data.modules.length})` }
+                  ].map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setMasteryFilter(opt.id)}
+                      className={`px-3.5 py-1.5 rounded-[54px] text-xs font-semibold transition-all cursor-pointer ${
+                        masteryFilter === opt.id
+                          ? 'bg-[#140404] text-white'
+                          : 'text-[rgba(20,4,4,0.55)] hover:text-[#140404]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {visibleModules.length ? (
+                <div className="space-y-3.5">
+                  {visibleModules.map(row => {
+                    const cov = knownCoverage[row.id];
+                    const covered = cov?.attempted ?? 0;
+                    const total = cov?.total ?? 0;
+                    const covPct = total > 0 ? Math.round((covered / total) * 100) : 0;
+                    return (
+                      <button
+                        key={row.id}
+                        type="button"
+                        onClick={() => setModule(row)}
+                        className="group w-full text-left rounded-[22px] bg-white border border-[rgba(0,0,0,0.09)] hover:border-[rgba(0,0,0,0.24)] hover:shadow-[0_10px_26px_rgba(20,4,4,0.06)] hover:-translate-y-0.5 active:translate-y-0 px-5 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 transition-all duration-200 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-4 min-w-0 md:w-[38%]">
+                          <div
+                            className="w-12 h-12 rounded-2xl flex items-center justify-center border flex-shrink-0 transition-transform duration-200 group-hover:scale-105"
+                            style={{ backgroundColor: row.tint, borderColor: `${row.color}30` }}
+                          >
+                            <YouModuleIcon id={row.id} label={row.label} color={row.color} />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="text-[16px] font-bold tracking-[-0.25px] text-[#140404] truncate">
+                                {row.label}
+                              </h3>
+                              <span className="text-xs font-medium text-[rgba(20,4,4,0.48)] whitespace-nowrap">
+                                &middot; {row.quizzes} {row.quizzes === 1 ? 'attempt' : 'attempts'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex-1 md:max-w-[340px] space-y-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold text-[#140404] tabular-nums">
+                              {cov ? (
+                                <>
+                                  {covered}
+                                  <span className="font-medium text-[rgba(20,4,4,0.45)]">/{total} covered</span>
+                                </>
+                              ) : (
+                                <span className="font-medium text-[rgba(20,4,4,0.45)]">Loading…</span>
+                              )}
+                            </span>
+                            {cov ? (
+                              <span className="font-semibold text-[rgba(20,4,4,0.5)] tabular-nums">{covPct}%</span>
+                            ) : null}
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-[#F1F2F4] overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{
+                                width: `${cov ? Math.max(covered > 0 ? 3 : 0, covPct) : 0}%`,
+                                backgroundColor: row.color
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-3 flex-shrink-0">
+                          <span className="inline-flex items-center justify-center gap-1.5 rounded-[54px] bg-[#140404] px-3.5 py-1.5 text-xs font-semibold text-white tabular-nums">
+                            {row.accuracy === null ? '—' : `${row.accuracy}%`}
+                          </span>
+                          <span className="w-8 h-8 rounded-full border border-[rgba(0,0,0,0.1)] flex items-center justify-center text-[rgba(20,4,4,0.55)] group-hover:bg-[#140404] group-hover:border-[#140404] group-hover:text-white transition-all duration-200">
+                            <ChevronRight size={16} aria-hidden="true" />
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className={secondary}>
+                  {masteryFilter === 'active'
+                    ? 'No attempted modules yet. Switch to All to view every module.'
+                    : 'Module progress will appear after you practise.'}
+                </p>
+              )}
+            </section>
+
+            {/* Past Paper Archive */}
+            <section className="space-y-4" aria-label="Past paper archive">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-[20px] font-bold tracking-[-0.4px] text-[#140404]">Past paper archive</h2>
+                <span className="px-3 py-1 rounded-[54px] border border-[rgba(0,0,0,0.1)] text-xs font-semibold text-[rgba(20,4,4,0.58)] tabular-nums">
+                  {data.papers.length} saved
+                </span>
+              </div>
+
+              {data.papers.length ? (
+                <div className="space-y-3">
+                  {data.papers.slice(0, 15).map(paper => (
+                    <div
+                      key={paper.id}
+                      className="group rounded-[20px] bg-white border border-[rgba(0,0,0,0.09)] hover:border-[rgba(0,0,0,0.2)] hover:shadow-[0_6px_20px_rgba(20,4,4,0.04)] px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all duration-200"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div
+                          className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
+                          style={{ backgroundColor: paper.tint }}
+                        >
+                          <YouModuleIcon id={paper.subject} label={paper.title} color={paper.color} />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-[15.5px] font-bold tracking-[-0.2px] text-[#140404] truncate">
+                            {paper.title}
+                          </h3>
+                          <div className="flex items-center gap-2 text-xs text-[rgba(20,4,4,0.48)] mt-1 tabular-nums">
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar size={13} aria-hidden="true" />
+                              <span>{dateLabel(new Date(paper.date))}</span>
+                            </span>
+                            <span>&middot;</span>
+                            <span className="font-medium text-[rgba(20,4,4,0.62)]">{paper.automatic}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between sm:justify-end gap-3 flex-shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[rgba(0,0,0,0.06)]">
+                        <span className="inline-flex items-center justify-center rounded-[54px] bg-[#140404] px-3.5 py-1.5 text-xs font-semibold text-white tabular-nums">
+                          {paper.score === null ? '—' : `${paper.score}%`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => props.openPaper(paper.id)}
+                          className="px-4 py-2 rounded-[54px] bg-white border border-[rgba(0,0,0,0.14)] hover:bg-[#140404] hover:border-[#140404] hover:text-white text-xs font-bold text-[#140404] inline-flex items-center gap-1.5 transition-all duration-150 cursor-pointer"
+                        >
+                          <span>Review</span>
+                          <ArrowRight size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <StudyStatus title="No completed papers in your saved history yet." empty />
+              )}
+            </section>
+          </div>
+        );
+      })()}
       {tab === 'Leaderboards' && (
         <div className="space-y-6 sm:space-y-8">
           {props.screen === 'achievements' && milestones}
@@ -751,19 +972,121 @@ export function LiveYou(props: LiveYouProps) {
         </PreviewDialog>
       )}
       {module && (
-        <PreviewDialog label="Module mastery" className="bg-black/25 flex justify-end" onClose={() => setModule(null)}>
-          <div className="bg-white w-full max-w-lg h-full overflow-auto p-6 space-y-5">
-            <header className="flex justify-between items-center gap-2"><h2 className={panelTitle}>{module.label}</h2>
-              <button type="button" className={button} onClick={() => setModule(null)} aria-label="Close module mastery"><X size={16} /></button>
-            </header>
-            {detailError ? <StudyStatus title="Module progress could not load." retry={() => setDetailRequest(detailRequest + 1)} error />
-              : !detail ? <LoadingStudySection label="Loading module progress…" /> : (
-                <>
-                  <CoverageTrack coverage={detail.coverage} label={module.label} color={module.color} />
-                  {detail.topics.map(topic => <div key={topic.label} className="rounded-2xl border border-[#E5E5E5] p-4"><h3 className="text-sm font-medium">{topic.label}</h3>
-                    <p className={secondary}>{topic.attempted === null ? `${topic.count} available questions` : `${topic.attempted}/${topic.count} covered`}</p></div>)}
-                </>
+        <PreviewDialog
+          label="Module mastery"
+          className="bg-[#140404]/35 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6"
+          onClose={() => setModule(null)}
+        >
+          <div className="w-full max-w-[540px] max-h-[85vh] rounded-[24px] bg-white border border-[rgba(0,0,0,0.08)] shadow-[0_24px_60px_rgba(20,4,4,0.16)] flex flex-col overflow-hidden">
+            <div className="px-6 sm:px-7 pt-6 pb-5 border-b border-[#EFEFEF] bg-white space-y-5 flex-shrink-0">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div
+                    className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
+                    style={{ backgroundColor: module.tint }}
+                  >
+                    <YouModuleIcon id={module.id} label={module.label} color={module.color} />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-[20px] sm:text-[22px] font-bold tracking-[-0.45px] text-[#140404] truncate leading-tight">
+                      {module.label}
+                    </h2>
+                    <div className="flex items-center gap-2 mt-1 text-xs font-medium text-[rgba(20,4,4,0.48)]">
+                      <span>{module.quizzes} {module.quizzes === 1 ? 'attempt' : 'attempts'}</span>
+                      {module.accuracy !== null ? (
+                        <>
+                          <span>&middot;</span>
+                          <span className="font-semibold text-[#140404]">{module.accuracy}% accuracy</span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModule(null)}
+                  aria-label="Close module mastery"
+                  className="w-9 h-9 rounded-full bg-white hover:bg-[#F3F4F6] flex items-center justify-center text-[rgba(20,4,4,0.55)] hover:text-[#140404] transition-colors cursor-pointer flex-shrink-0"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {detail?.coverage ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[rgba(20,4,4,0.65)] tabular-nums">
+                      {detail.coverage.attempted} of {detail.coverage.total} questions covered
+                    </span>
+                    <span className="font-bold text-[#140404] tabular-nums">
+                      {Math.round((detail.coverage.attempted / Math.max(1, detail.coverage.total)) * 100)}%
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-[#F1F2F4] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${Math.max(
+                          detail.coverage.attempted > 0 ? 3 : 0,
+                          Math.round((detail.coverage.attempted / Math.max(1, detail.coverage.total)) * 100)
+                        )}%`,
+                        backgroundColor: module.color
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-6 sm:px-7 py-5 pb-6 space-y-2.5 bg-white">
+              {detailError ? (
+                <StudyStatus title="Module progress could not load." retry={() => setDetailRequest(detailRequest + 1)} error />
+              ) : !detail ? (
+                <LoadingStudySection label="Loading module progress…" />
+              ) : (
+                detail.topics.map(topic => {
+                  const cov = topic.attempted ?? 0;
+                  const topicPct = topic.count > 0 ? Math.round((cov / topic.count) * 100) : 0;
+                  const isComplete = topic.attempted !== null && cov >= topic.count && topic.count > 0;
+                  const isStarted = topic.attempted !== null && cov > 0 && !isComplete;
+                  return (
+                    <div
+                      key={topic.label}
+                      className="rounded-2xl bg-white border border-[#EAECEF] px-4 sm:px-5 py-3.5 flex items-center gap-3.5"
+                    >
+                      <div
+                        className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0"
+                        style={{
+                          backgroundColor: isComplete ? module.color : isStarted ? module.tint : '#F3F4F6'
+                        }}
+                      >
+                        {isComplete ? (
+                          <Check size={14} className="text-white" strokeWidth={3} aria-hidden="true" />
+                        ) : isStarted ? (
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: module.color }} />
+                        ) : (
+                          <span className="w-2 h-2 rounded-full bg-[#D1D5DB]" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-2">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-[14.5px] font-semibold text-[#140404] truncate">{topic.label}</span>
+                          <span className="text-xs font-semibold text-[rgba(20,4,4,0.48)] tabular-nums flex-shrink-0">
+                            {topic.attempted === null ? `${topic.count} Qs` : `${topic.attempted}/${topic.count}`}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[#EFEFF2] overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{ width: `${topicPct}%`, backgroundColor: module.color }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
               )}
+            </div>
           </div>
         </PreviewDialog>
       )}

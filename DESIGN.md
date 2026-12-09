@@ -44,6 +44,13 @@ revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
   must use the Mora custom themed floating popover (`MoraSelect` in React surfaces or
   the global progressive dropdown enhancer in classic HTML/JS surfaces), flipping
   upward automatically when near the bottom of the viewport.
+- **Owner UI Directives (2026-12):**
+  - **Unified Back button:** Every back button across the app must match the circular icon-only back arrow inside modules (`44×44` borderless circle, `#454545` → `#191919`, `22×22` SVG `M20 12H4m7-7-7 7 7 7`, `stroke-width: 2.9`) with zero visible adjacent subtext.
+  - **No decorative page subtexts:** Remove descriptive page subtexts on all student-facing pages (subtexts remain permitted only where needed in Admin). Do not add unrequested buttons or widgets.
+  - **No legacy UI fallbacks:** `My Modules` and `Browse Modules` always render via the Shadow-DOM `MoraModulesPages` React bundle with in-place updates (no full-page reload on enroll/unenroll). Remote and newly added modules (e.g., Computer Science) always render in the live `StudyPathView` / `modulePath` UI.
+  - **Quiz Results & Chess.com-style Review:** Render the `mora_quiz_breakdown_redesign.tsx` centerpiece without a `Quiz Breakdown` tag, `Replay`, `Save HTML`, or `Ask Januda` clutter; style Module and Quiz Type as pills; match `Practice Weak Areas` to the Smart Practice Engine palette (`#6382FF → #C97BFF → #FF82C4 → #E5A910`). Review toggles in-place (no reload, no sound replay) and shows one large-font question at a time with a round top-right red flag button, green `Next`, and yellow `Next wrong` (no filter/jump strip).
+  - **Once-per-day streak celebration:** Trigger the post-quiz streak animation only once per calendar day when the daily streak activates.
+  - **You → Modules & Papers:** Follow `mora_profile_modules_papers.tsx` (`Attempted` tab default on left, `All` on right, immediate preloaded coverage bars, `N attempts` on the top line beside the module title, Smart Practice dark-pill themed percentage badges, and centered pop-up modal instead of a sidebar drawer).
 
 ## 1. Authority and reference status
 

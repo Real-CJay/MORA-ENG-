@@ -1761,6 +1761,18 @@ function launchPostQuizCelebration({ isV2, exam, score, total, pct, manualComple
     : prevUnlocked.size;
   const totalBadgesUnlocked = Math.min(totalBadgesCount, confirmedUnlockedCount + unlockedBadges.length);
 
+  const nowLocal = new Date();
+  const todayKey = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+  const streakDayStorageKey = `mora_streak_celebrated_day_${(typeof getUserId === 'function' && getUserId()) || 'guest'}`;
+  let showStreak = true;
+  try {
+    if (localStorage.getItem(streakDayStorageKey) === todayKey) {
+      showStreak = false;
+    } else {
+      localStorage.setItem(streakDayStorageKey, todayKey);
+    }
+  } catch (_) {}
+
   const celebrationPayload = {
     studentName,
     moduleCode,
@@ -1783,6 +1795,7 @@ function launchPostQuizCelebration({ isV2, exam, score, total, pct, manualComple
     dailyAfter,
     dailyTarget,
     streakDays,
+    showStreak,
     smartHeadline,
     smartDetail,
     unlockedBadges,
@@ -2543,8 +2556,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=237'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=237') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=238'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=238') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -2863,35 +2876,34 @@ function buildLegacyResultsProps() {
     return { unit: u, name: st.name, correct: st.correct, total: st.total, percent: p, tone: p >= 70 ? 'good' : p >= 50 ? 'mid' : 'warn' };
   });
 
-  let reviewItems = [];
-  if (state.showReview) {
-    if (state.results.some(r => isSyntheticDevQuestion(r.question))) enableDevBlockRendering();
-    reviewItems = state.results.map((r, i) => {
-      const q = r.question || {};
-      const opts = Array.isArray(q.opts) ? q.opts : [];
-      const plan = blockBridge?.prepareResultReviewQuestion?.(q, `results-review-${i}-${q.id || 'question'}`) || {};
-      const figureImg = q.img ? `<div class="mora-review-figure"><img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}"></div>` : '';
-      const rawSingle = cleanDisplayText(q.text).replace(/\n/g, ' ');
-      const flatBody = `${(typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context) ? `<div class="q-context"><pre>${renderLegacyHTML(cleanDisplayText((typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context)))}</pre></div>` : ''}${plan.hasBody ? figureImg : ''}<div>${renderLegacyHTML(rawSingle)}</div>`;
-      return {
-        key: `${q.id || 'item'}-${i}`,
-        correct: !!r.correct,
-        unitName: units[q.unit] || '',
-        year: q.year ? String(q.year) : '',
-        figureSrc: q.img ? rootAssetPath(q.img) : '',
-        figureAlt: q.imgAlt || 'Figure',
-        rawTextSingleLine: rawSingle,
-        hasBlockBody: !!plan.hasBody,
-        blockKey: plan.key || '',
-        bodyHtml: flatBody,
-        chosenHtml: normalizePlainMathText(opts[r.selected] ?? ''),
-        correctHtml: normalizePlainMathText(opts[q.ans] ?? ''),
-        hasExplanation: !!(q.exp || plan.hasExplanation),
-        hasBlockExplanation: !!plan.hasExplanation,
-        explanationHtml: renderLegacyHTML(cleanDisplayText(q.exp || ''))
-      };
-    });
-  }
+  if (state.results.some(r => isSyntheticDevQuestion(r.question))) enableDevBlockRendering();
+  const reviewItems = state.results.map((r, i) => {
+    const q = r.question || {};
+    const opts = Array.isArray(q.opts) ? q.opts : [];
+    const plan = blockBridge?.prepareResultReviewQuestion?.(q, `results-review-${i}-${q.id || 'question'}`) || {};
+    const figureImg = q.img ? `<div class="mora-review-figure"><img src="${escapeHTML(rootAssetPath(q.img))}" alt="${escapeHTML(q.imgAlt||'Figure')}"></div>` : '';
+    const rawSingle = cleanDisplayText(q.text).replace(/\n/g, ' ');
+    const flatBody = `${(typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context) ? `<div class="q-context"><pre>${renderLegacyHTML(cleanDisplayText((typeof visibleQuestionContext==='function'?visibleQuestionContext(q):q.context)))}</pre></div>` : ''}${plan.hasBody ? figureImg : ''}<div>${renderLegacyHTML(rawSingle)}</div>`;
+    return {
+      key: `${q.id || 'item'}-${i}`,
+      qId: String(q.id || ''),
+      flagged: typeof isFlagged === 'function' ? isFlagged(state.currentSubject, q.id) : false,
+      correct: !!r.correct,
+      unitName: units[q.unit] || '',
+      year: q.year ? String(q.year) : '',
+      figureSrc: q.img ? rootAssetPath(q.img) : '',
+      figureAlt: q.imgAlt || 'Figure',
+      rawTextSingleLine: rawSingle,
+      hasBlockBody: !!plan.hasBody,
+      blockKey: plan.key || '',
+      bodyHtml: flatBody,
+      chosenHtml: normalizePlainMathText(opts[r.selected] ?? ''),
+      correctHtml: normalizePlainMathText(opts[q.ans] ?? ''),
+      hasExplanation: !!(q.exp || plan.hasExplanation),
+      hasBlockExplanation: !!plan.hasExplanation,
+      explanationHtml: renderLegacyHTML(cleanDisplayText(q.exp || ''))
+    };
+  });
 
   const s = typeof subj === 'function' ? subj() : null;
   const modInfo = window.MoraCurriculum?.getModuleInfo?.(state.currentSubject);
@@ -2959,7 +2971,12 @@ function buildLegacyResultsProps() {
         document.getElementById('mora-review-q-' + num)?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
       }, 60);
     },
-    onToggleReview: () => { state.showReview = !state.showReview; renderApp(); },
+    onToggleReview: () => { state.showReview = !state.showReview; },
+    onToggleFlag: qId => { if (qId && typeof toggleFlagUI === 'function') toggleFlagUI(state.currentSubject, qId); },
+    onHydrateReview: () => {
+      hydrateBlockRenderSurface('hydrateDirectory', document.getElementById('app'));
+      setTimeout(renderMath, 40);
+    },
     onSaveHtml: saveReviewAsHTML,
     onShare: shareReview,
     onHome: goHome,
@@ -3074,8 +3091,8 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=237'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=237') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=238'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=238') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(err => {
       console.warn('[Mora] Failed to load results bundle:', err);
@@ -3089,8 +3106,8 @@ let _modulesPagesBundlePromise = null;
 function preloadModulesPagesBundle() {
   if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
   if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
-  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=237'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=237') : undefined)
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=238'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=238') : undefined)
     .then(() => window.MoraModulesPages || null)
     .catch(err => {
       console.warn('[Mora] Failed to load modules-pages bundle:', err);
@@ -3129,7 +3146,7 @@ function getModuleProgressCounts(moduleKey) {
       : (typeof subjectTotalCount === 'function' ? subjectTotalCount(moduleKey) : 0);
     return { solvedQs: Math.max(0, sub.attempted), totalQs: Math.max(0, total || 0) };
   }
-  const bundled = Array.isArray(SUBJECTS) ? SUBJECTS.find(s => s.key === moduleKey) : null;
+  const bundled = typeof SUBJECTS === 'object' && SUBJECTS ? SUBJECTS[moduleKey] : null;
   if (bundled && typeof getSubjectStats === 'function') {
     const st = getSubjectStats(moduleKey);
     const total = typeof subjectTotalCount === 'function' ? subjectTotalCount(moduleKey) : 0;
@@ -3141,8 +3158,8 @@ function getModuleProgressCounts(moduleKey) {
 function moduleHasUnits(mod) {
   if (mod?.hasUnits === true) return true;
   if (mod?.hasUnits === false) return false;
-  const bundled = Array.isArray(SUBJECTS) ? SUBJECTS.find(s => s.key === mod?.key) : null;
-  if (bundled && Array.isArray(bundled.units) && bundled.units.length > 0) return true;
+  const bundled = typeof SUBJECTS === 'object' && SUBJECTS ? SUBJECTS[mod?.key] : null;
+  if (bundled?.units && Object.keys(bundled.units).length > 0) return true;
   const k = String(mod?.key || '').toLowerCase();
   return !k.includes('fluid') && !k.includes('math');
 }
@@ -3569,19 +3586,19 @@ function _doRenderApp() {
       }
     }
     const catalog = window.MoraCurriculum?.getStatus();
-    if (services.some(enrollmentReadPending) || (catalog?.loading && !['server','cache'].includes(catalog.source))) {
+    const alreadyMounted = Boolean(app?.querySelector?.('[data-mora-modules-pages-host]'));
+    if (!alreadyMounted && (services.some(enrollmentReadPending) || (catalog?.loading && !['server','cache'].includes(catalog.source)))) {
       return showStudyMenuLoading(app, studyLayout);
     }
     const commit = html => commitStudyMenu(app, studyLayout, html);
-    if(state.screen==='curriculumModules')return commit(renderCurriculumModules());
-    if (mine) {
+    if (mine || state.screen === 'curriculumModules') {
       if (typeof mountModulesPages === 'function') {
-        return mountModulesPages(app, 'modules', () => renderAsyncPage(renderDashboard(), commit));
+        return mountModulesPages(app, 'modules');
       }
       return renderAsyncPage(renderDashboard(), commit);
     }
     if (typeof mountModulesPages === 'function') {
-      return mountModulesPages(app, 'browse', () => commit(renderEnrollmentCatalog()));
+      return mountModulesPages(app, 'browse');
     }
     return commit(renderEnrollmentCatalog());
   }
@@ -3957,7 +3974,7 @@ function backToCurriculumModules() {
   }
   state.curriculumError = '';
   state.curriculumRoute = null;
-  state.screen = 'curriculumModules';
+  state.screen = 'dashboard';
   writeCurriculumRootState(true);
   renderApp();
 }
@@ -5532,17 +5549,19 @@ function renderRemoteSubjectHome() {
   if(!info)return renderPageRecovery('This module is unavailable', 'Reload to check the published module again.');
   const view=state.remoteCatalog?.view;
   const catalog=state.remoteCatalog;
-  if(window.MoraDesktopUI?.modulePath&&(!view||view==='home')&&['ready','offline'].includes(catalog?.status)){
+  if(window.MoraDesktopUI?.modulePath&&(!view||view==='home')){
     const action=(attributes,label)=>`<button type="button" class="mora-path-action" ${attributes}>${label}</button>`;
-    const authoredPapers=new Map((catalog.authored?.papers||[]).map(paper=>[paper.id,paper.paper_key]));
-    const papers=catalog.entries.filter(item=>item.bucket==='pastPaper').map(item=>({key:item.id,
+    const entries=Array.isArray(catalog?.entries)?catalog.entries:[];
+    const authoredPapers=new Map((catalog?.authored?.papers||[]).map(paper=>[paper.id,paper.paper_key]));
+    const papers=entries.filter(item=>item.bucket==='pastPaper').map(item=>({key:item.id,
       year:authoredPapers.get(item.id),label:item.label,count:item.questionCount,
       actions:action(`data-remote-entry="${escapeHTML(item.id)}" data-remote-bucket="pastPaper"`,'Start paper')}));
-    return window.MoraDesktopUI.modulePath({key:state.currentSubject,placement:route?.placementId,label:info.label,description:info.desc||'',papers,
+    return window.MoraDesktopUI.modulePath({key:state.currentSubject,placement:route?.placementId,label:info.label,description:'',papers,
       ...studyPathPlatforms(catalog),
-      notice:renderRemoteFlaggedAction()+(catalog.status==='offline'?'<p class="mora-path-notice" role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
+      notice:renderRemoteFlaggedAction()+(catalog?.status==='offline'?'<p class="mora-path-notice" role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
+        (catalog?.status==='error'?'<p class="mora-path-notice" role="status">Published questions could not load right now. <button type="button" data-remote-retry>Retry</button></p>':'')+
         (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
-        (!catalog.entries.length&&catalog.status==='ready'?'<p class="mora-path-notice"><button type="button" data-remote-retry>Refresh published content</button></p>':''),
+        (!entries.length&&catalog?.status==='ready'?'<p class="mora-path-notice"><button type="button" data-remote-retry>Refresh published content</button></p>':''),
       archiveActions:papers.length?action('data-remote-view="papers"','All paper actions and downloads'):''});
   }
   const practiceTitle={units:'Past Paper Questions',targetNormal:'Normal Target Questions',targetHard:'Hard Target Questions'}[view];
@@ -5766,7 +5785,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=237');
+    const renderer=await import('/js/question_renderer.js?v=238');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -8304,8 +8323,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=237'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=237') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=238'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=238') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -8494,7 +8513,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=237').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=238').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -8581,7 +8600,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=237'),
+    Promise.all([import('/js/question_renderer.js?v=238'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

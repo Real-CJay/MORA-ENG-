@@ -718,6 +718,7 @@ export interface PostQuizCelebrationProps {
   dailyAfter: number;
   dailyTarget: number;
   streakDays: number;
+  showStreak?: boolean;
   smartHeadline: string;
   smartDetail: string;
   unlockedBadges: UnlockedBadgeItem[];
@@ -923,7 +924,11 @@ export const PostQuizCelebrationFlow: React.FC<PostQuizCelebrationProps> = (prop
 
             <button
               type="button"
-              onClick={() => setStep('streak')}
+              onClick={() => {
+                if (props.showStreak !== false) setStep('streak');
+                else if (props.unlockedBadges.length > 0) setStep('badge');
+                else props.onFinishToReview();
+              }}
               className="w-full py-3.5 rounded-[54px] bg-[#1EA846] hover:bg-[#17943B] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-[0_5px_0_#147A31]"
             >
               <span>Continue</span>

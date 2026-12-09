@@ -272,14 +272,6 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
               <h1 className="text-[28px] sm:text-[32px] font-medium tracking-[-0.6px] text-[#140404]">
                 My Modules
               </h1>
-              {!isGuest && !hasError && totalEnrolledModules > 0 ? (
-                <p className="text-xs sm:text-sm text-[rgba(0,0,0,0.5)] mt-0.5">
-                  {totalEnrolledModules}{' '}
-                  {totalEnrolledModules === 1 ? 'module' : 'modules'} &middot;{' '}
-                  {myGroups.length}{' '}
-                  {myGroups.length === 1 ? 'semester' : 'semesters'}
-                </p>
-              ) : null}
             </div>
 
             {!isGuest && !hasError ? (

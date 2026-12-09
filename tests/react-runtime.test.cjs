@@ -583,7 +583,9 @@ test('results.min.js renders Quiz Breakdown redesign in open Shadow DOM and keep
       'ResultsView should register Tailwind v4 @property rules in document.head'
     );
     const shadowText = shadowHost.shadowRoot.textContent || '';
-    assert.match(shadowText, /Quiz Breakdown/);
+    assert.doesNotMatch(shadowText, /Quiz Breakdown/);
+    assert.match(shadowText, /Materials Science/);
+    assert.match(shadowText, /Past Paper Quiz/);
     assert.match(shadowText, /Retry Incorrect \(14\)/);
     assert.match(shadowText, /Practice Weak Areas/);
     assert.match(shadowText, /Question Breakdown/);
@@ -597,6 +599,9 @@ test('results.min.js renders Quiz Breakdown redesign in open Shadow DOM and keep
     shadowHost.shadowRoot.querySelector('[data-results-practice-weak]').click();
     assert.equal(practicedWeak, 1);
     assert.ok(window.document.getElementById('mora-review-q-1'), 'Review drawer items must stay in light DOM for KaTeX/block hydration');
+    assert.ok(window.document.querySelector('[data-review-flag]'), 'Single-question review should render round flag button');
+    assert.ok(window.document.querySelector('[data-review-next]'), 'Single-question review should render green Next button');
+    assert.ok(window.document.querySelector('[data-review-next-wrong]'), 'Single-question review should render yellow Next wrong button');
     window.MoraResultsUI.unmount(host);
   } finally {
     window.close();

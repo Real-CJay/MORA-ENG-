@@ -89,6 +89,8 @@ function ShadowBackButton({ onClick, label = 'Back' }: { onClick?: () => void; l
   );
 }
 
+let _lastSoundMountedAt = 0;
+
 function AnimatedScoreRing({
   percent,
   sublabel,
@@ -103,7 +105,11 @@ function AnimatedScoreRing({
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    playCompleteSound();
+    const now = Date.now();
+    if (now - _lastSoundMountedAt > 1500) {
+      _lastSoundMountedAt = now;
+      playCompleteSound();
+    }
     const timer = setTimeout(() => setMounted(true), 70);
     return () => clearTimeout(timer);
   }, []);
@@ -311,6 +317,8 @@ const MemoReviewHtml = memo(function MemoReviewHtml({
 
 export interface LegacyReviewItemViewModel {
   key: string;
+  qId?: string;
+  flagged?: boolean;
   correct: boolean;
   unitName?: string;
   year?: string;
@@ -369,6 +377,8 @@ export interface LegacyResultsProps {
   onReplayCelebration?: () => void;
   onOpenReviewAt?: (num: number) => void;
   onToggleReview: () => void;
+  onToggleFlag?: (qId: string) => void;
+  onHydrateReview?: () => void;
   onSaveHtml: () => void;
   onShare: () => void;
   onHome: () => void;
@@ -438,7 +448,11 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
   const [filter, setFilter] = useState<'all' | 'wrong' | 'correct'>('all');
   const [allDoneReviewOpen, setAllDoneReviewOpen] = useState(false);
   const [copiedShare, setCopiedShare] = useState(false);
-  const [selectedQNum, setSelectedQNum] = useState<number | null>(null);
+  const [reviewOpen, setReviewOpen] = useState<boolean>(
+    props.kind === 'legacy-results' ? Boolean(props.showReview) : false
+  );
+  const [activeReviewIdx, setActiveReviewIdx] = useState<number>(0);
+  const [localFlags, setLocalFlags] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState<string | null>(null);
   const reviewDrawerRef = useRef<HTMLDivElement>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -448,6 +462,12 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (props.kind === 'legacy-results' && reviewOpen) {
+      props.onHydrateReview?.();
+    }
+  }, [props.kind, reviewOpen, activeReviewIdx]);
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -728,29 +748,47 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
     );
   }
 
-  // Bundled Results (`legacy-results`) — Exact `mora_quiz_breakdown_redesign.tsx` in Shadow DOM
+  // Bundled Results (`legacy-results`) — Exact `mora_quiz_breakdown_redesign.tsx` + Chess.com Single-Question Review
   const dots = props.questionDots || props.reviewItems.map((r, i) => ({ num: i + 1, correct: r.correct }));
-  const filteredReview = props.reviewItems
-    .map((item, idx) => ({ item, idx, num: idx + 1 }))
-    .filter(({ item }) => (filter === 'correct' ? item.correct : filter === 'wrong' ? !item.correct : true));
+  const totalItems = props.reviewItems.length;
+  const clampedIdx = totalItems > 0 ? Math.max(0, Math.min(totalItems - 1, activeReviewIdx)) : 0;
+  const activeItem = totalItems > 0 ? props.reviewItems[clampedIdx] : null;
+  const activeNum = clampedIdx + 1;
+  const activeFlagged = activeItem
+    ? (activeItem.qId && Object.hasOwn(localFlags, activeItem.qId)
+        ? localFlags[activeItem.qId]
+        : Boolean(activeItem.flagged))
+    : false;
+
+  const nextWrongIdx = (() => {
+    if (totalItems === 0) return -1;
+    for (let i = clampedIdx + 1; i < totalItems; i++) {
+      if (!props.reviewItems[i].correct) return i;
+    }
+    for (let i = 0; i < clampedIdx; i++) {
+      if (!props.reviewItems[i].correct) return i;
+    }
+    return -1;
+  })();
 
   const openAndScroll = (num?: number) => {
-    if (typeof num === 'number') {
-      setSelectedQNum(num);
-      const matched = dots.find(d => d.num === num);
-      if (matched) notify(`Question #${num} — ${matched.correct ? 'Correct' : 'Incorrect'}`);
-      if (props.onOpenReviewAt) {
-        props.onOpenReviewAt(num);
-        return;
-      }
+    if (typeof num === 'number' && totalItems > 0) {
+      const idx = Math.max(0, Math.min(totalItems - 1, num - 1));
+      setActiveReviewIdx(idx);
+      setReviewOpen(true);
+    } else {
+      setReviewOpen(true);
     }
-    if (!props.showReview) {
-      props.onToggleReview();
-      setTimeout(() => {
-        reviewDrawerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-      }, 90);
-    } else if (typeof num === 'number') {
-      document.getElementById(`mora-review-q-${num}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => {
+      reviewDrawerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const toggleReviewLocal = () => {
+    if (reviewOpen) {
+      setReviewOpen(false);
+    } else {
+      openAndScroll(activeNum);
     }
   };
 
@@ -778,67 +816,44 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
         ) : null}
 
         <div className="flex flex-col gap-5">
-          {/* Sub-header Bar */}
+          {/* Sub-header Bar: Back button + Styled Module & Quiz Type pills + Share */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3 min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
               <ShadowBackButton onClick={props.onBackToModule || props.onPrimary} />
-              <span className="px-3 py-1 rounded-[54px] bg-[#F3EEFF] border border-[#E5DBFF] text-[#6D28D9] text-[11px] font-bold tracking-[0.08em] uppercase">
-                Quiz Breakdown
-              </span>
               {props.moduleLabel ? (
-                <h1 className="text-base sm:text-[17px] font-semibold text-[#140404] tracking-[-0.25px]">
-                  <span>{props.moduleLabel}</span>
-                  {props.topicLabel ? (
-                    <>
-                      <span className="mx-2 text-[rgba(0,0,0,0.25)] font-normal">&middot;</span>
-                      <span className="text-[rgba(20,4,4,0.58)] font-medium">{props.topicLabel}</span>
-                    </>
-                  ) : null}
-                </h1>
+                <span className="px-3.5 py-1.5 rounded-[54px] bg-[#140404] text-white text-xs sm:text-[13px] font-semibold tracking-[-0.15px]">
+                  {props.moduleLabel}
+                </span>
+              ) : null}
+              {props.topicLabel ? (
+                <span className="px-3.5 py-1.5 rounded-[54px] bg-[#F3F4F6] border border-[rgba(0,0,0,0.08)] text-[#140404] text-xs sm:text-[13px] font-semibold tracking-[-0.15px]">
+                  {props.topicLabel}
+                </span>
               ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {props.onReplayCelebration ? (
-                <button
-                  type="button"
-                  onClick={props.onReplayCelebration}
-                  className="px-3.5 py-2 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] text-xs font-semibold text-[rgba(20,4,4,0.72)] hover:text-[#140404] transition-colors cursor-pointer"
-                >
-                  Replay
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={props.onSaveHtml}
-                title="Save review as HTML file"
-                className="px-3.5 py-2 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] text-xs font-semibold text-[rgba(20,4,4,0.72)] hover:text-[#140404] transition-colors cursor-pointer"
-              >
-                Save HTML
-              </button>
-              <button
-                type="button"
-                onClick={handleShareClick}
-                title="Copy results to clipboard"
-                className={`group inline-flex items-center gap-2 px-5 py-2 rounded-[54px] text-xs sm:text-[13px] font-semibold transition-all duration-200 cursor-pointer active:scale-[0.97] ${
-                  copiedShare
-                    ? 'bg-[#EAFAEE] text-[#008A5E] border border-[#1EA846]/30'
-                    : 'bg-[#140404] hover:bg-[#291717] text-white border border-[#140404] shadow-[0_4px_12px_rgba(20,4,4,0.12)] hover:-translate-y-0.5'
-                }`}
-              >
-                {copiedShare ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 stroke-[2.8]" />
-                    <span>Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Share2 className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-rotate-6" />
-                    <span>Share</span>
-                  </>
-                )}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleShareClick}
+              title="Copy results to clipboard"
+              className={`group inline-flex items-center gap-2 px-5 py-2 rounded-[54px] text-xs sm:text-[13px] font-semibold transition-all duration-200 cursor-pointer active:scale-[0.97] ${
+                copiedShare
+                  ? 'bg-[#EAFAEE] text-[#008A5E] border border-[#1EA846]/30'
+                  : 'bg-[#140404] hover:bg-[#291717] text-white border border-[#140404] shadow-[0_4px_12px_rgba(20,4,4,0.12)] hover:-translate-y-0.5'
+              }`}
+            >
+              {copiedShare ? (
+                <>
+                  <Check className="w-3.5 h-3.5 stroke-[2.8]" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-rotate-6" />
+                  <span>Share</span>
+                </>
+              )}
+            </button>
           </div>
 
           {/* Unified Centerpiece Card: Score Ring + Verdict + Integrated 4-Column Stat Bar */}
@@ -892,10 +907,10 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
             ) : (
               <button
                 type="button"
-                onClick={props.onToggleReview}
+                onClick={toggleReviewLocal}
                 className="group w-full h-[58px] px-5 rounded-[18px] bg-[#FFFBF0] hover:bg-[#FFF5D6] border border-[#F3D27A] text-[#8F6000] font-bold text-[15px] flex items-center justify-center gap-2.5 shadow-[0_3px_10px_rgba(180,83,9,0.05)] hover:shadow-[0_6px_16px_rgba(180,83,9,0.1)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
               >
-                <span>{props.showReview ? 'Hide Review' : 'Review Answers'}</span>
+                <span>{reviewOpen ? 'Hide Review' : 'Review Answers'}</span>
               </button>
             )}
 
@@ -904,11 +919,11 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
                 type="button"
                 data-results-practice-weak=""
                 onClick={props.onPracticeWeakAreas}
-                className="mora-smart-border group relative w-full h-[58px] p-[1.5px] rounded-[18px] shadow-[0_4px_16px_rgba(129,110,247,0.12),0_2px_8px_rgba(236,107,184,0.08)] hover:shadow-[0_8px_22px_rgba(129,110,247,0.2),0_3px_12px_rgba(245,158,66,0.12)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 cursor-pointer"
+                className="mora-smart-border group relative w-full h-[58px] p-[1.5px] rounded-[18px] shadow-[0_4px_16px_rgba(99,130,255,0.14),0_2px_8px_rgba(255,130,196,0.1)] hover:shadow-[0_8px_22px_rgba(99,130,255,0.22),0_3px_12px_rgba(229,169,16,0.14)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 cursor-pointer"
               >
                 <span className="mora-smart-surface relative overflow-hidden w-full h-full px-5 rounded-[16.5px] text-[#140404] font-bold text-[15px] flex items-center justify-center gap-2.5">
                   <span className="mora-aurora-sweep pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/75 to-transparent" />
-                  <Sparkles className="relative z-10 w-[18px] h-[18px] text-[#7C5DFA] transition-transform duration-300 group-hover:scale-110 group-hover:rotate-12" />
+                  <Sparkles className="relative z-10 w-[18px] h-[18px] text-[#6382FF] transition-transform duration-300 group-hover:scale-110 group-hover:rotate-12" />
                   <span className="relative z-10 tracking-[-0.15px] whitespace-nowrap">
                     Practice Weak Areas
                   </span>
@@ -919,7 +934,7 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
               <button
                 type="button"
                 onClick={props.onPrimary}
-                className="mora-smart-border group relative w-full h-[58px] p-[1.5px] rounded-[18px] shadow-[0_4px_16px_rgba(129,110,247,0.12),0_2px_8px_rgba(236,107,184,0.08)] hover:shadow-[0_8px_22px_rgba(129,110,247,0.2),0_3px_12px_rgba(245,158,66,0.12)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 cursor-pointer"
+                className="mora-smart-border group relative w-full h-[58px] p-[1.5px] rounded-[18px] shadow-[0_4px_16px_rgba(99,130,255,0.14),0_2px_8px_rgba(255,130,196,0.1)] hover:shadow-[0_8px_22px_rgba(99,130,255,0.22),0_3px_12px_rgba(229,169,16,0.14)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 cursor-pointer"
               >
                 <span className="mora-smart-surface relative overflow-hidden w-full h-full px-5 rounded-[16.5px] text-[#140404] font-bold text-[15px] flex items-center justify-center gap-2.5">
                   <span className="mora-aurora-sweep pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/75 to-transparent" />
@@ -962,7 +977,7 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
               <div className="flex flex-wrap items-center gap-2.5">
                 {dots.map((d) => {
-                  const isSelected = props.showReview && selectedQNum === d.num;
+                  const isSelected = reviewOpen && activeNum === d.num;
                   return (
                     <button
                       key={d.num}
@@ -988,133 +1003,131 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
               <button
                 type="button"
                 data-results-review-toggle=""
-                aria-expanded={props.showReview}
-                onClick={() => (props.showReview ? props.onToggleReview() : openAndScroll())}
+                aria-expanded={reviewOpen}
+                onClick={toggleReviewLocal}
                 className="w-full lg:w-auto px-8 py-3 rounded-[54px] bg-[#1EA846] hover:bg-[#17943B] text-white text-sm font-semibold shadow-[0_4px_14px_rgba(30,168,70,0.2)] hover:shadow-[0_6px_18px_rgba(30,168,70,0.28)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-150 cursor-pointer flex-shrink-0"
               >
-                {props.showReview ? 'Hide' : 'Review'}
+                {reviewOpen ? 'Hide' : 'Review'}
               </button>
             </div>
-
-            {props.onAskJanuda ? (
-              <div className="pt-1 border-t border-[rgba(0,0,0,0.06)] flex justify-end">
-                <button
-                  type="button"
-                  onClick={props.onAskJanuda}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[54px] bg-[#F5F0FF] hover:bg-[#EDE4FF] border border-[#DDD1FF] text-[#6D28D9] text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <span>Ask Januda about your mistakes</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ) : null}
           </section>
         </div>
       </ResultsShadowSurface>
 
-      {/* Expandable Light-DOM Review Drawer (preserves KaTeX math, block renderers & document.getElementById) */}
-      {props.showReview && (
-        <div ref={reviewDrawerRef} className="review-list mora-res-review-drawer">
-          <div className="mora-res-filter-bar">
-            <ReviewFilterSeg
-              filter={filter}
-              onChange={setFilter}
-              total={props.reviewItems.length}
-              wrong={props.wrong}
-              correct={props.score}
-            />
-            <div className="mora-res-qjump">
-              {filteredReview.map(({ num }) => (
-                <button
-                  key={num}
-                  type="button"
-                  className={`mora-res-qjump-pill${selectedQNum === num ? ' is-active' : ''}`}
-                  onClick={() => {
-                    setSelectedQNum(num);
-                    document.getElementById(`mora-review-q-${num}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-                  }}
-                >
-                  Q{num}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {filteredReview.map(({ item, idx, num }) => (
-            <div
-              key={item.key}
-              id={`mora-review-q-${num}`}
-              className={`review-item mora-math-scope mora-review-card ${item.correct ? 'correct-item' : 'wrong-item'}`}
-            >
-              <div className="mora-review-head">
-                <div className="mora-review-tags">
-                  <span className="mora-review-num">Question {num}</span>
-                  {item.unitName && <span className="mora-review-unit">{item.unitName}</span>}
-                  {item.year && <span className="mora-review-year">{item.year}</span>}
-                </div>
-                <span className={`mora-review-badge ${item.correct ? 'is-good' : 'is-warn'}`}>
-                  {item.correct ? '✓ Correct' : '× Incorrect'}
+      {/* Chess.com-Style Single-Question Review Workspace (Light DOM for KaTeX & block hydration) */}
+      {reviewOpen && activeItem && (
+        <div ref={reviewDrawerRef} className="mora-single-review-wrap">
+          <div
+            key={activeItem.key}
+            id={`mora-review-q-${activeNum}`}
+            className={`review-item mora-math-scope mora-single-review-card ${activeItem.correct ? 'correct-item' : 'wrong-item'}`}
+          >
+            <div className="mora-single-review-head">
+              <div className="mora-single-review-meta">
+                <span className="mora-review-num">Question {activeNum} of {totalItems}</span>
+                {activeItem.unitName && <span className="mora-review-unit">{activeItem.unitName}</span>}
+                {activeItem.year && <span className="mora-review-year">{activeItem.year}</span>}
+                <span className={`mora-review-badge ${activeItem.correct ? 'is-good' : 'is-warn'}`}>
+                  {activeItem.correct ? '✓ Correct' : '× Incorrect'}
                 </span>
               </div>
-              {!item.hasBlockBody && item.figureSrc && (
-                <div className="mora-review-figure">
-                  <img
-                    src={item.figureSrc}
-                    alt={item.figureAlt || 'Figure'}
-                    title="Click to enlarge"
-                    onClick={e => props.onEnlargeFigure(e.currentTarget.src, e.currentTarget.alt, item.rawTextSingleLine)}
-                  />
+
+              <button
+                type="button"
+                data-review-flag=""
+                aria-label={activeFlagged ? 'Flagged question' : 'Flag question'}
+                aria-pressed={activeFlagged}
+                title={activeFlagged ? 'Remove flag' : 'Flag question'}
+                className={`mora-review-flag-btn${activeFlagged ? ' is-flagged' : ''}`}
+                onClick={() => {
+                  if (!activeItem.qId) return;
+                  const next = !activeFlagged;
+                  setLocalFlags(prev => ({ ...prev, [activeItem.qId!]: next }));
+                  props.onToggleFlag?.(activeItem.qId);
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" fill={activeFlagged ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                  <line x1="4" y1="22" x2="4" y2="15" />
+                </svg>
+              </button>
+            </div>
+
+            {!activeItem.hasBlockBody && activeItem.figureSrc && (
+              <div className="mora-review-figure">
+                <img
+                  src={activeItem.figureSrc}
+                  alt={activeItem.figureAlt || 'Figure'}
+                  title="Click to enlarge"
+                  onClick={e => props.onEnlargeFigure(e.currentTarget.src, e.currentTarget.alt, activeItem.rawTextSingleLine)}
+                />
+              </div>
+            )}
+
+            <MemoReviewHtml
+              key={`rev-body-${activeItem.key}`}
+              className="ri-q"
+              html={activeItem.bodyHtml}
+              dataAttrs={
+                activeItem.hasBlockBody
+                  ? { 'data-mora-block-render': 'body', 'data-mora-block-scope': 'results-review', 'data-mora-block-key': activeItem.blockKey }
+                  : undefined
+              }
+            />
+
+            <div className="mora-review-choices">
+              <div className={`mora-review-choice ${activeItem.correct ? 'is-good' : 'is-warn'}`}>
+                <span className="mora-review-choice-lbl">Your choice</span>
+                <div className="mora-review-choice-val" dangerouslySetInnerHTML={{ __html: activeItem.correct ? activeItem.correctHtml : activeItem.chosenHtml }} />
+              </div>
+              {!activeItem.correct && (
+                <div className="mora-review-choice is-good">
+                  <span className="mora-review-choice-lbl">Correct answer</span>
+                  <div className="mora-review-choice-val" dangerouslySetInnerHTML={{ __html: activeItem.correctHtml }} />
                 </div>
               )}
-              <MemoReviewHtml
-                key={`rev-body-${item.key}`}
-                className="ri-q"
-                html={item.bodyHtml}
-                dataAttrs={
-                  item.hasBlockBody
-                    ? { 'data-mora-block-render': 'body', 'data-mora-block-scope': 'results-review', 'data-mora-block-key': item.blockKey }
-                    : undefined
-                }
-              />
-              <div className="mora-review-choices">
-                <div className={`mora-review-choice ${item.correct ? 'is-good' : 'is-warn'}`}>
-                  <span className="mora-review-choice-lbl">Your choice</span>
-                  <div className="mora-review-choice-val" dangerouslySetInnerHTML={{ __html: item.correct ? item.correctHtml : item.chosenHtml }} />
-                </div>
-                {!item.correct && (
-                  <div className="mora-review-choice is-good">
-                    <span className="mora-review-choice-lbl">Correct answer</span>
-                    <div className="mora-review-choice-val" dangerouslySetInnerHTML={{ __html: item.correctHtml }} />
-                  </div>
-                )}
-              </div>
-              <div className="mora-review-foot">
-                {item.hasExplanation ? (
-                  <div className="ri-exp">
-                    <strong>Official Walkthrough</strong>
-                    <MemoReviewHtml
-                      key={`rev-exp-${item.key}`}
-                      html={item.explanationHtml}
-                      dataAttrs={
-                        item.hasBlockExplanation
-                          ? { 'data-mora-block-render': 'explanation', 'data-mora-block-scope': 'results-review', 'data-mora-block-key': item.blockKey }
-                          : undefined
-                      }
-                    />
-                  </div>
-                ) : <div />}
-                {props.onAskJanudaQuestion && (
-                  <button
-                    type="button"
-                    className="mora-review-ask-btn"
-                    onClick={() => props.onAskJanudaQuestion?.(idx)}
-                  >
-                    Ask Januda →
-                  </button>
-                )}
-              </div>
             </div>
-          ))}
+
+            {activeItem.hasExplanation && (
+              <div className="mora-review-foot">
+                <div className="ri-exp">
+                  <strong>Official Walkthrough</strong>
+                  <MemoReviewHtml
+                    key={`rev-exp-${activeItem.key}`}
+                    html={activeItem.explanationHtml}
+                    dataAttrs={
+                      activeItem.hasBlockExplanation
+                        ? { 'data-mora-block-render': 'explanation', 'data-mora-block-scope': 'results-review', 'data-mora-block-key': activeItem.blockKey }
+                        : undefined
+                    }
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="mora-single-review-nav">
+              <button
+                type="button"
+                data-review-next=""
+                className="mora-review-nav-btn mora-review-nav-next"
+                disabled={clampedIdx >= totalItems - 1}
+                onClick={() => setActiveReviewIdx(i => Math.min(totalItems - 1, i + 1))}
+              >
+                <span>Next</span>
+                <span aria-hidden="true">→</span>
+              </button>
+              <button
+                type="button"
+                data-review-next-wrong=""
+                className="mora-review-nav-btn mora-review-nav-wrong"
+                disabled={nextWrongIdx === -1}
+                onClick={() => { if (nextWrongIdx !== -1) setActiveReviewIdx(nextWrongIdx); }}
+              >
+                <span>Next wrong</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
