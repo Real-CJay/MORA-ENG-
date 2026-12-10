@@ -618,8 +618,8 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             </p>
           </div>
 
-          {/* Google Quick Auth (Sign in only — new accounts must verify @uom.lk first) */}
-          {mode === 'signin' && onGoogleAuth ? (
+          {/* Google Quick Auth (Sign in & Create account — Google sign-ups verify @uom.lk right after) */}
+          {!resetting && onGoogleAuth ? (
             <div className="mb-6">
               <button
                 type="button"
@@ -630,9 +630,11 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                 <GoogleLogoSVG />
                 <span>Continue with Google</span>
               </button>
-              <p className="mt-2 text-center text-[11px] text-[rgba(0,0,0,0.48)]">
-                For accounts already linked to Google in Settings
-              </p>
+              {mode === 'signup' ? (
+                <p className="mt-2 text-center text-[11px] text-[rgba(0,0,0,0.48)]">
+                  You&rsquo;ll verify your @uom.lk email right after signing in
+                </p>
+              ) : null}
 
               <div className="relative my-6 flex items-center justify-center">
                 <div className="w-full border-t border-[rgba(0,0,0,0.08)]" />
@@ -642,9 +644,6 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               </div>
             </div>
           ) : null}
-          {onContinueGuest && !resetting && (
-            <button type="button" className="text-sm underline mb-4" onClick={onContinueGuest}>Continue as guest</button>
-          )}
 
           {/* Inline Error or Success Banner */}
           {errorMsg ? (
@@ -824,6 +823,17 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                 <ArrowRight className="w-4 h-4 text-[#2ac852] group-hover:translate-x-0.5 transition-transform" />
               ) : null}
             </button>
+
+            {onContinueGuest && !resetting ? (
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={onContinueGuest}
+                className="w-full py-2.5 px-5 rounded-[54px] bg-[#F7F7F8] hover:bg-[#EFEFEF] border border-[rgba(0,0,0,0.08)] text-xs font-medium text-[rgba(0,0,0,0.7)] hover:text-[#140404] transition-colors cursor-pointer"
+              >
+                Continue as guest
+              </button>
+            ) : null}
           </form>
 
           {/* Bottom Mode Switcher */}

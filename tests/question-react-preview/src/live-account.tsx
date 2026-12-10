@@ -3,6 +3,7 @@ import { MoraSignIn, type MoraSignInProps } from './account-preview/SignInPrevie
 import { PreviewDialog } from './account-preview/PreviewDialog';
 import { LiveYou, type LiveYouProps } from './account-preview/LiveYou';
 import { MoraWelcomeGuide, type MoraWelcomeGuideProps } from './account-preview/WelcomeGuide';
+import { UomVerifyGate, type UomVerifyGateProps } from './account-preview/UomVerifyGate';
 import styles from './account-preview/live-account.css?inline';
 
 const roots = new WeakMap<HTMLElement, Root>();
@@ -36,6 +37,14 @@ export function mountWelcomeGuide(host: HTMLElement, props: MoraWelcomeGuideProp
   rootFor(host).render(
     <PreviewDialog label="Welcome to Mora Quiz" onClose={() => props.onSkip()} className="welcome-dialog">
       <MoraWelcomeGuide {...props} />
+    </PreviewDialog>
+  );
+}
+
+export function mountUomVerifyGate(host: HTMLElement, props: UomVerifyGateProps) {
+  rootFor(host).render(
+    <PreviewDialog label="Verify UoM student email" onClose={() => {}} className="welcome-dialog">
+      <UomVerifyGate {...props} />
     </PreviewDialog>
   );
 }

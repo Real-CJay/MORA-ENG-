@@ -417,18 +417,22 @@
       "tests": ["sync"]
     },
     "uom-auth": {
-      "revision": 1,
+      "revision": 2,
       "paths": [
         "supabase/migrations/*_uom_auth_verification.sql",
+        "supabase/migrations/*_uom_google_first_verification.sql",
         "supabase/functions/send-email/*",
+        "supabase/functions/verify-uom/*",
         "supabase/config.toml",
         "tests/uom-auth.test.cjs",
         "docs/uom-auth-and-free-mailer.md",
         "auth.js",
         "js/app_you.js",
         "tests/question-react-preview/src/account-preview/SignInPreview.tsx",
+        "tests/question-react-preview/src/account-preview/UomVerifyGate.tsx",
         "tests/question-react-preview/src/account-preview/MoraSettings.tsx",
         "tests/question-react-preview/src/account-preview/avatarGlyphs.tsx",
+        "tests/question-react-preview/src/live-account.tsx",
         "vendor/react-question/account.min.js",
         "vendor/react-question/settings.min.js",
         "index.html",
@@ -436,7 +440,7 @@
         "quiz_app.js"
       ],
       "tests": ["uom-auth", "react-runtime", "admin-security", "runtime", "offline", "sync"],
-      "manual": "Locally verify Sign Up rejects non-@uom.lk emails, auto-infers Batch 25 from name.25@uom.lk, hides Google on Create Account, and shows Continue with Google on Sign In. Hosted SQL migration, Before User Created hook, send-email Edge Function deploy/secrets, Send Email hook, and Google OAuth + Manual Linking require owner activation per docs/uom-auth-and-free-mailer.md."
+      "manual": "Locally verify Sign In & Create Account both show Continue with Google and Continue as guest, Create Account validates @uom.lk and auto-infers Batch 25, and Google-first non-@uom.lk accounts trigger the UoM 6-digit verification modal (using verify-uom Edge Function + multi-Gmail failover) before unlocking the signed-in app."
     }
   }
 }

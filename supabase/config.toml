@@ -21,3 +21,9 @@ enabled = true
 # Supabase Send Email Auth Hook authenticates via Standard Webhooks HMAC signature, not a user JWT.
 verify_jwt = false
 entrypoint = "./functions/send-email/index.js"
+
+[functions.verify-uom]
+enabled = true
+# CORS preflight runs without JWT; POST verifies Bearer token via /auth/v1/user explicitly.
+verify_jwt = false
+entrypoint = "./functions/verify-uom/index.js"

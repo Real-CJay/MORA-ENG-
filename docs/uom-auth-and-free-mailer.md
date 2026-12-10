@@ -2,19 +2,17 @@
 
 ## Architecture Overview
 
-1. **UoM-only student sign-up (`@uom.lk`)**:
-   - Students create their account with their University of Moratuwa email (e.g. `name.25@uom.lk`) + password.
-   - Server-side enforcement lives in `public.hook_before_user_created(event jsonb)` (`supabase/migrations/20261210121500_uom_auth_verification.sql`), configured as a Supabase **Before User Created** Postgres Auth Hook.
-   - Non-`@uom.lk` signups are rejected with HTTP `403` unless the exact lowercase email exists in `mora_private.auth_email_allowlist` (private schema, outside PostgREST).
-   - `student_intakes` supports Batches **21–25** and automatically infers the intake batch from `.25@uom.lk` (or `.21`–`.24`) if not explicitly set.
-2. **Rs. 0 Auth Email Delivery (`send-email` Edge Function + Multi-Gmail Failover)**:
-   - `supabase/functions/send-email/` is a Supabase **Send Email** Auth Hook verified via Standard Webhooks HMAC-SHA256 (`SEND_EMAIL_HOOK_SECRET`).
-   - It delivers Mora-branded HTML + plain-text emails (`signup`, `recovery`, `email_change`, `magiclink`, `invite`, `reauthentication`) by POSTing to comma-separated Google Apps Script Web App `/exec` URLs (`MAILER_WEBHOOK_URLS`) with `MAILER_WEBHOOK_SECRET`.
-   - If Mailer 1 hits its 100/day Gmail quota (`{ "ok": false }`) or errors, it automatically fails over to Mailer 2 (200+ free emails/day total).
-3. **Post-Signup Google Account Linking & 1-Click Sign-In**:
-   - After verifying `@uom.lk`, students can connect their personal Google account (`@gmail.com`) in **You → Settings → Sign-in & security → Google account → Connect**.
-   - Once linked, they can sign in with **Continue with Google** on the Sign-In screen.
-   - Unlinked personal Google accounts cannot create a new account directly because `Before User Created` blocks unlinked non-`@uom.lk` user creation.
+1. **Two smooth student onboarding paths (both enforcing `@uom.lk` verification)**:
+   - **Path A — Google-first (`Continue with Google` on Sign In or Create Account):**
+     - Creates the account and signs the student in immediately via Google OAuth.
+     - If their account is not yet UoM-verified (`public.uom_verification_status()` returns `verified: false`), Mora Quiz immediately opens the mandatory **Verify your `@uom.lk` email** gate (`UomVerifyGate`).
+     - The student enters their `name.25@uom.lk` email + intake batch (Batches 21–25, auto-detected from `.25@uom.lk`), receives a 6-digit code via the `verify-uom` Edge Function (reusing `MAILER_WEBHOOK_URLS` + `MAILER_WEBHOOK_SECRET`), and unlocks their account once verified (`public.uom_verifications` enforces 1-to-1 uniqueness per `@uom.lk` email).
+   - **Path B — Direct `@uom.lk` email + password (`Create account`):**
+     - Students can also sign up directly with `name.25@uom.lk` + password, confirmed via the `send-email` Auth Hook, and can optionally link Google later in **You → Settings**.
+   - **Guest mode** stays active via the **Continue as guest** button on Sign In, Create Account, and the UoM verification gate.
+2. **Rs. 0 Auth & Verification Email Delivery (Multi-Gmail Failover)**:
+   - Both `supabase/functions/send-email/` (Auth Hook) and `supabase/functions/verify-uom/` (6-digit `@uom.lk` OTP) share `MAILER_WEBHOOK_URLS` + `MAILER_WEBHOOK_SECRET` with automatic Mailer 1 → Mailer 2 failover (200 free emails/day total).
+   - Admin accounts (`user_profiles.is_admin = true`), primary `@uom.lk` accounts, and `mora_private.auth_email_allowlist` entries bypass the extra `@uom.lk` OTP gate automatically.
 
 ---
 

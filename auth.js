@@ -63,6 +63,7 @@ function runAuthMutation(work) {
   return next;
 }
 let _passwordRecoveryActive = false;
+let _uomVerifyCache = null; // { userId, verified }
 const _recoveryLinkParams = new URLSearchParams(location.hash.slice(1));
 const _authSearchParams = new URLSearchParams(location.search);
 
@@ -74,6 +75,8 @@ function setAuthUser(user) {
     releaseV2HistoryEntries();
     authGeneration++;
     _passwordRecoveryActive = false;
+    _uomVerifyCache = null;
+    if (typeof closeUomVerifyModal === 'function') closeUomVerifyModal();
     userProfile = null;
     _learningSnapshotCache = null;
     _perfCache = {};
@@ -186,6 +189,7 @@ async function initAuth() {
         }
         if (needsRender) {
           window.dispatchEvent(new Event('mora-auth-ready'));
+          if (isLoggedIn()) checkUomVerification().catch(() => {});
         }
       }, 0);
     });
@@ -213,6 +217,9 @@ async function initAuth() {
     }
   } else if (_recoveryLinkParams.get('type') === 'recovery' && !session) {
     showAuthModal('reset', 'This recovery link could not be verified. Request a new link.');
+  }
+  if (isLoggedIn() && !_passwordRecoveryActive) {
+    checkUomVerification().catch(() => {});
   }
   window.dispatchEvent(new Event('mora-auth-ready'));
 }
@@ -2407,7 +2414,18 @@ function showAuthModal(mode = 'login', initialError = '', options = {}) {
       initialRemember: localStorage.getItem(AUTH_REMEMBER_KEY) !== '0',
       initialError,
       onClose: () => closeMoraAuthModal(),
-      onContinueGuest: guestMode ? () => { closeMoraAuthModal(); showGuestContinueConfirm(guestMode); } : undefined,
+      onContinueGuest: isGuest() ? () => {
+        if (guestMode) {
+          closeMoraAuthModal();
+          showGuestContinueConfirm(guestMode);
+        } else {
+          acceptGuestMode();
+          closeMoraAuthModal();
+          if (typeof state !== 'undefined' && state.screen === 'landing' && typeof navigateDesktopPage === 'function') {
+            navigateDesktopPage('dashboard');
+          }
+        }
+      } : undefined,
       onSignIn: input => submitAuth({ ...input, mode:'login' }),
       onSignUp: input => submitAuth({ ...input, mode:'signup' }),
       onGoogleAuth: async () => {
@@ -2444,6 +2462,100 @@ function showAuthModal(mode = 'login', initialError = '', options = {}) {
 window.isAuthRoutePath = isAuthRoutePath;
 window.closeMoraAuthModal = closeMoraAuthModal;
 window.showAuthModal = showAuthModal;
+
+function closeUomVerifyModal() {
+  const existing = typeof document !== 'undefined' ? document.getElementById('uomVerifyModal') : null;
+  if (existing) {
+    window.MoraAccount?.unmount(existing);
+    existing.remove();
+  }
+}
+
+async function _invokeVerifyUom(payload) {
+  const { data, error } = await _sb.functions.invoke('verify-uom', { body: payload });
+  if (error) {
+    let msg = error.message || 'Verification failed. Please try again.';
+    try {
+      const parsed = await error.context?.json?.();
+      if (parsed?.message) msg = parsed.message;
+    } catch (_) {}
+    throw Error(msg);
+  }
+  if (!data?.ok) {
+    throw Error(data?.message || 'Verification failed. Please try again.');
+  }
+  return data;
+}
+
+function showUomVerifyModal() {
+  if (typeof document === 'undefined' || !isLoggedIn() || _passwordRecoveryActive) return;
+  if (!window.MoraAccount?.mountUomVerifyGate) return;
+  if (document.getElementById('uomVerifyModal')) return;
+  closeMoraAuthModal({ fromPopstate: true });
+  const overlay = document.createElement('div');
+  overlay.id = 'uomVerifyModal';
+  overlay.className = 'mora-account';
+  document.body.appendChild(overlay);
+  const uid = getUserId();
+  window.MoraAccount.mountUomVerifyGate(overlay, {
+    accountEmail: authUser?.email || '',
+    displayName: getDisplayName(),
+    onSendCode: async uomEmail => _invokeVerifyUom({ action: 'send', uomEmail }),
+    onVerifyCode: async ({ uomEmail, code, batch }) => {
+      await _invokeVerifyUom({ action: 'verify', uomEmail, code, batch });
+      if (getUserId() === uid) _uomVerifyCache = { userId: uid, verified: true };
+      closeUomVerifyModal();
+      _learningSnapshotCache = null;
+      refreshUserProfileInBackground(true);
+      showAuthToast('UoM email verified!', 'success');
+    },
+    onContinueGuest: async () => {
+      closeUomVerifyModal();
+      await authSignOut();
+      acceptGuestMode();
+      if (typeof navigateDesktopPage === 'function') navigateDesktopPage('dashboard');
+    },
+    onSignOut: async () => {
+      closeUomVerifyModal();
+      await authSignOut();
+    }
+  });
+}
+
+async function checkUomVerification() {
+  if (isGuest() || _passwordRecoveryActive) {
+    closeUomVerifyModal();
+    return { verified: true };
+  }
+  const uid = getUserId(), generation = authGeneration;
+  if (_uomVerifyCache && _uomVerifyCache.userId === uid && _uomVerifyCache.verified) {
+    closeUomVerifyModal();
+    return { verified: true };
+  }
+  if (UOM_EMAIL_RE.test(String(authUser?.email || '').trim())) {
+    _uomVerifyCache = { userId: uid, verified: true };
+    closeUomVerifyModal();
+    return { verified: true };
+  }
+  if (typeof _sb?.rpc !== 'function') return { verified: true };
+  const { data, error } = await _sb.rpc('uom_verification_status');
+  if (generation !== authGeneration || uid !== getUserId()) return { verified: false };
+  if (error) {
+    return { verified: true };
+  }
+  if (data?.verified) {
+    _uomVerifyCache = { userId: uid, verified: true };
+    closeUomVerifyModal();
+    return data;
+  }
+  _uomVerifyCache = { userId: uid, verified: false };
+  showUomVerifyModal();
+  return data;
+}
+
+window.checkUomVerification = checkUomVerification;
+window.showUomVerifyModal = showUomVerifyModal;
+window.closeUomVerifyModal = closeUomVerifyModal;
 
 async function submitAuth({ mode, email, password, name, batch, rememberMe }) {
   const modal = document.getElementById('authModal');

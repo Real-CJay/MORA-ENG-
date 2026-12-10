@@ -293,3 +293,202 @@ test('auth.js: submitAuth enforces @uom.lk on signup, allows Batch 25, and authS
     /@uom\.lk/
   );
 });
+
+test('SQL migration (Google-first): allows Google signup, enforces 6-digit @uom.lk verification, uniqueness, and Batch 25 seed', async () => {
+  const db = new PGlite();
+  const googleUser = '30000000-0000-4000-8000-000000000001';
+  const secondGoogleUser = '30000000-0000-4000-8000-000000000002';
+  const uomUser = '30000000-0000-4000-8000-000000000003';
+  const adminUser = '30000000-0000-4000-8000-000000000004';
+  try {
+    await db.exec(`
+      create role anon;
+      create role authenticated;
+      create role service_role;
+      create role supabase_auth_admin;
+      create schema auth;
+      create schema mora_private;
+      grant usage on schema auth, mora_private to authenticated, service_role;
+      create table auth.users (
+        id uuid primary key,
+        email text,
+        raw_user_meta_data jsonb,
+        is_anonymous boolean not null default false
+      );
+      create table public.user_profiles (
+        id uuid primary key,
+        is_admin boolean not null default false
+      );
+      create function auth.uid() returns uuid language sql stable as
+        $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+      create function mora_private.require_admin_session() returns void language plpgsql as $$
+      begin
+        if auth.uid() is distinct from '${adminUser}'::uuid then raise exception 'ADMIN_REQUIRED' using errcode='42501'; end if;
+      end $$;
+      insert into auth.users values
+        ('${googleUser}', 'student@gmail.com', '{}', false),
+        ('${secondGoogleUser}', 'other@gmail.com', '{}', false),
+        ('${uomUser}', 'direct.25@uom.lk', '{}', false),
+        ('${adminUser}', 'owner@gmail.com', '{}', false);
+      insert into public.user_profiles values ('${adminUser}', true);
+    `);
+
+    await db.exec(read('supabase/migrations/20261204172539_student_intakes.sql'));
+    await db.exec(read('supabase/migrations/20261210121500_uom_auth_verification.sql'));
+    await db.exec(read('supabase/migrations/20261210143000_uom_google_first_verification.sql'));
+
+    // Hook now allows Google sign-in account creation smoothly
+    await db.exec('set role supabase_auth_admin');
+    const hookRes = (await db.query(
+      'select public.hook_before_user_created($1::jsonb) as res',
+      [JSON.stringify({ user: { email: 'brandnew@gmail.com' } })]
+    )).rows[0].res;
+    assert.deepEqual(hookRes, {});
+
+    // Check status for unverified Google user vs primary @uom.lk vs admin
+    const checkStatus = async uid => {
+      await db.exec('reset role');
+      await db.query("select set_config('request.jwt.claim.sub', $1, false)", [uid]);
+      await db.exec('set role authenticated');
+      return (await db.query('select public.uom_verification_status() as res')).rows[0].res;
+    };
+
+    assert.equal((await checkStatus(googleUser)).verified, false);
+    assert.equal((await checkStatus(uomUser)).verified, true);
+    assert.equal((await checkStatus(uomUser)).method, 'primary_email');
+    assert.equal((await checkStatus(adminUser)).verified, true);
+    assert.equal((await checkStatus(adminUser)).method, 'admin');
+
+    // Authenticated user CANNOT call service_role RPCs or insert directly into uom_verifications
+    await assert.rejects(
+      db.query("select public.uom_verification_create_code($1,'a.25@uom.lk','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',now()+interval '10 min')", [googleUser]),
+      /permission denied/
+    );
+    await assert.rejects(
+      db.query("insert into public.uom_verifications values ($1,'a.25@uom.lk')", [googleUser]),
+      /permission denied/
+    );
+
+    // Service role creates hashed code, rejects wrong code, accepts right code & seeds Batch 25
+    await db.exec('reset role; set role service_role');
+    const goodHash = 'a'.repeat(64);
+    const badHash = 'b'.repeat(64);
+    const created = (await db.query(
+      "select public.uom_verification_create_code($1, 'verified.25@uom.lk', $2, now() + interval '15 minutes') as res",
+      [googleUser, goodHash]
+    )).rows[0].res;
+    assert.equal(created.ok, true);
+
+    const wrongVerify = (await db.query(
+      "select public.uom_verification_verify_code($1, 'verified.25@uom.lk', $2, 25) as res",
+      [googleUser, badHash]
+    )).rows[0].res;
+    assert.equal(wrongVerify.ok, false);
+    assert.equal(wrongVerify.code, 'INVALID_CODE');
+
+    const rightVerify = (await db.query(
+      "select public.uom_verification_verify_code($1, 'verified.25@uom.lk', $2, 25) as res",
+      [googleUser, goodHash]
+    )).rows[0].res;
+    assert.equal(rightVerify.ok, true);
+    assert.equal(rightVerify.verified, true);
+    assert.equal(rightVerify.batch, 25);
+
+    // Second Google user cannot reuse the same @uom.lk email
+    const dupRes = (await db.query(
+      "select public.uom_verification_create_code($1, 'verified.25@uom.lk', $2, now() + interval '15 minutes') as res",
+      [secondGoogleUser, goodHash]
+    )).rows[0].res;
+    assert.equal(dupRes.ok, false);
+    assert.equal(dupRes.code, 'UOM_EMAIL_ALREADY_USED');
+
+    // Verified Google user now sees verified=true and Batch 25 saved
+    const postStatus = await checkStatus(googleUser);
+    assert.equal(postStatus.verified, true);
+    assert.equal(postStatus.method, 'uom_code');
+    assert.equal(postStatus.uomEmail, 'verified.25@uom.lk');
+    assert.deepEqual(
+      (await db.query('select batch from public.student_intakes')).rows,
+      [{ batch: 25 }]
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test('verify-uom core: authenticates JWT, sends 6-digit code via multi-Gmail failover, and verifies code', async () => {
+  const mod = await import('../supabase/functions/verify-uom/core.mjs');
+  const sentEmails = [];
+  let stored = null;
+  const handler = mod.createVerifyUomHandler({
+    origins: ['http://localhost:4173'],
+    mailerUrls: [
+      'https://script.google.com/macros/s/MAILER_1/exec',
+      'https://script.google.com/macros/s/MAILER_2/exec'
+    ],
+    mailerSecret: 'synthetic-mailer-secret',
+    codeGenerator: () => '739204',
+    authenticate: async token => {
+      if (token !== 'Bearer valid-jwt') throw new Error('BAD');
+      return { id: '30000000-0000-4000-8000-000000000001', displayName: 'Januda' };
+    },
+    createCodeRpc: async params => {
+      stored = params;
+      return { ok: true, uomEmail: params.p_uom_email };
+    },
+    verifyCodeRpc: async params => {
+      if (!stored || stored.p_code_hash !== params.p_code_hash) return { ok: false, code: 'INVALID_CODE' };
+      return { ok: true, verified: true, uomEmail: params.p_uom_email, batch: params.p_batch };
+    },
+    fetchFn: async (url, init) => {
+      sentEmails.push({ url, body: JSON.parse(init.body) });
+      if (url.includes('MAILER_1')) return new Response(JSON.stringify({ ok: false }), { status: 200 });
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+  });
+
+  // CORS preflight succeeds without JWT
+  const preflight = await handler(new Request('https://edge.local/verify-uom', {
+    method: 'OPTIONS',
+    headers: { Origin: 'http://localhost:4173' }
+  }));
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), 'http://localhost:4173');
+
+  // Unauthenticated request rejected with 401
+  const noAuth = await handler(new Request('https://edge.local/verify-uom', {
+    method: 'POST',
+    headers: { Origin: 'http://localhost:4173', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'send', uomEmail: 'student.25@uom.lk' })
+  }));
+  assert.equal(noAuth.status, 401);
+
+  // Send code succeeds via failover Mailer 1 -> Mailer 2
+  const sendRes = await handler(new Request('https://edge.local/verify-uom', {
+    method: 'POST',
+    headers: { Origin: 'http://localhost:4173', Authorization: 'Bearer valid-jwt', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'send', uomEmail: 'student.25@uom.lk' })
+  }));
+  assert.equal(sendRes.status, 200);
+  assert.equal(sentEmails.length, 2);
+  assert.match(sentEmails[1].body.subject, /739204/);
+
+  // Wrong code rejected with 400
+  const badVerify = await handler(new Request('https://edge.local/verify-uom', {
+    method: 'POST',
+    headers: { Origin: 'http://localhost:4173', Authorization: 'Bearer valid-jwt', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'verify', uomEmail: 'student.25@uom.lk', code: '000000', batch: 25 })
+  }));
+  assert.equal(badVerify.status, 400);
+
+  // Right code verified with 200
+  const okVerify = await handler(new Request('https://edge.local/verify-uom', {
+    method: 'POST',
+    headers: { Origin: 'http://localhost:4173', Authorization: 'Bearer valid-jwt', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'verify', uomEmail: 'student.25@uom.lk', code: '739204', batch: 25 })
+  }));
+  assert.equal(okVerify.status, 200);
+  const okJson = await okVerify.json();
+  assert.equal(okJson.verified, true);
+  assert.equal(okJson.batch, 25);
+});

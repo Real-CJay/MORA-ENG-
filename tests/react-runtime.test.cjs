@@ -51,21 +51,44 @@ test('account, modules, and question-help bundles execute cleanly against shared
     assert.ok(window.MoraReactRuntime.ReactDOMClient?.createRoot, 'ReactDOMClient.createRoot missing');
     assert.ok(window.MoraReactRuntime.ReactJSXRuntime?.jsx, 'ReactJSXRuntime.jsx missing');
 
-    // Verify account bundle (SignIn + WelcomeGuide)
+    // Verify account bundle (SignIn + UomVerifyGate + WelcomeGuide)
     const authHost = window.document.createElement('div');
     window.document.body.append(authHost);
-    window.MoraAccount.mountSignIn(authHost, { onClose() {}, onGoogleAuth() {} });
+    let guestClicks = 0;
+    window.MoraAccount.mountSignIn(authHost, { onClose() {}, onGoogleAuth() {}, onContinueGuest() { guestClicks++; } });
     await new Promise(resolve => setTimeout(resolve, 25));
     const authDialog = authHost.shadowRoot?.querySelector('dialog');
     assert.ok(authDialog, 'mountSignIn did not render dialog inside shadow root');
     assert.match(authDialog.textContent, /Continue with Google/);
+    const guestBtn = [...authDialog.querySelectorAll('button')].find(b => b.textContent.trim() === 'Continue as guest');
+    assert.ok(guestBtn, 'Continue as guest button missing on Sign in');
+    guestBtn.click();
+    assert.equal(guestClicks, 1);
     const createTab = [...authDialog.querySelectorAll('button')].find(b => b.textContent.trim() === 'Create account');
     assert.ok(createTab, 'Create account tab missing');
     createTab.click();
     await new Promise(resolve => setTimeout(resolve, 25));
-    assert.doesNotMatch(authDialog.textContent, /Continue with Google/);
+    assert.match(authDialog.textContent, /Continue with Google/);
     assert.match(authDialog.textContent, /@uom\.lk required/);
+    assert.match(authDialog.textContent, /Continue as guest/);
     window.MoraAccount.unmount(authHost);
+
+    const gateHost = window.document.createElement('div');
+    window.document.body.append(gateHost);
+    window.MoraAccount.mountUomVerifyGate(gateHost, {
+      accountEmail: 'student@gmail.com',
+      displayName: 'Student',
+      onSendCode: async () => ({ cooldown: 45 }),
+      onVerifyCode: async () => {},
+      onContinueGuest: () => {},
+      onSignOut: () => {}
+    });
+    await new Promise(resolve => setTimeout(resolve, 25));
+    const gateDialog = gateHost.shadowRoot?.querySelector('dialog');
+    assert.ok(gateDialog, 'mountUomVerifyGate did not render dialog inside shadow root');
+    assert.match(gateDialog.textContent, /Verify your @uom\.lk email/);
+    assert.match(gateDialog.textContent, /Continue as guest/);
+    window.MoraAccount.unmount(gateHost);
 
     const welcomeHost = window.document.createElement('div');
     window.document.body.append(welcomeHost);
