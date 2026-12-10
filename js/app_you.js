@@ -7,7 +7,7 @@
   let pendingIntake = null;
   const intakeMissingKey = () => typeof SUPABASE_URL === 'string' && SUPABASE_URL ? 'mora_unapplied_intake_v1:' + SUPABASE_URL : '';
   const buckets = ['pastUnit', 'pastPaper', 'targetNormal', 'targetHard'];
-  const intakeOptions = [21, 22, 23, 24];
+  const intakeOptions = [21, 22, 23, 24, 25];
 
   function moduleLocations(key) {
     const locations = new Map();

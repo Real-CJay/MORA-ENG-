@@ -526,7 +526,7 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
                         ariaLabelledBy="mora-batch-select-label"
                         value={settings.batch}
                         placeholder="Select batch"
-                        options={(['Batch 24', 'Batch 23', 'Batch 22', 'Batch 21'] as BatchOption[]).map((b) => ({
+                        options={(['Batch 25', 'Batch 24', 'Batch 23', 'Batch 22', 'Batch 21'] as BatchOption[]).map((b) => ({
                           value: b,
                           label: b
                         }))}
@@ -597,7 +597,7 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
                         <div className="text-xs text-[rgba(0,0,0,0.5)]">
                           {settings.googleConnected
                             ? googleEmail ? `Connected as ${googleEmail}` : 'Connected'
-                            : 'Not connected'}
+                            : 'Not connected · link for 1-click sign-in'}
                         </div>
                       </div>
                     </div>

@@ -54,9 +54,17 @@ test('account, modules, and question-help bundles execute cleanly against shared
     // Verify account bundle (SignIn + WelcomeGuide)
     const authHost = window.document.createElement('div');
     window.document.body.append(authHost);
-    window.MoraAccount.mountSignIn(authHost, { onClose() {} });
+    window.MoraAccount.mountSignIn(authHost, { onClose() {}, onGoogleAuth() {} });
     await new Promise(resolve => setTimeout(resolve, 25));
-    assert.ok(authHost.shadowRoot?.querySelector('dialog'), 'mountSignIn did not render dialog inside shadow root');
+    const authDialog = authHost.shadowRoot?.querySelector('dialog');
+    assert.ok(authDialog, 'mountSignIn did not render dialog inside shadow root');
+    assert.match(authDialog.textContent, /Continue with Google/);
+    const createTab = [...authDialog.querySelectorAll('button')].find(b => b.textContent.trim() === 'Create account');
+    assert.ok(createTab, 'Create account tab missing');
+    createTab.click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.doesNotMatch(authDialog.textContent, /Continue with Google/);
+    assert.match(authDialog.textContent, /@uom\.lk required/);
     window.MoraAccount.unmount(authHost);
 
     const welcomeHost = window.document.createElement('div');

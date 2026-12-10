@@ -6,6 +6,7 @@ const SUPABASE_URL  = 'https://zjjvtqcuaqyccxdklvbs.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpqanZ0cWN1YXF5Y2N4ZGtsdmJzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyMTE4OTIsImV4cCI6MjA5NTc4Nzg5Mn0.B7Hqy5w0HZlJZZAtAnoxztaZsl7qIUdRdigCiHWR90M';
 
 const AUTH_REMEMBER_KEY = 'eq_auth_remember_me';
+const UOM_EMAIL_RE = /^[a-z0-9._%+-]+@uom\.lk$/i;
 const GUEST_ID_KEY = 'mora_guest_id_v1';
 const GUEST_SESSIONS_KEY = 'mora_guest_quiz_sessions_v1';
 const GUEST_ACCEPTED_KEY = 'mora_guest_mode_accepted_v1';
@@ -63,6 +64,7 @@ function runAuthMutation(work) {
 }
 let _passwordRecoveryActive = false;
 const _recoveryLinkParams = new URLSearchParams(location.hash.slice(1));
+const _authSearchParams = new URLSearchParams(location.search);
 
 function setAuthUser(user) {
   if (authUser?.id !== user?.id) {
@@ -195,8 +197,20 @@ async function initAuth() {
   if (isLoggedIn() && !_passwordRecoveryActive && typeof document !== 'undefined' && document.getElementById('authModal') && isAuthRoutePath(location.pathname)) {
     closeMoraAuthModal();
   }
-  if (_recoveryLinkParams.has('error')) {
-    showAuthModal('reset', 'This link is invalid or expired. Request a new password reset link.');
+  if (_recoveryLinkParams.has('error') || _authSearchParams.has('error')) {
+    const errParams = _recoveryLinkParams.has('error') ? _recoveryLinkParams : _authSearchParams;
+    const errCode = errParams.get('error_code') || errParams.get('error') || '';
+    const errDesc = errParams.get('error_description') || '';
+    const linkType = errParams.get('type') || '';
+    if (linkType === 'recovery' || errCode === 'otp_expired') {
+      showAuthModal('reset', 'This link is invalid or expired. Request a new password reset link.');
+    } else {
+      showAuthModal('login', _friendlyAuthError({ message: errDesc || errCode }));
+    }
+    if (canUseAuthHistory()) {
+      const cleanUrl = (location.pathname || '/');
+      history.replaceState(history.state || {}, '', cleanUrl);
+    }
   } else if (_recoveryLinkParams.get('type') === 'recovery' && !session) {
     showAuthModal('reset', 'This recovery link could not be verified. Request a new link.');
   }
@@ -416,7 +430,10 @@ async function authSignUp(email, password, displayName, intakeBatch) {
   return runAuthMutation(async () => {
   const { data, error } = await _sb.auth.signUp({
     email, password,
-    options: { data: { display_name: displayName, ...(intakeBatch ? { intake_batch: intakeBatch } : {}) } }
+    options: {
+      emailRedirectTo: window.location.origin + '/',
+      data: { display_name: displayName, ...(intakeBatch ? { intake_batch: intakeBatch } : {}) }
+    }
   });
   if (error) throw error;
   return data;
@@ -455,6 +472,19 @@ async function authResetPassword(email) {
     redirectTo: window.location.origin + '/'
   });
   if (error) throw error;
+}
+
+// ── Google OAuth sign-in (for accounts already linked to Google in Settings) ─
+async function authSignInWithGoogle() {
+  window.MoraAdminSecurity?.reset();
+  return runAuthMutation(async () => {
+    const { data, error } = await _sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin + '/', skipBrowserRedirect: true }
+    });
+    if (error || !data?.url) throw error || Error('Google sign-in is unavailable right now.');
+    window.location.assign(data.url);
+  });
 }
 
 // ── Answer History (Supabase version) ────────────────────────────────────────
@@ -1131,6 +1161,15 @@ function _friendlyAuthError(err) {
   }
   if (text.toLowerCase().includes('email not confirmed')) {
     return 'Please confirm your email first, then sign in.';
+  }
+  if (text.toLowerCase().includes('@uom.lk') || text.toLowerCase().includes('university of moratuwa')) {
+    return text;
+  }
+  if (text.toLowerCase().includes('identity_already_exists') || text.toLowerCase().includes('already linked')) {
+    return 'This Google account is already linked to another Mora account.';
+  }
+  if (text.toLowerCase().includes('manual_linking_disabled')) {
+    return 'Google account linking is not enabled yet.';
   }
   return text || 'Something went wrong.';
 }
@@ -2371,6 +2410,10 @@ function showAuthModal(mode = 'login', initialError = '', options = {}) {
       onContinueGuest: guestMode ? () => { closeMoraAuthModal(); showGuestContinueConfirm(guestMode); } : undefined,
       onSignIn: input => submitAuth({ ...input, mode:'login' }),
       onSignUp: input => submitAuth({ ...input, mode:'signup' }),
+      onGoogleAuth: async () => {
+        try { await authSignInWithGoogle(); }
+        catch (error) { throw Error(_friendlyAuthError(error)); }
+      },
       onResetPassword: async email => {
         try { await authResetPassword(email); }
         catch (error) { throw Error(_friendlyAuthError(error)); }
@@ -2408,8 +2451,11 @@ async function submitAuth({ mode, email, password, name, batch, rememberMe }) {
   if (!email || !password) throw Error('Please fill in all required fields.');
 
   if (mode === 'signup') {
+    if (!UOM_EMAIL_RE.test(String(email || '').trim())) {
+      throw Error('Please sign up with your @uom.lk university email (e.g. name.25@uom.lk).');
+    }
     if (!name) throw Error('Please enter a display name.');
-    if (![21,22,23,24].includes(intakeBatch)) throw Error('Choose your intake batch.');
+    if (![21,22,23,24,25].includes(intakeBatch)) throw Error('Choose your intake batch.');
   }
 
   if (mode === 'login') {

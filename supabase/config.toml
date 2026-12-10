@@ -15,3 +15,9 @@ enabled = true
 verify_jwt = true
 # The handler also verifies the user with Auth; service-only RPCs grade/save.
 entrypoint = "./functions/offline-grade/index.js"
+
+[functions.send-email]
+enabled = true
+# Supabase Send Email Auth Hook authenticates via Standard Webhooks HMAC signature, not a user JWT.
+verify_jwt = false
+entrypoint = "./functions/send-email/index.js"

@@ -2,7 +2,7 @@ import React, { useId } from 'react';
 
 export type SettingsSectionId = 'account' | 'quiz' | 'notifications' | 'data';
 
-export type BatchOption = 'Batch 24' | 'Batch 23' | 'Batch 22' | 'Batch 21';
+export type BatchOption = 'Batch 25' | 'Batch 24' | 'Batch 23' | 'Batch 22' | 'Batch 21';
 export type SemesterOption = `Semester ${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
 export type SmartPracticeFocus = 'weak-areas' | 'balanced' | 'past-papers';
 export type AvatarCategory = 'all' | 'anime' | 'comic' | 'critters' | 'vibes';

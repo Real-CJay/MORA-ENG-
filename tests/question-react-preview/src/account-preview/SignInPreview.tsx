@@ -21,9 +21,17 @@ const moraWordmark = '/assets/mora-design/v1/mora-crest.webp';
 // ============================================================================
 
 export type AuthMode = 'signin' | 'signup' | 'forgot' | 'recovery';
-export const previewBatches = ['Batch 24', 'Batch 23', 'Batch 22', 'Batch 21'] as const;
+export const previewBatches = ['Batch 25', 'Batch 24', 'Batch 23', 'Batch 22', 'Batch 21'] as const;
 export type BatchOption = typeof previewBatches[number];
 export type PreviewTopicKey = 'math' | 'cs' | 'fluid';
+
+const UOM_EMAIL_RE = /^[a-z0-9._%+-]+@uom\.lk$/i;
+function inferUomBatch(value: string): BatchOption | '' {
+  const match = /\.([0-9]{2})@uom\.lk$/i.exec(value.trim());
+  if (!match) return '';
+  const candidate = `Batch ${match[1]}` as BatchOption;
+  return (previewBatches as readonly string[]).includes(candidate) ? candidate : '';
+}
 
 export interface MoraSignInProps {
   /** Callback invoked when the user submits valid sign-in credentials */
@@ -450,6 +458,11 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
 
     if (mode === 'signup') {
       const displayName = name.trim();
+      if (onClose && !UOM_EMAIL_RE.test(address)) {
+        setStatusMsg(null);
+        setErrorMsg('Please sign up with your @uom.lk university email (e.g. name.25@uom.lk).');
+        return;
+      }
       if (displayName.length < 2 || !batch) {
         setStatusMsg(null);
         setErrorMsg(!batch ? 'Choose your intake batch.' : 'Enter your display name.');
@@ -605,20 +618,21 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             </p>
           </div>
 
-          {/* Google Quick Auth */}
-          {!resetting && onGoogleAuth ? (
+          {/* Google Quick Auth (Sign in only — new accounts must verify @uom.lk first) */}
+          {mode === 'signin' && onGoogleAuth ? (
             <div className="mb-6">
               <button
                 type="button"
                 disabled={isSubmitting}
-                onClick={() => void runAction(() => onGoogleAuth?.(), 'Demo Google sign-in complete.')}
+                onClick={() => void runAction(() => onGoogleAuth?.(), onClose ? '' : 'Demo Google sign-in complete.')}
                 className="w-full py-3 px-4 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] hover:shadow-xs text-sm font-medium text-[#140404] flex items-center justify-center gap-2.5 transition-all cursor-pointer"
               >
                 <GoogleLogoSVG />
-                <span>
-                  {mode === 'signin' ? 'Continue with Google' : 'Sign up with Google'}
-                </span>
+                <span>Continue with Google</span>
               </button>
+              <p className="mt-2 text-center text-[11px] text-[rgba(0,0,0,0.48)]">
+                For accounts already linked to Google in Settings
+              </p>
 
               <div className="relative my-6 flex items-center justify-center">
                 <div className="w-full border-t border-[rgba(0,0,0,0.08)]" />
@@ -671,9 +685,14 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             ) : null}
 
             {mode !== 'recovery' && <div>
-              <label htmlFor="preview-email" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1.5">
-                Email
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="preview-email" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
+                  {mode === 'signup' ? 'UoM email' : 'Email'}
+                </label>
+                {mode === 'signup' ? (
+                  <span className="text-[11px] text-[rgba(0,0,0,0.45)]">@uom.lk required</span>
+                ) : null}
+              </div>
               <div className="relative">
                 <Mail className="w-4 h-4 text-[rgba(0,0,0,0.38)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -681,8 +700,15 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                   id="preview-email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@uom.lk"
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setEmail(next);
+                    if (mode === 'signup' && !batch) {
+                      const inferred = inferUomBatch(next);
+                      if (inferred) setBatch(inferred);
+                    }
+                  }}
+                  placeholder={mode === 'signup' ? 'name.25@uom.lk' : 'you@uom.lk'}
                   autoComplete="email"
                   className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
                 />
