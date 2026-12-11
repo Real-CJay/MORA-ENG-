@@ -6,6 +6,7 @@
 @source "./SignInPreview.tsx";
 @source "./WelcomeGuide.tsx";
 @source "./PreviewDialog.tsx";
+@source "./GuestAccountPrompt.tsx";
 
 body {
   background: #fff;
@@ -134,6 +135,58 @@ body:has(.preview-dialog[open]) { overflow: hidden; }
 }
 
 .animate-float-slow { animation: float-slow 4.2s ease-in-out infinite; }
+
+@keyframes moraBackdropIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes moraModalPopIn {
+  0% { opacity: 0; transform: scale(0.95) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes moraBenefitPulse {
+  0% {
+    border-color: #EFEFF2;
+    box-shadow: 0 0 0 0 rgba(30, 168, 70, 0);
+    transform: translateY(0);
+  }
+  45% {
+    border-color: rgba(30, 168, 70, 0.42);
+    box-shadow: 0 4px 14px rgba(30, 168, 70, 0.08), 0 0 0 3px rgba(30, 168, 70, 0.08);
+    transform: translateY(-1px);
+  }
+  100% {
+    border-color: #E6E8EC;
+    box-shadow: 0 2px 8px rgba(20, 4, 4, 0.02);
+    transform: translateY(0);
+  }
+}
+@keyframes moraCheckCirclePop {
+  0% { transform: scale(0.55); opacity: 0.2; }
+  60% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes moraCheckStrokeDraw {
+  0% { stroke-dashoffset: 16; }
+  100% { stroke-dashoffset: 0; }
+}
+.mora-backdrop {
+  animation: moraBackdropIn 0.45s ease-out both;
+}
+.mora-modal-pop {
+  animation: moraModalPopIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mora-benefit-checked {
+  animation: moraBenefitPulse 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.mora-check-pop {
+  animation: moraCheckCirclePop 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mora-check-draw {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  animation: moraCheckStrokeDraw 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.22s forwards;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

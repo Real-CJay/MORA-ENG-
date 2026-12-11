@@ -679,3 +679,52 @@ test('quiz_app.js defines top-level loadExternalScript and maps array output fro
   assert.match(src, /const builtModules = window\.MoraEnrolledDashboard\.build\(enrollment, source, semesterEnrollment\) \|\| \[\]/);
   assert.match(src, /function isPendingId\(pending, id\)/);
 });
+
+test('MoraAccount.mountGuestAccountModal renders exact JoinSemesterModal with real Mora crest and callbacks', async () => {
+  const dom = new JSDOM('<!doctype html><body><div id="guestHost"></div></body>', {
+    url: 'http://127.0.0.1:4173/',
+    runScripts: 'outside-only'
+  });
+  const { window } = dom;
+  try {
+    const ctx = dom.getInternalVMContext();
+    vm.runInContext(fs.readFileSync(path.join(bundleDir, 'react-runtime.min.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(path.join(bundleDir, 'account.min.js'), 'utf8'), ctx);
+    assert.equal(typeof window.MoraAccount.mountGuestAccountModal, 'function');
+
+    const host = window.document.getElementById('guestHost');
+    const events = [];
+    window.MoraAccount.mountGuestAccountModal(host, {
+      isOpen: true,
+      reason: 'join-semester',
+      onClose: () => events.push('close'),
+      onCreateAccount: () => events.push('signup'),
+      onSignIn: () => events.push('signin')
+    });
+    await new Promise(resolve => setTimeout(resolve, 25));
+
+    const root = host.shadowRoot;
+    assert.ok(root, 'mountGuestAccountModal should render inside open Shadow DOM');
+    const crest = root.querySelector('img[src="/assets/mora-design/v1/activity-crest.webp"]');
+    assert.ok(crest, 'GuestAccountPrompt must render real Mora crest image');
+    assert.match(root.textContent || '', /Join your semester on MORA/);
+    assert.match(root.textContent || '', /Free for UoM undergraduates/);
+    assert.equal(root.querySelectorAll('ul li').length, 4, 'GuestAccountPrompt should render 4 benefit rows');
+
+    root.querySelector('[data-guest-prompt-signup]').click();
+    root.querySelector('[data-guest-prompt-signin]').click();
+    root.querySelector('[data-guest-prompt-close]').click();
+    assert.deepEqual(events, ['signup', 'signin', 'close']);
+
+    window.MoraAccount.mountGuestAccountModal(host, {
+      isOpen: true,
+      reason: 'quiz-complete',
+      onClose: () => events.push('close2')
+    });
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.match(root.textContent || '', /Save your score & unlock full insights/);
+    window.MoraAccount.unmount(host);
+  } finally {
+    window.close();
+  }
+});

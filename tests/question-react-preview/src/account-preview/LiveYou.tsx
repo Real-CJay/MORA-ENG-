@@ -4,6 +4,7 @@ import { PreviewDialog } from './PreviewDialog';
 import { BuiltInAvatarGlyph, SmartPracticePrismIllustration, isBuiltInAvatar, type BatchOption, type MoraSettingsProps, type MoraSettingsState } from './avatarGlyphs';
 import { MoraSelect } from './MoraSelect';
 import { previewBatches } from './SignInPreview';
+import { GuestAccountPrompt } from './GuestAccountPrompt';
 
 type Attempt = { completed_at: string; score: number; total: number; time_taken: number; manual_total?: number; manual_completed?: number };
 type Flagged = { id: string; title: string; subject: string; module: string; canPractice: boolean };
@@ -300,7 +301,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=252';
+    script.src = '/vendor/react-question/settings.min.js?v=253';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -501,59 +502,14 @@ export function LiveYou(props: LiveYouProps) {
       </div>
 
       {/* Crisp centered account prompt overlay */}
-      <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-white/35 backdrop-blur-[2px]">
-        <section
-          role="dialog"
-          aria-modal="false"
-          aria-labelledby="you-guest-prompt-title"
-          className="w-full max-w-[440px] rounded-[28px] bg-white border border-[rgba(0,0,0,0.09)] shadow-[0_24px_64px_rgba(20,4,4,0.14)] p-7 sm:p-8 text-left space-y-5"
-        >
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EAFAEE] border border-[#D4F5DD] text-[11px] font-semibold text-[#008A5E]">
-            Free for UoM Undergraduates
-          </span>
-          <div>
-            <h1 id="you-guest-prompt-title" className="text-[24px] sm:text-[26px] font-semibold tracking-[-0.5px] leading-tight text-[#140404]">
-              {props.screen === 'profile' ? 'Sign in to manage Settings' : 'Track your progress on Mora Quiz'}
-            </h1>
-            <p className="mt-2 text-sm text-[#666666] leading-relaxed">
-              Create a free account to unlock your personal study dashboard and keep everything synced.
-            </p>
-          </div>
-          <ul className="space-y-2.5 text-sm text-[#2A2A2A]">
-            {[
-              'Save quiz scores, coverage & full past paper history',
-              'Smart Practice targeting your weakest topics first',
-              'Daily streaks, achievements & Batch League standings',
-              'Flagged questions synced across all your devices'
-            ].map(item => (
-              <li key={item} className="flex items-start gap-2.5">
-                <span className="mt-0.5 w-5 h-5 rounded-full bg-[#EAFAEE] text-[#008A5E] inline-flex items-center justify-center shrink-0">
-                  <Check size={12} strokeWidth={3} aria-hidden="true" />
-                </span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="pt-1 flex flex-col gap-2.5">
-            <button
-              type="button"
-              data-you-guest-signup=""
-              onClick={() => (props.signUp ? props.signUp() : props.signIn())}
-              className="w-full py-3 px-6 rounded-[54px] bg-[#140404] hover:bg-[#1f1212] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <span>Create free account</span>
-              <ArrowRight size={15} className="text-[#2ac852]" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              data-you-guest-signin=""
-              onClick={props.signIn}
-              className="w-full py-2.5 px-5 rounded-[54px] bg-white hover:bg-[#F7F7F8] border border-[rgba(0,0,0,0.14)] text-[#140404] text-sm font-medium transition-colors cursor-pointer"
-            >
-              Sign in
-            </button>
-          </div>
-        </section>
+      <div className="absolute inset-0 z-40 flex items-start sm:items-center justify-center p-4 pt-8 sm:p-6 bg-white/30 backdrop-blur-[2px]">
+        <GuestAccountPrompt
+          isOpen
+          inline
+          reason={props.screen === 'profile' ? 'settings' : 'you'}
+          onCreateAccount={() => (props.signUp ? props.signUp() : props.signIn())}
+          onSignIn={props.signIn}
+        />
       </div>
     </main>
   );
