@@ -247,6 +247,7 @@ test('auth.js: submitAuth enforces @uom.lk on signup, allows Batch 25, and authS
     _sb: {
       auth: {
         signUp: async args => { signedUp.push(args); return { data: { user: { id: 'u1' }, session: null }, error: null }; },
+        signInWithOtp: async args => { signedUp.push(args); return { data: { user: null, session: null }, error: null }; },
         signInWithPassword: async args => { signedIn.push(args); return { data: { user: { id: 'u2' } }, error: null }; },
         signInWithOAuth: async args => ({ data: { url: 'https://accounts.google.com/o/oauth2/v2/auth?provider=' + args.provider }, error: null })
       }
@@ -267,14 +268,14 @@ test('auth.js: submitAuth enforces @uom.lk on signup, allows Batch 25, and authS
 
   // Rejects non-@uom.lk on signup
   await assert.rejects(
-    ctx.submitAuth({ mode: 'signup', email: 'student@gmail.com', password: 'password123', name: 'Student', batch: 'Batch 25' }),
+    ctx.submitAuth({ mode: 'signup', email: 'student@gmail.com', name: 'Student', batch: 'Batch 25' }),
     /@uom\.lk/
   );
   assert.equal(signedUp.length, 0);
 
-  // Accepts @uom.lk + Batch 25 on signup
-  const msg = await ctx.submitAuth({ mode: 'signup', email: 'student.25@uom.lk', password: 'password123', name: 'Student', batch: 'Batch 25' });
-  assert.match(msg, /Account created/);
+  // Accepts passwordless @uom.lk + Batch 25 on signup (returns needsCode=true)
+  const signupRes = await ctx.submitAuth({ mode: 'signup', email: 'student.25@uom.lk', name: 'Student', batch: 'Batch 25' });
+  assert.equal(signupRes.needsCode, true);
   assert.equal(signedUp.length, 1);
   assert.equal(signedUp[0].options.data.intake_batch, 25);
 

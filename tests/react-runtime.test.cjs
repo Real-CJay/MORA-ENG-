@@ -51,7 +51,7 @@ test('account, modules, and question-help bundles execute cleanly against shared
     assert.ok(window.MoraReactRuntime.ReactDOMClient?.createRoot, 'ReactDOMClient.createRoot missing');
     assert.ok(window.MoraReactRuntime.ReactJSXRuntime?.jsx, 'ReactJSXRuntime.jsx missing');
 
-    // Verify account bundle (SignIn + UomVerifyGate + WelcomeGuide)
+    // Verify account bundle (SignIn + passwordless Create Account + Google onboarding + WelcomeGuide)
     const authHost = window.document.createElement('div');
     window.document.body.append(authHost);
     let guestClicks = 0;
@@ -68,27 +68,35 @@ test('account, modules, and question-help bundles execute cleanly against shared
     assert.ok(createTab, 'Create account tab missing');
     createTab.click();
     await new Promise(resolve => setTimeout(resolve, 25));
-    assert.match(authDialog.textContent, /Continue with Google/);
-    assert.match(authDialog.textContent, /@uom\.lk required/);
-    assert.match(authDialog.textContent, /Continue as guest/);
+    // Create account has ONLY Display name, UoM email, Intake batch dropdown — no password, no Google, no guest, no "Already have an account?"
+    assert.doesNotMatch(authDialog.textContent, /Continue with Google/);
+    assert.doesNotMatch(authDialog.textContent, /Continue as guest/);
+    assert.doesNotMatch(authDialog.textContent, /Already have an account/);
+    assert.doesNotMatch(authDialog.textContent, /Confirm password/);
+    assert.equal(authDialog.querySelector('input[type="password"]'), null);
+    assert.match(authDialog.textContent, /Display name/);
+    assert.match(authDialog.textContent, /UoM email/);
+    assert.match(authDialog.textContent, /Your intake batch/);
     window.MoraAccount.unmount(authHost);
 
-    const gateHost = window.document.createElement('div');
-    window.document.body.append(gateHost);
-    window.MoraAccount.mountUomVerifyGate(gateHost, {
-      accountEmail: 'student@gmail.com',
-      displayName: 'Student',
-      onSendCode: async () => ({ cooldown: 45 }),
-      onVerifyCode: async () => {},
-      onContinueGuest: () => {},
-      onSignOut: () => {}
+    // Google onboarding opens Create account with connected email badge and no close button
+    const onboardHost = window.document.createElement('div');
+    window.document.body.append(onboardHost);
+    window.MoraAccount.mountSignIn(onboardHost, {
+      googleOnboarding: true,
+      initialName: 'C Jay',
+      connectedEmail: 'student@gmail.com',
+      onSignUp: async () => ({ needsCode: true, cooldown: 45 }),
+      onVerifySignUpCode: async () => {},
+      onSignOutOnboarding: () => {}
     });
     await new Promise(resolve => setTimeout(resolve, 25));
-    const gateDialog = gateHost.shadowRoot?.querySelector('dialog');
-    assert.ok(gateDialog, 'mountUomVerifyGate did not render dialog inside shadow root');
-    assert.match(gateDialog.textContent, /Verify your @uom\.lk email/);
-    assert.match(gateDialog.textContent, /Continue as guest/);
-    window.MoraAccount.unmount(gateHost);
+    const onboardDialog = onboardHost.shadowRoot?.querySelector('dialog');
+    assert.ok(onboardDialog, 'Google onboarding did not render dialog');
+    assert.match(onboardDialog.textContent, /student@gmail\.com/);
+    assert.match(onboardDialog.textContent, /Start your study space/);
+    assert.equal(onboardDialog.querySelector('input[type="password"]'), null);
+    window.MoraAccount.unmount(onboardHost);
 
     const welcomeHost = window.document.createElement('div');
     window.document.body.append(welcomeHost);

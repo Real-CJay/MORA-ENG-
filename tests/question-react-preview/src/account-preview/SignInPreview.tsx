@@ -11,7 +11,9 @@ import {
   Lock,
   User,
   TrendingUp,
-  CheckCircle2
+  CheckCircle2,
+  KeyRound,
+  RefreshCw
 } from 'lucide-react';
 import { MoraSelect } from './MoraSelect';
 const moraWordmark = '/assets/mora-design/v1/mora-crest.webp';
@@ -36,13 +38,19 @@ function inferUomBatch(value: string): BatchOption | '' {
 export interface MoraSignInProps {
   /** Callback invoked when the user submits valid sign-in credentials */
   onSignIn?: (payload: { email: string; password: string; rememberMe: boolean }) => Promise<string | void> | string | void;
-  /** Callback invoked when the user creates a new account */
-  onSignUp?: (payload: { name: string; email: string; password: string; batch: BatchOption }) => Promise<string | void> | string | void;
+  /** Callback invoked when the user creates a new passwordless account (or completes Google onboarding) */
+  onSignUp?: (payload: { name: string; email: string; batch: BatchOption }) => Promise<{ needsCode?: boolean; message?: string; cooldown?: number } | string | void> | string | void;
+  /** Callback invoked when the user submits the 6-digit @uom.lk verification code */
+  onVerifySignUpCode?: (payload: { name: string; email: string; code: string; batch: BatchOption }) => Promise<void> | void;
   /** Callback invoked when the user requests a password reset */
   onResetPassword?: (email: string) => Promise<void> | void;
   onRecoverPassword?: (password: string) => Promise<void>;
   onClose?: () => void;
   onContinueGuest?: () => void;
+  onSignOutOnboarding?: () => Promise<void> | void;
+  googleOnboarding?: boolean;
+  initialName?: string;
+  connectedEmail?: string;
   initialMode?: AuthMode;
   initialRemember?: boolean;
   initialError?: string;
@@ -377,31 +385,38 @@ const InteractiveStemShowcase: React.FC = () => {
 export const MoraSignIn: React.FC<MoraSignInProps> = ({
   onSignIn,
   onSignUp,
+  onVerifySignUpCode,
   onResetPassword,
   onGoogleAuth,
   onRecoverPassword,
   onClose,
   onContinueGuest,
+  onSignOutOnboarding,
+  googleOnboarding = false,
+  initialName = '',
+  connectedEmail = '',
   initialMode = 'signin',
   initialRemember = true,
   initialError = ''
 }) => {
-  const [mode, setMode] = useState<AuthMode>(initialMode);
-  const [name, setName] = useState<string>('');
+  const [mode, setMode] = useState<AuthMode>(googleOnboarding ? 'signup' : initialMode);
+  const [name, setName] = useState<string>(initialName);
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [batch, setBatch] = useState<BatchOption | ''>('');
   const [rememberMe, setRememberMe] = useState<boolean>(initialRemember);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [confirmation, setConfirmation] = useState('');
+  const [signupStep, setSignupStep] = useState<'details' | 'code'>('details');
+  const [otpCode, setOtpCode] = useState<string>('');
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(initialError);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
-  const unavailable = isSubmitting || cooldown > 0;
+  const unavailable = isSubmitting || (cooldown > 0 && !(mode === 'signup' && signupStep === 'code'));
   const resetting = mode === 'forgot' || mode === 'recovery';
-  const confirming = mode === 'recovery' || (mode === 'signup' && !!onClose);
+  const confirming = mode === 'recovery';
 
   useEffect(() => {
     if (cooldown === 0) return;
@@ -410,11 +425,13 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
   }, [cooldown]);
 
   const switchMode = (nextMode: AuthMode) => {
-    if (isSubmitting) return;
+    if (isSubmitting || googleOnboarding) return;
     setMode(nextMode);
     setShowPassword(false);
     setPassword('');
     setConfirmation('');
+    setSignupStep('details');
+    setOtpCode('');
     setErrorMsg(null);
     setStatusMsg(null);
   };
@@ -428,6 +445,29 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
       setStatusMsg(result ?? status);
       setPassword('');
       setConfirmation('');
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Please try again.');
+      if (error && typeof error === 'object' && 'cooldown' in error && error.cooldown) setCooldown(45);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const requestSignupCode = async (displayName: string, address: string, chosenBatch: BatchOption) => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    setIsSubmitting(true);
+    try {
+      const res = await onSignUp?.({ name: displayName, email: address, batch: chosenBatch });
+      if (res && typeof res === 'object' && res.needsCode) {
+        setSignupStep('code');
+        setCooldown(res.cooldown || 45);
+        setStatusMsg(res.message || `We sent a 6-digit verification code to ${address}.`);
+      } else if (typeof res === 'string') {
+        setStatusMsg(res);
+      } else if (!onClose && !googleOnboarding) {
+        setStatusMsg('Demo account created.');
+      }
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : 'Please try again.');
       if (error && typeof error === 'object' && 'cooldown' in error && error.cooldown) setCooldown(45);
@@ -458,7 +498,26 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
 
     if (mode === 'signup') {
       const displayName = name.trim();
-      if (onClose && !UOM_EMAIL_RE.test(address)) {
+      if (signupStep === 'code') {
+        const digits = otpCode.replace(/\s+/g, '');
+        if (!/^\d{6}$/.test(digits)) {
+          setStatusMsg(null);
+          setErrorMsg('Enter the 6-digit verification code sent to your @uom.lk inbox.');
+          return;
+        }
+        if (!batch) {
+          setStatusMsg(null);
+          setErrorMsg('Choose your intake batch.');
+          return;
+        }
+        void runAction(
+          () => onVerifySignUpCode?.({ name: displayName, email: address, code: digits, batch }),
+          onClose || googleOnboarding ? '' : 'Demo account verified.'
+        );
+        return;
+      }
+
+      if ((onClose || googleOnboarding) && !UOM_EMAIL_RE.test(address)) {
         setStatusMsg(null);
         setErrorMsg('Please sign up with your @uom.lk university email (e.g. name.25@uom.lk).');
         return;
@@ -468,10 +527,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
         setErrorMsg(!batch ? 'Choose your intake batch.' : 'Enter your display name.');
         return;
       }
-      void runAction(
-        () => onSignUp?.({ name: displayName, email: address, password, batch }),
-        onClose ? '' : 'Demo account created.'
-      );
+      void requestSignupCode(displayName, address, batch);
       return;
     }
 
@@ -559,7 +615,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
 
         {/* Centered Auth Form Container */}
         <div className="w-full max-w-[408px] mx-auto my-auto">
-          {onClose && (
+          {onClose && !googleOnboarding && (
             <button type="button" onClick={onClose} aria-label="Close sign-in" className="absolute top-3 right-3 rounded-full border border-[#E5E5E5] size-10 z-30 bg-white text-xl">×</button>
           )}
           {resetting ? (
@@ -571,7 +627,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>{mode === 'recovery' ? 'Request a new link' : 'Back to sign in'}</span>
             </button>
-          ) : (
+          ) : !googleOnboarding ? (
             /* Tactile Top Mode Switcher (Centered) */
             <div className="flex justify-center mb-7">
               <div className="inline-flex bg-[#F5F5F5] p-1 rounded-[54px] border border-[rgba(0,0,0,0.06)]">
@@ -599,6 +655,13 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                 </button>
               </div>
             </div>
+          ) : (
+            <div className="flex justify-center mb-7">
+              <div className="inline-flex items-center gap-2 bg-[#F5F5F5] px-4 py-1.5 rounded-[54px] border border-[rgba(0,0,0,0.06)] text-xs font-medium text-[#140404]">
+                <GoogleLogoSVG />
+                <span className="truncate max-w-[260px]">{connectedEmail || 'Google connected'}</span>
+              </div>
+            </div>
           )}
 
           <div className="mb-6">
@@ -606,20 +669,22 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               {mode === 'signin'
                 ? 'Welcome back'
                 : mode === 'signup'
-                ? 'Start your study space'
+                ? signupStep === 'code' ? 'Verify your @uom.lk email' : 'Start your study space'
                 : mode === 'recovery' ? 'Choose a new password' : 'Reset your password'}
             </h1>
             <p className="text-sm font-normal text-[rgba(0,0,0,0.55)] mt-2 leading-relaxed">
               {mode === 'signin'
                 ? 'Pick up your flagged questions, Smart Practice, and study progress.'
                 : mode === 'signup'
-                ? 'Choose your intake batch and set up your study profile.'
+                ? signupStep === 'code'
+                  ? `Enter the 6-digit verification code sent to ${email.trim()}.`
+                  : 'Join your batch league and practise verified Semester 1–4 past papers.'
                 : mode === 'recovery' ? 'Enter and confirm a new password.' : 'Enter your email address and we will send you a password reset link.'}
             </p>
           </div>
 
-          {/* Google Quick Auth (Sign in & Create account — Google sign-ups verify @uom.lk right after) */}
-          {!resetting && onGoogleAuth ? (
+          {/* Google Quick Auth (Sign in only) */}
+          {mode === 'signin' && !googleOnboarding && onGoogleAuth ? (
             <div className="mb-6">
               <button
                 type="button"
@@ -630,11 +695,6 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                 <GoogleLogoSVG />
                 <span>Continue with Google</span>
               </button>
-              {mode === 'signup' ? (
-                <p className="mt-2 text-center text-[11px] text-[rgba(0,0,0,0.48)]">
-                  You&rsquo;ll verify your @uom.lk email right after signing in
-                </p>
-              ) : null}
 
               <div className="relative my-6 flex items-center justify-center">
                 <div className="w-full border-t border-[rgba(0,0,0,0.08)]" />
@@ -662,147 +722,174 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
 
           {/* Form Fields */}
           <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
-            {mode === 'signup' ? (
-              <div>
-                <label htmlFor="preview-name" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1.5">
-                  Display name
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-[rgba(0,0,0,0.38)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    id="preview-name"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. C Jay"
-                    autoComplete="name"
-                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
-                  />
+            {mode === 'signup' && signupStep === 'code' ? (
+              <>
+                <div>
+                  <label htmlFor="preview-otp" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1.5">
+                    6-digit verification code
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-[rgba(0,0,0,0.38)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      id="preview-otp"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      required
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+                      placeholder="123456"
+                      className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-lg font-mono tracking-[0.35em] text-[#140404] placeholder:text-[rgba(0,0,0,0.28)] transition-all"
+                    />
+                  </div>
                 </div>
-              </div>
-            ) : null}
-
-            {mode !== 'recovery' && <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="preview-email" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
-                  {mode === 'signup' ? 'UoM email' : 'Email'}
-                </label>
+              </>
+            ) : (
+              <>
                 {mode === 'signup' ? (
-                  <span className="text-[11px] text-[rgba(0,0,0,0.45)]">@uom.lk required</span>
+                  <div>
+                    <label htmlFor="preview-name" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1.5">
+                      Display name
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-[rgba(0,0,0,0.38)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        id="preview-name"
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="e.g. C Jay"
+                        autoComplete="name"
+                        className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
+                      />
+                    </div>
+                  </div>
                 ) : null}
-              </div>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-[rgba(0,0,0,0.38)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="email"
-                  id="preview-email"
-                  required
-                  value={email}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setEmail(next);
-                    if (mode === 'signup' && !batch) {
-                      const inferred = inferUomBatch(next);
-                      if (inferred) setBatch(inferred);
-                    }
-                  }}
-                  placeholder={mode === 'signup' ? 'name.25@uom.lk' : 'you@uom.lk'}
-                  autoComplete="email"
-                  className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
-                />
-              </div>
-            </div>}
 
-            {mode !== 'forgot' ? (
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="preview-password" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
-                  Password
-                </label>
-                  {mode === 'signin' ? (
-                    <button
-                      type="button"
-                      onClick={() => switchMode('forgot')}
-                      className="text-xs font-medium text-[#009B2B] hover:underline cursor-pointer"
-                    >
-                      Forgot password?
-                    </button>
-                  ) : null}
-                </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-[rgba(0,0,0,0.38)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    id="preview-password"
-                    required
-                    minLength={mode === 'signin' ? undefined : 6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === 'signin' ? 'Enter your password' : 'At least 6 characters'}
-                    autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                    className="w-full pl-10 pr-11 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[rgba(0,0,0,0.4)] hover:text-[#140404] transition-colors cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-            ) : null}
-            {confirming && (
-              <div>
-                <label htmlFor="mora-password-confirm" className="block text-xs font-medium text-[#666666] mb-1.5">Confirm password</label>
-                <input
-                  id="mora-password-confirm" type={showPassword ? 'text' : 'password'} autoComplete="new-password"
-                  required value={confirmation} onChange={event => setConfirmation(event.target.value)}
-                  className="w-full rounded-2xl border border-[#E5E5E5] bg-[#F8F8F8] px-4 py-3 text-sm"
-                />
-              </div>
+                {mode !== 'recovery' && <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="preview-email" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
+                      {mode === 'signup' ? 'UoM email' : 'Email'}
+                    </label>
+                    {mode === 'signup' ? (
+                      <span className="text-[11px] text-[rgba(0,0,0,0.45)]">@uom.lk required</span>
+                    ) : null}
+                  </div>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-[rgba(0,0,0,0.38)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="email"
+                      id="preview-email"
+                      required
+                      value={email}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setEmail(next);
+                        if (mode === 'signup' && !batch) {
+                          const inferred = inferUomBatch(next);
+                          if (inferred) setBatch(inferred);
+                        }
+                      }}
+                      placeholder={mode === 'signup' ? 'you@uom.lk' : 'you@uom.lk'}
+                      autoComplete="email"
+                      className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
+                    />
+                  </div>
+                </div>}
+
+                {mode === 'signin' || mode === 'recovery' ? (
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label htmlFor="preview-password" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
+                        Password
+                      </label>
+                      {mode === 'signin' ? (
+                        <button
+                          type="button"
+                          onClick={() => switchMode('forgot')}
+                          className="text-xs font-medium text-[#009B2B] hover:underline cursor-pointer"
+                        >
+                          Forgot password?
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[rgba(0,0,0,0.38)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        id="preview-password"
+                        required
+                        minLength={mode === 'signin' ? undefined : 6}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={mode === 'signin' ? 'Enter your password' : 'At least 6 characters'}
+                        autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                        className="w-full pl-10 pr-11 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[rgba(0,0,0,0.4)] hover:text-[#140404] transition-colors cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+                {confirming && (
+                  <div>
+                    <label htmlFor="mora-password-confirm" className="block text-xs font-medium text-[#666666] mb-1.5">Confirm password</label>
+                    <input
+                      id="mora-password-confirm" type={showPassword ? 'text' : 'password'} autoComplete="new-password"
+                      required value={confirmation} onChange={event => setConfirmation(event.target.value)}
+                      className="w-full rounded-2xl border border-[#E5E5E5] bg-[#F8F8F8] px-4 py-3 text-sm"
+                    />
+                  </div>
+                )}
+
+                {/* Batch Cohort Dropdown on Sign Up */}
+                {mode === 'signup' ? (
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span id="preview-batch-label" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
+                        Your intake batch
+                      </span>
+                      <span className="text-[11px] text-[rgba(0,0,0,0.42)]">
+                        Used for Batch League
+                      </span>
+                    </div>
+                    <MoraSelect
+                      id="preview-batch"
+                      ariaLabelledBy="preview-batch-label"
+                      value={batch}
+                      placeholder="Choose your batch"
+                      options={previewBatches.map((option) => ({ value: option, label: option }))}
+                      onChange={(value) => setBatch(value as BatchOption | '')}
+                    />
+                  </div>
+                ) : null}
+
+                {/* Remember Me Checkbox on Sign In */}
+                {mode === 'signin' ? (
+                  <div className="flex items-center justify-between pt-1">
+                    <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(event) => setRememberMe(event.target.checked)}
+                        className="size-4 accent-[#108633]"
+                      />
+                      <span className="text-xs font-normal text-[rgba(0,0,0,0.6)]">
+                        Keep me signed in on this device
+                      </span>
+                    </label>
+                  </div>
+                ) : null}
+              </>
             )}
-
-            {/* Batch Cohort Selector on Sign Up */}
-            {mode === 'signup' ? (
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span id="preview-batch-label" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
-                    Your intake batch
-                  </span>
-                  <span className="text-[11px] text-[rgba(0,0,0,0.42)]">
-                    Used for Batch League
-                  </span>
-                </div>
-                <MoraSelect
-                  id="preview-batch"
-                  ariaLabelledBy="preview-batch-label"
-                  value={batch}
-                  placeholder="Choose your batch"
-                  options={previewBatches.map((option) => ({ value: option, label: option }))}
-                  onChange={(value) => setBatch(value as BatchOption | '')}
-                />
-              </div>
-            ) : null}
-
-            {/* Remember Me Checkbox on Sign In */}
-            {mode === 'signin' ? (
-              <div className="flex items-center justify-between pt-1">
-                <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(event) => setRememberMe(event.target.checked)}
-                    className="size-4 accent-[#108633]"
-                  />
-                  <span className="text-xs font-normal text-[rgba(0,0,0,0.6)]">
-                    Keep me signed in on this device
-                  </span>
-                </label>
-              </div>
-            ) : null}
 
             {/* Primary Pill CTA */}
             <button
@@ -811,12 +898,12 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               className="group w-full mt-2 py-3.5 px-6 rounded-[54px] bg-[#140404] hover:bg-[#1f1212] disabled:opacity-60 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer shadow-[0_6px_18px_rgba(20,4,4,0.12)]"
             >
               <span>
-                {cooldown ? `Try again in ${cooldown}s` : isSubmitting
+                {cooldown && !(mode === 'signup' && signupStep === 'code') ? `Try again in ${cooldown}s` : isSubmitting
                   ? 'Please wait…'
                   : mode === 'signin'
                   ? 'Sign in'
                   : mode === 'signup'
-                  ? 'Create account'
+                  ? signupStep === 'code' ? 'Verify & finish' : 'Create account'
                   : mode === 'recovery' ? 'Update password' : 'Send reset link'}
               </span>
               {!isSubmitting ? (
@@ -824,7 +911,29 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               ) : null}
             </button>
 
-            {onContinueGuest && !resetting ? (
+            {mode === 'signup' && signupStep === 'code' ? (
+              <div className="flex items-center justify-between pt-1 text-xs">
+                <button
+                  type="button"
+                  disabled={isSubmitting || cooldown > 0}
+                  onClick={() => { if (batch) void requestSignupCode(name.trim(), email.trim(), batch); }}
+                  className="inline-flex items-center gap-1.5 font-medium text-[#009B2B] hover:underline disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>{cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => { setSignupStep('details'); setOtpCode(''); setErrorMsg(null); setStatusMsg(null); }}
+                  className="text-[rgba(0,0,0,0.55)] hover:text-[#140404] underline cursor-pointer"
+                >
+                  Change email
+                </button>
+              </div>
+            ) : null}
+
+            {mode === 'signin' && !googleOnboarding && onContinueGuest ? (
               <button
                 type="button"
                 disabled={isSubmitting}
@@ -836,32 +945,32 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             ) : null}
           </form>
 
-          {/* Bottom Mode Switcher */}
-          {!resetting ? (
+          {/* Bottom Mode Switcher (Sign in only; no "Already have an account?" on Create account) */}
+          {mode === 'signin' && !googleOnboarding ? (
             <p className="text-center text-xs font-normal text-[rgba(0,0,0,0.55)] mt-7">
-              {mode === 'signin' ? (
-                <span>
-                  New to MORA?{' '}
-                  <button
-                    type="button"
-                    onClick={() => switchMode('signup')}
-                    className="font-medium text-[#140404] underline underline-offset-4 hover:text-[#009B2B] transition-colors cursor-pointer"
-                  >
-                    Create an account
-                  </button>
-                </span>
-              ) : (
-                <span>
-                  Already have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => switchMode('signin')}
-                    className="font-medium text-[#140404] underline underline-offset-4 hover:text-[#009B2B] transition-colors cursor-pointer"
-                  >
-                    Sign in
-                  </button>
-                </span>
-              )}
+              <span>
+                New to MORA?{' '}
+                <button
+                  type="button"
+                  onClick={() => switchMode('signup')}
+                  className="font-medium text-[#140404] underline underline-offset-4 hover:text-[#009B2B] transition-colors cursor-pointer"
+                >
+                  Create an account
+                </button>
+              </span>
+            </p>
+          ) : null}
+
+          {googleOnboarding && onSignOutOnboarding ? (
+            <p className="text-center text-xs font-normal text-[rgba(0,0,0,0.5)] mt-6">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => void onSignOutOnboarding()}
+                className="underline hover:text-[#140404] transition-colors cursor-pointer"
+              >
+                Sign out and use another account
+              </button>
             </p>
           ) : null}
         </div>

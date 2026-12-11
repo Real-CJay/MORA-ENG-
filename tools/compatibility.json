@@ -429,7 +429,6 @@
         "auth.js",
         "js/app_you.js",
         "tests/question-react-preview/src/account-preview/SignInPreview.tsx",
-        "tests/question-react-preview/src/account-preview/UomVerifyGate.tsx",
         "tests/question-react-preview/src/account-preview/MoraSettings.tsx",
         "tests/question-react-preview/src/account-preview/avatarGlyphs.tsx",
         "tests/question-react-preview/src/live-account.tsx",

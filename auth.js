@@ -494,6 +494,33 @@ async function authSignInWithGoogle() {
   });
 }
 
+// ── Passwordless @uom.lk OTP sign-up ─────────────────────────────────────────
+async function authSignUpOtp(email, displayName, intakeBatch) {
+  window.MoraAdminSecurity?.reset();
+  return runAuthMutation(async () => {
+    const { data, error } = await _sb.auth.signInWithOtp({
+      email,
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: window.location.origin + '/',
+        data: { display_name: displayName, ...(intakeBatch ? { intake_batch: intakeBatch } : {}) }
+      }
+    });
+    if (error) throw error;
+    return data;
+  });
+}
+
+async function authVerifySignUpOtp(email, token) {
+  window.MoraAdminSecurity?.reset();
+  return runAuthMutation(async () => {
+    const { data, error } = await _sb.auth.verifyOtp({ email, token, type: 'email' });
+    if (error) throw error;
+    if (data?.session?.user) setAuthUser(data.session.user);
+    return data;
+  });
+}
+
 // ── Answer History (Supabase version) ────────────────────────────────────────
 // These replace the localStorage functions when user is logged in.
 
@@ -2409,10 +2436,18 @@ function showAuthModal(mode = 'login', initialError = '', options = {}) {
     overlay.className = 'mora-account';
     document.body.appendChild(overlay);
     const guestMode = window._pendingGuestQuizMode;
+    const isGoogleOnboarding = Boolean(options.googleOnboarding && isLoggedIn());
+    const onboardingUid = isGoogleOnboarding ? getUserId() : null;
+    const googleName = isGoogleOnboarding
+      ? String(authUser?.user_metadata?.display_name || authUser?.user_metadata?.full_name || authUser?.user_metadata?.name || '').trim()
+      : '';
     window.MoraAccount.mountSignIn(overlay, {
-      initialMode: { login:'signin', signup:'signup', reset:'forgot', recovery:'recovery' }[mode],
+      initialMode: isGoogleOnboarding ? 'signup' : { login:'signin', signup:'signup', reset:'forgot', recovery:'recovery' }[mode],
       initialRemember: localStorage.getItem(AUTH_REMEMBER_KEY) !== '0',
       initialError,
+      googleOnboarding: isGoogleOnboarding,
+      initialName: googleName,
+      connectedEmail: isGoogleOnboarding ? (authUser?.email || '') : '',
       onClose: () => closeMoraAuthModal(),
       onContinueGuest: isGuest() ? () => {
         if (guestMode) {
@@ -2426,8 +2461,62 @@ function showAuthModal(mode = 'login', initialError = '', options = {}) {
           }
         }
       } : undefined,
+      onSignOutOnboarding: isGoogleOnboarding ? async () => {
+        closeMoraAuthModal({ fromPopstate: true });
+        await authSignOut();
+      } : undefined,
       onSignIn: input => submitAuth({ ...input, mode:'login' }),
-      onSignUp: input => submitAuth({ ...input, mode:'signup' }),
+      onSignUp: isGoogleOnboarding
+        ? async input => {
+            const cleanEmail = String(input.email || '').trim().toLowerCase();
+            if (!UOM_EMAIL_RE.test(cleanEmail)) {
+              throw Error('Please sign up with your @uom.lk university email (e.g. name.25@uom.lk).');
+            }
+            const res = await _invokeVerifyUom({ action: 'send', uomEmail: cleanEmail });
+            return {
+              needsCode: true,
+              cooldown: res.cooldown || 45,
+              message: `We sent a 6-digit verification code to ${cleanEmail}.`
+            };
+          }
+        : input => submitAuth({ ...input, mode:'signup' }),
+      onVerifySignUpCode: isGoogleOnboarding
+        ? async input => {
+            const cleanEmail = String(input.email || '').trim().toLowerCase();
+            const intakeBatch = input.batch ? Number(input.batch.replace('Batch ', '')) : null;
+            await _invokeVerifyUom({ action: 'verify', uomEmail: cleanEmail, code: input.code, batch: intakeBatch });
+            const cleanName = String(input.name || '').trim();
+            if (cleanName && getUserId() === onboardingUid) {
+              await dbEnsureUserProfile().catch(() => {});
+              await dbUpdateUserProfile({ display_name: cleanName }).catch(() => {});
+              await _sb.auth.updateUser({ data: { display_name: cleanName } }).catch(() => {});
+              if (authUser) authUser.user_metadata = { ...(authUser.user_metadata || {}), display_name: cleanName };
+            }
+            if (getUserId() === onboardingUid) _uomVerifyCache = { userId: onboardingUid, verified: true };
+            closeMoraAuthModal();
+            _learningSnapshotCache = null;
+            refreshUserProfileInBackground(true);
+            showAuthToast('Account ready!', 'success');
+          }
+        : async input => {
+            try {
+              const verifyData = await authVerifySignUpOtp(String(input.email || '').trim(), input.code);
+              if (!verifyData?.session?.user) throw Error('Could not verify code. Please try again.');
+              await dbEnsureUserProfile().catch(() => {});
+              const cleanName = String(input.name || '').trim();
+              if (cleanName) await dbUpdateUserProfile({ display_name: cleanName }).catch(() => {});
+              const importedLegacy = await dbImportGuestProgress().catch(() => false);
+              const importedV2 = await dbImportGuestV2Progress().catch(() => false);
+              const imported = importedLegacy || importedV2;
+              await loadCurrentSubjectHistory();
+              if (overlay.isConnected) closeMoraAuthModal();
+              renderAuthPill();
+              renderApp();
+              showAuthToast(imported ? 'Guest progress synced to your account' : 'Account ready!');
+            } catch (error) {
+              throw Error(_friendlyAuthError(error));
+            }
+          },
       onGoogleAuth: async () => {
         try { await authSignInWithGoogle(); }
         catch (error) { throw Error(_friendlyAuthError(error)); }
@@ -2464,10 +2553,9 @@ window.closeMoraAuthModal = closeMoraAuthModal;
 window.showAuthModal = showAuthModal;
 
 function closeUomVerifyModal() {
-  const existing = typeof document !== 'undefined' ? document.getElementById('uomVerifyModal') : null;
-  if (existing) {
-    window.MoraAccount?.unmount(existing);
-    existing.remove();
+  const existing = typeof document !== 'undefined' ? document.getElementById('authModal') : null;
+  if (existing && existing.dataset.googleOnboarding === '1') {
+    closeMoraAuthModal({ fromPopstate: true });
   }
 }
 
@@ -2489,37 +2577,12 @@ async function _invokeVerifyUom(payload) {
 
 function showUomVerifyModal() {
   if (typeof document === 'undefined' || !isLoggedIn() || _passwordRecoveryActive) return;
-  if (!window.MoraAccount?.mountUomVerifyGate) return;
-  if (document.getElementById('uomVerifyModal')) return;
-  closeMoraAuthModal({ fromPopstate: true });
-  const overlay = document.createElement('div');
-  overlay.id = 'uomVerifyModal';
-  overlay.className = 'mora-account';
-  document.body.appendChild(overlay);
-  const uid = getUserId();
-  window.MoraAccount.mountUomVerifyGate(overlay, {
-    accountEmail: authUser?.email || '',
-    displayName: getDisplayName(),
-    onSendCode: async uomEmail => _invokeVerifyUom({ action: 'send', uomEmail }),
-    onVerifyCode: async ({ uomEmail, code, batch }) => {
-      await _invokeVerifyUom({ action: 'verify', uomEmail, code, batch });
-      if (getUserId() === uid) _uomVerifyCache = { userId: uid, verified: true };
-      closeUomVerifyModal();
-      _learningSnapshotCache = null;
-      refreshUserProfileInBackground(true);
-      showAuthToast('UoM email verified!', 'success');
-    },
-    onContinueGuest: async () => {
-      closeUomVerifyModal();
-      await authSignOut();
-      acceptGuestMode();
-      if (typeof navigateDesktopPage === 'function') navigateDesktopPage('dashboard');
-    },
-    onSignOut: async () => {
-      closeUomVerifyModal();
-      await authSignOut();
-    }
-  });
+  if (!window.MoraAccount?.mountSignIn) return;
+  const existing = document.getElementById('authModal');
+  if (existing?.dataset?.googleOnboarding === '1') return;
+  showAuthModal('signup', '', { googleOnboarding: true, fromRoute: true });
+  const mounted = document.getElementById('authModal');
+  if (mounted) mounted.dataset.googleOnboarding = '1';
 }
 
 async function checkUomVerification() {
@@ -2560,7 +2623,7 @@ window.closeUomVerifyModal = closeUomVerifyModal;
 async function submitAuth({ mode, email, password, name, batch, rememberMe }) {
   const modal = document.getElementById('authModal');
   const intakeBatch = batch ? Number(batch.replace('Batch ', '')) : null;
-  if (!email || !password) throw Error('Please fill in all required fields.');
+  if (!email || (mode === 'login' && !password)) throw Error('Please fill in all required fields.');
 
   if (mode === 'signup') {
     if (!UOM_EMAIL_RE.test(String(email || '').trim())) {
@@ -2577,7 +2640,10 @@ async function submitAuth({ mode, email, password, name, batch, rememberMe }) {
   try {
     if (mode === 'signup') {
       localStorage.setItem(AUTH_REMEMBER_KEY, '1');
-      const signupData = await authSignUp(email, password, name, intakeBatch);
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const signupData = password
+        ? await authSignUp(cleanEmail, password, name, intakeBatch)
+        : await authSignUpOtp(cleanEmail, name, intakeBatch);
       if (signupData?.session?.user) {
         setAuthUser(signupData.session.user);
         await dbEnsureUserProfile().catch(() => {});
@@ -2595,7 +2661,11 @@ async function submitAuth({ mode, email, password, name, batch, rememberMe }) {
           setTimeout(() => showTimerModal(mode, true), 120);
         }
       } else {
-        return 'Account created. Check your email to confirm, then sign in.';
+        return {
+          needsCode: true,
+          cooldown: 45,
+          message: `We sent a 6-digit verification code to ${cleanEmail}.`
+        };
       }
     } else {
       await authSignIn(email, password);
