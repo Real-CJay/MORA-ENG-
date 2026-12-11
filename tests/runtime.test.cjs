@@ -860,7 +860,7 @@ test('Stage A.3 retires legacy setup routes and dormant dark setup renderers',()
 test('Stage U1 routes /signin and /signup cleanly and restores app route on Back or close',()=>{
  const elements=new Map();
  function makeEl(tag){
-  const el={tagName:tag.toUpperCase(),id:'',className:'',isConnected:true,
+  const el={tagName:tag.toUpperCase(),id:'',className:'',dataset:{},isConnected:true,
    remove(){this.isConnected=false;if(this.id&&elements.get(this.id)===this)elements.delete(this.id);},
    setAttribute(){},querySelector:()=>({}),addEventListener(){},showModal(){}};
   return el;
@@ -872,6 +872,8 @@ test('Stage U1 routes /signin and /signup cleanly and restores app route on Back
   AUTH_REMEMBER_KEY:'mora_remember',
   _appTutorialActive:false,_isApplyingRoute:false,_routerReady:true,_lastRoutePath:'/semester/sem1/math',_allowQuizBackOnce:false,
   loggedIn:false,
+  getUserId(){return this.loggedIn?'u1':null;},
+  authUser:{email:'student@gmail.com',user_metadata:{full_name:'C Jay'}},
   state:{screen:'subjectHome',currentSubject:'math',topics:[],questions:[]},
   SUBJECTS:{math:{key:'math',label:'Mathematics',desc:'Math',icon:'M',color:'#3b5bff',units:{1:'Vectors'},pastUnit:[],pastPaper:[],targetNormal:[],targetHard:[]}},
   localStorage:{getItem:()=> '1'},
@@ -973,6 +975,24 @@ test('Stage U1 routes /signin and /signup cleanly and restores app route on Back
  c.applyRoute('/signin',null);
  assert.equal(mounts.length,mountsBeforeLoggedIn);
  assert.equal(loc.pathname,'/');
+
+ // 4c. applyRoute('/signin') preserves an open auth error modal instead of wiping initialError
+ c.loggedIn=false;
+ c.showAuthModal('login','Google OAuth blocked');
+ const mountsAfterError=mounts.length;
+ assert.equal(c.document.getElementById('authModal').dataset.hasAuthError,'1');
+ loc.pathname='/signin';
+ c.applyRoute('/signin',null);
+ assert.equal(mounts.length,mountsAfterError);
+
+ // 4d. applyRoute('/') preserves an open Google onboarding modal
+ c.loggedIn=true;
+ c.showAuthModal('signup','',{googleOnboarding:true,fromRoute:true});
+ c.document.getElementById('authModal').dataset.googleOnboarding='1';
+ loc.pathname='/';
+ c.applyRoute('/',null);
+ assert.ok(c.document.getElementById('authModal'));
+ assert.equal(c.document.getElementById('authModal').dataset.googleOnboarding,'1');
 });
 
 test('visibleQuestionContext suppresses redundant figure-reference text when a diagram is shown', () => {

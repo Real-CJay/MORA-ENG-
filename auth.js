@@ -2405,6 +2405,7 @@ function showAuthModal(mode = 'login', initialError = '', options = {}) {
   }
   const overlay = document.createElement('div');
   overlay.id = 'authModal';
+  if (initialError && overlay.dataset) overlay.dataset.hasAuthError = '1';
   if (window.MoraAccount) {
     overlay.className = 'mora-account';
     document.body.appendChild(overlay);
