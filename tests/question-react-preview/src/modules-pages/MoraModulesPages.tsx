@@ -78,6 +78,7 @@ export interface MoraModulesPagesProps {
   onSelectStream: (streamId: string) => void;
   onToggleSemester: (semesterId: string, join: boolean) => void;
   onToggleModule: (mod: ModuleCardItem, add: boolean) => void;
+  onGuestJoinSemester?: () => void;
   onSignIn: () => void;
   onRetry: () => void;
 }
@@ -152,24 +153,6 @@ function ModuleIcon({
   }
 }
 
-function BackArrowSvg() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M20 12H4m7-7-7 7 7 7" />
-    </svg>
-  );
-}
-
 export function MoraModulesPages(props: MoraModulesPagesProps) {
   const {
     mode,
@@ -190,12 +173,12 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
     browseModules,
     onOpenModule,
     onOpenBrowse,
-    onBackToModules,
     onSelectSemester,
     onSelectDepartment,
     onSelectStream,
     onToggleSemester,
     onToggleModule,
+    onGuestJoinSemester,
     onSignIn,
     onRetry
   } = props;
@@ -245,6 +228,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
   const needsDepartment = departments.length > 0 && !activeDepartmentId;
 
   const isGuest = !signedIn || enrollmentStatus === 'guest';
+  const effectiveMode: ModulesPageMode = isGuest ? 'browse' : mode;
   const hasError = enrollmentStatus === 'error' || semesterStatus === 'error' || Boolean(curriculumUnavailable);
 
   return (
@@ -263,9 +247,9 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
       ) : null}
 
       {/* =================================================================
-          MY MODULES (SEMESTER-WISE GROUPED)
+          MY MODULES (SEMESTER-WISE GROUPED — SIGNED-IN ONLY)
       ================================================================= */}
-      {mode === 'modules' ? (
+      {effectiveMode === 'modules' ? (
         <main className="max-w-[1060px] mx-auto px-5 sm:px-6 pt-8 space-y-7" data-modules-view="modules">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -515,21 +499,9 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
       {/* =================================================================
           BROWSE MODULES (HIGH-CONTRAST BLACK SEMESTER TABS)
       ================================================================= */}
-      {mode === 'browse' ? (
+      {effectiveMode === 'browse' ? (
         <main className="max-w-[1000px] mx-auto px-5 sm:px-6 pt-8 space-y-6" data-modules-view="browse">
           <div className="space-y-3">
-            {/* Unified circular icon-only back button (no subtext, matches .mora-path-back inside modules) */}
-            <button
-              type="button"
-              data-browse-back=""
-              onClick={onBackToModules}
-              aria-label="Back"
-              title="Back"
-              className="w-11 h-11 -ml-2 rounded-full inline-flex items-center justify-center text-[#454545] hover:text-[#191919] hover:bg-[rgba(20,4,4,0.05)] transition-colors cursor-pointer"
-            >
-              <BackArrowSvg />
-            </button>
-
             <div className="flex flex-wrap items-center justify-between gap-4">
               <h1 className="text-[28px] sm:text-[32px] font-medium tracking-[-0.6px] text-[#140404]">
                 Browse Modules
@@ -652,10 +624,10 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
               <button
                 type="button"
                 data-browse-toggle-semester={activeSemesterObj.id}
-                disabled={Boolean(activeSemesterPending) || (!activeSemesterJoined && needsDepartment)}
+                disabled={Boolean(activeSemesterPending) || (!isGuest && !activeSemesterJoined && needsDepartment)}
                 onClick={() => {
-                  if (!signedIn) {
-                    onSignIn();
+                  if (isGuest) {
+                    (onGuestJoinSemester || onSignIn)();
                     return;
                   }
                   const join = !activeSemesterJoined;
@@ -663,16 +635,18 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                   onToggleSemester(activeSemesterObj.id, join);
                 }}
                 className={`px-4 py-2 rounded-[54px] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
-                  activeSemesterJoined
+                  !isGuest && activeSemesterJoined
                     ? 'bg-white border border-[rgba(0,0,0,0.14)] hover:border-[#C43939] hover:text-[#C43939] text-[#140404]'
                     : 'bg-[#1EA846] hover:bg-[#17943B] text-white'
                 }`}
               >
                 {activeSemesterPending
                   ? 'Saving…'
-                  : activeSemesterJoined
-                    ? 'Leave semester'
-                    : 'Join all modules'}
+                  : isGuest
+                    ? 'Join semester'
+                    : activeSemesterJoined
+                      ? 'Leave semester'
+                      : 'Join all modules'}
               </button>
             </div>
           ) : null}
@@ -697,12 +671,23 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                 return (
                   <div
                     key={mod.id}
+                    role={mod.available ? 'button' : undefined}
+                    tabIndex={mod.available ? 0 : undefined}
                     data-browse-card={mod.key}
-                    className={`rounded-[22px] border p-5 flex items-center justify-between gap-4 transition-all duration-300 ${
-                      isEnrolled
+                    onClick={() => {
+                      if (mod.available) onOpenModule(mod);
+                    }}
+                    onKeyDown={(e) => {
+                      if (mod.available && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        onOpenModule(mod);
+                      }
+                    }}
+                    className={`group rounded-[22px] border p-5 flex items-center justify-between gap-4 transition-all duration-300 ${
+                      !isGuest && isEnrolled
                         ? 'bg-[#FAFAFA] border-[rgba(20,4,4,0.18)] shadow-[0_4px_14px_rgba(20,4,4,0.04)]'
                         : 'bg-white border-[rgba(0,0,0,0.08)] hover:border-[rgba(0,0,0,0.22)]'
-                    } ${isJustAdded ? 'mora-card-added' : ''}`}
+                    } ${mod.available ? 'cursor-pointer hover:shadow-[0_10px_24px_rgba(20,4,4,0.06)]' : ''} ${isJustAdded ? 'mora-card-added' : ''}`}
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div
@@ -730,41 +715,53 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={Boolean(mod.pending)}
-                      data-browse-toggle-module={mod.key}
-                      onClick={() => {
-                        if (!signedIn) {
-                          onSignIn();
-                          return;
-                        }
-                        handleToggleModule(mod, !isEnrolled);
-                      }}
-                      className={`px-4 py-2 rounded-[54px] text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer flex-shrink-0 active:scale-95 disabled:opacity-50 ${
-                        isEnrolled
-                          ? 'bg-white border border-[rgba(0,0,0,0.14)] text-[#140404] hover:border-[#C43939]/40 hover:bg-[#FFF1EE] hover:text-[#C43939]'
-                          : 'bg-[#1EA846] hover:bg-[#17943B] text-white border border-transparent'
-                      } ${isJustAdded ? 'mora-pill-morph' : ''}`}
-                    >
-                      {mod.pending ? (
-                        <span>Saving…</span>
-                      ) : isEnrolled ? (
-                        <>
-                          <Check
-                            className={`w-3.5 h-3.5 stroke-[2.8] text-[#1EA846] ${
-                              isJustAdded ? 'mora-check-pop' : ''
-                            }`}
-                          />
-                          <span>Added</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="w-3.5 h-3.5 stroke-[2.6]" />
-                          <span>Add</span>
-                        </>
-                      )}
-                    </button>
+                    {isGuest ? (
+                      <span
+                        style={{
+                          backgroundColor: vis.softBg,
+                          color: vis.accent
+                        }}
+                        className="px-3.5 py-1.5 rounded-[54px] text-xs font-semibold inline-flex items-center gap-1 group-hover:opacity-90 transition-opacity flex-shrink-0"
+                      >
+                        <span>{mod.available ? (mod.hasUnits ? 'Practice' : 'Papers') : 'Soon'}</span>
+                        {mod.available ? (
+                          <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                        ) : null}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={Boolean(mod.pending)}
+                        data-browse-toggle-module={mod.key}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleModule(mod, !isEnrolled);
+                        }}
+                        className={`px-4 py-2 rounded-[54px] text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer flex-shrink-0 active:scale-95 disabled:opacity-50 ${
+                          isEnrolled
+                            ? 'bg-white border border-[rgba(0,0,0,0.14)] text-[#140404] hover:border-[#C43939]/40 hover:bg-[#FFF1EE] hover:text-[#C43939]'
+                            : 'bg-[#1EA846] hover:bg-[#17943B] text-white border border-transparent'
+                        } ${isJustAdded ? 'mora-pill-morph' : ''}`}
+                      >
+                        {mod.pending ? (
+                          <span>Saving…</span>
+                        ) : isEnrolled ? (
+                          <>
+                            <Check
+                              className={`w-3.5 h-3.5 stroke-[2.8] text-[#1EA846] ${
+                                isJustAdded ? 'mora-check-pop' : ''
+                              }`}
+                            />
+                            <span>Added</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-3.5 h-3.5 stroke-[2.6]" />
+                            <span>Add</span>
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 );
               })}

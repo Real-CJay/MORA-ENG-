@@ -428,7 +428,7 @@
       readSettingsAccount, updateEmail:updateSettingsEmail, changePassword:changeSettingsPassword,
       toggleGoogle:toggleSettingsGoogle, clearFlags:clearSettingsFlags,
       signOut:()=>{current();return authSignOut();},
-      navigate:navigateDesktopPage,signIn:()=>showAuthModal('login') };
+      navigate:navigateDesktopPage,signIn:()=>showAuthModal('login'),signUp:()=>showAuthModal('signup') };
     active = { host, owner, generation, props };
     window.MoraAccount.mountYou(host, props);
     return true;

@@ -546,15 +546,33 @@ test('modules-pages.min.js mounts MoraModulesPages in open Shadow DOM for My Mod
 
     window.MoraModulesPages.mount(host, { ...baseProps, mode: 'browse' });
     assert.match(host.shadowRoot.textContent || '', /Browse Modules/);
-    const backBtn = host.shadowRoot.querySelector('[data-browse-back]');
-    assert.ok(backBtn, 'Browse Modules should render circular icon-only back button');
-    assert.equal((backBtn.textContent || '').trim(), '', 'Browse back button must have zero visible subtext');
-    backBtn.click();
-    assert.equal(backed, 1);
+    assert.equal(host.shadowRoot.querySelector('[data-browse-back]'), null, 'Browse Modules must not render a back button');
     host.shadowRoot.querySelector('[data-browse-toggle-semester="sem1"]').click();
     assert.deepEqual(toggledSem, { id: 'sem1', join: false });
     host.shadowRoot.querySelector('[data-browse-toggle-module="materials"]').click();
     assert.deepEqual(toggledMod, { key: 'materials', add: false });
+
+    // Guest mode always renders Browse Modules (never My Modules), hides + Add buttons, shows Join semester popup, and opens modules on click
+    let guestJoined = 0;
+    openedMod = null;
+    window.MoraModulesPages.mount(host, {
+      ...baseProps,
+      mode: 'modules',
+      signedIn: false,
+      enrollmentStatus: 'guest',
+      semesterStatus: 'guest',
+      onGuestJoinSemester: () => { guestJoined++; }
+    });
+    assert.ok(host.shadowRoot.querySelector('[data-modules-view="browse"]'), 'Guests must land on Browse Modules');
+    assert.equal(host.shadowRoot.querySelector('[data-browse-back]'), null, 'Guest Browse Modules must not render a back button');
+    assert.equal(host.shadowRoot.querySelector('[data-browse-toggle-module="materials"]'), null, 'Guest Browse Modules must not render + Add buttons');
+    const joinSemBtn = host.shadowRoot.querySelector('[data-browse-toggle-semester="sem1"]');
+    assert.ok(joinSemBtn, 'Guest Browse Modules must show Join semester button');
+    assert.match(joinSemBtn.textContent || '', /Join semester/);
+    joinSemBtn.click();
+    assert.equal(guestJoined, 1);
+    host.shadowRoot.querySelector('[data-browse-card="materials"]').click();
+    assert.equal(openedMod, 'materials');
 
     window.MoraModulesPages.unmount(host);
   } finally {

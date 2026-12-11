@@ -60,6 +60,7 @@ export type LiveYouProps = {
   signOut: () => Promise<void>;
   navigate: (page: YouScreen | 'dashboard' | 'landing') => void;
   signIn: () => void;
+  signUp?: () => void;
 };
 
 const button = 'inline-flex items-center justify-center gap-2 rounded-full border border-[#E5E5E5] bg-white px-4 py-2.5 text-xs font-medium hover:border-[#191919] cursor-pointer';
@@ -299,7 +300,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=251';
+    script.src = '/vendor/react-question/settings.min.js?v=252';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -444,12 +445,116 @@ export function LiveYou(props: LiveYouProps) {
 
   if (!props.ready || (props.owner && !data && !failure)) return <LoadingYou />;
   if (!props.owner) return (
-    <main className="mx-auto max-w-[1160px] px-4 pt-6 pb-10 sm:px-6 sm:pt-10 sm:pb-12">
-      <section className="you-overview-card">
-        <h1 className={panelTitle}>{props.screen === 'profile' ? 'Settings' : 'Your study space'}</h1>
-        <p className={secondary}>{props.screen === 'profile' ? 'Sign in to manage your account and study data.' : 'Sign in to see your flags, activity and module progress.'}</p>
-        <button className={`${primary} mt-4`} type="button" onClick={props.signIn}>Sign in</button>
-      </section>
+    <main className="relative mx-auto max-w-[1160px] px-4 pt-6 pb-12 sm:px-6 sm:pt-10 sm:pb-16 min-h-[72vh]" data-you-guest-gate="">
+      {/* Blurred visual preview of the You study space */}
+      <div aria-hidden="true" className="pointer-events-none select-none blur-[6px] opacity-80 space-y-7">
+        <header className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <span className="size-12 shrink-0 rounded-full bg-[#EAFAEE] text-[#008A5E] font-bold grid place-items-center">U</span>
+            <div>
+              <div className="text-2xl font-semibold text-[#140404]">UoM Student</div>
+              <div className="mt-1 inline-flex items-center gap-2 text-xs text-[#666666]">
+                <span className="you-batch-badge">Batch 25</span>
+                <span>Semester 1</span>
+              </div>
+            </div>
+          </div>
+          <span className={button}><Settings size={16} /></span>
+        </header>
+        <div className="flex gap-8 border-b border-[#E5E5E5] pb-3 text-sm">
+          <span className="font-semibold text-[#140404]">Overview</span>
+          <span className="text-[#666666]">Modules &amp; Papers</span>
+          <span className="text-[#666666]">Leaderboards</span>
+        </div>
+        <section className="you-overview-card space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B7BFF]">Smart Practice Engine</p>
+              <h2 className={panelTitle}>Smart Practice · Most Attention Needed</h2>
+            </div>
+            <span className={primary}>Start Smart Practice</span>
+          </div>
+          <div className="space-y-2.5">
+            {[['Atomic Bonding & Crystal Lattices', 'Material Science · 4 misses', '62%'],
+              ['Hydrostatic Thrust & Manometry', 'Fluid Mechanics · 3 misses', '71%'],
+              ['Complex Numbers & Argand Plane', 'Mathematics · 2 misses', '78%']].map(([t, sub, acc]) => (
+              <div key={t} className="rounded-2xl border border-[#E5E5E5] bg-white px-4 py-3 flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-semibold text-[#140404]">{t}</div>
+                  <div className="text-xs text-[#666666]">{sub}</div>
+                </div>
+                <span className="text-xs font-semibold text-[#140404]">{acc}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="you-overview-card space-y-4">
+          <h2 className={panelTitle}>Learning activity</h2>
+          <div className="grid grid-cols-7 gap-3 items-end h-28 pt-2">
+            {[42, 68, 30, 88, 54, 76, 62].map((h, i) => (
+              <div key={i} className="h-full flex items-end">
+                <div className="w-full rounded-t-md bg-[#139A50]/80" style={{ height: `${h}%` }} />
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {/* Crisp centered account prompt overlay */}
+      <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-white/35 backdrop-blur-[2px]">
+        <section
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby="you-guest-prompt-title"
+          className="w-full max-w-[440px] rounded-[28px] bg-white border border-[rgba(0,0,0,0.09)] shadow-[0_24px_64px_rgba(20,4,4,0.14)] p-7 sm:p-8 text-left space-y-5"
+        >
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EAFAEE] border border-[#D4F5DD] text-[11px] font-semibold text-[#008A5E]">
+            Free for UoM Undergraduates
+          </span>
+          <div>
+            <h1 id="you-guest-prompt-title" className="text-[24px] sm:text-[26px] font-semibold tracking-[-0.5px] leading-tight text-[#140404]">
+              {props.screen === 'profile' ? 'Sign in to manage Settings' : 'Track your progress on Mora Quiz'}
+            </h1>
+            <p className="mt-2 text-sm text-[#666666] leading-relaxed">
+              Create a free account to unlock your personal study dashboard and keep everything synced.
+            </p>
+          </div>
+          <ul className="space-y-2.5 text-sm text-[#2A2A2A]">
+            {[
+              'Save quiz scores, coverage & full past paper history',
+              'Smart Practice targeting your weakest topics first',
+              'Daily streaks, achievements & Batch League standings',
+              'Flagged questions synced across all your devices'
+            ].map(item => (
+              <li key={item} className="flex items-start gap-2.5">
+                <span className="mt-0.5 w-5 h-5 rounded-full bg-[#EAFAEE] text-[#008A5E] inline-flex items-center justify-center shrink-0">
+                  <Check size={12} strokeWidth={3} aria-hidden="true" />
+                </span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="pt-1 flex flex-col gap-2.5">
+            <button
+              type="button"
+              data-you-guest-signup=""
+              onClick={() => (props.signUp ? props.signUp() : props.signIn())}
+              className="w-full py-3 px-6 rounded-[54px] bg-[#140404] hover:bg-[#1f1212] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <span>Create free account</span>
+              <ArrowRight size={15} className="text-[#2ac852]" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-you-guest-signin=""
+              onClick={props.signIn}
+              className="w-full py-2.5 px-5 rounded-[54px] bg-white hover:bg-[#F7F7F8] border border-[rgba(0,0,0,0.14)] text-[#140404] text-sm font-medium transition-colors cursor-pointer"
+            >
+              Sign in
+            </button>
+          </div>
+        </section>
+      </div>
     </main>
   );
   if (!data) return (

@@ -1314,11 +1314,6 @@ function showModePickerModal(quizMode, bypassGuestPrompt = false) {
     showTimerModal(quizMode, bypassGuestPrompt);
     return;
   }
-  if (!bypassGuestPrompt && typeof isGuest === 'function' && isGuest()
-      && typeof guestModeAccepted === 'function' && !guestModeAccepted()) {
-    showGuestQuizPrompt(quizMode);
-    return;
-  }
   _modePickerPending = quizMode;
   _modePickerBypass  = bypassGuestPrompt;
   document.getElementById('modePickerModal')?.remove();
@@ -1848,16 +1843,24 @@ function finishQuizAttempt(exam) {
     state.screen = 'results';
     state.v2SaveStatus = 'pending';
     renderApp();
-    if (!state.devBlockFixture && typeof launchPostQuizCelebration === 'function') {
-      launchPostQuizCelebration({
-        isV2: true,
-        exam,
-        score: completed.summary.automaticCorrect,
-        total: completed.summary.automaticTotal,
-        pct: completed.summary.automaticPercent,
-        manualCompleted: completed.summary.manualCompleted,
-        manualTotal: completed.summary.manualTotal
-      });
+    if (!state.devBlockFixture) {
+      if (typeof isGuest === 'function' && isGuest()) {
+        setTimeout(() => {
+          if (['results', 'allDone'].includes(state.screen) && typeof isGuest === 'function' && isGuest()) {
+            showGuestAccountModal('quiz-complete');
+          }
+        }, 350);
+      } else if (typeof launchPostQuizCelebration === 'function') {
+        launchPostQuizCelebration({
+          isV2: true,
+          exam,
+          score: completed.summary.automaticCorrect,
+          total: completed.summary.automaticTotal,
+          pct: completed.summary.automaticPercent,
+          manualCompleted: completed.summary.manualCompleted,
+          manualTotal: completed.summary.manualTotal
+        });
+      }
     }
     attempt.persist().then(() => {
       if (state.v2Attempt === attempt) { state.v2SaveStatus = 'queued'; renderApp(); }
@@ -1887,15 +1890,23 @@ function finishQuizAttempt(exam) {
   state.screen = 'results';
   // Render before network work; callbacks below never read mutable quiz state.
   renderApp();
-  if (!attempt.dev && typeof launchPostQuizCelebration === 'function') {
-    const legacyPct = attempt.total > 0 ? Math.round((attempt.score / attempt.total) * 100) : 0;
-    launchPostQuizCelebration({
-      isV2: false,
-      exam,
-      score: attempt.score,
-      total: attempt.total,
-      pct: legacyPct
-    });
+  if (!attempt.dev) {
+    if (typeof isGuest === 'function' && isGuest()) {
+      setTimeout(() => {
+        if (['results', 'allDone'].includes(state.screen) && typeof isGuest === 'function' && isGuest()) {
+          showGuestAccountModal('quiz-complete');
+        }
+      }, 350);
+    } else if (typeof launchPostQuizCelebration === 'function') {
+      const legacyPct = attempt.total > 0 ? Math.round((attempt.score / attempt.total) * 100) : 0;
+      launchPostQuizCelebration({
+        isV2: false,
+        exam,
+        score: attempt.score,
+        total: attempt.total,
+        pct: legacyPct
+      });
+    }
   }
   if (attempt.dev) return;
   const writes = [];
@@ -2580,8 +2591,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=251'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=251') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=252'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=252') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -3134,8 +3145,8 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=251'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=251') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=252'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=252') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(err => {
       console.warn('[Mora] Failed to load results bundle:', err);
@@ -3149,8 +3160,8 @@ let _modulesPagesBundlePromise = null;
 function preloadModulesPagesBundle() {
   if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
   if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
-  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=251'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=251') : undefined)
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=252'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=252') : undefined)
     .then(() => window.MoraModulesPages || null)
     .catch(err => {
       console.warn('[Mora] Failed to load modules-pages bundle:', err);
@@ -3397,6 +3408,7 @@ function buildModulesPagesProps(mode) {
       }
       window.MoraEnrollments?.set(mod.key, add);
     },
+    onGuestJoinSemester: () => showGuestAccountModal('join-semester'),
     onSignIn: () => showAuthModal('login'),
     onRetry: () => {
       window.MoraEnrollments?.refresh?.();
@@ -3635,6 +3647,12 @@ function _doRenderApp() {
     }
     const commit = html => commitStudyMenu(app, studyLayout, html);
     if (mine || state.screen === 'curriculumModules') {
+      if (typeof isGuest === 'function' && isGuest()) {
+        if (typeof mountModulesPages === 'function') {
+          return mountModulesPages(app, 'browse');
+        }
+        return commit(renderEnrollmentCatalog());
+      }
       if (typeof mountModulesPages === 'function') {
         return mountModulesPages(app, 'modules');
       }
@@ -4731,6 +4749,70 @@ function showGuestAccountReminder() {
   `);
 }
 
+function closeGuestAccountModal() {
+  document.getElementById('guestAccountModal')?.remove();
+}
+
+function showGuestAccountModal(reason = 'quiz-complete') {
+  if (typeof document === 'undefined') return;
+  if (typeof isGuest === 'function' && !isGuest()) return;
+  if (document.getElementById('authModal')) return;
+  closeGuestAccountModal();
+  const isJoin = reason === 'join-semester';
+  const badge = isJoin ? 'Free for UoM Undergraduates' : 'Quiz Complete';
+  const title = isJoin
+    ? 'Join your semester on Mora Quiz'
+    : 'Save your score & unlock full insights';
+  const subtitle = isJoin
+    ? 'Create a free account to enrol in semesters and keep all your modules in one place.'
+    : 'Create a free account to keep your progress — your practice from this session transfers automatically.';
+  const overlay = document.createElement('div');
+  overlay.id = 'guestAccountModal';
+  overlay.className = 'mora-guest-modal-overlay';
+  overlay.innerHTML = `
+    <div class="mora-guest-modal-card" role="dialog" aria-modal="true" aria-labelledby="moraGuestModalTitle">
+      <button type="button" class="mora-guest-modal-close" aria-label="Close" data-guest-modal-close>×</button>
+      <span class="mora-guest-modal-badge">${badge}</span>
+      <h2 id="moraGuestModalTitle">${title}</h2>
+      <p class="mora-guest-modal-sub">${subtitle}</p>
+      <ul class="mora-guest-modal-list">
+        <li><span class="mora-guest-check" aria-hidden="true">✓</span><span>Save quiz scores, coverage &amp; full past paper history</span></li>
+        <li><span class="mora-guest-check" aria-hidden="true">✓</span><span>Smart Practice targeting your weakest topics first</span></li>
+        <li><span class="mora-guest-check" aria-hidden="true">✓</span><span>Daily streaks, achievements &amp; Batch League rankings</span></li>
+        <li><span class="mora-guest-check" aria-hidden="true">✓</span><span>Sync flagged questions &amp; modules across devices</span></li>
+      </ul>
+      <div class="mora-guest-modal-actions">
+        <button type="button" class="mora-guest-btn-primary" data-guest-modal-signup>Create free account</button>
+        <button type="button" class="mora-guest-btn-secondary" data-guest-modal-signin>Sign in</button>
+        <button type="button" class="mora-guest-btn-later" data-guest-modal-close>Maybe later</button>
+      </div>
+    </div>
+  `;
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay || e.target.closest('[data-guest-modal-close]')) {
+      closeGuestAccountModal();
+    }
+  });
+  overlay.querySelector('[data-guest-modal-signup]')?.addEventListener('click', () => {
+    closeGuestAccountModal();
+    if (typeof showAuthModal === 'function') showAuthModal('signup');
+  });
+  overlay.querySelector('[data-guest-modal-signin]')?.addEventListener('click', () => {
+    closeGuestAccountModal();
+    if (typeof showAuthModal === 'function') showAuthModal('login');
+  });
+  const onKey = e => {
+    if (e.key === 'Escape') {
+      closeGuestAccountModal();
+      document.removeEventListener('keydown', onKey);
+    }
+  };
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(overlay);
+}
+
+window.showGuestAccountModal = showGuestAccountModal;
+window.closeGuestAccountModal = closeGuestAccountModal;
 window.showGuestQuizPrompt = showGuestQuizPrompt;
 window.showGuestContinueConfirm = showGuestContinueConfirm;
 window.confirmGuestContinue = confirmGuestContinue;
@@ -4738,10 +4820,6 @@ window.showGuestAccountReminder = showGuestAccountReminder;
 
 function showTimerModal(mode, bypassGuestPrompt = false, previewOnly = false) {
   _timerPreviewOnly = previewOnly;
-  if (!bypassGuestPrompt && typeof isGuest === 'function' && isGuest() && (typeof guestModeAccepted !== 'function' || !guestModeAccepted())) {
-    showGuestQuizPrompt(mode);
-    return;
-  }
   const modeMeta = getQuizModeMeta(mode);
   if (!modeMeta.isTarget && mode!=='studyPath') state.appMode = mode;
   _pendingStartMode = previewOnly ? null : mode;
@@ -5828,7 +5906,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=251');
+    const renderer=await import('/js/question_renderer.js?v=252');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -8366,8 +8444,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=251'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=251') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=252'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=252') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -8556,7 +8634,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=251').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=252').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -8643,7 +8721,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=251'),
+    Promise.all([import('/js/question_renderer.js?v=252'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

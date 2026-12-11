@@ -6449,3 +6449,152 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
 .enrolled-dashboard .enrolled-module-locations { display:flex; flex-direction:column; gap:0.6rem; margin-top:1rem; }
 .enrolled-dashboard .enrolled-module-locations button { white-space:normal; text-align:left; min-height:44px; overflow-wrap:anywhere; }
 .enrolled-dashboard .lp-empty .btn-home { margin:0.5rem; }
+
+/* Stage U7: Light-mode Mora Guest Account Benefits Pop-up */
+.mora-guest-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(20, 4, 4, 0.42);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.mora-guest-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  color: #140404;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 28px;
+  padding: 28px 28px 24px;
+  box-shadow: 0 24px 64px rgba(20, 4, 4, 0.16);
+  font-family: "Mora Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.mora-guest-modal-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: #ffffff;
+  color: #454545;
+  font-size: 20px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.mora-guest-modal-close:hover {
+  background: #f5f5f5;
+  color: #140404;
+}
+.mora-guest-modal-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #eafaee;
+  border: 1px solid #d4f5dd;
+  color: #008a5e;
+  font-size: 11px;
+  font-weight: 600;
+}
+.mora-guest-modal-card h2 {
+  margin: 14px 0 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+  color: #140404;
+}
+.mora-guest-modal-sub {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #666666;
+}
+.mora-guest-modal-list {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mora-guest-modal-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #262626;
+}
+.mora-guest-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #eafaee;
+  color: #008a5e;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.mora-guest-modal-actions {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mora-guest-btn-primary {
+  width: 100%;
+  padding: 12px 20px;
+  border-radius: 54px;
+  border: none;
+  background: #140404;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mora-guest-btn-primary:hover {
+  background: #231212;
+}
+.mora-guest-btn-secondary {
+  width: 100%;
+  padding: 10px 20px;
+  border-radius: 54px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  background: #ffffff;
+  color: #140404;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.mora-guest-btn-secondary:hover {
+  background: #f7f7f8;
+}
+.mora-guest-btn-later {
+  background: transparent;
+  border: none;
+  color: #666666;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 4px;
+  cursor: pointer;
+}
+.mora-guest-btn-later:hover {
+  color: #140404;
+  text-decoration: underline;
+}
