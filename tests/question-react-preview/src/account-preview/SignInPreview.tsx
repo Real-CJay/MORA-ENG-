@@ -856,104 +856,55 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                   </div>
                 </div>}
 
-                {compactSignup && confirming ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="preview-password" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1.5">
+                {mode !== 'forgot' && !(mode === 'signup' && googleOnboarding) ? (
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label htmlFor="preview-password" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
                         Password
                       </label>
-                      <div className="relative">
-                        <Lock className="w-4 h-4 text-[rgba(0,0,0,0.38)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type={showPassword ? 'text' : 'password'}
-                          id="preview-password"
-                          required
-                          minLength={6}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Min 6 chars"
-                          autoComplete="new-password"
-                          className="w-full pl-10 pr-10 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
-                        />
+                      {mode === 'signin' ? (
                         <button
                           type="button"
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          aria-label={showPassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-[rgba(0,0,0,0.4)] hover:text-[#140404] transition-colors cursor-pointer"
+                          onClick={() => switchMode('forgot')}
+                          className="text-xs font-medium text-[#009B2B] hover:underline cursor-pointer"
                         >
-                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          Forgot password?
                         </button>
-                      </div>
+                      ) : null}
                     </div>
-                    <div>
-                      <label htmlFor="mora-password-confirm" className="block text-xs font-medium text-[#666666] mb-1.5">
-                        Confirm password
-                      </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[rgba(0,0,0,0.38)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
-                        id="mora-password-confirm"
                         type={showPassword ? 'text' : 'password'}
-                        autoComplete="new-password"
+                        id="preview-password"
                         required
-                        value={confirmation}
-                        onChange={event => setConfirmation(event.target.value)}
-                        placeholder="Re-enter"
-                        className="w-full rounded-2xl border border-[#E5E5E5] bg-[#F8F8F8] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none px-4 py-3 text-sm transition-all"
+                        minLength={mode === 'signin' ? undefined : 6}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={mode === 'signin' ? 'Enter your password' : 'At least 6 characters'}
+                        autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                        className="w-full pl-10 pr-11 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[rgba(0,0,0,0.4)] hover:text-[#140404] transition-colors cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
                     </div>
                   </div>
-                ) : (
-                  <>
-                    {mode !== 'forgot' && !(mode === 'signup' && googleOnboarding) ? (
-                      <div>
-                        <div className="flex items-center justify-between mb-1.5">
-                          <label htmlFor="preview-password" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
-                            Password
-                          </label>
-                          {mode === 'signin' ? (
-                            <button
-                              type="button"
-                              onClick={() => switchMode('forgot')}
-                              className="text-xs font-medium text-[#009B2B] hover:underline cursor-pointer"
-                            >
-                              Forgot password?
-                            </button>
-                          ) : null}
-                        </div>
-                        <div className="relative">
-                          <Lock className="w-4 h-4 text-[rgba(0,0,0,0.38)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            type={showPassword ? 'text' : 'password'}
-                            id="preview-password"
-                            required
-                            minLength={mode === 'signin' ? undefined : 6}
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder={mode === 'signin' ? 'Enter your password' : 'At least 6 characters'}
-                            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                            className="w-full pl-10 pr-11 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword((prev) => !prev)}
-                            aria-label={showPassword ? 'Hide password' : 'Show password'}
-                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[rgba(0,0,0,0.4)] hover:text-[#140404] transition-colors cursor-pointer"
-                          >
-                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
-                        </div>
-                      </div>
-                    ) : null}
-                    {confirming && (
-                      <div>
-                        <label htmlFor="mora-password-confirm" className="block text-xs font-medium text-[#666666] mb-1.5">Confirm password</label>
-                        <input
-                          id="mora-password-confirm" type={showPassword ? 'text' : 'password'} autoComplete="new-password"
-                          required value={confirmation} onChange={event => setConfirmation(event.target.value)}
-                          className="w-full rounded-2xl border border-[#E5E5E5] bg-[#F8F8F8] px-4 py-3 text-sm"
-                        />
-                      </div>
-                    )}
-                  </>
+                ) : null}
+                {confirming && (
+                  <div>
+                    <label htmlFor="mora-password-confirm" className="block text-xs font-medium text-[#666666] mb-1.5">Confirm password</label>
+                    <input
+                      id="mora-password-confirm" type={showPassword ? 'text' : 'password'} autoComplete="new-password"
+                      required value={confirmation} onChange={event => setConfirmation(event.target.value)}
+                      className="w-full rounded-2xl border border-[#E5E5E5] bg-[#F8F8F8] px-4 py-3 text-sm"
+                    />
+                  </div>
                 )}
 
                 {/* Batch Cohort Dropdown on Google onboarding (compactSignup renders it beside Display name above) */}
