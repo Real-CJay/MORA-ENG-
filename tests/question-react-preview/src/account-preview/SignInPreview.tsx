@@ -623,7 +623,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
       {/* =================================================================
           RIGHT COLUMN: CRISP PURE WHITE AUTH FORM WORKSPACE
       ================================================================= */}
-      <main className={`lg:col-span-6 bg-[#FFFFFF] flex flex-col justify-between px-6 sm:px-12 ${compactSignup ? 'py-5 sm:py-6' : 'py-6 sm:py-12'}`}>
+      <main className="lg:col-span-6 bg-[#FFFFFF] flex flex-col justify-between px-6 py-6 sm:px-12 sm:py-12">
         {/* Mobile Brand Header */}
         <div className="flex lg:hidden items-center justify-between mb-6 sm:mb-8">
           <div className="flex items-center gap-2.5">
@@ -650,7 +650,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             </button>
           ) : !googleOnboarding ? (
             /* Tactile Top Mode Switcher (Centered) */
-            <div className={`flex justify-center ${compactSignup ? 'mb-4' : 'mb-7'}`}>
+            <div className="flex justify-center mb-7">
               <div className="inline-flex bg-[#F5F5F5] p-1 rounded-[54px] border border-[rgba(0,0,0,0.06)]">
                 <button
                   type="button"
@@ -685,15 +685,15 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             </div>
           )}
 
-          <div className={compactSignup ? 'mb-4' : 'mb-6'}>
-            <h1 className={`${compactSignup ? 'text-[26px] sm:text-[28px]' : 'text-[28px] sm:text-[32px]'} font-medium tracking-[-0.6px] leading-[1.15] text-[#140404]`}>
+          <div className="mb-6">
+            <h1 className="text-[28px] sm:text-[32px] font-medium tracking-[-0.6px] leading-[1.15] text-[#140404]">
               {mode === 'signin'
                 ? 'Welcome back'
                 : mode === 'signup'
                 ? signupStep === 'code' ? 'Verify your @uom.lk email' : 'Start your study space'
                 : mode === 'recovery' ? 'Choose a new password' : 'Reset your password'}
             </h1>
-            <p className={`text-sm font-normal text-[rgba(0,0,0,0.55)] ${compactSignup ? 'mt-1' : 'mt-2'} leading-relaxed`}>
+            <p className="text-sm font-normal text-[rgba(0,0,0,0.55)] mt-2 leading-relaxed">
               {mode === 'signin'
                 ? 'Pick up your flagged questions, Smart Practice, and study progress.'
                 : mode === 'signup'
@@ -708,18 +708,18 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
 
           {/* Google Quick Auth (normal Sign in & Create account; hidden on simplified Google onboarding) */}
           {!resetting && !googleOnboarding && onGoogleAuth ? (
-            <div className={compactSignup ? 'mb-4' : 'mb-6'}>
+            <div className="mb-6">
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => void runAction(() => onGoogleAuth?.(), onClose ? '' : 'Demo Google sign-in complete.')}
-                className={`w-full ${compactSignup ? 'py-2.5' : 'py-3'} px-4 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] hover:shadow-xs text-sm font-medium text-[#140404] flex items-center justify-center gap-2.5 transition-all cursor-pointer`}
+                className="w-full py-3 px-4 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] hover:shadow-xs text-sm font-medium text-[#140404] flex items-center justify-center gap-2.5 transition-all cursor-pointer"
               >
                 <GoogleLogoSVG />
                 <span>Continue with Google</span>
               </button>
 
-              <div className={`relative ${compactSignup ? 'my-3.5' : 'my-6'} flex items-center justify-center`}>
+              <div className="relative my-6 flex items-center justify-center">
                 <div className="w-full border-t border-[rgba(0,0,0,0.08)]" />
                 <span className="bg-white px-3 text-[11px] font-normal text-[rgba(0,0,0,0.42)] whitespace-nowrap absolute">
                   or continue with email
@@ -744,7 +744,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
           ) : null}
 
           {/* Form Fields */}
-          <form onSubmit={handleSubmit} className={compactSignup ? 'space-y-2.5' : 'space-y-3 sm:space-y-4'}>
+          <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
             {googleOnboarding && signupStep === 'code' ? (
               <>
                 <div>
@@ -771,9 +771,9 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             ) : (
               <>
                 {compactSignup ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="preview-name" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1">
+                      <label htmlFor="preview-name" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1.5">
                         Display name
                       </label>
                       <div className="relative">
@@ -786,12 +786,12 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                           onChange={(e) => setName(e.target.value)}
                           placeholder="e.g. C Jay"
                           autoComplete="name"
-                          className="w-full pl-10 pr-3 py-2.5 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
+                          className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
                         />
                       </div>
                     </div>
                     <div>
-                      <span id="preview-batch-label" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1">
+                      <span id="preview-batch-label" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1.5">
                         Your intake batch
                       </span>
                       <MoraSelect
@@ -826,7 +826,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                 ) : null}
 
                 {mode !== 'recovery' && <div>
-                  <div className={`flex items-center justify-between ${compactSignup ? 'mb-1' : 'mb-1.5'}`}>
+                  <div className="flex items-center justify-between mb-1.5">
                     <label htmlFor="preview-email" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
                       {mode === 'signup' ? 'UoM email' : 'Email'}
                     </label>
@@ -851,15 +851,15 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                       }}
                       placeholder="you@uom.lk"
                       autoComplete="email"
-                      className={`w-full pl-10 pr-4 ${compactSignup ? 'py-2.5' : 'py-3'} rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all`}
+                      className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
                     />
                   </div>
                 </div>}
 
                 {compactSignup && confirming ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="preview-password" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1">
+                      <label htmlFor="preview-password" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1.5">
                         Password
                       </label>
                       <div className="relative">
@@ -873,7 +873,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder="Min 6 chars"
                           autoComplete="new-password"
-                          className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
+                          className="w-full pl-10 pr-10 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
                         />
                         <button
                           type="button"
@@ -886,7 +886,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                       </div>
                     </div>
                     <div>
-                      <label htmlFor="mora-password-confirm" className="block text-xs font-medium text-[#666666] mb-1">
+                      <label htmlFor="mora-password-confirm" className="block text-xs font-medium text-[#666666] mb-1.5">
                         Confirm password
                       </label>
                       <input
@@ -897,7 +897,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                         value={confirmation}
                         onChange={event => setConfirmation(event.target.value)}
                         placeholder="Re-enter"
-                        className="w-full rounded-2xl border border-[#E5E5E5] bg-[#F8F8F8] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none px-3.5 py-2.5 text-sm transition-all"
+                        className="w-full rounded-2xl border border-[#E5E5E5] bg-[#F8F8F8] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none px-4 py-3 text-sm transition-all"
                       />
                     </div>
                   </div>
@@ -1053,7 +1053,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
 
           {/* Bottom Mode Switcher (normal Sign in & Create account; hidden on simplified Google onboarding) */}
           {!resetting && !googleOnboarding ? (
-            <p className={`text-center text-xs font-normal text-[rgba(0,0,0,0.55)] ${compactSignup ? 'mt-4' : 'mt-7'}`}>
+            <p className="text-center text-xs font-normal text-[rgba(0,0,0,0.55)] mt-7">
               {mode === 'signin' ? (
                 <span>
                   New to MORA?{' '}
