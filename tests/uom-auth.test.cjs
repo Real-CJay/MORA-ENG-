@@ -268,14 +268,14 @@ test('auth.js: submitAuth enforces @uom.lk on signup, allows Batch 25, and authS
 
   // Rejects non-@uom.lk on signup
   await assert.rejects(
-    ctx.submitAuth({ mode: 'signup', email: 'student@gmail.com', name: 'Student', batch: 'Batch 25' }),
+    ctx.submitAuth({ mode: 'signup', email: 'student@gmail.com', password: 'password123', name: 'Student', batch: 'Batch 25' }),
     /@uom\.lk/
   );
   assert.equal(signedUp.length, 0);
 
-  // Accepts passwordless @uom.lk + Batch 25 on signup (returns needsCode=true)
-  const signupRes = await ctx.submitAuth({ mode: 'signup', email: 'student.25@uom.lk', name: 'Student', batch: 'Batch 25' });
-  assert.equal(signupRes.needsCode, true);
+  // Accepts standard @uom.lk + password + Batch 25 on normal signup
+  const msg = await ctx.submitAuth({ mode: 'signup', email: 'student.25@uom.lk', password: 'password123', name: 'Student', batch: 'Batch 25' });
+  assert.match(msg, /Account created/);
   assert.equal(signedUp.length, 1);
   assert.equal(signedUp[0].options.data.intake_batch, 25);
 

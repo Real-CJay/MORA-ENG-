@@ -2,13 +2,13 @@
 
 ## Architecture Overview
 
-1. **Two smooth student onboarding paths (both passwordless on Create Account and enforcing `@uom.lk` verification)**:
-   - **Path A — Google-first (`Continue with Google` on Sign In):**
+1. **Two separate student onboarding paths (both enforcing `@uom.lk` verification)**:
+   - **Path A — Google-connected onboarding (`Continue with Google`):**
      - Creates the account and signs the student in immediately via Google OAuth.
-     - If their account is not yet UoM-verified (`public.uom_verification_status()` returns `verified: false`), Mora Quiz directs them straight to the **Create account** page (`googleOnboarding: true`) with only **Display name**, **UoM email**, and **Your intake batch** (dropdown, Batches 21–25).
+     - If their account is not yet UoM-verified (`public.uom_verification_status()` returns `verified: false`), Mora Quiz redirects them straight into a dedicated simplified **Create account** view (`googleOnboarding: true`) with **only Display name**, **UoM email**, and **Your intake batch** (dropdown, Batches 21–25) — no password fields, no Google button, no Continue as guest, and no "Already have an account?" link.
      - Clicking **Create account →** sends a 6-digit code via `verify-uom` (reusing `MAILER_WEBHOOK_URLS` + `MAILER_WEBHOOK_SECRET`), verifies their `@uom.lk` email (`public.uom_verifications` enforces 1-to-1 uniqueness), saves their display name and intake batch, and unlocks their account.
-   - **Path B — Direct passwordless `@uom.lk` sign-up (`Create account` tab):**
-     - Students enter **Display name**, **UoM email**, and **Your intake batch** (dropdown) — no password fields — and verify via 6-digit email OTP (`signInWithOtp` / `verifyOtp`) delivered by the `send-email` Auth Hook.
+   - **Path B — Standard `@uom.lk` email + password (`Create account` tab):**
+     - Retains the full standard signup form (Display name, UoM email, Password, Confirm password, Intake batch dropdown, Continue with Google, Continue as guest, and "Already have an account? Sign in"), confirmed via the `send-email` Auth Hook.
 2. **Rs. 0 Auth & Verification Email Delivery (Multi-Gmail Failover)**:
    - Both `supabase/functions/send-email/` (Auth Hook) and `supabase/functions/verify-uom/` (6-digit `@uom.lk` OTP) share `MAILER_WEBHOOK_URLS` + `MAILER_WEBHOOK_SECRET` with automatic Mailer 1 → Mailer 2 failover (200 free emails/day total).
    - Admin accounts (`user_profiles.is_admin = true`), primary `@uom.lk` accounts, and `mora_private.auth_email_allowlist` entries bypass the extra `@uom.lk` OTP gate automatically.

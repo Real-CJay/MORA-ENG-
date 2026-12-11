@@ -68,18 +68,18 @@ test('account, modules, and question-help bundles execute cleanly against shared
     assert.ok(createTab, 'Create account tab missing');
     createTab.click();
     await new Promise(resolve => setTimeout(resolve, 25));
-    // Create account has ONLY Display name, UoM email, Intake batch dropdown — no password, no Google, no guest, no "Already have an account?"
-    assert.doesNotMatch(authDialog.textContent, /Continue with Google/);
-    assert.doesNotMatch(authDialog.textContent, /Continue as guest/);
-    assert.doesNotMatch(authDialog.textContent, /Already have an account/);
-    assert.doesNotMatch(authDialog.textContent, /Confirm password/);
-    assert.equal(authDialog.querySelector('input[type="password"]'), null);
+    // Normal Create account retains password, confirm password, Google button, Continue as guest, and Already have an account
+    assert.match(authDialog.textContent, /Continue with Google/);
+    assert.match(authDialog.textContent, /Continue as guest/);
+    assert.match(authDialog.textContent, /Already have an account/);
+    assert.match(authDialog.textContent, /Confirm password/);
+    assert.ok(authDialog.querySelector('input[type="password"]'), 'Normal Create account should retain password field');
     assert.match(authDialog.textContent, /Display name/);
     assert.match(authDialog.textContent, /UoM email/);
     assert.match(authDialog.textContent, /Your intake batch/);
     window.MoraAccount.unmount(authHost);
 
-    // Google onboarding opens Create account with connected email badge and no close button
+    // Simplified Google onboarding opens ONLY Display name, UoM email, Intake batch dropdown — no password/Google/guest/Already-have-account
     const onboardHost = window.document.createElement('div');
     window.document.body.append(onboardHost);
     window.MoraAccount.mountSignIn(onboardHost, {
@@ -95,6 +95,10 @@ test('account, modules, and question-help bundles execute cleanly against shared
     assert.ok(onboardDialog, 'Google onboarding did not render dialog');
     assert.match(onboardDialog.textContent, /student@gmail\.com/);
     assert.match(onboardDialog.textContent, /Start your study space/);
+    assert.doesNotMatch(onboardDialog.textContent, /Continue with Google/);
+    assert.doesNotMatch(onboardDialog.textContent, /Continue as guest/);
+    assert.doesNotMatch(onboardDialog.textContent, /Already have an account/);
+    assert.doesNotMatch(onboardDialog.textContent, /Confirm password/);
     assert.equal(onboardDialog.querySelector('input[type="password"]'), null);
     window.MoraAccount.unmount(onboardHost);
 

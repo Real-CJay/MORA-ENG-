@@ -481,7 +481,7 @@ async function authResetPassword(email) {
   if (error) throw error;
 }
 
-// ── Google OAuth sign-in (for accounts already linked to Google in Settings) ─
+// ── Google OAuth sign-in ─────────────────────────────────────────────────────
 async function authSignInWithGoogle() {
   window.MoraAdminSecurity?.reset();
   return runAuthMutation(async () => {
@@ -491,33 +491,6 @@ async function authSignInWithGoogle() {
     });
     if (error || !data?.url) throw error || Error('Google sign-in is unavailable right now.');
     window.location.assign(data.url);
-  });
-}
-
-// ── Passwordless @uom.lk OTP sign-up ─────────────────────────────────────────
-async function authSignUpOtp(email, displayName, intakeBatch) {
-  window.MoraAdminSecurity?.reset();
-  return runAuthMutation(async () => {
-    const { data, error } = await _sb.auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: true,
-        emailRedirectTo: window.location.origin + '/',
-        data: { display_name: displayName, ...(intakeBatch ? { intake_batch: intakeBatch } : {}) }
-      }
-    });
-    if (error) throw error;
-    return data;
-  });
-}
-
-async function authVerifySignUpOtp(email, token) {
-  window.MoraAdminSecurity?.reset();
-  return runAuthMutation(async () => {
-    const { data, error } = await _sb.auth.verifyOtp({ email, token, type: 'email' });
-    if (error) throw error;
-    if (data?.session?.user) setAuthUser(data.session.user);
-    return data;
   });
 }
 
@@ -2498,25 +2471,7 @@ function showAuthModal(mode = 'login', initialError = '', options = {}) {
             refreshUserProfileInBackground(true);
             showAuthToast('Account ready!', 'success');
           }
-        : async input => {
-            try {
-              const verifyData = await authVerifySignUpOtp(String(input.email || '').trim(), input.code);
-              if (!verifyData?.session?.user) throw Error('Could not verify code. Please try again.');
-              await dbEnsureUserProfile().catch(() => {});
-              const cleanName = String(input.name || '').trim();
-              if (cleanName) await dbUpdateUserProfile({ display_name: cleanName }).catch(() => {});
-              const importedLegacy = await dbImportGuestProgress().catch(() => false);
-              const importedV2 = await dbImportGuestV2Progress().catch(() => false);
-              const imported = importedLegacy || importedV2;
-              await loadCurrentSubjectHistory();
-              if (overlay.isConnected) closeMoraAuthModal();
-              renderAuthPill();
-              renderApp();
-              showAuthToast(imported ? 'Guest progress synced to your account' : 'Account ready!');
-            } catch (error) {
-              throw Error(_friendlyAuthError(error));
-            }
-          },
+        : undefined,
       onGoogleAuth: async () => {
         try { await authSignInWithGoogle(); }
         catch (error) { throw Error(_friendlyAuthError(error)); }
@@ -2623,7 +2578,7 @@ window.closeUomVerifyModal = closeUomVerifyModal;
 async function submitAuth({ mode, email, password, name, batch, rememberMe }) {
   const modal = document.getElementById('authModal');
   const intakeBatch = batch ? Number(batch.replace('Batch ', '')) : null;
-  if (!email || (mode === 'login' && !password)) throw Error('Please fill in all required fields.');
+  if (!email || !password) throw Error('Please fill in all required fields.');
 
   if (mode === 'signup') {
     if (!UOM_EMAIL_RE.test(String(email || '').trim())) {
@@ -2640,10 +2595,7 @@ async function submitAuth({ mode, email, password, name, batch, rememberMe }) {
   try {
     if (mode === 'signup') {
       localStorage.setItem(AUTH_REMEMBER_KEY, '1');
-      const cleanEmail = String(email || '').trim().toLowerCase();
-      const signupData = password
-        ? await authSignUp(cleanEmail, password, name, intakeBatch)
-        : await authSignUpOtp(cleanEmail, name, intakeBatch);
+      const signupData = await authSignUp(email, password, name, intakeBatch);
       if (signupData?.session?.user) {
         setAuthUser(signupData.session.user);
         await dbEnsureUserProfile().catch(() => {});
@@ -2661,11 +2613,7 @@ async function submitAuth({ mode, email, password, name, batch, rememberMe }) {
           setTimeout(() => showTimerModal(mode, true), 120);
         }
       } else {
-        return {
-          needsCode: true,
-          cooldown: 45,
-          message: `We sent a 6-digit verification code to ${cleanEmail}.`
-        };
+        return 'Account created. Check your email to confirm, then sign in.';
       }
     } else {
       await authSignIn(email, password);

@@ -38,8 +38,8 @@ function inferUomBatch(value: string): BatchOption | '' {
 export interface MoraSignInProps {
   /** Callback invoked when the user submits valid sign-in credentials */
   onSignIn?: (payload: { email: string; password: string; rememberMe: boolean }) => Promise<string | void> | string | void;
-  /** Callback invoked when the user creates a new passwordless account (or completes Google onboarding) */
-  onSignUp?: (payload: { name: string; email: string; batch: BatchOption }) => Promise<{ needsCode?: boolean; message?: string; cooldown?: number } | string | void> | string | void;
+  /** Callback invoked when the user creates a new account (normal signup passes password; Google onboarding omits password) */
+  onSignUp?: (payload: { name: string; email: string; password?: string; batch: BatchOption }) => Promise<{ needsCode?: boolean; message?: string; cooldown?: number } | string | void> | string | void;
   /** Callback invoked when the user submits the 6-digit @uom.lk verification code */
   onVerifySignUpCode?: (payload: { name: string; email: string; code: string; batch: BatchOption }) => Promise<void> | void;
   /** Callback invoked when the user requests a password reset */
@@ -414,9 +414,9 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(initialError);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
-  const unavailable = isSubmitting || (cooldown > 0 && !(mode === 'signup' && signupStep === 'code'));
+  const unavailable = isSubmitting || (cooldown > 0 && !(googleOnboarding && signupStep === 'code'));
   const resetting = mode === 'forgot' || mode === 'recovery';
-  const confirming = mode === 'recovery';
+  const confirming = mode === 'recovery' || (mode === 'signup' && !googleOnboarding && !!onClose);
 
   useEffect(() => {
     if (cooldown === 0) return;
@@ -498,26 +498,40 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
 
     if (mode === 'signup') {
       const displayName = name.trim();
-      if (signupStep === 'code') {
-        const digits = otpCode.replace(/\s+/g, '');
-        if (!/^\d{6}$/.test(digits)) {
-          setStatusMsg(null);
-          setErrorMsg('Enter the 6-digit verification code sent to your @uom.lk inbox.');
+      if (googleOnboarding) {
+        if (signupStep === 'code') {
+          const digits = otpCode.replace(/\s+/g, '');
+          if (!/^\d{6}$/.test(digits)) {
+            setStatusMsg(null);
+            setErrorMsg('Enter the 6-digit verification code sent to your @uom.lk inbox.');
+            return;
+          }
+          if (!batch) {
+            setStatusMsg(null);
+            setErrorMsg('Choose your intake batch.');
+            return;
+          }
+          void runAction(
+            () => onVerifySignUpCode?.({ name: displayName, email: address, code: digits, batch }),
+            ''
+          );
           return;
         }
-        if (!batch) {
+        if (!UOM_EMAIL_RE.test(address)) {
           setStatusMsg(null);
-          setErrorMsg('Choose your intake batch.');
+          setErrorMsg('Please enter your @uom.lk university email (e.g. name.25@uom.lk).');
           return;
         }
-        void runAction(
-          () => onVerifySignUpCode?.({ name: displayName, email: address, code: digits, batch }),
-          onClose || googleOnboarding ? '' : 'Demo account verified.'
-        );
+        if (displayName.length < 2 || !batch) {
+          setStatusMsg(null);
+          setErrorMsg(!batch ? 'Choose your intake batch.' : 'Enter your display name.');
+          return;
+        }
+        void requestSignupCode(displayName, address, batch);
         return;
       }
 
-      if ((onClose || googleOnboarding) && !UOM_EMAIL_RE.test(address)) {
+      if (onClose && !UOM_EMAIL_RE.test(address)) {
         setStatusMsg(null);
         setErrorMsg('Please sign up with your @uom.lk university email (e.g. name.25@uom.lk).');
         return;
@@ -527,7 +541,13 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
         setErrorMsg(!batch ? 'Choose your intake batch.' : 'Enter your display name.');
         return;
       }
-      void requestSignupCode(displayName, address, batch);
+      void runAction(
+        async () => {
+          const res = await onSignUp?.({ name: displayName, email: address, password, batch });
+          return typeof res === 'string' ? res : res?.message;
+        },
+        onClose ? '' : 'Demo account created.'
+      );
       return;
     }
 
@@ -676,15 +696,17 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               {mode === 'signin'
                 ? 'Pick up your flagged questions, Smart Practice, and study progress.'
                 : mode === 'signup'
-                ? signupStep === 'code'
-                  ? `Enter the 6-digit verification code sent to ${email.trim()}.`
-                  : 'Join your batch league and practise verified Semester 1–4 past papers.'
+                ? googleOnboarding
+                  ? signupStep === 'code'
+                    ? `Enter the 6-digit verification code sent to ${email.trim()}.`
+                    : 'Join your batch league and practise verified Semester 1–4 past papers.'
+                  : 'Choose your intake batch and set up your study profile.'
                 : mode === 'recovery' ? 'Enter and confirm a new password.' : 'Enter your email address and we will send you a password reset link.'}
             </p>
           </div>
 
-          {/* Google Quick Auth (Sign in only) */}
-          {mode === 'signin' && !googleOnboarding && onGoogleAuth ? (
+          {/* Google Quick Auth (normal Sign in & Create account; hidden on simplified Google onboarding) */}
+          {!resetting && !googleOnboarding && onGoogleAuth ? (
             <div className="mb-6">
               <button
                 type="button"
@@ -695,6 +717,11 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                 <GoogleLogoSVG />
                 <span>Continue with Google</span>
               </button>
+              {mode === 'signup' ? (
+                <p className="mt-2 text-center text-[11px] text-[rgba(0,0,0,0.48)]">
+                  You&rsquo;ll complete your display name, @uom.lk email &amp; batch right after
+                </p>
+              ) : null}
 
               <div className="relative my-6 flex items-center justify-center">
                 <div className="w-full border-t border-[rgba(0,0,0,0.08)]" />
@@ -722,7 +749,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
 
           {/* Form Fields */}
           <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
-            {mode === 'signup' && signupStep === 'code' ? (
+            {googleOnboarding && signupStep === 'code' ? (
               <>
                 <div>
                   <label htmlFor="preview-otp" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1.5">
@@ -799,7 +826,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                   </div>
                 </div>}
 
-                {mode === 'signin' || mode === 'recovery' ? (
+                {mode !== 'forgot' && !(mode === 'signup' && googleOnboarding) ? (
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label htmlFor="preview-password" className="block text-xs font-medium text-[rgba(0,0,0,0.65)]">
@@ -898,12 +925,12 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               className="group w-full mt-2 py-3.5 px-6 rounded-[54px] bg-[#140404] hover:bg-[#1f1212] disabled:opacity-60 text-white text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer shadow-[0_6px_18px_rgba(20,4,4,0.12)]"
             >
               <span>
-                {cooldown && !(mode === 'signup' && signupStep === 'code') ? `Try again in ${cooldown}s` : isSubmitting
+                {cooldown && !(googleOnboarding && signupStep === 'code') ? `Try again in ${cooldown}s` : isSubmitting
                   ? 'Please wait…'
                   : mode === 'signin'
                   ? 'Sign in'
                   : mode === 'signup'
-                  ? signupStep === 'code' ? 'Verify & finish' : 'Create account'
+                  ? googleOnboarding && signupStep === 'code' ? 'Verify & finish' : 'Create account'
                   : mode === 'recovery' ? 'Update password' : 'Send reset link'}
               </span>
               {!isSubmitting ? (
@@ -911,7 +938,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               ) : null}
             </button>
 
-            {mode === 'signup' && signupStep === 'code' ? (
+            {googleOnboarding && signupStep === 'code' ? (
               <div className="flex items-center justify-between pt-1 text-xs">
                 <button
                   type="button"
@@ -933,7 +960,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               </div>
             ) : null}
 
-            {mode === 'signin' && !googleOnboarding && onContinueGuest ? (
+            {!resetting && !googleOnboarding && onContinueGuest ? (
               <button
                 type="button"
                 disabled={isSubmitting}
@@ -945,19 +972,32 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             ) : null}
           </form>
 
-          {/* Bottom Mode Switcher (Sign in only; no "Already have an account?" on Create account) */}
-          {mode === 'signin' && !googleOnboarding ? (
+          {/* Bottom Mode Switcher (normal Sign in & Create account; hidden on simplified Google onboarding) */}
+          {!resetting && !googleOnboarding ? (
             <p className="text-center text-xs font-normal text-[rgba(0,0,0,0.55)] mt-7">
-              <span>
-                New to MORA?{' '}
-                <button
-                  type="button"
-                  onClick={() => switchMode('signup')}
-                  className="font-medium text-[#140404] underline underline-offset-4 hover:text-[#009B2B] transition-colors cursor-pointer"
-                >
-                  Create an account
-                </button>
-              </span>
+              {mode === 'signin' ? (
+                <span>
+                  New to MORA?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signup')}
+                    className="font-medium text-[#140404] underline underline-offset-4 hover:text-[#009B2B] transition-colors cursor-pointer"
+                  >
+                    Create an account
+                  </button>
+                </span>
+              ) : (
+                <span>
+                  Already have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signin')}
+                    className="font-medium text-[#140404] underline underline-offset-4 hover:text-[#009B2B] transition-colors cursor-pointer"
+                  >
+                    Sign in
+                  </button>
+                </span>
+              )}
             </p>
           ) : null}
 
