@@ -230,10 +230,10 @@ export const MoraInfoModal: React.FC<MoraInfoModalProps> = ({
         {/* Smooth Internally Scrollable Body */}
         <div className="mora-ah-scroll flex-1 overflow-y-auto px-5 sm:px-8 py-6 sm:py-7 bg-[#FFFFFF]">
           {activeTab === 'about' ? (
-            <div key="about" className="mora-ah-tab-panel space-y-6 py-1">
-              {/* Brand Row + Editorial Headline (padded on right to clear pinned close button) */}
-              <div className="pr-10 space-y-3">
-                <div className="flex items-center">
+            <div key="about" className="mora-ah-tab-panel space-y-5 py-1">
+              {/* Centered Brand Row + Editorial Headline aligned with founder card text */}
+              <div className="space-y-6 sm:space-y-7">
+                <div className="flex items-center justify-center px-10">
                   <img
                     src="/assets/mora-design/v1/mora-crest.webp"
                     alt="MORA"
@@ -245,7 +245,7 @@ export const MoraInfoModal: React.FC<MoraInfoModalProps> = ({
 
                 <h2
                   id="mora-about-help-title"
-                  className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.7px] leading-[1.18] text-[#140404]"
+                  className="px-5 sm:px-6 text-[26px] sm:text-[30px] font-semibold tracking-[-0.7px] leading-[1.18] text-[#140404] text-left"
                 >
                   Built to understand, not just memorise.
                 </h2>
