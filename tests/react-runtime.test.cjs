@@ -244,6 +244,7 @@ test('account, modules, and question-help bundles execute cleanly against shared
     assert.ok(pathSelections >= 1, 'StudyPathView should dispatch mora-path-selection');
 
     const committed = [];
+    let hintOpened = 0;
     const basePractice = {
       kind: 'legacy-practice', questionKey: 'q1:0:0', displayNum: 1, displayTotal: 2, resumeOffset: 0,
       pct: 0, score: 0, answeredCount: 0, timerText: '0:05', isLowCountdown: false, paused: false,
@@ -254,11 +255,24 @@ test('account, modules, and question-help bundles execute cleanly against shared
       options: [{ letter: 'A', html: '1', isWide: false }, { letter: 'B', html: '2', isWide: false }],
       answered: false, selected: -1, correctIndex: 1,
       hasBlockExplanation: false, explanationBlockKey: '', explanationHtml: 'One plus one is two.',
+      hintTotal: 3,
       nextLabel: 'Next →',
       onTogglePause() {}, onToggleFlag() {}, onEnlargeFigure() {},
+      onOpenHint: () => { hintOpened++; },
       onCommitAnswer: idx => committed.push(idx), onNext() {}
     };
     window.MoraStudyUI.mountQuestionPlayer(app, basePractice);
+    const hintBtn = app.querySelector('#btnHint');
+    assert.ok(hintBtn, 'Practice player must render #btnHint beside #btnCheck');
+    assert.equal(hintBtn.getAttribute('data-active'), 'false');
+    hintBtn.click();
+    assert.equal(hintOpened, 1);
+    window.dispatchEvent(new window.CustomEvent('mora-hint-state', {
+      detail: { questionKey: 'q1:0:0', revealedCount: 1, total: 3, loading: false, open: true }
+    }));
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(app.querySelector('#btnHint').getAttribute('data-active'), 'true');
+    assert.equal(app.querySelector('#btnHint .mora-hint-count')?.textContent, '1/3');
     assert.equal(app.querySelector('#btnCheck').disabled, true);
     assert.equal(window.MoraStudyUI.chooseLegacyAnswer(1), true);
     assert.equal(app.querySelector('#btnCheck').disabled, false);
@@ -266,6 +280,7 @@ test('account, modules, and question-help bundles execute cleanly against shared
     assert.deepEqual(committed, [1]);
 
     window.MoraStudyUI.mountQuestionPlayer(app, { ...basePractice, answered: true, selected: 1 });
+    assert.equal(app.querySelector('#btnHint'), null, '#btnHint should hide after answering');
     assert.match(app.querySelector('.mora-player-feedback').textContent, /Correct/);
     assert.equal(app.querySelector('.q-card').getAttribute('data-verdict'), 'correct');
     app.querySelector('.v2-help-toggle').click();

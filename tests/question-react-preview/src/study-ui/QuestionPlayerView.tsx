@@ -9,6 +9,75 @@ import {
   setSoundEnabled
 } from './soundEffects';
 
+function HintBulbIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+      <path d="M9 18h6" />
+      <path d="M10 22h4" />
+    </svg>
+  );
+}
+
+interface HintButtonSnapshot {
+  revealedCount: number;
+  total: number;
+  loading: boolean;
+}
+
+function readWindowHintSnapshot(defaultTotal: number): HintButtonSnapshot {
+  const win = typeof window !== 'undefined'
+    ? (window as unknown as { getMoraHintState?: () => { revealedCount?: number; total?: number; loading?: boolean } })
+    : null;
+  const snap = win?.getMoraHintState?.();
+  if (snap && typeof snap.revealedCount === 'number') {
+    return {
+      revealedCount: Math.max(0, snap.revealedCount),
+      total: Math.max(1, snap.total || defaultTotal || 3),
+      loading: Boolean(snap.loading)
+    };
+  }
+  return { revealedCount: 0, total: Math.max(1, defaultTotal || 3), loading: false };
+}
+
+function useHintButtonState(resetKey: string, defaultTotal: number): HintButtonSnapshot {
+  const [hintState, setHintState] = useState<HintButtonSnapshot>(() => readWindowHintSnapshot(defaultTotal));
+
+  useEffect(() => {
+    setHintState(readWindowHintSnapshot(defaultTotal));
+  }, [resetKey, defaultTotal]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHintState = (e: Event) => {
+      const detail = (e as CustomEvent<{ revealedCount?: number; total?: number; loading?: boolean }>).detail;
+      if (detail && typeof detail.revealedCount === 'number') {
+        setHintState({
+          revealedCount: Math.max(0, detail.revealedCount),
+          total: Math.max(1, detail.total || defaultTotal || 3),
+          loading: Boolean(detail.loading)
+        });
+      } else {
+        setHintState(readWindowHintSnapshot(defaultTotal));
+      }
+    };
+    window.addEventListener('mora-hint-state', onHintState);
+    return () => window.removeEventListener('mora-hint-state', onHintState);
+  }, [defaultTotal]);
+
+  return hintState;
+}
+
 export interface MemoHtmlProps {
   className?: string;
   html: string;
@@ -379,10 +448,12 @@ export interface LegacyPracticePlayerProps {
   hasBlockExplanation: boolean;
   explanationBlockKey: string;
   explanationHtml: string;
+  hintTotal?: number;
   nextLabel: string;
   onTogglePause: () => void;
   onToggleFlag: (questionId: string) => void;
   onEnlargeFigure: (src: string, alt: string, questionHtml: string) => void;
+  onOpenHint?: () => void;
   onCommitAnswer: (index: number) => void;
   onNext: () => void;
 }
@@ -412,11 +483,13 @@ export interface V2PlayerProps {
   showFinish: boolean;
   showCheck: boolean;
   checkLabel: string;
+  hintTotal?: number;
   onTogglePause: () => void;
   onToggleFlag: (index: number) => void;
   onJumpFlag: (index: number) => void;
   onPrev: () => void;
   onNext: () => void;
+  onOpenHint?: () => void;
   onCheck: () => void;
   onFinish: () => void;
 }
@@ -530,6 +603,8 @@ export const QuestionPlayerView = function QuestionPlayerView({
   const legacyKey = props.kind === 'legacy-practice' ? props.questionKey : '';
   const legacyAnswered = props.kind === 'legacy-practice' ? props.answered : false;
   const v2CheckKey = props.kind === 'v2' ? `${props.sessionKey}:${v2Override?.currentIndex ?? props.currentIndex}` : '';
+  const hintDefaultTotal = props.kind === 'legacy-practice' || props.kind === 'v2' ? (props.hintTotal ?? 3) : 0;
+  const hintState = useHintButtonState(props.kind === 'legacy-practice' ? legacyKey : v2CheckKey, hintDefaultTotal);
 
   const prevLegacyStateRef = useRef<{ key: string; answered: boolean }>({
     key: legacyKey,
@@ -823,15 +898,38 @@ export const QuestionPlayerView = function QuestionPlayerView({
 
         <footer className="q-nav v2-question-nav">
           {!effectiveAnswered ? (
-            <button
-              id="btnCheck"
-              type="button"
-              className="btn-check"
-              disabled={paused || pendingChoice === null}
-              onClick={handleCheckClick}
-            >
-              Check
-            </button>
+            <>
+              {props.onOpenHint && (
+                <button
+                  id="btnHint"
+                  type="button"
+                  className="mora-hint-btn"
+                  data-active={hintState.revealedCount > 0 ? 'true' : 'false'}
+                  disabled={paused || hintState.loading}
+                  onClick={() => {
+                    playTapSound();
+                    props.onOpenHint?.();
+                  }}
+                >
+                  <HintBulbIcon />
+                  <span>Hint</span>
+                  {hintState.revealedCount > 0 && (
+                    <span className="mora-hint-count">
+                      {hintState.revealedCount}/{hintState.total}
+                    </span>
+                  )}
+                </button>
+              )}
+              <button
+                id="btnCheck"
+                type="button"
+                className="btn-check"
+                disabled={paused || pendingChoice === null}
+                onClick={handleCheckClick}
+              >
+                Check
+              </button>
+            </>
           ) : (
             <>
               <div className="mora-player-feedback" data-tone={isCorrect ? 'correct' : 'wrong'} role="status">
@@ -990,6 +1088,27 @@ export const QuestionPlayerView = function QuestionPlayerView({
           {showFinish && (
             <button type="button" className="btn-check v2-finish-attempt" onClick={props.onFinish}>
               Finish Attempt
+            </button>
+          )}
+          {showCheck && !isExam && props.onOpenHint && (
+            <button
+              id="btnHint"
+              type="button"
+              className="mora-hint-btn"
+              data-active={hintState.revealedCount > 0 ? 'true' : 'false'}
+              disabled={paused || hintState.loading}
+              onClick={() => {
+                playTapSound();
+                props.onOpenHint?.();
+              }}
+            >
+              <HintBulbIcon />
+              <span>Hint</span>
+              {hintState.revealedCount > 0 && (
+                <span className="mora-hint-count">
+                  {hintState.revealedCount}/{hintState.total}
+                </span>
+              )}
             </button>
           )}
           {showCheck && (
