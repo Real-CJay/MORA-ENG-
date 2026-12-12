@@ -35,11 +35,7 @@ export function mountYou(host: HTMLElement, props: LiveYouProps) {
 }
 
 export function mountWelcomeGuide(host: HTMLElement, props: MoraWelcomeGuideProps) {
-  rootFor(host).render(
-    <PreviewDialog label="Welcome to Mora Quiz" onClose={() => props.onSkip()} className="welcome-dialog">
-      <MoraWelcomeGuide {...props} />
-    </PreviewDialog>
-  );
+  rootFor(host).render(<MoraWelcomeGuide {...props} />);
 }
 
 export function mountGuestAccountModal(host: HTMLElement, props: GuestAccountPromptProps) {

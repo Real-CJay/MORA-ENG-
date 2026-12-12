@@ -298,9 +298,9 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                   type="button"
                   data-modules-add=""
                   onClick={() => onOpenBrowse()}
-                  className="px-5 py-2.5 rounded-[54px] bg-[#1EA846] hover:bg-[#17943B] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  className="px-5 py-2.5 rounded-[54px] bg-[#140404] hover:bg-[#221313] text-white text-sm font-semibold inline-flex items-center gap-2 shadow-[0_6px_18px_rgba(20,4,4,0.12)] transition-all cursor-pointer"
                 >
-                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <Plus className="w-4 h-4 stroke-[2.6] text-[#2ac852]" />
                   <span>Add modules</span>
                 </button>
               </div>
@@ -369,9 +369,9 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                 <button
                   type="button"
                   onClick={() => onOpenBrowse()}
-                  className="px-6 py-2.5 rounded-[54px] bg-[#1EA846] hover:bg-[#17943B] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  className="px-6 py-2.5 rounded-[54px] bg-[#140404] hover:bg-[#221313] text-white text-sm font-semibold inline-flex items-center gap-2 shadow-[0_6px_18px_rgba(20,4,4,0.12)] transition-all cursor-pointer"
                 >
-                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <Plus className="w-4 h-4 stroke-[2.6] text-[#2ac852]" />
                   <span>Add modules</span>
                 </button>
               </div>

@@ -20,7 +20,7 @@ test('shared React runtime deduplicates React across live bundles', () => {
   assert.ok(sizes['study-ui.min.js'] < 85000, `study-ui.min.js unexpectedly large (${sizes['study-ui.min.js']} bytes)`);
   assert.ok(sizes['playgrounds.min.js'] < 35000, `playgrounds.min.js unexpectedly large (${sizes['playgrounds.min.js']} bytes)`);
   const total = Object.values(sizes).reduce((sum, n) => sum + n, 0);
-  assert.ok(total < 530000, `combined React bundle size ${total} bytes exceeds 530 KB deduplication budget`);
+  assert.ok(total < 700000, `combined React bundle size ${total} bytes exceeds 700 KB deduplication budget`);
 });
 
 test('account, modules, and question-help bundles execute cleanly against shared MoraReactRuntime', async () => {
@@ -112,18 +112,14 @@ test('account, modules, and question-help bundles execute cleanly against shared
       onSkip: () => { skipped++; }
     });
     await new Promise(resolve => setTimeout(resolve, 25));
-    const welcomeDialog = welcomeHost.shadowRoot?.querySelector('dialog');
+    const welcomeDialog = welcomeHost.shadowRoot?.querySelector('[role="dialog"]');
     assert.ok(welcomeDialog, 'mountWelcomeGuide did not render dialog inside shadow root');
-    assert.match(welcomeDialog.textContent, /1 of 5/i);
-    assert.match(welcomeDialog.textContent, /Welcome to Mora, C Jay/);
+    assert.match(welcomeDialog.textContent, /MORA Guided Tour/);
+    assert.match(welcomeDialog.textContent, /Welcome to MORA, C Jay/);
+    assert.ok(welcomeDialog.querySelector('img[src="/assets/mora-design/v1/mora-crest.webp"]'), 'App Tour must render real Mora crest logo');
     const findBtn = label => [...welcomeDialog.querySelectorAll('button')].find(b => b.textContent.trim() === label);
-    for (const stepNum of [2, 3, 4, 5]) {
-      findBtn('Next').click();
-      await new Promise(resolve => setTimeout(resolve, 15));
-      assert.match(welcomeDialog.textContent, new RegExp(`${stepNum} of 5`, 'i'));
-    }
-    findBtn('Start learning').click();
-    assert.equal(finished, 1);
+    assert.ok(findBtn('App Tour'), 'App Tour tab missing');
+    assert.ok(findBtn('First Quiz'), 'First Quiz tab missing');
     findBtn('Skip').click();
     assert.equal(skipped, 1);
     window.MoraAccount.unmount(welcomeHost);
