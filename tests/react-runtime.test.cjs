@@ -549,7 +549,10 @@ test('modules-pages.min.js mounts MoraModulesPages in open Shadow DOM for My Mod
 
     window.MoraModulesPages.mount(host, { ...baseProps, mode: 'browse' });
     assert.match(host.shadowRoot.textContent || '', /Browse Modules/);
-    assert.equal(host.shadowRoot.querySelector('[data-browse-back]'), null, 'Browse Modules must not render a back button');
+    const browseBackBtn = host.shadowRoot.querySelector('[data-browse-back]');
+    assert.ok(browseBackBtn, 'Signed-in Browse Modules must render a back button to My Modules');
+    browseBackBtn.click();
+    assert.equal(backed, 1);
     host.shadowRoot.querySelector('[data-browse-toggle-semester="sem1"]').click();
     assert.deepEqual(toggledSem, { id: 'sem1', join: false });
     host.shadowRoot.querySelector('[data-browse-toggle-module="materials"]').click();
