@@ -715,7 +715,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
     const useSingleColumn =
       props.options.some(o => o.isWide) ||
       props.options.length === 5 ||
-      (!props.hasFigure && props.options.some(o => o.html.replace(/<[^>]+>/g, '').trim().length > 16));
+      props.options.some(o => o.html.replace(/<[^>]+>/g, '').trim().length > 48);
     const canInteract = !effectiveAnswered && !paused;
 
     const triggerLocalRetry = () => {

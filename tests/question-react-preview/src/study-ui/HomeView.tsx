@@ -571,6 +571,85 @@ export function HomeView(props: HomeViewProps) {
       );
     }
 
+function StackedModuleCheckIcon() {
+  return (
+    <svg viewBox="0 0 32 32" width="30" height="30" fill="none" aria-hidden="true">
+      <rect
+        x="9.2"
+        y="4.8"
+        width="17.2"
+        height="17.2"
+        rx="4.6"
+        transform="rotate(11 9.2 4.8)"
+        fill="#DDF6E4"
+        stroke="#1EA846"
+        strokeOpacity="0.42"
+        strokeWidth="1.6"
+      />
+      <rect
+        x="5.5"
+        y="9.5"
+        width="18.2"
+        height="17.2"
+        rx="4.8"
+        fill="#FFFFFF"
+        stroke="#140404"
+        strokeWidth="2"
+      />
+      <path
+        d="M10.8 18.2L13.5 20.9L18.6 15.4"
+        stroke="#1EA846"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function SubjectTileEmblem() {
+  return (
+    <div className="mora-empty-emblem" aria-hidden="true">
+      <div className="mora-empty-halo" />
+      <span className="mora-empty-tile mora-empty-tile-fl">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+        </svg>
+      </span>
+      <span className="mora-empty-tile mora-empty-tile-me">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+          <path d="M9 18h6" />
+          <path d="M10 22h4" />
+        </svg>
+      </span>
+      <span className="mora-empty-tile-center">
+        <span className="mora-empty-tile-center-inner">
+          <StackedModuleCheckIcon />
+        </span>
+      </span>
+      <span className="mora-empty-tile mora-empty-tile-ma">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M18 7V4H6l6 8-6 8h12v-3" />
+        </svg>
+      </span>
+      <span className="mora-empty-tile mora-empty-tile-cs">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m18 16 4-4-4-4" />
+          <path d="m6 8-4 4 4 4" />
+          <path d="m14.5 4-5 16" />
+        </svg>
+      </span>
+    </div>
+  );
+}
+
+const EMPTY_SEMESTER_SHORTCUTS = [
+  { id: 'sem1', short: 'S1', label: 'Semester 1' },
+  { id: 'sem2', short: 'S2', label: 'Semester 2' },
+  { id: 'sem3', short: 'S3', label: 'Semester 3' }
+] as const;
+
     const title = failed
       ? 'Your modules are unavailable'
       : 'Your next practice starts here';
@@ -582,30 +661,57 @@ export function HomeView(props: HomeViewProps) {
 
     return (
       <section className="study-home-feature" id="subjectCards">
-        <div className="study-home-continue home-empty-feature">
-          <div className="study-home-art">
-            <ExploreArtSvg />
+        <div className="mora-empty-practice-card home-empty-feature" aria-labelledby="next-practice-empty-title">
+          <div className="mora-empty-dot-grid" aria-hidden="true" />
+          <div className="mora-empty-practice-body">
+            <SubjectTileEmblem />
+            <h2 id="next-practice-empty-title" className="mora-empty-practice-title">{title}</h2>
+            <p className="mora-empty-practice-desc">{body}</p>
+            <div className="mora-empty-practice-cta-wrap">
+              {failed ? (
+                <button
+                  type="button"
+                  className="mora-empty-practice-cta"
+                  data-home-retry={semesterFailed ? 'semesters' : 'modules'}
+                  onClick={semesterFailed ? onRetrySemesters : onRetryModules}
+                >
+                  <span>Retry modules</span>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 12h14" />
+                    <path d="m12 5 7 7-7 7" />
+                  </svg>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="mora-empty-practice-cta"
+                  data-desktop-home-route="dashboard"
+                  onClick={() => onRoute('dashboard')}
+                >
+                  <span>Choose your modules</span>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 12h14" />
+                    <path d="m12 5 7 7-7 7" />
+                  </svg>
+                </button>
+              )}
+            </div>
           </div>
-          <h2>{title}</h2>
-          <p>{body}</p>
-          {failed ? (
-            <button
-              type="button"
-              className="study-primary"
-              data-home-retry={semesterFailed ? 'semesters' : 'modules'}
-              onClick={semesterFailed ? onRetrySemesters : onRetryModules}
-            >
-              Retry modules
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="study-primary"
-              data-desktop-home-route="dashboard"
-              onClick={() => onRoute('dashboard')}
-            >
-              Choose your modules
-            </button>
+          {!failed && (
+            <div className="mora-empty-practice-foot">
+              <span className="mora-empty-quick-label">Quick jump</span>
+              {EMPTY_SEMESTER_SHORTCUTS.map((sem) => (
+                <button
+                  key={sem.id}
+                  type="button"
+                  className="mora-empty-sem-pill"
+                  onClick={() => onRoute('enrollmentCatalog')}
+                >
+                  <span className="mora-empty-sem-badge">{sem.short}</span>
+                  <span>{sem.label}</span>
+                </button>
+              ))}
+            </div>
           )}
         </div>
       </section>
