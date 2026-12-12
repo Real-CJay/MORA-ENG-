@@ -17,6 +17,11 @@ Deno.serve(createHandler({
       headers:{Authorization:token,apikey:env('SUPABASE_ANON_KEY')}});
     if(!r.ok)throw new GradingError('GRADING_SIGN_IN_REQUIRED',401);
     const user=await r.json();if(!user.id||user.is_anonymous)throw new GradingError('GRADING_SIGN_IN_REQUIRED',401);
+    const status=await fetch(base+'/rest/v1/rpc/uom_verification_status',{method:'POST',body:'{}',
+      redirect:'error',signal:AbortSignal.timeout(8000),
+      headers:{Authorization:token,apikey:env('SUPABASE_ANON_KEY'),'Content-Type':'application/json'}});
+    if(!status.ok)throw new GradingError('GRADING_UNAVAILABLE',503);
+    if((await status.json())?.verified!==true)throw new GradingError('GRADING_SIGN_IN_REQUIRED',403);
     return user.id;
   },
   async limit(owner){

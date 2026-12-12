@@ -75,6 +75,7 @@ export function createVerifyUomHandler({
   origins,
   authenticate,
   createCodeRpc,
+  releaseFailedCodeRpc,
   verifyCodeRpc,
   mailerUrls,
   mailerSecret,
@@ -172,9 +173,16 @@ export function createVerifyUomHandler({
       const message = buildVerificationCodeEmail(uomEmail, code, user.displayName || '');
       const delivered = await deliverWithFailover(message, mailerUrls, mailerSecret, fetchFn);
       if (!delivered.ok) {
+        let retryAfter = 45;
+        try {
+          if (releaseFailedCodeRpc) {
+            await releaseFailedCodeRpc({p_user_id:user.id, p_code_hash:codeHash});
+            retryAfter = 10;
+          }
+        } catch { /* Preserve the original cooldown when release is unavailable. */ }
         return reply({
           ok: false,
-          code: 'MAILER_UNAVAILABLE',
+          code: 'MAILER_UNAVAILABLE', retryAfter,
           message: 'Could not send verification email right now. Please try again shortly.'
         }, 500);
       }

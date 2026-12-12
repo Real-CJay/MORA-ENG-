@@ -135,7 +135,9 @@ test('browser policy and vendor hashes agree across document, worker and PDF loa
  const hash=html.match(/supabase-js@2\.115\.0\/dist\/umd\/supabase\.js" integrity="([^"]+)"/)[1];assert.ok(worker.includes(hash));assert.ok(html.includes('crossorigin="anonymous"'));
  for(const value of [...studio.matchAll(/(?:script.integrity=|integrity:)'(sha384-[^']+)'/g)].map(m=>m[1]))assert.ok(worker.includes(value));
  assert.match(studio,/isEvalSupported:false/,'preserve the existing PDF.js security mitigation');
- const c={self:{addEventListener(){}},Request};vm.createContext(c);vm.runInContext(worker,c);
- const request=c.verifiedVendorRequest('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js');
+ const c={self:{addEventListener(){}},Request,URL};vm.createContext(c);vm.runInContext(worker,c);
+ const sdk='/vendor/supabase-js@2.115.0/dist/umd/supabase.js';
+ assert.equal('sha384-'+require('node:crypto').createHash('sha384').update(read(sdk.slice(1))).digest('base64'),hash);
+ const request=c.verifiedVendorRequest('https://mora.invalid'+sdk);
  assert.equal(request.integrity,hash);assert.equal(request.credentials,'omit');
 });

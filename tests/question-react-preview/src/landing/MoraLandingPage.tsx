@@ -46,28 +46,6 @@ export interface MoraLandingPageProps {
 // 2. BRAND & MASCOT SVG ASSETS
 // ============================================================================
 
-const MoraShieldLogo: React.FC = () => (
-  <svg viewBox="0 0 36 36" className="w-7 h-7 flex-shrink-0" fill="none">
-    <path
-      d="M18 3L29 8.5V19.5C29 26.2 24.1 31.4 18 33C11.9 31.4 7 26.2 7 19.5V8.5L18 3Z"
-      fill="#140404"
-    />
-    <path
-      d="M12.5 13.5V23.5M18 11V25M23.5 13.5V23.5"
-      stroke="#FFFFFF"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-    />
-    <path
-      d="M12.5 14L18 19L23.5 14"
-      stroke="#2ac852"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
 const SmartPracticePrismSVG: React.FC = () => (
   <svg
     viewBox="0 0 56 56"
@@ -1784,11 +1762,15 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
               type="button"
               onClick={() => scrollToSection('top')}
               className="flex items-center gap-2 cursor-pointer"
+              aria-label="MORA home"
             >
-              <MoraShieldLogo />
-              <span className="font-serif text-lg sm:text-xl font-bold tracking-tight text-[#140404]">
-                MORA
-              </span>
+              <img
+                src="/assets/mora-design/v1/mora-crest.webp"
+                alt="MORA"
+                width={640}
+                height={165}
+                className="h-6 sm:h-7 w-auto object-contain"
+              />
             </button>
 
             <nav className="hidden md:flex items-center gap-6 text-[13.5px] font-medium text-[rgba(0,0,0,0.62)]">
@@ -2520,7 +2502,13 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
           <div className="max-w-[1040px] mx-auto px-6 py-12 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 text-xs">
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-white">
-                <span className="font-serif text-lg font-bold tracking-tight">MORA</span>
+                <img
+                  src="/assets/mora-design/v1/mora-crest.webp"
+                  alt="MORA"
+                  width={640}
+                  height={165}
+                  className="h-6 w-auto object-contain brightness-0 invert"
+                />
               </div>
               <p className="text-white/50 leading-relaxed">
                 Interactive past papers, Topic Mastery paths, and Smart Practice built for University of Moratuwa Engineering students.

@@ -55,7 +55,9 @@ export interface MoraSignInProps {
   initialRemember?: boolean;
   initialError?: string;
   /** Callback invoked when clicking Continue with Google */
-  onGoogleAuth?: () => Promise<void> | void;
+  onModeChange?: (mode: AuthMode) => void;
+  onResendConfirmation?: (email: string) => Promise<void>;
+  onGoogleAuth?: (remember: boolean) => Promise<void> | void;
 }
 
 // ============================================================================
@@ -388,6 +390,8 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
   onVerifySignUpCode,
   onResetPassword,
   onGoogleAuth,
+  onModeChange,
+  onResendConfirmation,
   onRecoverPassword,
   onClose,
   onContinueGuest,
@@ -403,6 +407,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
   const [name, setName] = useState<string>(initialName);
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
+  const [batchChosen, setBatchChosen] = useState(false);
   const [batch, setBatch] = useState<BatchOption | ''>('');
   const [rememberMe, setRememberMe] = useState<boolean>(initialRemember);
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -427,6 +432,8 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
 
   const switchMode = (nextMode: AuthMode) => {
     if (isSubmitting || googleOnboarding) return;
+    onModeChange?.(nextMode);
+    if (nextMode === 'signup' && !batchChosen) setBatch(inferUomBatch(email));
     setMode(nextMode);
     setShowPassword(false);
     setPassword('');
@@ -448,7 +455,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
       setConfirmation('');
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : 'Please try again.');
-      if (error && typeof error === 'object' && 'cooldown' in error && error.cooldown) setCooldown(45);
+      if (error && typeof error === 'object' && 'cooldown' in error && error.cooldown) setCooldown(typeof error.cooldown === 'number' ? Math.ceil(error.cooldown) : 45);
     } finally {
       setIsSubmitting(false);
     }
@@ -471,7 +478,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
       }
     } catch (error) {
       setErrorMsg(error instanceof Error ? error.message : 'Please try again.');
-      if (error && typeof error === 'object' && 'cooldown' in error && error.cooldown) setCooldown(45);
+      if (error && typeof error === 'object' && 'cooldown' in error && error.cooldown) setCooldown(typeof error.cooldown === 'number' ? Math.ceil(error.cooldown) : 45);
     } finally {
       setIsSubmitting(false);
     }
@@ -532,11 +539,6 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
         return;
       }
 
-      if (onClose && !UOM_EMAIL_RE.test(address)) {
-        setStatusMsg(null);
-        setErrorMsg('Please sign up with your @uom.lk university email (e.g. name.25@uom.lk).');
-        return;
-      }
       if (displayName.length < 2 || !batch) {
         setStatusMsg(null);
         setErrorMsg(!batch ? 'Choose your intake batch.' : 'Enter your display name.');
@@ -625,7 +627,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
       ================================================================= */}
       <main className="lg:col-span-6 bg-[#FFFFFF] flex flex-col justify-between px-6 py-6 sm:px-12 sm:py-12">
         {/* Mobile Brand Header */}
-        <div className="flex lg:hidden items-center justify-between mb-6 sm:mb-8">
+        <div className="flex lg:hidden items-center justify-between mb-3 sm:mb-8">
           <div className="flex items-center gap-2.5">
             <MoraWordmark />
           </div>
@@ -646,11 +648,11 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[rgba(0,0,0,0.55)] hover:text-[#140404] mb-6 cursor-pointer transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>{mode === 'recovery' ? 'Request a new link' : 'Back to sign in'}</span>
+              <span>{mode === 'recovery' ? 'Cancel password reset' : 'Back to sign in'}</span>
             </button>
           ) : !googleOnboarding ? (
             /* Tactile Top Mode Switcher (Centered) */
-            <div className="flex justify-center mb-7">
+            <div className="flex justify-center mb-4 sm:mb-7">
               <div className="inline-flex bg-[#F5F5F5] p-1 rounded-[54px] border border-[rgba(0,0,0,0.06)]">
                 <button
                   type="button"
@@ -677,7 +679,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               </div>
             </div>
           ) : (
-            <div className="flex justify-center mb-7">
+            <div className="flex justify-center mb-4 sm:mb-7">
               <div className="inline-flex items-center gap-2 bg-[#F5F5F5] px-4 py-1.5 rounded-[54px] border border-[rgba(0,0,0,0.06)] text-xs font-medium text-[#140404]">
                 <GoogleLogoSVG />
                 <span className="truncate max-w-[260px]">{connectedEmail || 'Google connected'}</span>
@@ -685,7 +687,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             </div>
           )}
 
-          <div className="mb-6">
+          <div className="mb-4 sm:mb-6">
             <h1 className="text-[28px] sm:text-[32px] font-medium tracking-[-0.6px] leading-[1.15] text-[#140404]">
               {mode === 'signin'
                 ? 'Welcome back'
@@ -708,18 +710,18 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
 
           {/* Google Quick Auth (normal Sign in & Create account; hidden on simplified Google onboarding) */}
           {!resetting && !googleOnboarding && onGoogleAuth ? (
-            <div className="mb-6">
+            <div className="mb-4 sm:mb-6">
               <button
                 type="button"
                 disabled={isSubmitting}
-                onClick={() => void runAction(() => onGoogleAuth?.(), onClose ? '' : 'Demo Google sign-in complete.')}
+                onClick={() => void runAction(() => onGoogleAuth?.(rememberMe), onClose ? '' : 'Demo Google sign-in complete.')}
                 className="w-full py-3 px-4 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] hover:shadow-xs text-sm font-medium text-[#140404] flex items-center justify-center gap-2.5 transition-all cursor-pointer"
               >
                 <GoogleLogoSVG />
                 <span>Continue with Google</span>
               </button>
 
-              <div className="relative my-6 flex items-center justify-center">
+              <div className="relative my-4 sm:my-6 flex items-center justify-center">
                 <div className="w-full border-t border-[rgba(0,0,0,0.08)]" />
                 <span className="bg-white px-3 text-[11px] font-normal text-[rgba(0,0,0,0.42)] whitespace-nowrap absolute">
                   or continue with email
@@ -736,6 +738,12 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
             </div>
           ) : null}
 
+          {onResendConfirmation && mode === 'signin' && !statusMsg ? (
+            <button type="button" disabled={unavailable} className="text-xs font-medium underline mb-4"
+              onClick={() => void runAction(() => onResendConfirmation(email.trim()), 'Check your inbox for a new confirmation link.')}>
+              Resend confirmation email
+            </button>
+          ) : null}
           {statusMsg ? (
             <div role="status" className="mb-5 rounded-2xl bg-[#EAFAEE] border border-[#D4F5DD] px-4 py-3 flex items-start gap-2.5 text-xs text-[#009B2B]">
               <Check className="w-4 h-4 flex-shrink-0 mt-0.5" />
@@ -800,7 +808,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                         value={batch}
                         placeholder="Choose batch"
                         options={previewBatches.map((option) => ({ value: option, label: option }))}
-                        onChange={(value) => setBatch(value as BatchOption | '')}
+                        onChange={(value) => { setBatchChosen(!!value); setBatch(value as BatchOption | ''); }}
                       />
                     </div>
                   </div>
@@ -844,10 +852,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                       onChange={(e) => {
                         const next = e.target.value;
                         setEmail(next);
-                        if (mode === 'signup' && !batch) {
-                          const inferred = inferUomBatch(next);
-                          if (inferred) setBatch(inferred);
-                        }
+                        if (mode === 'signup' && !batchChosen) setBatch(inferUomBatch(next));
                       }}
                       placeholder="you@uom.lk"
                       autoComplete="email"
@@ -898,12 +903,21 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                 ) : null}
                 {confirming && (
                   <div>
-                    <label htmlFor="mora-password-confirm" className="block text-xs font-medium text-[#666666] mb-1.5">Confirm password</label>
-                    <input
-                      id="mora-password-confirm" type={showPassword ? 'text' : 'password'} autoComplete="new-password"
-                      required value={confirmation} onChange={event => setConfirmation(event.target.value)}
-                      className="w-full rounded-2xl border border-[#E5E5E5] bg-[#F8F8F8] px-4 py-3 text-sm"
-                    />
+                    <label htmlFor="mora-password-confirm" className="block text-xs font-medium text-[rgba(0,0,0,0.65)] mb-1.5">Confirm password</label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[rgba(0,0,0,0.38)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        id="mora-password-confirm"
+                        required
+                        minLength={6}
+                        value={confirmation}
+                        onChange={(e) => setConfirmation(e.target.value)}
+                        placeholder="Repeat your password"
+                        autoComplete="new-password"
+                        className="w-full pl-10 pr-11 py-3 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none text-sm font-normal text-[#140404] placeholder:text-[rgba(0,0,0,0.35)] transition-all"
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -924,7 +938,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
                       value={batch}
                       placeholder="Choose your batch"
                       options={previewBatches.map((option) => ({ value: option, label: option }))}
-                      onChange={(value) => setBatch(value as BatchOption | '')}
+                      onChange={(value) => { setBatchChosen(!!value); setBatch(value as BatchOption | ''); }}
                     />
                   </div>
                 ) : null}
@@ -1036,7 +1050,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
               <button
                 type="button"
                 disabled={isSubmitting}
-                onClick={() => void onSignOutOnboarding()}
+                onClick={() => void runAction(onSignOutOnboarding, '')}
                 className="underline hover:text-[#140404] transition-colors cursor-pointer"
               >
                 Sign out and use another account

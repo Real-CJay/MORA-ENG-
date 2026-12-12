@@ -97,7 +97,7 @@ function tutorialHarness(timerEnabled=false) {
   vm.createContext(ctx);
   vm.runInContext('let _appTutorialStep=0,_appTutorialActive=false,_appTutorialPrevState=null,_appTutorialGeneration=0,_timerPreviewOnly=false;',ctx);
   vm.runInContext(section(app,'function syncRouteFromState(', 'function writeRouteForCurrentState('),ctx);
-  vm.runInContext(section(app,'function appTutorialStorageKey()', 'function showGuestQuizPrompt('),ctx);
+  vm.runInContext(section(app,'function appTutorialStorageKey()', 'function closeGuestAccountModal('),ctx);
   vm.runInContext(section(app,'function showTimerModal(', 'function janudaIntroStorageKey('),ctx);
   vm.runInContext(section(app,'function confirmTimer(', '// RENDERERS'),ctx);
   return {ctx,routes,saved,mounted,unmounted};
@@ -891,7 +891,6 @@ test('Stage U1 routes /signin and /signup cleanly and restores app route on Back
    querySelector:()=>null
   },
   window:{
-   _pendingGuestQuizMode:null,
    addEventListener(type,fn){listeners[type]=fn;},
    MoraAccount:{
     mountSignIn(host,opts){mounts.push({host,opts});},
@@ -992,6 +991,8 @@ test('Stage U1 routes /signin and /signup cleanly and restores app route on Back
  loc.pathname='/';
  c.applyRoute('/',null);
  assert.ok(c.document.getElementById('authModal'));
+ assert.equal(c.document.getElementById('authModal').dataset.googleOnboarding,'1');
+ listeners.popstate({state:{}});
  assert.equal(c.document.getElementById('authModal').dataset.googleOnboarding,'1');
 });
 

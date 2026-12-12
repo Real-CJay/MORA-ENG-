@@ -34,14 +34,19 @@ const authStorage = {
   }
 };
 
-const _sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
-    storage: authStorage
-  }
-});
+const _recoveryLinkParams = new URLSearchParams(location.hash.slice(1));
+const _authSearchParams = new URLSearchParams(location.search);
+let _sb = null;
+try {
+  _sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      storage: authStorage
+    }
+  });
+} catch { /* bootAuth presents a retry dialog. */ }
 
 // ── Auth state ────────────────────────────────────────────────────────────────
 let authUser    = null;   // supabase user object, null = guest
@@ -63,12 +68,58 @@ function runAuthMutation(work) {
   return next;
 }
 let _passwordRecoveryActive = false;
-let _uomVerifyCache = null; // { userId, verified }
-const _recoveryLinkParams = new URLSearchParams(location.hash.slice(1));
-const _authSearchParams = new URLSearchParams(location.search);
+let _uomVerifyCache = null;
+let _eligibilityRequest = null;
+let _activatedGeneration = -1;
+let _bootInProgress = true;
 
+function studentAccessPending() {
+  return !!authUser && (_passwordRecoveryActive || !_uomVerifyCache?.verified);
+}
+
+function coverStudentArea() {
+  for (const el of document.querySelectorAll('#app, .nav-bar')) {
+    if (!el.inert) {
+      el.dataset.authBlocked = '1';
+      el.inert = true;
+    }
+  }
+  const app = document.getElementById('app');
+  if (app) app.innerHTML = '<div class="home-topics-skeleton" role="status" aria-label="Checking your account"></div>';
+}
+
+function activateAccount() {
+  if (studentAccessPending() || _activatedGeneration === authGeneration) return;
+  _activatedGeneration = authGeneration;
+  authReady = true;
+  for (const el of document.querySelectorAll('[data-auth-blocked]')) {
+    el.inert = false;
+    delete el.dataset.authBlocked;
+  }
+  const modal = document.getElementById('authModal');
+  if (modal?.dataset.googleOnboarding || (isLoggedIn() && modal && (!_bootInProgress || !modal.dataset.hasAuthError))) closeMoraAuthModal();
+  window.dispatchEvent(new Event('mora-auth-ready'));
+  window.MoraAdminSecurity?.sessionChanged();
+  if (!_bootInProgress) {
+    renderAuthPill();
+    renderApp();
+    if (isLoggedIn()) loadCurrentSubjectHistory().catch(() => {});
+  }
+  if (isLoggedIn()) {
+    refreshUserProfileInBackground(!_bootInProgress);
+    void finishStudentSignIn(authGeneration);
+  }
+}
 function setAuthUser(user) {
-  if (authUser?.id !== user?.id) {
+  if (authUser?.id !== user?.id || authUser?.email !== user?.email) {
+    const recheckIdentity = !!user && user.id === authUser?.id;
+    if (recheckIdentity) setTimeout(() => {
+      if (authUser?.id === user.id && !authReady && !_bootInProgress) void checkUomVerification();
+    }, 0);
+    authReady = false;
+    _eligibilityRequest = null;
+    if (user) coverStudentArea();
+    if (_passwordRecoveryActive) closeMoraAuthModal({ fromPopstate:true, discard:true });
     window.MoraAdminSecurity?.reset();
     window.MoraCurriculum?.invalidate();
     window.MoraAdminTabs?.close();
@@ -162,71 +213,81 @@ function isAdmin() { return userProfile?.is_admin === true; }
 
 // Called once on page load N/A resolves current session
 async function initAuth() {
-  // Listen for sign-in / sign-out events.
-  // INITIAL_SESSION fires on every page load for existing sessions N/A bootAuth already
-  // handles the first render, so we must not trigger a second one here.
-  // TOKEN_REFRESHED is a silent background token swap N/A no UI change needed.
+  if (!_sb) throw Error('Account client unavailable');
   if (!_authStateSubscribed) {
     _authStateSubscribed = true;
     _sb.auth.onAuthStateChange((event, session) => {
-      const oldGeneration = authGeneration;
+      const previous = authGeneration;
       setAuthUser(session?.user);
       const generation = authGeneration;
-      // Only re-render the app if the user actually changed, ignoring INITIAL_SESSION
-      // which is already handled by bootAuth.
-      const needsRender = (generation !== oldGeneration) && (event === 'SIGNED_IN' || event === 'SIGNED_OUT');
-      // Do not await Supabase calls inside its auth-state callback/lock.
+      if (event === 'PASSWORD_RECOVERY' && session?.user) {
+        _passwordRecoveryActive = true;
+        coverStudentArea();
+        _activatedGeneration = -1;
+        authReady = false;
+      }
+      // Never await a second SDK operation within its auth lock.
       setTimeout(() => {
-        if (generation !== authGeneration) return;
-        refreshUserProfileInBackground(needsRender);
-        window.MoraAdminSecurity?.sessionChanged();
-        if (needsRender && typeof loadCurrentSubjectHistory === 'function') {
-          loadCurrentSubjectHistory().catch(() => {});
+        if (generation !== authGeneration || _bootInProgress) return;
+        if (_passwordRecoveryActive) {
+          if (!document.getElementById('authModal')?.dataset.recovery) showAuthModal('recovery');
+          return;
         }
-        if (event === 'PASSWORD_RECOVERY') {
-          _passwordRecoveryActive = !!session?.user;
-          showAuthModal('recovery');
-        }
-        if (needsRender) {
-          window.dispatchEvent(new Event('mora-auth-ready'));
-          if (isLoggedIn()) checkUomVerification().catch(() => {});
+        if (generation !== previous || !authReady) {
+          if (isGuest()) activateAccount();
+          else void checkUomVerification();
+        } else if (event !== 'INITIAL_SESSION') {
+          window.MoraAdminSecurity?.sessionChanged();
+          refreshUserProfileInBackground(false);
         }
       }, 0);
     });
   }
-  const { data: { session } } = await _sb.auth.getSession();
+  let timer;
+  const {data, error} = await Promise.race([
+    _sb.auth.getSession(),
+    new Promise((_,reject) => { timer=setTimeout(() => reject(Error('Session timed out')),15000); })
+  ]).finally(() => clearTimeout(timer));
+  if (error) throw error;
+  const session = data?.session;
   setAuthUser(session?.user);
-  authReady = true;
-  refreshUserProfileInBackground(false);
-  if (isLoggedIn() && !_passwordRecoveryActive && typeof document !== 'undefined' && document.getElementById('authModal') && isAuthRoutePath(location.pathname)) {
-    closeMoraAuthModal();
+  const callbackError = [_recoveryLinkParams,_authSearchParams].find(p => p.has('error') || p.has('error_code'));
+  const recoveryLink = _recoveryLinkParams.get('type') === 'recovery';
+  // The SDK can finish parsing the fragment before the event listener is installed.
+  // A URL marker alone must never turn an unrelated session into a recovery session.
+  const matchesRecovery = recoveryLink && session?.access_token &&
+    session.access_token === _recoveryLinkParams.get('access_token');
+  if (callbackError || recoveryLink) {
+    if (canUseAuthHistory()) history.replaceState(history.state || {}, '', location.pathname || '/');
+    _authReturnPath = '/';
   }
-  if (_recoveryLinkParams.has('error') || _authSearchParams.has('error')) {
-    const errParams = _recoveryLinkParams.has('error') ? _recoveryLinkParams : _authSearchParams;
-    const errCode = errParams.get('error_code') || errParams.get('error') || '';
-    const errDesc = errParams.get('error_description') || '';
-    const linkType = errParams.get('type') || '';
-    if (linkType === 'recovery' || errCode === 'otp_expired') {
-      showAuthModal('reset', 'This link is invalid or expired. Request a new password reset link.');
-    } else {
-      showAuthModal('login', _friendlyAuthError({ message: errDesc || errCode }));
-    }
-    if (canUseAuthHistory()) {
-      const cleanUrl = (location.pathname || '/');
-      history.replaceState(history.state || {}, '', cleanUrl);
-    }
-  } else if (_recoveryLinkParams.get('type') === 'recovery' && !session) {
+  for (const key of ['access_token','refresh_token','provider_token','provider_refresh_token']) _recoveryLinkParams.delete(key);
+  if (callbackError) {
+    const type = callbackError.get('type');
+    const expired = callbackError.get('error_code') === 'otp_expired';
+    if (type === 'recovery') showAuthModal('reset', 'This link expired. Request a new password reset link.');
+    else showAuthModal('login', expired
+      ? 'This link expired. Use the latest email or request a new confirmation.'
+      : 'Sign-in was cancelled or could not finish. Please try again.', {canResend:expired});
+  } else if (authUser && (_passwordRecoveryActive || matchesRecovery)) {
+    _passwordRecoveryActive = true;
+    showAuthModal('recovery');
+  } else if (recoveryLink) {
     showAuthModal('reset', 'This recovery link could not be verified. Request a new link.');
   }
-  if (isLoggedIn() && !_passwordRecoveryActive) {
-    checkUomVerification().catch(() => {});
+  while (authUser && !_passwordRecoveryActive) {
+    const generation = authGeneration;
+    await checkUomVerification();
+    if (generation === authGeneration) break;
   }
-  window.dispatchEvent(new Event('mora-auth-ready'));
+  if (!authUser) activateAccount();
+  if (_passwordRecoveryActive && !document.getElementById('authModal')) showAuthModal('recovery');
+  _bootInProgress = false;
 }
 
 function isGuest()    { return authUser === null; }
-function isLoggedIn() { return authUser !== null; }
-function getUserId()  { return authUser?.id ?? null; }
+function isLoggedIn() { return !!authUser && !studentAccessPending(); }
+function getUserId()  { return isLoggedIn() ? authUser.id : null; }
 function getDisplayName() {
   return String(authUser?.user_metadata?.display_name
       || authUser?.email?.split('@')[0]
@@ -322,11 +383,6 @@ function shouldShowGuestAccountReminder() {
   }
 }
 
-function dismissGuestAccountReminder() {
-  setGuestReminderAfter(guestCompletedCount() + 5);
-  document.getElementById('guestAccountReminder')?.remove();
-}
-
 function markGuestImported() {
   try { localStorage.setItem(GUEST_IMPORTED_KEY, getGuestId()); } catch(e) {}
 }
@@ -376,59 +432,115 @@ async function dbSyncGuestAnalytics() {
   }
 }
 
-async function dbImportGuestProgress() {
-  if (isGuest() || guestAlreadyImported()) return false;
-  const uid = getUserId(), generation = authGeneration;
-  const key = 'mora_guest_import_v2_' + getGuestId();
-  let manifest = guestJsonRead(key, null);
-  if (manifest && manifest.userId !== uid) return false;
-  if (!manifest) {
-    const operations = [];
-    for (const subject of Object.keys(SUBJECTS)) {
-      for (const [questionId, item] of Object.entries(getGuestHistory(subject))) {
-        operations.push({
-          operationId: crypto.randomUUID(), userId: uid, type: 'answer',
-          occurredAt: new Date(item.timestamp || Date.now()).toISOString(),
-          payload: { subject, questionId, selected: item.selected, correct: !!item.correct,
-            answerFormat: item.answerFormat || null, imported: true }
-        });
-      }
-    }
-    for (const session of getGuestSessions()) {
-      operations.push({
-        operationId: crypto.randomUUID(), userId: uid, type: 'session',
-        occurredAt: session.completed_at,
-        payload: { subject: session.subject, appMode: session.app_mode, score: session.score,
-          total: session.total, timeTaken: session.time_taken, countdownLimit: session.countdown_limit }
-      });
-    }
-    if (!operations.length) return false;
-    manifest = { userId: uid, operations };
+async function finishStudentSignIn(generation) {
+  const current = () => generation === authGeneration && isLoggedIn();
+  try {
+    await dbEnsureUserProfile(true);
+  } catch {
+    if (current()) showAuthToast('Your profile could not sync. Try again in Settings.', 'neutral');
   }
-  manifest = await MoraProgressOutbox.getOrCreateImport(key, manifest);
-  if (manifest.userId !== uid || generation !== authGeneration) return false;
-  for (const operation of manifest.operations) await MoraProgressOutbox.enqueue(operation);
-  if (generation !== authGeneration) return false;
-  const synced = await MoraProgressOutbox.flush();
-  if (!synced || generation !== authGeneration) return false;
+  if (!current()) return;
+  try {
+    const legacy = await dbImportGuestProgress();
+    if (!current()) return;
+    const v2 = await dbImportGuestV2Progress();
+    if (current() && (legacy || v2)) {
+      _learningSnapshotCache = null;
+      await loadCurrentSubjectHistory();
+      if (!current()) return;
+      if (state.screen === 'landing') renderApp();
+      showAuthToast('Guest progress synced to your account');
+    }
+  } catch {
+    if (current()) showAuthToast('Guest progress is still on this device. Sync will retry on sign-in.', 'neutral');
+  }
+}
+
+async function dbImportGuestProgress() {
+  const uid = getUserId(), generation = authGeneration, guestId = getGuestId();
+  if (!uid || guestId === 'guest_fallback') return false;
+  const current = () => generation === authGeneration && uid === getUserId();
+  const key = 'mora_guest_import_v2_' + guestId;
+  const rows = [];
+  for (const subject of Object.keys(SUBJECTS)) {
+    for (const [questionId,item] of Object.entries(getGuestHistory(subject))) {
+      rows.push({type:'answer', occurredAt:new Date(item.timestamp || 0).toISOString(),
+        payload:{subject, questionId, selected:item.selected, correct:!!item.correct,
+          answerFormat:item.answerFormat || null, imported:true}});
+    }
+  }
+  for (const session of getGuestSessions()) {
+    rows.push({type:'session', occurredAt:session.completed_at, localId:session.local_id,
+      payload:{subject:session.subject, appMode:session.app_mode, score:session.score,
+        total:session.total, timeTaken:session.time_taken, countdownLimit:session.countdown_limit}});
+  }
+  if (!rows.length) return false;
+  const bound = localStorage.getItem(key + ':owner');
+  if (bound && bound !== uid) return false;
+  const previous = guestJsonRead(key, null);
+  if (previous && previous.userId !== uid) return false;
+  const manifest = await MoraProgressOutbox.getOrCreateImport(key,previous || {userId:uid,operations:[],incremental:true});
+  if (!current() || manifest.userId !== uid) return false;
+  // A legacy completion marker alone has no owner or operation history.
+  // Do not replay unidentifiable historical rows after an IndexedDB reset.
+  if (guestAlreadyImported() && manifest.incremental && !manifest.operations.length &&
+      !bound) return false;
+  localStorage.setItem(key + ':owner',uid);
+  const owner = await MoraProgressOutbox.getOrCreateImport('mora_guest_v2_owner_'+guestId,{userId:uid});
+  if (!current() || owner.userId !== uid) return false;
+  // Retain pre-upgrade operation IDs, including a partially flushed first import.
+  const original = manifest.operations || [];
+  const operations = guestAlreadyImported() ? [] : [...original];
+  for (const row of rows) {
+    if (!current()) return false;
+    if (original.some(op => op.type === row.type && op.occurredAt === row.occurredAt &&
+      op.payload.subject === row.payload.subject && op.payload.questionId === row.payload.questionId)) continue;
+    const {localId,...operation} = row;
+    const receipt = key + ':' + JSON.stringify([row.type,row.payload.subject,row.payload.questionId,localId,row.occurredAt]);
+    if (localStorage.getItem(receipt) === uid) continue;
+    const stable = await MoraProgressOutbox.getOrCreateImport(receipt,
+      {userId:uid,operation:{...operation,userId:uid,operationId:crypto.randomUUID()}});
+    if (stable.userId !== uid || !current()) return false;
+    operations.push({...stable.operation,receipt});
+  }
+  if (!operations.length) return false;
+  for (const {receipt,...operation} of operations) {
+    if (!current()) return false;
+    await MoraProgressOutbox.enqueue(operation);
+  }
+  if (!current() || !await MoraProgressOutbox.flush() || !current()) return false;
   markGuestImported();
-  _learningSnapshotCache = null;
-  return manifest.operations.length > 0;
+  for (const {receipt} of operations) if (receipt) localStorage.setItem(receipt,uid);
+  return true;
 }
 
 async function dbImportGuestV2Progress() {
-  if (isGuest()) return false;
   const uid=getUserId(),generation=authGeneration,guestId=getGuestId();
+  if (!uid || guestId === 'guest_fallback') return false;
   const operations=[...Object.values(getGuestV2Answers()),...getGuestV2Sessions(),...(await window.MoraSmart?.importOperations()||[])];
   if(!operations.length||generation!==authGeneration||uid!==getUserId())return false;
+  if (typeof localStorage !== 'undefined') {
+    const bound = localStorage.getItem('mora_guest_import_v2_' + guestId + ':owner');
+    if (bound && bound !== uid) return false;
+  }
   // Lock this guest history to its first account. New guest operations may be
   // added later; stable receipts make replay safe without a false final marker.
   const ownership=await MoraProgressOutbox.getOrCreateImport('mora_guest_v2_owner_'+guestId,{userId:uid});
   if(ownership.userId!==uid||generation!==authGeneration)return false;
-  for(const operation of operations)await MoraProgressOutbox.enqueue({...operation,userId:uid});
+  const pending = operations.filter(op => typeof localStorage === 'undefined' ||
+    localStorage.getItem('mora_guest_synced_' + op.operationId) !== uid);
+  if (!pending.length) return false;
+  for (const operation of pending) {
+    if (generation !== authGeneration || uid !== getUserId()) return false;
+    await MoraProgressOutbox.enqueue({...operation,userId:uid});
+  }
   if(generation!==authGeneration)return false;
   const synced=await MoraProgressOutbox.flush();
-  return !!synced&&generation===authGeneration;
+  if (!synced || generation !== authGeneration || uid !== getUserId()) return false;
+  if (typeof localStorage !== 'undefined') {
+    for (const op of pending) localStorage.setItem('mora_guest_synced_' + op.operationId,uid);
+  }
+  return true;
 }
 
 // ── Sign up ───────────────────────────────────────────────────────────────────
@@ -460,15 +572,17 @@ async function authSignIn(email, password) {
 
 // ── Sign out ──────────────────────────────────────────────────────────────────
 async function authSignOut() {
+  const generation = authGeneration;
   window.MoraAdminSecurity?.reset();
   return runAuthMutation(async () => {
+  if (generation !== authGeneration) return;
   const { error } = await _sb.auth.signOut();
   if (error) throw error;
+  if (authUser && generation !== authGeneration) return;
   setAuthUser(null);
   // Reset to landing screen
   state.screen = 'landing';
-  renderApp();
-  renderAuthPill();
+  activateAccount();
   showAuthToast('Signed out of Mora', 'neutral');
   });
 }
@@ -482,7 +596,7 @@ async function authResetPassword(email) {
 }
 
 // ── Google OAuth sign-in ─────────────────────────────────────────────────────
-async function authSignInWithGoogle() {
+async function authSignInWithGoogle(remember = true) {
   window.MoraAdminSecurity?.reset();
   return runAuthMutation(async () => {
     const { data, error } = await _sb.auth.signInWithOAuth({
@@ -490,6 +604,7 @@ async function authSignInWithGoogle() {
       options: { redirectTo: window.location.origin + '/', skipBrowserRedirect: true }
     });
     if (error || !data?.url) throw error || Error('Google sign-in is unavailable right now.');
+    localStorage.setItem(AUTH_REMEMBER_KEY, remember ? '1' : '0');
     window.location.assign(data.url);
   });
 }
@@ -1126,7 +1241,7 @@ function showAccountMenu(e) {
   menu.innerHTML = `
     <div style="padding:10px 14px;border-bottom:1px solid var(--border);">
       <div style="font-size:0.85rem;font-weight:600;color:var(--text);">${lpEscape(getDisplayName())}</div>
-      <div style="font-size:0.72rem;color:var(--text-muted);margin-top:1px;">${authUser?.email || ''}</div>
+      <div style="font-size:0.72rem;color:var(--text-muted);margin-top:1px;">${lpEscape(authUser?.email || '')}</div>
     </div>
     <button onclick="state.screen='history';renderApp();document.getElementById('accountMenu')?.remove()"
       style="width:100%;text-align:left;padding:10px 14px;background:none;border:none;
@@ -1485,6 +1600,10 @@ async function renderStats() {
 // Called from quiz_app.js after DOM is ready
 async function bootAuth() {
   await initAuth();
+  // Don't start curriculum, history or routing behind recovery/onboarding.
+  if (studentAccessPending()) {
+    await new Promise(resolve => window.addEventListener('mora-auth-ready', resolve, {once:true}));
+  }
   renderAuthPill();
   // Load app settings (affects mode picker, flags visibility etc.)
   dbLoadAppSettings().catch(() => {});
@@ -1533,7 +1652,7 @@ function showAccountMenu(e) {
   menu.innerHTML = `
     <div class="account-menu-head">
       <div class="account-menu-name">${lpEscape(getDisplayName())}</div>
-      <div class="account-menu-email">${authUser?.email || ''}</div>
+      <div class="account-menu-email">${lpEscape(authUser?.email || '')}</div>
     </div>
     <button onclick="state.screen='dashboard';renderApp();document.getElementById('accountMenu')?.remove()" class="account-menu-item">
       My Modules
@@ -1697,7 +1816,7 @@ function lpAvatar(profile, size = 44) {
   return `<span class="lp-avatar" style="width:${size}px;height:${size}px;background:${bg};color:${color};">${content}</span>`;
 }
 
-async function dbEnsureUserProfile() {
+async function dbEnsureUserProfile(strict = false) {
   if (isGuest()) return null;
   const uid = getUserId(), generation = authGeneration;
   const base = lpDefaultProfile();
@@ -1708,7 +1827,10 @@ async function dbEnsureUserProfile() {
     .maybeSingle());
   if (generation !== authGeneration) throw new Error('Account changed. Please try again.');
   if (existing.data) return existing.data;
-  if (existing.error && existing.error.code !== 'PGRST116') return base;
+  if (existing.error && existing.error.code !== 'PGRST116') {
+    if (strict) throw existing.error;
+    return base;
+  }
 
   const { data, error } = await dbRun('dbEnsureUserProfile.insert', () => _sb
     .from('user_profiles')
@@ -1716,6 +1838,7 @@ async function dbEnsureUserProfile() {
     .select('*')
     .single());
   if (error) {
+    if (strict && error.code !== '23505') throw error;
     return base;
   }
   return data || base;
@@ -2333,25 +2456,6 @@ function renderPostQuizInsights() {
   </div>`;
 }
 
-// Keep profile rows warm after auth changes.
-const _learningBaseInitAuth = initAuth;
-initAuth = async function() {
-  await _learningBaseInitAuth();
-  if (isLoggedIn()) dbEnsureUserProfile().catch(() => {});
-};
-
-const _learningBaseAuthSignIn = authSignIn;
-authSignIn = async function(email, password) {
-  const data = await _learningBaseAuthSignIn(email, password);
-  await dbEnsureUserProfile().catch(() => {});
-  const importedLegacy = await dbImportGuestProgress().catch(() => false);
-  const importedV2 = await dbImportGuestV2Progress().catch(() => false);
-  const imported = importedLegacy || importedV2;
-  window._guestProgressImportedOnAuth = imported;
-  _learningSnapshotCache = null;
-  return data;
-};
-
 const AUTH_ROUTE_PATHS = new Set(['/signin', '/signup', '/login']);
 let _authReturnPath = '/';
 let _authHistoryPushed = false;
@@ -2375,8 +2479,15 @@ function canUseAuthHistory() {
 function closeMoraAuthModal(options = {}) {
   const existing = document.getElementById('authModal');
   if (existing) {
+    if (existing.dataset?.recovery && !options.discard && _passwordRecoveryActive) {
+      _passwordRecoveryActive = false;
+      _uomVerifyCache = null;
+    }
     window.MoraAccount?.unmount(existing);
     existing.remove();
+    if (!options.discard && typeof authUser !== 'undefined' && authUser && typeof authReady !== 'undefined' && !authReady && typeof _passwordRecoveryActive !== 'undefined' && !_passwordRecoveryActive) {
+      queueMicrotask(() => checkUomVerification());
+    }
   }
   if (!options.fromPopstate && canUseAuthHistory() && isAuthRoutePath(location.pathname)) {
     const targetPath = _authReturnPath && !isAuthRoutePath(_authReturnPath)
@@ -2390,6 +2501,7 @@ function closeMoraAuthModal(options = {}) {
 }
 
 function showAuthModal(mode = 'login', initialError = '', options = {}) {
+  if (typeof studentAccessPending === 'function' && studentAccessPending() && !options.googleOnboarding && mode !== 'recovery' && !initialError) return;
   if (!options.fromRoute && canUseAuthHistory() && !isAuthRoutePath(location.pathname)) {
     _authReturnPath = (location.pathname || '/') + (location.search || '') + (location.hash || '');
   } else if (!_authReturnPath || isAuthRoutePath(_authReturnPath)) {
@@ -2405,39 +2517,59 @@ function showAuthModal(mode = 'login', initialError = '', options = {}) {
   }
   const overlay = document.createElement('div');
   overlay.id = 'authModal';
+  if (mode === 'recovery') overlay.dataset.recovery = '1';
   if (initialError && overlay.dataset) overlay.dataset.hasAuthError = '1';
-  if (window.MoraAccount) {
+  if (window.MoraAccount?.mountSignIn) {
     overlay.className = 'mora-account';
     document.body.appendChild(overlay);
-    const guestMode = window._pendingGuestQuizMode;
-    const isGoogleOnboarding = Boolean(options.googleOnboarding && isLoggedIn());
-    const onboardingUid = isGoogleOnboarding ? getUserId() : null;
+    const isGoogleOnboarding = Boolean(options.googleOnboarding && !isGuest());
+    const generation = typeof authGeneration !== 'undefined' ? authGeneration : 0;
+    const ownsDialog = () => overlay.isConnected && generation === authGeneration;
+    if (isGoogleOnboarding) overlay.dataset.googleOnboarding = '1';
     const googleName = isGoogleOnboarding
       ? String(authUser?.user_metadata?.display_name || authUser?.user_metadata?.full_name || authUser?.user_metadata?.name || '').trim()
       : '';
     window.MoraAccount.mountSignIn(overlay, {
       initialMode: isGoogleOnboarding ? 'signup' : { login:'signin', signup:'signup', reset:'forgot', recovery:'recovery' }[mode],
-      initialRemember: localStorage.getItem(AUTH_REMEMBER_KEY) !== '0',
+      initialRemember: true,
       initialError,
       googleOnboarding: isGoogleOnboarding,
       initialName: googleName,
       connectedEmail: isGoogleOnboarding ? (authUser?.email || '') : '',
-      onClose: () => closeMoraAuthModal(),
-      onContinueGuest: isGuest() ? () => {
-        if (guestMode) {
-          closeMoraAuthModal();
-          showGuestContinueConfirm(guestMode);
-        } else {
-          acceptGuestMode();
-          closeMoraAuthModal();
-          if (typeof state !== 'undefined' && state.screen === 'landing' && typeof navigateDesktopPage === 'function') {
-            navigateDesktopPage('dashboard');
+      onClose: () => { if (overlay.isConnected) closeMoraAuthModal(); },
+      onResendConfirmation: options.canResend ? async email => {
+        if (!email) throw Error('Enter your email address first.');
+        const {error} = await _sb.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin + '/'}});
+        if (error) throw Error(_friendlyAuthError(error));
+      } : undefined,
+      onModeChange: next => {
+        if (mode === 'recovery') {
+          if (next === 'forgot') {
+            delete overlay.dataset.recovery;
+            _passwordRecoveryActive = false;
+            _uomVerifyCache = null;
+            return;
           }
+          closeMoraAuthModal();
+          return;
+        }
+        if (canUseAuthHistory()) {
+          const path = authRoutePathForMode(next);
+          history.replaceState({...history.state,authMode:next},'',path);
+          window._moraSyncLastRoutePath?.(path);
+        }
+      },
+      onContinueGuest: isGuest() ? () => {
+        acceptGuestMode();
+        closeMoraAuthModal();
+        if (typeof state !== 'undefined' && state.screen === 'landing' && typeof navigateDesktopPage === 'function') {
+          navigateDesktopPage('dashboard');
         }
       } : undefined,
       onSignOutOnboarding: isGoogleOnboarding ? async () => {
-        closeMoraAuthModal({ fromPopstate: true });
-        await authSignOut();
+        if (!ownsDialog()) return;
+        try { await authSignOut(); }
+        catch { throw Error('Sign out failed. Please try again.'); }
       } : undefined,
       onSignIn: input => submitAuth({ ...input, mode:'login' }),
       onSignUp: isGoogleOnboarding
@@ -2458,23 +2590,32 @@ function showAuthModal(mode = 'login', initialError = '', options = {}) {
         ? async input => {
             const cleanEmail = String(input.email || '').trim().toLowerCase();
             const intakeBatch = input.batch ? Number(input.batch.replace('Batch ', '')) : null;
-            await _invokeVerifyUom({ action: 'verify', uomEmail: cleanEmail, code: input.code, batch: intakeBatch });
+            if (!ownsDialog()) return;
+            const result = await _invokeVerifyUom({ action: 'verify', uomEmail: cleanEmail, code: input.code, batch: intakeBatch });
+            if (!ownsDialog()) return;
+            if (result.verified !== true) throw Error('Could not confirm your university email. Try again.');
+            _uomVerifyCache = {userId:authUser.id, verified:true};
             const cleanName = String(input.name || '').trim();
-            if (cleanName && getUserId() === onboardingUid) {
-              await dbEnsureUserProfile().catch(() => {});
-              await dbUpdateUserProfile({ display_name: cleanName }).catch(() => {});
-              await _sb.auth.updateUser({ data: { display_name: cleanName } }).catch(() => {});
-              if (authUser) authUser.user_metadata = { ...(authUser.user_metadata || {}), display_name: cleanName };
-            }
-            if (getUserId() === onboardingUid) _uomVerifyCache = { userId: onboardingUid, verified: true };
-            closeMoraAuthModal();
+            let nameSaved = false;
+            try {
+              await dbUpdateUserProfile({display_name:cleanName});
+              if (!ownsDialog()) return;
+              await runAuthMutation(async () => {
+                if (!ownsDialog()) return;
+                const {error} = await _sb.auth.updateUser({data:{display_name:cleanName}});
+                if (error) throw error;
+                nameSaved = true;
+              });
+            } catch { /* The university code is already consumed. Allow profile repair in Settings. */ }
+            if (!ownsDialog()) return;
             _learningSnapshotCache = null;
-            refreshUserProfileInBackground(true);
-            showAuthToast('Account ready!', 'success');
+            activateAccount();
+            if (!nameSaved) showAuthToast('Email verified. Check your display name in Settings.', 'neutral');
+            else showAuthToast('Account ready!', 'success');
           }
         : undefined,
-      onGoogleAuth: async () => {
-        try { await authSignInWithGoogle(); }
+      onGoogleAuth: async remember => {
+        try { await authSignInWithGoogle(remember); }
         catch (error) { throw Error(_friendlyAuthError(error)); }
       },
       onResetPassword: async email => {
@@ -2483,15 +2624,20 @@ function showAuthModal(mode = 'login', initialError = '', options = {}) {
       },
       onRecoverPassword: async password => {
         if (!_passwordRecoveryActive || isGuest()) throw Error('This recovery link is invalid or expired. Request a new link.');
-        const { error } = await _sb.auth.updateUser({ password });
+        if (!ownsDialog()) return;
+        const { error } = await runAuthMutation(async () => {
+          if (!ownsDialog() || !_passwordRecoveryActive) throw Error('This reset has ended.');
+          return _sb.auth.updateUser({ password });
+        });
+        if (!ownsDialog()) return;
         if (error) throw Error(_friendlyAuthError(error));
-        _passwordRecoveryActive = false;
-        if (overlay.isConnected) closeMoraAuthModal();
+        closeMoraAuthModal();
         showAuthToast('Password updated');
       }
     });
     return;
   }
+  if (mode === 'recovery') return showAuthUnavailable(true);
   const recovery = document.createElement('dialog');
   recovery.id = 'authModal';
   recovery.className = 'mora-account-recovery mora-recovery-card';
@@ -2518,12 +2664,14 @@ function closeUomVerifyModal() {
 async function _invokeVerifyUom(payload) {
   const { data, error } = await _sb.functions.invoke('verify-uom', { body: payload });
   if (error) {
+    let retryAfter;
     let msg = error.message || 'Verification failed. Please try again.';
     try {
       const parsed = await error.context?.json?.();
       if (parsed?.message) msg = parsed.message;
+      retryAfter = parsed?.retryAfter;
     } catch (_) {}
-    throw Error(msg);
+    throw Object.assign(Error(msg), {cooldown:retryAfter});
   }
   if (!data?.ok) {
     throw Error(data?.message || 'Verification failed. Please try again.');
@@ -2532,8 +2680,8 @@ async function _invokeVerifyUom(payload) {
 }
 
 function showUomVerifyModal() {
-  if (typeof document === 'undefined' || !isLoggedIn() || _passwordRecoveryActive) return;
-  if (!window.MoraAccount?.mountSignIn) return;
+  if (typeof document === 'undefined' || !authUser || _passwordRecoveryActive) return;
+  if (!window.MoraAccount?.mountSignIn) return showAuthUnavailable(true);
   const existing = document.getElementById('authModal');
   if (existing?.dataset?.googleOnboarding === '1') return;
   showAuthModal('signup', '', { googleOnboarding: true, fromRoute: true });
@@ -2541,35 +2689,58 @@ function showUomVerifyModal() {
   if (mounted) mounted.dataset.googleOnboarding = '1';
 }
 
-async function checkUomVerification() {
-  if (isGuest() || _passwordRecoveryActive) {
-    closeUomVerifyModal();
-    return { verified: true };
+function showAuthUnavailable(signedIn = false) {
+  const current = document.getElementById('authModal');
+  if (current?.dataset.unavailable) return;
+  if (current) closeMoraAuthModal({fromPopstate:true, discard:true});
+  const dialog = document.createElement('dialog');
+  dialog.id = 'authModal';
+  dialog.className = 'mora-account-recovery mora-recovery-card';
+  dialog.dataset.unavailable = '1';
+  if (signedIn) dialog.dataset.googleOnboarding = '1';
+  dialog.innerHTML = '<span class="mora-status-icon" aria-hidden="true"></span><h2>Account check unavailable</h2><p role="alert">Check your connection and try again.</p><div><button type="button" class="btn-home">Retry</button></div>';
+  dialog.addEventListener('cancel', e => e.preventDefault());
+  dialog.querySelector('button').onclick = () => location.reload();
+  if (signedIn) {
+    const exit = document.createElement('button');
+    exit.className = 'btn-home';
+    exit.textContent = 'Sign out';
+    exit.onclick = () => authSignOut().catch(() => { dialog.querySelector('p').textContent = 'Sign out failed. Try again.'; });
+    dialog.querySelector('div').append(exit);
   }
-  const uid = getUserId(), generation = authGeneration;
-  if (_uomVerifyCache && _uomVerifyCache.userId === uid && _uomVerifyCache.verified) {
-    closeUomVerifyModal();
-    return { verified: true };
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+function checkUomVerification() {
+  if (!authUser || _passwordRecoveryActive) return Promise.resolve({verified:false});
+  if (_uomVerifyCache?.verified) {
+    activateAccount();
+    return Promise.resolve(_uomVerifyCache);
   }
-  if (UOM_EMAIL_RE.test(String(authUser?.email || '').trim())) {
-    _uomVerifyCache = { userId: uid, verified: true };
-    closeUomVerifyModal();
-    return { verified: true };
-  }
-  if (typeof _sb?.rpc !== 'function') return { verified: true };
-  const { data, error } = await _sb.rpc('uom_verification_status');
-  if (generation !== authGeneration || uid !== getUserId()) return { verified: false };
-  if (error) {
-    return { verified: true };
-  }
-  if (data?.verified) {
-    _uomVerifyCache = { userId: uid, verified: true };
-    closeUomVerifyModal();
-    return data;
-  }
-  _uomVerifyCache = { userId: uid, verified: false };
-  showUomVerifyModal();
-  return data;
+  if (_eligibilityRequest) return _eligibilityRequest;
+  const generation = authGeneration, uid = authUser.id;
+  const task = (async () => {
+    let timer;
+    try {
+      const {data,error} = await Promise.race([
+        _sb.rpc('uom_verification_status'),
+        new Promise((_, reject) => { timer=setTimeout(() => reject(Error('Timeout')),10000); })
+      ]);
+      if (generation !== authGeneration || _passwordRecoveryActive) return {verified:false};
+      if (error || typeof data?.verified !== 'boolean') throw Error('Account unavailable');
+      _uomVerifyCache = {userId:uid, verified:data.verified};
+      if (data.verified) activateAccount();
+      else showUomVerifyModal();
+      return data;
+    } catch {
+      if (generation === authGeneration && !_passwordRecoveryActive) showAuthUnavailable(true);
+      return {verified:false};
+    } finally { clearTimeout(timer); }
+  })();
+  _eligibilityRequest = task;
+  task.finally(() => { if (_eligibilityRequest === task) _eligibilityRequest = null; });
+  return task;
 }
 
 window.checkUomVerification = checkUomVerification;
@@ -2577,13 +2748,23 @@ window.showUomVerifyModal = showUomVerifyModal;
 window.closeUomVerifyModal = closeUomVerifyModal;
 
 async function submitAuth({ mode, email, password, name, batch, rememberMe }) {
-  const modal = document.getElementById('authModal');
+  const confirmationNotice = 'Check your inbox for a confirmation link. If you already have an account, sign in or reset your password.';
   const intakeBatch = batch ? Number(batch.replace('Batch ', '')) : null;
   if (!email || !password) throw Error('Please fill in all required fields.');
 
   if (mode === 'signup') {
-    if (!UOM_EMAIL_RE.test(String(email || '').trim())) {
-      throw Error('Please sign up with your @uom.lk university email (e.g. name.25@uom.lk).');
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!UOM_EMAIL_RE.test(cleanEmail)) {
+      let allowlisted = false;
+      if (typeof _sb?.rpc === 'function') {
+        try {
+          const { data, error } = await _sb.rpc('can_signup_with_email', { p_email: cleanEmail });
+          if (!error && data === true) allowlisted = true;
+        } catch {}
+      }
+      if (!allowlisted) {
+        throw Error('Please sign up with your @uom.lk university email (e.g. name.25@uom.lk).');
+      }
     }
     if (!name) throw Error('Please enter a display name.');
     if (![21,22,23,24,25].includes(intakeBatch)) throw Error('Choose your intake batch.');
@@ -2599,38 +2780,18 @@ async function submitAuth({ mode, email, password, name, batch, rememberMe }) {
       const signupData = await authSignUp(email, password, name, intakeBatch);
       if (signupData?.session?.user) {
         setAuthUser(signupData.session.user);
-        await dbEnsureUserProfile().catch(() => {});
-        const importedLegacy = await dbImportGuestProgress().catch(() => false);
-        const importedV2 = await dbImportGuestV2Progress().catch(() => false);
-        const imported = importedLegacy || importedV2;
-        await loadCurrentSubjectHistory();
-        if (modal?.isConnected) closeMoraAuthModal();
-        renderAuthPill();
-        renderApp();
-        showAuthToast(imported ? 'Guest progress synced to your account' : 'Successfully logged in');
-        if (window._pendingGuestQuizMode && typeof showTimerModal === 'function') {
-          const mode = window._pendingGuestQuizMode;
-          window._pendingGuestQuizMode = null;
-          setTimeout(() => showTimerModal(mode, true), 120);
-        }
+        await checkUomVerification();
       } else {
-        return 'Account created. Check your email to confirm, then sign in.';
+        return confirmationNotice;
       }
     } else {
       await authSignIn(email, password);
-      await loadCurrentSubjectHistory();
-      if (modal?.isConnected) closeMoraAuthModal();
-      renderAuthPill();
-      renderApp();
-      showAuthToast(window._guestProgressImportedOnAuth ? 'Guest progress synced to your account' : 'Successfully logged in');
-      window._guestProgressImportedOnAuth = false;
-      if (window._pendingGuestQuizMode && typeof showTimerModal === 'function') {
-        const mode = window._pendingGuestQuizMode;
-        window._pendingGuestQuizMode = null;
-        setTimeout(() => showTimerModal(mode, true), 120);
-      }
+      await checkUomVerification();
     }
   } catch(err) {
+    if (mode === 'signup' && (err?.code === 'user_already_exists' || /already registered/i.test(err?.message || ''))) {
+      return confirmationNotice;
+    }
     throw Object.assign(Error(_friendlyAuthError(err)), { cooldown:_isAuthRateLimit(err) });
   }
 }

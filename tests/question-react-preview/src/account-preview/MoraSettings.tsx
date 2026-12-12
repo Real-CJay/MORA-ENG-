@@ -76,6 +76,7 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
   onSetBatch,
   onUploadAvatar,
   onSaveAvatar,
+  onPasswordSetup,
   onChangePassword,
   onGoogle,
   onClearFlags,
@@ -630,7 +631,7 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
                         <div>
                           <div className="text-sm font-medium text-[#140404]">Password</div>
                           <div className="text-xs text-[rgba(0,0,0,0.5)]">
-                            Change your sign-in password
+                            {onPasswordSetup ? 'Use an email link to set your password' : 'Change your sign-in password'}
                           </div>
                         </div>
                       </div>
@@ -638,6 +639,13 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
                         type="button"
                         onClick={() => {
                           if (busy) return;
+                          if (onPasswordSetup) {
+                            void run(async () => {
+                              await onPasswordSetup();
+                              showToast('Check your inbox for the password setup link.');
+                            });
+                            return;
+                          }
                           setShowPasswordForm((prev) => !prev);
                           setCurrentPwd('');
                           setNewPwd('');
@@ -645,7 +653,7 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
                         }}
                         className="self-start sm:self-center px-4 py-1.5 rounded-[54px] border border-[rgba(0,0,0,0.12)] hover:border-[#140404] text-xs font-medium text-[#140404] transition-colors cursor-pointer"
                       >
-                        {showPasswordForm ? 'Cancel' : 'Change password'}
+                        {onPasswordSetup ? 'Send setup link' : showPasswordForm ? 'Cancel' : 'Change password'}
                       </button>
                     </div>
 

@@ -17,8 +17,24 @@
 
 ## Owner Activation Checklist (Run When Ready to Enable on Hosted Supabase)
 
-### 1. Apply the SQL Migration
-Run `supabase/migrations/20261210121500_uom_auth_verification.sql` against your Supabase project (via `supabase db push` or Supabase Dashboard → SQL Editor).
+### 1. Check migration order and existing ownership
+
+Check the applied history before a hosted rollout. The local sequence is
+`student_intakes`, `uom_auth_verification`, `uom_google_first_verification`,
+`uom_allowlist_aliases`, then `auth_eligibility_and_recovery`.
+If the final migration raises `UOM_OWNERSHIP_REVIEW_REQUIRED`, review the
+affected accounts with the owner. Do not merge users or delete histories automatically.
+
+Apply database changes before updating the verification, email and offline grading
+functions, Januda endpoint and app shell. Student access requires a positive
+`uom_verification_status` decision. On a cold start without the service, use Retry.
+Regular sign-in, OAuth and confirmation returns use the same verified guest import.
+For a Google-only sign-in, Settings offers an email link to set a password.
+
+Check confirmation, reset and both email-change deliveries with a dedicated test
+inbox. The email hook shares four seconds across mailers. If every university
+code delivery fails, only the matching pending code is invalidated. A short
+ten-second retry delay remains. The default cooldown applies if cleanup fails.
 
 Optional — add an exception email to the private allowlist (for admin/test accounts):
 ```sql

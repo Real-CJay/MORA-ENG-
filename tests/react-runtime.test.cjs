@@ -381,6 +381,9 @@ test('landing.min.js mounts MoraLandingPage in open Shadow DOM and wires auth ca
       onGetStarted: () => { getStartedClicks++; }
     });
     assert.ok(host.shadowRoot, 'MoraLanding should mount into an open Shadow DOM');
+    const crestImgs = host.shadowRoot.querySelectorAll('img[src="/assets/mora-design/v1/mora-crest.webp"]');
+    assert.ok(crestImgs.length >= 2, 'MoraLanding should render real mora-crest.webp in navbar and footer');
+    assert.doesNotMatch(host.shadowRoot.innerHTML, /M18 3L29/, 'MoraLanding must not render fake shield SVG logo');
     const text = host.shadowRoot.textContent || '';
     assert.match(text, /Master every module\./);
     assert.match(text, /Smart Practice/);

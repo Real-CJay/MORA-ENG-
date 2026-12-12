@@ -13,6 +13,7 @@ async function fixture(page) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== base && url.origin !== homeFixtureOrigin) return route.abort();
+    if (url.pathname.endsWith('/supabase.js')) return route.abort();
     if (url.pathname.startsWith('/subject_data/')) return route.fulfill({ contentType:'text/javascript', body:'' });
     return route.continue();
   });
@@ -83,6 +84,8 @@ async function fixture(page) {
       return {
         from:query,
         rpc: async (name,args) => {
+          if(name==='uom_verification_status')return {data:{verified:true},error:null};
+          if(name==='can_signup_with_email')return {data:args.p_email==='student@example.test',error:null};
           if(name==='load_v2_attempt_review' && args.p_session_id===v2.operation_id) {
             return {data:{session:v2,total:1,answers:[{position:1,response:{questionId:'synthetic-receipt-question',value:'Synthetic saved answer'}}]},error:null};
           }
@@ -183,10 +186,11 @@ async function review(browser, [width,height]) {
     await account.getByLabel('Display name').fill('Synthetic Student');
     await account.getByLabel('Password',{exact:true}).fill('test-only-secret');
     await account.getByLabel('Confirm password').fill('test-only-secret');
-    await account.getByLabel('Your intake batch').selectOption('Batch 24');
+    await account.locator('#preview-batch').click();
+    await page.getByRole('option',{name:'Batch 24',exact:true}).click();
     await capture('account','form-dialog',account);
     await account.locator('form').getByRole('button',{name:'Create account',exact:true}).click();
-    await account.getByText(/Account created. Check your email/).waitFor();
+    await account.getByText(/Check your inbox for a confirmation link/).waitFor();
     assert.deepEqual(await page.evaluate(()=>window.accountFixtureCalls),[
       ['recovery','student@example.test'],
       ['signup',{display_name:'Synthetic Student',intake_batch:24}]

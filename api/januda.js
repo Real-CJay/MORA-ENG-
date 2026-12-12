@@ -56,8 +56,10 @@ function createSupabase({env,fetchFn}) {
       if([401,403].includes(response.status))return null;
       if(!response.ok)throw Error('AUTH_UNAVAILABLE');
       const user=await response.json();
-      return typeof user.id==='string'&&policy.uuid.test(user.id)&&!user.is_anonymous?
-        {id:user.id,token:match[1]}:null;
+      if(typeof user.id!=='string'||!policy.uuid.test(user.id)||user.is_anonymous)return null;
+      const eligibility=await call('/rest/v1/rpc/uom_verification_status',{body:{},bearer:match[1]});
+      if(!eligibility.ok)throw Error('AUTH_UNAVAILABLE');
+      return (await eligibility.json())?.verified===true?{id:user.id,token:match[1]}:null;
     },
     async admin(actor){
       const response=await call('/rest/v1/rpc/admin_security_status',{body:{},bearer:actor.token});

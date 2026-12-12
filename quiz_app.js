@@ -2371,7 +2371,7 @@ function applyRoute(path, routeState) {
     const openAuthModal = typeof document !== 'undefined' && typeof document.getElementById === 'function'
       ? document.getElementById('authModal')
       : null;
-    if (openAuthModal?.dataset?.googleOnboarding === '1') {
+    if (openAuthModal?.dataset?.googleOnboarding === '1' || openAuthModal?.dataset?.recovery) {
       // Preserve active Google onboarding Create Account modal.
     } else if (typeof isLoggedIn === 'function' && isLoggedIn()) {
       if (canUseAppHistory() && history.replaceState) {
@@ -2385,7 +2385,7 @@ function applyRoute(path, routeState) {
     }
   } else if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
     const openAuthModal = document.getElementById('authModal');
-    if (openAuthModal && openAuthModal.dataset?.googleOnboarding !== '1' && typeof closeMoraAuthModal === 'function') {
+    if (openAuthModal && openAuthModal.dataset?.googleOnboarding !== '1' && !openAuthModal.dataset?.recovery && !openAuthModal.dataset?.hasAuthError && typeof closeMoraAuthModal === 'function') {
       closeMoraAuthModal({ fromPopstate: true });
     }
   }
@@ -2469,6 +2469,8 @@ function initRouter() {
   window.addEventListener('popstate', event => {
     const authOpen = typeof document !== 'undefined' && typeof document.getElementById === 'function' && !!document.getElementById('authModal');
     const onAuthPath = typeof isAuthRoutePath === 'function' && isAuthRoutePath(location.pathname);
+    const dialog = authOpen && document.getElementById('authModal');
+    if (dialog?.dataset?.googleOnboarding || dialog?.dataset?.recovery) return;
     if (authOpen && !onAuthPath) {
       if (typeof closeMoraAuthModal === 'function') closeMoraAuthModal({ fromPopstate: true });
       _lastRoutePath = location.pathname;
@@ -2591,8 +2593,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=253'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=253') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=255'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=255') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -3145,8 +3147,8 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=253'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=253') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=255'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=255') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(err => {
       console.warn('[Mora] Failed to load results bundle:', err);
@@ -3160,8 +3162,8 @@ let _modulesPagesBundlePromise = null;
 function preloadModulesPagesBundle() {
   if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
   if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
-  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=253'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=253') : undefined)
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=255'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=255') : undefined)
     .then(() => window.MoraModulesPages || null)
     .catch(err => {
       console.warn('[Mora] Failed to load modules-pages bundle:', err);
@@ -3483,6 +3485,7 @@ function needsBundledSubjectData(screen,v2Attempt){
 }
 
 function renderApp() {
+  if (typeof studentAccessPending === 'function' && studentAccessPending()) return;
   if(state.screen!=='history'&&typeof releaseV2HistoryEntries==='function')releaseV2HistoryEntries();
   if(window.MoraCurriculumAdmin?.canLeave()===false || window.MoraContentUploadAdmin?.canLeave()===false){state.screen='admin';return;}
   if (typeof _appTutorialActive !== 'undefined' && _appTutorialActive &&
@@ -4602,6 +4605,7 @@ function unlockTutorialInteraction() {
 }
 
 function maybeShowAppTutorial() {
+  if (typeof studentAccessPending === 'function' && studentAccessPending()) return;
   if (_appTutorialActive || hasSeenAppTutorial() || document.getElementById('authModal')) return;
   if (typeof isGuest === 'function' && isGuest()) return;
   if (state.screen !== 'landing') return;
@@ -4682,73 +4686,6 @@ function prevAppTutorialStep() {
   renderAppTutorialStep();
 }
 
-function showGuestQuizPrompt(mode) {
-  document.getElementById('guestQuizPrompt')?.remove();
-  document.getElementById('guestConfirmPrompt')?.remove();
-  window._pendingGuestQuizMode = mode;
-  document.body.insertAdjacentHTML('beforeend', `
-    <div id="guestQuizPrompt" class="guest-auth-overlay">
-      <div class="guest-auth-card" role="dialog" aria-modal="true">
-        <button class="auth-close" onclick="document.getElementById('guestQuizPrompt')?.remove()">×</button>
-        <div class="guest-auth-kicker">Before you start</div>
-        <h2>Sign in to save your progress</h2>
-        <p>Create an account to sync progress across devices, or continue as a guest and save basic progress on this device.</p>
-        <div class="guest-auth-actions">
-          <button class="guest-primary" onclick="showGuestContinueConfirm('${mode}')">Continue as guest</button>
-          <button class="primary" onclick="document.getElementById('guestQuizPrompt')?.remove();showAuthModal('login')">Sign in</button>
-          <button onclick="document.getElementById('guestQuizPrompt')?.remove();showAuthModal('signup')">Create account</button>
-        </div>
-      </div>
-    </div>
-  `);
-}
-
-function showGuestContinueConfirm(mode) {
-  document.getElementById('guestConfirmPrompt')?.remove();
-  document.body.insertAdjacentHTML('beforeend', `
-    <div id="guestConfirmPrompt" class="guest-auth-overlay">
-      <div class="guest-auth-card guest-confirm-card" role="dialog" aria-modal="true">
-        <button class="auth-close" onclick="document.getElementById('guestConfirmPrompt')?.remove()">×</button>
-        <div class="guest-auth-kicker">Guest mode</div>
-        <h2>Your progress saves on this device only</h2>
-        <p>You can practice as a guest and keep basic progress locally. Sign in later to sync it online and use it across devices.</p>
-        <div class="guest-auth-actions">
-          <button class="guest-primary" onclick="confirmGuestContinue('${mode}')">Continue anyway</button>
-          <button class="primary" onclick="document.getElementById('guestConfirmPrompt')?.remove();document.getElementById('guestQuizPrompt')?.remove();showAuthModal('signup')">Create account instead</button>
-          <button onclick="document.getElementById('guestConfirmPrompt')?.remove()">Go back</button>
-        </div>
-      </div>
-    </div>
-  `);
-}
-
-function confirmGuestContinue(mode) {
-  document.getElementById('guestConfirmPrompt')?.remove();
-  document.getElementById('guestQuizPrompt')?.remove();
-  window._pendingGuestQuizMode = null;
-  if (typeof acceptGuestMode === 'function') acceptGuestMode();
-  showTimerModal(mode, true);
-}
-
-function showGuestAccountReminder() {
-  if (document.getElementById('guestAccountReminder') || (typeof isGuest === 'function' && !isGuest())) return;
-  document.body.insertAdjacentHTML('beforeend', `
-    <div id="guestAccountReminder" class="guest-auth-overlay">
-      <div class="guest-auth-card guest-confirm-card" role="dialog" aria-modal="true">
-        <button class="auth-close" onclick="dismissGuestAccountReminder()">×</button>
-        <div class="guest-auth-kicker">Guest progress</div>
-        <h2>You have completed 5 quizzes as a guest</h2>
-        <p>Create an account to sync this progress online, keep it across devices, and unlock full stats.</p>
-        <div class="guest-auth-actions">
-          <button class="primary" onclick="document.getElementById('guestAccountReminder')?.remove();showAuthModal('signup')">Create account</button>
-          <button class="guest-primary" onclick="document.getElementById('guestAccountReminder')?.remove();showAuthModal('login')">Sign in</button>
-          <button onclick="dismissGuestAccountReminder()">Later</button>
-        </div>
-      </div>
-    </div>
-  `);
-}
-
 function closeGuestAccountModal() {
   const el = document.getElementById('guestAccountModal');
   if (!el) return;
@@ -4788,10 +4725,6 @@ function showGuestAccountModal(reason = 'quiz-complete') {
 
 window.showGuestAccountModal = showGuestAccountModal;
 window.closeGuestAccountModal = closeGuestAccountModal;
-window.showGuestQuizPrompt = showGuestQuizPrompt;
-window.showGuestContinueConfirm = showGuestContinueConfirm;
-window.confirmGuestContinue = confirmGuestContinue;
-window.showGuestAccountReminder = showGuestAccountReminder;
 
 function showTimerModal(mode, bypassGuestPrompt = false, previewOnly = false) {
   _timerPreviewOnly = previewOnly;
@@ -5881,7 +5814,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=253');
+    const renderer=await import('/js/question_renderer.js?v=255');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -7609,10 +7542,6 @@ function exposeAppGlobals() {
     requestLeaveActiveQuizToScreen,
     confirmRouteLeaveQuiz,
     cancelRouteLeaveQuiz,
-    showGuestQuizPrompt,
-    showGuestContinueConfirm,
-    confirmGuestContinue,
-    showGuestAccountReminder,
     startAppTutorial,
     skipAppTutorial,
     nextAppTutorialStep,
@@ -7630,7 +7559,11 @@ function exposeAppGlobals() {
 exposeAppGlobals();
 
 // Auth initialises first, then renders the app/router.
-bootAuth().then(async () => {
+bootAuth().catch(() => {
+  showAuthUnavailable();
+  return false;
+}).then(async ready => {
+  if (ready === false) return;
   await window.MoraCurriculum.initialize({
     project:SUPABASE_URL, rpc:(name,args)=>_sb.rpc(name,args),
     accountGeneration:()=>authGeneration, navigationGeneration:()=>_navigationEpoch,
@@ -8419,8 +8352,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=253'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=253') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=255'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=255') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -8609,7 +8542,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=253').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=255').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -8696,7 +8629,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=253'),
+    Promise.all([import('/js/question_renderer.js?v=255'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

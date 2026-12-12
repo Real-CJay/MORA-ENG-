@@ -155,7 +155,7 @@ test('admin eligibility is checked with the verified caller’s Supabase bearer'
   const tokens=[];
   const db=createSupabase({env:{SUPABASE_URL:'https://synthetic.invalid',SUPABASE_SERVICE_ROLE_KEY:'service'},fetchFn:async (url,options)=>{
     tokens.push([url,options.headers.Authorization]);
-    return new Response(JSON.stringify(url.endsWith('/user')?{id:student}:{isAdmin:true,allowed:false}));
+    return new Response(JSON.stringify(url.endsWith('/user')?{id:student}:url.endsWith('/uom_verification_status')?{verified:true}:{isAdmin:true,allowed:false}));
   }});
   const actor=await db.identify({headers:{authorization:'Bearer synthetic-bearer'}});
   assert.equal(await db.admin(actor),false);
@@ -170,11 +170,18 @@ test('an absent Admin policy RPC prevents access to Januda settings and reports 
       const endpoint=new URL(url).pathname;
       requests.push(endpoint);
       if(endpoint==='/auth/v1/user')return Response.json({id:student});
+      if(endpoint.endsWith('/uom_verification_status'))return Response.json({verified:true});
       return Response.json({code:'PGRST202',message:'Could not find public.admin_security_status'}, {status:404});
     }
   });
   const result=await dispatch(handle,{op:'admin_read'});
   assert.equal(result.status,503);
   assert.equal(result.body.code,'JANUDA_ADMIN_POLICY_MISSING');
-  assert.deepEqual(requests,['/auth/v1/user','/rest/v1/rpc/admin_security_status']);
+  assert.deepEqual(requests,['/auth/v1/user','/rest/v1/rpc/uom_verification_status','/rest/v1/rpc/admin_security_status']);
+});
+
+test('Januda waits for positive university eligibility',async()=>{
+  const db=createSupabase({env:{SUPABASE_URL:'https://synthetic.invalid',SUPABASE_SERVICE_ROLE_KEY:'service'},
+    fetchFn:async url=>Response.json(url.endsWith('/user')?{id:student}:{verified:false})});
+  assert.equal(await db.identify({headers:{authorization:'Bearer synthetic-bearer'}}),null);
 });

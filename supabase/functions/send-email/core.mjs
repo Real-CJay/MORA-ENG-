@@ -3,7 +3,8 @@
 
 const APPS_SCRIPT_PREFIX = 'https://script.google.com/macros/s/';
 const DEFAULT_TOLERANCE_SECONDS = 300;
-const DELIVERY_TIMEOUT_MS = 12000;
+// Leave headroom for webhook validation, cold starts and the response.
+const DELIVERY_TIMEOUT_MS = 4000;
 
 export function parseMailerUrls(raw, { allowAnyHttps = false } = {}) {
   const seen = new Set();
@@ -276,15 +277,18 @@ export function buildAuthEmailMessages(payload, supabaseUrl) {
   })];
 }
 
-export async function deliverWithFailover(message, mailerUrls, mailerSecret, fetchFn = fetch) {
+export async function deliverWithFailover(message, mailerUrls, mailerSecret, fetchFn = fetch, deadline = Date.now() + DELIVERY_TIMEOUT_MS) {
   let attempts = 0;
   for (const url of mailerUrls) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    const budget = Math.max(1, Math.floor(remaining / (mailerUrls.length - attempts)));
     attempts += 1;
     try {
       const response = await fetchFn(url, {
         method: 'POST',
         redirect: 'follow',
-        signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
+        signal: AbortSignal.timeout(budget),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           secret: mailerSecret,
@@ -331,6 +335,7 @@ export function createSendEmailHandler({
       return jsonResponse({ error: { http_code: 405, message: 'Method not allowed.' } }, 405);
     }
 
+    const deadline = Date.now() + DELIVERY_TIMEOUT_MS;
     const rawBody = await request.text();
     const verified = await verifyStandardWebhook(rawBody, request.headers, hookSecret, now());
     if (!verified.ok) {
@@ -355,13 +360,12 @@ export function createSendEmailHandler({
       return jsonResponse({ error: { http_code: 400, message: 'Missing recipient email.' } }, 400);
     }
 
-    for (const message of messages) {
-      const result = await deliverWithFailover(message, mailerUrls, mailerSecret, fetchFn);
-      if (!result.ok) {
-        return jsonResponse({
-          error: { http_code: 500, message: 'Email delivery is temporarily unavailable. Please try again shortly.' }
-        }, 500);
-      }
+    const results = await Promise.all(messages.map(message =>
+      deliverWithFailover(message, mailerUrls, mailerSecret, fetchFn, deadline)));
+    if (results.some(result => !result.ok)) {
+      return jsonResponse({
+        error: { http_code: 500, message: 'Email delivery is temporarily unavailable. Please try again shortly.' }
+      }, 500);
     }
 
     return jsonResponse({}, 200);

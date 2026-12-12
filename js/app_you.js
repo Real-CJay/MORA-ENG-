@@ -213,7 +213,7 @@
       const semesters = window.MoraSemesterEnrollments?.snapshot();
       const ids = semesters?.status === 'ready' ? [...new Set((semesters.records || []).map(row => row.semester_id))] : [];
       const semester = ids.length === 1 ? /^sem([1-8])$/i.exec(ids[0]) : null;
-      return { email:authUser?.email || '', googleConnected:Boolean(identity), googleEmail:identity?.identity_data?.email || identity?.email,
+      return { email:authUser?.email || '', googleConnected:Boolean(identity), googleOnly:Boolean(identity && authUser.identities.length === 1), googleEmail:identity?.identity_data?.email || identity?.email,
         semester:semester ? 'Semester ' + semester[1] : '' };
     }
 
@@ -227,11 +227,24 @@
 
     function updateSettingsEmail(email) {
       return settingsAuth(async () => {
-        const { data, error } = await _sb.auth.updateUser({email}, {emailRedirectTo:location.origin + '/'});
+        const cleanEmail = String(email || '').trim().toLowerCase();
+        if (typeof UOM_EMAIL_RE !== 'undefined' && !UOM_EMAIL_RE.test(cleanEmail)) {
+          const [statusRes, allowRes] = await Promise.all([
+            _sb.rpc('uom_verification_status').catch(() => ({ data: null })),
+            _sb.rpc('can_signup_with_email', { p_email: cleanEmail }).catch(() => ({ data: false }))
+          ]);
+          current();
+          const method = statusRes?.data?.method;
+          const keepVerified = allowRes?.data === true || method === 'uom_code' || method === 'admin' || method === 'allowlist';
+          if (!keepVerified) {
+            throw Error('Keep a @uom.lk university email on this account so your student verification stays active.');
+          }
+        }
+        const { data, error } = await _sb.auth.updateUser({email: cleanEmail}, {emailRedirectTo:location.origin + '/'});
         current();
         if (error) throw Error(_friendlyAuthError(error));
         if (data?.user?.id === owner) setAuthUser(data.user);
-        return data?.user?.email !== email;
+        return data?.user?.email !== cleanEmail;
       });
     }
 
@@ -425,6 +438,12 @@
       },
       uploadAvatar:input=>{current();return uploadProfileAvatar(input,true);},
       exportRecovery:()=>{current();return downloadProgressRecovery();},
+      requestPasswordSetup: () => settingsAuth(async () => {
+        const {data,error} = await _sb.auth.getUser();
+        current();
+        if (error || data?.user?.id !== owner || !data.user.email) throw Error('Could not confirm your account.');
+        await authResetPassword(data.user.email);
+      }),
       readSettingsAccount, updateEmail:updateSettingsEmail, changePassword:changeSettingsPassword,
       toggleGoogle:toggleSettingsGoogle, clearFlags:clearSettingsFlags,
       signOut:()=>{current();return authSignOut();},

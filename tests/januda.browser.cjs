@@ -113,6 +113,7 @@ async function reviewAppBoot(browser) {
     const context=await browser.newContext({viewport:{width,height},hasTouch:width<500,isMobile:width<500,serviceWorkers:'block'});
     try {
       await context.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+      await context.route('**/supabase.js*',route=>route.abort());
       await context.addInitScript(()=>{
         localStorage.setItem('mora_quiz_app_tutorial_v2_seen_guest','1');
         window.supabase={createClient:()=>({

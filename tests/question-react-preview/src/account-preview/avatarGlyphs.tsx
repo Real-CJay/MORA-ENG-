@@ -59,6 +59,7 @@ export interface MoraSettingsProps {
   onSetBatch: (batch: BatchOption) => Promise<BatchOption>;
   onUploadAvatar: (input: HTMLInputElement) => Promise<string>;
   onSaveAvatar: (preset: BuiltInAvatarId | '', background: string, keepPhoto: boolean) => Promise<void>;
+  onPasswordSetup?: () => Promise<void>;
   onChangePassword: (current: string, next: string) => Promise<void>;
   onGoogle: () => Promise<boolean | null>;
   onClearFlags: () => Promise<void>;

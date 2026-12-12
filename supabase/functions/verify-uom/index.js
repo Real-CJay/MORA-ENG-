@@ -62,5 +62,6 @@ Deno.serve(createVerifyUomHandler({
     };
   },
   createCodeRpc: params => rpc('uom_verification_create_code', params),
+  releaseFailedCodeRpc: params => rpc('release_failed_uom_code', params),
   verifyCodeRpc: params => rpc('uom_verification_verify_code', params)
 }));

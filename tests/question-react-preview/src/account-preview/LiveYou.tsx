@@ -53,8 +53,9 @@ export type LiveYouProps = {
   updateProfile: (patch: Partial<Profile>) => Promise<Profile>;
   uploadAvatar: (input: HTMLInputElement) => Promise<Profile | undefined>;
   exportRecovery: () => void;
-  readSettingsAccount: () => { email: string; googleConnected: boolean; googleEmail?: string; semester: MoraSettingsState['semester'] };
+  readSettingsAccount: () => { email: string; googleConnected: boolean; googleOnly?: boolean; googleEmail?: string; semester: MoraSettingsState['semester'] };
   updateEmail: (email: string) => Promise<boolean>;
+  requestPasswordSetup: () => Promise<void>;
   changePassword: (current: string, next: string) => Promise<void>;
   toggleGoogle: () => Promise<boolean | null>;
   clearFlags: () => Promise<void>;
@@ -301,7 +302,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=253';
+    script.src = '/vendor/react-question/settings.min.js?v=254';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -602,6 +603,7 @@ export function LiveYou(props: LiveYouProps) {
         else if (!keepPhoto && data.profile.avatar_url) Object.assign(appearance, { avatar_icon: 'initials', avatar_style: 'initials', avatar_url: '' });
         await saveProfile(appearance);
       }}
+      onPasswordSetup={account.googleOnly ? props.requestPasswordSetup : undefined}
       onChangePassword={props.changePassword}
       onGoogle={props.toggleGoogle}
       onClearFlags={async () => {
