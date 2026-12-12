@@ -5,6 +5,7 @@ import { BuiltInAvatarGlyph, SmartPracticePrismIllustration, isBuiltInAvatar, ty
 import { MoraSelect } from './MoraSelect';
 import { previewBatches } from './SignInPreview';
 import { GuestAccountPrompt } from './GuestAccountPrompt';
+import { YouLeaderboards, type LeaderboardMetric, type LeaderboardResponse, type LeaderboardScope } from './YouLeaderboards';
 
 type Attempt = { completed_at: string; score: number; total: number; time_taken: number; manual_total?: number; manual_completed?: number };
 type Flagged = { id: string; title: string; subject: string; module: string; canPractice: boolean };
@@ -41,6 +42,7 @@ export type LiveYouProps = {
   load: (retry: boolean) => Promise<StudyData>;
   loadSmart: () => Promise<{ topics: Topic[]; complete: boolean }>;
   loadModule: (id: string) => Promise<Detail>;
+  loadLeaderboard?: (params: { scope: LeaderboardScope; metric: LeaderboardMetric; semesterId?: string | null }) => Promise<LeaderboardResponse>;
   setBatch: (batch: number) => Promise<number>;
   batchPromptDismissed: boolean;
   dismissBatchPrompt: () => void;
@@ -302,7 +304,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=254';
+    script.src = '/vendor/react-question/settings.min.js?v=256';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -375,7 +377,6 @@ export function LiveYou(props: LiveYouProps) {
   const [selectedTab, setTab] = useState<'Overview' | 'Modules & Papers' | 'Leaderboards'>('Overview');
   const tab = props.screen === 'achievements' || props.screen === 'leaderboards'
     ? 'Leaderboards' : props.screen === 'analytics' ? selectedTab : 'Overview';
-  const [board, setBoard] = useState<'Batch' | 'Semester'>('Batch');
   const [data, setData] = useState<StudyData | null>(null);
   const [smart, setSmart] = useState<Awaited<ReturnType<LiveYouProps['loadSmart']>> | null>(null);
   const [failure, setFailure] = useState(false);
@@ -997,16 +998,13 @@ export function LiveYou(props: LiveYouProps) {
       {tab === 'Leaderboards' && (
         <div className="space-y-6 sm:space-y-8">
           {props.screen === 'achievements' && milestones}
-          <section className="you-overview-card">
-            <h2 className={panelTitle}>Leaderboards</h2>
-            <div className="mt-4 flex gap-2">
-              {(['Batch', 'Semester'] as const).map(value =>
-                <button type="button" className={value === board ? primary : button} aria-pressed={value === board}
-                  key={value} onClick={() => setBoard(value)}>{value}</button>)}
-            </div>
-            <StudyStatus title={`${board} rankings are not available yet.`} />
-            {data.batch === null && data.batchAvailable && <button className={`${button} mt-4`} type="button" onClick={() => setBatchDialog(true)}>Choose your intake batch</button>}
-          </section>
+          <YouLeaderboards
+            batch={data.batch}
+            batchAvailable={data.batchAvailable}
+            loadLeaderboard={props.loadLeaderboard}
+            onChooseBatch={() => setBatchDialog(true)}
+            onOpenSettings={() => props.navigate('profile')}
+          />
           {props.screen !== 'achievements' && milestones}
         </div>
       )}

@@ -731,3 +731,104 @@ test('MoraAccount.mountGuestAccountModal renders exact JoinSemesterModal with re
     window.close();
   }
 });
+
+test('MoraAccount.mountYou renders live Batch & Semester Leaderboards podium and switches metrics cleanly', async () => {
+  const dom = new JSDOM('<!doctype html><body><div id="youHost"></div></body>', {
+    url: 'http://127.0.0.1:4173/',
+    runScripts: 'outside-only'
+  });
+  const { window } = dom;
+  try {
+    const ctx = dom.getInternalVMContext();
+    vm.runInContext(fs.readFileSync(path.join(bundleDir, 'react-runtime.min.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(path.join(bundleDir, 'account.min.js'), 'utf8'), ctx);
+    const host = window.document.getElementById('youHost');
+    const calls = [];
+    window.MoraAccount.mountYou(host, {
+      owner: 'u1',
+      screen: 'leaderboards',
+      ready: true,
+      load: async () => ({
+        profile: { display_name: 'Student One', leaderboard_visible: true },
+        batch: 25,
+        department: null,
+        batchAvailable: true,
+        sessions: [],
+        modules: [],
+        flags: [],
+        papers: [],
+        attempts: [],
+        avatars: [],
+        milestones: []
+      }),
+      loadSmart: async () => ({ topics: [], complete: true }),
+      loadModule: async () => ({ coverage: null, topics: [] }),
+      loadLeaderboard: async params => {
+        calls.push(params);
+        return {
+          ok: true,
+          scope: params.scope,
+          metric: params.metric,
+          batch: 25,
+          semesterId: params.scope === 'semester' ? (params.semesterId || 'sem1') : null,
+          semesters: [{ id: 'sem1', label: 'Semester 1' }, { id: 'sem2', label: 'Semester 2' }],
+          needsBatch: false,
+          viewerVisible: true,
+          minQuestions: params.metric === 'active' ? 1 : 10,
+          viewerQuestions: 20,
+          totalRanked: 4,
+          entries: [
+            { rank: 1, isUser: true, displayName: 'Student One', batch: 25, quizzesCompleted: 2, questionsAnswered: 20, accuracy: 90 },
+            { rank: 2, isUser: false, displayName: 'Student Two', batch: 25, quizzesCompleted: 1, questionsAnswered: 20, accuracy: 82.5 },
+            { rank: 3, isUser: false, displayName: 'Student Three', batch: 25, quizzesCompleted: 1, questionsAnswered: 15, accuracy: 78 },
+            { rank: 4, isUser: false, displayName: 'Student Four', batch: 25, quizzesCompleted: 1, questionsAnswered: 12, accuracy: 70 }
+          ],
+          viewer: { rank: 1, isUser: true, displayName: 'Student One', batch: 25, quizzesCompleted: 2, questionsAnswered: 20, accuracy: 90, percentile: 25 }
+        };
+      },
+      setBatch: async b => b,
+      batchPromptDismissed: true,
+      dismissBatchPrompt() {},
+      clearFlag() {},
+      practiceFlags() {},
+      practiceTopic() {},
+      openPaper() {},
+      showResponses() {},
+      takeReview: () => null,
+      updateProfile: async p => ({ display_name: 'Student One', ...p }),
+      uploadAvatar: async () => undefined,
+      exportRecovery() {},
+      readSettingsAccount: () => ({ email: 's1.25@uom.lk', googleConnected: false, semester: 'Semester 1' }),
+      updateEmail: async () => false,
+      requestPasswordSetup: async () => {},
+      changePassword: async () => {},
+      toggleGoogle: async () => false,
+      clearFlags: async () => {},
+      signOut: async () => {},
+      navigate() {},
+      signIn() {}
+    });
+    await new Promise(resolve => setTimeout(resolve, 80));
+
+    const root = host.shadowRoot;
+    const lb = root.querySelector('[data-you-leaderboards]');
+    assert.ok(lb, 'YouLeaderboards should mount on leaderboards tab');
+    assert.match(lb.textContent || '', /Batch 25 League/);
+    assert.match(lb.textContent || '', /Student One \(You\)/);
+    assert.match(lb.textContent || '', /90\.0%/);
+    assert.equal(lb.querySelectorAll('[data-place]').length, 3, 'Top 3 podium cards should render');
+    assert.match(lb.textContent || '', /Student Four/);
+
+    lb.querySelector('[data-lb-scope="semester"]').click();
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert.ok(lb.querySelector('[data-lb-semester="sem1"]'), 'Semester selector pills should appear in Semester All-Time');
+
+    lb.querySelector('[data-lb-metric="active"]').click();
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert.match(lb.textContent || '', /20 Qs/);
+    assert.ok(calls.some(c => c.scope === 'semester' && c.metric === 'active'));
+    window.MoraAccount.unmount(host);
+  } finally {
+    window.close();
+  }
+});

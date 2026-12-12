@@ -940,3 +940,123 @@ test('Settings updateSettingsEmail blocks primary @uom.lk lockout while allowing
   await ctx.updateSettingsEmail('other@gmail.com');
   assert.deepEqual(updated, ['student2.25@uom.lk', 'other@gmail.com']);
 });
+
+test('SQL migration: get_competitive_leaderboard ranks Batch League and Semester All-Time with opt-in privacy and verification gate', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const s1 = '50000000-0000-4000-8000-000000000001'; // Batch 25, visible, 90% overall (10/10 legacy + 8/10 V2)
+  const s2 = '50000000-0000-4000-8000-000000000002'; // Batch 25, visible, 70% overall (14/20 pastpaper)
+  const s3 = '50000000-0000-4000-8000-000000000003'; // Batch 24, visible, 95% overall (19/20 legacy fluid)
+  const s4 = '50000000-0000-4000-8000-000000000004'; // Batch 25, HIDDEN (leaderboard_visible = false)
+  const unverified = '50000000-0000-4000-8000-000000000005';
+  const admin = '50000000-0000-4000-8000-000000000009';
+
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create role service_role;
+    create role supabase_auth_admin;
+    create schema auth;
+    create schema mora_private;
+    grant usage on schema auth, mora_private to authenticated;
+    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb, is_anonymous boolean not null default false);
+    create table public.user_profiles (
+      id uuid primary key, display_name text, avatar_style text, avatar_icon text,
+      avatar_color text, avatar_bg text, avatar_url text,
+      public_profile boolean default true, leaderboard_visible boolean default false, is_admin boolean default false
+    );
+    create table public.quiz_sessions (
+      id bigserial primary key, user_id uuid, subject text, app_mode text,
+      score integer, total integer, time_taken integer, completed_at timestamptz default now()
+    );
+    create table public.v2_quiz_sessions (
+      operation_id uuid primary key, user_id uuid, module_key text, app_mode text,
+      client_automatic_correct integer, client_automatic_total integer,
+      manual_total integer default 0, manual_completed integer default 0,
+      time_taken integer default 0, completed_at timestamptz default now()
+    );
+    create table public.curriculum_semesters (id text primary key, label text, status text, sort_order integer default 0);
+    create table public.curriculum_placements (id text primary key, semester_id text, module_id text, status text);
+    create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    create function mora_private.require_admin_session() returns void language plpgsql as $$
+    begin if auth.uid() is distinct from '${admin}'::uuid then raise exception 'ADMIN_REQUIRED' using errcode='42501'; end if; end $$;
+
+    insert into public.curriculum_semesters values ('sem1', 'Semester 1', 'published', 1), ('sem2', 'Semester 2', 'published', 2);
+    insert into public.curriculum_placements values
+      ('p1', 'sem1', 'fluid', 'published'),
+      ('p2', 'sem1', 'cs_mod', 'published'),
+      ('p3', 'sem2', 'sem2_mod', 'published');
+
+    insert into auth.users values
+      ('${s1}', 's1.25@uom.lk', '{"intake_batch":25}', false),
+      ('${s2}', 's2.25@uom.lk', '{"intake_batch":25}', false),
+      ('${s3}', 's3.24@uom.lk', '{"intake_batch":24}', false),
+      ('${s4}', 's4.25@uom.lk', '{"intake_batch":25}', false),
+      ('${unverified}', 'unverified@gmail.com', '{}', false),
+      ('${admin}', 'admin@uom.lk', '{}', false);
+  `);
+
+  await db.exec(read('supabase/migrations/20261204172539_student_intakes.sql'));
+  await db.exec(read('supabase/migrations/20261210121500_uom_auth_verification.sql'));
+  await db.exec(read('supabase/migrations/20261210143000_uom_google_first_verification.sql'));
+  await db.exec(read('supabase/migrations/20261212090000_uom_allowlist_aliases.sql'));
+  await db.exec(read('supabase/migrations/20261212150000_competitive_leaderboards.sql'));
+
+  await db.exec(`
+    insert into public.student_intakes values ('${s1}', 25), ('${s2}', 25), ('${s3}', 24), ('${s4}', 25);
+    insert into public.user_profiles (id, display_name, leaderboard_visible) values
+      ('${s1}', 'Student One', true),
+      ('${s2}', 'Student Two', true),
+      ('${s3}', 'Senior B24', true),
+      ('${s4}', 'Hidden Student', false);
+    insert into public.quiz_sessions (user_id, subject, app_mode, score, total, time_taken) values
+      ('${s1}', 'fluid', 'practice', 10, 10, 120),
+      ('${s2}', 'fluid', 'pastpaper', 14, 20, 300),
+      ('${s3}', 'fluid', 'pastpaper', 19, 20, 240),
+      ('${s4}', 'fluid', 'practice', 20, 20, 100);
+    insert into public.v2_quiz_sessions (operation_id, user_id, module_key, app_mode, client_automatic_correct, client_automatic_total) values
+      (gen_random_uuid(), '${s1}', 'cs_mod', 'practice', 8, 10),
+      (gen_random_uuid(), '${s1}', 'cs_mod', 'practice', 0, 0);
+  `);
+
+  // Anon cannot call leaderboard RPC
+  await db.exec('set role anon');
+  await assert.rejects(db.query("select public.get_competitive_leaderboard('batch', 'overall')"), /permission denied/);
+
+  // Unverified Google account rejected
+  await db.exec('reset role');
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [unverified]);
+  await db.exec('set role authenticated');
+  await assert.rejects(db.query("select public.get_competitive_leaderboard('batch', 'overall')"), /UNIVERSITY_VERIFICATION_REQUIRED/);
+
+  // Batch 25 student sees ONLY visible Batch 25 peers (excludes Batch 24 and hidden s4), with no raw user_id leaked
+  await db.exec('reset role');
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [s1]);
+  await db.exec('set role authenticated');
+  const batchBoard = (await db.query("select public.get_competitive_leaderboard('batch', 'overall') as res")).rows[0].res;
+  assert.equal(batchBoard.ok, true);
+  assert.equal(batchBoard.batch, 25);
+  assert.equal(batchBoard.totalRanked, 2);
+  assert.deepEqual(batchBoard.entries.map(e => [e.rank, e.displayName, e.accuracy, e.questionsAnswered, e.isUser]), [
+    [1, 'Student One', 90, 20, true],
+    [2, 'Student Two', 70, 20, false]
+  ]);
+  assert.equal('user_id' in batchBoard.entries[0], false, 'Entries must never expose user_id UUIDs');
+  assert.equal(batchBoard.viewer.rank, 1);
+
+  // Semester All-Time (sem1) includes Batch 24 Senior ahead of Batch 25 Student One (95% > 90%)
+  const semBoard = (await db.query("select public.get_competitive_leaderboard('semester', 'overall', 'sem1') as res")).rows[0].res;
+  assert.equal(semBoard.totalRanked, 3);
+  assert.deepEqual(semBoard.entries.map(e => [e.rank, e.displayName, e.batch, e.accuracy]), [
+    [1, 'Senior B24', 24, 95],
+    [2, 'Student One', 25, 90],
+    [3, 'Student Two', 25, 70]
+  ]);
+
+  // Past Papers metric filters strictly to pastpaper/fullpaper/exam (s1 has only practice sessions)
+  const paperBoard = (await db.query("select public.get_competitive_leaderboard('semester', 'paper', 'sem1') as res")).rows[0].res;
+  assert.deepEqual(paperBoard.entries.map(e => e.displayName), ['Senior B24', 'Student Two']);
+  assert.equal(paperBoard.viewer, null);
+  assert.equal(paperBoard.viewerQuestions, 0);
+});

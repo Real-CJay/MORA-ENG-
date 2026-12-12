@@ -425,7 +425,35 @@
       panel.scrollIntoView({ block:'nearest' });
     }
 
-    const props = { owner, screen, ready:authReady, load, loadSmart, loadModule, setBatch:batch=>{current();return saveIntake(batch);},
+    async function loadLeaderboard({ scope = 'batch', metric = 'overall', semesterId = null } = {}) {
+      current();
+      if (!owner || typeof _sb?.rpc !== 'function') {
+        throw Error('Sign in to view leaderboards.');
+      }
+      let timer;
+      try {
+        const res = await Promise.race([
+          dbRun('competitive leaderboard', () => _sb.rpc('get_competitive_leaderboard', {
+            p_scope: scope,
+            p_metric: metric,
+            p_semester_id: semesterId || null,
+            p_limit: 25
+          })),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(Error('Leaderboard timed out. Retry when online.')), 10000);
+          })
+        ]);
+        current();
+        if (res?.error || !res?.data?.ok) {
+          throw Error(res?.error?.message || 'Could not load rankings.');
+        }
+        return res.data;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    const props = { owner, screen, ready:authReady, load, loadSmart, loadModule, loadLeaderboard, setBatch:batch=>{current();return saveIntake(batch);},
       batchPromptDismissed:batchDismissed(owner),dismissBatchPrompt:()=>batchDismissed(owner,true),
       clearFlag:(key,id)=>{current();if(isFlagged(key,id))toggleFlag(key,id);},
       practiceFlags:(key,id)=>{current();startYouPractice(moduleLocation(key),{flagged:true,id});},

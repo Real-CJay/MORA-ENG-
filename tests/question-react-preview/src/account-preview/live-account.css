@@ -7,6 +7,7 @@
 @source "./WelcomeGuide.tsx";
 @source "./PreviewDialog.tsx";
 @source "./GuestAccountPrompt.tsx";
+@source "./YouLeaderboards.tsx";
 
 body {
   background: #fff;

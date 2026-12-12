@@ -423,6 +423,7 @@
         "supabase/migrations/*_uom_google_first_verification.sql",
         "supabase/migrations/*_uom_allowlist_aliases.sql",
         "supabase/migrations/*_auth_eligibility_and_recovery.sql",
+        "supabase/migrations/*_competitive_leaderboards.sql",
         "vendor/supabase-js@2.115.0/*",
         "supabase/functions/send-email/*",
         "supabase/functions/verify-uom/*",
