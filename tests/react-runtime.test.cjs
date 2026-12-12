@@ -861,14 +861,24 @@ test('MoraAccount.mountInfoModal renders first-person About copy, Help FAQs, and
     await new Promise(resolve => setTimeout(resolve, 30));
 
     const root = host.shadowRoot;
-    assert.ok(root.querySelector('img[src="/assets/mora-design/v1/mora-crest.webp"]'), 'About must render real Mora wordmark');
+    assert.ok(root.querySelector('img[src="/assets/mora-design/v1/activity-crest.webp"]'), 'About must render real Mora crest emblem');
+    assert.equal(root.querySelector('[data-info-tab]'), null, 'About/Help modal must not render a tab toggle button');
     assert.match(root.textContent || '', /Janupa Samaranayake \(CJay\)/);
     assert.match(root.textContent || '', /Batch 24 Mechanical Engineering \(Mechatronics\)/);
     assert.match(root.textContent || '', /100% Free for UoM Undergraduates/);
 
-    // Switch to Help tab, test replay tour + bug report submission
-    root.querySelector('[data-info-tab="help"]').click();
+    // Mount Help modal directly (no toggle button) and test replay tour + bug report submission
+    window.MoraAccount.mountInfoModal(host, {
+      initialTab: 'help',
+      signedIn: true,
+      appVersion: 'v259',
+      contextLabel: 'Module · Fluid Mechanics',
+      onClose: () => { closed++; },
+      onReplayTour: () => { replayed++; },
+      onSubmitReport: async payload => { submitted.push(payload); }
+    });
     await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(root.querySelector('[data-info-tab]'), null, 'Help modal must not render a tab toggle button');
     root.querySelector('[data-help-replay-tour]').click();
     assert.equal(replayed, 1);
 
