@@ -1,15 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
-  AlertCircle,
   ArrowRight,
-  Check,
   ChevronDown,
-  Compass,
-  Download,
-  GraduationCap,
+  Flag,
   Keyboard,
   Send,
-  ShieldCheck,
   X
 } from 'lucide-react';
 
@@ -29,38 +24,57 @@ export interface MoraInfoModalProps {
   onSubmitReport?: (payload: { category: ReportCategory; message: string }) => Promise<void>;
 }
 
-const HELP_FAQS = [
+interface FaqItem {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'uom-email',
-    q: 'Why do I need an @uom.lk email?',
-    a: 'Mora is 100% free exclusively for University of Moratuwa undergraduates right now. Verifying your @uom.lk address keeps Batch Leagues fair and prevents bot abuse.'
+    question: 'Why do I need an @uom.lk email?',
+    answer:
+      'MORA is 100% free exclusively for University of Moratuwa undergraduates right now. Verifying your @uom.lk address keeps Batch Leagues fair and prevents bot abuse.'
   },
   {
-    id: 'google-link',
-    q: 'Can I sign in with my personal Google account?',
-    a: 'Yes — either start with Continue with Google and verify your @uom.lk email once with a 6-digit code, or sign in with @uom.lk and link Google anytime under You → Settings.'
+    id: 'personal-google',
+    question: 'Can I sign in with my personal Google account?',
+    answer:
+      'Yes — either start with Continue with Google and verify your @uom.lk email once with a 6-digit code, or sign in with @uom.lk and link Google anytime under You → Settings.'
   },
   {
     id: 'smart-practice',
-    q: 'How does Smart Practice choose questions?',
-    a: 'Smart Practice ranks topics where you have missed or flagged questions highest, then gradually lowers priority as you answer them correctly.'
+    question: 'How does Smart Practice choose questions?',
+    answer:
+      'Smart Practice looks at your recent attempts, accuracy, and uncovered topics to surface weak areas and frequently missed concepts first, mixing in quick refreshers over time.'
   },
   {
-    id: 'leaderboards',
-    q: 'How do Batch League & Semester rankings work?',
-    a: 'Batch League compares verified students in your intake batch; Semester All-Time spans all batches in a semester’s modules. Accuracy boards require 10+ automatic questions, and visibility is opt-in under You → Settings.'
+    id: 'rankings',
+    question: 'How do Batch League & Semester rankings work?',
+    answer:
+      'Batch League compares verified students in your intake batch; Semester All-Time spans enrolled modules across batches. Appearing on public leaderboards is completely opt-in under Settings.'
   },
   {
     id: 'offline',
-    q: 'Can I practise offline without mobile data?',
-    a: 'Yes. Open any module and download it for offline use. Your answers queue locally and sync automatically the next time you reconnect.'
+    question: 'Can I practise offline without mobile data?',
+    answer:
+      'Yes — download any module for offline practice or install MORA as an app. Your answers queue locally and sync automatically once you reconnect.'
   },
   {
-    id: 'manual-score',
-    q: 'Why aren’t written/manual questions counted in my % accuracy?',
-    a: 'Self-marked written practice is tracked separately from automatically graded MCQs so your accuracy percentage stays objective and comparable.'
+    id: 'written-accuracy',
+    question: 'Why aren’t written/manual questions counted in my % accuracy?',
+    answer:
+      'Because written and structured questions are self-checked rather than auto-graded, only objective auto-verified questions factor into your accuracy percentage and mastery ring.'
   }
-] as const;
+];
+
+const QUIZ_SHORTCUTS = [
+  { keys: '1–4', label: 'Select' },
+  { keys: 'Enter', label: 'Check / Next' },
+  { keys: 'F', label: 'Flag' },
+  { keys: 'P', label: 'Pause' }
+];
 
 const REPORT_CATEGORIES: { id: ReportCategory; label: string }[] = [
   { id: 'wrong_answer', label: 'Wrong answer' },
@@ -68,50 +82,75 @@ const REPORT_CATEGORIES: { id: ReportCategory; label: string }[] = [
   { id: 'suggestion', label: 'Suggestion' }
 ];
 
+const FounderAvatar: React.FC = () => (
+  <div className="w-10 h-10 rounded-full bg-[#EAF4FF] border border-[#E6E8EC] flex items-center justify-center overflow-hidden flex-shrink-0">
+    <svg viewBox="0 0 56 56" className="w-10 h-10" fill="none" aria-hidden="true">
+      <circle cx="28" cy="28" r="28" fill="#EAF4FF" />
+      <path d="M13 52C14.5 39 19 32 28 32C37 32 41.5 39 43 52" fill="#008A5E" />
+      <path
+        d="M17 31C17 19.5 21.5 13 28 13C34.5 13 39 19.5 39 31L36 37H20L17 31Z"
+        fill="#00A86B"
+      />
+      <ellipse cx="28" cy="26.5" rx="7.5" ry="8.5" fill="#141824" />
+      <circle cx="25.2" cy="26" r="1.5" fill="#FFFFFF" />
+      <circle cx="30.8" cy="26" r="1.5" fill="#FFFFFF" />
+    </svg>
+  </div>
+);
+
 export const MoraInfoModal: React.FC<MoraInfoModalProps> = ({
   initialTab = 'about',
   signedIn,
   appVersion,
-  contextLabel,
-  canInstall = false,
   onClose,
-  onInstall,
-  onReplayTour,
   onSignIn,
   onSubmitReport
 }) => {
-  const mode: InfoModalTab = initialTab === 'help' ? 'help' : 'about';
-  const [openFaq, setOpenFaq] = useState<string | null>(null);
-  const [category, setCategory] = useState<ReportCategory>('wrong_answer');
-  const [message, setMessage] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [activeTab, setActiveTab] = useState<InfoModalTab>(initialTab === 'help' ? 'help' : 'about');
+  const [openFaqId, setOpenFaqId] = useState<string | null>(null);
+  const [reportCategory, setReportCategory] = useState<ReportCategory>('wrong_answer');
+  const [reportText, setReportText] = useState<string>('');
+  const [submitting, setSubmitting] = useState<boolean>(false);
   const [reportError, setReportError] = useState<string | null>(null);
-  const [reportSuccess, setReportSuccess] = useState<string | null>(null);
+  const [reportSent, setReportSent] = useState<boolean>(false);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
+    setActiveTab(initialTab === 'help' ? 'help' : 'about');
+    setReportSent(false);
+    setReportError(null);
+  }, [initialTab]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const toggleFaq = (id: string) => {
+    setOpenFaqId((prev) => (prev === id ? null : id));
+  };
+
+  const handleReportSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submitting || !onSubmitReport) return;
-    const trimmed = message.trim();
+    const trimmed = reportText.trim();
     if (trimmed.length < 5) {
-      setReportSuccess(null);
+      setReportSent(false);
       setReportError('Please enter at least a short description (5+ characters).');
       return;
     }
     setReportError(null);
-    setReportSuccess(null);
+    setReportSent(false);
     setSubmitting(true);
     try {
-      await onSubmitReport({ category, message: trimmed });
-      setMessage('');
-      setReportSuccess('Thanks! Your report was sent to CJay.');
+      await onSubmitReport({
+        category: reportCategory,
+        message: trimmed
+      });
+      setReportText('');
+      setReportSent(true);
     } catch (err) {
       setReportError(err instanceof Error ? err.message : 'Could not send report. Please try again.');
     } finally {
@@ -121,306 +160,346 @@ export const MoraInfoModal: React.FC<MoraInfoModalProps> = ({
 
   return (
     <div
-      className="mora-backdrop fixed inset-0 z-50 bg-[#140404]/30 backdrop-blur-[5px] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+      className="mora-ah-backdrop fixed inset-0 z-50 bg-[#140404]/30 backdrop-blur-[5px] flex items-center justify-center p-3 sm:p-6"
       onClick={onClose}
     >
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
+        @keyframes moraAhBackdropIn {
+          0% { opacity: 0; }
+          100% { opacity: 1; }
+        }
+        @keyframes moraAhModalIn {
+          0% { opacity: 0; transform: scale(0.96) translateY(10px); }
+          100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes moraAhTabFade {
+          0% { opacity: 0; transform: translateY(4px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+        .mora-ah-backdrop {
+          animation: moraAhBackdropIn 0.22s ease-out both;
+        }
+        .mora-ah-modal {
+          animation: moraAhModalIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .mora-ah-tab-panel {
+          animation: moraAhTabFade 0.22s ease-out both;
+        }
+        .mora-ah-scroll {
+          scrollbar-width: thin;
+          scrollbar-color: rgba(20, 4, 4, 0.16) transparent;
+        }
+        .mora-ah-scroll::-webkit-scrollbar {
+          width: 6px;
+        }
+        .mora-ah-scroll::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .mora-ah-scroll::-webkit-scrollbar-thumb {
+          background-color: rgba(20, 4, 4, 0.16);
+          border-radius: 9999px;
+        }
+        .mora-ah-scroll::-webkit-scrollbar-thumb:hover {
+          background-color: rgba(20, 4, 4, 0.28);
+        }
+      `
+        }}
+      />
+
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby="mora-info-modal-title"
-        data-mora-info-modal={mode}
+        aria-labelledby="mora-about-help-title"
+        data-mora-info-modal={activeTab}
         onClick={(e) => e.stopPropagation()}
-        className="mora-modal-pop relative w-full max-w-[640px] max-h-[88vh] overflow-y-auto rounded-[30px] bg-[#FFFFFF] border border-[rgba(20,4,4,0.08)] shadow-[0_24px_64px_rgba(20,4,4,0.14)] px-6 pt-9 pb-7 sm:px-12 sm:pt-10 sm:pb-8 my-auto"
+        className="mora-ah-modal relative w-full max-w-[620px] max-h-[86vh] rounded-[28px] bg-[#FFFFFF] border border-[rgba(20,4,4,0.08)] shadow-[0_24px_64px_rgba(20,4,4,0.14)] flex flex-col overflow-hidden"
       >
-        {/* Minimal Close Button (exact JoinSemesterModal style) */}
+        {/* Pinned Top-Right Close Button */}
         <button
           type="button"
           data-info-close=""
           onClick={onClose}
           aria-label="Close"
-          className="absolute top-5 right-5 w-9 h-9 rounded-full bg-white hover:bg-[#F3F4F6] border border-transparent hover:border-[#EFEFF2] flex items-center justify-center text-[rgba(20,4,4,0.45)] hover:text-[#140404] transition-all cursor-pointer"
+          className="absolute top-4 right-4 sm:top-5 sm:right-5 z-10 w-9 h-9 rounded-full bg-white/95 hover:bg-[#F3F4F6] border border-transparent hover:border-[#EFEFF2] flex items-center justify-center text-[rgba(20,4,4,0.45)] hover:text-[#140404] transition-all cursor-pointer"
         >
           <X className="w-4 h-4 stroke-[2.2]" aria-hidden="true" />
         </button>
 
-        {/* Symmetric Centered Content Column */}
-        <div className="w-full max-w-[468px] mx-auto flex flex-col items-center">
-          {/* Centered Header: Framed Mora Crest Emblem + Emerald Pill + Heading */}
-          <div className="flex flex-col items-center text-center">
-            <div className="mb-4 w-14 h-14 rounded-2xl bg-white border border-[#EFEFF2] shadow-[0_2px_10px_rgba(20,4,4,0.03)] flex items-center justify-center">
-              <img
-                src="/assets/mora-design/v1/activity-crest.webp"
-                alt="MORA"
-                width={32}
-                height={32}
-                className="w-8 h-8 object-contain"
-              />
-            </div>
-
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#F0FBF4] border border-[#D4F5DD] text-[#008A5E] text-[11px] font-semibold tracking-[0.01em] mb-3.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1EA846]" />
-              <span>{mode === 'about' ? '100% Free for UoM Undergraduates' : 'Mora Support & Feedback'}</span>
-            </span>
-
-            <h2
-              id="mora-info-modal-title"
-              className="text-[25px] sm:text-[29px] font-semibold tracking-[-0.65px] leading-[1.18] text-[#140404]"
-            >
-              {mode === 'about' ? 'Built to understand, not just memorise' : 'Help & Feedback'}
-            </h2>
-          </div>
-
-          {mode === 'about' ? (
-            /* ===============================================================
-               ABOUT CONTENT
-            =============================================================== */
-            <div className="my-6 w-full space-y-2.5">
-              <div className="rounded-2xl bg-white border border-[#EFEFF2] px-4 py-4 flex items-start gap-3.5 text-left">
-                <span
-                  className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 border mt-0.5"
-                  style={{ backgroundColor: '#F5F1FF', borderColor: '#7C5DFA1F' }}
-                >
-                  <GraduationCap className="w-4 h-4 stroke-[2.2]" style={{ color: '#7C5DFA' }} aria-hidden="true" />
-                </span>
-                <div className="space-y-2 text-[13.5px] leading-[1.6] text-[#140404]/90">
-                  <p>
-                    Hi, I&rsquo;m <strong className="font-semibold text-[#140404]">Janupa Samaranayake (CJay)</strong>, a{' '}
-                    <strong className="font-semibold text-[#140404]">Batch 24 Mechanical Engineering (Mechatronics)</strong>{' '}
-                    student at the <strong className="font-semibold text-[#140404]">Faculty of Engineering, University of Moratuwa</strong>.
-                  </p>
-                  <p>
-                    I built Mora to help fellow undergrads genuinely grasp the underlying idea behind each topic rather
-                    than just memorising past-paper answers &mdash; and to make learning actually fun along the way.
-                  </p>
+        {/* Smooth Internally Scrollable Body */}
+        <div className="mora-ah-scroll flex-1 overflow-y-auto px-5 sm:px-8 py-6 sm:py-7 bg-[#FFFFFF]">
+          {activeTab === 'about' ? (
+            <div key="about" className="mora-ah-tab-panel space-y-6 py-1">
+              {/* Brand Row + Editorial Headline (padded on right to clear pinned close button) */}
+              <div className="pr-10 space-y-3">
+                <div className="flex items-center">
+                  <img
+                    src="/assets/mora-design/v1/mora-crest.webp"
+                    alt="MORA"
+                    width={640}
+                    height={165}
+                    className="h-7 sm:h-8 w-auto object-contain"
+                  />
                 </div>
+
+                <h2
+                  id="mora-about-help-title"
+                  className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.7px] leading-[1.18] text-[#140404]"
+                >
+                  Built to understand, not just memorise.
+                </h2>
               </div>
 
-              <div className="rounded-2xl bg-white border border-[#EFEFF2] px-4 py-3.5 flex items-start gap-3.5 text-left">
-                <span
-                  className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 border mt-0.5"
-                  style={{ backgroundColor: '#F0FBF4', borderColor: '#008A5E1F' }}
-                >
-                  <ShieldCheck className="w-4 h-4 stroke-[2.2]" style={{ color: '#008A5E' }} aria-hidden="true" />
-                </span>
-                <div className="text-[13px] leading-[1.55] text-[#140404]/85">
-                  <div className="font-semibold text-[#140404] mb-0.5">100% for UoM undergraduates &amp; private by default</div>
-                  Free for verified <code className="font-mono text-[11.5px] text-[#140404]">@uom.lk</code> students. Your
-                  study progress stays private, and leaderboard visibility is completely opt-in under Settings.
+              {/* Clean Personal Founder Note */}
+              <div className="rounded-2xl bg-[#FFFFFF] border border-[#EFEFF2] p-5 sm:p-6 space-y-5 text-left">
+                <div className="space-y-3.5 text-[14px] sm:text-[14.5px] leading-[1.7] text-[rgba(20,4,4,0.72)]">
+                  <p>
+                    Hi, I&rsquo;m{' '}
+                    <span className="font-semibold text-[#140404]">
+                      Janupa Samaranayake (CJay)
+                    </span>
+                    , a{' '}
+                    <span className="font-semibold text-[#140404]">
+                      Batch 24 Mechanical Engineering (Mechatronics)
+                    </span>{' '}
+                    student at the{' '}
+                    <span className="font-semibold text-[#140404]">
+                      Faculty of Engineering, University of Moratuwa
+                    </span>
+                    .
+                  </p>
+                  <p>
+                    I built Mora to help fellow undergrads genuinely grasp the underlying
+                    idea behind each topic rather than just memorising past-paper answers
+                    &mdash; and to make learning actually fun along the way.
+                  </p>
                 </div>
-              </div>
 
-              {/* Action Row */}
-              <div className="w-full flex flex-col items-center gap-3 pt-3">
-                <div className={`w-full grid gap-2.5 sm:gap-3 ${canInstall && onInstall ? 'grid-cols-1 min-[440px]:grid-cols-2' : 'grid-cols-1'}`}>
-                  {canInstall && onInstall ? (
-                    <button
-                      type="button"
-                      onClick={onInstall}
-                      className="group w-full py-3.5 px-5 rounded-[54px] bg-[#140404] hover:bg-[#221313] active:scale-[0.99] text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shadow-[0_6px_18px_rgba(20,4,4,0.12)] transition-all cursor-pointer"
-                    >
-                      <Download className="w-4 h-4 text-[#2ac852]" aria-hidden="true" />
-                      <span>Install app</span>
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className={`w-full py-3.5 px-5 rounded-[54px] text-[13.5px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                      canInstall && onInstall
-                        ? 'bg-white border border-[#E2E4E9] hover:border-[#140404] hover:bg-[#FAFAFB] text-[#140404]'
-                        : 'bg-[#140404] hover:bg-[#221313] text-white shadow-[0_6px_18px_rgba(20,4,4,0.12)]'
-                    }`}
-                  >
-                    Got it
-                  </button>
+                <div className="pt-4 border-t border-[#F2F3F5] flex items-center gap-3">
+                  <FounderAvatar />
+                  <div className="min-w-0 leading-tight space-y-0.5">
+                    <div className="text-[13.5px] font-semibold text-[#140404] truncate">
+                      Janupa Samaranayake (CJay)
+                    </div>
+                    <div className="text-[12px] text-[rgba(20,4,4,0.48)] truncate">
+                      Creator &middot; Batch 24 Mechatronics, UoM
+                    </div>
+                  </div>
                 </div>
-                <span className="text-[11.5px] font-medium text-[rgba(20,4,4,0.42)] tabular-nums">
-                  Mora Quiz &middot; {appVersion}
-                </span>
               </div>
             </div>
           ) : (
-            /* ===============================================================
-               HELP CONTENT
-            =============================================================== */
-            <div className="my-6 w-full space-y-4 text-left">
-              {/* Quick Actions */}
-              {(onReplayTour || (canInstall && onInstall)) && (
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {onReplayTour ? (
+            <div key="help" className="mora-ah-tab-panel space-y-6">
+              {/* Help Heading (padded on right to clear pinned close button) */}
+              <div className="pr-10 space-y-1">
+                <h2
+                  id="mora-about-help-title"
+                  className="text-[24px] sm:text-[26px] font-semibold tracking-[-0.55px] leading-[1.2] text-[#140404]"
+                >
+                  Help &amp; Feedback
+                </h2>
+                <p className="text-[13.5px] text-[rgba(20,4,4,0.52)]">
+                  Report an issue or browse quick answers below.
+                </p>
+              </div>
+
+              {/* Report a Bug or Wrong Answer Card */}
+              <section className="rounded-2xl bg-[#FFFFFF] border border-[#EFEFF2] p-4 sm:p-5">
+                {!signedIn ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-[#FFF6F4] text-[#D94B38] flex items-center justify-center flex-shrink-0">
+                        <Flag className="w-4 h-4 stroke-[2.1]" aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <h3 className="text-[14px] font-semibold text-[#140404]">
+                          Report a bug or wrong answer
+                        </h3>
+                        <p className="text-[12.5px] text-[rgba(20,4,4,0.52)] leading-snug">
+                          Sign in with your verified UoM account to submit reports.
+                        </p>
+                      </div>
+                    </div>
+
                     <button
                       type="button"
-                      data-help-replay-tour=""
-                      onClick={onReplayTour}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[54px] bg-white border border-[#E2E4E9] hover:border-[#140404] text-xs font-medium text-[#140404] transition-colors cursor-pointer"
+                      onClick={onSignIn}
+                      className="group self-start sm:self-center px-4 py-2 rounded-[54px] bg-[#140404] hover:bg-[#221313] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer flex-shrink-0 whitespace-nowrap"
                     >
-                      <Compass className="w-3.5 h-3.5 text-[#008A5E]" aria-hidden="true" />
-                      <span>Replay guided tour</span>
+                      <span>Sign in</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#2ac852] transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
                     </button>
-                  ) : null}
-                  {canInstall && onInstall ? (
-                    <button
-                      type="button"
-                      onClick={onInstall}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[54px] bg-white border border-[#E2E4E9] hover:border-[#140404] text-xs font-medium text-[#140404] transition-colors cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
-                      <span>Install app</span>
-                    </button>
-                  ) : null}
-                </div>
-              )}
+                  </div>
+                ) : (
+                  <form onSubmit={handleReportSubmit} className="space-y-3.5">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-xl bg-[#FFF6F4] text-[#D94B38] flex items-center justify-center flex-shrink-0">
+                        <Flag className="w-4 h-4 stroke-[2.1]" aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-[14px] font-semibold text-[#140404] leading-tight">
+                          Report a bug or wrong answer
+                        </h3>
+                        <p className="text-[12px] text-[rgba(20,4,4,0.48)] mt-0.5">
+                          Let us know what needs fixing and we&rsquo;ll review it quickly.
+                        </p>
+                      </div>
+                    </div>
 
-              {/* In-App Report a Bug / Wrong Answer Form */}
-              <section className="rounded-2xl bg-white border border-[#EFEFF2] p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-[13.5px] font-semibold text-[#140404]">Report a bug or wrong answer</h3>
-                  {contextLabel ? (
-                    <span className="px-2.5 py-0.5 rounded-[54px] bg-[#FAFAFB] border border-[#EFEFF2] text-[11px] font-medium text-[rgba(20,4,4,0.55)]">
-                      {contextLabel}
-                    </span>
-                  ) : null}
-                </div>
-
-                {signedIn ? (
-                  <form onSubmit={handleSubmit} className="space-y-3">
-                    <div className="flex flex-wrap gap-1.5">
-                      {REPORT_CATEGORIES.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          data-report-category={item.id}
-                          aria-pressed={category === item.id}
-                          onClick={() => setCategory(item.id)}
-                          className={`px-3 py-1.5 rounded-[54px] text-xs font-medium border transition-colors cursor-pointer ${
-                            category === item.id
-                              ? 'bg-[#140404] border-[#140404] text-white'
-                              : 'bg-white border-[#E2E4E9] text-[#454545] hover:border-[#140404]'
-                          }`}
-                        >
-                          {item.label}
-                        </button>
-                      ))}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {REPORT_CATEGORIES.map((cat) => {
+                        const active = reportCategory === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            data-report-category={cat.id}
+                            aria-pressed={active}
+                            onClick={() => setReportCategory(cat.id)}
+                            className={`px-3 py-1 rounded-[54px] text-[12px] font-medium border transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#140404] border-[#140404] text-white'
+                                : 'bg-white border-[#E5E7EB] text-[rgba(20,4,4,0.62)] hover:border-[#140404] hover:text-[#140404]'
+                            }`}
+                          >
+                            {cat.label}
+                          </button>
+                        );
+                      })}
                     </div>
 
                     <textarea
                       rows={3}
                       maxLength={1500}
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                      placeholder={
-                        category === 'wrong_answer'
-                          ? 'Mention the module, paper/unit, and question number or wording…'
-                          : category === 'bug'
-                          ? 'What happened and what did you expect to see?'
-                          : 'Share an idea that would make Mora better…'
-                      }
-                      className="w-full rounded-2xl bg-[#FAFAFB] border border-[#E2E4E9] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:bg-white focus:outline-none px-3.5 py-2.5 text-sm text-[#140404] placeholder:text-[rgba(20,4,4,0.38)] resize-y transition-colors"
+                      value={reportText}
+                      onChange={(e) => {
+                        setReportText(e.target.value);
+                        if (reportError) setReportError(null);
+                      }}
+                      placeholder="Describe the question, expected answer, or bug…"
+                      className="w-full rounded-xl bg-[#FFFFFF] border border-[#E5E7EB] focus:border-[#15B441] focus:ring-2 focus:ring-[#2ac852]/15 focus:outline-none px-3.5 py-2.5 text-[13px] text-[#140404] placeholder:text-[rgba(20,4,4,0.36)] resize-none transition-all"
                     />
 
-                    {reportError ? (
-                      <div role="alert" className="rounded-xl bg-[#FFF1EE] border border-[#E55F45]/30 px-3 py-2 flex items-start gap-2 text-xs text-[#C43939]">
-                        <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>{reportError}</span>
-                      </div>
-                    ) : null}
-
-                    {reportSuccess ? (
-                      <div role="status" className="rounded-xl bg-[#F0FBF4] border border-[#D4F5DD] px-3 py-2 flex items-start gap-2 text-xs text-[#008A5E]">
-                        <Check className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>{reportSuccess}</span>
-                      </div>
-                    ) : null}
-
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-[rgba(20,4,4,0.45)] tabular-nums">
-                        {message.trim().length}/1500
+                    <div className="flex items-center justify-between gap-3">
+                      <span
+                        role={reportError ? 'alert' : 'status'}
+                        className={`text-[12px] font-medium min-h-[18px] ${
+                          reportError ? 'text-[#C43939]' : 'text-[#008A5E]'
+                        }`}
+                      >
+                        {reportError || (reportSent ? 'Thanks — your report was submitted.' : '')}
                       </span>
                       <button
                         type="submit"
                         data-report-submit=""
-                        disabled={submitting}
-                        className="group inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[54px] bg-[#140404] hover:bg-[#221313] disabled:opacity-60 text-white text-xs font-semibold shadow-[0_6px_18px_rgba(20,4,4,0.12)] transition-all cursor-pointer"
+                        disabled={submitting || !reportText.trim()}
+                        className="px-4 py-2 rounded-[54px] bg-[#140404] hover:bg-[#221313] disabled:opacity-40 text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:cursor-not-allowed"
                       >
                         <Send className="w-3.5 h-3.5 text-[#2ac852]" aria-hidden="true" />
                         <span>{submitting ? 'Sending…' : 'Send report'}</span>
                       </button>
                     </div>
                   </form>
-                ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[rgba(20,4,4,0.6)]">
-                    <span>Sign in with your verified UoM account to submit reports.</span>
-                    {onSignIn ? (
-                      <button
-                        type="button"
-                        onClick={onSignIn}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[54px] bg-[#140404] text-white text-xs font-semibold hover:bg-[#221313] cursor-pointer"
-                      >
-                        <span>Sign in</span>
-                        <ArrowRight className="w-3.5 h-3.5 text-[#2ac852]" aria-hidden="true" />
-                      </button>
-                    ) : null}
-                  </div>
                 )}
               </section>
 
-              {/* Collapsible FAQs */}
-              <section className="space-y-2">
-                <h3 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[rgba(20,4,4,0.44)] px-1">
+              {/* Common Questions Accordion (Smooth CSS Grid Expansion) */}
+              <section className="space-y-2.5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[rgba(20,4,4,0.44)] px-0.5">
                   Common questions
                 </h3>
-                <div className="space-y-2">
-                  {HELP_FAQS.map((item) => {
-                    const isOpen = openFaq === item.id;
+
+                <div className="rounded-2xl bg-[#FFFFFF] border border-[#EFEFF2] divide-y divide-[#F2F3F5] overflow-hidden">
+                  {FAQ_ITEMS.map((item) => {
+                    const expanded = openFaqId === item.id;
                     return (
-                      <div key={item.id} className="rounded-2xl bg-white border border-[#EFEFF2] overflow-hidden">
+                      <div key={item.id} className="bg-[#FFFFFF]">
                         <button
                           type="button"
-                          aria-expanded={isOpen}
-                          onClick={() => setOpenFaq(isOpen ? null : item.id)}
-                          className="w-full px-4 py-3 text-left flex items-center justify-between gap-3 text-[13px] font-medium text-[#140404] hover:bg-[#FAFAFB] transition-colors cursor-pointer"
+                          aria-expanded={expanded}
+                          onClick={() => toggleFaq(item.id)}
+                          className="group w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-4 text-left cursor-pointer transition-colors hover:text-[#140404]"
                         >
-                          <span>{item.q}</span>
-                          <ChevronDown
-                            className={`w-4 h-4 shrink-0 text-[rgba(20,4,4,0.45)] transition-transform duration-150 ${
-                              isOpen ? 'rotate-180' : ''
+                          <span
+                            className={`text-[13.5px] sm:text-[14px] leading-snug transition-colors ${
+                              expanded
+                                ? 'font-semibold text-[#140404]'
+                                : 'font-medium text-[#140404]/85 group-hover:text-[#140404]'
                             }`}
-                            aria-hidden="true"
-                          />
+                          >
+                            {item.question}
+                          </span>
+                          <span
+                            className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-200 ${
+                              expanded
+                                ? 'bg-[#F0FBF4] text-[#008A5E] rotate-180'
+                                : 'text-[rgba(20,4,4,0.38)] group-hover:text-[#140404]'
+                            }`}
+                          >
+                            <ChevronDown className="w-4 h-4 stroke-[2.1]" aria-hidden="true" />
+                          </span>
                         </button>
-                        {isOpen ? (
-                          <div className="px-4 pb-3.5 text-xs leading-relaxed text-[rgba(20,4,4,0.62)]">
-                            {item.a}
+
+                        <div
+                          className="grid transition-[grid-template-rows,opacity] duration-200 ease-out"
+                          style={{
+                            gridTemplateRows: expanded ? '1fr' : '0fr',
+                            opacity: expanded ? 1 : 0
+                          }}
+                        >
+                          <div className="overflow-hidden">
+                            <p className="px-4 sm:px-5 pb-4 pt-0.5 text-[13px] leading-[1.62] text-[rgba(20,4,4,0.58)] pr-10">
+                              {item.answer}
+                            </p>
                           </div>
-                        ) : null}
+                        </div>
                       </div>
                     );
                   })}
                 </div>
               </section>
+            </div>
+          )}
+        </div>
 
-              {/* Desktop Keyboard Shortcuts */}
-              <div className="hidden sm:flex items-center justify-between gap-3 rounded-2xl bg-white border border-[#EFEFF2] px-4 py-2.5 text-[11.5px] text-[rgba(20,4,4,0.6)]">
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#140404]">
-                  <Keyboard className="w-3.5 h-3.5 text-[rgba(20,4,4,0.5)]" aria-hidden="true" />
-                  <span>Quiz shortcuts</span>
-                </span>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span><kbd className="px-1.5 py-0.5 rounded bg-[#FAFAFB] border border-[#E2E4E9] font-mono text-[10px] text-[#140404]">1–4</kbd> Select</span>
-                  <span><kbd className="px-1.5 py-0.5 rounded bg-[#FAFAFB] border border-[#E2E4E9] font-mono text-[10px] text-[#140404]">Enter</kbd> Check / Next</span>
-                  <span><kbd className="px-1.5 py-0.5 rounded bg-[#FAFAFB] border border-[#E2E4E9] font-mono text-[10px] text-[#140404]">F</kbd> Flag</span>
-                  <span><kbd className="px-1.5 py-0.5 rounded bg-[#FAFAFB] border border-[#E2E4E9] font-mono text-[10px] text-[#140404]">P</kbd> Pause</span>
-                </div>
+        {/* Pinned Subtle Pure White Footer */}
+        <div className="flex-shrink-0 border-t border-[#F2F3F5] px-5 sm:px-8 py-3.5 bg-[#FFFFFF]">
+          {activeTab === 'about' ? (
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[12px] font-medium text-[rgba(20,4,4,0.4)] tabular-nums">
+                MORA &middot; {appVersion}
+              </span>
+
+              <button
+                type="button"
+                data-info-need-help=""
+                onClick={() => setActiveTab('help')}
+                className="group inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[54px] bg-white border border-[#E5E7EB] hover:border-[#140404] text-[12.5px] font-semibold text-[#140404] transition-all cursor-pointer"
+              >
+                <span>Need help?</span>
+                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="inline-flex items-center gap-2 text-[12px] font-semibold text-[#140404]">
+                <Keyboard className="w-3.5 h-3.5 text-[rgba(20,4,4,0.48)]" aria-hidden="true" />
+                <span>Quiz shortcuts</span>
               </div>
 
-              <div className="flex justify-center pt-1">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-1.5 rounded-[54px] text-[12.5px] font-medium text-[rgba(20,4,4,0.44)] hover:text-[#140404] transition-colors cursor-pointer"
-                >
-                  Close
-                </button>
+              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
+                {QUIZ_SHORTCUTS.map((sc) => (
+                  <span
+                    key={sc.keys}
+                    className="inline-flex items-center gap-1.5 text-[11.5px] text-[rgba(20,4,4,0.52)]"
+                  >
+                    <kbd className="px-1.5 py-0.5 rounded-[6px] bg-white border border-[#E2E4E9] shadow-[0_1px_0_#D8DBE2] font-mono text-[10.5px] font-semibold text-[#140404] leading-none">
+                      {sc.keys}
+                    </kbd>
+                    <span>{sc.label}</span>
+                  </span>
+                ))}
               </div>
             </div>
           )}
