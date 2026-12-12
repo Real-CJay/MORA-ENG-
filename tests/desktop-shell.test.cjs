@@ -78,3 +78,23 @@ test('refreshSession reuses the progress meter fill element across question upda
   assert.equal(c.document.querySelector('.demo-session-count').textContent,'2 / 4');
  }finally{dom.window.close();}
 });
+
+test('header menu opens About and Help modals without legacy placeholder dialog and closes on screen change',()=>{
+ const dom=new JSDOM('<body><nav id="desktopMainNav"></nav><nav id="desktopSectionNav"></nav><div id="moraHeaderMenu"><button type="button" class="mora-menu-toggle"></button><div class="mora-menu-panel" hidden><div><button type="button" data-menu-settings>Settings</button></div><div><button type="button" data-menu-info="about">About</button><button type="button" data-menu-info="help">Help</button></div><div data-menu-signed-in hidden><button type="button" data-menu-logout>Log out</button></div></div></div></body>');
+ try{
+  const opened=[];let closed=0;
+  dom.window.openMoraInfoModal=tab=>opened.push(tab);
+  dom.window.closeMoraInfoModal=()=>{closed++;};
+  const c={window:dom.window,document:dom.window.document,isGuest:()=>false};
+  vm.createContext(c);vm.runInContext(source,c);
+  c.window.MoraDesktopShell.sync({screen:'landing',readAdmin:()=>false,navigate:()=>{}});
+  c.document.querySelector('.mora-menu-toggle').click();
+  c.document.querySelector('[data-menu-info=about]').click();
+  c.document.querySelector('.mora-menu-toggle').click();
+  c.document.querySelector('[data-menu-info=help]').click();
+  assert.deepEqual(opened,['about','help']);
+  const closedBefore=closed;
+  c.window.MoraDesktopShell.sync({screen:'dashboard',readAdmin:()=>false,navigate:()=>{}});
+  assert.equal(closed,closedBefore+1);
+ }finally{dom.window.close();}
+});

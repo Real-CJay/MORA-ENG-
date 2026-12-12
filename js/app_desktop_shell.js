@@ -77,7 +77,7 @@
     window.addEventListener('resize', () => {
       if (!panel.hidden && !root.getClientRects().length) close();
     });
-    headerMenu = {close, signedInGroup, dialog};
+    headerMenu = {close, signedInGroup};
   }
   function button(screen, label, active, primary = false) {
     const node = document.createElement('button');
@@ -105,7 +105,7 @@
     if (headerMenu) {
       if (headerMenu.signedInGroup.hidden !== guest || document.body.dataset.desktopScreen !== screen) {
         headerMenu.close();
-        if (headerMenu.dialog.open) headerMenu.dialog.close();
+        window.closeMoraInfoModal?.();
       }
       headerMenu.signedInGroup.hidden = guest;
     }
