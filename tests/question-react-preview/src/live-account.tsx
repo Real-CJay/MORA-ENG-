@@ -4,6 +4,7 @@ import { PreviewDialog } from './account-preview/PreviewDialog';
 import { LiveYou, type LiveYouProps } from './account-preview/LiveYou';
 import { MoraWelcomeGuide, type MoraWelcomeGuideProps } from './account-preview/WelcomeGuide';
 import { GuestAccountPrompt, type GuestAccountPromptProps } from './account-preview/GuestAccountPrompt';
+import { MoraInfoModal, type MoraInfoModalProps } from './account-preview/MoraInfoModal';
 import styles from './account-preview/live-account.css?inline';
 
 const roots = new WeakMap<HTMLElement, Root>();
@@ -43,6 +44,10 @@ export function mountWelcomeGuide(host: HTMLElement, props: MoraWelcomeGuideProp
 
 export function mountGuestAccountModal(host: HTMLElement, props: GuestAccountPromptProps) {
   rootFor(host).render(<GuestAccountPrompt {...props} />);
+}
+
+export function mountInfoModal(host: HTMLElement, props: MoraInfoModalProps) {
+  rootFor(host).render(<MoraInfoModal {...props} />);
 }
 
 export function unmount(host: HTMLElement) {

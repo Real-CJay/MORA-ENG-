@@ -1060,3 +1060,71 @@ test('SQL migration: get_competitive_leaderboard ranks Batch League and Semester
   assert.equal(paperBoard.viewer, null);
   assert.equal(paperBoard.viewerQuestions, 0);
 });
+
+test('SQL migration: submit_student_report enforces verification, cooldown, and admin-only report listing', async t => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  const student = '60000000-0000-4000-8000-000000000001';
+  const unverified = '60000000-0000-4000-8000-000000000002';
+  const admin = '60000000-0000-4000-8000-000000000009';
+
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create role service_role;
+    create role supabase_auth_admin;
+    create schema auth;
+    create schema mora_private;
+    grant usage on schema auth, mora_private to authenticated;
+    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb, is_anonymous boolean not null default false);
+    create table public.user_profiles (id uuid primary key, display_name text, is_admin boolean default false);
+    create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    create function mora_private.require_admin_session() returns void language plpgsql as $$
+    begin if auth.uid() is distinct from '${admin}'::uuid then raise exception 'ADMIN_REQUIRED' using errcode='42501'; end if; end $$;
+    insert into auth.users values
+      ('${student}', 's1.24@uom.lk', '{}', false),
+      ('${unverified}', 'person@gmail.com', '{}', false),
+      ('${admin}', 'admin@uom.lk', '{}', false);
+    insert into public.user_profiles values ('${student}', 'CJay Test', false), ('${admin}', 'Admin', true);
+  `);
+
+  await db.exec(read('supabase/migrations/20261204172539_student_intakes.sql'));
+  await db.exec(read('supabase/migrations/20261210121500_uom_auth_verification.sql'));
+  await db.exec(read('supabase/migrations/20261210143000_uom_google_first_verification.sql'));
+  await db.exec(read('supabase/migrations/20261212090000_uom_allowlist_aliases.sql'));
+  await db.exec(read('supabase/migrations/20261212170000_student_reports.sql'));
+
+  // Anon denied
+  await db.exec('set role anon');
+  await assert.rejects(db.query("select public.submit_student_report('bug', 'Test bug report')"), /permission denied/);
+
+  // Unverified Google account denied
+  await db.exec('reset role');
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [unverified]);
+  await db.exec('set role authenticated');
+  await assert.rejects(db.query("select public.submit_student_report('bug', 'Unverified bug report')"), /UNIVERSITY_VERIFICATION_REQUIRED/);
+
+  // Verified student submits cleanly, then hits 60s cooldown on immediate repeat, and cannot list admin reports
+  await db.exec('reset role');
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [student]);
+  await db.exec('set role authenticated');
+  const first = (await db.query("select public.submit_student_report('wrong_answer', 'Q12 in 2024 Fluid paper has typo', '/fluid', 'fluid', 'v257') as res")).rows[0].res;
+  assert.equal(first.ok, true);
+  assert.ok(first.id);
+  const second = (await db.query("select public.submit_student_report('bug', 'Another message right away') as res")).rows[0].res;
+  assert.equal(second.ok, false);
+  assert.equal(second.code, 'REPORT_COOLDOWN');
+  await assert.rejects(db.query('select public.admin_list_student_reports()'), /ADMIN_REQUIRED/);
+  await assert.rejects(db.query('select * from mora_private.student_reports'), /permission denied/);
+
+  // Admin can list submitted reports
+  await db.exec('reset role');
+  await db.query("select set_config('request.jwt.claim.sub', $1, false)", [admin]);
+  await db.exec('set role authenticated');
+  const rows = (await db.query('select public.admin_list_student_reports() as res')).rows[0].res;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].displayName, 'CJay Test');
+  assert.equal(rows[0].category, 'wrong_answer');
+  assert.equal(rows[0].moduleKey, 'fluid');
+});

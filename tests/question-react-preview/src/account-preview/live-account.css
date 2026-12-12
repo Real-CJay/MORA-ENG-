@@ -8,6 +8,7 @@
 @source "./PreviewDialog.tsx";
 @source "./GuestAccountPrompt.tsx";
 @source "./YouLeaderboards.tsx";
+@source "./MoraInfoModal.tsx";
 
 body {
   background: #fff;

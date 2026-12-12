@@ -28,8 +28,6 @@
     const panel = root.querySelector('.mora-menu-panel');
     const signedInGroup = root.querySelector('[data-menu-signed-in]');
     const logout = root.querySelector('[data-menu-logout]');
-    const dialog = document.getElementById('moraHeaderPlaceholder');
-    const title = dialog.querySelector('h2');
     function close(restoreFocus = false) {
       panel.hidden = true;
       toggle.setAttribute('aria-expanded', 'false');
@@ -47,11 +45,10 @@
         context?.navigate('profile');
         return;
       }
-      const item = event.target.closest('[data-menu-placeholder]');
+      const item = event.target.closest('[data-menu-info]');
       if (!item) return;
       close(true);
-      title.textContent = item.dataset.menuPlaceholder;
-      dialog.showModal();
+      window.openMoraInfoModal?.(item.dataset.menuInfo || 'about');
     });
     logout.addEventListener('click', async () => {
       if (signedInGroup.hidden || logout.disabled) return;

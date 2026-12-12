@@ -832,3 +832,62 @@ test('MoraAccount.mountYou renders live Batch & Semester Leaderboards podium and
     window.close();
   }
 });
+
+test('MoraAccount.mountInfoModal renders first-person About copy, Help FAQs, and in-app bug report submission', async () => {
+  const dom = new JSDOM('<!doctype html><body><div id="infoHost"></div></body>', {
+    url: 'http://127.0.0.1:4173/',
+    runScripts: 'outside-only'
+  });
+  const { window } = dom;
+  try {
+    const ctx = dom.getInternalVMContext();
+    vm.runInContext(fs.readFileSync(path.join(bundleDir, 'react-runtime.min.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(path.join(bundleDir, 'account.min.js'), 'utf8'), ctx);
+    assert.equal(typeof window.MoraAccount.mountInfoModal, 'function');
+
+    const host = window.document.getElementById('infoHost');
+    const submitted = [];
+    let replayed = 0;
+    let closed = 0;
+    window.MoraAccount.mountInfoModal(host, {
+      initialTab: 'about',
+      signedIn: true,
+      appVersion: 'v257',
+      contextLabel: 'Module · Fluid Mechanics',
+      onClose: () => { closed++; },
+      onReplayTour: () => { replayed++; },
+      onSubmitReport: async payload => { submitted.push(payload); }
+    });
+    await new Promise(resolve => setTimeout(resolve, 30));
+
+    const root = host.shadowRoot;
+    assert.ok(root.querySelector('img[src="/assets/mora-design/v1/mora-crest.webp"]'), 'About must render real Mora wordmark');
+    assert.match(root.textContent || '', /Janupa Samaranayake \(CJay\)/);
+    assert.match(root.textContent || '', /Batch 24 Mechanical Engineering \(Mechatronics\)/);
+    assert.match(root.textContent || '', /100% Free for UoM Undergraduates/);
+
+    // Switch to Help tab, test replay tour + bug report submission
+    root.querySelector('[data-info-tab="help"]').click();
+    await new Promise(resolve => setTimeout(resolve, 25));
+    root.querySelector('[data-help-replay-tour]').click();
+    assert.equal(replayed, 1);
+
+    root.querySelector('[data-report-category="bug"]').click();
+    const textarea = root.querySelector('textarea');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+    setter.call(textarea, 'Progress bar clipped on small screen');
+    textarea.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    root.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    await new Promise(resolve => setTimeout(resolve, 40));
+
+    assert.deepEqual(JSON.parse(JSON.stringify(submitted)), [{ category: 'bug', message: 'Progress bar clipped on small screen' }]);
+    assert.match(root.textContent || '', /Thanks! Your report was sent to CJay\./);
+
+    root.querySelector('[data-info-close]').click();
+    assert.equal(closed, 1);
+    window.MoraAccount.unmount(host);
+  } finally {
+    window.close();
+  }
+});
