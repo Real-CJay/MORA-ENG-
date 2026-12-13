@@ -282,6 +282,16 @@
         coverage: c ? { attempted: Number(c.attempted) || 0, total: Number(c.total) || 0, percent: Number(c.percent) || 0 } : null
       };
     });
+    const rawSemesters = typeof getSemesters === 'function' ? (getSemesters() || []) : [];
+    const quickSemesters = rawSemesters
+      .filter(s => s && s.id && s.active !== false)
+      .slice(0, 4)
+      .map(s => {
+        const m = /^sem(\d+)$/i.exec(String(s.id || ''));
+        const d = /(\d+)/.exec(String(s.label || s.id || ''));
+        const short = m ? `S${m[1]}` : d ? `S${d[1]}` : String(s.label || s.id).slice(0, 2).toUpperCase();
+        return { id: String(s.id), short, label: String(s.label || s.id) };
+      });
     return {
       pending: false,
       signedIn: !!data.signedIn,
@@ -304,6 +314,7 @@
       semesterError: data.semesterError,
       moduleStatus: data.moduleStatus,
       curriculumError: data.curriculumError,
+      quickSemesters,
       initialTopicScrollKey: selectedKey ? topicScroll.get(selectedKey) : undefined,
       onTopicScrollChange: (modKey, tKey) => { if (modKey && tKey) topicScroll.set(modKey, tKey); },
       onSelectModule: key => {
@@ -328,6 +339,14 @@
       },
       onRoute: route => {
         if (['dashboard', 'analytics', 'enrollmentCatalog'].includes(route) && typeof navigateDesktopPage === 'function') navigateDesktopPage(route);
+      },
+      onOpenBrowseSemester: semesterId => {
+        if (typeof state !== 'undefined' && state && semesterId) {
+          state.enrollmentSemester = semesterId;
+          state.enrollmentDepartment = '';
+          state.enrollmentStream = '';
+        }
+        if (typeof navigateDesktopPage === 'function') navigateDesktopPage('enrollmentCatalog');
       },
       onSignIn: () => { if (typeof showAuthModal === 'function') showAuthModal('login'); },
       onRetryInventory: () => { if (selectedKey) { loads.delete(selectedKey); prepareSelected(); refreshPanel(); } },

@@ -1046,6 +1046,9 @@ function selectAnswer(idx, desktopCommit = false) {
   window.MoraDesktopShell?.refreshSession();
   window.MoraDesktopShell?.mountSessionControls();
   window.MoraDesktopUI?.mountStudySurface();
+  if (typeof chatState !== 'undefined' && chatState.isOpen && _activeHints?.open && typeof renderChatMessages === 'function') {
+    renderChatMessages();
+  }
   if (!state.devBlockFixture) maybeNudgeJanuda();
 }
 
@@ -2593,8 +2596,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=265'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=265') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=266'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=266') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -2696,6 +2699,19 @@ function visibleQuestionContext(q) {
   return q.context;
 }
 
+function estimateOptionVisualLength(opt) {
+  const raw = cleanDisplayText(opt);
+  const stripped = String(raw || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\\(?:left|right|big|Big|bigg|Bigg|mathrm|mathbf|mathit|text|displaystyle|limits|cdot|times)\b/g, '')
+    .replace(/\\(?:frac|dfrac|tfrac|sqrt|sin|cos|tan|sec|csc|cot|ln|log|exp|int|sum|prod|lim|infty|alpha|beta|gamma|delta|theta|pi|sigma|omega|lambda|mu|phi|psi|epsilon|varepsilon|pm|mp|le|ge|ne|approx|equiv|to|rightarrow)\b/g, 'xx')
+    .replace(/\\[a-zA-Z]+/g, 'x')
+    .replace(/[${}^_\\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return stripped.length;
+}
+
 function buildLegacyQuizProps() {
   const q = state.questions[state.current];
   const modeMeta = getQuizModeMeta();
@@ -2749,7 +2765,7 @@ function buildLegacyQuizProps() {
     options: (q.opts || []).map((opt, i) => ({
       letter: letters[i] || String(i + 1),
       html: normalizePlainMathText(opt),
-      isWide: cleanDisplayText(opt).length > 52 || /\$\$|\\\[|\n|<table|<pre|<code/i.test(String(opt || ''))
+      isWide: estimateOptionVisualLength(opt) > 56 || /\$\$|\\\[|\n|<table|<pre|<code/i.test(String(opt || ''))
     })),
     answered: !!state.answered,
     selected: state.selected,
@@ -3151,8 +3167,8 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=265'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=265') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=266'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=266') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(err => {
       console.warn('[Mora] Failed to load results bundle:', err);
@@ -3166,8 +3182,8 @@ let _modulesPagesBundlePromise = null;
 function preloadModulesPagesBundle() {
   if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
   if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
-  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=265'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=265') : undefined)
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=266'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=266') : undefined)
     .then(() => window.MoraModulesPages || null)
     .catch(err => {
       console.warn('[Mora] Failed to load modules-pages bundle:', err);
@@ -3175,6 +3191,36 @@ function preloadModulesPagesBundle() {
       return null;
     });
   return _modulesPagesBundlePromise;
+}
+
+let _onboardingTourBundlePromise = null;
+function preloadOnboardingTourBundle() {
+  if (window.MoraOnboardingTour?.mount) return Promise.resolve(window.MoraOnboardingTour);
+  if (_onboardingTourBundlePromise) return _onboardingTourBundlePromise;
+  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=266'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=266') : undefined)
+    .then(() => window.MoraOnboardingTour || null)
+    .catch(err => {
+      console.warn('[Mora] Failed to load onboarding-tour bundle:', err);
+      _onboardingTourBundlePromise = null;
+      return null;
+    });
+  return _onboardingTourBundlePromise;
+}
+
+let _onboardingQuizBundlePromise = null;
+function preloadOnboardingQuizBundle() {
+  if (window.MoraOnboardingQuiz?.mount) return Promise.resolve(window.MoraOnboardingQuiz);
+  if (_onboardingQuizBundlePromise) return _onboardingQuizBundlePromise;
+  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=266'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=266') : undefined)
+    .then(() => window.MoraOnboardingQuiz || null)
+    .catch(err => {
+      console.warn('[Mora] Failed to load onboarding-quiz bundle:', err);
+      _onboardingQuizBundlePromise = null;
+      return null;
+    });
+  return _onboardingQuizBundlePromise;
 }
 
 function isPendingId(pending, id) {
@@ -4633,7 +4679,13 @@ async function renderAppTutorialStep() {
   const isCurrent = () => _appTutorialActive && generation === _appTutorialGeneration && owner === appTutorialStorageKey();
   if (_appTutorialStep >= WELCOME_GUIDE_STEP_COUNT) return finishAppTutorial();
   if (!isCurrent()) return;
-  if (!window.MoraAccount?.mountWelcomeGuide) {
+  if (!window.MoraOnboardingTour?.mount && typeof loadExternalScript === 'function' && typeof preloadOnboardingTourBundle === 'function') {
+    await preloadOnboardingTourBundle();
+    if (!isCurrent()) return;
+  }
+  const hasTour = typeof window.MoraOnboardingTour?.mount === 'function';
+  const hasFallback = typeof window.MoraAccount?.mountWelcomeGuide === 'function';
+  if (!hasTour && !hasFallback) {
     finishAppTutorial(false);
     return;
   }
@@ -4645,8 +4697,17 @@ async function renderAppTutorialStep() {
     overlay.style.cssText = 'position:fixed;inset:0;z-index:9600;';
     document.body.appendChild(overlay);
   }
+  const displayName = typeof getDisplayName === 'function' ? getDisplayName() : '';
+  if (hasTour) {
+    window.MoraOnboardingTour.mount(overlay, {
+      name: displayName,
+      onFinish: () => finishAppTutorial(),
+      onSkip: () => skipAppTutorial()
+    });
+    return;
+  }
   window.MoraAccount.mountWelcomeGuide(overlay, {
-    name: typeof getDisplayName === 'function' ? getDisplayName() : '',
+    name: displayName,
     mode: 'app-tour',
     step: _appTutorialStep,
     onStepChange: next => {
@@ -4665,6 +4726,7 @@ function finishAppTutorial(render = false) {
   ++_appTutorialGeneration;
   const overlay = document.getElementById('appTutorialOverlay');
   if (overlay) {
+    window.MoraOnboardingTour?.unmount?.(overlay);
     window.MoraAccount?.unmount?.(overlay);
     overlay.remove();
   }
@@ -4762,7 +4824,7 @@ function openMoraInfoModal(tab = 'about') {
   window.MoraAccount.mountInfoModal(host, {
     initialTab: tab === 'help' ? 'help' : 'about',
     signedIn,
-    appVersion: 'v265',
+    appVersion: 'v266',
     contextLabel,
     canInstall,
     onClose: closeMoraInfoModal,
@@ -4785,7 +4847,7 @@ function openMoraInfoModal(tab = 'about') {
         p_message: message,
         p_route_path: typeof location !== 'undefined' ? (location.pathname || '/') : '/',
         p_module_key: state.currentSubject || '',
-        p_app_version: 'v265'
+        p_app_version: 'v266'
       });
       if (error) throw Error(error.message || 'Could not send report. Please try again.');
       if (data?.ok === false) {
@@ -4949,6 +5011,7 @@ function markJanudaIntroSeen() {
 }
 
 let _janudaIntroContinue = null;
+let _janudaIntroGeneration = 0;
 
 function maybeShowJanudaIntro(onContinue) {
   if (!shouldShowJanudaIntro()) {
@@ -4959,13 +5022,32 @@ function maybeShowJanudaIntro(onContinue) {
   showJanudaIntroModal();
 }
 
-function showJanudaIntroModal() {
+async function showJanudaIntroModal() {
+  const gen = ++_janudaIntroGeneration;
   const existing = document.getElementById('janudaIntroModal');
   if (existing) {
+    window.MoraOnboardingQuiz?.unmount?.(existing);
     window.MoraAccount?.unmount?.(existing);
     existing.remove();
   }
+  if (!window.MoraOnboardingQuiz?.mount && typeof loadExternalScript === 'function' && typeof preloadOnboardingQuizBundle === 'function') {
+    await preloadOnboardingQuizBundle();
+    if (gen !== _janudaIntroGeneration || !_janudaIntroContinue) return;
+  }
   const rawName = (typeof getDisplayName === 'function') ? getDisplayName() : 'Machan';
+  if (typeof window.MoraOnboardingQuiz?.mount === 'function') {
+    const overlay = document.createElement('div');
+    overlay.id = 'janudaIntroModal';
+    overlay.className = 'mora-account';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9600;';
+    document.body.appendChild(overlay);
+    window.MoraOnboardingQuiz.mount(overlay, {
+      name: String(rawName || ''),
+      onFinish: () => continueAfterJanudaIntro(),
+      onSkip: () => continueAfterJanudaIntro()
+    });
+    return;
+  }
   if (typeof window.MoraAccount?.mountWelcomeGuide === 'function') {
     const overlay = document.createElement('div');
     overlay.id = 'janudaIntroModal';
@@ -5002,9 +5084,11 @@ function showJanudaIntroModal() {
 }
 
 function continueAfterJanudaIntro() {
+  ++_janudaIntroGeneration;
   markJanudaIntroSeen();
   const introEl = document.getElementById('janudaIntroModal');
   if (introEl) {
+    window.MoraOnboardingQuiz?.unmount?.(introEl);
     window.MoraAccount?.unmount?.(introEl);
     introEl.remove();
   }
@@ -5017,8 +5101,14 @@ function continueAfterJanudaIntro() {
 }
 
 function startJanudaTutorial() {
+  ++_janudaIntroGeneration;
   markJanudaIntroSeen();
-  document.getElementById('janudaIntroModal')?.remove();
+  const introEl = document.getElementById('janudaIntroModal');
+  if (introEl) {
+    window.MoraOnboardingQuiz?.unmount?.(introEl);
+    window.MoraAccount?.unmount?.(introEl);
+    introEl.remove();
+  }
   openJanudaChat();
   document.getElementById('janudaTutorialModal')?.remove();
   document.body.insertAdjacentHTML('beforeend', `
@@ -5916,7 +6006,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=265');
+    const renderer=await import('/js/question_renderer.js?v=266');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -7031,7 +7121,7 @@ function renderChatMessages() {
     // After AI responds, scroll so the start of the last model message is visible
     const lastModelIdx = msgs.map(m => m.role).lastIndexOf('model');
     const hasWalkthrough = Boolean(_activeWalkthrough && typeof isActiveQuizScreen === 'function' && isActiveQuizScreen());
-    const hasHintCard = Boolean(_activeHints?.open && typeof isActiveQuizScreen === 'function' && isActiveQuizScreen() && !state.answered);
+    const hasHintCard = Boolean(_activeHints?.open && typeof canUsePracticeHints === 'function' && canUsePracticeHints());
     if (lastModelIdx <= 0 && (hasWalkthrough || hasHintCard)) {
       body.scrollTop = 0;
     } else if (lastModelIdx > 0) {
@@ -7115,6 +7205,11 @@ window.openJanudaWithExplanation = function(info) {
     _activeHints.open = false;
     emitHintState();
   }
+  const intentEl = document.getElementById('chatIntent');
+  if (intentEl && (_hintAutoSelectedIntent || intentEl.value === 'hint')) {
+    intentEl.value = 'chat';
+  }
+  _hintAutoSelectedIntent = false;
   const win = document.getElementById('chatWindow');
   if (win && win.dataset) win.dataset.chatPopout = '0';
   openJanudaChat();
@@ -7189,6 +7284,11 @@ function syncChatWalkthroughChrome(body) {
 // ── Warm-gold progressive Hint card inside Januda Ayya ──────────────────────
 const JANUDA_AI_HINT_TOTAL = 3;
 let _activeHints = null;
+let _hintAutoSelectedIntent = false;
+
+function canUsePracticeHints() {
+  return !state.timerPaused && state.screen === 'quiz' && (!state.answered || Boolean(window._moraPracticeRetryActive));
+}
 
 function parseHintEntry(raw, stepNum) {
   const defaultTitles = ['Starting nudge', 'Next step', 'Final clue'];
@@ -7294,21 +7394,27 @@ function clearActiveHints() {
     input.placeholder = 'Ask Januda Ayya anything…';
   }
   const intentEl = document.getElementById('chatIntent');
-  if (intentEl && intentEl.value === 'hint') {
+  if (intentEl && (_hintAutoSelectedIntent || intentEl.value === 'hint')) {
     intentEl.value = 'chat';
   }
+  _hintAutoSelectedIntent = false;
   emitHintState();
 }
 
 function dismissJanudaHintCard() {
   if (!_activeHints) return;
   _activeHints.open = false;
+  const intentEl = document.getElementById('chatIntent');
+  if (intentEl && _hintAutoSelectedIntent && intentEl.value === 'hint') {
+    intentEl.value = 'chat';
+  }
+  _hintAutoSelectedIntent = false;
   emitHintState();
   renderChatMessages();
 }
 
 async function unlockNextJanudaHint() {
-  if (!_activeHints || _activeHints.loading || state.timerPaused || state.answered) return;
+  if (!_activeHints || _activeHints.loading || !canUsePracticeHints()) return;
   if (_activeHints.revealed.length >= _activeHints.total) return;
   const nextStep = _activeHints.revealed.length + 1;
 
@@ -7346,9 +7452,9 @@ async function unlockNextJanudaHint() {
   const generation = janudaGeneration;
   const key = _activeHints.questionKey;
   const inputContext = janudaContext();
-  const history = _activeHints.revealed.map((h, i) => ({
+  const history = _activeHints.revealed.slice(-4).map((h, i) => ({
     role: 'assistant',
-    text: `Hint ${i + 1}: ${h.title} — ${h.body}`
+    text: (`Hint ${i + 1}: ${h.title} — ${h.body}`).slice(0, 800)
   }));
   const prompts = [
     'Give Hint 1 of 3: a short starting nudge only (do NOT reveal the final answer or option letter). Start the first line with a short 2-5 word bold title like **Recognise the pattern**, then 1-2 concise sentences.',
@@ -7369,7 +7475,7 @@ async function unlockNextJanudaHint() {
     if (typeof text !== 'string' || !text.trim()) {
       throw Error('Januda Ayya couldn’t generate a hint this time. Try again.');
     }
-    if (generation !== janudaGeneration || owner !== getUserId() || _activeHints?.questionKey !== key || state.answered) {
+    if (generation !== janudaGeneration || owner !== getUserId() || _activeHints?.questionKey !== key || !canUsePracticeHints()) {
       window.MoraChatMascot?.failed?.(mascotRequest);
       return;
     }
@@ -7394,7 +7500,7 @@ async function unlockNextJanudaHint() {
 }
 
 function openJanudaWithHints() {
-  if (state.timerPaused || state.screen !== 'quiz' || state.answered) return;
+  if (!canUsePracticeHints()) return;
   const cfg = getActiveQuestionHintConfig();
   if (!cfg) return;
 
@@ -7437,17 +7543,24 @@ function openJanudaWithHints() {
 }
 
 function syncChatHintChrome(body) {
-  const active = Boolean(_activeHints && _activeHints.open && typeof isActiveQuizScreen === 'function' && isActiveQuizScreen() && !state.answered);
+  const active = Boolean(_activeHints && _activeHints.open && canUsePracticeHints());
   const input = document.getElementById('chatInput');
   const intentEl = document.getElementById('chatIntent');
   if (!active) {
     if (input && input.placeholder === 'Ask for another clue...') {
       input.placeholder = 'Ask Januda Ayya anything…';
     }
+    if (intentEl && _hintAutoSelectedIntent && intentEl.value === 'hint') {
+      intentEl.value = 'chat';
+    }
+    _hintAutoSelectedIntent = false;
     return;
   }
   if (input) input.placeholder = 'Ask for another clue...';
-  if (intentEl && intentEl.value !== 'hint') intentEl.value = 'hint';
+  if (intentEl && intentEl.value !== 'hint') {
+    intentEl.value = 'hint';
+    _hintAutoSelectedIntent = true;
+  }
   if (!body) return;
 
   const bulbSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>';
@@ -7600,6 +7713,11 @@ window.openJanudaWithHints = openJanudaWithHints;
 window.unlockNextJanudaHint = unlockNextJanudaHint;
 window.dismissJanudaHintCard = dismissJanudaHintCard;
 window.getMoraHintState = getHintButtonSnapshot;
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('mora-practice-retry-change', () => {
+    if (chatState.isOpen && _activeHints) renderChatMessages();
+  });
+}
 
 // ── Chat context menu ───────────────────────────────────────────────────────
 let _ctxMenu = null;
@@ -7763,16 +7881,26 @@ async function runJanudaTurn(message) {
   const generation = janudaGeneration, owner = getUserId();
   const inputContext = message.context;
   const scope = JSON.stringify(inputContext);
-  const hintHistory = (_activeHints?.revealed?.length)
-    ? _activeHints.revealed.map((h, i) => ({
-        role: 'assistant',
-        text: (`Hint ${i + 1}: ${h.title} — ${h.body}`).slice(0, 800)
-      }))
-    : [];
-  const history = [...hintHistory, ...chatState.messages.slice(1,-1).filter(row=>!row.failed&&
+  const chatHistory = chatState.messages.slice(1,-1).filter(row=>!row.failed&&
     JSON.stringify(row.context)===scope).slice(-4).map(row=>({
     role:row.role==='model'?'assistant':'user',text:row.text.slice(0,800)
-  }))].slice(-6);
+  }));
+  const revealedHints = Array.isArray(_activeHints?.revealed) ? _activeHints.revealed : [];
+  let history = chatHistory;
+  if (revealedHints.length > 0) {
+    if (chatHistory.length > 0) {
+      const hintSummary = revealedHints
+        .map((h, i) => `Hint ${i + 1}: ${h.title} — ${h.body}`)
+        .join('\n')
+        .slice(0, 800);
+      history = [{ role: 'assistant', text: hintSummary }, ...chatHistory.slice(-3)].slice(-4);
+    } else {
+      history = revealedHints.slice(-4).map((h, i) => ({
+        role: 'assistant',
+        text: (`Hint ${i + 1}: ${h.title} — ${h.body}`).slice(0, 800)
+      }));
+    }
+  }
   const stillCurrent = () => generation===janudaGeneration&&owner===getUserId();
   const acceptReply = () => stillCurrent()&&scope===JSON.stringify(janudaContext());
   chatState.isTyping = true;
@@ -8811,6 +8939,9 @@ function checkV2Answer() {
   else if (verdict === 'wrong') window.MoraSoundEffects?.playWrong?.();
   state.v2Attempt.markChecked(q.id);
   state.answered = true;
+  if (typeof chatState !== 'undefined' && chatState.isOpen && _activeHints?.open && typeof renderChatMessages === 'function') {
+    renderChatMessages();
+  }
   if (typeof syncV2VisualSlot === 'function') syncV2VisualSlot();
   if (!revealV2Navigation(verdict)) {
     renderApp();
@@ -8882,8 +9013,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=265'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=265') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=266'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=266') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -9073,7 +9204,7 @@ function hydrateV2Question() {
   host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
     (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=265').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=266').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(async id => [id, await questionEntry.image(id)])
   ])
     .then(([renderer, ...pairs]) => mount(renderer, pairs))
@@ -9160,7 +9291,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=265'),
+    Promise.all([import('/js/question_renderer.js?v=266'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

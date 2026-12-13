@@ -327,9 +327,10 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                   type="button"
                   data-modules-signin=""
                   onClick={onSignIn}
-                  className="px-6 py-2.5 rounded-[54px] bg-[#1EA846] hover:bg-[#17943B] text-white text-sm font-semibold transition-colors cursor-pointer"
+                  className="group px-6 py-2.5 rounded-[54px] bg-[#140404] hover:bg-[#221313] text-white text-sm font-semibold inline-flex items-center gap-2 shadow-[0_6px_18px_rgba(20,4,4,0.12)] transition-all cursor-pointer"
                 >
-                  Sign in
+                  <span>Sign in</span>
+                  <ArrowRight className="w-4 h-4 text-[#2ac852] transition-transform duration-150 group-hover:translate-x-0.5" />
                 </button>
                 <button
                   type="button"
@@ -666,19 +667,27 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                   notify(join ? `Joined ${activeSemesterObj.label}` : 'Left semester');
                   onToggleSemester(activeSemesterObj.id, join);
                 }}
-                className={`px-4 py-2 rounded-[54px] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                className={`px-4 py-2 rounded-[54px] text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 ${
                   !isGuest && activeSemesterJoined
                     ? 'bg-white border border-[rgba(0,0,0,0.14)] hover:border-[#C43939] hover:text-[#C43939] text-[#140404]'
-                    : 'bg-[#1EA846] hover:bg-[#17943B] text-white'
+                    : 'bg-[#140404] hover:bg-[#221313] text-white shadow-[0_6px_16px_rgba(20,4,4,0.12)]'
                 }`}
               >
-                {activeSemesterPending
-                  ? 'Saving…'
-                  : isGuest
-                    ? 'Join semester'
-                    : activeSemesterJoined
-                      ? 'Leave semester'
-                      : 'Join all modules'}
+                {activeSemesterPending ? (
+                  <span>Saving…</span>
+                ) : isGuest ? (
+                  <>
+                    <Plus className="w-3.5 h-3.5 stroke-[2.6] text-[#2ac852]" />
+                    <span>Join semester</span>
+                  </>
+                ) : activeSemesterJoined ? (
+                  <span>Leave semester</span>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5 stroke-[2.6] text-[#2ac852]" />
+                    <span>Join all modules</span>
+                  </>
+                )}
               </button>
             </div>
           ) : null}
@@ -772,7 +781,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                         className={`px-4 py-2 rounded-[54px] text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer flex-shrink-0 active:scale-95 disabled:opacity-50 ${
                           isEnrolled
                             ? 'bg-white border border-[rgba(0,0,0,0.14)] text-[#140404] hover:border-[#C43939]/40 hover:bg-[#FFF1EE] hover:text-[#C43939]'
-                            : 'bg-[#1EA846] hover:bg-[#17943B] text-white border border-transparent'
+                            : 'bg-[#140404] hover:bg-[#221313] text-white border border-transparent shadow-[0_4px_14px_rgba(20,4,4,0.12)]'
                         } ${isJustAdded ? 'mora-pill-morph' : ''}`}
                       >
                         {mod.pending ? (
@@ -788,7 +797,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                           </>
                         ) : (
                           <>
-                            <Plus className="w-3.5 h-3.5 stroke-[2.6]" />
+                            <Plus className="w-3.5 h-3.5 stroke-[2.6] text-[#2ac852]" />
                             <span>Add</span>
                           </>
                         )}

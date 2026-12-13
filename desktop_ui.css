@@ -1938,9 +1938,15 @@ body.mora-session #app .mora-unified-player .v2-player-content > .mora-v2-topbar
 #app .mora-unified-player .options {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:4px;
 }
+#app .mora-unified-player .options:not(.mora-options-wide) > .opt-btn:last-child:nth-child(odd) {
+  grid-column:1 / -1;
+}
 #app .mora-unified-player .options.mora-options-wide { grid-template-columns:minmax(0,1fr); }
 @media (max-width:639px) {
   #app .mora-unified-player .options { grid-template-columns:minmax(0,1fr); }
+  #app .mora-unified-player .options:not(.mora-options-wide) > .opt-btn:last-child:nth-child(odd) {
+    grid-column:auto;
+  }
 }
 #app .mora-unified-player .opt-btn {
   display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:14px 18px!important;

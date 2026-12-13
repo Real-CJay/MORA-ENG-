@@ -8,10 +8,23 @@ import { MoraInfoModal, type MoraInfoModalProps } from './account-preview/MoraIn
 import styles from './account-preview/live-account.css?inline';
 
 const roots = new WeakMap<HTMLElement, Root>();
+const TW_PROPS_STYLE_ID = 'mora-account-tw-properties';
+
+function ensureTailwindProperties() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById(TW_PROPS_STYLE_ID)) return;
+  const propBlocks = styles.match(/@property\s+[^{]+\{[^}]*\}/g);
+  if (!propBlocks || propBlocks.length === 0) return;
+  const style = document.createElement('style');
+  style.id = TW_PROPS_STYLE_ID;
+  style.textContent = propBlocks.join('\n');
+  document.head.appendChild(style);
+}
 
 function rootFor(host: HTMLElement) {
   const current = roots.get(host);
   if (current) return current;
+  ensureTailwindProperties();
   const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
   style.textContent = styles;

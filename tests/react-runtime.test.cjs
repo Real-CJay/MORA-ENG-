@@ -20,7 +20,12 @@ test('shared React runtime deduplicates React across live bundles', () => {
   assert.ok(sizes['study-ui.min.js'] < 85000, `study-ui.min.js unexpectedly large (${sizes['study-ui.min.js']} bytes)`);
   assert.ok(sizes['playgrounds.min.js'] < 35000, `playgrounds.min.js unexpectedly large (${sizes['playgrounds.min.js']} bytes)`);
   const total = Object.values(sizes).reduce((sum, n) => sum + n, 0);
-  assert.ok(total < 700000, `combined React bundle size ${total} bytes exceeds 700 KB deduplication budget`);
+  assert.ok(total < 530000, `combined React bundle size ${total} bytes exceeds 530 KB deduplication budget`);
+  for (const lazy of ['onboarding-tour.min.js', 'onboarding-quiz.min.js']) {
+    const p = path.join(bundleDir, lazy);
+    assert.ok(fs.existsSync(p), `lazy onboarding bundle ${lazy} must exist`);
+    assert.ok(fs.statSync(p).size > 20000, `lazy onboarding bundle ${lazy} unexpectedly tiny`);
+  }
 });
 
 test('account, modules, and question-help bundles execute cleanly against shared MoraReactRuntime', async () => {
@@ -112,14 +117,18 @@ test('account, modules, and question-help bundles execute cleanly against shared
       onSkip: () => { skipped++; }
     });
     await new Promise(resolve => setTimeout(resolve, 25));
+    assert.ok(
+      window.document.getElementById('mora-account-tw-properties'),
+      'MoraAccount should register Tailwind v4 @property rules in document.head'
+    );
     const welcomeDialog = welcomeHost.shadowRoot?.querySelector('[role="dialog"]');
     assert.ok(welcomeDialog, 'mountWelcomeGuide did not render dialog inside shadow root');
-    assert.match(welcomeDialog.textContent, /MORA Guided Tour/);
     assert.match(welcomeDialog.textContent, /Welcome to MORA, C Jay/);
-    assert.ok(welcomeDialog.querySelector('img[src="/assets/mora-design/v1/mora-crest.webp"]'), 'App Tour must render real Mora crest logo');
+    assert.match(welcomeDialog.textContent, /Pick your semester under Modules/);
+    assert.ok(welcomeDialog.querySelector('img[src="/assets/mora-design/v1/mora-crest.webp"]'), 'Fallback WelcomeGuide must render real Mora crest logo');
     const findBtn = label => [...welcomeDialog.querySelectorAll('button')].find(b => b.textContent.trim() === label);
-    assert.ok(findBtn('App Tour'), 'App Tour tab missing');
-    assert.ok(findBtn('First Quiz'), 'First Quiz tab missing');
+    assert.equal(findBtn('App Tour'), undefined, 'Production onboarding must not render dev App Tour switcher tab');
+    assert.equal(findBtn('First Quiz'), undefined, 'Production onboarding must not render dev First Quiz switcher tab');
     findBtn('Skip').click();
     assert.equal(skipped, 1);
     window.MoraAccount.unmount(welcomeHost);
@@ -316,6 +325,8 @@ test('account, modules, and question-help bundles execute cleanly against shared
     await new Promise(resolve => setTimeout(resolve, 15));
     assert.equal(app.querySelector('.q-card').getAttribute('data-verdict'), null);
     assert.equal(app.querySelector('#btnCheck').disabled, true);
+    assert.equal(window._moraPracticeRetryActive, true, 'Try again must expose retry active state so Hint button works');
+    assert.ok(app.querySelector('#btnHint'), '#btnHint must remain available during local Try again');
     // Repeated wrong retry increments shake to 'b'
     app.querySelectorAll('.opt-btn')[0].click();
     await new Promise(resolve => setTimeout(resolve, 15));
@@ -331,6 +342,24 @@ test('account, modules, and question-help bundles execute cleanly against shared
     await new Promise(resolve => setTimeout(resolve, 15));
     assert.match(app.querySelector('.mora-player-feedback').textContent, /Correct/);
     assert.equal(committed.length, commitsBeforeRetry, 'Try again local check must not double-commit saved attempt');
+
+    // 5-option short math MCQ stays in compact 2-column grid (no mora-options-wide)
+    window.MoraStudyUI.mountQuestionPlayer(app, {
+      ...basePractice,
+      questionKey: 'q5opt:0:0',
+      answered: false,
+      selected: -1,
+      options: [
+        { letter: 'A', html: '$\\frac{\\pi}{2}$', isWide: false },
+        { letter: 'B', html: '$\\frac{\\pi}{4}$', isWide: false },
+        { letter: 'C', html: '$\\frac{\\pi}{6}$', isWide: false },
+        { letter: 'D', html: '$\\frac{\\pi}{8}$', isWide: false },
+        { letter: 'E', html: 'None of the above', isWide: false }
+      ]
+    });
+    const fiveOptWrap = app.querySelector('.options');
+    assert.ok(fiveOptWrap, '5-option MCQ must render .options container');
+    assert.equal(fiveOptWrap.classList.contains('mora-options-wide'), false, '5-option short math MCQ must stay in 2-column grid');
 
     const jumpedFlags = [];
     window.MoraStudyUI.mountQuestionPlayer(app, {
@@ -569,6 +598,22 @@ test('modules-pages.min.js mounts MoraModulesPages in open Shadow DOM for My Mod
     host.shadowRoot.querySelector('[data-browse-toggle-module="materials"]').click();
     assert.deepEqual(toggledMod, { key: 'materials', add: false });
 
+    // Unjoined semester & un-enrolled module use signature black (#140404) + green (#2ac852) theme
+    window.MoraModulesPages.mount(host, {
+      ...baseProps,
+      mode: 'browse',
+      activeSemesterJoined: false,
+      browseModules: baseProps.browseModules.map(m => ({ ...m, enrolled: false }))
+    });
+    const joinAllBtn = host.shadowRoot.querySelector('[data-browse-toggle-semester="sem1"]');
+    assert.match(joinAllBtn.textContent || '', /Join all modules/);
+    assert.match(joinAllBtn.className, /bg-\[#140404\]/, 'Join all modules must use black pill theme');
+    assert.doesNotMatch(joinAllBtn.className, /bg-\[#1EA846\]/, 'Join all modules must not use solid green fill');
+    const addModBtn = host.shadowRoot.querySelector('[data-browse-toggle-module="materials"]');
+    assert.match(addModBtn.textContent || '', /Add/);
+    assert.match(addModBtn.className, /bg-\[#140404\]/, '+ Add button must use black pill theme');
+    assert.doesNotMatch(addModBtn.className, /bg-\[#1EA846\]/, '+ Add button must not use solid green fill');
+
     // Guest mode always renders Browse Modules (never My Modules), hides + Add buttons, shows Join semester popup, and opens modules on click
     let guestJoined = 0;
     openedMod = null;
@@ -693,6 +738,10 @@ test('quiz_app.js defines top-level loadExternalScript and maps array output fro
   assert.match(src, /^function loadExternalScript\(src\)/m, 'loadExternalScript must be defined at top level');
   assert.match(src, /preloadResultsBundle[\s\S]*loadExternalScript\('\/vendor\/react-question\/results\.min\.js\?v=\d+'\)/);
   assert.match(src, /preloadModulesPagesBundle[\s\S]*loadExternalScript\('\/vendor\/react-question\/modules-pages\.min\.js\?v=\d+'\)/);
+  assert.match(src, /preloadOnboardingTourBundle[\s\S]*loadExternalScript\('\/vendor\/react-question\/onboarding-tour\.min\.js\?v=\d+'\)/);
+  assert.match(src, /preloadOnboardingQuizBundle[\s\S]*loadExternalScript\('\/vendor\/react-question\/onboarding-quiz\.min\.js\?v=\d+'\)/);
+  assert.match(src, /function estimateOptionVisualLength\(opt\)/);
+  assert.match(src, /history = \[\{ role: 'assistant', text: hintSummary \}, \.\.\.chatHistory\.slice\(-3\)\]\.slice\(-4\)/);
   assert.match(src, /const builtModules = window\.MoraEnrolledDashboard\.build\(enrollment, source, semesterEnrollment\) \|\| \[\]/);
   assert.match(src, /function isPendingId\(pending, id\)/);
 });
@@ -884,8 +933,16 @@ test('MoraAccount.mountInfoModal renders first-person About copy, Help FAQs, and
     assert.match(root.textContent || '', /MORA · v260/);
 
     // Switch to Help via footer "Need help?" button and test bug report submission
+    const waitFor = async (predicate, timeoutMs = 400) => {
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        if (predicate()) return true;
+        await new Promise(resolve => setTimeout(resolve, 15));
+      }
+      return predicate();
+    };
     root.querySelector('[data-info-need-help]').click();
-    await new Promise(resolve => setTimeout(resolve, 25));
+    await waitFor(() => /Help & Feedback/.test(root.textContent || ''));
     assert.equal(root.querySelector('[data-info-tab]'), null, 'Help modal must not render a top tab toggle');
     assert.match(root.textContent || '', /Help & Feedback/);
     assert.match(root.textContent || '', /Quiz shortcuts/);
@@ -897,7 +954,7 @@ test('MoraAccount.mountInfoModal renders first-person About copy, Help FAQs, and
     textarea.dispatchEvent(new window.Event('input', { bubbles: true }));
     await new Promise(resolve => setTimeout(resolve, 20));
     root.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    await new Promise(resolve => setTimeout(resolve, 40));
+    await waitFor(() => submitted.length > 0 && /Thanks — your report was submitted\./.test(root.textContent || ''));
 
     assert.deepEqual(JSON.parse(JSON.stringify(submitted)), [{ category: 'bug', message: 'Progress bar clipped on small screen' }]);
     assert.match(root.textContent || '', /Thanks — your report was submitted\./);
@@ -905,6 +962,78 @@ test('MoraAccount.mountInfoModal renders first-person About copy, Help FAQs, and
     root.querySelector('[data-info-close]').click();
     assert.equal(closed, 1);
     window.MoraAccount.unmount(host);
+  } finally {
+    window.close();
+  }
+});
+
+test('onboarding-tour.min.js and onboarding-quiz.min.js run as standalone lazy Shadow DOM bundles without a dev switcher bar', async () => {
+  const dom = new JSDOM('<!doctype html><html><body><div id="tourHost"></div><div id="quizHost"></div></body></html>', {
+    url: 'http://127.0.0.1:4173/',
+    runScripts: 'outside-only'
+  });
+  const { window } = dom;
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  window.requestAnimationFrame = cb => setTimeout(() => cb(Date.now()), 0);
+  window.cancelAnimationFrame = id => clearTimeout(id);
+  let windowScrollCalls = 0;
+  window.scrollTo = () => { windowScrollCalls++; };
+
+  try {
+    const ctx = dom.getInternalVMContext();
+    for (const file of ['react-runtime.min.js', 'onboarding-tour.min.js', 'onboarding-quiz.min.js']) {
+      vm.runInContext(fs.readFileSync(path.join(bundleDir, file), 'utf8'), ctx, { filename: file });
+    }
+    assert.equal(typeof window.MoraOnboardingTour?.mount, 'function');
+    assert.equal(typeof window.MoraOnboardingQuiz?.mount, 'function');
+
+    // Demo 1: Standalone First-Time App Tour
+    const tourHost = window.document.getElementById('tourHost');
+    let tourSkipped = 0;
+    window.MoraOnboardingTour.mount(tourHost, {
+      name: 'C Jay',
+      onFinish: () => {},
+      onSkip: () => { tourSkipped++; }
+    });
+    await new Promise(resolve => setTimeout(resolve, 40));
+    assert.ok(window.document.getElementById('mora-onboarding-tour-tw-properties'), 'Tour bundle must register Tailwind @property rules');
+    const tourDialog = tourHost.shadowRoot?.querySelector('[role="dialog"]');
+    assert.ok(tourDialog, 'MoraOnboardingTour must mount dialog in shadow root');
+    assert.match(tourDialog.textContent || '', /MORA Guided Tour/);
+    assert.match(tourDialog.textContent || '', /Welcome to MORA, C Jay/);
+    assert.ok(tourDialog.querySelector('img[src="/assets/mora-design/v1/mora-crest.webp"]'), 'Tour must render real Mora crest logo');
+    const tourBtns = [...tourDialog.querySelectorAll('button')];
+    assert.equal(tourBtns.find(b => b.textContent.trim() === 'App Tour'), undefined, 'Tour must not render dev switcher tab');
+    assert.equal(tourBtns.find(b => b.textContent.trim() === 'First Quiz'), undefined, 'Tour must not render dev switcher tab');
+    const tourSkip = tourBtns.find(b => b.textContent.trim() === 'Skip');
+    assert.ok(tourSkip, 'Tour Skip button missing');
+    tourSkip.click();
+    assert.equal(tourSkipped, 1);
+    assert.equal(windowScrollCalls, 0, 'Tour must scroll its portal container instead of window.scrollTo');
+    window.MoraOnboardingTour.unmount(tourHost);
+
+    // Demo 2: Standalone First Quiz Walkthrough
+    const quizHost = window.document.getElementById('quizHost');
+    let quizSkipped = 0;
+    window.MoraOnboardingQuiz.mount(quizHost, {
+      name: 'C Jay',
+      onFinish: () => {},
+      onSkip: () => { quizSkipped++; }
+    });
+    await new Promise(resolve => setTimeout(resolve, 40));
+    assert.ok(window.document.getElementById('mora-onboarding-quiz-tw-properties'), 'Quiz walkthrough bundle must register Tailwind @property rules');
+    const quizDialog = quizHost.shadowRoot?.querySelector('[role="dialog"]');
+    assert.ok(quizDialog, 'MoraOnboardingQuiz must mount dialog in shadow root');
+    assert.match(quizDialog.textContent || '', /First Quiz Walkthrough/);
+    assert.match(quizDialog.textContent || '', /Before your first quiz/);
+    const quizBtns = [...quizDialog.querySelectorAll('button')];
+    assert.equal(quizBtns.find(b => b.textContent.trim() === 'App Tour'), undefined, 'Quiz walkthrough must not render dev switcher tab');
+    assert.equal(quizBtns.find(b => b.textContent.trim() === 'First Quiz'), undefined, 'Quiz walkthrough must not render dev switcher tab');
+    const quizStart = quizBtns.find(b => b.textContent.trim() === 'Start quiz');
+    assert.ok(quizStart, 'Quiz walkthrough Start quiz button missing');
+    quizStart.click();
+    assert.equal(quizSkipped, 1);
+    window.MoraOnboardingQuiz.unmount(quizHost);
   } finally {
     window.close();
   }

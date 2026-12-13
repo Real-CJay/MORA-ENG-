@@ -9,6 +9,17 @@ import {
   setSoundEnabled
 } from './soundEffects';
 
+function estimateOptionVisualLength(rawHtml: string): number {
+  const plain = String(rawHtml || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\\(?:left|right|displaystyle|textstyle|scriptstyle|mathrm|mathbf|mathit|text|operatorname)\b/g, '')
+    .replace(/\\[A-Za-z]+/g, 'xx')
+    .replace(/[{}$\\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return plain.length;
+}
+
 function HintBulbIcon() {
   return (
     <svg
@@ -657,6 +668,21 @@ export const QuestionPlayerView = function QuestionPlayerView({
     }
   }, [props.kind, v2CheckKey, v2Override?.verdict]);
 
+  const isLegacyRetryingActive =
+    props.kind === 'legacy-practice' && retryMode && localRetryVerdict === null;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const win = window as unknown as { _moraPracticeRetryActive?: boolean };
+    win._moraPracticeRetryActive = isLegacyRetryingActive;
+    try {
+      window.dispatchEvent(new Event('mora-practice-retry-change'));
+    } catch (_) {}
+    return () => {
+      win._moraPracticeRetryActive = false;
+    };
+  }, [isLegacyRetryingActive]);
+
   useEffect(() => {
     if (explanationOpen) {
       guideHeadingRef.current?.focus({ preventScroll: true });
@@ -714,8 +740,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
     const isCorrect = effectiveAnswered && effectiveSelected === props.correctIndex;
     const useSingleColumn =
       props.options.some(o => o.isWide) ||
-      props.options.length === 5 ||
-      props.options.some(o => o.html.replace(/<[^>]+>/g, '').trim().length > 48);
+      props.options.some(o => estimateOptionVisualLength(o.html) > 56);
     const canInteract = !effectiveAnswered && !paused;
 
     const triggerLocalRetry = () => {

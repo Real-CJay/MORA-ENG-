@@ -1,0 +1,14 @@
+@import "tailwindcss" source(none);
+@source "./demoShared.tsx";
+@source "./QuizWalkthroughDemo.tsx";
+
+:host {
+  color: #140404;
+  font-family: "Mora Inter", Inter, ui-sans-serif, system-ui, sans-serif;
+  --tw-border-style: solid;
+}
+
+:where(button, select, input, [role="button"]):focus-visible {
+  outline: 2px solid #2ac852;
+  outline-offset: 2px;
+}
