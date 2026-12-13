@@ -781,7 +781,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                         className={`px-4 py-2 rounded-[54px] text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer flex-shrink-0 active:scale-95 disabled:opacity-50 ${
                           isEnrolled
                             ? 'bg-white border border-[rgba(0,0,0,0.14)] text-[#140404] hover:border-[#C43939]/40 hover:bg-[#FFF1EE] hover:text-[#C43939]'
-                            : 'bg-[#140404] hover:bg-[#221313] text-white border border-transparent shadow-[0_4px_14px_rgba(20,4,4,0.12)]'
+                            : 'bg-[#1EA846] hover:bg-[#17943B] text-white border border-transparent'
                         } ${isJustAdded ? 'mora-pill-morph' : ''}`}
                       >
                         {mod.pending ? (
@@ -797,7 +797,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                           </>
                         ) : (
                           <>
-                            <Plus className="w-3.5 h-3.5 stroke-[2.6] text-[#2ac852]" />
+                            <Plus className="w-3.5 h-3.5 stroke-[2.6]" />
                             <span>Add</span>
                           </>
                         )}

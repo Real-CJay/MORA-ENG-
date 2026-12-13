@@ -598,7 +598,7 @@ test('modules-pages.min.js mounts MoraModulesPages in open Shadow DOM for My Mod
     host.shadowRoot.querySelector('[data-browse-toggle-module="materials"]').click();
     assert.deepEqual(toggledMod, { key: 'materials', add: false });
 
-    // Unjoined semester & un-enrolled module use signature black (#140404) + green (#2ac852) theme
+    // Unjoined semester uses signature black (#140404) + green (#2ac852) theme; per-module + Add keeps solid green (#1EA846)
     window.MoraModulesPages.mount(host, {
       ...baseProps,
       mode: 'browse',
@@ -611,8 +611,8 @@ test('modules-pages.min.js mounts MoraModulesPages in open Shadow DOM for My Mod
     assert.doesNotMatch(joinAllBtn.className, /bg-\[#1EA846\]/, 'Join all modules must not use solid green fill');
     const addModBtn = host.shadowRoot.querySelector('[data-browse-toggle-module="materials"]');
     assert.match(addModBtn.textContent || '', /Add/);
-    assert.match(addModBtn.className, /bg-\[#140404\]/, '+ Add button must use black pill theme');
-    assert.doesNotMatch(addModBtn.className, /bg-\[#1EA846\]/, '+ Add button must not use solid green fill');
+    assert.match(addModBtn.className, /bg-\[#1EA846\]/, 'Per-module + Add button must keep solid green pill theme');
+    assert.doesNotMatch(addModBtn.className, /bg-\[#140404\]/, 'Per-module + Add button must not use black pill fill');
 
     // Guest mode always renders Browse Modules (never My Modules), hides + Add buttons, shows Join semester popup, and opens modules on click
     let guestJoined = 0;

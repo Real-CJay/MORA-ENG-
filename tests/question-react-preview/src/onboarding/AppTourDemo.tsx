@@ -2308,7 +2308,7 @@ export const FirstTimeAppTourDemo: React.FC<{
                           ? 'bg-[#EEF0F3] text-[#6B7280] border border-transparent'
                           : isAdded
                             ? 'bg-white border border-[#D4D8E0] text-[#140404] hover:bg-[#FFF1EE] hover:border-[#E55F45]/40 hover:text-[#C43939]'
-                            : 'bg-[#140404] hover:bg-[#221313] text-white border border-transparent shadow-[0_4px_14px_rgba(20,4,4,0.12)]'
+                            : 'bg-[#1EA846] hover:bg-[#17943B] text-white border border-transparent'
                       } ${showPulseCue ? 'mora-add-pulse' : ''}`}
                     >
                       {isSaving ? (
@@ -2320,7 +2320,7 @@ export const FirstTimeAppTourDemo: React.FC<{
                         </>
                       ) : (
                         <>
-                          <Plus className="w-3.5 h-3.5 stroke-[2.6] text-[#2ac852]" />
+                          <Plus className="w-3.5 h-3.5 stroke-[2.6]" />
                           <span>Add</span>
                         </>
                       )}
