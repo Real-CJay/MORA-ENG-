@@ -9,7 +9,8 @@ import {
   Cpu,
   Layers,
   Check,
-  Plus
+  Plus,
+  AlertTriangle
 } from 'lucide-react';
 
 export type ModulesPageMode = 'modules' | 'browse';
@@ -205,12 +206,31 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
   const [manageMode, setManageMode] = useState(false);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [confirmLeaveSemester, setConfirmLeaveSemester] = useState<{
+    id: string;
+    label: string;
+    enrolledCount: number;
+  } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (mode !== 'modules') setManageMode(false);
+    if (mode !== 'browse') setConfirmLeaveSemester(null);
   }, [mode]);
+
+  useEffect(() => {
+    setConfirmLeaveSemester(null);
+  }, [activeSemesterId]);
+
+  useEffect(() => {
+    if (!confirmLeaveSemester) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setConfirmLeaveSemester(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmLeaveSemester]);
 
   useEffect(() => {
     return () => {
@@ -245,6 +265,8 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
   const totalEnrolledModules = myGroups.reduce((acc, g) => acc + g.modules.length, 0);
   const activeSemesterObj = browseSemesters.find((s) => s.id === activeSemesterId) || browseSemesters[0];
   const needsDepartment = departments.length > 0 && !activeDepartmentId;
+  const enrolledInSemesterCount = browseModules.filter((m) => m.enrolled).length;
+  const hasUnenrolledInSemester = browseModules.some((m) => !m.enrolled);
 
   const isGuest = !signedIn || enrollmentStatus === 'guest';
   const effectiveMode: ModulesPageMode = isGuest ? 'browse' : mode;
@@ -654,41 +676,66 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                 </span>
               </div>
 
-              <button
-                type="button"
-                data-browse-toggle-semester={activeSemesterObj.id}
-                disabled={Boolean(activeSemesterPending) || (!isGuest && !activeSemesterJoined && needsDepartment)}
-                onClick={() => {
-                  if (isGuest) {
-                    (onGuestJoinSemester || onSignIn)();
-                    return;
-                  }
-                  const join = !activeSemesterJoined;
-                  notify(join ? `Joined ${activeSemesterObj.label}` : 'Left semester');
-                  onToggleSemester(activeSemesterObj.id, join);
-                }}
-                className={`px-4 py-2 rounded-[54px] text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 ${
-                  !isGuest && activeSemesterJoined
-                    ? 'bg-white border border-[rgba(0,0,0,0.14)] hover:border-[#C43939] hover:text-[#C43939] text-[#140404]'
-                    : 'bg-[#140404] hover:bg-[#221313] text-white shadow-[0_6px_16px_rgba(20,4,4,0.12)]'
-                }`}
-              >
-                {activeSemesterPending ? (
-                  <span>Saving…</span>
-                ) : isGuest ? (
-                  <>
-                    <Plus className="w-3.5 h-3.5 stroke-[2.6] text-[#2ac852]" />
-                    <span>Join semester</span>
-                  </>
-                ) : activeSemesterJoined ? (
-                  <span>Leave semester</span>
-                ) : (
-                  <>
+              <div className="flex flex-wrap items-center gap-2">
+                {!isGuest && activeSemesterJoined && hasUnenrolledInSemester && !needsDepartment ? (
+                  <button
+                    type="button"
+                    data-browse-join-all={activeSemesterObj.id}
+                    disabled={Boolean(activeSemesterPending)}
+                    onClick={() => {
+                      notify(`Joined all ${activeSemesterObj.label} modules`);
+                      onToggleSemester(activeSemesterObj.id, true);
+                    }}
+                    className="px-4 py-2 rounded-[54px] text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 bg-[#140404] hover:bg-[#221313] text-white shadow-[0_6px_16px_rgba(20,4,4,0.12)]"
+                  >
                     <Plus className="w-3.5 h-3.5 stroke-[2.6] text-[#2ac852]" />
                     <span>Join all modules</span>
-                  </>
-                )}
-              </button>
+                  </button>
+                ) : null}
+
+                <button
+                  type="button"
+                  data-browse-toggle-semester={activeSemesterObj.id}
+                  disabled={Boolean(activeSemesterPending) || (!isGuest && !activeSemesterJoined && needsDepartment)}
+                  onClick={() => {
+                    if (isGuest) {
+                      (onGuestJoinSemester || onSignIn)();
+                      return;
+                    }
+                    if (activeSemesterJoined) {
+                      setConfirmLeaveSemester({
+                        id: activeSemesterObj.id,
+                        label: activeSemesterObj.label,
+                        enrolledCount: enrolledInSemesterCount
+                      });
+                      return;
+                    }
+                    notify(`Joined all ${activeSemesterObj.label} modules`);
+                    onToggleSemester(activeSemesterObj.id, true);
+                  }}
+                  className={`px-4 py-2 rounded-[54px] text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 ${
+                    !isGuest && activeSemesterJoined
+                      ? 'bg-white border border-[rgba(0,0,0,0.14)] hover:border-[#C43939] hover:text-[#C43939] text-[#140404]'
+                      : 'bg-[#140404] hover:bg-[#221313] text-white shadow-[0_6px_16px_rgba(20,4,4,0.12)]'
+                  }`}
+                >
+                  {activeSemesterPending ? (
+                    <span>Saving…</span>
+                  ) : isGuest ? (
+                    <>
+                      <Plus className="w-3.5 h-3.5 stroke-[2.6] text-[#2ac852]" />
+                      <span>Join semester</span>
+                    </>
+                  ) : activeSemesterJoined ? (
+                    <span>Leave semester</span>
+                  ) : (
+                    <>
+                      <Plus className="w-3.5 h-3.5 stroke-[2.6] text-[#2ac852]" />
+                      <span>Join all modules</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           ) : null}
 
@@ -809,6 +856,63 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
             </div>
           )}
         </main>
+      ) : null}
+
+      {/* Leave Semester Confirmation Pop-up */}
+      {confirmLeaveSemester ? (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setConfirmLeaveSemester(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="leave-semester-title"
+            data-leave-semester-dialog=""
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[420px] rounded-[24px] bg-white border border-[rgba(20,4,4,0.1)] shadow-[0_24px_60px_rgba(20,4,4,0.18)] p-6 space-y-4"
+          >
+            <div className="w-11 h-11 rounded-2xl bg-[#FFF1EE] border border-[#C43939]/18 text-[#C43939] flex items-center justify-center">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div className="space-y-1.5">
+              <h2
+                id="leave-semester-title"
+                className="text-[18px] font-semibold tracking-[-0.3px] text-[#140404]"
+              >
+                Leave {confirmLeaveSemester.label}?
+              </h2>
+              <p className="text-[13.5px] leading-relaxed text-[rgba(20,4,4,0.62)]">
+                {confirmLeaveSemester.enrolledCount > 0
+                  ? `Leaving ${confirmLeaveSemester.label} will remove all ${confirmLeaveSemester.enrolledCount} enrolled ${confirmLeaveSemester.enrolledCount === 1 ? 'module' : 'modules'} in this semester from My Modules. Your saved quiz progress and history will always be kept.`
+                  : `Leaving ${confirmLeaveSemester.label} will remove this semester from My Modules. Your saved quiz progress and history will always be kept.`}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                data-leave-semester-cancel=""
+                onClick={() => setConfirmLeaveSemester(null)}
+                className="px-4 py-2 rounded-[54px] bg-white border border-[rgba(0,0,0,0.14)] hover:border-[#140404] text-xs font-semibold text-[#140404] cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-leave-semester-confirm=""
+                onClick={() => {
+                  const target = confirmLeaveSemester;
+                  setConfirmLeaveSemester(null);
+                  notify(`Left ${target.label}`);
+                  onToggleSemester(target.id, false);
+                }}
+                className="px-4 py-2 rounded-[54px] bg-[#C43939] hover:bg-[#A82D2D] text-white text-xs font-semibold cursor-pointer shadow-[0_6px_16px_rgba(196,57,57,0.22)] transition-colors"
+              >
+                Leave semester
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   );

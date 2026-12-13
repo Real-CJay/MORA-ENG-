@@ -112,3 +112,24 @@ test('invalid module-enrollment replies retain confirmed selections and expose r
  }
  f.rows.set('account-a',new Set());await f.api.refresh();assert.equal(f.api.snapshot().ids.length,0);
 });
+
+test('setMany batch-enrolls and batch-removes modules with one readback and reconciles failures',async()=>{
+ const f=fixture();f.switchTo('account-a');await tick();
+ await f.api.set('math',true);
+ const readsBefore=f.reads;
+ const addRes=await f.api.setMany(['math','fluid','mechanics','cs'],true);
+ assert.equal(addRes.ok,true);
+ assert.deepEqual([...f.api.snapshot().ids].sort(),['cs','fluid','math','mechanics']);
+ assert.equal(f.reads-readsBefore,1,'batch enroll should confirm with one readback refresh');
+
+ const remRes=await f.api.setMany(['fluid','mechanics'],false);
+ assert.equal(remRes.ok,true);
+ assert.deepEqual([...f.api.snapshot().ids].sort(),['cs','math']);
+
+ f.fail(true);
+ const failRes=await f.api.setMany(['cs','math'],false);
+ assert.equal(failRes.ok,false);
+ assert.deepEqual([...f.api.snapshot().ids].sort(),['cs','math'],'failed batch delete keeps confirmed selections');
+ assert.ok(f.api.snapshot().error);
+ f.fail(false);
+});

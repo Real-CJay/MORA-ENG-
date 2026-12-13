@@ -100,11 +100,57 @@
     }
     return {ok:confirmed,reason:confirmed?'':status === 'ready'?'CONFIRMATION_FAILED':'FAILED'};
   }
+  async function setMany(moduleIds, shouldEnroll) {
+    if (!config) return {ok:false,reason:'NOT_READY'};
+    syncAccount();
+    if (!owner) return {ok:false,reason:'SIGN_IN'};
+    if (!Array.isArray(moduleIds) || status !== 'ready')
+      return {ok:false,reason:'NOT_READY'};
+    const targets = [...new Set(moduleIds.filter(id =>
+      typeof id === 'string' && /^[a-z][a-z0-9_-]{0,63}$/.test(id) &&
+      ids.has(id) !== shouldEnroll && !pending.has(id)
+    ))];
+    if (!targets.length) return {ok:true};
+    const expectedOwner = owner, expectedGeneration = generation;
+    for (const id of targets) pending.add(id);
+    error = '';
+    notify();
+    const settled = await Promise.all(targets.map(async moduleId => {
+      try {
+        const result = await bounded(shouldEnroll
+          ? config.client.from('user_module_enrollments').insert({user_id:expectedOwner,module_id:moduleId})
+          : config.client.from('user_module_enrollments').delete()
+              .eq('user_id',expectedOwner).eq('module_id',moduleId));
+        if (result?.error && !(shouldEnroll && result.error.code === '23505')) {
+          return {moduleId, error:result.error};
+        }
+        return {moduleId, error:null};
+      } catch (problem) {
+        return {moduleId, error:problem};
+      }
+    }));
+    if (owner !== expectedOwner || generation !== expectedGeneration ||
+        config.userId() !== expectedOwner || config.accountGeneration() !== expectedGeneration)
+      return {ok:false,reason:'ACCOUNT_CHANGED'};
+    for (const id of targets) pending.delete(id);
+    const firstError = settled.find(item => item.error)?.error || null;
+    await refresh();
+    if (owner !== expectedOwner || generation !== expectedGeneration ||
+        config.userId() !== expectedOwner || config.accountGeneration() !== expectedGeneration)
+      return {ok:false,reason:'ACCOUNT_CHANGED'};
+    const confirmed = !firstError && status === 'ready' && targets.every(id => ids.has(id) === shouldEnroll);
+    if (!confirmed) {
+      if (firstError) error = messageFor(firstError);
+      else if (status === 'ready') error = 'Could not confirm enrollment. Try again.';
+      notify();
+    }
+    return {ok:confirmed,reason:confirmed?'':firstError?'FAILED':status === 'ready'?'CONFIRMATION_FAILED':'FAILED'};
+  }
   function configure(options) {
     config = options;
     syncAccount();
     window.addEventListener('mora-auth-ready', refresh);
     refresh();
   }
-  window.MoraEnrollments = {configure,refresh,snapshot,set};
+  window.MoraEnrollments = {configure,refresh,snapshot,set,setMany};
 })();

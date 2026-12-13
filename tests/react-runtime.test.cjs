@@ -519,7 +519,7 @@ test('celebrations.min.js mounts loading and multi-step post-quiz celebration fl
   }
 });
 
-test('modules-pages.min.js mounts MoraModulesPages in open Shadow DOM for My Modules and Browse Modules', () => {
+test('modules-pages.min.js mounts MoraModulesPages in open Shadow DOM for My Modules and Browse Modules', async () => {
   const { window } = new JSDOM('<!doctype html><html><head></head><body><div id="host"></div></body></html>', {
     url: 'https://moraquiz.lk/dashboard',
     runScripts: 'dangerously'
@@ -593,10 +593,48 @@ test('modules-pages.min.js mounts MoraModulesPages in open Shadow DOM for My Mod
     assert.ok(browseBackBtn, 'Signed-in Browse Modules must render a back button to My Modules');
     browseBackBtn.click();
     assert.equal(backed, 1);
+    // Clicking Leave semester opens a warning confirmation dialog before calling onToggleSemester
     host.shadowRoot.querySelector('[data-browse-toggle-semester="sem1"]').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(toggledSem, null, 'Leave semester must show warning confirmation before leaving');
+    const leaveDialog = host.shadowRoot.querySelector('[data-leave-semester-dialog]');
+    assert.ok(leaveDialog, 'Leave semester warning dialog must open');
+    assert.match(leaveDialog.textContent || '', /Leave Semester 1\?/);
+    assert.match(leaveDialog.textContent || '', /remove all 1 enrolled module/);
+    host.shadowRoot.querySelector('[data-leave-semester-cancel]').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(host.shadowRoot.querySelector('[data-leave-semester-dialog]'), null, 'Cancel must close warning dialog');
+    assert.equal(toggledSem, null, 'Cancel must not leave semester');
+
+    host.shadowRoot.querySelector('[data-browse-toggle-semester="sem1"]').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    host.shadowRoot.querySelector('[data-leave-semester-confirm]').click();
+    await new Promise(resolve => setTimeout(resolve, 15));
     assert.deepEqual(toggledSem, { id: 'sem1', join: false });
+    assert.equal(host.shadowRoot.querySelector('[data-leave-semester-dialog]'), null, 'Confirming leave must close warning dialog');
+
     host.shadowRoot.querySelector('[data-browse-toggle-module="materials"]').click();
     assert.deepEqual(toggledMod, { key: 'materials', add: false });
+
+    // Joined semester with an unenrolled module also offers Join all modules beside Leave semester
+    toggledSem = null;
+    window.MoraModulesPages.mount(host, {
+      ...baseProps,
+      mode: 'browse',
+      activeSemesterJoined: true,
+      browseModules: [
+        ...baseProps.browseModules,
+        {
+          id: 'sem1:math::', key: 'math', code: 'MA1014', name: 'Mathematics',
+          semesterId: 'sem1', departmentId: '', streamId: '',
+          solvedQs: 0, totalQs: 10, hasUnits: true, available: true, enrolled: false
+        }
+      ]
+    });
+    const joinRemainingBtn = host.shadowRoot.querySelector('[data-browse-join-all="sem1"]');
+    assert.ok(joinRemainingBtn, 'Joined semester with unenrolled modules should show Join all modules button');
+    joinRemainingBtn.click();
+    assert.deepEqual(toggledSem, { id: 'sem1', join: true });
 
     // Unjoined semester uses signature black (#140404) + green (#2ac852) theme; per-module + Add keeps solid green (#1EA846)
     window.MoraModulesPages.mount(host, {
@@ -741,6 +779,9 @@ test('quiz_app.js defines top-level loadExternalScript and maps array output fro
   assert.match(src, /preloadOnboardingTourBundle[\s\S]*loadExternalScript\('\/vendor\/react-question\/onboarding-tour\.min\.js\?v=\d+'\)/);
   assert.match(src, /preloadOnboardingQuizBundle[\s\S]*loadExternalScript\('\/vendor\/react-question\/onboarding-quiz\.min\.js\?v=\d+'\)/);
   assert.match(src, /function estimateOptionVisualLength\(opt\)/);
+  assert.match(src, /async function toggleSemesterMembership\(semId, join\)/);
+  assert.match(src, /window\.MoraEnrollments\.setMany\(semesterModuleKeys, true\)/);
+  assert.match(src, /window\.MoraEnrollments\.setMany\(keysToRemove, false\)/);
   assert.match(src, /history = \[\{ role: 'assistant', text: hintSummary \}, \.\.\.chatHistory\.slice\(-3\)\]\.slice\(-4\)/);
   assert.match(src, /const builtModules = window\.MoraEnrolledDashboard\.build\(enrollment, source, semesterEnrollment\) \|\| \[\]/);
   assert.match(src, /function isPendingId\(pending, id\)/);
