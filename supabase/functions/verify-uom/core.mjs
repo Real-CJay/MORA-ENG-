@@ -6,6 +6,7 @@ import { deliverWithFailover, escapeHtml } from '../send-email/core.mjs';
 const UOM_EMAIL_RE = /^[a-z0-9._%+-]+@uom\.lk$/i;
 const CODE_RE = /^\d{6}$/;
 const CODE_TTL_MS = 15 * 60 * 1000;
+const VERIFY_DELIVERY_TIMEOUT_MS = 14000;
 
 export function generateSixDigitCode(randomBytes = n => crypto.getRandomValues(new Uint8Array(n))) {
   // Rejection sampling to avoid modulo bias
@@ -171,7 +172,14 @@ export function createVerifyUomHandler({
       }
 
       const message = buildVerificationCodeEmail(uomEmail, code, user.displayName || '');
-      const delivered = await deliverWithFailover(message, mailerUrls, mailerSecret, fetchFn);
+      const delivered = await deliverWithFailover(
+        message,
+        mailerUrls,
+        mailerSecret,
+        fetchFn,
+        Date.now() + VERIFY_DELIVERY_TIMEOUT_MS,
+        codeHash
+      );
       if (!delivered.ok) {
         let retryAfter = 45;
         try {

@@ -177,7 +177,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Try a wrong answer to see how MORA gives calm, instant feedback.',
     cue: 'Click Option A',
     anchorX: 0.78,
-    pointerDelayMs: 950
+    pointerDelayMs: 0
   },
   'q1-check-wrong': {
     chapter: 0,
@@ -188,7 +188,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Submit your choice to see whether you got it right.',
     cue: 'Click Check',
     anchorX: 0.68,
-    pointerDelayMs: 600
+    pointerDelayMs: 0
   },
   'q1-retry': {
     chapter: 0,
@@ -199,7 +199,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Missed one? Notice Januda Ayya stays tucked away until you ask. Tap Try again.',
     cue: 'Click Try again',
     anchorX: 0.62,
-    pointerDelayMs: 1750
+    pointerDelayMs: 0
   },
   'q1-pick-right': {
     chapter: 1,
@@ -210,7 +210,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Dissolution is the continuation of swelling where chains separate in solvent.',
     cue: 'Click Option D',
     anchorX: 0.78,
-    pointerDelayMs: 1000
+    pointerDelayMs: 0
   },
   'q1-check-right': {
     chapter: 1,
@@ -221,7 +221,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Submit Option D to confirm it and score +15 XP.',
     cue: 'Click Check',
     anchorX: 0.68,
-    pointerDelayMs: 600
+    pointerDelayMs: 0
   },
   'q1-open-why': {
     chapter: 1,
@@ -232,7 +232,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Tap Why? anytime to open Januda Ayya with the official explanation.',
     cue: 'Click Why?',
     anchorX: 0.62,
-    pointerDelayMs: 1500
+    pointerDelayMs: 350
   },
   'q1-continue': {
     chapter: 1,
@@ -243,7 +243,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Januda Ayya breaks down the exact reason on the right. Continue to Question 2 when ready.',
     cue: 'Click Continue',
     anchorX: 0.65,
-    pointerDelayMs: 2600
+    pointerDelayMs: 350
   },
   'q2-open-hint': {
     chapter: 2,
@@ -254,7 +254,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Stuck before guessing? Clicking Hint opens Januda Ayya with a yellow clue card.',
     cue: 'Click Hint',
     anchorX: 0.64,
-    pointerDelayMs: 1350
+    pointerDelayMs: 0
   },
   'q2-next-hint': {
     chapter: 2,
@@ -265,7 +265,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Hints reveal progressively so you still get the satisfaction of solving it yourself.',
     cue: 'Click Next hint',
     anchorX: 0.64,
-    pointerDelayMs: 2400
+    pointerDelayMs: 350
   },
   'q2-close-tutor': {
     chapter: 2,
@@ -276,7 +276,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Once both clues make sense, tuck the tutor sidebar away to pick an option.',
     cue: 'Click ×',
     anchorX: 0.55,
-    pointerDelayMs: 2200
+    pointerDelayMs: 350
   },
   'q2-pick-wrong': {
     chapter: 3,
@@ -287,7 +287,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Let’s test a wrong choice to see how Get help breaks down your mistake.',
     cue: 'Click Option B',
     anchorX: 0.78,
-    pointerDelayMs: 1050
+    pointerDelayMs: 0
   },
   'q2-check-wrong': {
     chapter: 3,
@@ -298,7 +298,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Submit Option B to unlock the Get help option below.',
     cue: 'Click Check',
     anchorX: 0.68,
-    pointerDelayMs: 600
+    pointerDelayMs: 0
   },
   'q2-open-help': {
     chapter: 3,
@@ -309,7 +309,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Tap Get help to summon Januda Ayya with quick follow-up questions.',
     cue: 'Click Get help',
     anchorX: 0.62,
-    pointerDelayMs: 1600
+    pointerDelayMs: 0
   },
   'q2-ask-chip': {
     chapter: 3,
@@ -320,7 +320,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Tap a quick prompt chip below the walkthrough — or type your own during real practice.',
     cue: 'Click chip',
     anchorX: 0.62,
-    pointerDelayMs: 2200
+    pointerDelayMs: 350
   },
   'q2-typing': {
     chapter: 3,
@@ -417,8 +417,6 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
   cue,
   anchorX = 0.65,
   pointerReady,
-  pointerDelayMs,
-  paceKey,
   nudgeKey
 }) => {
   const portalRoot = React.useContext(PortalRootContext);
@@ -570,16 +568,23 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
     const foundNow = readEl();
     if (foundNow) {
       const { el, rect } = foundNow;
-      if (rect.top < PREVIEW_BAR_H + 56 || rect.top + rect.height > window.innerHeight - 16) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const scrollBox = el.closest('[data-scroll-container]') as HTMLElement | null;
+      if (scrollBox) {
+        const boxRect = scrollBox.getBoundingClientRect();
+        if (rect.top < boxRect.top + 12) {
+          scrollBox.scrollTop = Math.max(0, scrollBox.scrollTop - (boxRect.top + 16 - rect.top));
+        } else if (rect.top + rect.height > boxRect.bottom - 12) {
+          scrollBox.scrollTop += rect.top + rect.height - (boxRect.bottom - 16);
+        }
       }
     }
+
+    const trackUntil = performance.now() + 380;
 
     const stepFrame = (now: number): boolean => {
       const info = readEl();
       if (!info) {
-        setVisible(false);
-        return false;
+        return now < trackUntil;
       }
       setVisible(true);
       const morph = morphRef.current;
@@ -596,10 +601,11 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
           info.radius,
           info.inSidebar
         );
-        if (rawT < 1) return true;
+        if (rawT < 1 || now < trackUntil) return true;
         morphRef.current = null;
       } else {
         paint(info.rect, info.radius, info.inSidebar);
+        if (now < trackUntil) return true;
       }
       return false;
     };
@@ -619,27 +625,20 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
         morphRef.current = {
           from: { ...currRectRef.current },
           start: performance.now(),
-          duration: 360
+          duration: 300
         };
       } else {
         paint(foundNow.rect, foundNow.radius, foundNow.inSidebar);
       }
-      cancel();
-      rafRef.current = window.requestAnimationFrame(tick);
-    } else {
-      // Retry shortly while animated sidebar or new hint mounts
-      const retry = window.setTimeout(() => {
-        const late = readEl();
-        if (late) {
-          setVisible(true);
-          paint(late.rect, late.radius, late.inSidebar);
-        }
-      }, 120);
-      return () => {
-        cancel();
-        window.clearTimeout(retry);
+    } else if (currRectRef.current) {
+      morphRef.current = {
+        from: { ...currRectRef.current },
+        start: performance.now(),
+        duration: 300
       };
     }
+    cancel();
+    rafRef.current = window.requestAnimationFrame(tick);
 
     const snapScroll = () => {
       if (morphRef.current) {
@@ -666,16 +665,12 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(sync);
-      ro.observe(foundNow.el);
+      if (foundNow?.el) ro.observe(foundNow.el);
       if (cardWrapRef.current) ro.observe(cardWrapRef.current);
     }
 
-    // Re-sync once sidebar entrance animation finishes
-    const settleTimer = window.setTimeout(snapScroll, 380);
-
     return () => {
       cancel();
-      window.clearTimeout(settleTimer);
       window.removeEventListener('wheel', snapScroll);
       window.removeEventListener('touchmove', snapScroll);
       window.removeEventListener('scroll', sync, { capture: true });
@@ -683,7 +678,7 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
       window.removeEventListener('resize', sync);
       ro?.disconnect();
     };
-  }, [targetId, stepKey, pointerReady, readEl, paint, portalRoot]);
+  }, [targetId, stepKey, readEl, paint, portalRoot]);
 
   const node = (
     <div
@@ -751,32 +746,15 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
         ) : null}
       </div>
 
-      {/* Larger, high-contrast floating instruction pop-up card */}
+      {/* Larger, high-contrast floating instruction pop-up card (persistently mounted to glide smoothly) */}
       <div ref={cardWrapRef} className="fixed top-0 left-0 will-change-transform">
         <div
-          key={stepKey}
-          className="mora-popup-in relative rounded-2xl bg-white p-4 sm:p-[18px]"
+          className="relative rounded-2xl bg-white p-4 sm:p-[18px] transition-[border-color,box-shadow] duration-200 ease-out"
           style={{
             border: `1.5px solid ${palette.border}`,
             boxShadow: `0 22px 54px rgba(20,4,4,0.22), 0 0 0 4px ${palette.halo}`
           }}
         >
-          {/* Subtle reading-pace hairline that fills smoothly while pausing before the pointer appears */}
-          {!pointerReady && pointerDelayMs > 0 && paceKey ? (
-            <div
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] rounded-b-[15px] overflow-hidden z-10"
-              style={{ backgroundColor: palette.cueBg }}
-            >
-              <div
-                key={paceKey}
-                className="mora-pace-fill h-full w-full"
-                style={{
-                  backgroundColor: palette.bar,
-                  animationDuration: `${pointerDelayMs}ms`
-                }}
-              />
-            </div>
-          ) : null}
 
           <div
             ref={caretRef}
@@ -818,26 +796,16 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
                 </p>
                 {cue ? (
                   <div className="mt-2.5 min-h-[26px] flex items-center">
-                    {pointerReady ? (
-                      <span
-                        key="quiz-cue-ready"
-                        className="mora-badge-pop inline-flex items-center px-3 py-0.5 rounded-[54px] text-[12px] font-semibold"
-                        style={{
-                          backgroundColor: palette.cueBg,
-                          border: `1px solid ${palette.cueBorder}`,
-                          color: palette.badgeText
-                        }}
-                      >
-                        {cue}
-                      </span>
-                    ) : (
-                      <span
-                        key="quiz-cue-wait"
-                        className="inline-flex items-center px-3 py-0.5 rounded-[54px] bg-[#F5F6F8] border border-[#E5E7EB] text-[11.5px] font-medium text-[#6B7280]"
-                      >
-                        Take a moment…
-                      </span>
-                    )}
+                    <span
+                      className="inline-flex items-center px-3 py-0.5 rounded-[54px] text-[12px] font-semibold transition-colors duration-200"
+                      style={{
+                        backgroundColor: palette.cueBg,
+                        border: `1px solid ${palette.cueBorder}`,
+                        color: palette.badgeText
+                      }}
+                    >
+                      {cue}
+                    </span>
                   </div>
                 ) : null}
               </div>
@@ -1509,7 +1477,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
       {isDemo ? (
         <ClickPromptPointer
           stepKey={guidedId}
-          targetId={!showIntro && !tutorClosing ? activeGuide.targetId : undefined}
+          targetId={!showIntro ? activeGuide.targetId : undefined}
           tone={activeGuide.tone}
           badge={activeGuide.badge}
           headline={activeGuide.headline}
@@ -1653,8 +1621,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
             className="mora-thin-scroll flex-1 overflow-y-auto px-4 sm:px-6 pt-7 pb-32 flex items-start justify-center"
           >
             <article
-              key={currentQ.id}
-              className={`mora-page-fade w-full max-w-[660px] rounded-[24px] bg-white border p-5 sm:p-7 transition-all duration-300 ${cardBorderClass}`}
+              className={`w-full max-w-[660px] rounded-[24px] bg-white border p-5 sm:p-7 transition-all duration-300 ${cardBorderClass}`}
             >
               {/* Meta pills + audio + flag */}
               <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -1797,15 +1764,6 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                 <span>Finish</span>
                 <ArrowRight className="w-3 h-3 text-[#2ac852]" />
               </button>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-[#EAFAEE]"
-              >
-                <span
-                  className="mora-pace-fill block h-full w-full bg-[#1EA846]"
-                  style={{ animationDuration: '2100ms' }}
-                />
-              </span>
             </div>
           ) : null}
 

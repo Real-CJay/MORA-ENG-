@@ -4,7 +4,9 @@
 const APPS_SCRIPT_PREFIX = 'https://script.google.com/macros/s/';
 const DEFAULT_TOLERANCE_SECONDS = 300;
 // Leave headroom for webhook validation, cold starts and the response.
-const DELIVERY_TIMEOUT_MS = 4000;
+const DELIVERY_TIMEOUT_MS = 4600;
+const WEBHOOK_DEDUP_TTL_MS = 5 * 60 * 1000;
+const WEBHOOK_DEDUP_MAX = 200;
 
 export function parseMailerUrls(raw, { allowAnyHttps = false } = {}) {
   const seen = new Set();
@@ -277,12 +279,22 @@ export function buildAuthEmailMessages(payload, supabaseUrl) {
   })];
 }
 
-export async function deliverWithFailover(message, mailerUrls, mailerSecret, fetchFn = fetch, deadline = Date.now() + DELIVERY_TIMEOUT_MS) {
+export async function deliverWithFailover(
+  message,
+  mailerUrls,
+  mailerSecret,
+  fetchFn = fetch,
+  deadline = Date.now() + DELIVERY_TIMEOUT_MS,
+  idempotencyKey = ''
+) {
   let attempts = 0;
   for (const url of mailerUrls) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
-    const budget = Math.max(1, Math.floor(remaining / (mailerUrls.length - attempts)));
+    const remainingUrls = mailerUrls.length - attempts;
+    const budget = attempts === 0 && remainingUrls > 1
+      ? Math.max(1, Math.floor(remaining * 0.75))
+      : Math.max(1, Math.floor(remaining / remainingUrls));
     attempts += 1;
     try {
       const response = await fetchFn(url, {
@@ -295,7 +307,8 @@ export async function deliverWithFailover(message, mailerUrls, mailerSecret, fet
           to: message.to,
           subject: message.subject,
           text: message.text,
-          html: message.html
+          html: message.html,
+          ...(idempotencyKey ? { idempotencyKey } : {})
         })
       });
       if (!response.ok) continue;
@@ -330,16 +343,47 @@ export function createSendEmailHandler({
   fetchFn = fetch,
   now = () => Date.now()
 }) {
+  const processedWebhookIds = new Map();
+  const inFlightWebhookIds = new Map();
+
+  function pruneProcessed(currentNow) {
+    for (const [id, ts] of processedWebhookIds) {
+      if (currentNow - ts > WEBHOOK_DEDUP_TTL_MS) processedWebhookIds.delete(id);
+    }
+    while (processedWebhookIds.size > WEBHOOK_DEDUP_MAX) {
+      const oldest = processedWebhookIds.keys().next().value;
+      if (oldest === undefined) break;
+      processedWebhookIds.delete(oldest);
+    }
+  }
+
   return async function handleSendEmail(request) {
     if (request.method !== 'POST') {
       return jsonResponse({ error: { http_code: 405, message: 'Method not allowed.' } }, 405);
     }
 
+    const currentNow = now();
     const deadline = Date.now() + DELIVERY_TIMEOUT_MS;
     const rawBody = await request.text();
-    const verified = await verifyStandardWebhook(rawBody, request.headers, hookSecret, now());
+    const verified = await verifyStandardWebhook(rawBody, request.headers, hookSecret, currentNow);
     if (!verified.ok) {
       return jsonResponse({ error: { http_code: 401, message: 'Unauthorized webhook request.' } }, 401);
+    }
+
+    const webhookId = getHeader(request.headers, 'webhook-id').trim();
+    if (webhookId) {
+      pruneProcessed(currentNow);
+      const seenAt = processedWebhookIds.get(webhookId);
+      if (seenAt !== undefined && currentNow - seenAt <= WEBHOOK_DEDUP_TTL_MS) {
+        return jsonResponse({}, 200);
+      }
+      const existingFlight = inFlightWebhookIds.get(webhookId);
+      if (existingFlight) {
+        const ok = await existingFlight;
+        return ok
+          ? jsonResponse({}, 200)
+          : jsonResponse({ error: { http_code: 500, message: 'Email delivery is temporarily unavailable. Please try again shortly.' } }, 500);
+      }
     }
 
     let payload;
@@ -360,9 +404,24 @@ export function createSendEmailHandler({
       return jsonResponse({ error: { http_code: 400, message: 'Missing recipient email.' } }, 400);
     }
 
-    const results = await Promise.all(messages.map(message =>
-      deliverWithFailover(message, mailerUrls, mailerSecret, fetchFn, deadline)));
-    if (results.some(result => !result.ok)) {
+    const deliveryPromise = (async () => {
+      const results = await Promise.all(messages.map(message =>
+        deliverWithFailover(message, mailerUrls, mailerSecret, fetchFn, deadline, webhookId)));
+      const allOk = !results.some(result => !result.ok);
+      if (allOk && webhookId) {
+        processedWebhookIds.set(webhookId, now());
+      }
+      return allOk;
+    })();
+    if (webhookId) inFlightWebhookIds.set(webhookId, deliveryPromise);
+
+    let allOk = false;
+    try {
+      allOk = await deliveryPromise;
+    } finally {
+      if (webhookId) inFlightWebhookIds.delete(webhookId);
+    }
+    if (!allOk) {
       return jsonResponse({
         error: { http_code: 500, message: 'Email delivery is temporarily unavailable. Please try again shortly.' }
       }, 500);

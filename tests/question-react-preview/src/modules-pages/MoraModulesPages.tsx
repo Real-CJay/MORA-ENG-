@@ -861,7 +861,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
       {/* Leave Semester Confirmation Pop-up */}
       {confirmLeaveSemester ? (
         <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="mora-modal-backdrop-in fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClick={() => setConfirmLeaveSemester(null)}
         >
           <div
@@ -870,7 +870,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
             aria-labelledby="leave-semester-title"
             data-leave-semester-dialog=""
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[420px] rounded-[24px] bg-white border border-[rgba(20,4,4,0.1)] shadow-[0_24px_60px_rgba(20,4,4,0.18)] p-6 space-y-4"
+            className="mora-modal-card-in w-full max-w-[420px] rounded-[24px] bg-white border border-[rgba(20,4,4,0.1)] shadow-[0_24px_60px_rgba(20,4,4,0.18)] p-6 space-y-4"
           >
             <div className="w-11 h-11 rounded-2xl bg-[#FFF1EE] border border-[#C43939]/18 text-[#C43939] flex items-center justify-center">
               <AlertTriangle className="w-5 h-5" />

@@ -416,6 +416,7 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
   const [otpCode, setOtpCode] = useState<string>('');
 
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const submittingRef = React.useRef<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(initialError);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
@@ -445,6 +446,8 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
   };
 
   const runAction = async (action: () => Promise<string | void> | string | void, status: string) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setErrorMsg(null);
     setStatusMsg(null);
     setIsSubmitting(true);
@@ -457,11 +460,14 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
       setErrorMsg(error instanceof Error ? error.message : 'Please try again.');
       if (error && typeof error === 'object' && 'cooldown' in error && error.cooldown) setCooldown(typeof error.cooldown === 'number' ? Math.ceil(error.cooldown) : 45);
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
 
   const requestSignupCode = async (displayName: string, address: string, chosenBatch: BatchOption) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setErrorMsg(null);
     setStatusMsg(null);
     setIsSubmitting(true);
@@ -480,13 +486,14 @@ export const MoraSignIn: React.FC<MoraSignInProps> = ({
       setErrorMsg(error instanceof Error ? error.message : 'Please try again.');
       if (error && typeof error === 'object' && 'cooldown' in error && error.cooldown) setCooldown(typeof error.cooldown === 'number' ? Math.ceil(error.cooldown) : 45);
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (unavailable) return;
+    if (unavailable || isSubmitting || submittingRef.current) return;
     const address = email.trim();
 
     if (mode === 'forgot') {

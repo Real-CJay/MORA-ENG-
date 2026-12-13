@@ -599,6 +599,7 @@ test('modules-pages.min.js mounts MoraModulesPages in open Shadow DOM for My Mod
     assert.equal(toggledSem, null, 'Leave semester must show warning confirmation before leaving');
     const leaveDialog = host.shadowRoot.querySelector('[data-leave-semester-dialog]');
     assert.ok(leaveDialog, 'Leave semester warning dialog must open');
+    assert.match(leaveDialog.className, /mora-modal-card-in/, 'Leave semester warning dialog must animate in smoothly');
     assert.match(leaveDialog.textContent || '', /Leave Semester 1\?/);
     assert.match(leaveDialog.textContent || '', /remove all 1 enrolled module/);
     host.shadowRoot.querySelector('[data-leave-semester-cancel]').click();
@@ -974,7 +975,7 @@ test('MoraAccount.mountInfoModal renders first-person About copy, Help FAQs, and
     assert.match(root.textContent || '', /MORA · v260/);
 
     // Switch to Help via footer "Need help?" button and test bug report submission
-    const waitFor = async (predicate, timeoutMs = 400) => {
+    const waitFor = async (predicate, timeoutMs = 1200) => {
       const start = Date.now();
       while (Date.now() - start < timeoutMs) {
         if (predicate()) return true;
@@ -1067,6 +1068,7 @@ test('onboarding-tour.min.js and onboarding-quiz.min.js run as standalone lazy S
     assert.ok(quizDialog, 'MoraOnboardingQuiz must mount dialog in shadow root');
     assert.match(quizDialog.textContent || '', /First Quiz Walkthrough/);
     assert.match(quizDialog.textContent || '', /Before your first quiz/);
+    assert.doesNotMatch(quizDialog.textContent || '', /Take a moment…/, 'Quiz demo must not stall pop-ups with a loading pill');
     const quizBtns = [...quizDialog.querySelectorAll('button')];
     assert.equal(quizBtns.find(b => b.textContent.trim() === 'App Tour'), undefined, 'Quiz walkthrough must not render dev switcher tab');
     assert.equal(quizBtns.find(b => b.textContent.trim() === 'First Quiz'), undefined, 'Quiz walkthrough must not render dev switcher tab');

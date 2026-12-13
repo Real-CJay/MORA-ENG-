@@ -83,6 +83,34 @@
   animation: moraPillMorph 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes moraModalBackdropIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes moraModalCardIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.955);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mora-modal-backdrop-in {
+  animation: moraModalBackdropIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mora-modal-card-in {
+  animation: moraModalCardIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :host *,
   :host *::before,

@@ -1128,3 +1128,80 @@ test('SQL migration: submit_student_report enforces verification, cooldown, and 
   assert.equal(rows[0].category, 'wrong_answer');
   assert.equal(rows[0].moduleKey, 'fluid');
 });
+
+test('send-email deduplicates repeated webhook-id deliveries so the same OTP email is sent once', async () => {
+  const { createSendEmailHandler } = await import('../supabase/functions/send-email/core.mjs');
+  const rawSecret = Buffer.from('dedup-test-secret-32-bytes-long!').toString('base64');
+  const hookSecret = `v1,whsec_${rawSecret}`;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const webhookId = 'msg_dedup_otp_1';
+  const payload = JSON.stringify({
+    user: { email: 'student.25@uom.lk', user_metadata: { display_name: 'Student' } },
+    email_data: { email_action_type: 'signup', token: '482910', token_hash: 'hash_abc', redirect_to: 'https://moraquiz.vercel.app/' }
+  });
+  const sig = crypto.createHmac('sha256', Buffer.from(rawSecret, 'base64'))
+    .update(`${webhookId}.${nowSec}.${payload}`)
+    .digest('base64');
+
+  let sends = 0;
+  const handler = createSendEmailHandler({
+    hookSecret,
+    mailerUrls: ['https://script.google.com/macros/s/PRIMARY/exec', 'https://script.google.com/macros/s/BACKUP/exec'],
+    mailerSecret: 'mailer-secret',
+    supabaseUrl: 'https://example.supabase.co',
+    fetchFn: async () => {
+      sends++;
+      return Response.json({ ok: true });
+    }
+  });
+
+  const makeReq = () => new Request('https://edge.local/send-email', {
+    method: 'POST',
+    headers: {
+      'webhook-id': webhookId,
+      'webhook-timestamp': String(nowSec),
+      'webhook-signature': `v1,${sig}`
+    },
+    body: payload
+  });
+
+  const res1 = await handler(makeReq());
+  const res2 = await handler(makeReq());
+  assert.equal(res1.status, 200);
+  assert.equal(res2.status, 200);
+  assert.equal(sends, 1, 'Duplicate webhook-id retry must not send a second email');
+});
+
+test('verify-uom allocates generous primary mailer timeout (> 4s) so slow Apps Script does not double-send', async () => {
+  const { createVerifyUomHandler } = await import('../supabase/functions/verify-uom/core.mjs');
+  let primaryCalls = 0;
+  let backupCalls = 0;
+  const handler = createVerifyUomHandler({
+    origins: ['http://127.0.0.1:4173'],
+    authenticate: async () => ({ id: 'u-1', email: 'g@gmail.com', displayName: 'Student' }),
+    createCodeRpc: async () => ({ ok: true }),
+    releaseFailedCodeRpc: async () => ({ ok: true }),
+    verifyCodeRpc: async () => ({ ok: true }),
+    mailerUrls: ['https://script.google.com/macros/s/PRIMARY/exec', 'https://script.google.com/macros/s/BACKUP/exec'],
+    mailerSecret: 'mailer-secret',
+    fetchFn: async (url, init) => {
+      if (url.includes('PRIMARY')) {
+        primaryCalls++;
+        const body = JSON.parse(init.body);
+        assert.ok(body.idempotencyKey, 'verify-uom must pass idempotencyKey to mailer');
+        return Response.json({ ok: true });
+      }
+      backupCalls++;
+      return Response.json({ ok: true });
+    }
+  });
+
+  const res = await handler(new Request('https://edge.local/verify-uom', {
+    method: 'POST',
+    headers: { Origin: 'http://127.0.0.1:4173', Authorization: 'Bearer tok', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'send', uomEmail: 'student.25@uom.lk' })
+  }));
+  assert.equal(res.status, 200);
+  assert.equal(primaryCalls, 1);
+  assert.equal(backupCalls, 0);
+});

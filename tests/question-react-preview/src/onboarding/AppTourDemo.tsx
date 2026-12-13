@@ -1018,6 +1018,183 @@ const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
   return typeof document !== 'undefined' ? createPortal(overlayContent, portalRoot || document.body) : overlayContent;
 };
 
+const DemoPlatformFootprint: React.FC<{
+  paper?: boolean;
+  selected: boolean;
+  accent: string;
+  deep: string;
+  rim: string;
+  tint: string;
+}> = ({ paper = false, selected, accent, deep, rim, tint }) => {
+  const glyph = paper
+    ? 'M-7-9H3l4 4V9H-7ZM3-9v4h4M-3 1h6m-6 4h6'
+    : 'M-9 6h7l2 3 2-3h7V-7H3L0-4l-3-3h-6ZM0-4V9';
+  return (
+    <span className="demo-path-footprint block flex-shrink-0">
+      <svg
+        viewBox="0 0 142 100"
+        aria-hidden="true"
+        focusable="false"
+        className="block w-[108px] h-[76px] sm:w-[126px] sm:h-[88px] overflow-visible transition-all duration-200"
+        style={{
+          opacity: selected ? 1 : 0.62,
+          filter: selected ? 'saturate(1.08)' : 'saturate(0.55) brightness(1.06)'
+        }}
+      >
+        <ellipse
+          cx="72"
+          cy="78"
+          rx="59"
+          ry="11"
+          fill="#19191916"
+          style={{
+            transformBox: 'fill-box',
+            transformOrigin: 'center',
+            transform: selected ? 'scale(1.06, 0.92)' : 'scale(1)',
+            opacity: selected ? 0.68 : 1
+          }}
+        />
+        {selected ? (
+          <>
+            <ellipse cx="71" cy="56" rx="68" ry="36" fill={`${accent}26`} stroke={`${accent}55`} strokeWidth="3" />
+            <ellipse cx="71" cy="56" rx="63" ry="33" fill="none" stroke={accent} strokeWidth="3" />
+          </>
+        ) : null}
+        <g
+          style={{
+            transformBox: 'fill-box',
+            transformOrigin: 'center',
+            transform: selected ? 'translateY(-5px) scale(1.04)' : 'translateY(0) scale(1)',
+            transition: 'transform 260ms cubic-bezier(0.22, 0.8, 0.3, 1)'
+          }}
+        >
+          <path d="M15 53h112v11c0 15-25 27-56 27S15 79 15 64Z" fill={deep} />
+          <path d="M15 57 36 65l-4 16q-17-7-17-17Zm82 16 30-16v7q0 11-22 20Z" fill={rim} opacity="0.46" />
+          <ellipse cx="71" cy="53" rx="56" ry="29" fill={accent} />
+          <ellipse cx="71" cy="48" rx="47" ry="23" fill={rim} />
+          <ellipse cx="71" cy="47" rx="37" ry="17" fill={selected ? '#FFFFFF' : tint} />
+          <ellipse cx="71" cy="47" rx="42" ry="20" fill="none" stroke="#FFFFFF" strokeWidth="2.5" strokeDasharray="33 5" />
+          <path
+            d={glyph}
+            transform="translate(71 47)"
+            fill="none"
+            stroke={deep}
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
+      </svg>
+    </span>
+  );
+};
+
+const DemoStudyPathTrack: React.FC<{
+  items: { id: string; title: string; detail: string }[];
+  selectedIdx: number;
+  onSelect: (idx: number) => void;
+  paper?: boolean;
+  accent: string;
+  deep: string;
+  rim: string;
+  tint: string;
+}> = ({ items, selectedIdx, onSelect, paper = false, accent, deep, rim, tint }) => {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const pathRef = useRef<SVGPathElement | null>(null);
+  const bends = ['12%', '4%', '20%', '26%'];
+
+  const drawConnector = useCallback(() => {
+    const track = trackRef.current;
+    const svgPath = pathRef.current;
+    if (!track || !svgPath || !track.isConnected) return;
+    const frame = track.getBoundingClientRect();
+    const footprints = [...track.querySelectorAll<HTMLElement>('.demo-path-footprint')];
+    const points = footprints.map((el) => {
+      const box = el.getBoundingClientRect();
+      return [box.left + box.width / 2 - frame.left, box.top + box.height * 0.55 - frame.top] as const;
+    });
+    if (points.length < 2) return;
+    const segments = points
+      .slice(1)
+      .map(([x, y], i) => {
+        const [px, py] = points[i];
+        const mid = (y + py) / 2;
+        return `C ${px} ${mid}, ${x} ${mid}, ${x} ${y}`;
+      })
+      .join(' ');
+    svgPath.setAttribute('d', `M ${points[0].join(' ')} ${segments}`);
+  }, []);
+
+  useLayoutEffect(() => {
+    drawConnector();
+    if (typeof window === 'undefined' || typeof window.ResizeObserver !== 'function' || !trackRef.current) return;
+    const ro = new window.ResizeObserver(drawConnector);
+    ro.observe(trackRef.current);
+    return () => ro.disconnect();
+  }, [drawConnector, items.length, paper]);
+
+  return (
+    <div ref={trackRef} className="relative isolate w-full pt-7 pb-2">
+      {items.length > 1 ? (
+        <svg className="absolute inset-0 -z-10 w-full h-full pointer-events-none" aria-hidden="true">
+          <path
+            ref={pathRef}
+            fill="none"
+            stroke={rim}
+            strokeWidth="2"
+            strokeDasharray="3 8"
+            strokeLinecap="round"
+          />
+        </svg>
+      ) : null}
+      <ol className="m-0 p-0 list-none space-y-1.5">
+        {items.map((item, idx) => {
+          const isSelected = idx === selectedIdx;
+          return (
+            <li key={item.id} style={{ paddingLeft: bends[idx % bends.length] }} className="pr-2">
+              <button
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onSelect(idx)}
+                className="group grid grid-cols-[108px_minmax(0,1fr)] sm:grid-cols-[126px_minmax(0,1fr)] gap-3.5 sm:gap-5 items-center text-left w-full max-w-[380px] py-1 cursor-pointer bg-transparent border-0"
+              >
+                <div className="relative flex items-center justify-center">
+                  {isSelected ? (
+                    <JanudaMascot
+                      className="w-[46px] h-[46px] absolute -top-9 left-1/2 -translate-x-1/2 z-10 mora-float-gentle pointer-events-none"
+                      showSparkles={false}
+                      showShadow={false}
+                    />
+                  ) : null}
+                  <DemoPlatformFootprint
+                    paper={paper}
+                    selected={isSelected}
+                    accent={accent}
+                    deep={deep}
+                    rim={rim}
+                    tint={tint}
+                  />
+                </div>
+                <span className="min-w-0">
+                  <strong
+                    className="block text-[15px] sm:text-[16px] leading-snug truncate transition-colors"
+                    style={{ color: isSelected ? deep : '#555861' }}
+                  >
+                    {item.title}
+                  </strong>
+                  <small className="block text-[12.5px] leading-snug text-[#666666] tabular-nums">
+                    {item.detail}
+                  </small>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+};
+
 // ============================================================================
 // 4. DEMO 1 — FIRST-TIME APP TOUR (DROP-IN MASCOT + SMART PRACTICE + SPOTLIGHTS)
 // ============================================================================
@@ -2337,70 +2514,80 @@ export const FirstTimeAppTourDemo: React.FC<{
       ) : null}
 
       {/* ===============================================================
-          PAGE 4: MODULE DETAIL (TOPIC MASTERY & EXAM ARCHIVES PREVIEW)
+          PAGE 4: MODULE DETAIL (REAL STUDYPATHVIEW STRUCTURE)
       =============================================================== */}
       {page === 'module-detail' ? (
-        <main className="mora-page-fade max-w-[1060px] mx-auto px-5 sm:px-6 pt-6 space-y-4">
-          <button
-            type="button"
-            onClick={handleReturnToMyModules}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[54px] bg-white border border-[#E5E7EB] hover:border-[#140404] text-xs font-semibold text-[rgba(20,4,4,0.68)] hover:text-[#140404] transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to My Modules</span>
-          </button>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Left Module Summary Card */}
-            <aside className="lg:col-span-4 rounded-[24px] bg-white border border-[#EAECEF] p-5 sm:p-6 space-y-4">
-              <div
-                className="w-14 h-14 rounded-2xl flex items-center justify-center border"
-                style={{
-                  backgroundColor: activeModule.softBg,
-                  borderColor: `${activeModule.accent}30`
-                }}
+        <main className="mora-page-fade max-w-[1100px] mx-auto px-5 sm:px-6 pt-5 pb-8">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(240px,0.82fr)_minmax(0,1fr)] gap-6 lg:gap-10 items-start">
+            {/* Left Sticky Module Summary Column (matching StudyPathView) */}
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={handleReturnToMyModules}
+                aria-label="Back to My Modules"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[54px] bg-white border border-[#E5E7EB] hover:border-[#140404] text-xs font-semibold text-[rgba(20,4,4,0.68)] hover:text-[#140404] transition-colors cursor-pointer"
               >
-                <ModuleIcon
-                  id={activeModule.id}
-                  className="w-7 h-7"
-                  style={{ color: activeModule.accent }}
-                />
-              </div>
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to My Modules</span>
+              </button>
 
-              <div className="space-y-1.5">
-                <span className="inline-block text-[11px] font-mono font-semibold text-[rgba(20,4,4,0.46)]">
-                  {activeModule.code} &middot; Semester 1
-                </span>
-                <h1 className="text-[22px] sm:text-[24px] font-bold tracking-[-0.5px] text-[#140404] leading-tight">
-                  {activeModule.name}
-                </h1>
-                <p className="text-[13px] leading-relaxed text-[rgba(20,4,4,0.56)]">
-                  {activeModule.subtitle}
-                </p>
-              </div>
+              <aside className="rounded-[24px] bg-white border border-[#D3D7DE] shadow-[0_4px_18px_rgba(30,45,75,0.05)] p-6 sm:p-7 space-y-4">
+                <div
+                  className="w-16 h-16 rounded-2xl flex items-center justify-center border"
+                  style={{
+                    backgroundColor: activeModule.softBg,
+                    borderColor: `${activeModule.accent}30`
+                  }}
+                >
+                  <ModuleIcon
+                    id={activeModule.id}
+                    className="w-8 h-8"
+                    style={{ color: activeModule.accent }}
+                  />
+                </div>
 
-              <div className="pt-3 border-t border-[#F1F2F5] flex flex-wrap items-center gap-4 text-xs font-medium text-[rgba(20,4,4,0.62)]">
-                <span className="inline-flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5 text-[#008A5E]" />
-                  <span>{activeModule.topicCount} Topics</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-[#140404]" />
-                  <span>{activeModule.paperCount} Complete papers</span>
-                </span>
-              </div>
-            </aside>
+                <div className="space-y-1.5">
+                  <span className="inline-block text-[11px] font-mono font-semibold text-[rgba(20,4,4,0.46)]">
+                    {activeModule.code} &middot; Semester 1
+                  </span>
+                  <h1 className="text-[26px] sm:text-[28px] font-bold tracking-[-0.025em] text-[#191919] leading-[1.18]">
+                    {activeModule.name}
+                  </h1>
+                  <p className="text-[13.5px] leading-relaxed text-[#666666]">
+                    {activeModule.subtitle}
+                  </p>
+                </div>
 
-            {/* Right Stepping-Stone Path & Exam Archives Preview Card */}
+                <dl className="pt-4 border-t border-[#E5E5E5] flex flex-wrap items-center gap-x-5 gap-y-2 text-[13.5px]">
+                  <div className="flex items-center gap-1.5">
+                    <BookOpen className="w-4 h-4" style={{ color: activeModule.accent }} />
+                    <dd className="font-semibold text-[#191919] tabular-nums">{activeModule.topicCount}</dd>
+                    <dt className="text-[#555555] text-[13px]">Topics</dt>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <FileText className="w-4 h-4" style={{ color: activeModule.accent }} />
+                    <dd className="font-semibold text-[#191919] tabular-nums">{activeModule.paperCount}</dd>
+                    <dt className="text-[#555555] text-[13px]">Complete papers</dt>
+                  </div>
+                </dl>
+              </aside>
+            </div>
+
+            {/* Right Learning Path Column (real StudyPathView mode bar + 3D SVG platforms + bottom dock) */}
             <section
               data-tour="module-path-panel"
-              className="lg:col-span-8 rounded-[24px] bg-white border border-[#EAECEF] p-4 sm:p-5 flex flex-col items-center space-y-3.5 overflow-visible"
+              aria-label="Learning Path"
+              className="rounded-[24px] p-1 sm:p-2 space-y-3 overflow-visible"
             >
-              {/* Segmented Switcher (interactive user click target for Topic Mastery / Exam Archives) */}
+              {/* Real 2-column StudyPathView Mode Toolbar */}
               <div
                 role="tablist"
-                aria-label="Module practice modes"
-                className="relative z-20 inline-flex items-center p-1 rounded-[54px] bg-[#F5F6F8] border border-[#EAECEF]"
+                aria-label="Study mode"
+                className="relative z-20 grid grid-cols-2 gap-1 p-[5px] rounded-[18px] bg-white border-2"
+                style={{
+                  borderColor: `${activeModule.accent}66`,
+                  boxShadow: `0 4px 0 ${activeModule.accent}55`
+                }}
               >
                 <button
                   type="button"
@@ -2408,13 +2595,12 @@ export const FirstTimeAppTourDemo: React.FC<{
                   aria-selected={moduleSubTab === 'mastery'}
                   data-tour="tab-topic-mastery"
                   onClick={() => handleSelectModuleTab('mastery')}
-                  className={`relative px-5 py-1.5 rounded-[54px] text-xs sm:text-[13px] font-semibold transition-all duration-300 cursor-pointer ${
+                  className="relative min-h-[44px] px-3 py-1.5 rounded-[11px] text-[14px] sm:text-[15px] font-semibold transition-all duration-200 cursor-pointer"
+                  style={
                     moduleSubTab === 'mastery'
-                      ? step === 'spot-topic-mastery' && !pointerReady
-                        ? 'bg-white text-[#007A52] shadow-sm ring-[1.5px] ring-[rgba(30,168,70,0.45)]'
-                        : 'bg-white text-[#008A5E] shadow-sm'
-                      : 'text-[rgba(20,4,4,0.52)] hover:text-[#140404]'
-                  }`}
+                      ? { backgroundColor: activeModule.softBg, color: activeModule.accent }
+                      : { backgroundColor: '#FFFFFF', color: '#666666' }
+                  }
                 >
                   Topic Mastery
                 </button>
@@ -2424,15 +2610,16 @@ export const FirstTimeAppTourDemo: React.FC<{
                   aria-selected={moduleSubTab === 'archives'}
                   data-tour="tab-exam-archives"
                   onClick={() => handleSelectModuleTab('archives')}
-                  className={`relative px-5 py-1.5 rounded-[54px] text-xs sm:text-[13px] font-semibold transition-all duration-300 cursor-pointer ${
-                    moduleSubTab === 'archives'
-                      ? step === 'spot-exam-archives'
-                        ? 'bg-white text-[#140404] shadow-sm ring-[1.5px] ring-[rgba(20,4,4,0.2)]'
-                        : 'bg-white text-[#140404] shadow-sm'
-                      : step === 'spot-topic-mastery' && pointerReady
-                        ? 'mora-add-pulse bg-white text-[#008A5E] ring-[1.5px] ring-[#1EA846]'
-                        : 'text-[rgba(20,4,4,0.52)] hover:text-[#140404]'
+                  className={`relative min-h-[44px] px-3 py-1.5 rounded-[11px] text-[14px] sm:text-[15px] font-semibold transition-all duration-200 cursor-pointer ${
+                    moduleSubTab !== 'archives' && step === 'spot-topic-mastery' && pointerReady
+                      ? 'mora-add-pulse ring-[1.5px] ring-[#1EA846]'
+                      : ''
                   }`}
+                  style={
+                    moduleSubTab === 'archives'
+                      ? { backgroundColor: activeModule.softBg, color: activeModule.accent }
+                      : { backgroundColor: '#FFFFFF', color: '#666666' }
+                  }
                 >
                   <span>Exam Archives</span>
                   {step === 'spot-topic-mastery' && pointerReady ? (
@@ -2442,162 +2629,90 @@ export const FirstTimeAppTourDemo: React.FC<{
               </div>
 
               {moduleSubTab === 'mastery' ? (
-                <div key="tab-mastery" className="mora-page-fade w-full flex flex-col items-center">
-                  {/* Extra top padding guarantees the floating mascot is never clipped */}
-                  <div className="w-full max-w-[360px] flex flex-col items-center pt-8 pb-1 px-4">
-                    {displayedTopics.map((topic, idx) => {
-                      const isSelected = idx === selectedTopicIdx;
-                      const offsetClass = stoneOffsets[idx % stoneOffsets.length];
-                      return (
-                        <div key={topic.id} className="flex flex-col items-center w-full">
-                          {idx > 0 ? (
-                            <div
-                              aria-hidden="true"
-                              className="h-3.5 border-l-2 border-dashed border-[#D6DCE2]"
-                            />
-                          ) : null}
+                <div className="space-y-3">
+                  <DemoStudyPathTrack
+                    items={displayedTopics.map((t) => ({
+                      id: t.id,
+                      title: t.name,
+                      detail: `${t.questions} questions`
+                    }))}
+                    selectedIdx={selectedTopicIdx}
+                    onSelect={(idx) => {
+                      playMoraSound('tap');
+                      setSelectedTopicIdx(idx);
+                    }}
+                    accent={activeModule.accent}
+                    deep={activeModule.accent}
+                    rim={`${activeModule.accent}66`}
+                    tint={activeModule.softBg}
+                  />
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              playMoraSound('tap');
-                              setSelectedTopicIdx(idx);
-                            }}
-                            className={`group flex items-center gap-4 w-full max-w-[290px] cursor-pointer transition-transform duration-200 ${offsetClass}`}
-                          >
-                            <div className="relative flex items-center justify-center flex-shrink-0">
-                              {isSelected ? (
-                                <JanudaMascot
-                                  className="w-[44px] h-[44px] absolute -top-8 z-10 mora-float-gentle"
-                                  showSparkles={false}
-                                  showShadow={false}
-                                />
-                              ) : null}
-                              <div
-                                className={`w-[58px] h-[34px] rounded-[50%] flex items-center justify-center border-2 transition-all ${
-                                  isSelected
-                                    ? 'bg-[#00996B] border-[#007D56] shadow-[0_4px_0_#006B49,0_8px_16px_rgba(0,138,94,0.22)] scale-105'
-                                    : 'bg-[#E3F3ED] border-[#B8DDD0] shadow-[0_3px_0_#C2DDD4] group-hover:bg-[#D2ECE2]'
-                                }`}
-                              >
-                                <BookOpen
-                                  className={`w-3.5 h-3.5 ${
-                                    isSelected ? 'text-white' : 'text-[#007D56]/75'
-                                  }`}
-                                />
-                              </div>
-                            </div>
-
-                            <div className="text-left min-w-0 flex-1">
-                              <div
-                                className={`text-[13.5px] leading-snug truncate ${
-                                  isSelected
-                                    ? 'font-bold text-[#140404]'
-                                    : 'font-medium text-[rgba(20,4,4,0.68)] group-hover:text-[#140404]'
-                                }`}
-                              >
-                                {topic.name}
-                              </div>
-                              <div className="text-[11px] text-[rgba(20,4,4,0.45)] tabular-nums">
-                                {topic.questions} questions
-                              </div>
-                            </div>
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Read-only unit overview strip (no quiz launch in Demo 1) */}
-                  <div className="mt-3.5 w-full rounded-2xl bg-[#F8FAF9] border border-[#E6ECE9] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="min-w-0 text-left">
-                      <div className="text-[13.5px] font-bold text-[#140404] truncate">
+                  {/* Real StudyPathView bottom action dock */}
+                  <div className="rounded-[24px] bg-white border border-[#EAECEF] shadow-[0_8px_28px_rgba(30,45,75,0.09)] px-5 py-4 text-center space-y-2.5">
+                    <div>
+                      <h3 className="text-[18px] font-bold text-[#191919] leading-snug">
                         {(displayedTopics[selectedTopicIdx] ?? displayedTopics[0])?.name}
-                      </div>
-                      <div className="text-[11.5px] text-[rgba(20,4,4,0.5)]">
-                        Unit {selectedTopicIdx + 1} of {activeModule.topicCount} &middot; Tap any
-                        stone to browse
-                      </div>
+                      </h3>
+                      <p className="text-[13px] text-[#666666] mt-0.5 tabular-nums">
+                        {(displayedTopics[selectedTopicIdx] ?? displayedTopics[0])?.questions} questions &middot; Unit{' '}
+                        {selectedTopicIdx + 1} of {activeModule.topicCount}
+                      </p>
                     </div>
-                    <span className="px-3.5 py-1.5 rounded-[54px] bg-[#EAFAEE] border border-[#C6EED2] text-[#008A5E] text-xs font-semibold tabular-nums whitespace-nowrap flex-shrink-0 inline-flex items-center gap-1.5">
-                      <BookOpen className="w-3.5 h-3.5" />
-                      <span>
-                        {(displayedTopics[selectedTopicIdx] ?? displayedTopics[0])?.questions}{' '}
-                        questions
-                      </span>
-                    </span>
+                    <div
+                      className="w-full min-h-[44px] rounded-full text-white text-[13.5px] font-semibold inline-flex items-center justify-center"
+                      style={{
+                        backgroundColor: activeModule.accent,
+                        boxShadow: `inset 0 -3px rgba(25,25,25,0.22), 0 3px 14px ${activeModule.accent}38`
+                      }}
+                    >
+                      Practice Unit {selectedTopicIdx + 1}
+                    </div>
                   </div>
                 </div>
               ) : (
-                <div key="tab-archives" className="mora-page-fade w-full flex flex-col">
-                  <div className="w-full space-y-2 pt-1">
-                    {displayedPapers.map((paper, idx) => {
-                      const isSelected = idx === selectedPaperIdx;
-                      return (
-                        <button
-                          key={paper.id}
-                          type="button"
-                          onClick={() => {
-                            playMoraSound('tap');
-                            setSelectedPaperIdx(idx);
-                          }}
-                          className={`w-full text-left rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 transition-all cursor-pointer min-w-0 ${
-                            isSelected
-                              ? 'bg-[#F8FAF9] border-[#B6E8C6] shadow-[0_4px_12px_rgba(20,4,4,0.04)]'
-                              : 'bg-white border-[#EAECEF] hover:border-[#D4D8E0]'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className="w-9 h-9 rounded-xl flex items-center justify-center border flex-shrink-0"
-                              style={{
-                                backgroundColor: activeModule.softBg,
-                                borderColor: `${activeModule.accent}2B`
-                              }}
-                            >
-                              <FileText
-                                className="w-4 h-4"
-                                style={{ color: activeModule.accent }}
-                              />
-                            </span>
-                            <div className="min-w-0">
-                              <div className="text-[13.5px] font-semibold text-[#140404] truncate">
-                                {paper.label}
-                              </div>
-                              <div className="text-[11.5px] text-[rgba(20,4,4,0.48)] truncate">
-                                {paper.detail}
-                              </div>
-                            </div>
-                          </div>
-                          <span
-                            style={{
-                              backgroundColor: isSelected ? activeModule.softBg : '#F5F6F8',
-                              color: isSelected ? activeModule.accent : 'rgba(20,4,4,0.62)'
-                            }}
-                            className="px-3 py-1 rounded-[54px] text-xs font-semibold tabular-nums whitespace-nowrap flex-shrink-0"
-                          >
-                            {paper.questions} Qs
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="space-y-3">
+                  <DemoStudyPathTrack
+                    paper
+                    items={displayedPapers.map((p) => ({
+                      id: p.id,
+                      title: p.label,
+                      detail: `${p.questions} questions · ${p.detail}`
+                    }))}
+                    selectedIdx={selectedPaperIdx}
+                    onSelect={(idx) => {
+                      playMoraSound('tap');
+                      setSelectedPaperIdx(idx);
+                    }}
+                    accent={activeModule.accent}
+                    deep={activeModule.accent}
+                    rim={`${activeModule.accent}66`}
+                    tint={activeModule.softBg}
+                  />
 
-                  {/* Read-only paper overview strip (no quiz launch in Demo 1) */}
-                  <div className="mt-3.5 w-full rounded-2xl bg-[#F8FAF9] border border-[#E6ECE9] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="min-w-0 text-left">
-                      <div className="text-[13.5px] font-bold text-[#140404] truncate">
-                        {activeModule.name} &middot;{' '}
+                  {/* Real Exam Archives bottom action dock */}
+                  <div className="rounded-[24px] bg-white border border-[#EAECEF] shadow-[0_8px_28px_rgba(30,45,75,0.09)] px-5 py-4 text-center space-y-2.5">
+                    <div>
+                      <h3 className="text-[18px] font-bold text-[#191919] leading-snug">
                         {(displayedPapers[selectedPaperIdx] ?? displayedPapers[0])?.label}
+                      </h3>
+                      <p className="text-[13px] text-[#666666] mt-0.5 tabular-nums">
+                        {(displayedPapers[selectedPaperIdx] ?? displayedPapers[0])?.questions} questions &middot; Full past paper
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div
+                        className="min-h-[44px] rounded-full text-white text-[13px] font-semibold inline-flex items-center justify-center"
+                        style={{
+                          backgroundColor: activeModule.accent,
+                          boxShadow: `inset 0 -3px rgba(25,25,25,0.22)`
+                        }}
+                      >
+                        Practice
                       </div>
-                      <div className="text-[11.5px] text-[rgba(20,4,4,0.5)]">
-                        {(displayedPapers[selectedPaperIdx] ?? displayedPapers[0])?.questions}{' '}
-                        questions &middot; Full past paper
+                      <div className="min-h-[44px] rounded-full bg-white border border-[#D8DCE2] text-[#191919] text-[13px] font-semibold inline-flex items-center justify-center">
+                        Timed Exam
                       </div>
                     </div>
-                    <span className="px-3.5 py-1.5 rounded-[54px] bg-white border border-[#DCE1E7] text-[#140404] text-xs font-semibold whitespace-nowrap flex-shrink-0">
-                      Practice &amp; Exam modes
-                    </span>
                   </div>
                 </div>
               )}
