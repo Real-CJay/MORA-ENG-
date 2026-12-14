@@ -248,6 +248,100 @@ test('account, modules, and question-help bundles execute cleanly against shared
     assert.equal(app.querySelector('[data-path-pane="archives"]').hidden, false);
     assert.ok(pathSelections >= 1, 'StudyPathView should dispatch mora-path-selection');
 
+    // Empty Topic Mastery state renders exact copy and switches to Exam Archives
+    window.MoraStudyUI.unmount(app);
+    window.MoraStudyUI.mountStudyPath(app, {
+      moduleKey: 'math', placementKey: 'sem1/math-empty', label: 'Mathematics', description: 'Synthetic math',
+      artworkHtml: '<svg></svg>', accent: '#db2777', deep: '#a51a57', topicsCount: 0, papersCount: 1,
+      noticeHtml: '',
+      masteryItems: [],
+      archiveItems: [{ key: '2025', label: '2025 Paper', count: 10, detail: '10 questions', actionsHtml: '<button type="button">Start paper</button>' }],
+      archiveActionsHtml: '',
+      memory: { mode: 'mastery' }
+    });
+    const emptyBox = app.querySelector('[data-path-pane="mastery"] .mora-path-empty-mastery');
+    assert.ok(emptyBox, 'StudyPathView mastery empty state did not render');
+    assert.match(emptyBox.textContent, /No topic practice is available yet\./);
+    assert.match(emptyBox.textContent, /Past papers for Mathematics are ready to practise now while topic sets are being prepared\./);
+    const goArchivesBtn = emptyBox.querySelector('.mora-path-empty-cta');
+    assert.ok(goArchivesBtn, 'Go to Exam Archives CTA missing');
+    goArchivesBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    assert.equal(app.querySelector('[data-path-pane="archives"]').hidden, false);
+
+    // Bundled Exam mode (`legacy-exam`) renders paged question-number bar with < > panning
+    const pageNavCalls = [];
+    window.MoraStudyUI.mountQuestionPlayer(app, {
+      kind: 'legacy-exam',
+      pageKey: 'exam-1',
+      subjectLabel: 'Mathematics',
+      paperLabel: '2024 End-Sem',
+      accentColor: '#DB2777',
+      surfaceColor: '#FDF2F8',
+      totalAnswered: 1,
+      totalQuestions: 4,
+      timerText: '12:00',
+      isLowCountdown: false,
+      paused: false,
+      pageIndex: 1,
+      totalPages: 2,
+      pageStart: 3,
+      pageEnd: 4,
+      pagesMeta: [
+        { pageIndex: 0, startNum: 1, endNum: 2, items: [{ id: 'q1', globalNum: 1, answered: true, flagged: false }, { id: 'q2', globalNum: 2, answered: false, flagged: true }] },
+        { pageIndex: 1, startNum: 3, endNum: 4, items: [{ id: 'q3', globalNum: 3, answered: false, flagged: false }, { id: 'q4', globalNum: 4, answered: false, flagged: false }] }
+      ],
+      flagsEnabled: true,
+      questions: [
+        { id: 'q3', globalNum: 3, unitTag: 'Vectors', unitClass: '', year: '2024', isHard: false, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: 'Q3?', bodyHtml: '<div class="q-text">Q3?</div>', options: [{ letter: 'A', html: '1' }, { letter: 'B', html: '2' }] },
+        { id: 'q4', globalNum: 4, unitTag: 'Vectors', unitClass: '', year: '2024', isHard: false, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: 'Q4?', bodyHtml: '<div class="q-text">Q4?</div>', options: [{ letter: 'A', html: '3' }, { letter: 'B', html: '4' }] }
+      ],
+      onTogglePause() {},
+      onSubmitConfirm() {},
+      onGoToPage: (delta, qId) => pageNavCalls.push([delta, qId]),
+      onSelectAnswer() {},
+      onToggleFlag() {},
+      onEnlargeFigure() {}
+    });
+    const initialPills = [...app.querySelectorAll('.mora-exam-qpill')].map(b => b.textContent.trim());
+    assert.deepEqual(initialPills, ['3', '4'], 'Exam top bar should show only current page question numbers');
+    const prevBarBtn = app.querySelector('button[aria-label="Previous page question numbers"]');
+    assert.ok(prevBarBtn && !prevBarBtn.disabled, 'Previous bar arrow should be enabled on page 2');
+    prevBarBtn.click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+    const pannedPills = [...app.querySelectorAll('.mora-exam-qpill')].map(b => b.textContent.trim());
+    assert.deepEqual(pannedPills, ['1', '2'], 'Clicking < arrow should pan bar to previous page numbers');
+    app.querySelectorAll('.mora-exam-qpill')[1].click();
+    assert.deepEqual(pageNavCalls, [[-1, 'q2']], 'Clicking panned pill should navigate to that page and question');
+
+    // Celebrations bundle PaperLaunchTransition uses real Mora logo and module color
+    const celCode = fs.readFileSync(path.join(bundleDir, 'celebrations.min.js'), 'utf8');
+    vm.runInContext(celCode, dom.getInternalVMContext(), { filename: 'celebrations.min.js' });
+    assert.equal(typeof window.MoraCelebrations?.mountPaperLaunch, 'function');
+    const launchHost = window.document.createElement('div');
+    window.document.body.append(launchHost);
+    let swappedCount = 0;
+    window.MoraCelebrations.mountPaperLaunch(launchHost, {
+      mode: 'exam',
+      runId: 1,
+      moduleName: 'Mathematics',
+      moduleCode: 'MA1014',
+      paperLabel: '2024 End-Sem',
+      questionCount: 20,
+      accentColor: '#DB2777',
+      surfaceColor: '#FDF2F8',
+      onMidpointSwap: () => { swappedCount++; },
+      onComplete: () => {}
+    });
+    const launchRoot = launchHost.shadowRoot;
+    assert.ok(launchRoot?.querySelector('img[src="/assets/mora-design/v1/mora-crest.webp"]'), 'PaperLaunchTransition must use real Mora crest logo');
+    const skipLaunchBtn = [...launchRoot.querySelectorAll('button')].find(b => b.textContent.trim() === 'Skip');
+    assert.ok(skipLaunchBtn, 'PaperLaunchTransition must render Skip button');
+    skipLaunchBtn.click();
+    assert.equal(swappedCount, 1, 'Skip must trigger onMidpointSwap once');
+    window.MoraCelebrations.unmount(launchHost);
+    launchHost.remove();
+
     const committed = [];
     let hintOpened = 0;
     const basePractice = {

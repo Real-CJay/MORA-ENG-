@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUNDLE_URL = '/vendor/react-question/celebrations.min.js?v=243';
+  const BUNDLE_URL = '/vendor/react-question/celebrations.min.js?v=270';
   let loadPromise = null;
   let overlayEl = null;
   let overlayEpoch = 0;
@@ -207,12 +207,80 @@
     setTimeout(() => pill.remove(), 1100);
   }
 
+  let paperLaunchRunId = 0;
+
+  function showPaperLaunchTransition(options = {}) {
+    const onSwap = typeof options.onSwap === 'function' ? options.onSwap : null;
+    const onDone = typeof options.onDone === 'function' ? options.onDone : null;
+    if (!interactiveBrowser() || reducedMotion()) {
+      onSwap?.();
+      onDone?.();
+      return false;
+    }
+    const epoch = ++overlayEpoch;
+    const runId = ++paperLaunchRunId;
+    clearAutoHide();
+    const host = ensureOverlay();
+    let swapped = false;
+    let finished = false;
+    let mounted = false;
+
+    const safeSwap = () => {
+      if (swapped) return;
+      swapped = true;
+      onSwap?.();
+    };
+    const safeDone = () => {
+      if (finished) return;
+      finished = true;
+      safeSwap();
+      if (epoch === overlayEpoch) hideAll();
+      onDone?.();
+    };
+
+    const loadGuard = setTimeout(() => {
+      if (!mounted && epoch === overlayEpoch) {
+        safeDone();
+      }
+    }, 950);
+
+    preload().then(api => {
+      clearTimeout(loadGuard);
+      if (epoch !== overlayEpoch || !host.isConnected || finished) return;
+      if (typeof api.mountPaperLaunch !== 'function') {
+        safeDone();
+        return;
+      }
+      mounted = true;
+      api.mountPaperLaunch(host, {
+        mode: options.mode === 'practice' ? 'practice' : 'exam',
+        runId,
+        moduleName: options.moduleName || 'Mora Quiz',
+        moduleCode: options.moduleCode || '',
+        paperLabel: options.paperLabel || '',
+        questionCount: typeof options.questionCount === 'number' ? options.questionCount : undefined,
+        accentColor: options.accentColor || '#3B5BFF',
+        surfaceColor: options.surfaceColor || '#EEF2FF',
+        onMidpointSwap: safeSwap,
+        onComplete: safeDone
+      });
+      autoHideTimer = setTimeout(() => {
+        if (epoch === overlayEpoch) safeDone();
+      }, options.mode === 'practice' ? 3200 : 6200);
+    }).catch(() => {
+      clearTimeout(loadGuard);
+      if (epoch === overlayEpoch) safeDone();
+    });
+    return true;
+  }
+
   window.MoraCelebrationController = Object.freeze({
     preload,
     showLoadingOverlay,
     mountLoadingInto,
     showPostQuizCelebration,
     showBadgeReveal,
+    showPaperLaunchTransition,
     popXpBurst,
     hideAll
   });

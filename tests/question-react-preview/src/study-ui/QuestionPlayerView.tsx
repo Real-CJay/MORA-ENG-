@@ -524,10 +524,25 @@ export interface LegacyExamQuestionItem {
   options: Array<{ letter: string; html: string }>;
 }
 
+export interface LegacyExamPageMeta {
+  pageIndex: number;
+  startNum: number;
+  endNum: number;
+  items: Array<{
+    id: string;
+    globalNum: number;
+    answered: boolean;
+    flagged: boolean;
+  }>;
+}
+
 export interface LegacyExamPlayerProps {
   kind: 'legacy-exam';
   pageKey: string;
   subjectLabel: string;
+  paperLabel?: string;
+  accentColor?: string;
+  surfaceColor?: string;
   totalAnswered: number;
   totalQuestions: number;
   timerText: string;
@@ -537,11 +552,12 @@ export interface LegacyExamPlayerProps {
   totalPages: number;
   pageStart: number;
   pageEnd: number;
+  pagesMeta?: LegacyExamPageMeta[];
   flagsEnabled: boolean;
   questions: LegacyExamQuestionItem[];
   onTogglePause: () => void;
   onSubmitConfirm: () => void;
-  onGoToPage: (delta: number) => void;
+  onGoToPage: (delta: number, scrollToQuestionId?: string) => void;
   onSelectAnswer: (qId: string, optIdx: number) => void;
   onToggleFlag: (qId: string) => void;
   onEnlargeFigure: (src: string, alt: string, questionHtml: string) => void;
@@ -1147,32 +1163,304 @@ export const QuestionPlayerView = function QuestionPlayerView({
   }
 
   // Bundled Exam mode (`legacy-exam`)
-  const paused = localPaused;
+  return <ExamModeView props={props} paused={localPaused} />;
+};
+
+function ExamModeView({ props, paused }: { props: LegacyExamPlayerProps; paused: boolean }) {
   const isFirst = props.pageIndex === 0;
   const isLast = props.pageIndex === props.totalPages - 1;
+  const accentColor = props.accentColor || '#3B5BFF';
+  const surfaceColor = props.surfaceColor || '#EEF2FF';
+
+  const pagesMeta: LegacyExamPageMeta[] = props.pagesMeta && props.pagesMeta.length > 0
+    ? props.pagesMeta
+    : [{
+        pageIndex: props.pageIndex,
+        startNum: props.pageStart,
+        endNum: props.pageEnd,
+        items: props.questions.map(q => ({
+          id: q.id,
+          globalNum: q.globalNum,
+          answered: q.selectedOpt >= 0,
+          flagged: q.flagged
+        }))
+      }];
+
+  const [barPageIndex, setBarPageIndex] = useState<number>(props.pageIndex);
+  const [activeQuestionId, setActiveQuestionId] = useState<string>(props.questions[0]?.id || '');
+
+  const examRootRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const glideRafRef = useRef<number | null>(null);
+  const isGlidingRef = useRef<boolean>(false);
+  const lastScrollYRef = useRef<number>(typeof window !== 'undefined' ? window.scrollY : 0);
+  const scrollDirRef = useRef<'down' | 'up' | null>(null);
+
+  useEffect(() => {
+    setBarPageIndex(props.pageIndex);
+    setActiveQuestionId(props.questions[0]?.id || '');
+  }, [props.pageIndex, props.pageKey]);
+
+  const safeBarIdx = Math.max(0, Math.min(pagesMeta.length - 1, barPageIndex));
+  const barPage = pagesMeta[safeBarIdx] || pagesMeta[0];
+
+  const getStickyOffset = () => {
+    if (typeof document === 'undefined') return 120;
+    const sessionNav = document.getElementById('desktopSessionNav');
+    const navBar = document.querySelector('.nav-bar') as HTMLElement | null;
+    const topChrome = (sessionNav && !sessionNav.hidden ? sessionNav.getBoundingClientRect().height : 0)
+      || (navBar && window.getComputedStyle(navBar).display !== 'none' ? navBar.getBoundingClientRect().height : 0);
+    const toolbarH = toolbarRef.current ? toolbarRef.current.getBoundingClientRect().height : 0;
+    return topChrome + toolbarH + 14;
+  };
+
+  const smoothGlideWindowTo = (targetY: number, duration = 440) => {
+    if (typeof window === 'undefined') return;
+    if (glideRafRef.current !== null) {
+      window.cancelAnimationFrame(glideRafRef.current);
+      glideRafRef.current = null;
+    }
+    const maxScroll = Math.max(0, (document.documentElement?.scrollHeight || 0) - window.innerHeight);
+    const clamped = Math.max(0, Math.min(maxScroll, targetY));
+    const startY = window.scrollY;
+    const distance = clamped - startY;
+    if (Math.abs(distance) < 3) return;
+
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || typeof window.requestAnimationFrame !== 'function') {
+      window.scrollTo(window.scrollX, clamped);
+      lastScrollYRef.current = window.scrollY;
+      return;
+    }
+
+    isGlidingRef.current = true;
+    const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      // Silky easeOutQuint deceleration curve matching MoraLandingPage
+      const eased = 1 - Math.pow(1 - t, 5);
+      window.scrollTo(window.scrollX, startY + distance * eased);
+      if (t < 1) {
+        glideRafRef.current = window.requestAnimationFrame(step);
+      } else {
+        glideRafRef.current = null;
+        lastScrollYRef.current = window.scrollY;
+        window.setTimeout(() => {
+          isGlidingRef.current = false;
+        }, 60);
+      }
+    };
+    glideRafRef.current = window.requestAnimationFrame(step);
+  };
+
+  // Gentle magnetic question scroll-snap (matching MoraLandingPage feel — never traps tall questions)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const rootEl = examRootRef.current;
+    if (!rootEl) return;
+
+    const cancelGlide = () => {
+      if (snapTimerRef.current) {
+        clearTimeout(snapTimerRef.current);
+        snapTimerRef.current = null;
+      }
+      if (glideRafRef.current !== null) {
+        window.cancelAnimationFrame(glideRafRef.current);
+        glideRafRef.current = null;
+      }
+      isGlidingRef.current = false;
+    };
+
+    const onKeyCancel = (e: KeyboardEvent) => {
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) {
+        cancelGlide();
+      }
+    };
+
+    const handleScroll = () => {
+      const currentY = window.scrollY;
+      const cards = [...rootEl.querySelectorAll<HTMLElement>('.exam-q-card')];
+      if (!cards.length) return;
+      const stickyOffset = getStickyOffset();
+
+      // Update active question indicator
+      let nearestId = activeQuestionId;
+      let bestDist = Infinity;
+      for (const card of cards) {
+        const dist = Math.abs(card.getBoundingClientRect().top - stickyOffset);
+        if (dist < bestDist) {
+          bestDist = dist;
+          nearestId = card.id.replace(/^eq-/, '');
+        }
+      }
+      if (nearestId) setActiveQuestionId(nearestId);
+
+      if (isGlidingRef.current || paused) return;
+      const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) return;
+
+      const delta = currentY - lastScrollYRef.current;
+      if (delta > 0) scrollDirRef.current = 'down';
+      else if (delta < 0) scrollDirRef.current = 'up';
+      lastScrollYRef.current = currentY;
+
+      if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+      snapTimerRef.current = setTimeout(() => {
+        if (isGlidingRef.current || paused) return;
+        const dir = scrollDirRef.current;
+        if (!dir) return;
+        const imgViewer = document.getElementById('imgViewer');
+        if (imgViewer && imgViewer.style.display !== 'none') return;
+
+        const nowY = window.scrollY;
+        const offset = getStickyOffset();
+        const availableH = Math.max(240, window.innerHeight - offset - 20);
+        const cardMetrics = [...rootEl.querySelectorAll<HTMLElement>('.exam-q-card')].map(el => ({
+          anchor: Math.max(0, el.getBoundingClientRect().top + nowY - offset),
+          height: el.getBoundingClientRect().height
+        }));
+        if (cardMetrics.length < 2) return;
+
+        // Allow free reading of bottom page-nav past the last question's top
+        const lastCard = cardMetrics[cardMetrics.length - 1];
+        if (nowY > lastCard.anchor + 48) return;
+
+        let upperIdx = 0;
+        for (let i = 0; i < cardMetrics.length - 1; i += 1) {
+          if (nowY >= cardMetrics[i].anchor) upperIdx = i;
+        }
+        const upper = cardMetrics[upperIdx];
+        const lower = cardMetrics[Math.min(upperIdx + 1, cardMetrics.length - 1)];
+        const span = lower.anchor - upper.anchor;
+        if (span <= 0) return;
+
+        // If the upper card is taller than the reading viewport and user is mid-way reading its options, don't fight them
+        if (upper.height > availableH && nowY > upper.anchor + 60 && nowY < lower.anchor - 150) {
+          return;
+        }
+
+        const progress = (nowY - upper.anchor) / span;
+        if (dir === 'down' && (progress >= 0.44 || lower.anchor - nowY <= 130) && Math.abs(lower.anchor - nowY) > 6) {
+          smoothGlideWindowTo(lower.anchor, 420);
+        } else if (dir === 'up' && (progress <= 0.56 || nowY - upper.anchor <= 130) && Math.abs(nowY - upper.anchor) > 6) {
+          smoothGlideWindowTo(upper.anchor, 420);
+        }
+      }, 110);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('wheel', cancelGlide, { passive: true });
+    window.addEventListener('touchstart', cancelGlide, { passive: true });
+    window.addEventListener('pointerdown', cancelGlide, { passive: true });
+    window.addEventListener('keydown', onKeyCancel, { passive: true });
+    return () => {
+      cancelGlide();
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('wheel', cancelGlide);
+      window.removeEventListener('touchstart', cancelGlide);
+      window.removeEventListener('pointerdown', cancelGlide);
+      window.removeEventListener('keydown', onKeyCancel);
+    };
+  }, [props.pageKey, paused]);
+
+  const handleJumpQuestion = (qId: string) => {
+    if (safeBarIdx === props.pageIndex) {
+      const card = document.getElementById(`eq-${qId}`);
+      if (card) {
+        const targetY = Math.max(0, card.getBoundingClientRect().top + window.scrollY - getStickyOffset());
+        smoothGlideWindowTo(targetY, 440);
+      }
+      return;
+    }
+    props.onGoToPage(safeBarIdx - props.pageIndex, qId);
+  };
 
   return (
-    <div className="exam-wrap mora-unified-exam" data-react-player="legacy-exam">
-      <div className="exam-header">
-        <div className="exam-header-left">
-          <span className="exam-badge">EXAM</span>
-          <span className="exam-subject">{props.subjectLabel}</span>
+    <div
+      ref={examRootRef}
+      className="exam-wrap mora-unified-exam"
+      data-react-player="legacy-exam"
+      style={{ '--exam-accent': accentColor, '--exam-surface': surfaceColor } as React.CSSProperties}
+    >
+      <div ref={toolbarRef} className="exam-header mora-exam-toolbar">
+        <div className="mora-exam-toolbar-top">
+          <div className="exam-header-left">
+            <span className="exam-badge">EXAM</span>
+            <span className="exam-subject">{props.subjectLabel}</span>
+            {props.paperLabel ? (
+              <>
+                <span className="mora-exam-sep" aria-hidden="true">·</span>
+                <span className="mora-exam-paper-label">{props.paperLabel}</span>
+              </>
+            ) : null}
+          </div>
+          <div className="exam-header-right">
+            <span className="exam-progress">
+              <strong>{props.totalAnswered}</strong> / {props.totalQuestions} answered
+            </span>
+            <ImperativeTimerSlot
+              timerText={props.timerText}
+              paused={paused}
+              isLowCountdown={props.isLowCountdown}
+              resetKey="legacy-exam"
+              onTogglePause={props.onTogglePause}
+              variant="exam"
+            />
+            <button type="button" className="exam-submit-btn" onClick={props.onSubmitConfirm}>
+              Submit Paper
+            </button>
+          </div>
         </div>
-        <div className="exam-header-right">
-          <span className="exam-progress">
-            {props.totalAnswered} / {props.totalQuestions} answered
-          </span>
-          <ImperativeTimerSlot
-            timerText={props.timerText}
-            paused={paused}
-            isLowCountdown={props.isLowCountdown}
-            resetKey="legacy-exam"
-            onTogglePause={props.onTogglePause}
-            variant="exam"
-          />
-          <button type="button" className="exam-submit-btn" onClick={props.onSubmitConfirm}>
-            Submit Paper
-          </button>
+
+        <div className="mora-exam-qbar-row">
+          <div className="mora-exam-qbar-meta">
+            <span className="mora-exam-qbar-label">Questions</span>
+            <span className="mora-exam-qbar-range">
+              {barPage.startNum}–{barPage.endNum}
+              {pagesMeta.length > 1 ? ` · Page ${safeBarIdx + 1}/${pagesMeta.length}` : ''}
+            </span>
+          </div>
+          <div className="mora-exam-qbar-nav">
+            <button
+              type="button"
+              className="mora-exam-qbar-arrow"
+              aria-label="Previous page question numbers"
+              disabled={safeBarIdx <= 0}
+              onClick={() => setBarPageIndex(i => Math.max(0, i - 1))}
+            >
+              ‹
+            </button>
+            <div key={`bar-page-${safeBarIdx}`} className="mora-exam-qbar-pills" role="navigation" aria-label={`Questions ${barPage.startNum} to ${barPage.endNum}`}>
+              {barPage.items.map(item => {
+                const isActive = safeBarIdx === props.pageIndex && activeQuestionId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="mora-exam-qpill"
+                    data-answered={item.answered ? 'true' : 'false'}
+                    data-flagged={item.flagged ? 'true' : 'false'}
+                    data-active={isActive ? 'true' : 'false'}
+                    aria-label={`Question ${item.globalNum}${item.answered ? ', answered' : ''}${item.flagged ? ', flagged' : ''}`}
+                    aria-current={isActive ? 'true' : undefined}
+                    onClick={() => handleJumpQuestion(item.id)}
+                  >
+                    {item.globalNum}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="mora-exam-qbar-arrow"
+              aria-label="Next page question numbers"
+              disabled={safeBarIdx >= pagesMeta.length - 1}
+              onClick={() => setBarPageIndex(i => Math.min(pagesMeta.length - 1, i + 1))}
+            >
+              ›
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1182,22 +1470,21 @@ export const QuestionPlayerView = function QuestionPlayerView({
 
       <div className="exam-questions">
         {props.questions.map(q => (
-          <div key={q.id} className="exam-q-card mora-math-scope" id={`eq-${q.id}`}>
+          <article key={q.id} className="exam-q-card mora-math-scope" id={`eq-${q.id}`}>
             <div className="exam-q-meta">
-              <span className="exam-q-num">Q{q.globalNum}</span>
-              {q.unitTag && <span className={`mora-player-tag ${q.unitClass}`}>{q.unitTag}</span>}
-              {q.year && <span className="mora-player-tag">{q.year}</span>}
-              {q.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
-              {q.selectedOpt >= 0 && (
-                <span className="mora-player-tag mora-player-tag-answered">✓ {q.options[q.selectedOpt]?.letter}</span>
-              )}
+              <div className="mora-exam-q-badges">
+                <span className="exam-q-num">Q{q.globalNum}</span>
+                {q.unitTag && <span className={`mora-player-tag ${q.unitClass}`}>{q.unitTag}</span>}
+                {q.year && <span className="mora-player-tag">{q.year}</span>}
+                {q.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
+              </div>
               {props.flagsEnabled && (
                 <button
                   id={`eflag-${q.id}`}
                   type="button"
-                  className={`v2-flag-toggle${q.flagged ? ' flagged' : ''}`}
+                  className={`v2-flag-toggle mora-exam-flag-btn${q.flagged ? ' flagged' : ''}`}
                   aria-pressed={q.flagged}
-                  title="Flag for review"
+                  title={q.flagged ? 'Remove flag' : 'Flag for review'}
                   onClick={() => props.onToggleFlag(q.id)}
                 >
                   <FlagIcon />
@@ -1235,17 +1522,20 @@ export const QuestionPlayerView = function QuestionPlayerView({
                         type="button"
                         className={`exam-opt${sel ? ' exam-selected' : ''}`}
                         aria-pressed={sel}
-                        onClick={() => props.onSelectAnswer(q.id, oi)}
+                        onClick={() => {
+                          playTapSound();
+                          props.onSelectAnswer(q.id, oi);
+                        }}
                       >
                         <span className={`exam-opt-letter${sel ? ' sel' : ''}`}>{opt.letter}</span>
-                        <MemoSpanHtml key={`${q.id}-span-${oi}`} html={opt.html} />
+                        <MemoSpanHtml key={`${q.id}-span-${oi}`} className="mora-exam-opt-text" html={opt.html} />
                       </button>
                     );
                   })}
                 </div>
               </div>
             </div>
-          </div>
+          </article>
         ))}
       </div>
 
@@ -1273,7 +1563,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
         </div>
         {isLast ? (
           <button type="button" className="exam-nav-btn exam-nav-submit" onClick={props.onSubmitConfirm}>
-            Submit →
+            Submit Paper →
           </button>
         ) : (
           <button type="button" className="exam-nav-btn" onClick={() => props.onGoToPage(1)}>
@@ -1283,4 +1573,4 @@ export const QuestionPlayerView = function QuestionPlayerView({
       </div>
     </div>
   );
-};
+}

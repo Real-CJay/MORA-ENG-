@@ -96,6 +96,9 @@ interface PathPaneProps {
   selectedKey: string;
   dockHidden: boolean;
   emptyLabel: string;
+  moduleName?: string;
+  accent?: string;
+  onSwitchToArchives?: () => void;
   secondaryHtml?: string;
   onSelect: (key: string, fromKeyboard: boolean) => void;
   setTrackNode: (mode: 'mastery' | 'archives', key: string, el: HTMLButtonElement | null) => void;
@@ -110,6 +113,9 @@ function PathPane(props: PathPaneProps) {
     selectedKey,
     dockHidden,
     emptyLabel,
+    moduleName,
+    accent,
+    onSwitchToArchives,
     secondaryHtml,
     onSelect,
     setTrackNode,
@@ -224,6 +230,24 @@ function PathPane(props: PathPaneProps) {
               );
             })}
           </ol>
+        </div>
+      ) : mode === 'mastery' ? (
+        <div className="mora-path-empty mora-path-empty-mastery">
+          <h3>No topic practice is available yet.</h3>
+          <p>
+            Past papers for {moduleName || 'this module'} are ready to practise now while topic sets are being prepared.
+          </p>
+          {onSwitchToArchives ? (
+            <button
+              type="button"
+              className="mora-path-empty-cta"
+              style={accent ? { color: accent } : undefined}
+              onClick={onSwitchToArchives}
+            >
+              <span>Go to Exam Archives</span>
+              <span className="mora-path-empty-arrow" aria-hidden="true">→</span>
+            </button>
+          ) : null}
         </div>
       ) : (
         <p className="mora-path-empty">{emptyLabel}</p>
@@ -635,6 +659,9 @@ export function StudyPathView(props: StudyPathViewProps) {
             selectedKey={selectedMastery}
             dockHidden={!masteryDockOpen}
             emptyLabel="No topic practice is available yet."
+            moduleName={label}
+            accent={accent}
+            onSwitchToArchives={() => switchMode('archives')}
             onSelect={(key, fromKeyboard) => handleSelect('mastery', key, fromKeyboard)}
             setTrackNode={setTrackNode}
             dockRef={masteryDockRef}

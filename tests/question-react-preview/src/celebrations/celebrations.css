@@ -29,3 +29,197 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+@keyframes moraMaskRise {
+  0% { opacity: 0; transform: translate3d(0, 106%, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes moraTrMeta {
+  0% { opacity: 0; transform: translate3d(0, 10px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes moraTrBar {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+@keyframes moraFrameIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes moraRuleExpand {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+@keyframes moraJanudaEnter {
+  0% { transform: translate3d(0, 100%, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+@keyframes moraJanudaExit {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, -100%, 0); }
+}
+@keyframes moraToggleArrive {
+  0% { opacity: 0; transform: scale(0.88) translateY(8px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes moraToggleDismiss {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.82); }
+}
+@keyframes moraWaveExpand {
+  0% { transform: translate(-50%, -50%) scale(0); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes moraWaveRing {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 0.7; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+@keyframes moraJanudaChoreo {
+  0% { opacity: 0; transform: translate3d(-64px, -12px, 0) rotate(-6deg) scale(0.92); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  22% { opacity: 1; transform: translate3d(-32px, -18px, 0) rotate(2deg) scale(0.97, 1.03); animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  46% { transform: translate3d(-8px, -16px, 0) rotate(3deg) scale(0.98, 1.02); animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19); }
+  60% { transform: translate3d(0px, 2px, 0) rotate(0deg) scale(1.04, 0.96); animation-timing-function: ease-out; }
+  68% { transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1, 1); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  84% { transform: translate3d(-14px, 2px, 0) rotate(-8deg) scale(0.96, 1.03); animation-timing-function: cubic-bezier(0.18, 0.89, 0.32, 1.06); }
+  100% { opacity: 1; transform: translate3d(22px, 0px, 0) rotate(9deg) scale(1.05, 0.96); }
+}
+@keyframes moraJanudaCelebrate {
+  0% { transform: translate3d(22px, 0px, 0) rotate(9deg) scale(1.05, 0.96); animation-timing-function: ease-out; }
+  20% { transform: translate3d(38px, 0px, 0) rotate(10deg) scale(1.03, 0.97); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  58% { transform: translate3d(3px, -13px, 0) rotate(-3deg) scale(0.97, 1.04); animation-timing-function: cubic-bezier(0.42, 0, 0.58, 1); }
+  100% { transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1, 1); }
+}
+@keyframes moraJanudaArmPush {
+  0%, 76% { opacity: 0; transform: rotate(24deg) scale(0.55); }
+  88% { opacity: 1; transform: rotate(4deg) scale(0.94); }
+  100% { opacity: 1; transform: rotate(0deg) scale(1); }
+}
+@keyframes moraJanudaArmWave {
+  0% { opacity: 1; transform: rotate(50deg) scale(0.84); }
+  18% { opacity: 1; transform: rotate(-14deg) scale(1); }
+  32% { opacity: 1; transform: rotate(20deg) scale(1); }
+  46% { opacity: 1; transform: rotate(-16deg) scale(1); }
+  60% { opacity: 1; transform: rotate(18deg) scale(1); }
+  74% { opacity: 1; transform: rotate(-14deg) scale(1); }
+  88% { opacity: 1; transform: rotate(12deg) scale(1); }
+  100% { opacity: 1; transform: rotate(-6deg) scale(1); }
+}
+@keyframes moraJanudaArmCheer {
+  0% { opacity: 0; transform: rotate(-44deg) scale(0.55); }
+  20% { opacity: 1; transform: rotate(10deg) scale(1); }
+  42% { opacity: 1; transform: rotate(-8deg) scale(1); }
+  64% { opacity: 1; transform: rotate(12deg) scale(1); }
+  84% { opacity: 1; transform: rotate(-6deg) scale(1); }
+  100% { opacity: 1; transform: rotate(6deg) scale(1); }
+}
+@keyframes moraJanudaWaveTicks {
+  0%, 14%, 100% { opacity: 0; transform: scale(0.75); }
+  22%, 44%, 72% { opacity: 1; transform: scale(1.08); }
+  34%, 58%, 86% { opacity: 0.3; transform: scale(0.88); }
+}
+@keyframes moraJanudaActiveIdle {
+  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1, 1); }
+  24% { transform: translate3d(-4px, -11px, 0) rotate(-4.5deg) scale(0.98, 1.03); }
+  48% { transform: translate3d(0px, 2px, 0) rotate(0.5deg) scale(1.03, 0.97); }
+  74% { transform: translate3d(4px, -10px, 0) rotate(4.5deg) scale(0.98, 1.03); }
+}
+@keyframes moraJanudaShadowBounce {
+  0%, 100% { transform: scaleX(1); opacity: 0.4; }
+  24%, 74% { transform: scaleX(0.62); opacity: 0.18; }
+  48% { transform: scaleX(1.08); opacity: 0.46; }
+}
+@keyframes moraJanudaFootL {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  25% { transform: rotate(18deg) translateY(-2.5px); }
+  50% { transform: rotate(-6deg) translateY(0.5px); }
+  75% { transform: rotate(-14deg) translateY(-1px); }
+}
+@keyframes moraJanudaFootR {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  25% { transform: rotate(14deg) translateY(-1px); }
+  50% { transform: rotate(6deg) translateY(0.5px); }
+  75% { transform: rotate(-18deg) translateY(-2.5px); }
+}
+@keyframes moraJanudaTasselSwing {
+  0% { transform: rotate(0deg); }
+  16% { transform: rotate(34deg); }
+  36% { transform: rotate(-24deg); }
+  56% { transform: rotate(18deg); }
+  76% { transform: rotate(-12deg); }
+  90% { transform: rotate(7deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes moraJanudaWinkHide {
+  0%, 48%, 74%, 100% { opacity: 1; }
+  50%, 72% { opacity: 0; }
+}
+@keyframes moraJanudaWinkOpen {
+  0%, 48%, 74%, 100% { opacity: 0; transform: scaleY(0.25); }
+  51%, 70% { opacity: 1; transform: scaleY(1); }
+}
+@keyframes moraJanudaWinkRight {
+  0%, 48%, 74%, 100% { transform: scaleY(1); }
+  51%, 70% { transform: scaleY(0.72) translateY(1px); }
+}
+@keyframes moraJanudaBlink {
+  0%, 62%, 70%, 100% { transform: scaleY(1); }
+  66% { transform: scaleY(0.1); }
+}
+@keyframes moraJanudaCapPop {
+  0% { transform: translateY(0) rotate(0deg); }
+  28% { transform: translateY(-8px) rotate(-7deg); }
+  52% { transform: translateY(1px) rotate(2deg); }
+  76% { transform: translateY(-2.5px) rotate(-2deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+@keyframes moraJanudaSparkles {
+  0% { opacity: 0; transform: scale(0.45) rotate(-14deg); }
+  45% { opacity: 1; transform: scale(1.12) rotate(0deg); }
+  100% { opacity: 0.92; transform: scale(1) rotate(0deg); }
+}
+@keyframes moraJanudaSparkleTwinkle {
+  0%, 100% { opacity: 0.92; transform: scale(1) rotate(0deg); }
+  50% { opacity: 0.42; transform: scale(0.84) rotate(-8deg); }
+}
+.mora-mask-rise { animation: moraMaskRise 640ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.mora-tr-meta { animation: moraTrMeta 480ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.mora-tr-bar { transform-origin: left center; animation: moraTrBar 1500ms cubic-bezier(0.32, 0.72, 0.34, 1) both; }
+.mora-frame-in { animation: moraFrameIn 400ms ease-out both; }
+.mora-rule-expand { transform-origin: center center; animation: moraRuleExpand 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.mora-januda-enter { animation: moraJanudaEnter 500ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+.mora-januda-exit { animation: moraJanudaExit 680ms cubic-bezier(0.65, 0, 0.28, 1) both; }
+.mora-toggle-arrive { animation: moraToggleArrive 480ms cubic-bezier(0.16, 1, 0.3, 1) 240ms both; }
+.mora-toggle-dismiss { animation: moraToggleDismiss 260ms ease-in 240ms both; }
+.mora-j-wave-accent { animation: moraWaveExpand 940ms cubic-bezier(0.22, 1, 0.36, 1) 45ms both; }
+.mora-j-wave-ring { animation: moraWaveRing 980ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both; }
+.mora-j-wave-surface { animation: moraWaveExpand 1000ms cubic-bezier(0.22, 1, 0.36, 1) 230ms both; }
+.mora-j-choreo { animation: moraJanudaChoreo 1160ms linear 220ms both; }
+.mora-j-celebrate { animation: moraJanudaCelebrate 620ms linear both; }
+.mora-j-active-idle { animation: moraJanudaActiveIdle 1120ms ease-in-out 560ms infinite; }
+.mora-j-shadow-bounce { animation: moraJanudaShadowBounce 1120ms ease-in-out 560ms infinite; }
+.mora-j-arm-push { animation: moraJanudaArmPush 1160ms ease-out 220ms both; }
+.mora-j-arm-wave { animation: moraJanudaArmWave 2100ms ease-in-out 100ms both; }
+.mora-j-arm-cheer { animation: moraJanudaArmCheer 2000ms ease-in-out 180ms both; }
+.mora-j-wave-ticks { animation: moraJanudaWaveTicks 2100ms ease-in-out 100ms both; }
+.mora-j-foot-l { animation: moraJanudaFootL 1120ms ease-in-out 120ms infinite; }
+.mora-j-foot-r { animation: moraJanudaFootR 1120ms ease-in-out 120ms infinite; }
+.mora-j-tassel-swing { animation: moraJanudaTasselSwing 1850ms ease-in-out 100ms both; }
+.mora-j-eye-arc-l { animation: moraJanudaWinkHide 2250ms linear both; }
+.mora-j-eye-pill-l { animation: moraJanudaWinkOpen 2250ms linear both; }
+.mora-j-eye-wink-r { animation: moraJanudaWinkRight 2250ms linear both; }
+.mora-j-blink { animation: moraJanudaBlink 1160ms linear 220ms both; }
+.mora-j-cap-pop { animation: moraJanudaCapPop 760ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both; }
+.mora-j-sparkles { animation: moraJanudaSparkles 480ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both, moraJanudaSparkleTwinkle 960ms ease-in-out 560ms infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .mora-januda-enter, .mora-januda-exit, .mora-j-wave-accent,
+  .mora-j-wave-ring, .mora-j-wave-surface, .mora-j-choreo,
+  .mora-j-celebrate, .mora-j-active-idle, .mora-j-shadow-bounce,
+  .mora-j-arm-push, .mora-j-arm-wave, .mora-j-arm-cheer,
+  .mora-j-wave-ticks, .mora-j-foot-l, .mora-j-foot-r,
+  .mora-j-tassel-swing, .mora-j-eye-arc-l, .mora-j-eye-pill-l,
+  .mora-j-eye-wink-r, .mora-j-cap-pop, .mora-j-sparkles,
+  .mora-mask-rise {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

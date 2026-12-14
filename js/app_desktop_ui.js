@@ -209,7 +209,9 @@
      actions.push(`<div data-path-actions="${id}" hidden>${item.actions}</div>`);
      const detail = item.mixed ? 'Choose sources and quiz mode' : `${count} ${count===1?'question':'questions'}`;
      return `<li data-path-bend="${id%4}" ${item.mixed?'class="mora-path-custom"':''}><button type="button" class="mora-path-node" data-path-node="${id}" data-path-key="${escape(item.key)}" data-path-title="${escape(item.label)}" data-path-detail="${detail}" aria-controls="path-dock-${mode}" aria-pressed="false">${item.mixed?mixedPlatform():pathPlatform(item.completed,mode==='archives')}<span><strong>${escape(item.label)}</strong><small>${detail}</small>${item.completed?'<small class="mora-path-completed">✓ Completed</small>':''}</span></button></li>`;
-    }).join('')}</ol></div>` : `<p class="mora-path-empty">${empty}</p>`;
+    }).join('')}</ol></div>` : (mode === 'mastery'
+      ? `<div class="mora-path-empty mora-path-empty-mastery"><h3>No topic practice is available yet.</h3><p>Past papers for ${escape(label||'this module')} are ready to practise now while topic sets are being prepared.</p><button type="button" class="mora-path-empty-cta" style="color:${accent}" data-path-jump="archives"><span>Go to Exam Archives</span><span class="mora-path-empty-arrow" aria-hidden="true">→</span></button></div>`
+      : `<p class="mora-path-empty">${empty}</p>`);
    const dock = items.length ? `<section class="mora-path-dock" id="path-dock-${mode}" aria-label="Selected study item" ${mode==='mastery'?'hidden':''}><div aria-live="polite"><h3 data-path-title></h3><p data-path-count></p></div>${actions.join('')}</section>` : '';
    return `<div data-path-pane="${mode}" hidden>${path}${secondary?`<div class="mora-path-secondary">${secondary}</div>`:''}${dock&&mode==='mastery'?`<div class="mora-path-dock-slot">${dock}</div>`:dock}</div>`;
   };
@@ -425,6 +427,9 @@
    }
    updatePins();
    draw();
+  }
+  for(const jump of page.querySelectorAll('[data-path-jump]')){
+   jump.addEventListener('click',()=>switchMode(jump.dataset.pathJump||'archives'));
   }
   switchMode(memory.mode||(panes[0].querySelector('[data-path-node]')||!panes[1].querySelector('[data-path-node]')?'mastery':'archives'));
   if(typeof ResizeObserver==='function'){

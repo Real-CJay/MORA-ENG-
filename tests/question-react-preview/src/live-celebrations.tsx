@@ -8,6 +8,10 @@ import {
   type PostQuizCelebrationProps,
   type QuizLoadingProps
 } from './celebrations/MoraCelebrationViews';
+import {
+  PaperLaunchTransition,
+  type PaperLaunchTransitionProps
+} from './celebrations/PaperLaunchTransition';
 import styles from './celebrations/celebrations.css?inline';
 
 const roots = new WeakMap<HTMLElement, Root>();
@@ -59,6 +63,13 @@ export function mountBadgeReveal(host: HTMLElement, props: BadgeRevealProps) {
   });
 }
 
+export function mountPaperLaunch(host: HTMLElement, props: PaperLaunchTransitionProps) {
+  const root = rootFor(host);
+  flushSync(() => {
+    root.render(<PaperLaunchTransition {...props} />);
+  });
+}
+
 export function unmount(host: HTMLElement) {
   const root = roots.get(host);
   if (root) {
@@ -69,7 +80,7 @@ export function unmount(host: HTMLElement) {
   }
 }
 
-const api = Object.freeze({ mountLoading, mountPostQuizFlow, mountBadgeReveal, unmount });
+const api = Object.freeze({ mountLoading, mountPostQuizFlow, mountBadgeReveal, mountPaperLaunch, unmount });
 
 if (typeof window !== 'undefined') {
   (window as unknown as { MoraCelebrations?: typeof api }).MoraCelebrations = api;
