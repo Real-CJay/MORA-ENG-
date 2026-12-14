@@ -314,6 +314,58 @@ test('account, modules, and question-help bundles execute cleanly against shared
     app.querySelectorAll('.mora-exam-qpill')[1].click();
     assert.deepEqual(pageNavCalls, [[-1, 'q2']], 'Clicking panned pill should navigate to that page and question');
 
+    // V2 Exam mode (`v2-exam`) renders dedicated host slots, updates toolbar in-place via syncExamMeta, and locks nav when paused
+    window.MoraStudyUI.mountQuestionPlayer(app, {
+      kind: 'legacy-exam',
+      isV2: true,
+      pageKey: 'v2-exam-0-a',
+      subjectLabel: 'Mechanics',
+      paperLabel: '2025 Past Paper',
+      accentColor: '#D97706',
+      surfaceColor: '#FFFBEB',
+      totalAnswered: 0,
+      totalQuestions: 2,
+      timerText: '30:00',
+      isLowCountdown: false,
+      paused: false,
+      pageIndex: 0,
+      totalPages: 1,
+      pageStart: 1,
+      pageEnd: 2,
+      pagesMeta: [
+        { pageIndex: 0, startNum: 1, endNum: 2, items: [{ id: 'vq1', globalNum: 1, answered: false, flagged: false }, { id: 'vq2', globalNum: 2, answered: false, flagged: false }] }
+      ],
+      flagsEnabled: true,
+      questions: [
+        { id: 'vq1', globalNum: 1, unitTag: 'Statics', unitClass: '', year: '2025', isHard: false, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: '', bodyHtml: '', options: [] },
+        { id: 'vq2', globalNum: 2, unitTag: 'Dynamics', unitClass: '', year: '2025', isHard: true, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: '', bodyHtml: '', options: [] }
+      ],
+      onTogglePause() {},
+      onSubmitConfirm() {},
+      onGoToPage() {},
+      onSelectAnswer() {},
+      onToggleFlag() {},
+      onEnlargeFigure() {}
+    });
+    assert.ok(app.querySelector('[data-react-player="v2-exam"]'), 'V2 Exam player should mount with data-react-player="v2-exam"');
+    const v2Host1 = app.querySelector('.mora-v2-exam-host[data-v2-exam-qid="vq1"]');
+    assert.ok(v2Host1, 'V2 Exam card must render .mora-v2-exam-host slot');
+    v2Host1.innerHTML = '<div class="hydrated-sentinel">keep me</div>';
+    assert.equal(window.MoraStudyUI.syncExamMeta({
+      totalAnswered: 1,
+      pagesMeta: [{ pageIndex: 0, startNum: 1, endNum: 2, items: [{ id: 'vq1', globalNum: 1, answered: true, flagged: true }, { id: 'vq2', globalNum: 2, answered: false, flagged: false }] }],
+      flaggedMap: { vq1: true, vq2: false }
+    }), true);
+    assert.match(app.querySelector('.exam-progress').textContent, /1 \/ 2 answered/);
+    assert.equal(app.querySelector('.mora-exam-qpill[data-answered="true"]')?.textContent.trim(), '1');
+    assert.equal(app.querySelector('#eflag-vq1')?.getAttribute('aria-pressed'), 'true');
+    assert.ok(app.querySelector('.mora-v2-exam-host[data-v2-exam-qid="vq1"] .hydrated-sentinel'), 'syncExamMeta must not wipe hydrated V2 question DOM');
+    window.MoraStudyUI.syncPause(true);
+    assert.ok(app.querySelector('.v2-pause-status'), 'Paused V2 Exam must show pause status');
+    assert.equal(app.querySelector('.exam-submit-btn').disabled, false, 'Submit Paper must remain enabled while paused');
+    assert.equal(app.querySelector('#eflag-vq1').disabled, true, 'Flag button must be disabled while paused');
+    window.MoraStudyUI.syncPause(false);
+
     // Celebrations bundle PaperLaunchTransition uses real Mora logo, holds while loading, and unlocks on isReady
     const celCode = fs.readFileSync(path.join(bundleDir, 'celebrations.min.js'), 'utf8');
     vm.runInContext(celCode, dom.getInternalVMContext(), { filename: 'celebrations.min.js' });

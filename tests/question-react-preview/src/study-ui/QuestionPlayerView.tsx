@@ -538,6 +538,7 @@ export interface LegacyExamPageMeta {
 
 export interface LegacyExamPlayerProps {
   kind: 'legacy-exam';
+  isV2?: boolean;
   pageKey: string;
   subjectLabel: string;
   paperLabel?: string;
@@ -563,12 +564,19 @@ export interface LegacyExamPlayerProps {
   onEnlargeFigure: (src: string, alt: string, questionHtml: string) => void;
 }
 
+export interface ExamMetaPatch {
+  totalAnswered: number;
+  pagesMeta: LegacyExamPageMeta[];
+  flaggedMap?: Record<string, boolean>;
+}
+
 export type QuestionPlayerProps = LegacyPracticePlayerProps | V2PlayerProps | LegacyExamPlayerProps;
 
 export interface QuestionPlayerHandle {
   chooseLegacyAnswer(index: number): boolean;
   commitLegacyAnswer(): boolean;
   syncPause(paused: boolean): void;
+  syncExamMeta(patch: ExamMetaPatch): boolean;
   refreshV2Nav(patch: {
     answered?: boolean;
     paused?: boolean;
@@ -595,6 +603,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
   const [localRetryVerdict, setLocalRetryVerdict] = useState<'correct' | 'wrong' | null>(null);
   const [shakeNonce, setShakeNonce] = useState(0);
   const [localPaused, setLocalPaused] = useState(props.paused);
+  const [examMetaOverride, setExamMetaOverride] = useState<ExamMetaPatch | null>(null);
   const [v2Override, setV2Override] = useState<{
     answered?: boolean;
     paused?: boolean;
@@ -625,6 +634,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
 
   useEffect(() => {
     setV2Override(null);
+    setExamMetaOverride(null);
   }, [props]);
 
   const legacyKey = props.kind === 'legacy-practice' ? props.questionKey : '';
@@ -739,6 +749,11 @@ export const QuestionPlayerView = function QuestionPlayerView({
     },
     syncPause(nextPaused: boolean) {
       setLocalPaused(nextPaused);
+    },
+    syncExamMeta(patch: ExamMetaPatch) {
+      if (propsRef.current.kind !== 'legacy-exam') return false;
+      setExamMetaOverride(patch);
+      return true;
     },
     refreshV2Nav(patch) {
       if (propsRef.current.kind !== 'v2') return false;
@@ -1162,17 +1177,26 @@ export const QuestionPlayerView = function QuestionPlayerView({
     );
   }
 
-  // Bundled Exam mode (`legacy-exam`)
-  return <ExamModeView props={props} paused={localPaused} />;
+  // Bundled & V2 Exam mode (`legacy-exam` / `v2-exam`)
+  return <ExamModeView props={props} paused={localPaused} metaOverride={examMetaOverride} />;
 };
 
-function ExamModeView({ props, paused }: { props: LegacyExamPlayerProps; paused: boolean }) {
+function ExamModeView({
+  props,
+  paused,
+  metaOverride
+}: {
+  props: LegacyExamPlayerProps;
+  paused: boolean;
+  metaOverride: ExamMetaPatch | null;
+}) {
   const isFirst = props.pageIndex === 0;
   const isLast = props.pageIndex === props.totalPages - 1;
   const accentColor = props.accentColor || '#3B5BFF';
   const surfaceColor = props.surfaceColor || '#EEF2FF';
+  const totalAnswered = metaOverride ? metaOverride.totalAnswered : props.totalAnswered;
 
-  const pagesMeta: LegacyExamPageMeta[] = props.pagesMeta && props.pagesMeta.length > 0
+  const basePagesMeta: LegacyExamPageMeta[] = props.pagesMeta && props.pagesMeta.length > 0
     ? props.pagesMeta
     : [{
         pageIndex: props.pageIndex,
@@ -1185,6 +1209,7 @@ function ExamModeView({ props, paused }: { props: LegacyExamPlayerProps; paused:
           flagged: q.flagged
         }))
       }];
+  const pagesMeta: LegacyExamPageMeta[] = metaOverride?.pagesMeta?.length ? metaOverride.pagesMeta : basePagesMeta;
 
   const [barPageIndex, setBarPageIndex] = useState<number>(props.pageIndex);
   const [activeQuestionId, setActiveQuestionId] = useState<string>(props.questions[0]?.id || '');
@@ -1380,7 +1405,7 @@ function ExamModeView({ props, paused }: { props: LegacyExamPlayerProps; paused:
     <div
       ref={examRootRef}
       className="exam-wrap mora-unified-exam"
-      data-react-player="legacy-exam"
+      data-react-player={props.isV2 ? 'v2-exam' : 'legacy-exam'}
       style={{ '--exam-accent': accentColor, '--exam-surface': surfaceColor } as React.CSSProperties}
     >
       <div ref={toolbarRef} className="exam-header mora-exam-toolbar">
@@ -1397,13 +1422,13 @@ function ExamModeView({ props, paused }: { props: LegacyExamPlayerProps; paused:
           </div>
           <div className="exam-header-right">
             <span className="exam-progress">
-              <strong>{props.totalAnswered}</strong> / {props.totalQuestions} answered
+              <strong>{totalAnswered}</strong> / {props.totalQuestions} answered
             </span>
             <ImperativeTimerSlot
               timerText={props.timerText}
               paused={paused}
               isLowCountdown={props.isLowCountdown}
-              resetKey="legacy-exam"
+              resetKey={props.isV2 ? 'v2-exam' : 'legacy-exam'}
               onTogglePause={props.onTogglePause}
               variant="exam"
             />
@@ -1412,6 +1437,12 @@ function ExamModeView({ props, paused }: { props: LegacyExamPlayerProps; paused:
             </button>
           </div>
         </div>
+
+        {paused && (
+          <p className="v2-pause-status" role="status">
+            Paused. Answers and question navigation are locked.
+          </p>
+        )}
 
         <div className="mora-exam-qbar-row">
           <div className="mora-exam-qbar-meta">
@@ -1426,7 +1457,7 @@ function ExamModeView({ props, paused }: { props: LegacyExamPlayerProps; paused:
               type="button"
               className="mora-exam-qbar-arrow"
               aria-label="Previous page question numbers"
-              disabled={safeBarIdx <= 0}
+              disabled={paused || safeBarIdx <= 0}
               onClick={() => setBarPageIndex(i => Math.max(0, i - 1))}
             >
               ‹
@@ -1442,6 +1473,7 @@ function ExamModeView({ props, paused }: { props: LegacyExamPlayerProps; paused:
                     data-answered={item.answered ? 'true' : 'false'}
                     data-flagged={item.flagged ? 'true' : 'false'}
                     data-active={isActive ? 'true' : 'false'}
+                    disabled={paused}
                     aria-label={`Question ${item.globalNum}${item.answered ? ', answered' : ''}${item.flagged ? ', flagged' : ''}`}
                     aria-current={isActive ? 'true' : undefined}
                     onClick={() => handleJumpQuestion(item.id)}
@@ -1455,7 +1487,7 @@ function ExamModeView({ props, paused }: { props: LegacyExamPlayerProps; paused:
               type="button"
               className="mora-exam-qbar-arrow"
               aria-label="Next page question numbers"
-              disabled={safeBarIdx >= pagesMeta.length - 1}
+              disabled={paused || safeBarIdx >= pagesMeta.length - 1}
               onClick={() => setBarPageIndex(i => Math.min(pagesMeta.length - 1, i + 1))}
             >
               ›
@@ -1469,78 +1501,94 @@ function ExamModeView({ props, paused }: { props: LegacyExamPlayerProps; paused:
       </div>
 
       <div className="exam-questions">
-        {props.questions.map(q => (
-          <article key={q.id} className="exam-q-card mora-math-scope" id={`eq-${q.id}`}>
-            <div className="exam-q-meta">
-              <div className="mora-exam-q-badges">
-                <span className="exam-q-num">Q{q.globalNum}</span>
-                {q.unitTag && <span className={`mora-player-tag ${q.unitClass}`}>{q.unitTag}</span>}
-                {q.year && <span className="mora-player-tag">{q.year}</span>}
-                {q.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
-              </div>
-              {props.flagsEnabled && (
-                <button
-                  id={`eflag-${q.id}`}
-                  type="button"
-                  className={`v2-flag-toggle mora-exam-flag-btn${q.flagged ? ' flagged' : ''}`}
-                  aria-pressed={q.flagged}
-                  title={q.flagged ? 'Remove flag' : 'Flag for review'}
-                  onClick={() => props.onToggleFlag(q.id)}
-                >
-                  <FlagIcon />
-                  <span>{q.flagged ? 'Flagged' : 'Flag'}</span>
-                </button>
-              )}
-            </div>
-
-            <div className={`mora-question-layout${q.hasFigure && !q.hasBlockBody ? ' mora-question-with-figure' : ''}`}>
-              {q.hasFigure && !q.hasBlockBody && (
-                <StudyFigure
-                  src={q.figureSrc}
-                  alt={q.figureAlt}
-                  rawQuestionText={q.rawQuestionText}
-                  onEnlarge={props.onEnlargeFigure}
-                />
-              )}
-              <div className="mora-question-main">
-                <MemoHtml
-                  key={`exam-body-${q.id}`}
-                  className="mora-player-body"
-                  html={q.bodyHtml}
-                  dataAttrs={
-                    q.hasBlockBody
-                      ? { 'data-mora-block-render': 'body', 'data-mora-block-scope': 'exam', 'data-mora-block-key': q.bodyBlockKey }
-                      : undefined
-                  }
-                />
-                <div className="exam-opts">
-                  {q.options.map((opt, oi) => {
-                    const sel = oi === q.selectedOpt;
-                    return (
-                      <button
-                        key={`${q.id}-opt-${oi}`}
-                        type="button"
-                        className={`exam-opt${sel ? ' exam-selected' : ''}`}
-                        aria-pressed={sel}
-                        onClick={() => {
-                          playTapSound();
-                          props.onSelectAnswer(q.id, oi);
-                        }}
-                      >
-                        <span className={`exam-opt-letter${sel ? ' sel' : ''}`}>{opt.letter}</span>
-                        <MemoSpanHtml key={`${q.id}-span-${oi}`} className="mora-exam-opt-text" html={opt.html} />
-                      </button>
-                    );
-                  })}
+        {props.questions.map(q => {
+          const isFlagged = metaOverride?.flaggedMap && Object.prototype.hasOwnProperty.call(metaOverride.flaggedMap, q.id)
+            ? Boolean(metaOverride.flaggedMap[q.id])
+            : q.flagged;
+          return (
+            <article key={q.id} className="exam-q-card mora-math-scope" id={`eq-${q.id}`}>
+              <div className="exam-q-meta">
+                <div className="mora-exam-q-badges">
+                  <span className="exam-q-num">Q{q.globalNum}</span>
+                  {q.unitTag && <span className={`mora-player-tag ${q.unitClass}`}>{q.unitTag}</span>}
+                  {q.year && <span className="mora-player-tag">{q.year}</span>}
+                  {q.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
                 </div>
+                {props.flagsEnabled && (
+                  <button
+                    id={`eflag-${q.id}`}
+                    type="button"
+                    className={`v2-flag-toggle mora-exam-flag-btn${isFlagged ? ' flagged' : ''}`}
+                    aria-pressed={isFlagged}
+                    disabled={paused}
+                    title={isFlagged ? 'Remove flag' : 'Flag for review'}
+                    onClick={() => props.onToggleFlag(q.id)}
+                  >
+                    <FlagIcon />
+                    <span>{isFlagged ? 'Flagged' : 'Flag'}</span>
+                  </button>
+                )}
               </div>
-            </div>
-          </article>
-        ))}
+
+              {props.isV2 ? (
+                <div
+                  key={`v2-exam-host-${props.pageKey}-${q.id}`}
+                  className="mora-v2-exam-host"
+                  data-v2-exam-qid={q.id}
+                  data-mora-block-render=""
+                />
+              ) : (
+                <div className={`mora-question-layout${q.hasFigure && !q.hasBlockBody ? ' mora-question-with-figure' : ''}`}>
+                  {q.hasFigure && !q.hasBlockBody && (
+                    <StudyFigure
+                      src={q.figureSrc}
+                      alt={q.figureAlt}
+                      rawQuestionText={q.rawQuestionText}
+                      onEnlarge={props.onEnlargeFigure}
+                    />
+                  )}
+                  <div className="mora-question-main">
+                    <MemoHtml
+                      key={`exam-body-${q.id}`}
+                      className="mora-player-body"
+                      html={q.bodyHtml}
+                      dataAttrs={
+                        q.hasBlockBody
+                          ? { 'data-mora-block-render': 'body', 'data-mora-block-scope': 'exam', 'data-mora-block-key': q.bodyBlockKey }
+                          : undefined
+                      }
+                    />
+                    <div className="exam-opts">
+                      {q.options.map((opt, oi) => {
+                        const sel = oi === q.selectedOpt;
+                        return (
+                          <button
+                            key={`${q.id}-opt-${oi}`}
+                            type="button"
+                            className={`exam-opt${sel ? ' exam-selected' : ''}`}
+                            aria-pressed={sel}
+                            disabled={paused}
+                            onClick={() => {
+                              playTapSound();
+                              props.onSelectAnswer(q.id, oi);
+                            }}
+                          >
+                            <span className={`exam-opt-letter${sel ? ' sel' : ''}`}>{opt.letter}</span>
+                            <MemoSpanHtml key={`${q.id}-span-${oi}`} className="mora-exam-opt-text" html={opt.html} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
 
       <div className="exam-page-nav">
-        <button type="button" className="exam-nav-btn" disabled={isFirst} onClick={() => props.onGoToPage(-1)}>
+        <button type="button" className="exam-nav-btn" disabled={paused || isFirst} onClick={() => props.onGoToPage(-1)}>
           ← Prev
         </button>
         <div className="exam-page-dots">
@@ -1550,6 +1598,7 @@ function ExamModeView({ props, paused }: { props: LegacyExamPlayerProps; paused:
                 key={i}
                 type="button"
                 className={`exam-dot${i === props.pageIndex ? ' active' : ''}`}
+                disabled={paused}
                 aria-label={`Page ${i + 1}`}
                 aria-current={i === props.pageIndex ? 'page' : undefined}
                 onClick={() => props.onGoToPage(i - props.pageIndex)}
@@ -1566,7 +1615,7 @@ function ExamModeView({ props, paused }: { props: LegacyExamPlayerProps; paused:
             Submit Paper →
           </button>
         ) : (
-          <button type="button" className="exam-nav-btn" onClick={() => props.onGoToPage(1)}>
+          <button type="button" className="exam-nav-btn" disabled={paused} onClick={() => props.onGoToPage(1)}>
             Next →
           </button>
         )}

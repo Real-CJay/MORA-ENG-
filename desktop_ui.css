@@ -2787,6 +2787,87 @@ body[data-desktop-app=true] #routeLeaveQuizPrompt .mora-exit-actions .guest-prim
 }
 #app .mora-unified-exam .exam-nav-submit:hover { background:#27272A; border-color:#27272A; }
 
+/* V2 Question Blocks & Options inside Unified Exam Playground */
+#app .mora-unified-exam .mora-v2-exam-host .mq-question {
+  margin:0; padding:0; border:0; background:transparent; box-shadow:none;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-question-number { display:none; }
+#app .mora-unified-exam .mora-v2-exam-host .mora-question-layout.mora-question-with-figure,
+#app .mora-unified-exam .mora-v2-exam-host .mora-question-layout.mora-question-with-code {
+  display:grid; grid-template-columns:1fr; gap:20px; align-items:start;
+}
+@media (min-width:768px) {
+  #app .mora-unified-exam .mora-v2-exam-host .mora-question-layout.mora-question-with-figure,
+  #app .mora-unified-exam .mora-v2-exam-host .mora-question-layout.mora-question-with-code {
+    grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:24px;
+  }
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-image-block {
+  margin:0; padding:14px; border:1px solid #EAECEF; border-radius:18px; background:#FAFBFD;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-image-block .mq-image {
+  display:block; max-width:100%; height:auto; margin:0 auto; border-radius:12px; background:#FFFFFF;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-question-body {
+  color:#140404; font-size:15.5px; line-height:1.65; margin-bottom:18px;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-text-block {
+  margin:0 0 12px; color:#140404; font-weight:500;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-stimulus,
+#app .mora-unified-exam .mora-v2-exam-host .mq-math-display,
+#app .mora-unified-exam .mora-v2-exam-host .mora-statement-box,
+#app .mora-unified-exam .mora-v2-exam-host .mq-code-block,
+#app .mora-unified-exam .mora-v2-exam-host .mq-table-scroll {
+  margin:14px 0; padding:14px 18px; border-radius:16px;
+  background:#F8F9FB!important; border:1px solid #E6E8EC!important;
+  color:#140404!important; overflow-x:auto;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-options {
+  display:grid; grid-template-columns:1fr!important; gap:10px;
+  margin:0; padding:0; border:0;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-option {
+  position:relative; display:flex; align-items:center; gap:14px; width:100%;
+  min-height:48px; padding:12px 16px;
+  border:1px solid #E5E7EB; border-radius:12px; background:#FFFFFF; color:#140404;
+  font:500 14.5px/1.5 'Mora Inter',Arial,sans-serif; text-align:left; cursor:pointer;
+  transition:border-color 140ms ease,background-color 140ms ease;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-option:hover {
+  border-color:#C7CBD4; background:#FAFAFB;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-option > input {
+  position:absolute; opacity:0; pointer-events:none; width:1px; height:1px;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-option:has(> input:checked) {
+  background:var(--exam-surface,#EEF2FF);
+  border-color:var(--exam-accent,#3B5BFF);
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-option-marker {
+  width:24px; height:24px; flex:none; border-radius:6px;
+  border:1px solid #E5E7EB; background:#F8F9FB; color:#52525B;
+  display:inline-flex; align-items:center; justify-content:center;
+  font:700 12px/1 'Mora Inter',Arial,sans-serif;
+  transition:all 140ms ease;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-option:has(> input:checked) .mq-option-marker {
+  background:var(--exam-accent,#3B5BFF); border-color:var(--exam-accent,#3B5BFF); color:#FFFFFF;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-option-body { min-width:0; flex:1; }
+#app .mora-unified-exam .mora-v2-exam-host .mq-written-response,
+#app .mora-unified-exam .mora-v2-exam-host .mq-numeric-inputs input,
+#app .mora-unified-exam .mora-v2-exam-host .mq-text-inputs input {
+  width:100%; border:1px solid #E5E7EB; border-radius:12px; padding:11px 14px;
+  background:#FFFFFF; color:#140404; font:400 14.5px/1.5 'Mora Inter',Arial,sans-serif;
+}
+#app .mora-unified-exam .mora-v2-exam-host .mq-written-response:focus,
+#app .mora-unified-exam .mora-v2-exam-host .mq-numeric-inputs input:focus,
+#app .mora-unified-exam .mora-v2-exam-host .mq-text-inputs input:focus {
+  outline:none; border-color:var(--exam-accent,#3B5BFF);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--exam-accent,#3B5BFF) 14%,transparent);
+}
+
 /* Unified Results (`mora-results-shell`) — Balanced Single-Screen Mora Centerpiece */
 @keyframes moraRainbowFlow {
   0% { background-position: 0% 50%; }

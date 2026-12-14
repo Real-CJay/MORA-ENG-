@@ -8,7 +8,7 @@ import type { HomeViewProps } from './study-ui/HomeView';
 import { StudyPathView } from './study-ui/StudyPathView';
 import type { StudyPathViewProps } from './study-ui/StudyPathView';
 import { QuestionPlayerView } from './study-ui/QuestionPlayerView';
-import type { QuestionPlayerHandle, QuestionPlayerProps, V2FlagOptionItem } from './study-ui/QuestionPlayerView';
+import type { ExamMetaPatch, QuestionPlayerHandle, QuestionPlayerProps, V2FlagOptionItem } from './study-ui/QuestionPlayerView';
 import {
   isSoundEnabled,
   playCompleteSound,
@@ -114,6 +114,16 @@ function syncPause(paused: boolean): boolean {
   return true;
 }
 
+function syncExamMeta(patch: ExamMetaPatch): boolean {
+  const handle = activePlayerHandle();
+  if (!handle) return false;
+  let updated = false;
+  flushSync(() => {
+    updated = handle.syncExamMeta(patch);
+  });
+  return updated;
+}
+
 function refreshV2Nav(patch: {
   answered?: boolean;
   paused?: boolean;
@@ -161,6 +171,7 @@ Object.assign(window, {
     chooseLegacyAnswer,
     commitLegacyAnswer,
     syncPause,
+    syncExamMeta,
     refreshV2Nav,
     isMounted,
     unmount
