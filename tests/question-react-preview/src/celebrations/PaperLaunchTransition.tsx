@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export type PaperLaunchMode = 'exam' | 'practice';
 
@@ -11,12 +11,22 @@ export interface PaperLaunchTransitionProps {
   questionCount?: number;
   accentColor: string;
   surfaceColor?: string;
+  isReady?: boolean;
+  progress?: number;
+  statusText?: string;
+  allowSkip?: boolean;
   onMidpointSwap?: () => void;
   onComplete?: () => void;
 }
 
 type TransitionPhase = 'enter' | 'hold' | 'exit';
-type LaunchSoundCue = 'januda-hop' | 'januda-flip' | 'januda-cheer' | 'exam-lift' | 'practice-enter';
+type LaunchSoundCue =
+  | 'januda-hop'
+  | 'januda-flip'
+  | 'januda-cheer'
+  | 'load-complete'
+  | 'exam-lift'
+  | 'practice-enter';
 
 let audioCtx: AudioContext | null = null;
 
@@ -153,6 +163,10 @@ function playCue(cue: LaunchSoundCue, fromTimer = false) {
       case 'januda-cheer':
         tone(ctx, { type: 'sine', from: 783.99, to: 880.0, duration: 0.11, gain: 0.018 });
         tone(ctx, { type: 'sine', from: 1046.5, start: 0.085, duration: 0.16, gain: 0.02 });
+        break;
+      case 'load-complete':
+        tone(ctx, { type: 'sine', from: 587.33, duration: 0.09, gain: 0.022 });
+        tone(ctx, { type: 'sine', from: 880.0, start: 0.055, duration: 0.16, gain: 0.024 });
         break;
       case 'exam-lift':
         tone(ctx, { from: 440, to: 523.25, duration: 0.1, gain: 0.024 });
@@ -338,9 +352,37 @@ const LaunchJanudaMascot: React.FC<{
 
 const getLaunchTiming = (mode: PaperLaunchMode) => {
   if (mode === 'practice') {
-    return { swapAt: 500, flipAt: null as number | null, exitAt: 1480, exitMs: 520 };
+    return {
+      swapAt: 480,
+      flipAt: null as number | null,
+      minSprintAt: 920,
+      readyHoldMs: 300,
+      exitMs: 520
+    };
   }
-  return { swapAt: 540, flipAt: 1380, exitAt: 3780, exitMs: 680 };
+  return {
+    swapAt: 540,
+    flipAt: 1380,
+    minSprintAt: 2560,
+    readyHoldMs: 380,
+    exitMs: 680
+  };
+};
+
+const getStagedStatusLabel = (
+  mode: PaperLaunchMode,
+  stage: number,
+  isComplete: boolean,
+  override?: string
+): string => {
+  if (isComplete) return 'Ready';
+  if (override) return override;
+  if (stage >= 3) return 'Taking a little longer…';
+  if (stage === 2) return 'Almost ready…';
+  if (stage === 1) {
+    return mode === 'exam' ? 'Loading questions & diagrams…' : 'Loading hints & explanations…';
+  }
+  return mode === 'exam' ? 'Preparing exam paper…' : 'Preparing practice session…';
 };
 
 export const PaperLaunchTransition: React.FC<PaperLaunchTransitionProps> = ({
@@ -352,30 +394,85 @@ export const PaperLaunchTransition: React.FC<PaperLaunchTransitionProps> = ({
   questionCount,
   accentColor,
   surfaceColor = '#F6F5F7',
+  isReady,
+  progress,
+  statusText,
+  allowSkip = true,
   onMidpointSwap,
   onComplete
 }) => {
+  const effectiveReady =
+    isReady !== undefined
+      ? isReady
+      : typeof progress === 'number' && Number.isFinite(progress)
+        ? progress >= 100
+        : true;
+
   const [phase, setPhase] = useState<TransitionPhase>('enter');
   const [janudaFlipped, setJanudaFlipped] = useState<boolean>(false);
+  const [pctInt, setPctInt] = useState<number>(0);
+  const [waitStage, setWaitStage] = useState<number>(0);
+  const [isSlowWaiting, setIsSlowWaiting] = useState<boolean>(false);
+  const [isLoadComplete, setIsLoadComplete] = useState<boolean>(false);
+
+  const textFillRef = useRef<HTMLSpanElement | null>(null);
+  const inkNibRef = useRef<HTMLSpanElement | null>(null);
+  const edgeFillRef = useRef<HTMLDivElement | null>(null);
+  const pctRef = useRef<number>(0);
+  const pctIntRef = useRef<number>(0);
+  const waitStageRef = useRef<number>(0);
+  const slowWaitRef = useRef<boolean>(false);
   const swappedRef = useRef<boolean>(false);
   const completedRef = useRef<boolean>(false);
   const timersRef = useRef<number[]>([]);
+  const rafRef = useRef<number | null>(null);
+
+  const effectiveReadyRef = useRef<boolean>(effectiveReady);
+  const externalProgressRef = useRef<number | undefined>(progress);
   const onMidpointRef = useRef(onMidpointSwap);
   const onCompleteRef = useRef(onComplete);
+
+  useEffect(() => {
+    effectiveReadyRef.current = effectiveReady;
+    externalProgressRef.current = progress;
+  }, [effectiveReady, progress]);
 
   useEffect(() => {
     onMidpointRef.current = onMidpointSwap;
     onCompleteRef.current = onComplete;
   }, [onMidpointSwap, onComplete]);
 
-  const clearTimers = useCallback(() => {
+  const syncProgressDom = useCallback((rawPct: number) => {
+    const clamped = Math.max(0, Math.min(100, rawPct));
+    const clip = `inset(0 ${(100 - clamped).toFixed(3)}% 0 0)`;
+    if (textFillRef.current) {
+      textFillRef.current.style.clipPath = clip;
+      textFillRef.current.style.setProperty('-webkit-clip-path', clip);
+    }
+    if (inkNibRef.current) {
+      inkNibRef.current.style.left = `${clamped.toFixed(3)}%`;
+    }
+    if (edgeFillRef.current) {
+      edgeFillRef.current.style.transform = `scaleX(${clamped / 100})`;
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    syncProgressDom(pctRef.current);
+  }, [runId, janudaFlipped, syncProgressDom]);
+
+  const clearScheduled = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
     timersRef.current = [];
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
   }, []);
 
   const triggerEarlyExit = useCallback(() => {
-    if (phase === 'exit') return;
-    clearTimers();
+    if (phase === 'exit' || !effectiveReadyRef.current) return;
+    clearScheduled();
     if (!swappedRef.current) {
       swappedRef.current = true;
       onMidpointRef.current?.();
@@ -393,16 +490,33 @@ export const PaperLaunchTransition: React.FC<PaperLaunchTransitionProps> = ({
         }
       }, exitMs)
     );
-  }, [mode, phase, clearTimers]);
+  }, [mode, phase, clearScheduled]);
 
   useEffect(() => {
-    clearTimers();
+    clearScheduled();
     const isExam = mode === 'exam';
     const timing = getLaunchTiming(mode);
+    const startTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let lastTs = startTs;
+    let sprintFrom = 0;
+    let sprintStartTs: number | null = null;
+    let sprintDurationMs = 300;
+    let finishedLoad = false;
+
     swappedRef.current = false;
     completedRef.current = false;
+    pctRef.current = 0;
+    pctIntRef.current = 0;
+    waitStageRef.current = 0;
+    slowWaitRef.current = false;
+
     setPhase('enter');
     setJanudaFlipped(false);
+    setPctInt(0);
+    setWaitStage(0);
+    setIsSlowWaiting(false);
+    setIsLoadComplete(false);
+    syncProgressDom(0);
 
     playCue(isExam ? 'januda-hop' : 'practice-enter', true);
 
@@ -428,27 +542,117 @@ export const PaperLaunchTransition: React.FC<PaperLaunchTransitionProps> = ({
       );
     }
 
-    timersRef.current.push(
-      window.setTimeout(() => {
-        setPhase('exit');
-        if (isExam) {
-          playCue('exam-lift', true);
-        }
-      }, timing.exitAt),
-      window.setTimeout(() => {
-        if (!completedRef.current) {
-          completedRef.current = true;
-          onCompleteRef.current?.();
-        }
-      }, timing.exitAt + timing.exitMs)
-    );
+    const stepProgress = (now: number) => {
+      const dt = Math.min(0.06, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+      const elapsed = now - startTs;
+      const readyNow = effectiveReadyRef.current;
+      const extPct = externalProgressRef.current;
+      const hasExternal = typeof extPct === 'number' && Number.isFinite(extPct);
 
-    return clearTimers;
-  }, [mode, runId, clearTimers]);
+      let nextPct = pctRef.current;
+
+      if (sprintStartTs === null && readyNow && elapsed >= timing.minSprintAt) {
+        sprintStartTs = now;
+        sprintFrom = pctRef.current;
+        const remaining = Math.max(1, 100 - sprintFrom);
+        sprintDurationMs = Math.max(240, Math.min(420, 185 + remaining * 4.2));
+        if (slowWaitRef.current) {
+          slowWaitRef.current = false;
+          setIsSlowWaiting(false);
+        }
+      }
+
+      if (sprintStartTs !== null) {
+        const rawT = Math.min(1, (now - sprintStartTs) / sprintDurationMs);
+        const eased = 1 - Math.pow(1 - rawT, 3);
+        nextPct = sprintFrom + (100 - sprintFrom) * eased;
+        if (rawT >= 1) {
+          nextPct = 100;
+          finishedLoad = true;
+        }
+      } else if (hasExternal) {
+        const ceiling = readyNow ? 96 : 99;
+        const target = Math.max(nextPct, Math.min(ceiling, extPct));
+        nextPct += (target - nextPct) * (1 - Math.exp(-7.5 * dt));
+      } else if (isExam && timing.flipAt !== null && elapsed < timing.flipAt) {
+        nextPct = Math.min(8, nextPct + 7 * dt);
+      } else {
+        if (nextPct < 66) {
+          nextPct = Math.min(66, nextPct + 42 * dt);
+        } else if (nextPct < 80) {
+          nextPct = Math.min(80, nextPct + 16 * dt);
+        } else if (nextPct < 88) {
+          nextPct = Math.min(88, nextPct + 4.2 * dt);
+        } else {
+          nextPct = Math.min(93.4, nextPct + (93.4 - nextPct) * 0.24 * dt);
+        }
+      }
+
+      pctRef.current = nextPct;
+      syncProgressDom(nextPct);
+
+      const displayInt = finishedLoad ? 100 : Math.min(hasExternal ? 99 : 93, Math.floor(nextPct));
+      if (displayInt !== pctIntRef.current) {
+        pctIntRef.current = displayInt;
+        setPctInt(displayInt);
+      }
+
+      const slowNow = sprintStartTs === null && !readyNow && nextPct >= 76;
+      if (slowNow !== slowWaitRef.current) {
+        slowWaitRef.current = slowNow;
+        setIsSlowWaiting(slowNow);
+      }
+
+      const visibleLoadSec = Math.max(0, (elapsed - (timing.flipAt ?? 360)) / 1000);
+      const nextStage =
+        readyNow || sprintStartTs !== null
+          ? waitStageRef.current
+          : visibleLoadSec >= 9
+            ? 3
+            : visibleLoadSec >= 5.2
+              ? 2
+              : visibleLoadSec >= 2.2
+                ? 1
+                : 0;
+      if (nextStage !== waitStageRef.current) {
+        waitStageRef.current = nextStage;
+        setWaitStage(nextStage);
+      }
+
+      if (finishedLoad) {
+        rafRef.current = null;
+        setIsLoadComplete(true);
+        playCue('load-complete', true);
+        timersRef.current.push(
+          window.setTimeout(() => {
+            setPhase('exit');
+            if (isExam) {
+              playCue('exam-lift', true);
+            }
+          }, timing.readyHoldMs),
+          window.setTimeout(() => {
+            if (!completedRef.current) {
+              completedRef.current = true;
+              onCompleteRef.current?.();
+            }
+          }, timing.readyHoldMs + timing.exitMs)
+        );
+        return;
+      }
+
+      rafRef.current = window.requestAnimationFrame(stepProgress);
+    };
+
+    rafRef.current = window.requestAnimationFrame(stepProgress);
+
+    return clearScheduled;
+  }, [mode, runId, clearScheduled, syncProgressDom]);
 
   const isExam = mode === 'exam';
   const isExiting = phase === 'exit';
   const isTriggered = janudaFlipped;
+  const activeStatusLabel = getStagedStatusLabel(mode, waitStage, isLoadComplete, statusText);
 
   const metaParts = [moduleName];
   if (paperLabel) metaParts.push(paperLabel);
@@ -460,7 +664,7 @@ export const PaperLaunchTransition: React.FC<PaperLaunchTransitionProps> = ({
   const renderBrandHeader = (delay: string, duration: string) => (
     <div
       style={{ animationDuration: duration, animationDelay: delay }}
-      className={`mora-frame-in absolute top-8 sm:top-11 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 transition-opacity duration-300 ${
+      className={`mora-frame-in absolute top-7 sm:top-10 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 transition-opacity duration-300 ${
         isExiting ? 'opacity-0' : 'opacity-100'
       }`}
     >
@@ -478,34 +682,184 @@ export const PaperLaunchTransition: React.FC<PaperLaunchTransitionProps> = ({
     </div>
   );
 
-  const renderSkipButton = (delay = '300ms') => (
-    <button
-      type="button"
-      onClick={triggerEarlyExit}
-      style={{ animationDuration: '400ms', animationDelay: delay }}
-      className={`mora-frame-in absolute bottom-6 right-6 sm:bottom-10 sm:right-10 z-40 px-4 py-1.5 rounded-[54px] bg-white/90 hover:bg-white border border-[rgba(20,4,4,0.16)] hover:border-[#140404] text-[12px] font-medium text-[rgba(20,4,4,0.68)] hover:text-[#140404] transition-all cursor-pointer ${
-        isExiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
-      }`}
+  const renderSkipButton = (delay = '300ms') =>
+    allowSkip && effectiveReady ? (
+      <button
+        type="button"
+        onClick={triggerEarlyExit}
+        style={{ animationDuration: '400ms', animationDelay: delay }}
+        className={`mora-frame-in absolute bottom-6 right-6 sm:bottom-10 sm:right-10 z-40 px-4 py-1.5 rounded-[54px] bg-white/90 hover:bg-white border border-[rgba(20,4,4,0.16)] hover:border-[#140404] text-[12px] font-medium text-[rgba(20,4,4,0.68)] hover:text-[#140404] transition-all cursor-pointer ${
+          isExiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
+        }`}
+      >
+        Skip
+      </button>
+    ) : null;
+
+  const renderSceneWordmark = (
+    firstWord: string,
+    secondWord: string,
+    accent: string,
+    opts: {
+      className?: string;
+      sizeClass: string;
+      firstDelayMs: number;
+      secondDelayMs: number;
+      durationMs: number;
+      nibDelayMs: number;
+      accentSplitPct: number;
+    }
+  ) => {
+    const initialClamped = Math.max(0, Math.min(100, pctRef.current));
+    const initialClip = `inset(0 ${(100 - initialClamped).toFixed(3)}% 0 0)`;
+    const showNib = !isLoadComplete && pctInt >= 2;
+    const nibColor = pctInt < opts.accentSplitPct ? '#140404' : accent;
+
+    const renderWordPair = (firstColor: string, secondColor: string, ghost = false) => (
+      <span
+        className={`inline-flex items-baseline gap-x-2.5 sm:gap-x-4 whitespace-nowrap pr-[0.03em] ${
+          ghost && isSlowWaiting ? 'mora-ghost-breathe' : ''
+        }`}
+      >
+        <span className="overflow-hidden inline-block pb-1">
+          <span
+            style={{
+              color: firstColor,
+              opacity: ghost ? 0.13 : 1,
+              animationDelay: `${opts.firstDelayMs}ms`,
+              animationDuration: `${opts.durationMs}ms`
+            }}
+            className={`mora-mask-rise inline-block font-bold tracking-[-0.048em] leading-[0.98] ${opts.sizeClass}`}
+          >
+            {firstWord}
+          </span>
+        </span>
+        <span className="overflow-hidden inline-block pb-1">
+          <span
+            style={{
+              color: secondColor,
+              opacity: ghost ? 0.19 : 1,
+              animationDelay: `${opts.secondDelayMs}ms`,
+              animationDuration: `${opts.durationMs}ms`
+            }}
+            className={`mora-mask-rise inline-block font-bold tracking-[-0.048em] leading-[0.98] ${opts.sizeClass}`}
+          >
+            {secondWord}
+          </span>
+        </span>
+      </span>
+    );
+
+    return (
+      <h2
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pctInt}
+        aria-valuetext={`${activeStatusLabel} (${pctInt}%)`}
+        className={`relative inline-block select-none ${opts.className ?? ''} ${
+          isLoadComplete ? 'mora-wordmark-lock' : ''
+        }`}
+      >
+        {renderWordPair('#140404', accent, true)}
+
+        <span
+          ref={textFillRef}
+          aria-hidden="true"
+          style={{
+            clipPath: initialClip,
+            WebkitClipPath: initialClip
+          }}
+          className="pointer-events-none absolute inset-0"
+        >
+          {renderWordPair('#140404', accent, false)}
+        </span>
+
+        <span
+          aria-hidden="true"
+          style={{ animationDelay: `${opts.nibDelayMs}ms`, animationDuration: '280ms' }}
+          className="mora-frame-in pointer-events-none absolute inset-0"
+        >
+          <span
+            ref={inkNibRef}
+            style={{ left: `${initialClamped.toFixed(3)}%` }}
+            className={`absolute top-[9%] bottom-[19%] -ml-px w-[2px] rounded-full transition-[opacity,transform] duration-200 ${
+              showNib ? 'opacity-100 scale-y-100' : 'opacity-0 scale-y-75'
+            }`}
+          >
+            <span
+              style={{ backgroundColor: nibColor }}
+              className={`block w-full h-full rounded-full transition-colors duration-200 ${
+                isSlowWaiting ? 'mora-nib-pulse' : 'opacity-55'
+              }`}
+            />
+          </span>
+        </span>
+      </h2>
+    );
+  };
+
+  const renderStatusCaption = (delayMs: number) => (
+    <div
+      style={{ animationDelay: `${delayMs}ms`, animationDuration: '460ms' }}
+      className="mora-tr-meta mt-5 inline-flex items-center justify-center gap-2 text-[12px] sm:text-[12.5px] font-medium"
     >
-      Skip
-    </button>
+      <span
+        key={activeStatusLabel}
+        className={`mora-frame-in ${
+          isLoadComplete ? 'font-semibold text-[#140404]' : 'text-[rgba(20,4,4,0.52)]'
+        }`}
+        style={{ animationDuration: '240ms' }}
+      >
+        {activeStatusLabel}
+      </span>
+      <span aria-hidden="true" className="text-[rgba(20,4,4,0.24)]">
+        &middot;
+      </span>
+      <span
+        className={`font-mono text-[11.5px] sm:text-[12px] font-semibold tabular-nums transition-colors duration-200 ${
+          isLoadComplete ? 'text-[#140404]' : 'text-[rgba(20,4,4,0.66)]'
+        }`}
+      >
+        {pctInt}%
+      </span>
+    </div>
   );
+
+  const renderBottomEdgeSeal = (color: string) => {
+    const initialScale = Math.max(0, Math.min(1, pctRef.current / 100));
+    return (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-[3px] bg-[rgba(20,4,4,0.08)]"
+      >
+        <div
+          ref={edgeFillRef}
+          style={{
+            backgroundColor: color,
+            transform: `scaleX(${initialScale})`,
+            transformOrigin: 'left center'
+          }}
+          className="h-full w-full will-change-transform"
+        />
+      </div>
+    );
+  };
 
   return (
     <div
       key={runId}
       role="status"
-      aria-live="assertive"
+      aria-live="polite"
       aria-label={`Launching ${isExam ? 'Exam' : 'Practice'} Mode for ${moduleName}${paperLabel ? ` ${paperLabel}` : ''}`}
       className="fixed inset-0 z-[9999] pointer-events-auto select-none overflow-hidden"
     >
       {isExam ? (
         <div
           style={{
-            borderBottomColor: accentColor,
             boxShadow: '0 -12px 36px rgba(20, 4, 4, 0.06), 0 18px 46px rgba(20, 4, 4, 0.1)'
           }}
-          className={`relative w-full h-full bg-[#FFFFFF] border-b-[3px] overflow-hidden will-change-transform ${
+          className={`relative w-full h-full bg-[#FFFFFF] overflow-hidden will-change-transform ${
             isExiting ? 'mora-januda-exit' : 'mora-januda-enter'
           }`}
         >
@@ -598,7 +952,7 @@ export const PaperLaunchTransition: React.FC<PaperLaunchTransitionProps> = ({
             <div
               style={{
                 transform: isTriggered
-                  ? 'translate3d(0px, -96px, 0) scale(1.08)'
+                  ? 'translate3d(0px, -110px, 0) scale(1.06)'
                   : 'translate3d(-65px, 0px, 0) scale(1)',
                 transition: 'transform 680ms cubic-bezier(0.16, 1, 0.3, 1) 120ms'
               }}
@@ -622,51 +976,30 @@ export const PaperLaunchTransition: React.FC<PaperLaunchTransitionProps> = ({
 
             {isTriggered ? (
               <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-6 pointer-events-none">
-                <div className="translate-y-[44px] flex flex-col items-center text-center">
-                  <h2 className="flex flex-wrap items-baseline justify-center gap-x-3 sm:gap-x-4 gap-y-0.5">
-                    <span className="overflow-hidden inline-block pb-1">
-                      <span
-                        style={{ animationDelay: '340ms', animationDuration: '640ms' }}
-                        className="mora-mask-rise inline-block text-[44px] sm:text-[66px] md:text-[78px] font-bold tracking-[-0.048em] leading-[0.96] text-[#140404]"
-                      >
-                        EXAM
-                      </span>
-                    </span>
-                    <span className="overflow-hidden inline-block pb-1">
-                      <span
-                        style={{
-                          color: accentColor,
-                          animationDelay: '440ms',
-                          animationDuration: '640ms'
-                        }}
-                        className="mora-mask-rise inline-block text-[44px] sm:text-[66px] md:text-[78px] font-bold tracking-[-0.048em] leading-[0.96]"
-                      >
-                        MODE
-                      </span>
-                    </span>
-                  </h2>
-
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      backgroundColor: accentColor,
-                      animationDelay: '550ms',
-                      animationDuration: '520ms'
-                    }}
-                    className="mora-rule-expand mt-4 block h-[2px] w-14 rounded-full"
-                  />
+                <div className="translate-y-[36px] flex flex-col items-center text-center">
+                  {renderSceneWordmark('EXAM', 'MODE', accentColor, {
+                    sizeClass: 'text-[38px] sm:text-[64px] md:text-[78px]',
+                    firstDelayMs: 340,
+                    secondDelayMs: 440,
+                    durationMs: 640,
+                    nibDelayMs: 680,
+                    accentSplitPct: 46
+                  })}
 
                   <p
-                    style={{ animationDelay: '620ms', animationDuration: '480ms' }}
+                    style={{ animationDelay: '520ms', animationDuration: '460ms' }}
                     className="mora-tr-meta mt-3.5 text-[13px] sm:text-[14.5px] font-medium tracking-[-0.01em] text-[rgba(20,4,4,0.62)] tabular-nums"
                   >
                     {metaLine}
                   </p>
+
+                  {renderStatusCaption(560)}
                 </div>
               </div>
             ) : null}
           </div>
 
+          {renderBottomEdgeSeal(accentColor)}
           {renderSkipButton('360ms')}
         </div>
       ) : (
@@ -675,7 +1008,7 @@ export const PaperLaunchTransition: React.FC<PaperLaunchTransitionProps> = ({
             animationDuration: isExiting ? '520ms' : '460ms',
             boxShadow: '0 -12px 36px rgba(20, 4, 4, 0.06), 0 18px 46px rgba(20, 4, 4, 0.1)'
           }}
-          className={`relative w-full h-full bg-[#FFFFFF] border-t-[3px] border-t-[#1EA846] border-b border-b-[rgba(20,4,4,0.08)] overflow-hidden flex items-center justify-center px-6 text-[#140404] will-change-transform ${
+          className={`relative w-full h-full bg-[#FFFFFF] border-t-[3px] border-t-[#1EA846] overflow-hidden flex items-center justify-center px-6 text-[#140404] will-change-transform ${
             isExiting ? 'mora-januda-exit' : 'mora-januda-enter'
           }`}
         >
@@ -696,50 +1029,27 @@ export const PaperLaunchTransition: React.FC<PaperLaunchTransitionProps> = ({
               </span>
             </div>
 
-            <h2 className="mt-5 flex flex-wrap items-baseline justify-center gap-x-3 sm:gap-x-4 gap-y-0.5">
-              <span className="overflow-hidden inline-block pb-1">
-                <span
-                  style={{ animationDuration: '540ms', animationDelay: '270ms' }}
-                  className="mora-mask-rise inline-block text-[42px] sm:text-[62px] md:text-[74px] font-bold tracking-[-0.048em] leading-[0.96] text-[#140404]"
-                >
-                  PRACTICE
-                </span>
-              </span>
-              <span className="overflow-hidden inline-block pb-1">
-                <span
-                  style={{ animationDuration: '540ms', animationDelay: '350ms' }}
-                  className="mora-mask-rise inline-block text-[42px] sm:text-[62px] md:text-[74px] font-bold tracking-[-0.048em] leading-[0.96] text-[#1EA846]"
-                >
-                  MODE
-                </span>
-              </span>
-            </h2>
+            {renderSceneWordmark('PRACTICE', 'MODE', '#1EA846', {
+              className: 'mt-5',
+              sizeClass: 'text-[31px] sm:text-[58px] md:text-[74px]',
+              firstDelayMs: 270,
+              secondDelayMs: 350,
+              durationMs: 540,
+              nibDelayMs: 480,
+              accentSplitPct: 60
+            })}
 
             <p
-              style={{ animationDuration: '400ms', animationDelay: '440ms' }}
+              style={{ animationDuration: '400ms', animationDelay: '400ms' }}
               className="mora-tr-meta mt-4 text-[13.5px] sm:text-[14.5px] font-medium tracking-[-0.01em] tabular-nums text-[rgba(20,4,4,0.68)]"
             >
               {metaLine}
             </p>
 
-            <div
-              aria-hidden="true"
-              className="mt-5 w-full max-w-[240px] h-[2px] rounded-full overflow-hidden bg-[rgba(20,4,4,0.1)]"
-            >
-              <div
-                className="mora-tr-bar h-full w-full rounded-full bg-[#1EA846]"
-                style={{ animationDelay: '280ms', animationDuration: '1080ms' }}
-              />
-            </div>
-
-            <p
-              style={{ animationDuration: '400ms', animationDelay: '500ms' }}
-              className="mora-tr-meta mt-3 text-[12.5px] text-[rgba(20,4,4,0.5)]"
-            >
-              Explanations and hints ready as you go.
-            </p>
+            {renderStatusCaption(420)}
           </div>
 
+          {renderBottomEdgeSeal('#1EA846')}
           {renderSkipButton('240ms')}
         </div>
       )}

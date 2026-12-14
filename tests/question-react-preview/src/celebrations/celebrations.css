@@ -94,28 +94,31 @@
   88% { opacity: 1; transform: rotate(4deg) scale(0.94); }
   100% { opacity: 1; transform: rotate(0deg) scale(1); }
 }
-@keyframes moraJanudaArmWave {
+@keyframes moraJanudaArmRaise {
   0% { opacity: 1; transform: rotate(50deg) scale(0.84); }
-  18% { opacity: 1; transform: rotate(-14deg) scale(1); }
-  32% { opacity: 1; transform: rotate(20deg) scale(1); }
-  46% { opacity: 1; transform: rotate(-16deg) scale(1); }
-  60% { opacity: 1; transform: rotate(18deg) scale(1); }
-  74% { opacity: 1; transform: rotate(-14deg) scale(1); }
-  88% { opacity: 1; transform: rotate(12deg) scale(1); }
-  100% { opacity: 1; transform: rotate(-6deg) scale(1); }
+  100% { opacity: 1; transform: rotate(-12deg) scale(1); }
 }
-@keyframes moraJanudaArmCheer {
+@keyframes moraJanudaArmWaveLoop {
+  0%, 100% { transform: rotate(-12deg) scale(1); }
+  16% { transform: rotate(19deg) scale(1); }
+  32% { transform: rotate(-15deg) scale(1); }
+  48% { transform: rotate(16deg) scale(1); }
+  64% { transform: rotate(-12deg) scale(1); }
+  82% { transform: rotate(-2deg) scale(1); }
+}
+@keyframes moraJanudaArmCheerIn {
   0% { opacity: 0; transform: rotate(-44deg) scale(0.55); }
-  20% { opacity: 1; transform: rotate(10deg) scale(1); }
-  42% { opacity: 1; transform: rotate(-8deg) scale(1); }
-  64% { opacity: 1; transform: rotate(12deg) scale(1); }
-  84% { opacity: 1; transform: rotate(-6deg) scale(1); }
-  100% { opacity: 1; transform: rotate(6deg) scale(1); }
+  100% { opacity: 1; transform: rotate(8deg) scale(1); }
+}
+@keyframes moraJanudaArmCheerLoop {
+  0%, 100% { transform: rotate(8deg) scale(1); }
+  45% { transform: rotate(-9deg) scale(1); }
+  75% { transform: rotate(11deg) scale(1); }
 }
 @keyframes moraJanudaWaveTicks {
-  0%, 14%, 100% { opacity: 0; transform: scale(0.75); }
-  22%, 44%, 72% { opacity: 1; transform: scale(1.08); }
-  34%, 58%, 86% { opacity: 0.3; transform: scale(0.88); }
+  0%, 60%, 100% { opacity: 0; transform: scale(0.75); }
+  14%, 36% { opacity: 1; transform: scale(1.08); }
+  25%, 48% { opacity: 0.3; transform: scale(0.88); }
 }
 @keyframes moraJanudaActiveIdle {
   0%, 100% { transform: translate3d(0px, 0px, 0) rotate(0deg) scale(1, 1); }
@@ -142,24 +145,40 @@
 }
 @keyframes moraJanudaTasselSwing {
   0% { transform: rotate(0deg); }
-  16% { transform: rotate(34deg); }
-  36% { transform: rotate(-24deg); }
-  56% { transform: rotate(18deg); }
-  76% { transform: rotate(-12deg); }
-  90% { transform: rotate(7deg); }
-  100% { transform: rotate(0deg); }
+  18% { transform: rotate(34deg); }
+  40% { transform: rotate(-24deg); }
+  62% { transform: rotate(16deg); }
+  82% { transform: rotate(-10deg); }
+  100% { transform: rotate(-4deg); }
+}
+@keyframes moraJanudaTasselSway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(6deg); }
 }
 @keyframes moraJanudaWinkHide {
-  0%, 48%, 74%, 100% { opacity: 1; }
-  50%, 72% { opacity: 0; }
+  0%, 50%, 68%, 100% { opacity: 1; }
+  52%, 66% { opacity: 0; }
 }
 @keyframes moraJanudaWinkOpen {
-  0%, 48%, 74%, 100% { opacity: 0; transform: scaleY(0.25); }
-  51%, 70% { opacity: 1; transform: scaleY(1); }
+  0%, 50%, 68%, 100% { opacity: 0; transform: scaleY(0.25); }
+  53%, 65% { opacity: 1; transform: scaleY(1); }
 }
 @keyframes moraJanudaWinkRight {
-  0%, 48%, 74%, 100% { transform: scaleY(1); }
-  51%, 70% { transform: scaleY(0.72) translateY(1px); }
+  0%, 50%, 68%, 100% { transform: scaleY(1); }
+  53%, 65% { transform: scaleY(0.72) translateY(1px); }
+}
+@keyframes moraGhostBreathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.52; }
+}
+@keyframes moraNibPulse {
+  0%, 100% { opacity: 0.68; }
+  50% { opacity: 0.22; }
+}
+@keyframes moraWordmarkLock {
+  0% { transform: scale(1); }
+  42% { transform: scale(1.022); }
+  100% { transform: scale(1); }
 }
 @keyframes moraJanudaBlink {
   0%, 62%, 70%, 100% { transform: scaleY(1); }
@@ -198,15 +217,18 @@
 .mora-j-active-idle { animation: moraJanudaActiveIdle 1120ms ease-in-out 560ms infinite; }
 .mora-j-shadow-bounce { animation: moraJanudaShadowBounce 1120ms ease-in-out 560ms infinite; }
 .mora-j-arm-push { animation: moraJanudaArmPush 1160ms ease-out 220ms both; }
-.mora-j-arm-wave { animation: moraJanudaArmWave 2100ms ease-in-out 100ms both; }
-.mora-j-arm-cheer { animation: moraJanudaArmCheer 2000ms ease-in-out 180ms both; }
-.mora-j-wave-ticks { animation: moraJanudaWaveTicks 2100ms ease-in-out 100ms both; }
+.mora-j-arm-wave { animation: moraJanudaArmRaise 400ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both, moraJanudaArmWaveLoop 2200ms ease-in-out 480ms infinite; }
+.mora-j-arm-cheer { animation: moraJanudaArmCheerIn 380ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both, moraJanudaArmCheerLoop 1800ms ease-in-out 540ms infinite; }
+.mora-j-wave-ticks { animation: moraJanudaWaveTicks 2200ms ease-in-out 480ms infinite both; }
 .mora-j-foot-l { animation: moraJanudaFootL 1120ms ease-in-out 120ms infinite; }
 .mora-j-foot-r { animation: moraJanudaFootR 1120ms ease-in-out 120ms infinite; }
-.mora-j-tassel-swing { animation: moraJanudaTasselSwing 1850ms ease-in-out 100ms both; }
-.mora-j-eye-arc-l { animation: moraJanudaWinkHide 2250ms linear both; }
-.mora-j-eye-pill-l { animation: moraJanudaWinkOpen 2250ms linear both; }
-.mora-j-eye-wink-r { animation: moraJanudaWinkRight 2250ms linear both; }
+.mora-j-tassel-swing { animation: moraJanudaTasselSwing 1750ms ease-in-out 100ms both, moraJanudaTasselSway 1120ms ease-in-out 1850ms infinite; }
+.mora-j-eye-arc-l { animation: moraJanudaWinkHide 3400ms linear infinite; }
+.mora-j-eye-pill-l { animation: moraJanudaWinkOpen 3400ms linear infinite; }
+.mora-j-eye-wink-r { animation: moraJanudaWinkRight 3400ms linear infinite; }
+.mora-ghost-breathe { animation: moraGhostBreathe 1.8s ease-in-out infinite; }
+.mora-nib-pulse { animation: moraNibPulse 1.15s ease-in-out infinite; }
+.mora-wordmark-lock { animation: moraWordmarkLock 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 .mora-j-blink { animation: moraJanudaBlink 1160ms linear 220ms both; }
 .mora-j-cap-pop { animation: moraJanudaCapPop 760ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both; }
 .mora-j-sparkles { animation: moraJanudaSparkles 480ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both, moraJanudaSparkleTwinkle 960ms ease-in-out 560ms infinite; }
@@ -218,6 +240,7 @@
   .mora-j-wave-ticks, .mora-j-foot-l, .mora-j-foot-r,
   .mora-j-tassel-swing, .mora-j-eye-arc-l, .mora-j-eye-pill-l,
   .mora-j-eye-wink-r, .mora-j-cap-pop, .mora-j-sparkles,
+  .mora-ghost-breathe, .mora-nib-pulse, .mora-wordmark-lock,
   .mora-mask-rise {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

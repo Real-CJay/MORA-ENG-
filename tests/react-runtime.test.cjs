@@ -314,14 +314,14 @@ test('account, modules, and question-help bundles execute cleanly against shared
     app.querySelectorAll('.mora-exam-qpill')[1].click();
     assert.deepEqual(pageNavCalls, [[-1, 'q2']], 'Clicking panned pill should navigate to that page and question');
 
-    // Celebrations bundle PaperLaunchTransition uses real Mora logo and module color
+    // Celebrations bundle PaperLaunchTransition uses real Mora logo, holds while loading, and unlocks on isReady
     const celCode = fs.readFileSync(path.join(bundleDir, 'celebrations.min.js'), 'utf8');
     vm.runInContext(celCode, dom.getInternalVMContext(), { filename: 'celebrations.min.js' });
     assert.equal(typeof window.MoraCelebrations?.mountPaperLaunch, 'function');
     const launchHost = window.document.createElement('div');
     window.document.body.append(launchHost);
     let swappedCount = 0;
-    window.MoraCelebrations.mountPaperLaunch(launchHost, {
+    const baseLaunchProps = {
       mode: 'exam',
       runId: 1,
       moduleName: 'Mathematics',
@@ -330,13 +330,19 @@ test('account, modules, and question-help bundles execute cleanly against shared
       questionCount: 20,
       accentColor: '#DB2777',
       surfaceColor: '#FDF2F8',
+      isReady: false,
+      allowSkip: false,
       onMidpointSwap: () => { swappedCount++; },
       onComplete: () => {}
-    });
+    };
+    window.MoraCelebrations.mountPaperLaunch(launchHost, baseLaunchProps);
     const launchRoot = launchHost.shadowRoot;
     assert.ok(launchRoot?.querySelector('img[src="/assets/mora-design/v1/mora-crest.webp"]'), 'PaperLaunchTransition must use real Mora crest logo');
+    const skipWhileLoading = [...launchRoot.querySelectorAll('button')].find(b => b.textContent.trim() === 'Skip');
+    assert.equal(skipWhileLoading, undefined, 'Skip button must stay hidden while exam data is still loading');
+    window.MoraCelebrations.mountPaperLaunch(launchHost, { ...baseLaunchProps, isReady: true, allowSkip: true });
     const skipLaunchBtn = [...launchRoot.querySelectorAll('button')].find(b => b.textContent.trim() === 'Skip');
-    assert.ok(skipLaunchBtn, 'PaperLaunchTransition must render Skip button');
+    assert.ok(skipLaunchBtn, 'PaperLaunchTransition must reveal Skip once isReady flips to true');
     skipLaunchBtn.click();
     assert.equal(swappedCount, 1, 'Skip must trigger onMidpointSwap once');
     window.MoraCelebrations.unmount(launchHost);

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUNDLE_URL = '/vendor/react-question/celebrations.min.js?v=270';
+  const BUNDLE_URL = '/vendor/react-question/celebrations.min.js?v=271';
   let loadPromise = null;
   let overlayEl = null;
   let overlayEpoch = 0;
@@ -210,68 +210,117 @@
   let paperLaunchRunId = 0;
 
   function showPaperLaunchTransition(options = {}) {
-    const onSwap = typeof options.onSwap === 'function' ? options.onSwap : null;
-    const onDone = typeof options.onDone === 'function' ? options.onDone : null;
+    let latestOnSwap = typeof options.onSwap === 'function' ? options.onSwap : null;
+    let latestOnDone = typeof options.onDone === 'function' ? options.onDone : null;
     if (!interactiveBrowser() || reducedMotion()) {
-      onSwap?.();
-      onDone?.();
-      return false;
+      latestOnSwap?.();
+      latestOnDone?.();
+      return null;
     }
     const epoch = ++overlayEpoch;
     const runId = ++paperLaunchRunId;
     clearAutoHide();
     const host = ensureOverlay();
+    let midpointPassed = false;
     let swapped = false;
     let finished = false;
     let mounted = false;
+    let loadedApi = null;
 
     const safeSwap = () => {
-      if (swapped) return;
+      midpointPassed = true;
+      if (swapped || !latestOnSwap) return;
       swapped = true;
-      onSwap?.();
+      latestOnSwap();
     };
     const safeDone = () => {
       if (finished) return;
       finished = true;
+      clearAutoHide();
       safeSwap();
       if (epoch === overlayEpoch) hideAll();
-      onDone?.();
+      latestOnDone?.();
     };
 
-    const loadGuard = setTimeout(() => {
-      if (!mounted && epoch === overlayEpoch) {
-        safeDone();
-      }
-    }, 950);
+    const armReadySafetyTimer = () => {
+      clearAutoHide();
+      if (finished || epoch !== overlayEpoch) return;
+      autoHideTimer = setTimeout(() => {
+        if (epoch === overlayEpoch) safeDone();
+      }, currentProps.mode === 'practice' ? 4500 : 7500);
+    };
+
+    const currentProps = {
+      mode: options.mode === 'practice' ? 'practice' : 'exam',
+      runId,
+      moduleName: options.moduleName || 'Mora Quiz',
+      moduleCode: options.moduleCode || '',
+      paperLabel: options.paperLabel || '',
+      questionCount: typeof options.questionCount === 'number' ? options.questionCount : undefined,
+      accentColor: options.accentColor || '#3B5BFF',
+      surfaceColor: options.surfaceColor || '#EEF2FF',
+      isReady: options.isReady !== undefined ? Boolean(options.isReady) : true,
+      progress: typeof options.progress === 'number' ? options.progress : undefined,
+      statusText: typeof options.statusText === 'string' ? options.statusText : undefined,
+      allowSkip: options.allowSkip !== undefined ? Boolean(options.allowSkip) : (options.isReady !== false),
+      onMidpointSwap: safeSwap,
+      onComplete: safeDone
+    };
+
+    const renderCurrent = () => {
+      if (!loadedApi || epoch !== overlayEpoch || !host.isConnected || finished) return;
+      loadedApi.mountPaperLaunch(host, { ...currentProps });
+    };
 
     preload().then(api => {
-      clearTimeout(loadGuard);
       if (epoch !== overlayEpoch || !host.isConnected || finished) return;
       if (typeof api.mountPaperLaunch !== 'function') {
         safeDone();
         return;
       }
+      loadedApi = api;
       mounted = true;
-      api.mountPaperLaunch(host, {
-        mode: options.mode === 'practice' ? 'practice' : 'exam',
-        runId,
-        moduleName: options.moduleName || 'Mora Quiz',
-        moduleCode: options.moduleCode || '',
-        paperLabel: options.paperLabel || '',
-        questionCount: typeof options.questionCount === 'number' ? options.questionCount : undefined,
-        accentColor: options.accentColor || '#3B5BFF',
-        surfaceColor: options.surfaceColor || '#EEF2FF',
-        onMidpointSwap: safeSwap,
-        onComplete: safeDone
-      });
-      autoHideTimer = setTimeout(() => {
-        if (epoch === overlayEpoch) safeDone();
-      }, options.mode === 'practice' ? 3200 : 6200);
+      renderCurrent();
+      if (currentProps.isReady) armReadySafetyTimer();
     }).catch(() => {
-      clearTimeout(loadGuard);
       if (epoch === overlayEpoch) safeDone();
     });
-    return true;
+
+    return {
+      update(patch = {}) {
+        if (finished || epoch !== overlayEpoch) return;
+        if (typeof patch.paperLabel === 'string') currentProps.paperLabel = patch.paperLabel;
+        if (typeof patch.questionCount === 'number') currentProps.questionCount = patch.questionCount;
+        if (typeof patch.statusText === 'string') currentProps.statusText = patch.statusText;
+        if (typeof patch.progress === 'number') currentProps.progress = patch.progress;
+        if (typeof patch.allowSkip === 'boolean') currentProps.allowSkip = patch.allowSkip;
+        if (mounted) renderCurrent();
+      },
+      setReady(patch = {}) {
+        if (finished || epoch !== overlayEpoch) return;
+        if (typeof patch.onSwap === 'function') {
+          latestOnSwap = patch.onSwap;
+          if (midpointPassed && !swapped) {
+            swapped = true;
+            latestOnSwap();
+          }
+        }
+        if (typeof patch.onDone === 'function') latestOnDone = patch.onDone;
+        if (typeof patch.paperLabel === 'string') currentProps.paperLabel = patch.paperLabel;
+        if (typeof patch.questionCount === 'number') currentProps.questionCount = patch.questionCount;
+        if (typeof patch.statusText === 'string') currentProps.statusText = patch.statusText;
+        currentProps.isReady = true;
+        currentProps.allowSkip = patch.allowSkip !== undefined ? Boolean(patch.allowSkip) : true;
+        if (mounted) renderCurrent();
+        armReadySafetyTimer();
+      },
+      cancel() {
+        if (finished) return;
+        finished = true;
+        clearAutoHide();
+        if (epoch === overlayEpoch) hideAll();
+      }
+    };
   }
 
   window.MoraCelebrationController = Object.freeze({
