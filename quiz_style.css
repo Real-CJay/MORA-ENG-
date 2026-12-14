@@ -4759,8 +4759,8 @@ textarea {
 /* ═══════════════════════════════════════════════════════════════════════
    EXAM MODE
    ═══════════════════════════════════════════════════════════════════════ */
-body.exam-active { background: var(--bg) !important; }
-body.exam-active #app {
+body.exam-active:not(:has(.mora-unified-exam)) { background: var(--bg) !important; }
+body.exam-active #app:not(:has(.mora-unified-exam)) {
   --bg: #040507; --surface: #0b0c12; --surface2: #111320;
   --border: #1e2030; --border-hover: #2e3050;
   --text: #c8ccd8; --text-muted: #565c72;
@@ -5460,7 +5460,7 @@ html[data-theme="light"] .results .rs-card,
 html[data-theme="light"] .subject-mode-card,
 html[data-theme="light"] .unit-chip-panel,
 html[data-theme="light"] .directory-shell,
-html[data-theme="light"] .exam-q-card,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-q-card,
 html[data-theme="light"] .auth-card,
 html[data-theme="light"] .guest-auth-card,
 html[data-theme="light"] .timer-modal,
@@ -5485,7 +5485,7 @@ html[data-theme="light"] .topic-card:hover:not(.coming-soon-card) {
 html[data-theme="light"] .subject-mode-icon,
 html[data-theme="light"] .topic-card .tc-icon,
 html[data-theme="light"] .opt-letter,
-html[data-theme="light"] .exam-opt-letter {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-opt-letter {
   background: rgba(232, 240, 255, 0.9) !important;
   border-color: rgba(91, 116, 168, 0.24) !important;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.9);
@@ -5500,7 +5500,7 @@ html[data-theme="light"] .mode-btn.active {
 }
 
 html[data-theme="light"] .opt-btn,
-html[data-theme="light"] .exam-opt,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-opt,
 html[data-theme="light"] .unit-chip,
 html[data-theme="light"] .question-count-picker,
 html[data-theme="light"] .question-count-chip,
@@ -5516,7 +5516,7 @@ html[data-theme="light"] .timer-custom-row input {
 }
 
 html[data-theme="light"] .opt-btn:hover:not(:disabled),
-html[data-theme="light"] .exam-opt:hover,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-opt:hover,
 html[data-theme="light"] .unit-chip:not(.disabled):hover,
 html[data-theme="light"] .question-count-chip:hover {
   background: rgba(238,246,255,0.94) !important;
@@ -5575,38 +5575,38 @@ html[data-theme="light"] .chat-wc-btn {
   color: var(--text-muted) !important;
 }
 
-html[data-theme="light"] body.exam-active {
+html[data-theme="light"] body.exam-active:not(:has(.mora-unified-exam)) {
   background: var(--bg) !important;
 }
 
-html[data-theme="light"] .exam-header {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-header {
   background: rgba(248,251,255,0.94);
   border-bottom-color: rgba(95,115,160,0.18);
   box-shadow: 0 10px 32px rgba(57,74,112,0.08);
 }
 
-html[data-theme="light"] .exam-badge,
-html[data-theme="light"] .exam-submit-btn,
-html[data-theme="light"] .exam-nav-btn.exam-nav-submit {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-badge,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-submit-btn,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-nav-btn.exam-nav-submit {
   background: rgba(225,236,255,0.92);
   border-color: rgba(71,120,232,0.32);
   color: #2d69d8;
 }
 
-html[data-theme="light"] .exam-page-indicator,
-html[data-theme="light"] .exam-subject,
-html[data-theme="light"] .exam-progress {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-page-indicator,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-subject,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-progress {
   color: var(--text-muted);
 }
 
-html[data-theme="light"] .exam-nav-btn,
-html[data-theme="light"] .exam-dot {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-nav-btn,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-dot {
   background: rgba(255,255,255,0.78);
   border-color: rgba(95,115,160,0.22);
   color: var(--text-muted);
 }
 
-html[data-theme="light"] .exam-dot.active {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-dot.active {
   background: #4778e8;
 }
 
@@ -5967,11 +5967,11 @@ html[data-theme="light"] .chat-window {
   -webkit-backdrop-filter: none !important;
 }
 
-html[data-theme="light"] body.exam-active {
+html[data-theme="light"] body.exam-active:not(:has(.mora-unified-exam)) {
   background: var(--bg) !important;
 }
 
-html[data-theme="light"] .exam-header {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-header {
   width: min(100% - 2rem, 1280px) !important;
   margin: 1rem auto 0.65rem !important;
   top: 0.65rem !important;
@@ -5984,8 +5984,8 @@ html[data-theme="light"] .exam-header {
     0 14px 34px rgba(57,74,112,0.13) !important;
 }
 
-html[data-theme="light"] .exam-badge,
-html[data-theme="light"] .exam-q-num {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-badge,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-q-num {
   background: var(--surface2) !important;
   border-color: rgba(71,120,232,0.28) !important;
   color: #315fc4 !important;
@@ -5993,15 +5993,15 @@ html[data-theme="light"] .exam-q-num {
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.94) !important;
 }
 
-html[data-theme="light"] .exam-subject,
-html[data-theme="light"] .exam-progress,
-html[data-theme="light"] .exam-page-indicator {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-subject,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-progress,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-page-indicator {
   color: #53637e !important;
   opacity: 1 !important;
 }
 
-html[data-theme="light"] .exam-submit-btn,
-html[data-theme="light"] .exam-nav-btn.exam-nav-submit {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-submit-btn,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-nav-btn.exam-nav-submit {
   background: var(--surface) !important;
   border: 1.5px solid rgba(71,120,232,0.34) !important;
   color: #315fc4 !important;
@@ -6011,14 +6011,14 @@ html[data-theme="light"] .exam-nav-btn.exam-nav-submit {
     0 10px 22px rgba(57,74,112,0.1) !important;
 }
 
-html[data-theme="light"] .exam-submit-btn:hover,
-html[data-theme="light"] .exam-nav-btn.exam-nav-submit:hover {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-submit-btn:hover,
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-nav-btn.exam-nav-submit:hover {
   background: var(--surface2) !important;
   border-color: rgba(71,120,232,0.48) !important;
   color: #234fac !important;
 }
 
-html[data-theme="light"] .exam-dot {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-dot {
   width: 10px !important;
   height: 10px !important;
   background: rgba(91, 109, 146, 0.24) !important;
@@ -6026,7 +6026,7 @@ html[data-theme="light"] .exam-dot {
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.82) !important;
 }
 
-html[data-theme="light"] .exam-dot.active {
+html[data-theme="light"] .exam-wrap:not(.mora-unified-exam) .exam-dot.active {
   background: var(--accent) !important; color: #fff;
   border-color: rgba(71,120,232,0.48) !important;
   transform: scale(1.35) !important;

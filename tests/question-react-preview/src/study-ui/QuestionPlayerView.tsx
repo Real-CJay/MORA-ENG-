@@ -1496,10 +1496,6 @@ function ExamModeView({
         </div>
       </div>
 
-      <div className="exam-page-indicator">
-        Page {props.pageIndex + 1} of {props.totalPages} &nbsp;·&nbsp; Questions {props.pageStart}–{props.pageEnd}
-      </div>
-
       <div className="exam-questions">
         {props.questions.map(q => {
           const isFlagged = metaOverride?.flaggedMap && Object.prototype.hasOwnProperty.call(metaOverride.flaggedMap, q.id)
