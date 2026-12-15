@@ -10,6 +10,7 @@ type Content = {
   action: HTMLElement;
   visualRegion: HTMLElement;
   visual?: HTMLElement;
+  onOpenExplanation?: () => void;
 };
 
 function LiveHelp({ checked, paused, revealModel, content, host }: State & { content: Content; host: HTMLElement }) {
@@ -70,6 +71,10 @@ function LiveHelp({ checked, paused, revealModel, content, host }: State & { con
   }
 
   function toggleHelp() {
+    if (checked && content.onOpenExplanation) {
+      content.onOpenExplanation();
+      return;
+    }
     if (shown) { close(); return; }
     if (!checked) content.hints?.querySelector<HTMLButtonElement>('.v2-hint-controls button')?.click();
     setOpen(true);
