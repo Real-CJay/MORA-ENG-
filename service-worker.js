@@ -1,12 +1,12 @@
 const CACHE_PREFIX = 'mora-quiz';
-const CACHE_VERSION = 'mora-quiz-v282';
+const CACHE_VERSION = 'mora-quiz-v283';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE   = `${CACHE_VERSION}-runtime`;
 // Subject data cache is not versioned; it survives app updates so downloaded
 // modules remain available offline even after the user gets a new app version.
 const SUBJECTS_CACHE  = `${CACHE_PREFIX}-subjects`;
 // This mirrors the cache-busting query currently used by index.html.
-const PRECACHE_ASSET_VERSION = '274';
+const PRECACHE_ASSET_VERSION = '275';
 // Integrity applies during installation as well as document script loading.
 const VENDOR_INTEGRITY = {
   '/vendor/supabase-js@2.115.0/dist/umd/supabase.js':'sha384-CLZeq1dk8+Uzrs7TVvBUdlFoV5F0DMqgRoeHa8g5wJcuPe5SkVfEvdxB0ZuzlnBQ',
@@ -137,13 +137,7 @@ const OPTIONAL_APP_SHELL = [
   versionedAppAsset('/vendor/react-question/settings.min.js'),
   versionedAppAsset('/vendor/react-question/onboarding-tour.min.js'),
   versionedAppAsset('/vendor/react-question/onboarding-quiz.min.js'),
-  versionedAppAsset('/vendor/react-question/playgrounds.min.js'),
-  versionedAppAsset('/vendor/react-question/playgrounds/mechanics.min.js'),
-  versionedAppAsset('/vendor/react-question/playgrounds/math.min.js'),
-  versionedAppAsset('/vendor/react-question/playgrounds/materials.min.js'),
-  versionedAppAsset('/vendor/react-question/playgrounds/fluids.min.js'),
-  versionedAppAsset('/vendor/react-question/playgrounds/electrical.min.js'),
-  versionedAppAsset('/vendor/react-question/playgrounds/cs.min.js'),
+  // Interactive playground bundles (playgrounds*.min.js) are kept dormant on disk and deferred from v1 precache until v1.1 rollout.
   '/manifest.json',
   '/assets/icons/icon-192.png',
   '/assets/icons/icon-512.png',

@@ -477,3 +477,60 @@ test('playgrounds bundle executes against shared MoraReactRuntime and integrates
     dom.window.close();
   }
 });
+
+test('live playground gate silently omits playground blocks without loading bundles when disabled', async () => {
+  const dom = new JSDOM('<!doctype html><html><body><div id="host"></div></body></html>', {
+    url: 'http://127.0.0.1:4173/'
+  });
+  const { window } = dom;
+  globalThis.window = window;
+  globalThis.document = window.document;
+  globalThis.Node = window.Node;
+  globalThis.MutationObserver = window.MutationObserver;
+
+  try {
+    const renderer = await import(pathToFileURL(path.join(root, 'js/question_renderer.js')).href);
+    const host = window.document.getElementById('host');
+    const sampleQuestion = {
+      id: 'q_pg_gated',
+      type: 'numeric',
+      unit: 1,
+      body: [
+        { type: 'text', value: 'Compute the synthetic value.' },
+        { type: 'playground', kind: 'quadratic', config: { constant: 4 }, caption: 'Hidden body visual' }
+      ],
+      explanation: [
+        { type: 'text', value: 'Synthetic explanation text.' },
+        { type: 'playground', kind: 'quadratic', config: { constant: 4 }, caption: 'Hidden explanation visual' }
+      ],
+      answer: { mode: 'numeric', value: 2, tolerance: 0 }
+    };
+
+    // 1. Explicit disablePlaygrounds option
+    const api1 = renderer.renderQuestion(host, sampleQuestion, {}, { disablePlaygrounds: true });
+    api1.showExplanation();
+    assert.equal(host.querySelectorAll('.mq-playground-block').length, 0);
+    assert.equal(window.document.querySelectorAll('script[src*="playgrounds"]').length, 0);
+    assert.match(host.textContent, /Compute the synthetic value\./);
+    assert.match(host.textContent, /Synthetic explanation text\./);
+    api1.dispose();
+
+    // 2. Global window.MORA_PLAYGROUNDS_ENABLED === false gate
+    window.MORA_PLAYGROUNDS_ENABLED = false;
+    const api2 = renderer.renderQuestion(host, sampleQuestion, {}, {});
+    api2.showExplanation();
+    assert.equal(host.querySelectorAll('.mq-playground-block').length, 0);
+    assert.equal(window.document.querySelectorAll('script[src*="playgrounds"]').length, 0);
+    api2.dispose();
+
+    // 3. Service worker precache does not include playground bundles during v1 launch
+    const sw = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
+    assert.doesNotMatch(sw, /versionedAppAsset\('\/vendor\/react-question\/playgrounds/);
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+    delete globalThis.Node;
+    delete globalThis.MutationObserver;
+    dom.window.close();
+  }
+});

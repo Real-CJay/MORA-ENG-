@@ -244,6 +244,9 @@ function loadPlaygroundsBundle() {
 }
 
 function renderPlaygroundBlock(block, parent, context, options = {}) {
+  if (options?.disablePlaygrounds || context?.disablePlaygrounds || (typeof window !== 'undefined' && window.MORA_PLAYGROUNDS_ENABLED === false)) {
+    return;
+  }
   const kind = String(block?.kind || '').trim();
   const placement = options?.role || 'body';
   const figure = createEl('figure', 'mq-playground-block');
@@ -808,7 +811,12 @@ export function renderQuestion(container, question, context = {}, options = {}) 
   const cleanups = Array.isArray(context.cleanups) ? context.cleanups : [];
   const state = { answered: false, result: null, selfMark: null };
   const root = createEl('article', 'mq-question mora-math-scope');
-  const localContext = { ...context, question, cleanups };
+  const localContext = {
+    ...context,
+    question,
+    cleanups,
+    disablePlaygrounds: Boolean(options.disablePlaygrounds || context.disablePlaygrounds)
+  };
 
   if (options.questionNumber !== undefined) {
     const eyebrow = createEl('div', 'mq-question-number', `Question ${options.questionNumber}`);
