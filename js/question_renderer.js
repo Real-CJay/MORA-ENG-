@@ -331,6 +331,8 @@ export function renderBlock(block, parent, context = {}, options = {}) {
   } else if (type === 'math') {
     renderMathBlock(block, parent);
   } else if (type === 'image') {
+    if (options?.suppressAssetId && block?.assetId === options.suppressAssetId) return;
+    if (context?.suppressAssetId && block?.assetId === context.suppressAssetId) return;
     renderImageBlock(block, parent, context);
   } else if (type === 'code') {
     parent.appendChild(renderCodeBlock(block));
@@ -657,6 +659,34 @@ function renderResult(parent, result) {
   parent.appendChild(message);
 }
 
+export function renderSharedReference(container, ref = {}, context = {}, options = {}) {
+  if (!container || typeof container.replaceChildren !== 'function') return { dispose() {} };
+  const cleanups = Array.isArray(context.cleanups) ? context.cleanups : [];
+  const localContext = {
+    ...context,
+    cleanups,
+    disablePlaygrounds: Boolean(options.disablePlaygrounds || context.disablePlaygrounds)
+  };
+  const wrap = createEl('div', 'mq-shared-reference mora-math-scope');
+  if (ref.stimulus) {
+    renderBlocks(ref.stimulus.body || [], wrap, localContext, { role: 'stimulus' });
+    if (Array.isArray(ref.stimulus.images)) {
+      for (const assetId of ref.stimulus.images) renderImageBlock({ type: 'image', assetId }, wrap, localContext);
+    }
+  } else if (ref.assetId) {
+    renderImageBlock({ type: 'image', assetId: ref.assetId }, wrap, localContext);
+  }
+  container.replaceChildren(wrap);
+  return {
+    dispose() {
+      while (cleanups.length) {
+        try { cleanups.pop()(); } catch {}
+      }
+      container.replaceChildren();
+    }
+  };
+}
+
 function renderStimulus(question, root, context) {
   if (!question.stimulusId) return;
   const stimulus = context?.stimuli?.[question.stimulusId] || context?.pack?.stimuli?.[question.stimulusId];
@@ -815,7 +845,8 @@ export function renderQuestion(container, question, context = {}, options = {}) 
     ...context,
     question,
     cleanups,
-    disablePlaygrounds: Boolean(options.disablePlaygrounds || context.disablePlaygrounds)
+    disablePlaygrounds: Boolean(options.disablePlaygrounds || context.disablePlaygrounds),
+    suppressAssetId: options.suppressAssetId || ''
   };
 
   if (options.questionNumber !== undefined) {
@@ -830,11 +861,18 @@ export function renderQuestion(container, question, context = {}, options = {}) 
     root.append(layout);
     root.classList.add('mora-structured-question');
   }
-  renderStimulus(question, main, localContext);
+  if (!options.suppressStimulus) renderStimulus(question, main, localContext);
 
   const body = createEl('section', 'mq-question-body');
-  renderBlocks(question.body || [], body, localContext, { role: 'body', studyLayout: options.studyLayout });
-  for (const assetId of question.images || []) renderImageBlock({ type: 'image', assetId }, body, localContext);
+  renderBlocks(question.body || [], body, localContext, {
+    role: 'body',
+    studyLayout: options.studyLayout,
+    suppressAssetId: options.suppressAssetId || ''
+  });
+  for (const assetId of question.images || []) {
+    if (options.suppressAssetId && assetId === options.suppressAssetId) continue;
+    renderImageBlock({ type: 'image', assetId }, body, localContext);
+  }
   if (options.studyLayout && !question.stimulusId) {
     const references = [...body.children].filter(block =>
       block.classList.contains('mq-image-block') || (options.studyPlayer && block.classList.contains('mq-code-block')));

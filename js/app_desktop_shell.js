@@ -132,20 +132,37 @@
     secondary.hidden = true;
     refreshSession();
   }
+  function readDesktopSoundEnabled(){
+    try { return localStorage.getItem('mora_quiz_sound') !== '0'; } catch { return true; }
+  }
+  function updateSoundButtonIcon(btn, enabled){
+    if(!btn)return;
+    btn.dataset.soundEnabled = enabled ? 'true' : 'false';
+    btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    btn.setAttribute('aria-label', enabled ? 'Mute sounds' : 'Unmute sounds');
+    btn.title = enabled ? 'Mute sounds' : 'Unmute sounds';
+    btn.innerHTML = enabled
+      ? '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>'
+      : '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>';
+  }
+  window.addEventListener?.('mora-sound-changed',()=>{
+    const btn=document.querySelector('#desktopSessionNav .demo-session-sound');
+    if(btn)updateSoundButtonIcon(btn, readDesktopSoundEnabled());
+  });
   function refreshSession(){
     const root=document.getElementById('desktopSessionNav');if(!root)return;
     if(window.matchMedia && !window.matchMedia('(min-width: 1000px)').matches){root.hidden=true;root.replaceChildren();return;}
     const preservedTimer=root.querySelector('.demo-session-timer');
     const data=context?.readSession?.();root.hidden=!data;if(!data){root.replaceChildren();return;}
-    const pct=(data.total?Math.min(100,data.index/data.total*100):0)+'%';
-    const countText=data.total?(data.index+1)+' / '+data.total:'Loading…';
+    const pct=(typeof data.progressPct==='number'?Math.max(0,Math.min(100,data.progressPct)):(data.total?Math.min(100,data.index/data.total*100):0))+'%';
+    const countText=data.countText||(data.total?(data.index+1)+' / '+data.total:'Loading…');
     const existingFill=root.querySelector('.demo-session-meter > i');
     const existingNav=root.querySelector('.demo-session-navigation');
     const existingCount=root.querySelector('.demo-session-count');
     if(existingFill && existingNav && existingCount){
       const btns=existingNav.querySelectorAll('button');
-      if(btns[0])btns[0].disabled=!!data.previousDisabled;
-      if(btns[1])btns[1].disabled=!!data.nextDisabled;
+      if(btns[0]){btns[0].disabled=!!data.previousDisabled;if(data.prevLabel)btns[0].setAttribute('aria-label',data.prevLabel);}
+      if(btns[1]){btns[1].disabled=!!data.nextDisabled;if(data.nextLabel)btns[1].setAttribute('aria-label',data.nextLabel);}
       const meter=existingFill.parentElement;
       if(meter){
         meter.setAttribute('aria-valuemax',String(data.total||1));
@@ -153,6 +170,8 @@
       }
       existingFill.style.width=pct;
       existingCount.textContent=countText;
+      const existingSound=root.querySelector('.demo-session-sound');
+      if(existingSound)updateSoundButtonIcon(existingSound, readDesktopSoundEnabled());
       return;
     }
     const exit=document.createElement('button');exit.type='button';exit.textContent='×';exit.setAttribute('aria-label','Exit session');exit.className='demo-session-exit';exit.onclick=()=>context?.readSession?.()?.exit?.();
@@ -160,10 +179,18 @@
     const arrow=(direction,label)=>{const button=document.createElement('button');button.type='button';button.textContent=direction==='previous'?'←':'→';button.setAttribute('aria-label',label);button.disabled=!!data[direction+'Disabled'];button.onclick=()=>{const current=context?.readSession?.();if(current&&!current[direction+'Disabled'])current[direction]?.()};return button};
     const meter=document.createElement('div');meter.className='demo-session-meter';meter.setAttribute('role','progressbar');meter.setAttribute('aria-label','Session progress');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax',String(data.total||1));meter.setAttribute('aria-valuenow',String(data.index||0));
     const fill=document.createElement('i');fill.style.width=pct;meter.append(fill);
-    controls.append(arrow('previous','Previous question'),meter,arrow('next','Next question'));
+    controls.append(arrow('previous',data.prevLabel||'Previous question'),meter,arrow('next',data.nextLabel||'Next question'));
     const info=document.createElement('div');info.className='demo-session-info';
+    const soundBtn=document.createElement('button');soundBtn.type='button';soundBtn.className='demo-session-sound';
+    updateSoundButtonIcon(soundBtn, readDesktopSoundEnabled());
+    soundBtn.onclick=()=>{
+      const next=!readDesktopSoundEnabled();
+      try { localStorage.setItem('mora_quiz_sound', next ? '1' : '0'); } catch {}
+      updateSoundButtonIcon(soundBtn, next);
+      try { window.dispatchEvent(new CustomEvent('mora-sound-changed', { detail: { enabled: next } })); } catch {}
+    };
     const countSpan=document.createElement('span');countSpan.className='demo-session-count';countSpan.textContent=countText;
-    info.append(countSpan);
+    info.append(soundBtn,countSpan);
     if(preservedTimer)info.prepend(preservedTimer);
     root.replaceChildren(exit,controls,info);
   }

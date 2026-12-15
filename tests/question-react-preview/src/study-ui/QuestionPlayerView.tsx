@@ -278,6 +278,177 @@ function RetryIcon() {
   );
 }
 
+function CompactSoundButton() {
+  const [enabled, setEnabled] = useState(() => isSoundEnabled());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onSync = () => setEnabled(isSoundEnabled());
+    window.addEventListener('mora-sound-changed', onSync);
+    return () => window.removeEventListener('mora-sound-changed', onSync);
+  }, []);
+
+  const toggleSound = () => {
+    const next = !enabled;
+    setEnabled(next);
+    setSoundEnabled(next);
+    if (next) playTapSound();
+    try {
+      window.dispatchEvent(new CustomEvent('mora-sound-changed', { detail: { enabled: next } }));
+    } catch (_) {}
+  };
+
+  return (
+    <button
+      type="button"
+      className="mora-studio-sound-btn"
+      data-sound-enabled={enabled ? 'true' : 'false'}
+      aria-pressed={enabled}
+      aria-label={enabled ? 'Mute sounds' : 'Unmute sounds'}
+      title={enabled ? 'Mute sounds' : 'Unmute sounds'}
+      onClick={toggleSound}
+    >
+      <SpeakerIcon enabled={enabled} />
+    </button>
+  );
+}
+
+function StudioHeaderBar({
+  subjectCode,
+  subjectLabel,
+  sessionTitle,
+  accentColor,
+  surfaceColor,
+  pct,
+  countText,
+  timerText,
+  paused,
+  isLowCountdown,
+  timerResetKey,
+  timerVariant = 'player',
+  canPrev,
+  canNext,
+  prevLabel,
+  nextLabel,
+  onExit,
+  onPrev,
+  onNext,
+  onTogglePause,
+  rightSlot
+}: {
+  subjectCode?: string;
+  subjectLabel?: string;
+  sessionTitle?: string;
+  accentColor?: string;
+  surfaceColor?: string;
+  pct: number;
+  countText: string;
+  timerText: string;
+  paused: boolean;
+  isLowCountdown: boolean;
+  timerResetKey: string;
+  timerVariant?: 'player' | 'exam';
+  canPrev?: boolean;
+  canNext?: boolean;
+  prevLabel?: string;
+  nextLabel?: string;
+  onExit?: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+  onTogglePause: () => void;
+  rightSlot?: React.ReactNode;
+}) {
+  const badgeText = subjectCode && subjectLabel
+    ? `${subjectCode} · ${subjectLabel}`
+    : (subjectLabel || subjectCode || 'Study Session');
+  return (
+    <div className="q-header mora-studio-header-wrap">
+      <div className="mora-mobile-studio-bar">
+        <div className="mora-mobile-studio-left">
+          {onExit && (
+            <button
+              type="button"
+              className="mora-studio-exit-btn"
+              aria-label="Exit session"
+              title="Exit session"
+              onClick={onExit}
+            >
+              ×
+            </button>
+          )}
+          <div className="mora-studio-nav-cluster">
+            {onPrev && (
+              <button
+                type="button"
+                className="mora-studio-arrow-btn"
+                aria-label={prevLabel || 'Previous'}
+                disabled={paused || !canPrev}
+                onClick={onPrev}
+              >
+                ←
+              </button>
+            )}
+            <div className="q-progress-bar mora-studio-meter">
+              <div className="q-progress-fill" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+            </div>
+            {onNext && (
+              <button
+                type="button"
+                className="mora-studio-arrow-btn"
+                aria-label={nextLabel || 'Next'}
+                disabled={paused || !canNext}
+                onClick={onNext}
+              >
+                →
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="q-meta mora-mobile-studio-right">
+          <ImperativeTimerSlot
+            timerText={timerText}
+            paused={paused}
+            isLowCountdown={isLowCountdown}
+            resetKey={timerResetKey}
+            onTogglePause={onTogglePause}
+            variant={timerVariant}
+          />
+          <CompactSoundButton />
+          <span className="q-count mora-studio-count-pill">{countText}</span>
+        </div>
+      </div>
+
+      <div className="mora-studio-subheader">
+        <div className="mora-studio-subheader-inner">
+          <div className="mora-studio-subject-group">
+            <span
+              className="mora-studio-subject-pill"
+              style={{
+                backgroundColor: surfaceColor || '#EEF2FF',
+                color: accentColor || '#3B5BFF'
+              }}
+            >
+              {badgeText}
+            </span>
+            {sessionTitle ? (
+              <span className="mora-studio-session-title">{sessionTitle}</span>
+            ) : null}
+          </div>
+          <div className="mora-studio-subheader-right">
+            {rightSlot}
+          </div>
+        </div>
+      </div>
+
+      {paused && (
+        <p className="v2-pause-status mora-studio-pause-banner" role="status">
+          Paused. Answers and question navigation are locked.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function SoundMenuButton() {
   const [open, setOpen] = useState(false);
   const [enabled, setEnabled] = useState(() => isSoundEnabled());
@@ -426,10 +597,17 @@ export interface LegacyPracticeOption {
 export interface LegacyPracticePlayerProps {
   kind: 'legacy-practice';
   questionKey: string;
+  subjectCode?: string;
+  subjectLabel?: string;
+  sessionTitle?: string;
+  accentColor?: string;
+  surfaceColor?: string;
   displayNum: number;
   displayTotal: number;
   resumeOffset: number;
   pct: number;
+  canPrev?: boolean;
+  canNext?: boolean;
   score: number;
   answeredCount: number;
   timerText: string;
@@ -461,6 +639,8 @@ export interface LegacyPracticePlayerProps {
   explanationHtml: string;
   hintTotal?: number;
   nextLabel: string;
+  onExit?: () => void;
+  onPrev?: () => void;
   onTogglePause: () => void;
   onToggleFlag: (questionId: string) => void;
   onEnlargeFigure: (src: string, alt: string, questionHtml: string) => void;
@@ -478,6 +658,14 @@ export interface V2FlagOptionItem {
 export interface V2PlayerProps {
   kind: 'v2';
   sessionKey: string;
+  subjectCode?: string;
+  subjectLabel?: string;
+  sessionTitle?: string;
+  accentColor?: string;
+  surfaceColor?: string;
+  unitTag?: string;
+  yearTag?: string;
+  isHard?: boolean;
   isExam: boolean;
   displayNum: number;
   displayTotal: number;
@@ -495,6 +683,7 @@ export interface V2PlayerProps {
   showCheck: boolean;
   checkLabel: string;
   hintTotal?: number;
+  onExit?: () => void;
   onTogglePause: () => void;
   onToggleFlag: (index: number) => void;
   onJumpFlag: (index: number) => void;
@@ -521,7 +710,14 @@ export interface LegacyExamQuestionItem {
   figureAlt: string;
   rawQuestionText: string;
   bodyHtml: string;
-  options: Array<{ letter: string; html: string }>;
+  sharedGroupKey?: string;
+  sharedTitle?: string;
+  sharedContextHtml?: string;
+  sharedFigureSrc?: string;
+  sharedFigureAlt?: string;
+  sharedStimulusId?: string;
+  sharedAssetId?: string;
+  options: Array<{ letter: string; html: string; isWide?: boolean }>;
 }
 
 export interface LegacyExamPageMeta {
@@ -540,6 +736,7 @@ export interface LegacyExamPlayerProps {
   kind: 'legacy-exam';
   isV2?: boolean;
   pageKey: string;
+  subjectCode?: string;
   subjectLabel: string;
   paperLabel?: string;
   accentColor?: string;
@@ -556,6 +753,7 @@ export interface LegacyExamPlayerProps {
   pagesMeta?: LegacyExamPageMeta[];
   flagsEnabled: boolean;
   questions: LegacyExamQuestionItem[];
+  onExit?: () => void;
   onTogglePause: () => void;
   onSubmitConfirm: () => void;
   onGoToPage: (delta: number, scrollToQuestionId?: string) => void;
@@ -803,30 +1001,52 @@ export const QuestionPlayerView = function QuestionPlayerView({
     const continueLabel = props.nextLabel === 'Next →' ? 'Continue →' : props.nextLabel;
 
     return (
-      <section className="v2-player mora-unified-player" data-react-player="legacy-practice">
-        <div className="q-header">
-          <div className="q-progress-bar">
-            <div className="q-progress-fill" style={{ width: `${props.pct}%` }} />
-          </div>
-          <div className="q-meta">
-            <span className="q-count">
-              Question {props.displayNum} of {props.displayTotal}
-              {props.resumeOffset > 0 ? <small className="mora-resume-note"> ({props.resumeOffset} answered)</small> : null}
-            </span>
-            <ImperativeTimerSlot
-              timerText={props.timerText}
-              paused={paused}
-              isLowCountdown={props.isLowCountdown}
-              resetKey="legacy-practice"
-              onTogglePause={props.onTogglePause}
-            />
-          </div>
-          {paused && (
-            <p className="v2-pause-status" role="status">
-              Paused. Answers and question navigation are locked.
-            </p>
-          )}
-        </div>
+      <section
+        className="v2-player mora-unified-player"
+        data-react-player="legacy-practice"
+        style={{
+          '--practice-accent': props.accentColor || '#3B5BFF',
+          '--practice-surface': props.surfaceColor || '#EEF2FF'
+        } as React.CSSProperties}
+      >
+        <StudioHeaderBar
+          subjectCode={props.subjectCode}
+          subjectLabel={props.subjectLabel}
+          sessionTitle={props.sessionTitle || (props.isTargetMode ? props.modeLabel : props.unitTag)}
+          accentColor={props.accentColor}
+          surfaceColor={props.surfaceColor}
+          pct={props.pct}
+          countText={`${props.displayNum} / ${props.displayTotal}`}
+          timerText={props.timerText}
+          paused={paused}
+          isLowCountdown={props.isLowCountdown}
+          timerResetKey="legacy-practice"
+          canPrev={props.canPrev}
+          canNext={props.canNext}
+          prevLabel="Previous question"
+          nextLabel="Next question"
+          onExit={props.onExit}
+          onPrev={props.onPrev}
+          onNext={props.onNext}
+          onTogglePause={props.onTogglePause}
+          rightSlot={
+            <div className="v2-flag-actions">
+              {props.flagsEnabled && (
+                <button
+                  type="button"
+                  className={`v2-flag-toggle${props.flagged ? ' flagged' : ''}`}
+                  aria-label={props.flagged ? 'Remove flag' : 'Flag question for review'}
+                  aria-pressed={props.flagged}
+                  disabled={paused}
+                  onClick={() => props.onToggleFlag(props.questionId)}
+                >
+                  <FlagIcon />
+                  <span>{props.flagged ? 'Flagged' : 'Flag'}</span>
+                </button>
+              )}
+            </div>
+          }
+        />
 
         <div className="v2-player-workspace" data-guide-open={String(effectiveAnswered && explanationOpen)}>
           <div className="q-body v2-player-content">
@@ -837,27 +1057,12 @@ export const QuestionPlayerView = function QuestionPlayerView({
             >
               <div className="q-meta mora-card-tags mora-card-topbar">
                 <div className="mora-card-badges">
+                  <span className="mora-player-tag mora-player-tag-qnum">Q{props.displayNum}</span>
                   <span className={`mora-player-tag ${props.unitClass}`}>
                     {props.isTargetMode ? props.modeLabel : props.unitTag}
                   </span>
                   {!props.isTargetMode && <span className="mora-player-tag">{props.yearTag || 'Past Paper'}</span>}
                   {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
-                </div>
-                <div className="v2-flag-actions">
-                  <SoundMenuButton />
-                  {props.flagsEnabled && (
-                    <button
-                      type="button"
-                      className={`v2-flag-toggle${props.flagged ? ' flagged' : ''}`}
-                      aria-label={props.flagged ? 'Remove flag' : 'Flag question for review'}
-                      aria-pressed={props.flagged}
-                      disabled={paused}
-                      onClick={() => props.onToggleFlag(props.questionId)}
-                    >
-                      <FlagIcon />
-                      <span>{props.flagged ? 'Flagged' : 'Flag'}</span>
-                    </button>
-                  )}
                 </div>
               </div>
 
@@ -1065,29 +1270,62 @@ export const QuestionPlayerView = function QuestionPlayerView({
     const v2Verdict = !isExam && answered ? v2Override?.verdict ?? undefined : undefined;
 
     return (
-      <section className="v2-player mora-unified-player" data-react-player="v2">
-        <div className="q-header">
-          <div className="q-progress-bar">
-            <div className="q-progress-fill" style={{ width: `${props.pct}%` }} />
-          </div>
-          <div className="q-meta">
-            <span className="q-count">
-              Question {props.displayNum} of {total}
-            </span>
-            <ImperativeTimerSlot
-              timerText={props.timerText}
-              paused={paused}
-              isLowCountdown={props.isLowCountdown}
-              resetKey={props.sessionKey}
-              onTogglePause={props.onTogglePause}
-            />
-          </div>
-          {paused && (
-            <p className="v2-pause-status" role="status">
-              Paused. Answers and question navigation are locked.
-            </p>
-          )}
-        </div>
+      <section
+        className="v2-player mora-unified-player"
+        data-react-player="v2"
+        style={{
+          '--practice-accent': props.accentColor || '#3B5BFF',
+          '--practice-surface': props.surfaceColor || '#EEF2FF'
+        } as React.CSSProperties}
+      >
+        <StudioHeaderBar
+          subjectCode={props.subjectCode}
+          subjectLabel={props.subjectLabel}
+          sessionTitle={props.sessionTitle}
+          accentColor={props.accentColor}
+          surfaceColor={props.surfaceColor}
+          pct={props.pct}
+          countText={`${props.displayNum} / ${total}`}
+          timerText={props.timerText}
+          paused={paused}
+          isLowCountdown={props.isLowCountdown}
+          timerResetKey={props.sessionKey}
+          canPrev={showPrev}
+          canNext={currentIndex < total - 1}
+          prevLabel="Previous question"
+          nextLabel="Next question"
+          onExit={props.onExit}
+          onPrev={props.onPrev}
+          onNext={props.onNext}
+          onTogglePause={props.onTogglePause}
+          rightSlot={
+            <div className="v2-flag-actions">
+              {props.flagsEnabled && (
+                <>
+                  <FlagJumpPopover
+                    options={flagOptions}
+                    disabled={paused}
+                    onJumpFlag={props.onJumpFlag}
+                  />
+                  <button
+                    id="v2-flag-current"
+                    className="v2-flag-toggle"
+                    type="button"
+                    data-flag-question={currentIndex}
+                    aria-label="Flag question for review"
+                    aria-pressed={currentFlagged}
+                    title="Flag question for review"
+                    disabled={paused}
+                    onClick={() => props.onToggleFlag(currentIndex)}
+                  >
+                    <FlagIcon />
+                    <span>{currentFlagged ? 'Flagged' : 'Flag'}</span>
+                  </button>
+                </>
+              )}
+            </div>
+          }
+        />
 
         <div className="v2-player-workspace">
           <div
@@ -1095,34 +1333,16 @@ export const QuestionPlayerView = function QuestionPlayerView({
             data-verdict={v2Verdict}
             data-shake={v2Verdict === 'wrong' && shakeNonce > 0 ? (shakeNonce % 2 === 1 ? 'a' : 'b') : undefined}
           >
-            <div className="mora-v2-topbar">
-              <div className="v2-flag-actions">
-                <SoundMenuButton />
-                {props.flagsEnabled && (
-                  <>
-                    <FlagJumpPopover
-                      options={flagOptions}
-                      disabled={paused}
-                      onJumpFlag={props.onJumpFlag}
-                    />
-                    <button
-                      id="v2-flag-current"
-                      className="v2-flag-toggle"
-                      type="button"
-                      data-flag-question={currentIndex}
-                      aria-label="Flag question for review"
-                      aria-pressed={currentFlagged}
-                      title="Flag question for review"
-                      disabled={paused}
-                      onClick={() => props.onToggleFlag(currentIndex)}
-                    >
-                      <FlagIcon />
-                      <span>{currentFlagged ? 'Flagged' : 'Flag'}</span>
-                    </button>
-                  </>
-                )}
+            {(props.unitTag || props.yearTag || props.isHard) && (
+              <div className="mora-v2-topbar">
+                <div className="mora-card-badges">
+                  <span className="mora-player-tag mora-player-tag-qnum">Q{props.displayNum}</span>
+                  {props.unitTag && <span className="mora-player-tag">{props.unitTag}</span>}
+                  {props.yearTag && <span className="mora-player-tag">{props.yearTag}</span>}
+                  {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
+                </div>
               </div>
-            </div>
+            )}
             <div id="v2-question-host" data-mora-block-render="" />
             <aside id="v2-question-visual" className="v2-question-visual" aria-label="Question visual" hidden />
           </div>
@@ -1195,6 +1415,7 @@ function ExamModeView({
   const accentColor = props.accentColor || '#3B5BFF';
   const surfaceColor = props.surfaceColor || '#EEF2FF';
   const totalAnswered = metaOverride ? metaOverride.totalAnswered : props.totalAnswered;
+  const examPct = props.totalQuestions > 0 ? Math.round((totalAnswered / props.totalQuestions) * 100) : 0;
 
   const basePagesMeta: LegacyExamPageMeta[] = props.pagesMeta && props.pagesMeta.length > 0
     ? props.pagesMeta
@@ -1210,411 +1431,261 @@ function ExamModeView({
         }))
       }];
   const pagesMeta: LegacyExamPageMeta[] = metaOverride?.pagesMeta?.length ? metaOverride.pagesMeta : basePagesMeta;
-
-  const [barPageIndex, setBarPageIndex] = useState<number>(props.pageIndex);
-  const [activeQuestionId, setActiveQuestionId] = useState<string>(props.questions[0]?.id || '');
-
-  const examRootRef = useRef<HTMLDivElement>(null);
-  const toolbarRef = useRef<HTMLDivElement>(null);
-  const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const glideRafRef = useRef<number | null>(null);
-  const isGlidingRef = useRef<boolean>(false);
-  const lastScrollYRef = useRef<number>(typeof window !== 'undefined' ? window.scrollY : 0);
-  const scrollDirRef = useRef<'down' | 'up' | null>(null);
+  const examScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setBarPageIndex(props.pageIndex);
-    setActiveQuestionId(props.questions[0]?.id || '');
+    if (examScrollRef.current && typeof examScrollRef.current.scrollTo === 'function') {
+      examScrollRef.current.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }, [props.pageIndex, props.pageKey]);
 
-  const safeBarIdx = Math.max(0, Math.min(pagesMeta.length - 1, barPageIndex));
-  const barPage = pagesMeta[safeBarIdx] || pagesMeta[0];
-
-  const getStickyOffset = () => {
-    if (typeof document === 'undefined') return 120;
-    const sessionNav = document.getElementById('desktopSessionNav');
-    const navBar = document.querySelector('.nav-bar') as HTMLElement | null;
-    const topChrome = (sessionNav && !sessionNav.hidden ? sessionNav.getBoundingClientRect().height : 0)
-      || (navBar && window.getComputedStyle(navBar).display !== 'none' ? navBar.getBoundingClientRect().height : 0);
-    const toolbarH = toolbarRef.current ? toolbarRef.current.getBoundingClientRect().height : 0;
-    return topChrome + toolbarH + 14;
-  };
-
-  const smoothGlideWindowTo = (targetY: number, duration = 440) => {
-    if (typeof window === 'undefined') return;
-    if (glideRafRef.current !== null) {
-      window.cancelAnimationFrame(glideRafRef.current);
-      glideRafRef.current = null;
+  // Group consecutive questions sharing a sharedGroupKey into sticky shared-reference sections
+  const blocks: Array<{ sharedGroupKey: string; items: LegacyExamQuestionItem[] }> = [];
+  for (const q of props.questions) {
+    const grpKey = q.sharedGroupKey || '';
+    const last = blocks[blocks.length - 1];
+    if (grpKey && last && last.sharedGroupKey === grpKey) {
+      last.items.push(q);
+    } else {
+      blocks.push({ sharedGroupKey: grpKey, items: [q] });
     }
-    const maxScroll = Math.max(0, (document.documentElement?.scrollHeight || 0) - window.innerHeight);
-    const clamped = Math.max(0, Math.min(maxScroll, targetY));
-    const startY = window.scrollY;
-    const distance = clamped - startY;
-    if (Math.abs(distance) < 3) return;
+  }
 
-    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || typeof window.requestAnimationFrame !== 'function') {
-      window.scrollTo(window.scrollX, clamped);
-      lastScrollYRef.current = window.scrollY;
-      return;
-    }
+  const nextPageMeta = pagesMeta[props.pageIndex + 1];
+  const nextRangeLabel = nextPageMeta
+    ? (nextPageMeta.startNum === nextPageMeta.endNum ? `Q${nextPageMeta.startNum}` : `Q${nextPageMeta.startNum}–${nextPageMeta.endNum}`)
+    : 'Next Page';
 
-    isGlidingRef.current = true;
-    const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - startTime) / duration);
-      // Silky easeOutQuint deceleration curve matching MoraLandingPage
-      const eased = 1 - Math.pow(1 - t, 5);
-      window.scrollTo(window.scrollX, startY + distance * eased);
-      if (t < 1) {
-        glideRafRef.current = window.requestAnimationFrame(step);
-      } else {
-        glideRafRef.current = null;
-        lastScrollYRef.current = window.scrollY;
-        window.setTimeout(() => {
-          isGlidingRef.current = false;
-        }, 60);
-      }
-    };
-    glideRafRef.current = window.requestAnimationFrame(step);
-  };
+  const renderExamCard = (q: LegacyExamQuestionItem, isInsideSharedGroup: boolean) => {
+    const isFlagged = metaOverride?.flaggedMap && Object.prototype.hasOwnProperty.call(metaOverride.flaggedMap, q.id)
+      ? Boolean(metaOverride.flaggedMap[q.id])
+      : q.flagged;
+    const useSingleColumn =
+      q.options.some(o => o.isWide) ||
+      q.options.some(o => estimateOptionVisualLength(o.html) > 44);
+    return (
+      <article key={q.id} className="exam-q-card mora-math-scope" id={`eq-${q.id}`}>
+        <div className="exam-q-meta">
+          <div className="mora-exam-q-badges">
+            <span className="exam-q-num">Q{q.globalNum}</span>
+            {q.unitTag && <span className={`mora-player-tag ${q.unitClass}`}>{q.unitTag}</span>}
+            {q.year && <span className="mora-player-tag">{q.year}</span>}
+            {q.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
+          </div>
+          {props.flagsEnabled && (
+            <button
+              id={`eflag-${q.id}`}
+              type="button"
+              className={`v2-flag-toggle mora-exam-flag-btn${isFlagged ? ' flagged' : ''}`}
+              aria-pressed={isFlagged}
+              disabled={paused}
+              title={isFlagged ? 'Remove flag' : 'Flag for review'}
+              onClick={() => props.onToggleFlag(q.id)}
+            >
+              <FlagIcon />
+              <span>{isFlagged ? 'Flagged' : 'Flag'}</span>
+            </button>
+          )}
+        </div>
 
-  // Gentle magnetic question scroll-snap (matching MoraLandingPage feel — never traps tall questions)
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const rootEl = examRootRef.current;
-    if (!rootEl) return;
-
-    const cancelGlide = () => {
-      if (snapTimerRef.current) {
-        clearTimeout(snapTimerRef.current);
-        snapTimerRef.current = null;
-      }
-      if (glideRafRef.current !== null) {
-        window.cancelAnimationFrame(glideRafRef.current);
-        glideRafRef.current = null;
-      }
-      isGlidingRef.current = false;
-    };
-
-    const onKeyCancel = (e: KeyboardEvent) => {
-      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) {
-        cancelGlide();
-      }
-    };
-
-    const handleScroll = () => {
-      const currentY = window.scrollY;
-      const cards = [...rootEl.querySelectorAll<HTMLElement>('.exam-q-card')];
-      if (!cards.length) return;
-      const stickyOffset = getStickyOffset();
-
-      // Update active question indicator
-      let nearestId = activeQuestionId;
-      let bestDist = Infinity;
-      for (const card of cards) {
-        const dist = Math.abs(card.getBoundingClientRect().top - stickyOffset);
-        if (dist < bestDist) {
-          bestDist = dist;
-          nearestId = card.id.replace(/^eq-/, '');
-        }
-      }
-      if (nearestId) setActiveQuestionId(nearestId);
-
-      if (isGlidingRef.current || paused) return;
-      const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduced) return;
-
-      const delta = currentY - lastScrollYRef.current;
-      if (delta > 0) scrollDirRef.current = 'down';
-      else if (delta < 0) scrollDirRef.current = 'up';
-      lastScrollYRef.current = currentY;
-
-      if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
-      snapTimerRef.current = setTimeout(() => {
-        if (isGlidingRef.current || paused) return;
-        const dir = scrollDirRef.current;
-        if (!dir) return;
-        const imgViewer = document.getElementById('imgViewer');
-        if (imgViewer && imgViewer.style.display !== 'none') return;
-
-        const nowY = window.scrollY;
-        const offset = getStickyOffset();
-        const availableH = Math.max(240, window.innerHeight - offset - 20);
-        const cardMetrics = [...rootEl.querySelectorAll<HTMLElement>('.exam-q-card')].map(el => ({
-          anchor: Math.max(0, el.getBoundingClientRect().top + nowY - offset),
-          height: el.getBoundingClientRect().height
-        }));
-        if (cardMetrics.length < 2) return;
-
-        // Allow free reading of bottom page-nav past the last question's top
-        const lastCard = cardMetrics[cardMetrics.length - 1];
-        if (nowY > lastCard.anchor + 48) return;
-
-        let upperIdx = 0;
-        for (let i = 0; i < cardMetrics.length - 1; i += 1) {
-          if (nowY >= cardMetrics[i].anchor) upperIdx = i;
-        }
-        const upper = cardMetrics[upperIdx];
-        const lower = cardMetrics[Math.min(upperIdx + 1, cardMetrics.length - 1)];
-        const span = lower.anchor - upper.anchor;
-        if (span <= 0) return;
-
-        // If the upper card is taller than the reading viewport and user is mid-way reading its options, don't fight them
-        if (upper.height > availableH && nowY > upper.anchor + 60 && nowY < lower.anchor - 150) {
-          return;
-        }
-
-        const progress = (nowY - upper.anchor) / span;
-        if (dir === 'down' && (progress >= 0.44 || lower.anchor - nowY <= 130) && Math.abs(lower.anchor - nowY) > 6) {
-          smoothGlideWindowTo(lower.anchor, 420);
-        } else if (dir === 'up' && (progress <= 0.56 || nowY - upper.anchor <= 130) && Math.abs(nowY - upper.anchor) > 6) {
-          smoothGlideWindowTo(upper.anchor, 420);
-        }
-      }, 110);
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('wheel', cancelGlide, { passive: true });
-    window.addEventListener('touchstart', cancelGlide, { passive: true });
-    window.addEventListener('pointerdown', cancelGlide, { passive: true });
-    window.addEventListener('keydown', onKeyCancel, { passive: true });
-    return () => {
-      cancelGlide();
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('wheel', cancelGlide);
-      window.removeEventListener('touchstart', cancelGlide);
-      window.removeEventListener('pointerdown', cancelGlide);
-      window.removeEventListener('keydown', onKeyCancel);
-    };
-  }, [props.pageKey, paused]);
-
-  const handleJumpQuestion = (qId: string) => {
-    if (safeBarIdx === props.pageIndex) {
-      const card = document.getElementById(`eq-${qId}`);
-      if (card) {
-        const targetY = Math.max(0, card.getBoundingClientRect().top + window.scrollY - getStickyOffset());
-        smoothGlideWindowTo(targetY, 440);
-      }
-      return;
-    }
-    props.onGoToPage(safeBarIdx - props.pageIndex, qId);
+        {props.isV2 ? (
+          <div
+            key={`v2-exam-host-${props.pageKey}-${q.id}`}
+            className="mora-v2-exam-host"
+            data-v2-exam-qid={q.id}
+            data-v2-suppress-stimulus={isInsideSharedGroup && q.sharedStimulusId ? '1' : undefined}
+            data-v2-suppress-asset={isInsideSharedGroup && q.sharedAssetId ? q.sharedAssetId : undefined}
+            data-mora-block-render=""
+          />
+        ) : (
+          <div className={`mora-question-layout${!isInsideSharedGroup && q.hasFigure && !q.hasBlockBody ? ' mora-question-with-figure' : ''}`}>
+            {!isInsideSharedGroup && q.hasFigure && !q.hasBlockBody && (
+              <StudyFigure
+                src={q.figureSrc}
+                alt={q.figureAlt}
+                rawQuestionText={q.rawQuestionText}
+                onEnlarge={props.onEnlargeFigure}
+              />
+            )}
+            <div className="mora-question-main">
+              <MemoHtml
+                key={`exam-body-${q.id}`}
+                className="mora-player-body"
+                html={q.bodyHtml}
+                dataAttrs={
+                  !isInsideSharedGroup && q.hasBlockBody
+                    ? { 'data-mora-block-render': 'body', 'data-mora-block-scope': 'exam', 'data-mora-block-key': q.bodyBlockKey }
+                    : undefined
+                }
+              />
+              <div className={`exam-opts${useSingleColumn ? ' mora-options-wide' : ''}`}>
+                {q.options.map((opt, oi) => {
+                  const sel = oi === q.selectedOpt;
+                  return (
+                    <button
+                      key={`${q.id}-opt-${oi}`}
+                      type="button"
+                      className={`exam-opt${sel ? ' exam-selected' : ''}`}
+                      aria-pressed={sel}
+                      disabled={paused}
+                      onClick={() => {
+                        playTapSound();
+                        props.onSelectAnswer(q.id, oi);
+                      }}
+                    >
+                      <span className={`exam-opt-letter${sel ? ' sel' : ''}`}>{opt.letter}</span>
+                      <MemoSpanHtml key={`${q.id}-span-${oi}`} className="mora-exam-opt-text" html={opt.html} />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </article>
+    );
   };
 
   return (
     <div
-      ref={examRootRef}
       className="exam-wrap mora-unified-exam"
       data-react-player={props.isV2 ? 'v2-exam' : 'legacy-exam'}
       style={{ '--exam-accent': accentColor, '--exam-surface': surfaceColor } as React.CSSProperties}
     >
-      <div ref={toolbarRef} className="exam-header mora-exam-toolbar">
-        <div className="mora-exam-toolbar-top">
-          <div className="exam-header-left">
-            <span className="exam-badge">EXAM</span>
-            <span className="exam-subject">{props.subjectLabel}</span>
-            {props.paperLabel ? (
-              <>
-                <span className="mora-exam-sep" aria-hidden="true">·</span>
-                <span className="mora-exam-paper-label">{props.paperLabel}</span>
-              </>
-            ) : null}
-          </div>
-          <div className="exam-header-right">
-            <span className="exam-progress">
+      <StudioHeaderBar
+        subjectCode={props.subjectCode}
+        subjectLabel={props.subjectLabel}
+        sessionTitle={props.paperLabel}
+        accentColor={accentColor}
+        surfaceColor={surfaceColor}
+        pct={examPct}
+        countText={`${totalAnswered}/${props.totalQuestions}`}
+        timerText={props.timerText}
+        paused={paused}
+        isLowCountdown={props.isLowCountdown}
+        timerResetKey={props.isV2 ? 'v2-exam' : 'legacy-exam'}
+        timerVariant="exam"
+        canPrev={!isFirst}
+        canNext={!isLast}
+        prevLabel="Previous page"
+        nextLabel="Next page"
+        onExit={props.onExit}
+        onPrev={() => props.onGoToPage(-1)}
+        onNext={() => props.onGoToPage(1)}
+        onTogglePause={props.onTogglePause}
+        rightSlot={
+          <div className="mora-exam-subbar-controls">
+            <span className="exam-progress" aria-live="polite">
               <strong>{totalAnswered}</strong> / {props.totalQuestions} answered
             </span>
-            <ImperativeTimerSlot
-              timerText={props.timerText}
-              paused={paused}
-              isLowCountdown={props.isLowCountdown}
-              resetKey={props.isV2 ? 'v2-exam' : 'legacy-exam'}
-              onTogglePause={props.onTogglePause}
-              variant="exam"
-            />
+            {pagesMeta.length > 0 && (
+              <div className="mora-exam-page-tabs" role="navigation" aria-label="Exam pages">
+                {pagesMeta.map(pg => {
+                  const active = pg.pageIndex === props.pageIndex;
+                  const label = pg.startNum === pg.endNum ? `Q${pg.startNum}` : `Q${pg.startNum}–${pg.endNum}`;
+                  return (
+                    <button
+                      key={pg.pageIndex}
+                      type="button"
+                      className="mora-exam-page-tab"
+                      data-active={active ? 'true' : 'false'}
+                      aria-current={active ? 'page' : undefined}
+                      disabled={paused}
+                      onClick={() => {
+                        if (!active) props.onGoToPage(pg.pageIndex - props.pageIndex);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <button type="button" className="exam-submit-btn" onClick={props.onSubmitConfirm}>
               Submit Paper
             </button>
           </div>
-        </div>
+        }
+      />
 
-        {paused && (
-          <p className="v2-pause-status" role="status">
-            Paused. Answers and question navigation are locked.
-          </p>
-        )}
-
-        <div className="mora-exam-qbar-row">
-          <div className="mora-exam-qbar-meta">
-            <span className="mora-exam-qbar-label">Questions</span>
-            <span className="mora-exam-qbar-range">
-              {barPage.startNum}–{barPage.endNum}
-              {pagesMeta.length > 1 ? ` · Page ${safeBarIdx + 1}/${pagesMeta.length}` : ''}
-            </span>
-          </div>
-          <div className="mora-exam-qbar-nav">
-            <button
-              type="button"
-              className="mora-exam-qbar-arrow"
-              aria-label="Previous page question numbers"
-              disabled={paused || safeBarIdx <= 0}
-              onClick={() => setBarPageIndex(i => Math.max(0, i - 1))}
-            >
-              ‹
-            </button>
-            <div key={`bar-page-${safeBarIdx}`} className="mora-exam-qbar-pills" role="navigation" aria-label={`Questions ${barPage.startNum} to ${barPage.endNum}`}>
-              {barPage.items.map(item => {
-                const isActive = safeBarIdx === props.pageIndex && activeQuestionId === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="mora-exam-qpill"
-                    data-answered={item.answered ? 'true' : 'false'}
-                    data-flagged={item.flagged ? 'true' : 'false'}
-                    data-active={isActive ? 'true' : 'false'}
-                    disabled={paused}
-                    aria-label={`Question ${item.globalNum}${item.answered ? ', answered' : ''}${item.flagged ? ', flagged' : ''}`}
-                    aria-current={isActive ? 'true' : undefined}
-                    onClick={() => handleJumpQuestion(item.id)}
-                  >
-                    {item.globalNum}
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              className="mora-exam-qbar-arrow"
-              aria-label="Next page question numbers"
-              disabled={paused || safeBarIdx >= pagesMeta.length - 1}
-              onClick={() => setBarPageIndex(i => Math.min(pagesMeta.length - 1, i + 1))}
-            >
-              ›
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="exam-questions">
-        {props.questions.map(q => {
-          const isFlagged = metaOverride?.flaggedMap && Object.prototype.hasOwnProperty.call(metaOverride.flaggedMap, q.id)
-            ? Boolean(metaOverride.flaggedMap[q.id])
-            : q.flagged;
-          return (
-            <article key={q.id} className="exam-q-card mora-math-scope" id={`eq-${q.id}`}>
-              <div className="exam-q-meta">
-                <div className="mora-exam-q-badges">
-                  <span className="exam-q-num">Q{q.globalNum}</span>
-                  {q.unitTag && <span className={`mora-player-tag ${q.unitClass}`}>{q.unitTag}</span>}
-                  {q.year && <span className="mora-player-tag">{q.year}</span>}
-                  {q.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
-                </div>
-                {props.flagsEnabled && (
-                  <button
-                    id={`eflag-${q.id}`}
-                    type="button"
-                    className={`v2-flag-toggle mora-exam-flag-btn${isFlagged ? ' flagged' : ''}`}
-                    aria-pressed={isFlagged}
-                    disabled={paused}
-                    title={isFlagged ? 'Remove flag' : 'Flag for review'}
-                    onClick={() => props.onToggleFlag(q.id)}
-                  >
-                    <FlagIcon />
-                    <span>{isFlagged ? 'Flagged' : 'Flag'}</span>
-                  </button>
-                )}
-              </div>
-
-              {props.isV2 ? (
-                <div
-                  key={`v2-exam-host-${props.pageKey}-${q.id}`}
-                  className="mora-v2-exam-host"
-                  data-v2-exam-qid={q.id}
-                  data-mora-block-render=""
-                />
-              ) : (
-                <div className={`mora-question-layout${q.hasFigure && !q.hasBlockBody ? ' mora-question-with-figure' : ''}`}>
-                  {q.hasFigure && !q.hasBlockBody && (
-                    <StudyFigure
-                      src={q.figureSrc}
-                      alt={q.figureAlt}
-                      rawQuestionText={q.rawQuestionText}
-                      onEnlarge={props.onEnlargeFigure}
-                    />
+      <div ref={examScrollRef} className="mora-exam-scroll">
+        <div className="exam-questions mora-exam-inner">
+          {blocks.map((block, bIdx) => {
+            const isShared = Boolean(block.sharedGroupKey && block.items.length > 1);
+            if (!isShared) {
+              return block.items.map(q => renderExamCard(q, false));
+            }
+            const first = block.items[0];
+            const last = block.items[block.items.length - 1];
+            const rangeBadge = `Questions ${first.globalNum}–${last.globalNum} · ${first.sharedTitle || 'Shared Figure'}`;
+            return (
+              <section key={`shared-${block.sharedGroupKey}-${bIdx}`} className="mora-exam-shared-group">
+                <div className="mora-exam-shared-head">
+                  <span className="mora-exam-shared-badge">{rangeBadge}</span>
+                  {!props.isV2 && first.sharedFigureSrc && (
+                    <button
+                      type="button"
+                      className="demo-enlarge-figure"
+                      onClick={() => props.onEnlargeFigure(first.sharedFigureSrc || '', first.sharedFigureAlt || 'Shared Figure', first.rawQuestionText)}
+                    >
+                      Enlarge figure ↗
+                    </button>
                   )}
-                  <div className="mora-question-main">
-                    <MemoHtml
-                      key={`exam-body-${q.id}`}
-                      className="mora-player-body"
-                      html={q.bodyHtml}
-                      dataAttrs={
-                        q.hasBlockBody
-                          ? { 'data-mora-block-render': 'body', 'data-mora-block-scope': 'exam', 'data-mora-block-key': q.bodyBlockKey }
-                          : undefined
-                      }
-                    />
-                    <div className="exam-opts">
-                      {q.options.map((opt, oi) => {
-                        const sel = oi === q.selectedOpt;
-                        return (
-                          <button
-                            key={`${q.id}-opt-${oi}`}
-                            type="button"
-                            className={`exam-opt${sel ? ' exam-selected' : ''}`}
-                            aria-pressed={sel}
-                            disabled={paused}
-                            onClick={() => {
-                              playTapSound();
-                              props.onSelectAnswer(q.id, oi);
-                            }}
+                </div>
+                <div className="mora-exam-shared-grid">
+                  <div className="mora-exam-shared-ref">
+                    {props.isV2 ? (
+                      <div
+                        key={`v2-shared-${props.pageKey}-${block.sharedGroupKey}`}
+                        className="mora-v2-shared-ref-host"
+                        data-v2-shared-group={block.sharedGroupKey}
+                        data-v2-shared-stimulus={first.sharedStimulusId || ''}
+                        data-v2-shared-asset={first.sharedAssetId || ''}
+                        data-v2-shared-first-qid={first.id}
+                        data-mora-block-render=""
+                      />
+                    ) : (
+                      <>
+                        {first.sharedContextHtml && (
+                          <MemoHtml className="mora-exam-shared-context" html={first.sharedContextHtml} />
+                        )}
+                        {first.sharedFigureSrc && (
+                          <div
+                            className="mora-figure-frame"
+                            onClick={() => props.onEnlargeFigure(first.sharedFigureSrc || '', first.sharedFigureAlt || 'Shared Figure', first.rawQuestionText)}
                           >
-                            <span className={`exam-opt-letter${sel ? ' sel' : ''}`}>{opt.letter}</span>
-                            <MemoSpanHtml key={`${q.id}-span-${oi}`} className="mora-exam-opt-text" html={opt.html} />
-                          </button>
-                        );
-                      })}
-                    </div>
+                            <img className="mq-image" src={first.sharedFigureSrc} alt={first.sharedFigureAlt || 'Shared Figure'} />
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  <div className="mora-exam-shared-cards">
+                    {block.items.map(q => renderExamCard(q, true))}
                   </div>
                 </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
+              </section>
+            );
+          })}
 
-      <div className="exam-page-nav">
-        <button type="button" className="exam-nav-btn" disabled={paused || isFirst} onClick={() => props.onGoToPage(-1)}>
-          ← Prev
-        </button>
-        <div className="exam-page-dots">
-          {props.totalPages <= 12 ? (
-            Array.from({ length: props.totalPages }, (_, i) => (
-              <button
-                key={i}
-                type="button"
-                className={`exam-dot${i === props.pageIndex ? ' active' : ''}`}
-                disabled={paused}
-                aria-label={`Page ${i + 1}`}
-                aria-current={i === props.pageIndex ? 'page' : undefined}
-                onClick={() => props.onGoToPage(i - props.pageIndex)}
-              />
-            ))
-          ) : (
+          <div className="exam-page-nav">
+            <button type="button" className="exam-nav-btn" disabled={paused || isFirst} onClick={() => props.onGoToPage(-1)}>
+              ← Previous Page
+            </button>
             <span className="mora-exam-page-ratio">
-              {props.pageIndex + 1} / {props.totalPages}
+              Page {props.pageIndex + 1} of {props.totalPages}
             </span>
-          )}
+            {isLast ? (
+              <button type="button" className="exam-nav-btn exam-nav-submit" onClick={props.onSubmitConfirm}>
+                Submit Paper ✓
+              </button>
+            ) : (
+              <button type="button" className="exam-nav-btn exam-nav-next" disabled={paused} onClick={() => props.onGoToPage(1)}>
+                Next ({nextRangeLabel}) →
+              </button>
+            )}
+          </div>
         </div>
-        {isLast ? (
-          <button type="button" className="exam-nav-btn exam-nav-submit" onClick={props.onSubmitConfirm}>
-            Submit Paper →
-          </button>
-        ) : (
-          <button type="button" className="exam-nav-btn" disabled={paused} onClick={() => props.onGoToPage(1)}>
-            Next →
-          </button>
-        )}
       </div>
     </div>
   );

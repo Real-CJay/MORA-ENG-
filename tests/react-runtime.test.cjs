@@ -269,11 +269,12 @@ test('account, modules, and question-help bundles execute cleanly against shared
     await new Promise(resolve => setTimeout(resolve, 15));
     assert.equal(app.querySelector('[data-path-pane="archives"]').hidden, false);
 
-    // Bundled Exam mode (`legacy-exam`) renders paged question-number bar with < > panning
+    // Bundled Exam mode (`legacy-exam`) renders sub-header Q1–2 / Q3–4 page tabs, sticky shared-reference groups, and omits the old 1..N pill strip
     const pageNavCalls = [];
     window.MoraStudyUI.mountQuestionPlayer(app, {
       kind: 'legacy-exam',
       pageKey: 'exam-1',
+      subjectCode: 'MA1014',
       subjectLabel: 'Mathematics',
       paperLabel: '2024 End-Sem',
       accentColor: '#DB2777',
@@ -293,8 +294,8 @@ test('account, modules, and question-help bundles execute cleanly against shared
       ],
       flagsEnabled: true,
       questions: [
-        { id: 'q3', globalNum: 3, unitTag: 'Vectors', unitClass: '', year: '2024', isHard: false, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: 'Q3?', bodyHtml: '<div class="q-text">Q3?</div>', options: [{ letter: 'A', html: '1' }, { letter: 'B', html: '2' }] },
-        { id: 'q4', globalNum: 4, unitTag: 'Vectors', unitClass: '', year: '2024', isHard: false, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: 'Q4?', bodyHtml: '<div class="q-text">Q4?</div>', options: [{ letter: 'A', html: '3' }, { letter: 'B', html: '4' }] }
+        { id: 'q3', globalNum: 3, unitTag: 'Vectors', unitClass: '', year: '2024', isHard: false, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: 'Q3?', bodyHtml: '<div class="q-text">Q3?</div>', sharedGroupKey: 'grp-vec', sharedTitle: 'Shared Figure', sharedFigureSrc: '/synthetic.svg', sharedFigureAlt: 'Synthetic', options: [{ letter: 'A', html: '1' }, { letter: 'B', html: '2' }] },
+        { id: 'q4', globalNum: 4, unitTag: 'Vectors', unitClass: '', year: '2024', isHard: false, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: 'Q4?', bodyHtml: '<div class="q-text">Q4?</div>', sharedGroupKey: 'grp-vec', sharedTitle: 'Shared Figure', sharedFigureSrc: '/synthetic.svg', sharedFigureAlt: 'Synthetic', options: [{ letter: 'A', html: '3' }, { letter: 'B', html: '4' }] }
       ],
       onTogglePause() {},
       onSubmitConfirm() {},
@@ -303,22 +304,21 @@ test('account, modules, and question-help bundles execute cleanly against shared
       onToggleFlag() {},
       onEnlargeFigure() {}
     });
-    const initialPills = [...app.querySelectorAll('.mora-exam-qpill')].map(b => b.textContent.trim());
-    assert.deepEqual(initialPills, ['3', '4'], 'Exam top bar should show only current page question numbers');
-    const prevBarBtn = app.querySelector('button[aria-label="Previous page question numbers"]');
-    assert.ok(prevBarBtn && !prevBarBtn.disabled, 'Previous bar arrow should be enabled on page 2');
-    prevBarBtn.click();
-    await new Promise(resolve => setTimeout(resolve, 15));
-    const pannedPills = [...app.querySelectorAll('.mora-exam-qpill')].map(b => b.textContent.trim());
-    assert.deepEqual(pannedPills, ['1', '2'], 'Clicking < arrow should pan bar to previous page numbers');
-    app.querySelectorAll('.mora-exam-qpill')[1].click();
-    assert.deepEqual(pageNavCalls, [[-1, 'q2']], 'Clicking panned pill should navigate to that page and question');
+    assert.equal(app.querySelectorAll('.mora-exam-qpill').length, 0, 'Exam mode must not render the old 1..N pill jump strip');
+    const pageTabs = [...app.querySelectorAll('.mora-exam-page-tab')].map(b => b.textContent.trim());
+    assert.deepEqual(pageTabs, ['Q1–2', 'Q3–4'], 'Sub-header must render segmented Q-range page tabs');
+    assert.equal(app.querySelector('.mora-exam-page-tab[data-active="true"]')?.textContent.trim(), 'Q3–4');
+    assert.equal(app.querySelectorAll('.mora-exam-shared-group').length, 1, 'Consecutive questions with sharedGroupKey must render inside one sticky shared-reference group');
+    assert.match(app.querySelector('.mora-studio-subject-pill').textContent, /MA1014 · Mathematics/);
+    app.querySelectorAll('.mora-exam-page-tab')[0].click();
+    assert.deepEqual(pageNavCalls, [[-1, undefined]], 'Clicking Q1–2 tab should navigate to page 1');
 
-    // V2 Exam mode (`v2-exam`) renders dedicated host slots, updates toolbar in-place via syncExamMeta, and locks nav when paused
+    // V2 Exam mode (`v2-exam`) renders dedicated host slots, shared-stimulus host, updates toolbar in-place via syncExamMeta, and locks nav when paused
     window.MoraStudyUI.mountQuestionPlayer(app, {
       kind: 'legacy-exam',
       isV2: true,
       pageKey: 'v2-exam-0-a',
+      subjectCode: 'ME1033',
       subjectLabel: 'Mechanics',
       paperLabel: '2025 Past Paper',
       accentColor: '#D97706',
@@ -337,8 +337,8 @@ test('account, modules, and question-help bundles execute cleanly against shared
       ],
       flagsEnabled: true,
       questions: [
-        { id: 'vq1', globalNum: 1, unitTag: 'Statics', unitClass: '', year: '2025', isHard: false, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: '', bodyHtml: '', options: [] },
-        { id: 'vq2', globalNum: 2, unitTag: 'Dynamics', unitClass: '', year: '2025', isHard: true, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: '', bodyHtml: '', options: [] }
+        { id: 'vq1', globalNum: 1, unitTag: 'Statics', unitClass: '', year: '2025', isHard: false, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: '', bodyHtml: '', sharedGroupKey: 'v2-grp-0-0', sharedTitle: 'Shared Truss', sharedStimulusId: 'stim_1', options: [] },
+        { id: 'vq2', globalNum: 2, unitTag: 'Dynamics', unitClass: '', year: '2025', isHard: true, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: '', bodyHtml: '', sharedGroupKey: 'v2-grp-0-0', sharedTitle: 'Shared Truss', sharedStimulusId: 'stim_1', options: [] }
       ],
       onTogglePause() {},
       onSubmitConfirm() {},
@@ -348,8 +348,10 @@ test('account, modules, and question-help bundles execute cleanly against shared
       onEnlargeFigure() {}
     });
     assert.ok(app.querySelector('[data-react-player="v2-exam"]'), 'V2 Exam player should mount with data-react-player="v2-exam"');
+    assert.ok(app.querySelector('.mora-v2-shared-ref-host[data-v2-shared-stimulus="stim_1"]'), 'V2 shared group must render sticky shared stimulus host');
     const v2Host1 = app.querySelector('.mora-v2-exam-host[data-v2-exam-qid="vq1"]');
     assert.ok(v2Host1, 'V2 Exam card must render .mora-v2-exam-host slot');
+    assert.equal(v2Host1.getAttribute('data-v2-suppress-stimulus'), '1', 'Grouped V2 exam host must suppress duplicate stimulus');
     v2Host1.innerHTML = '<div class="hydrated-sentinel">keep me</div>';
     assert.equal(window.MoraStudyUI.syncExamMeta({
       totalAnswered: 1,
@@ -357,7 +359,6 @@ test('account, modules, and question-help bundles execute cleanly against shared
       flaggedMap: { vq1: true, vq2: false }
     }), true);
     assert.match(app.querySelector('.exam-progress').textContent, /1 \/ 2 answered/);
-    assert.equal(app.querySelector('.mora-exam-qpill[data-answered="true"]')?.textContent.trim(), '1');
     assert.equal(app.querySelector('#eflag-vq1')?.getAttribute('aria-pressed'), 'true');
     assert.ok(app.querySelector('.mora-v2-exam-host[data-v2-exam-qid="vq1"] .hydrated-sentinel'), 'syncExamMeta must not wipe hydrated V2 question DOM');
     window.MoraStudyUI.syncPause(true);
@@ -455,13 +456,12 @@ test('account, modules, and question-help bundles execute cleanly against shared
       window.MoraSoundEffects.playTap();
       window.MoraSoundEffects.playComplete();
     });
-    app.querySelector('.mora-sound-btn').click();
+    const soundBtn = app.querySelector('.mora-studio-sound-btn');
+    assert.ok(soundBtn, 'Studio header must render compact sound toggle button');
+    assert.equal(soundBtn.getAttribute('aria-pressed'), 'true');
+    soundBtn.click();
     await new Promise(resolve => setTimeout(resolve, 15));
-    const soundSwitch = app.querySelector('.mora-sound-switch');
-    assert.equal(soundSwitch.getAttribute('aria-checked'), 'true');
-    soundSwitch.click();
-    await new Promise(resolve => setTimeout(resolve, 15));
-    assert.equal(soundSwitch.getAttribute('aria-checked'), 'false');
+    assert.equal(soundBtn.getAttribute('aria-pressed'), 'false');
     assert.equal(window.MoraSoundEffects.isEnabled(), false);
 
     // Stage U2/U3.1: Wrong answer shake alternates ('a'/'b') and Try again unlocks locally without re-invoking onCommitAnswer
