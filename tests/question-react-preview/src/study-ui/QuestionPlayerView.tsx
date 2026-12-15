@@ -134,27 +134,14 @@ function StudyFigure({
 
   return (
     <figure className="mq-image-block mora-legacy-figure">
-      <div className="mora-figure-head">
-        <span className="mora-figure-label">Reference Diagram</span>
-        <button
-          className="demo-enlarge-figure"
-          data-demo-enlarge=""
-          type="button"
-          hidden={failed}
-          onClick={handleOpen}
-        >
-          Enlarge figure ↗
-        </button>
-      </div>
-      <div className="mora-figure-frame">
+      <div className="mora-figure-frame" onClick={handleOpen}>
         <img
           ref={imgRef}
           className="mq-image"
           src={src}
           alt={alt || 'Figure'}
           hidden={failed}
-          title={failed ? undefined : 'Click to enlarge figure'}
-          onClick={handleOpen}
+          title={failed ? undefined : 'Click to enlarge'}
           onError={() => setFailed(true)}
         />
         <div className="mq-image-unavailable" role="status" hidden={!failed}>
@@ -967,7 +954,9 @@ export const QuestionPlayerView = function QuestionPlayerView({
     const effectiveAnswered = isRetryingActive ? false : retryMode ? true : props.answered;
     const effectiveSelected = isRetryingActive ? (pendingChoice ?? -1) : retryMode ? (localRetrySelected ?? -1) : props.selected;
     const isCorrect = effectiveAnswered && effectiveSelected === props.correctIndex;
+    const hasSplitVisual = Boolean(props.hasFigure && !props.hasBlockBody);
     const useSingleColumn =
+      hasSplitVisual ||
       props.options.some(o => o.isWide) ||
       props.options.some(o => estimateOptionVisualLength(o.html) > 56);
     const canInteract = !effectiveAnswered && !paused;
@@ -1055,17 +1044,6 @@ export const QuestionPlayerView = function QuestionPlayerView({
               data-verdict={effectiveAnswered ? (isCorrect ? 'correct' : 'wrong') : undefined}
               data-shake={effectiveAnswered && !isCorrect && shakeNonce > 0 ? (shakeNonce % 2 === 1 ? 'a' : 'b') : undefined}
             >
-              <div className="q-meta mora-card-tags mora-card-topbar">
-                <div className="mora-card-badges">
-                  <span className="mora-player-tag mora-player-tag-qnum">Q{props.displayNum}</span>
-                  <span className={`mora-player-tag ${props.unitClass}`}>
-                    {props.isTargetMode ? props.modeLabel : props.unitTag}
-                  </span>
-                  {!props.isTargetMode && <span className="mora-player-tag">{props.yearTag || 'Past Paper'}</span>}
-                  {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
-                </div>
-              </div>
-
               <div className={`mora-question-layout${props.hasFigure && !props.hasBlockBody ? ' mora-question-with-figure' : ''}`}>
                 {props.hasFigure && !props.hasBlockBody && (
                   <StudyFigure
@@ -1333,16 +1311,6 @@ export const QuestionPlayerView = function QuestionPlayerView({
             data-verdict={v2Verdict}
             data-shake={v2Verdict === 'wrong' && shakeNonce > 0 ? (shakeNonce % 2 === 1 ? 'a' : 'b') : undefined}
           >
-            {(props.unitTag || props.yearTag || props.isHard) && (
-              <div className="mora-v2-topbar">
-                <div className="mora-card-badges">
-                  <span className="mora-player-tag mora-player-tag-qnum">Q{props.displayNum}</span>
-                  {props.unitTag && <span className="mora-player-tag">{props.unitTag}</span>}
-                  {props.yearTag && <span className="mora-player-tag">{props.yearTag}</span>}
-                  {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
-                </div>
-              </div>
-            )}
             <div id="v2-question-host" data-mora-block-render="" />
             <aside id="v2-question-visual" className="v2-question-visual" aria-label="Question visual" hidden />
           </div>
@@ -1453,7 +1421,7 @@ function ExamModeView({
 
   const nextPageMeta = pagesMeta[props.pageIndex + 1];
   const nextRangeLabel = nextPageMeta
-    ? (nextPageMeta.startNum === nextPageMeta.endNum ? `Q${nextPageMeta.startNum}` : `Q${nextPageMeta.startNum}–${nextPageMeta.endNum}`)
+    ? (nextPageMeta.startNum === nextPageMeta.endNum ? `${nextPageMeta.startNum}` : `${nextPageMeta.startNum}–${nextPageMeta.endNum}`)
     : 'Next Page';
 
   const renderExamCard = (q: LegacyExamQuestionItem, isInsideSharedGroup: boolean) => {
@@ -1575,14 +1543,14 @@ function ExamModeView({
         onTogglePause={props.onTogglePause}
         rightSlot={
           <div className="mora-exam-subbar-controls">
-            <span className="exam-progress" aria-live="polite">
+            <span className="exam-progress mq-sr-only" aria-live="polite">
               <strong>{totalAnswered}</strong> / {props.totalQuestions} answered
             </span>
             {pagesMeta.length > 0 && (
               <div className="mora-exam-page-tabs" role="navigation" aria-label="Exam pages">
                 {pagesMeta.map(pg => {
                   const active = pg.pageIndex === props.pageIndex;
-                  const label = pg.startNum === pg.endNum ? `Q${pg.startNum}` : `Q${pg.startNum}–${pg.endNum}`;
+                  const label = pg.startNum === pg.endNum ? `${pg.startNum}` : `${pg.startNum}–${pg.endNum}`;
                   return (
                     <button
                       key={pg.pageIndex}
@@ -1622,15 +1590,6 @@ function ExamModeView({
               <section key={`shared-${block.sharedGroupKey}-${bIdx}`} className="mora-exam-shared-group">
                 <div className="mora-exam-shared-head">
                   <span className="mora-exam-shared-badge">{rangeBadge}</span>
-                  {!props.isV2 && first.sharedFigureSrc && (
-                    <button
-                      type="button"
-                      className="demo-enlarge-figure"
-                      onClick={() => props.onEnlargeFigure(first.sharedFigureSrc || '', first.sharedFigureAlt || 'Shared Figure', first.rawQuestionText)}
-                    >
-                      Enlarge figure ↗
-                    </button>
-                  )}
                 </div>
                 <div className="mora-exam-shared-grid">
                   <div className="mora-exam-shared-ref">

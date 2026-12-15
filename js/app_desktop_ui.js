@@ -142,6 +142,20 @@
   electrical:['#EA580C','#C2410C','#FFF7ED','#FED7AA','#F97316','#C2410C']
  };
  function moduleTheme(key,label){return homeThemes[moduleSlug(key,label)]||['#3B5BFF','#253ECC','#EEF2FF','#C7D2FE','#3B5BFF','#3B5BFF'];}
+ const moduleCodes = {
+  'computer-science':'CS1033',
+  'material-science':'MT1022',
+  mechanics:'ME1033',
+  'fluid-mechanics':'CE1023',
+  mathematics:'MA1014',
+  electrical:'EE1014'
+ };
+ function moduleCode(key,label){
+  const slug=moduleSlug(key,label);
+  if(slug&&moduleCodes[slug])return moduleCodes[slug];
+  const raw=String(key||'').trim();
+  return /^[A-Za-z]{2,4}\d{4}$/i.test(raw)?raw.toUpperCase():'';
+ }
  const pathChoices = new Map();
  let lastPathConfig = null;
  let pathResize;
@@ -478,10 +492,16 @@
  function mountFigures(root){
   if(!root)return;
   for(const figure of root.querySelectorAll('.mq-image-block')){
+   const img=figure.querySelector('img.mq-image');
+   if(img&&!img.dataset.moraZoomBound){
+    img.dataset.moraZoomBound='1';
+    if(!img.title)img.title='Click to enlarge';
+    img.addEventListener('click',()=>{if(typeof openImgViewer==='function')openImgViewer(img.currentSrc||img.src,img.alt||'Figure','');});
+   }
    if(!media.matches&&!figure.closest('.mora-question-layout,.mora-exam-shared-ref'))continue;
-   if(!figure.querySelector('img.mq-image')||figure.querySelector('[data-demo-enlarge]'))continue;
+   if(!img||figure.querySelector('[data-demo-enlarge]'))continue;
    const button=document.createElement('button');button.type='button';button.className='demo-enlarge-figure';button.dataset.demoEnlarge='';button.textContent='Enlarge figure ↗';
-   button.addEventListener('click',()=>{const img=figure.querySelector('img.mq-image');if(img&&typeof openImgViewer==='function')openImgViewer(img.currentSrc||img.src,img.alt,'')});figure.append(button);
+   button.addEventListener('click',()=>{if(typeof openImgViewer==='function')openImgViewer(img.currentSrc||img.src,img.alt,'')});figure.append(button);
   }
  }
  const chevronSvg='<svg class="mora-select-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5.5 7.5 10 12l4.5-4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -809,5 +829,5 @@
   }
  });
  media.addEventListener?.('change',()=>{if(typeof renderApp==='function')renderApp()});
- window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,moduleArtwork,moduleTheme,semesterArtwork,renderActivity,modulePage,modulePath,mountModulePath,pathPlatform,mixedPlatform,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface,enhanceSelects};
+ window.MoraDesktopUI={isDesktop:()=>media.matches,artwork,moduleArtwork,moduleTheme,moduleCode,semesterArtwork,renderActivity,modulePage,modulePath,mountModulePath,pathPlatform,mixedPlatform,paperPage,periodRange,aggregate,mountPageBack,mountFigures,chooseLegacyAnswer,commitLegacyAnswer,mountStudySurface,enhanceSelects};
 })();

@@ -305,13 +305,14 @@ test('account, modules, and question-help bundles execute cleanly against shared
       onEnlargeFigure() {}
     });
     assert.equal(app.querySelectorAll('.mora-exam-qpill').length, 0, 'Exam mode must not render the old 1..N pill jump strip');
+    assert.equal(app.querySelectorAll('.demo-enlarge-figure').length, 0, 'Exam mode must not render Enlarge figure buttons');
     const pageTabs = [...app.querySelectorAll('.mora-exam-page-tab')].map(b => b.textContent.trim());
-    assert.deepEqual(pageTabs, ['Q1–2', 'Q3–4'], 'Sub-header must render segmented Q-range page tabs');
-    assert.equal(app.querySelector('.mora-exam-page-tab[data-active="true"]')?.textContent.trim(), 'Q3–4');
+    assert.deepEqual(pageTabs, ['1–2', '3–4'], 'Sub-header must render compact segmented range page tabs');
+    assert.equal(app.querySelector('.mora-exam-page-tab[data-active="true"]')?.textContent.trim(), '3–4');
     assert.equal(app.querySelectorAll('.mora-exam-shared-group').length, 1, 'Consecutive questions with sharedGroupKey must render inside one sticky shared-reference group');
     assert.match(app.querySelector('.mora-studio-subject-pill').textContent, /MA1014 · Mathematics/);
     app.querySelectorAll('.mora-exam-page-tab')[0].click();
-    assert.deepEqual(pageNavCalls, [[-1, undefined]], 'Clicking Q1–2 tab should navigate to page 1');
+    assert.deepEqual(pageNavCalls, [[-1, undefined]], 'Clicking 1–2 tab should navigate to page 1');
 
     // V2 Exam mode (`v2-exam`) renders dedicated host slots, shared-stimulus host, updates toolbar in-place via syncExamMeta, and locks nav when paused
     window.MoraStudyUI.mountQuestionPlayer(app, {

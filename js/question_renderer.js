@@ -70,10 +70,10 @@ function resolveImage(block, context) {
   return { missing: true };
 }
 
-function renderSourceCaption(parent, imageDef) {
+function renderSourceCaption(parent, imageDef, options = {}) {
   const bits = [];
   if (imageDef.caption) bits.push(String(imageDef.caption));
-  if (imageDef.sourcePage !== undefined && imageDef.sourcePage !== null) {
+  if (!options.studyPlayer && imageDef.sourcePage !== undefined && imageDef.sourcePage !== null) {
     bits.push(`Source page ${imageDef.sourcePage}`);
   }
   if (!bits.length) return;
@@ -83,7 +83,7 @@ function renderSourceCaption(parent, imageDef) {
   parent.appendChild(caption);
 }
 
-function renderImageBlock(block, parent, context) {
+function renderImageBlock(block, parent, context, options = {}) {
   const imageDef = resolveImage(block, context);
   const figure = createEl('figure', 'mq-image-block');
   const unavailable = () => {
@@ -109,7 +109,7 @@ function renderImageBlock(block, parent, context) {
   img.addEventListener('error', unavailable, { once: true });
   img.src = imageDef.src;
   figure.appendChild(img);
-  renderSourceCaption(figure, imageDef);
+  renderSourceCaption(figure, imageDef, options);
   parent.appendChild(figure);
 }
 
@@ -333,7 +333,7 @@ export function renderBlock(block, parent, context = {}, options = {}) {
   } else if (type === 'image') {
     if (options?.suppressAssetId && block?.assetId === options.suppressAssetId) return;
     if (context?.suppressAssetId && block?.assetId === context.suppressAssetId) return;
-    renderImageBlock(block, parent, context);
+    renderImageBlock(block, parent, context, options);
   } else if (type === 'code') {
     parent.appendChild(renderCodeBlock(block));
   } else if (type === 'table') {
@@ -368,8 +368,64 @@ function renderStatementList(text, parent) {
   return true;
 }
 
+const CODE_COMPARE_LABEL_RE = /^(?:(?:algorithm|code|program|pseudocode|pseudo-code|method|segment|version|snippet|solution|implementation|approach|student)\s+)?([IVX]{1,4}|[A-D]|[1-4])\s*[:.)\-]?$/i;
+
+function extractCodeCompareLabel(block) {
+  if (!block || block.type !== 'text' || block.inline) return '';
+  const text = String(getBlockText(block) ?? '').trim();
+  if (!text || text.length > 36 || text.includes('\n')) return '';
+  const m = CODE_COMPARE_LABEL_RE.exec(text);
+  return m ? m[1].toUpperCase() : '';
+}
+
+function renderCodeCompareGrid(items, parent) {
+  const grid = createEl('div', 'mora-code-compare');
+  grid.dataset.cols = String(Math.min(3, Math.max(2, items.length)));
+  for (const item of items) {
+    const col = createEl('div', 'mora-code-compare-col');
+    const pre = createEl('pre', 'mora-code-compare-pre');
+    const language = String(item.block?.language ?? '').trim();
+    const code = createEl('code', language ? `language-${language}` : '');
+    code.textContent = String(item.block?.value ?? item.block?.code ?? '');
+    pre.appendChild(code);
+    const footer = createEl('div', 'mora-code-compare-label', item.label);
+    col.append(pre, footer);
+    grid.appendChild(col);
+  }
+  parent.appendChild(grid);
+}
+
 export function renderBlocks(blocks, parent, context = {}, options = {}) {
   if (!Array.isArray(blocks)) return;
+  if (options.studyLayout && options.role === 'body') {
+    const romans = ['I', 'II', 'III', 'IV'];
+    let i = 0;
+    while (i < blocks.length) {
+      const items = [];
+      let cursor = i;
+      while (cursor < blocks.length && items.length < 3) {
+        const label = extractCodeCompareLabel(blocks[cursor]);
+        if (label && cursor + 1 < blocks.length && blocks[cursor + 1]?.type === 'code') {
+          items.push({ label, block: blocks[cursor + 1] });
+          cursor += 2;
+        } else if (blocks[cursor]?.type === 'code') {
+          const fallbackLabel = String(blocks[cursor].label || blocks[cursor].title || romans[items.length] || String(items.length + 1)).trim();
+          items.push({ label: fallbackLabel, block: blocks[cursor] });
+          cursor += 1;
+        } else {
+          break;
+        }
+      }
+      if (items.length >= 2) {
+        renderCodeCompareGrid(items, parent);
+        i = cursor;
+        continue;
+      }
+      renderBlock(blocks[i], parent, context, options);
+      i += 1;
+    }
+    return;
+  }
   for (const block of blocks) renderBlock(block, parent, context, options);
 }
 
@@ -669,12 +725,12 @@ export function renderSharedReference(container, ref = {}, context = {}, options
   };
   const wrap = createEl('div', 'mq-shared-reference mora-math-scope');
   if (ref.stimulus) {
-    renderBlocks(ref.stimulus.body || [], wrap, localContext, { role: 'stimulus' });
+    renderBlocks(ref.stimulus.body || [], wrap, localContext, { role: 'stimulus', studyPlayer: Boolean(options.studyPlayer) });
     if (Array.isArray(ref.stimulus.images)) {
-      for (const assetId of ref.stimulus.images) renderImageBlock({ type: 'image', assetId }, wrap, localContext);
+      for (const assetId of ref.stimulus.images) renderImageBlock({ type: 'image', assetId }, wrap, localContext, { studyPlayer: Boolean(options.studyPlayer) });
     }
   } else if (ref.assetId) {
-    renderImageBlock({ type: 'image', assetId: ref.assetId }, wrap, localContext);
+    renderImageBlock({ type: 'image', assetId: ref.assetId }, wrap, localContext, { studyPlayer: Boolean(options.studyPlayer) });
   }
   container.replaceChildren(wrap);
   return {
@@ -867,11 +923,12 @@ export function renderQuestion(container, question, context = {}, options = {}) 
   renderBlocks(question.body || [], body, localContext, {
     role: 'body',
     studyLayout: options.studyLayout,
+    studyPlayer: Boolean(options.studyPlayer),
     suppressAssetId: options.suppressAssetId || ''
   });
   for (const assetId of question.images || []) {
     if (options.suppressAssetId && assetId === options.suppressAssetId) continue;
-    renderImageBlock({ type: 'image', assetId }, body, localContext);
+    renderImageBlock({ type: 'image', assetId }, body, localContext, { studyPlayer: Boolean(options.studyPlayer) });
   }
   if (options.studyLayout && !question.stimulusId) {
     const references = [...body.children].filter(block =>
