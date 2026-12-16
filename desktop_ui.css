@@ -649,7 +649,7 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-module-path [hidden] { display:none!important; }
 .mora-module-path :is(button,summary):focus-visible { outline:2px solid #3b5bff; outline-offset:3px; }
 .mora-path-summary { position:sticky; top:var(--path-pin); min-width:0; }
-.mora-path-back { position:absolute; top:0; left:10px; z-index:6; display:inline-flex; width:44px; height:44px; align-items:center; justify-content:center; margin:0; padding:0; border:0; border-radius:50%; background:transparent; color:#454545; cursor:pointer; transform:translateY(-44px); transition:transform 180ms ease-out,color 180ms; }
+.mora-path-back { position:absolute; top:0; left:10px; z-index:6; display:inline-flex; width:44px; height:44px; align-items:center; justify-content:center; margin:0; padding:0; border:0; border-radius:50%; background:transparent; color:#454545; cursor:pointer; -webkit-tap-highlight-color:transparent; transform:translateY(-44px); transition:transform 180ms ease-out,color 180ms; }
 .mora-path-back svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.9; stroke-linecap:round; stroke-linejoin:round; transition:stroke-width 180ms; }
 .mora-module-path[data-path-scrolled] .mora-path-back { width:48px; height:48px; transform:translateY(2px); color:#252627; }
 .mora-module-path[data-path-scrolled] .mora-path-back svg { stroke-width:3.5; }
@@ -667,7 +667,7 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-study { min-width:0; }
 .mora-path-toolbar { position:sticky; top:var(--path-study-pin); z-index:5; }
 .mora-path-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:5px; border:2px solid var(--path-rim); border-radius:18px; background:#fff; box-shadow:0 4px 0 var(--path-rim); }
-.mora-path-modes button { min-height:46px; padding:6px; border:1px solid transparent; border-radius:11px; background:#fff; font:650 15px/20px 'Mora Inter',Arial,sans-serif; color:#666; cursor:pointer; }
+.mora-path-modes button { min-height:46px; padding:6px; border:1px solid transparent; border-radius:11px; background:#fff; font:650 15px/20px 'Mora Inter',Arial,sans-serif; color:#666; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .mora-path-modes button[aria-pressed=true] { background:var(--path-tint); color:var(--path-deep); }
 .mora-path-track { position:relative; isolation:isolate; }
 .mora-path-track ol { margin:0; padding:56px 0 48px; list-style:none; }
@@ -677,7 +677,8 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-track li[data-path-bend='3'] { --bend:35%; }
 .mora-path-connector { position:absolute; inset:0; z-index:-1; width:100%; height:100%; pointer-events:none; }
 .mora-path-connector path { fill:none; stroke:var(--path-rim); stroke-width:2; stroke-dasharray:3 8; stroke-linecap:round; }
-.mora-path-node { display:grid; width:fit-content; max-width:100%; min-height:176px; grid-template-columns:142px minmax(0,230px); gap:20px; align-items:center; padding:24px 8px 4px 0; border:0; border-radius:18px; background:transparent; color:#191919; font:inherit; text-align:left; cursor:pointer; }
+.mora-path-node { display:grid; width:fit-content; max-width:100%; min-height:176px; grid-template-columns:142px minmax(0,230px); gap:20px; align-items:center; padding:24px 8px 4px 0; border:0; border-radius:18px; background:transparent; color:#191919; font:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; appearance:none; }
+.mora-path-node:is(:hover,:active,:focus,:focus-visible,[aria-pressed=true]) { background:transparent!important; box-shadow:none!important; }
 .mora-path-node strong { display:block; font-size:17px; line-height:24px; overflow-wrap:anywhere; transition:color 200ms ease; }
 .mora-path-node small { display:block; color:#666; line-height:19px; transition:color 200ms ease; }
 .mora-path-node .mora-path-completed { color:#14532d; }
@@ -2603,6 +2604,9 @@ body.mora-session[data-desktop-app="true"] #app .mora-unified-player .mora-studi
   min-height:24px!important; padding:3px 9px!important; border-radius:999px!important;
   background:#FFFFFF!important; border:1px solid rgba(0,0,0,0.08)!important;
   color:#140404!important; font:500 11px/14px 'Mora Inter',Arial,sans-serif!important;
+}
+#app .mora-mobile-studio-right .v2-pause-btn[aria-pressed="true"] {
+  background:#140404!important; border-color:#140404!important; color:#FFFFFF!important;
 }
 #app .mora-studio-sound-btn {
   display:grid; place-items:center; width:30px; height:30px; flex:none; padding:0;

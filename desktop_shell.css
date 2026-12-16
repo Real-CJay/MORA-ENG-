@@ -183,6 +183,8 @@ html[data-study-startup] :is(#nav-back,#authPill) { visibility:hidden; }
  .demo-session-timer #quiz-timer{color:#140404!important;font:500 12px/16px 'Mora Inter',Arial,sans-serif!important;font-variant-numeric:tabular-nums!important}
  .demo-session-timer button{padding:4px 10px!important;background:#fff!important;color:#140404!important;border:1px solid rgba(0,0,0,0.08)!important;border-radius:999px!important;box-shadow:none!important;font:500 11px/15px 'Mora Inter',Arial,sans-serif!important;cursor:pointer;transition:background-color 140ms ease,color 140ms ease,border-color 140ms ease}
  .demo-session-timer button:hover{background:#140404!important;color:#fff!important;border-color:#140404!important}
+ .demo-session-timer button[aria-pressed="true"],.demo-session-timer #pauseTimerBtn[aria-pressed="true"]{background:#140404!important;color:#fff!important;border-color:#140404!important}
+ .demo-session-timer button[aria-pressed="true"]:hover,.demo-session-timer #pauseTimerBtn[aria-pressed="true"]:hover{background:#27272a!important;color:#fff!important;border-color:#27272a!important}
  .demo-session-sound{display:grid;place-items:center;width:32px;height:32px;padding:0;border-radius:999px;border:1px solid rgba(0,0,0,0.1);background:#fff;color:#1ea846;cursor:pointer;transition:border-color 140ms ease,background-color 140ms ease,color 140ms ease}
  .demo-session-sound:hover{border-color:#140404}
  .demo-session-sound[data-sound-enabled="false"]{background:#f6f6f6;border-color:rgba(0,0,0,0.08);color:rgba(0,0,0,0.4)}

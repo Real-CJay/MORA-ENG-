@@ -133,7 +133,8 @@
     refreshSession();
   }
   function readDesktopSoundEnabled(){
-    try { return localStorage.getItem('mora_quiz_sound') !== '0'; } catch { return true; }
+    if (typeof window.MoraSoundEffects?.isEnabled === 'function') return window.MoraSoundEffects.isEnabled();
+    try { return localStorage.getItem('mora_sound_effects') !== '0'; } catch { return true; }
   }
   function updateSoundButtonIcon(btn, enabled){
     if(!btn)return;
@@ -176,7 +177,7 @@
     }
     const exit=document.createElement('button');exit.type='button';exit.textContent='×';exit.setAttribute('aria-label','Exit session');exit.className='demo-session-exit';exit.onclick=()=>context?.readSession?.()?.exit?.();
     const controls=document.createElement('div');controls.className='demo-session-navigation';
-    const arrow=(direction,label)=>{const button=document.createElement('button');button.type='button';button.className='demo-session-arrow';button.innerHTML=direction==='previous'?'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>':'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';button.setAttribute('aria-label',label);button.disabled=!!data[direction+'Disabled'];button.onclick=()=>{const current=context?.readSession?.();if(current&&!current[direction+'Disabled'])current[direction]?.()};return button};
+    const arrow=(direction,label)=>{const button=document.createElement('button');button.type='button';button.className='demo-session-arrow';button.innerHTML=direction==='previous'?'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>':'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';button.setAttribute('aria-label',label);button.disabled=!!data[direction+'Disabled'];button.onclick=()=>{const current=context?.readSession?.();if(current&&!current[direction+'Disabled']){if(direction==='previous')window.MoraSoundEffects?.playNavPrev?.();else window.MoraSoundEffects?.playNavNext?.();current[direction]?.();}};return button};
     const meter=document.createElement('div');meter.className='demo-session-meter';meter.setAttribute('role','progressbar');meter.setAttribute('aria-label','Session progress');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax',String(data.total||1));meter.setAttribute('aria-valuenow',String(data.index||0));
     const fill=document.createElement('i');fill.style.width=pct;meter.append(fill);
     controls.append(arrow('previous',data.prevLabel||'Previous question'),meter,arrow('next',data.nextLabel||'Next question'));
@@ -185,8 +186,10 @@
     updateSoundButtonIcon(soundBtn, readDesktopSoundEnabled());
     soundBtn.onclick=()=>{
       const next=!readDesktopSoundEnabled();
-      try { localStorage.setItem('mora_quiz_sound', next ? '1' : '0'); } catch {}
+      if (typeof window.MoraSoundEffects?.setEnabled === 'function') window.MoraSoundEffects.setEnabled(next);
+      else { try { localStorage.setItem('mora_sound_effects', next ? '1' : '0'); } catch {} }
       updateSoundButtonIcon(soundBtn, next);
+      if (next) window.MoraSoundEffects?.playTap?.();
       try { window.dispatchEvent(new CustomEvent('mora-sound-changed', { detail: { enabled: next } })); } catch {}
     };
     const countSpan=document.createElement('span');countSpan.className='demo-session-count';countSpan.textContent=countText;

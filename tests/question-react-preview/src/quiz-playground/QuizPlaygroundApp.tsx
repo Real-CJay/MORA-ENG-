@@ -461,7 +461,11 @@ function ReferenceContextCard({ text }: { text: string }) {
   );
 }
 
-function playQuizSound(cue: 'select' | 'correct' | 'wrong' | 'hint', muted: boolean, ctxRef: React.MutableRefObject<AudioContext | null>) {
+function playQuizSound(
+  cue: 'select' | 'correct' | 'wrong' | 'hint' | 'navNext' | 'navPrev' | 'pause' | 'resume' | 'promptOpen' | 'promptCancel' | 'promptConfirm',
+  muted: boolean,
+  ctxRef: React.MutableRefObject<AudioContext | null>
+) {
   if (muted || typeof window === 'undefined') return;
   try {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -527,6 +531,51 @@ function playQuizSound(cue: 'select' | 'correct' | 'wrong' | 'hint', muted: bool
         gain.connect(ctx.destination);
         osc.start(start);
         osc.stop(start + 0.26);
+      });
+    } else if (cue === 'navNext' || cue === 'navPrev') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(cue === 'navNext' ? 500 : 540, now);
+      osc.frequency.exponentialRampToValueAtTime(cue === 'navNext' ? 650 : 400, now + 0.045);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.045, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.065);
+    } else if (cue === 'pause' || cue === 'resume') {
+      const freqs = cue === 'pause' ? [440, 310] : [350, 510];
+      freqs.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        const start = now + idx * 0.065;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.05, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.09);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.1);
+      });
+    } else if (cue === 'promptOpen' || cue === 'promptCancel' || cue === 'promptConfirm') {
+      const freqs = cue === 'promptOpen' ? [380, 470] : cue === 'promptCancel' ? [420, 340] : [340, 240];
+      freqs.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const start = now + idx * 0.055;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.045, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.09);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.1);
       });
     }
   } catch {
@@ -1049,7 +1098,10 @@ export function QuizPlaygroundApp() {
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => setConfirmExitModal(true)}
+                onClick={() => {
+                  playQuizSound('promptOpen', soundMuted, audioCtxRef);
+                  setConfirmExitModal(true);
+                }}
                 className="w-9 h-9 rounded-full border border-[rgba(0,0,0,0.1)] hover:border-[#140404] flex items-center justify-center cursor-pointer"
                 title="Switch module or exit preview"
                 aria-label="Exit session"
@@ -1092,7 +1144,10 @@ export function QuizPlaygroundApp() {
                 <button
                   type="button"
                   disabled={safeProblemIdx === 0}
-                  onClick={() => navigatePractice(safeProblemIdx - 1)}
+                  onClick={() => {
+                    playQuizSound('navPrev', soundMuted, audioCtxRef);
+                    navigatePractice(safeProblemIdx - 1);
+                  }}
                   aria-label="Previous question"
                   className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#F5F5F5] disabled:opacity-25 cursor-pointer"
                 >
@@ -1111,7 +1166,10 @@ export function QuizPlaygroundApp() {
                 <button
                   type="button"
                   disabled={safeProblemIdx >= activeBank.length - 1}
-                  onClick={() => navigatePractice(safeProblemIdx + 1)}
+                  onClick={() => {
+                    playQuizSound('navNext', soundMuted, audioCtxRef);
+                    navigatePractice(safeProblemIdx + 1);
+                  }}
                   aria-label="Next question (skip allowed)"
                   title="Skip / Next question"
                   className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#F5F5F5] disabled:opacity-25 cursor-pointer"
@@ -1130,9 +1188,17 @@ export function QuizPlaygroundApp() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsPaused(!isPaused)}
+                  onClick={() => {
+                    const nextPaused = !isPaused;
+                    playQuizSound(nextPaused ? 'pause' : 'resume', soundMuted, audioCtxRef);
+                    setIsPaused(nextPaused);
+                  }}
                   title={isPaused ? 'Resume timer' : 'Pause timer'}
-                  className="px-2 sm:px-2.5 py-1 rounded-full bg-white hover:bg-[#140404] hover:text-white border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[#140404] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  className={`px-2 sm:px-2.5 py-1 rounded-full border text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                    isPaused
+                      ? 'bg-[#140404] text-white border-[#140404] hover:bg-[#27272a]'
+                      : 'bg-white hover:bg-[#140404] hover:text-white border-[rgba(0,0,0,0.08)] text-[#140404]'
+                  }`}
                 >
                   {isPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
                   <span className="hidden sm:inline">{isPaused ? 'Resume' : 'Pause'}</span>

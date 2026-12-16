@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUNDLE_URL = '/vendor/react-question/celebrations.min.js?v=279';
+  const BUNDLE_URL = '/vendor/react-question/celebrations.min.js?v=280';
   let loadPromise = null;
   let overlayEl = null;
   let overlayEpoch = 0;
@@ -78,33 +78,81 @@
   }
 
   function showLoadingOverlay(options = {}) {
-    if (!interactiveBrowser() || reducedMotion()) return false;
+    if (!interactiveBrowser() || reducedMotion()) return null;
     const epoch = ++overlayEpoch;
     clearAutoHide();
     const host = ensureOverlay();
-    const onSkip = () => {
-      if (epoch === overlayEpoch) hideAll();
-    };
+    let mounted = false;
+    let loadedApi = null;
+    let finished = false;
     const minDurationMs = Number(options.minDurationMs) > 0 ? Number(options.minDurationMs) : 1750;
-    const props = {
+
+    const safeDone = () => {
+      if (finished) return;
+      finished = true;
+      clearAutoHide();
+      if (epoch === overlayEpoch) hideAll();
+      if (typeof options.onComplete === 'function') options.onComplete();
+    };
+
+    const armReadySafetyTimer = () => {
+      clearAutoHide();
+      if (finished || epoch !== overlayEpoch || !currentProps.ready) return;
+      autoHideTimer = setTimeout(() => {
+        if (epoch === overlayEpoch) safeDone();
+      }, minDurationMs + 2500);
+    };
+
+    const currentProps = {
       moduleBadge: options.moduleBadge || 'Mora Quiz',
       title: options.title || 'Preparing your questions…',
       subtitle: options.subtitle || 'Shuffling unit drills & Smart Practice priorities',
       ready: options.ready !== false,
       minDurationMs,
-      onComplete: onSkip,
-      onSkip
+      onComplete: safeDone,
+      onSkip: options.ready !== false ? safeDone : undefined
     };
+
+    const renderCurrent = () => {
+      if (!loadedApi || epoch !== overlayEpoch || !host.isConnected || finished) return;
+      loadedApi.mountLoading(host, { ...currentProps });
+    };
+
     preload().then(api => {
-      if (epoch !== overlayEpoch || !host.isConnected) return;
-      api.mountLoading(host, props);
-      autoHideTimer = setTimeout(() => {
-        if (epoch === overlayEpoch) hideAll();
-      }, minDurationMs + 1500);
+      if (epoch !== overlayEpoch || !host.isConnected || finished) return;
+      loadedApi = api;
+      mounted = true;
+      renderCurrent();
+      if (currentProps.ready) armReadySafetyTimer();
     }).catch(() => {
-      if (epoch === overlayEpoch) hideAll();
+      if (epoch === overlayEpoch) safeDone();
     });
-    return true;
+
+    return {
+      update(patch = {}) {
+        if (finished || epoch !== overlayEpoch) return;
+        if (typeof patch.moduleBadge === 'string') currentProps.moduleBadge = patch.moduleBadge;
+        if (typeof patch.title === 'string') currentProps.title = patch.title;
+        if (typeof patch.subtitle === 'string') currentProps.subtitle = patch.subtitle;
+        if (mounted) renderCurrent();
+      },
+      setReady(patch = {}) {
+        if (finished || epoch !== overlayEpoch) return;
+        if (typeof patch.moduleBadge === 'string') currentProps.moduleBadge = patch.moduleBadge;
+        if (typeof patch.title === 'string') currentProps.title = patch.title;
+        if (typeof patch.subtitle === 'string') currentProps.subtitle = patch.subtitle;
+        currentProps.ready = true;
+        currentProps.onSkip = safeDone;
+        if (mounted) renderCurrent();
+        armReadySafetyTimer();
+      },
+      cancel() {
+        if (finished) return;
+        finished = true;
+        clearAutoHide();
+        if (epoch === overlayEpoch) hideAll();
+      }
+    };
   }
 
   function mountLoadingInto(container, options = {}) {

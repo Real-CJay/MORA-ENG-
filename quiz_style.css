@@ -667,8 +667,9 @@
 
   /* Pause button hover (JS handlers removed, using CSS) */
   #pauseTimerBtn:hover {
-    border-color: var(--accent) !important;
-    color: var(--accent-light) !important;
+    background: #140404 !important;
+    border-color: #140404 !important;
+    color: #ffffff !important;
   }
 
   /* Right-click context menu */
@@ -4569,10 +4570,12 @@ body.mora-session {
 }
 
 button,
+a,
 input,
 select,
 textarea {
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .pwa-install-nav {
@@ -6294,7 +6297,7 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
 .v2-question-nav button:disabled { opacity:.45; cursor:not-allowed; }
 .v2-timer-controls { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .v2-pause-btn { padding:5px 10px; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); font:inherit; font-size:.8rem; cursor:pointer; }
-.v2-pause-btn[aria-pressed="true"] { border-color:var(--accent); color:var(--accent-light); }
+.v2-pause-btn[aria-pressed="true"] { background:#140404; border-color:#140404; color:#ffffff; }
 .v2-pause-status { color:var(--text-muted); font-size:.85rem; }
 .v2-flag-actions,.v2-review-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .v2-flag-actions { justify-content:flex-end; margin-left:auto; }

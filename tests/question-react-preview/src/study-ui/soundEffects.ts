@@ -106,3 +106,95 @@ export function playCompleteSound(): void {
     scheduleTone(ctx, 1046.5, 0.24, 0.22, 'sine', 0.12);
   } catch {}
 }
+
+export function playNavNextSound(): void {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(500, now);
+    osc.frequency.exponentialRampToValueAtTime(650, now + 0.045);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.045, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  } catch {}
+}
+
+export function playNavPrevSound(): void {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(540, now);
+    osc.frequency.exponentialRampToValueAtTime(400, now + 0.045);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.045, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.065);
+  } catch {}
+}
+
+export function playPauseSound(): void {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    scheduleTone(ctx, 440, 0, 0.075, 'triangle', 0.05);
+    scheduleTone(ctx, 310, 0.065, 0.095, 'sine', 0.05);
+  } catch {}
+}
+
+export function playResumeSound(): void {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    scheduleTone(ctx, 350, 0, 0.07, 'triangle', 0.05);
+    scheduleTone(ctx, 510, 0.06, 0.095, 'sine', 0.05);
+  } catch {}
+}
+
+export function playPromptOpenSound(): void {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    scheduleTone(ctx, 380, 0, 0.07, 'sine', 0.045);
+    scheduleTone(ctx, 470, 0.055, 0.09, 'sine', 0.045);
+  } catch {}
+}
+
+export function playPromptCancelSound(): void {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    scheduleTone(ctx, 420, 0, 0.045, 'sine', 0.04);
+    scheduleTone(ctx, 340, 0.038, 0.055, 'sine', 0.035);
+  } catch {}
+}
+
+export function playPromptConfirmSound(): void {
+  if (!isSoundEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    scheduleTone(ctx, 340, 0, 0.08, 'sine', 0.05);
+    scheduleTone(ctx, 240, 0.07, 0.11, 'sine', 0.048);
+  } catch {}
+}

@@ -13,6 +13,13 @@ import {
   isSoundEnabled,
   playCompleteSound,
   playCorrectSound,
+  playNavNextSound,
+  playNavPrevSound,
+  playPauseSound,
+  playPromptCancelSound,
+  playPromptConfirmSound,
+  playPromptOpenSound,
+  playResumeSound,
   playTapSound,
   playWrongSound,
   setSoundEnabled
@@ -182,6 +189,13 @@ Object.assign(window, {
     playCorrect: playCorrectSound,
     playWrong: playWrongSound,
     playTap: playTapSound,
-    playComplete: playCompleteSound
+    playComplete: playCompleteSound,
+    playNavNext: playNavNextSound,
+    playNavPrev: playNavPrevSound,
+    playPause: playPauseSound,
+    playResume: playResumeSound,
+    playPromptOpen: playPromptOpenSound,
+    playPromptCancel: playPromptCancelSound,
+    playPromptConfirm: playPromptConfirmSound
   })
 });
