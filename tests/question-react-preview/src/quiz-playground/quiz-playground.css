@@ -1,0 +1,70 @@
+@import "tailwindcss" source(none);
+@source "./QuizPlaygroundApp.tsx";
+@source "./SyntheticDiagrams.tsx";
+@source "./syntheticBank.ts";
+
+@font-face {
+  font-family: "Mora Inter";
+  src: url("../../../../vendor/inter/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: #ffffff;
+  color: #140404;
+  font-family: "Mora Inter", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mora-pg-studio {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  overscroll-behavior-y: auto;
+  touch-action: pan-y;
+}
+
+.mora-pg-hscroll {
+  touch-action: pan-x pan-y;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.katex {
+  font-size: 1.04em;
+}
+
+.katex-display {
+  margin: 0.45em 0 !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+  touch-action: pan-x pan-y;
+}
+
+@keyframes moraModalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mora-modal-pop {
+  animation: moraModalPopIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}

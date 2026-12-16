@@ -4534,8 +4534,8 @@ body:has(#app [data-react-player$="-exam"]) .chat-panel {
   cursor: zoom-in;
 }
 
-/* Vertical-only touch dragging with native vertical rubber-band bounce */
-#app,
+/* Vertical-only touch dragging with native vertical rubber-band bounce (active quiz sessions only) */
+body.mora-session #app,
 #app .mora-unified-player,
 #app .mora-unified-exam,
 #app .mora-unified-exam .mora-exam-scroll {

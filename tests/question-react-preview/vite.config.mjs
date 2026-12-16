@@ -13,7 +13,8 @@ export default defineConfig({
         fileURLToPath(new URL('./tsx-player.html', import.meta.url)),
         fileURLToPath(new URL('./account-you.html', import.meta.url)),
         fileURLToPath(new URL('./study-surfaces.html', import.meta.url)),
-        fileURLToPath(new URL('./playgrounds-sandbox.html', import.meta.url))
+        fileURLToPath(new URL('./playgrounds-sandbox.html', import.meta.url)),
+        fileURLToPath(new URL('./quiz-playground.html', import.meta.url))
       ]
     }
   },
