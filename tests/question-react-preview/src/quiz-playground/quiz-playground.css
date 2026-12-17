@@ -2,6 +2,8 @@
 @source "./QuizPlaygroundApp.tsx";
 @source "./SyntheticDiagrams.tsx";
 @source "./syntheticBank.ts";
+@source "./types.ts";
+@source "./papers";
 
 @font-face {
   font-family: "Mora Inter";
@@ -67,4 +69,24 @@ body,
 
 .mora-modal-pop {
   animation: moraModalPopIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mora-pg-select {
+  height: 28px;
+  line-height: 26px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mora-pg-mascot-fab {
+  bottom: 96px;
+  right: 12px;
+}
+
+@media (min-width: 640px) {
+  .mora-pg-mascot-fab {
+    bottom: 20px;
+    right: 20px;
+  }
 }

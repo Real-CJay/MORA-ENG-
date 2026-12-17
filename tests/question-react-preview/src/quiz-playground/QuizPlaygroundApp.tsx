@@ -4,6 +4,7 @@ import 'katex/dist/katex.min.css';
 import {
   ArrowRight,
   ArrowUp,
+  BookOpen,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -18,6 +19,7 @@ import {
   FileText,
   Flag,
   Lightbulb,
+  Maximize2,
   Minus,
   Pause,
   Play,
@@ -32,15 +34,16 @@ import {
 } from 'lucide-react';
 import moraCrestUrl from '../../../../assets/mora-design/v1/mora-crest.webp?url';
 import janudaMascotUrl from '../../../../assets/mascot/v1/mascot.svg?url';
-import {
-  PLAYGROUND_BANK,
-  PLAYGROUND_SUBJECTS,
-  type DataTableSpec,
-  type DiagramId,
-  type PlaygroundQuestion,
-  type PlaygroundSubject
-} from './syntheticBank';
-import { SyntheticDiagram } from './SyntheticDiagrams';
+import type {
+  DataTableSpec,
+  DiagramId,
+  ExtraDiagramSpec,
+  PlaygroundPaper,
+  PlaygroundQuestion,
+  PlaygroundSubject,
+  StructuredSubPart
+} from './types';
+import { PLAYGROUND_BANK, PLAYGROUND_SUBJECTS, PaperDiagram } from './papers/index';
 
 // ============================================================================
 // MATH (REAL KATEX + ENGINEERING NOTATION), PARSER & EXAM PAGE BUILDER
@@ -124,31 +127,35 @@ function stripLatexForLength(raw: string): string {
 function getPracticeOptionGridClass(
   opts: string[],
   isSplitLayout: boolean,
-  hasExtraContent = false
+  hasExtraContent = false,
+  hasOptDiagrams = false
 ): string {
-  // Split layouts always stack options one by one cleanly alongside figure/code/table
+  if (hasOptDiagrams) {
+    return 'grid gap-3 grid-cols-1 sm:grid-cols-2';
+  }
   if (isSplitLayout) return 'grid gap-2.5 grid-cols-1';
 
   const hasMatrix = opts.some((o) => /\\begin\{[pv]matrix\}/.test(o));
   const maxLen = Math.max(0, ...opts.map((o) => stripLatexForLength(o).length));
   const isEvenCount = opts.length % 2 === 0;
 
-  // Non-split questions: stack 1-column by default so 5-option text MCQs NEVER have an ugly orphan E.
-  // Use balanced 2-column grid only for even-count 6-opt matrices or compact even-count extra-content MCQs.
   if (isEvenCount && hasMatrix && opts.length >= 6) {
     return 'grid gap-2.5 grid-cols-1 sm:grid-cols-2';
   }
-  if (isEvenCount && (hasExtraContent || opts.length >= 6) && maxLen <= 44) {
+  if (isEvenCount && (hasExtraContent || opts.length >= 6) && maxLen <= 46) {
     return 'grid gap-2.5 grid-cols-1 sm:grid-cols-2';
   }
   return 'grid gap-2.5 grid-cols-1';
 }
 
-function getExamOptionGridClass(opts: string[], isNarrowCard: boolean): string {
+function getExamOptionGridClass(opts: string[], isNarrowCard: boolean, hasOptDiagrams = false): string {
+  if (hasOptDiagrams) {
+    return isNarrowCard ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5';
+  }
   if (isNarrowCard) return 'grid grid-cols-1 gap-2.5';
   const maxLen = Math.max(0, ...opts.map((o) => stripLatexForLength(o).length));
   const isEvenCount = opts.length % 2 === 0;
-  if (isEvenCount && maxLen <= 42) return 'grid grid-cols-1 sm:grid-cols-2 gap-2.5';
+  if (isEvenCount && maxLen <= 46) return 'grid grid-cols-1 sm:grid-cols-2 gap-2.5';
   return 'grid grid-cols-1 gap-2.5';
 }
 
@@ -160,7 +167,11 @@ interface ParsedQuestionText {
   statements: Array<{ num: string; text: string }>;
 }
 
-function parseQuestionText(rawText: string, subjectId: string): ParsedQuestionText {
+function parseQuestionText(
+  rawText: string,
+  subjectId: string,
+  hasExplicitCode = false
+): ParsedQuestionText {
   const text = (rawText || '').trim();
   const lines = text.split('\n');
 
@@ -173,7 +184,7 @@ function parseQuestionText(rawText: string, subjectId: string): ParsedQuestionTe
   const nonStmtLines: string[] = [];
   lines.forEach((ln) => {
     const t = ln.trim();
-    const m = t.match(/^((?:I{1,3}V?|IV|V|VI|[A-E])[.)]|\((?:i{1,3}|iv|v)\)|Statement\s+\d+:)\s+(.+)$/);
+    const m = t.match(/^((?:I{1,3}V?|IV|V|VI|[A-E])[.)]|\((?:i{1,3}|iv|v|vi)\)|Statement\s+\d+:)\s+(.+)$/);
     if (m) {
       statements.push({ num: m[1], text: m[2] });
     } else {
@@ -182,7 +193,7 @@ function parseQuestionText(rawText: string, subjectId: string): ParsedQuestionTe
   });
 
   const cleanedLines = nonStmtLines.filter((l, idx) => !(l.trim() === '' && idx === 0));
-  if (subjectId === 'cs') {
+  if (subjectId === 'cs' && !hasExplicitCode) {
     const codeLineIdx = cleanedLines.findIndex((l) =>
       /^(def |class |for |while |try:|except|total\s*=|vals\s*=|list1\s*=|B\s*=|x\s*=|print\(|\(0b)/.test(
         l.trim()
@@ -237,8 +248,8 @@ function parseQuestionText(rawText: string, subjectId: string): ParsedQuestionTe
 
   prompt = nonEmptyLines.join(' ');
 
-  if (!prompt.includes('$$') && prompt.length > 165 && statements.length === 0) {
-    const sentences = prompt.split(/(?<!\b(?:Fig|Eq|No|vs))\.\s+(?=[A-Z])/);
+  if (!prompt.includes('$$') && prompt.length > 175 && statements.length === 0) {
+    const sentences = prompt.split(/(?<!\b(?:Fig|Eq|No|vs|St|Dr))\.\s+(?=[A-Z])/);
     if (sentences.length >= 2) {
       const lastSentence = sentences[sentences.length - 1];
       const prefix = `${sentences.slice(0, -1).join('. ')}.`;
@@ -252,11 +263,36 @@ function parseQuestionText(rawText: string, subjectId: string): ParsedQuestionTe
   return { lead, prompt, code, expressionBox, statements };
 }
 
+function collectQuestionDiagrams(
+  diagram?: DiagramId | null,
+  diagramLabel?: string | null,
+  diagramAlt?: string | null,
+  extraDiagrams?: ExtraDiagramSpec[] | null
+): ExtraDiagramSpec[] {
+  const list: ExtraDiagramSpec[] = [];
+  if (diagram) {
+    list.push({
+      id: diagram,
+      label: diagramLabel || 'Reference Figure',
+      alt: diagramAlt || undefined
+    });
+  }
+  (extraDiagrams || []).forEach((d) => {
+    if (d?.id && !list.some((existing) => existing.id === d.id)) {
+      list.push(d);
+    }
+  });
+  return list;
+}
+
+function getQuestionNumberBadge(q: PlaygroundQuestion, idx: number): string {
+  return q.numberLabel || `Q${idx + 1}`;
+}
+
 interface ExamBlock {
   groupKey: string | null;
-  rootDiagram: DiagramId | null;
-  diagramLabel: string | null;
-  diagramAlt: string | null;
+  section: string | null;
+  diagrams: ExtraDiagramSpec[];
   sharedTitle: string | null;
   sharedContext: string | null;
   sharedCode: string | null;
@@ -267,6 +303,7 @@ interface ExamBlock {
 
 interface ExamPage {
   blocks: ExamBlock[];
+  section: string | null;
   count: number;
   pageNum: number;
   rangeLabel: string;
@@ -275,16 +312,16 @@ interface ExamPage {
 function buildExamPages(bank: PlaygroundQuestion[], targetSize = 10): ExamPage[] {
   const blocks: ExamBlock[] = [];
   bank.forEach((q, idx) => {
-    const groupKey = q.sharedGroupId || q.diagram || null;
+    const groupKey = q.sharedGroupId || null;
+    const section = q.section || null;
     const lastBlock = blocks[blocks.length - 1];
-    if (groupKey && lastBlock && lastBlock.groupKey === groupKey) {
+    if (groupKey && lastBlock && lastBlock.groupKey === groupKey && lastBlock.section === section) {
       lastBlock.items.push({ q, globalIdx: idx });
     } else {
       blocks.push({
         groupKey,
-        rootDiagram: q.diagram || null,
-        diagramLabel: q.diagramLabel || null,
-        diagramAlt: q.diagramAlt || null,
+        section,
+        diagrams: collectQuestionDiagrams(q.diagram, q.diagramLabel, q.diagramAlt, q.extraDiagrams),
         sharedTitle: q.sharedTitle || null,
         sharedContext: q.sharedContext || null,
         sharedCode: q.sharedCode || null,
@@ -295,34 +332,41 @@ function buildExamPages(bank: PlaygroundQuestion[], targetSize = 10): ExamPage[]
     }
   });
 
-  const pages: Array<{ blocks: ExamBlock[]; count: number }> = [];
+  const pages: Array<{ blocks: ExamBlock[]; section: string | null; count: number }> = [];
   let currentBlocks: ExamBlock[] = [];
+  let currentSection: string | null = null;
   let currentCount = 0;
 
   blocks.forEach((block) => {
     const blockLen = block.items.length;
-    if (currentCount > 0 && currentCount + blockLen > targetSize) {
-      pages.push({ blocks: currentBlocks, count: currentCount });
+    const sectionChanged = currentCount > 0 && block.section !== currentSection;
+    const exceedsTarget = currentCount > 0 && currentCount + blockLen > targetSize;
+    if (sectionChanged || exceedsTarget) {
+      pages.push({ blocks: currentBlocks, section: currentSection, count: currentCount });
       currentBlocks = [block];
+      currentSection = block.section;
       currentCount = blockLen;
     } else {
+      if (currentCount === 0) currentSection = block.section;
       currentBlocks.push(block);
       currentCount += blockLen;
     }
   });
 
   if (currentBlocks.length > 0) {
-    pages.push({ blocks: currentBlocks, count: currentCount });
+    pages.push({ blocks: currentBlocks, section: currentSection, count: currentCount });
   }
 
   return pages.map((page, pIdx) => {
-    const firstGlobal = page.blocks[0].items[0].globalIdx + 1;
+    const firstItem = page.blocks[0].items[0];
     const lastBlock = page.blocks[page.blocks.length - 1];
-    const lastGlobal = lastBlock.items[lastBlock.items.length - 1].globalIdx + 1;
+    const lastItem = lastBlock.items[lastBlock.items.length - 1];
+    const firstLabel = getQuestionNumberBadge(firstItem.q, firstItem.globalIdx);
+    const lastLabel = getQuestionNumberBadge(lastItem.q, lastItem.globalIdx);
     return {
       ...page,
       pageNum: pIdx + 1,
-      rangeLabel: firstGlobal === lastGlobal ? `${firstGlobal}` : `${firstGlobal}–${lastGlobal}`
+      rangeLabel: firstItem.globalIdx === lastItem.globalIdx ? firstLabel : `${firstLabel}–${lastLabel}`
     };
   });
 }
@@ -331,7 +375,15 @@ function buildExamPages(bank: PlaygroundQuestion[], targetSize = 10): ExamPage[]
 // UI SUB-COMPONENTS
 // ============================================================================
 
-function SubjectIcon({ id, className = 'w-5 h-5', style }: { id: PlaygroundSubject['id']; className?: string; style?: React.CSSProperties }) {
+function SubjectIcon({
+  id,
+  className = 'w-5 h-5',
+  style
+}: {
+  id: PlaygroundSubject['id'];
+  className?: string;
+  style?: React.CSSProperties;
+}) {
   switch (id) {
     case 'mat-sci':
       return <Compass className={className} style={style} />;
@@ -371,7 +423,7 @@ function PythonCodeCard({
       <div className="px-4 py-2.5 bg-white border-b border-[rgba(0,0,0,0.06)] flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-2">
           <Terminal className="w-3.5 h-3.5 text-[#009B2B]" />
-          <span className="text-xs font-normal tracking-wide text-[rgba(0,0,0,0.55)]">python</span>
+          <span className="text-xs font-normal tracking-wide text-[rgba(0,0,0,0.55)]">code</span>
         </div>
         {onCopy ? (
           <button
@@ -394,28 +446,32 @@ function PythonCodeCard({
         ) : null}
       </div>
 
-      <div className="px-4 py-3.5 font-mono font-normal text-[13.5px] leading-relaxed overflow-x-auto mora-pg-hscroll bg-[#F8F8F8] text-left flex-1 flex flex-col justify-start items-start">
+      <div className="px-4 py-3.5 font-mono font-normal text-[13px] leading-relaxed overflow-x-auto mora-pg-hscroll bg-[#F8F8F8] text-left flex-1 flex flex-col justify-start items-start">
         {lines.map((line, i) => {
           const commentIdx = line.indexOf('#');
           const codeSeg = commentIdx !== -1 ? line.slice(0, commentIdx) : line;
           const commentSeg = commentIdx !== -1 ? line.slice(commentIdx) : '';
           const parts = codeSeg.split(
-            /("[^"]*"|'[^']*'|\b(?:def|class|return|if|elif|else|for|in|while|and|or|not|True|False|None|try|except|with|as|pass|break|continue|self)\b|\b(?:len|range|print|type|int|str|list)\b|\b\d+(?:\.\d+)?\b|[<>!=]=|[+\-*/%]=?)/g
+            /("[^"]*"|'[^']*'|\b(?:def|class|return|if|elif|else|for|in|while|and|or|not|True|False|None|try|except|with|as|pass|break|continue|self|match|case|global|BEGIN|END|IF|ENDIF|RETURN|WHILE|ENDWHILE|REPEAT|UNTIL|FOR|TO|ENDFOR|INPUT|OUTPUT)\b|\b(?:len|range|print|type|int|str|list|open|input)\b|\b\d+(?:\.\d+)?\b|[<>!=]=|[+\-*/%]=?)/g
           );
 
           return (
             <div key={i} className="flex items-start gap-3.5 py-0.5 w-full">
-              <span className="w-4 text-right text-[rgba(0,0,0,0.3)] select-none text-xs pt-0.5 flex-shrink-0 tabular-nums">
+              <span className="w-5 text-right text-[rgba(0,0,0,0.3)] select-none text-xs pt-0.5 flex-shrink-0 tabular-nums">
                 {i + 1}
               </span>
               <span className="whitespace-pre text-[#140404]">
                 {parts.map((tok, tIdx) => {
                   if (!tok) return null;
                   if (/^["']/.test(tok)) return <span key={tIdx} className="text-[#059669]">{tok}</span>;
-                  if (/^(def|class|return|if|elif|else|for|in|while|and|or|not|True|False|None|try|except|with|as|pass|break|continue|self)$/.test(tok)) {
+                  if (
+                    /^(def|class|return|if|elif|else|for|in|while|and|or|not|True|False|None|try|except|with|as|pass|break|continue|self|match|case|global|BEGIN|END|IF|ENDIF|RETURN|WHILE|ENDWHILE|REPEAT|UNTIL|FOR|TO|ENDFOR|INPUT|OUTPUT)$/.test(
+                      tok
+                    )
+                  ) {
                     return <span key={tIdx} className="text-[#7C3AED] font-medium">{tok}</span>;
                   }
-                  if (/^(len|range|print|type|int|str|list)$/.test(tok)) {
+                  if (/^(len|range|print|type|int|str|list|open|input)$/.test(tok)) {
                     return <span key={tIdx} className="text-[#2563EB]">{tok}</span>;
                   }
                   if (/^\d+(?:\.\d+)?$/.test(tok)) return <span key={tIdx} className="text-[#008A5E]">{tok}</span>;
@@ -432,10 +488,10 @@ function PythonCodeCard({
   );
 }
 
-function GivenDataStrip({ items }: { items: string[] | null | undefined }) {
+function GivenDataStrip({ items, className = 'mt-3' }: { items: string[] | null | undefined; className?: string }) {
   if (!items || items.length === 0) return null;
   return (
-    <div className="mt-3 rounded-xl bg-white border border-[rgba(0,0,0,0.08)] p-3">
+    <div className={`${className} rounded-xl bg-white border border-[rgba(0,0,0,0.08)] p-3`}>
       <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[rgba(0,0,0,0.46)] mb-2">
         Given Data
       </div>
@@ -452,23 +508,173 @@ function GivenDataStrip({ items }: { items: string[] | null | undefined }) {
   );
 }
 
-function ReferenceContextCard({ text }: { text: string }) {
+function DataTableBlock({ table, compact = false }: { table: DataTableSpec; compact?: boolean }) {
+  return (
+    <div className="rounded-xl border border-[rgba(0,0,0,0.1)] overflow-hidden bg-white">
+      {table.caption ? (
+        <div className="px-3.5 py-2 bg-[#FAFAFA] border-b border-[rgba(0,0,0,0.06)] text-xs font-semibold text-[#140404]">
+          {table.caption}
+        </div>
+      ) : null}
+      <div className="overflow-x-auto mora-pg-hscroll">
+        <table className={`w-full text-left border-collapse ${compact ? 'text-xs' : 'text-[13px]'}`}>
+          <thead>
+            <tr className="bg-[#F4F4F5] border-b border-[rgba(0,0,0,0.08)]">
+              {table.headers.map((h, i) => (
+                <th
+                  key={i}
+                  className={`${compact ? 'px-3 py-2' : 'px-3.5 py-2.5'} font-semibold text-[#140404]`}
+                  dangerouslySetInnerHTML={{ __html: formatMathHtml(h) }}
+                />
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[rgba(0,0,0,0.06)]">
+            {table.rows.map((row, rIdx) => (
+              <tr key={rIdx} className="hover:bg-[#FAFAFA]">
+                {row.map((cell, cIdx) => (
+                  <td
+                    key={cIdx}
+                    className={`${compact ? 'px-3 py-2' : 'px-3.5 py-2'} tabular-nums ${
+                      cIdx === 0 ? 'font-semibold text-[#140404]' : 'text-[#140404]/80'
+                    }`}
+                    dangerouslySetInnerHTML={{ __html: formatMathHtml(cell) }}
+                  />
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function ReferenceContextCard({ text, title }: { text: string; title?: string }) {
   if (!text) return null;
   return (
-    <div className="mb-3.5 rounded-2xl bg-[#F7F8FA] border border-[rgba(0,0,0,0.08)] px-4 py-3 text-[14px] leading-[1.6] text-[#140404]/85">
-      <div dangerouslySetInnerHTML={{ __html: formatMathHtml(text) }} />
+    <div className="mb-3.5 rounded-2xl bg-[#F7F8FA] border border-[rgba(0,0,0,0.08)] px-4 py-3 text-[13.5px] leading-[1.65] text-[#140404]/85">
+      {title ? (
+        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[rgba(0,0,0,0.48)] mb-1.5">
+          {title}
+        </div>
+      ) : null}
+      <div
+        className="whitespace-pre-line space-y-1"
+        dangerouslySetInnerHTML={{ __html: formatMathHtml(text) }}
+      />
+    </div>
+  );
+}
+
+function StructuredSubPartsList({
+  subParts,
+  accentHex,
+  alreadyDisplayedDiagramIds,
+  onOpenLightbox
+}: {
+  subParts: StructuredSubPart[];
+  accentHex: string;
+  alreadyDisplayedDiagramIds: Set<string>;
+  onOpenLightbox: (fig: { diagram: DiagramId; label: string; alt?: string }) => void;
+}) {
+  if (!subParts || subParts.length === 0) return null;
+  return (
+    <div className="mt-4 space-y-3">
+      {subParts.map((part, idx) => {
+        const isInlineDiagram = Boolean(part.diagram && !alreadyDisplayedDiagramIds.has(part.diagram));
+        const isPanelDiagram = Boolean(part.diagram && alreadyDisplayedDiagramIds.has(part.diagram));
+        return (
+          <div
+            key={`${part.label}-${idx}`}
+            className="rounded-2xl bg-[#FAFAFA] border border-[rgba(0,0,0,0.08)] p-4 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className="px-2.5 py-0.5 rounded-lg text-xs font-bold text-white"
+                  style={{ backgroundColor: accentHex }}
+                >
+                  {part.label}
+                </span>
+                {isPanelDiagram && part.diagram ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenLightbox({
+                        diagram: part.diagram!,
+                        label: part.diagramLabel || `Figure for ${part.label}`,
+                        alt: part.diagramAlt
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-[rgba(0,0,0,0.1)] hover:border-[#140404] text-[11px] font-medium text-[#140404] cursor-pointer"
+                  >
+                    <Maximize2 className="w-3 h-3" />
+                    <span>{part.diagramLabel || 'Inspect figure'}</span>
+                  </button>
+                ) : null}
+              </div>
+              {part.marks ? (
+                <span className="px-2.5 py-0.5 rounded-[54px] bg-white border border-[rgba(0,0,0,0.08)] text-[11px] font-semibold text-[rgba(0,0,0,0.58)] tabular-nums">
+                  [{part.marks}]
+                </span>
+              ) : null}
+            </div>
+
+            <div
+              className="text-[14.5px] leading-[1.65] text-[#140404] whitespace-pre-line"
+              dangerouslySetInnerHTML={{ __html: formatMathHtml(part.text) }}
+            />
+
+            {part.dataTable ? <DataTableBlock table={part.dataTable} compact={true} /> : null}
+
+            {isInlineDiagram && part.diagram ? (
+              <div
+                onClick={() =>
+                  onOpenLightbox({
+                    diagram: part.diagram!,
+                    label: part.diagramLabel || `Figure for ${part.label}`,
+                    alt: part.diagramAlt
+                  })
+                }
+                className="rounded-xl bg-white border border-[rgba(0,0,0,0.08)] p-3 cursor-zoom-in flex flex-col items-center gap-1.5"
+                title="Click figure to enlarge"
+              >
+                {part.diagramLabel ? (
+                  <span className="text-[11px] font-medium text-[rgba(0,0,0,0.5)]">{part.diagramLabel}</span>
+                ) : null}
+                <PaperDiagram id={part.diagram} size="compact" />
+              </div>
+            ) : null}
+
+            <GivenDataStrip items={part.givenData} className="mt-1" />
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 function playQuizSound(
-  cue: 'select' | 'correct' | 'wrong' | 'hint' | 'navNext' | 'navPrev' | 'pause' | 'resume' | 'promptOpen' | 'promptCancel' | 'promptConfirm',
+  cue:
+    | 'select'
+    | 'correct'
+    | 'wrong'
+    | 'hint'
+    | 'navNext'
+    | 'navPrev'
+    | 'pause'
+    | 'resume'
+    | 'promptOpen'
+    | 'promptCancel'
+    | 'promptConfirm',
   muted: boolean,
   ctxRef: React.MutableRefObject<AudioContext | null>
 ) {
   if (muted || typeof window === 'undefined') return;
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     if (!ctxRef.current) ctxRef.current = new AudioCtx();
     const ctx = ctxRef.current;
@@ -586,7 +792,14 @@ function playQuizSound(
 function getProgressiveHints(q: PlaygroundQuestion, subjectName: string): [string, string, string] {
   if (q.hints && q.hints.length === 3) return q.hints;
   const plainExp = (q.exp || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  const shortClue = plainExp.length > 110 ? `${plainExp.slice(0, 108).trim()}…` : plainExp;
+  const shortClue = plainExp.length > 130 ? `${plainExp.slice(0, 128).trim()}…` : plainExp;
+  if (q.kind === 'structured' || q.opts.length === 0) {
+    return [
+      `Break this ${subjectName} structured problem down by sub-part and list all given parameters and boundary conditions first.`,
+      `Write the governing equations clearly before substituting numbers or starting a proof.`,
+      shortClue ? `Solution outline: ${shortClue}` : 'Compare your intermediate steps with the full marking scheme.'
+    ];
+  }
   const wrongIdx = q.opts.findIndex((_, idx) => idx !== q.ans);
   const eliminatedLetter = wrongIdx !== -1 ? String.fromCharCode(65 + wrongIdx) : 'A';
   return [
@@ -597,13 +810,12 @@ function getProgressiveHints(q: PlaygroundQuestion, subjectName: string): [strin
 }
 
 // ============================================================================
-// MAIN QUIZ PREVIEW PLAYGROUND (SIMULATION-FREE)
+// MAIN QUIZ PREVIEW PLAYGROUND (ALL 8 PAST & MODEL PAPERS, SIMULATION-FREE)
 // ============================================================================
 
 interface StudySessionState {
   subject: PlaygroundSubject;
-  title: string;
-  paperId: string;
+  paper: PlaygroundPaper;
 }
 
 interface AnswerState {
@@ -612,19 +824,17 @@ interface AnswerState {
 }
 
 interface ActiveExplainItem {
-  num: number;
+  label: string;
   prompt: string;
   exp: string;
   correctLetter: string;
   isCorrect: boolean;
+  isStructured?: boolean;
 }
 
 export function QuizPlaygroundApp() {
-  const [studySession, setStudySession] = useState<StudySessionState | null>({
-    subject: PLAYGROUND_SUBJECTS[0],
-    title: PLAYGROUND_SUBJECTS[0].papers[0].title,
-    paperId: PLAYGROUND_SUBJECTS[0].papers[0].id
-  });
+  // Start on Dashboard so all 8 papers (290 questions) are immediately browsable
+  const [studySession, setStudySession] = useState<StudySessionState | null>(null);
 
   const [sessionMode, setSessionMode] = useState<'practice' | 'exam'>('practice');
   const [practiceBadgeStyle, setPracticeBadgeStyle] = useState<'classic' | 'module'>('module');
@@ -633,13 +843,19 @@ export function QuizPlaygroundApp() {
   const [examSubmitted, setExamSubmitted] = useState(false);
 
   const [answersMap, setAnswersMap] = useState<Record<string, AnswerState>>({});
+  const [structuredNotes, setStructuredNotes] = useState<Record<string, string>>({});
+  const [structuredReviewed, setStructuredReviewed] = useState<Record<string, boolean>>({});
   const [flaggedIds, setFlaggedIds] = useState<Record<string, boolean>>({});
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
-  const [lightboxFigure, setLightboxFigure] = useState<{ diagram: DiagramId; label: string; alt?: string } | null>(null);
+  const [lightboxFigure, setLightboxFigure] = useState<{ diagram: DiagramId; label: string; alt?: string } | null>(
+    null
+  );
   const [confirmExitModal, setConfirmExitModal] = useState(false);
-  const [skippedWarningModal, setSkippedWarningModal] = useState<{ count: number; target: 'practice' | 'exam' } | null>(null);
+  const [skippedWarningModal, setSkippedWarningModal] = useState<{ count: number; target: 'practice' | 'exam' } | null>(
+    null
+  );
   const [practiceFinishedSummary, setPracticeFinishedSummary] = useState(false);
 
   // Januda Ayya Tutor Drawer State
@@ -654,7 +870,7 @@ export function QuizPlaygroundApp() {
   const [tutorMessages, setTutorMessages] = useState<Array<{ role: 'tutor' | 'student'; text: string }>>([
     {
       role: 'tutor',
-      text: "Hello Machan. I'm Januda Ayya, but you can call me Sudu. Stuck on a tricky question? Throw it at me — explaining difficult topics is like cutting through butter for me."
+      text: "Hello Machan. I'm Januda Ayya, but you can call me Sudu. Stuck on a tricky past-paper question? Throw it at me — explaining difficult topics is like cutting through butter for me."
     }
   ]);
 
@@ -686,20 +902,32 @@ export function QuizPlaygroundApp() {
     setHintLoading(false);
   };
 
-  const launchStudySession = (subject: PlaygroundSubject, title: string, mode: 'practice' | 'exam', paperId: string) => {
-    setStudySession({ subject, title, paperId });
+  const launchStudySession = (subject: PlaygroundSubject, paper: PlaygroundPaper, mode: 'practice' | 'exam') => {
+    setStudySession({ subject, paper });
     setSessionMode(mode);
     setProblemIdx(0);
     setExamPageIdx(0);
     setExamSubmitted(false);
     setPracticeFinishedSummary(false);
     setAnswersMap({});
+    setStructuredNotes({});
+    setStructuredReviewed({});
     setElapsedSeconds(0);
     setIsPaused(false);
     setLightboxFigure(null);
     setTutorOpen(false);
     setActiveExplainItem(null);
     resetQuestionHints();
+  };
+
+  const switchToPaperById = (paperId: string) => {
+    for (const subj of PLAYGROUND_SUBJECTS) {
+      const found = subj.papers.find((p) => p.id === paperId);
+      if (found) {
+        launchStudySession(subj, found, sessionMode);
+        return;
+      }
+    }
   };
 
   const handleRequestHint = (nextStep: number) => {
@@ -712,7 +940,7 @@ export function QuizPlaygroundApp() {
     setHintLoading(true);
     hintTimerRef.current = setTimeout(() => {
       setHintLoading(false);
-    }, 450);
+    }, 380);
   };
 
   const handleTutorSubmit = (e: React.FormEvent) => {
@@ -724,59 +952,109 @@ export function QuizPlaygroundApp() {
       { role: 'student', text: q },
       {
         role: 'tutor',
-        text: `Good question on "${q}". Identify the boundary condition or invariant first, then test each option against it.`
+        text: `Good question on "${q}". Identify the governing equation or invariant first, then verify boundary conditions and units step by step.`
       }
     ]);
     setTutorInput('');
   };
 
   const activeBank = useMemo(() => {
-    if (!studySession) return PLAYGROUND_BANK.cs_synth_paper;
-    return PLAYGROUND_BANK[studySession.paperId] || PLAYGROUND_BANK.cs_synth_paper;
+    if (!studySession) return [];
+    return PLAYGROUND_BANK[studySession.paper.id] || [];
   }, [studySession]);
 
   const examPages = useMemo(() => buildExamPages(activeBank, 10), [activeBank]);
 
-  if (studySession) {
+  const totals = useMemo(() => {
+    let papers = 0;
+    let totalQuestions = 0;
+    let totalMcqs = 0;
+    let totalStructured = 0;
+    PLAYGROUND_SUBJECTS.forEach((s) => {
+      s.papers.forEach((p) => {
+        papers += 1;
+        const qs = PLAYGROUND_BANK[p.id] || [];
+        totalQuestions += qs.length;
+        qs.forEach((q) => {
+          if (q.kind === 'structured') totalStructured += 1;
+          else totalMcqs += 1;
+        });
+      });
+    });
+    return { papers, totalQuestions, totalMcqs, totalStructured };
+  }, []);
+
+  if (studySession && activeBank.length > 0) {
     const safePageIdx = Math.min(examPageIdx, Math.max(0, examPages.length - 1));
     const currentExamPage = examPages[safePageIdx] || examPages[0];
     const safeProblemIdx = Math.min(problemIdx, Math.max(0, activeBank.length - 1));
     const currentQ = activeBank[safeProblemIdx];
-    const parsed = parseQuestionText(currentQ.text, studySession.subject.id);
-    const qKey = `${studySession.paperId}_${currentQ.id}`;
-    const qState = answersMap[qKey] || { choice: null, checked: false };
-    const selectedChoice = qState.choice;
-    const answerChecked = qState.checked;
-    const isCorrect = selectedChoice === currentQ.ans;
-    const correctLetter = String.fromCharCode(65 + currentQ.ans);
-    const hasFigure = Boolean(currentQ.diagram);
+    const isStructuredQ = currentQ.kind === 'structured';
+    const currentQNumber = getQuestionNumberBadge(currentQ, safeProblemIdx);
 
     const rootGroupQ = currentQ.sharedGroupId
       ? activeBank.find((q) => q.sharedGroupId === currentQ.sharedGroupId) || currentQ
       : currentQ;
 
-    const canonicalDiagram = rootGroupQ.diagram || currentQ.diagram || null;
-    const canonicalDiagramLabel = rootGroupQ.diagramLabel || currentQ.diagramLabel || 'Reference Figure';
-    const canonicalDiagramAlt = rootGroupQ.diagramAlt || currentQ.diagramAlt || '';
+    const explicitCode = currentQ.code || rootGroupQ.sharedCode || currentQ.sharedCode || null;
+    const explicitExpr = currentQ.expressionBox || null;
+    const parsed = parseQuestionText(currentQ.text, studySession.subject.id, Boolean(explicitCode || explicitExpr));
+
+    const qKey = `${studySession.paper.id}_${currentQ.id}`;
+    const qState = answersMap[qKey] || { choice: null, checked: false };
+    const selectedChoice = qState.choice;
+    const answerChecked = isStructuredQ ? Boolean(structuredReviewed[qKey]) : qState.checked;
+    const isCorrect = !isStructuredQ && selectedChoice === currentQ.ans;
+    const correctLetter = !isStructuredQ && currentQ.ans >= 0 ? String.fromCharCode(65 + currentQ.ans) : 'Solution';
+
+    const leftCode = currentQ.code || parsed.code || rootGroupQ.sharedCode || currentQ.sharedCode || null;
+    const activeExpressionBox = explicitExpr || parsed.expressionBox;
+    const allDiagrams = collectQuestionDiagrams(
+      rootGroupQ.diagram || currentQ.diagram || null,
+      rootGroupQ.diagramLabel || currentQ.diagramLabel || null,
+      rootGroupQ.diagramAlt || currentQ.diagramAlt || null,
+      [...(rootGroupQ.extraDiagrams || []), ...(currentQ.extraDiagrams || [])]
+    );
+    const panelDiagramIds = new Set(allDiagrams.map((d) => d.id));
     const activeDataTable = rootGroupQ.dataTable || currentQ.dataTable || null;
     const canonicalSharedContext = rootGroupQ.sharedContext || currentQ.sharedContext || null;
     const canonicalGivenData = currentQ.givenData || rootGroupQ.givenData || null;
     const canonicalSharedTitle = (rootGroupQ.sharedTitle || currentQ.sharedTitle || '')
-      .replace(/^Questions\s+[\d–-]+\s*·\s*/i, '')
+      .replace(/^Questions?\s+[\w–-]+\s*·\s*/i, '')
       .trim();
-    const leftCode = parsed.code || rootGroupQ.sharedCode || currentQ.sharedCode || null;
-    const isSplitLayout = Boolean(leftCode || hasFigure || activeDataTable);
+
+    const longContextForLeftPanel = Boolean(
+      canonicalSharedContext &&
+        canonicalSharedContext.length > 360 &&
+        !leftCode &&
+        allDiagrams.length === 0 &&
+        !activeDataTable
+    );
+    const hasFigure = allDiagrams.length > 0;
+    const isSplitLayout = Boolean(leftCode || hasFigure || activeDataTable || longContextForLeftPanel);
+
+    const mcqBank = activeBank.filter((q) => q.kind !== 'structured');
+    const structuredBank = activeBank.filter((q) => q.kind === 'structured');
 
     const answeredTotal = activeBank.reduce((acc, q) => {
-      const k = `${studySession.paperId}_${q.id}`;
+      const k = `${studySession.paper.id}_${q.id}`;
+      if (q.kind === 'structured') {
+        const touched = Boolean(structuredReviewed[k] || (structuredNotes[k] && structuredNotes[k].trim().length > 0));
+        return acc + (touched ? 1 : 0);
+      }
       return acc + (answersMap[k]?.choice !== null && answersMap[k]?.choice !== undefined ? 1 : 0);
     }, 0);
 
     const unansweredCount = activeBank.length - answeredTotal;
 
-    const scoreTotal = activeBank.reduce((acc, q) => {
-      const k = `${studySession.paperId}_${q.id}`;
+    const mcqScoreTotal = mcqBank.reduce((acc, q) => {
+      const k = `${studySession.paper.id}_${q.id}`;
       return acc + (answersMap[k]?.choice === q.ans ? 1 : 0);
+    }, 0);
+
+    const structuredDoneTotal = structuredBank.reduce((acc, q) => {
+      const k = `${studySession.paper.id}_${q.id}`;
+      return acc + (structuredReviewed[k] || (structuredNotes[k] && structuredNotes[k].trim().length > 0) ? 1 : 0);
     }, 0);
 
     const progressPct =
@@ -812,6 +1090,7 @@ export function QuizPlaygroundApp() {
 
     const handleExamPageChange = (nextIdx: number) => {
       if (nextIdx < 0 || nextIdx >= examPages.length) return;
+      playQuizSound(nextIdx > safePageIdx ? 'navNext' : 'navPrev', soundMuted, audioCtxRef);
       setExamPageIdx(nextIdx);
       if (examScrollRef.current) {
         examScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
@@ -827,6 +1106,7 @@ export function QuizPlaygroundApp() {
 
     const requestFinishPractice = () => {
       if (unansweredCount > 0) {
+        playQuizSound('promptOpen', soundMuted, audioCtxRef);
         setSkippedWarningModal({ count: unansweredCount, target: 'practice' });
       } else {
         setPracticeFinishedSummary(true);
@@ -836,6 +1116,7 @@ export function QuizPlaygroundApp() {
     const requestSubmitExam = () => {
       if (examSubmitted) return;
       if (unansweredCount > 0) {
+        playQuizSound('promptOpen', soundMuted, audioCtxRef);
         setSkippedWarningModal({ count: unansweredCount, target: 'exam' });
       } else {
         setExamSubmitted(true);
@@ -844,19 +1125,35 @@ export function QuizPlaygroundApp() {
       }
     };
 
-    const renderExamQuestionCard = (q: PlaygroundQuestion, globalIdx: number, hideOwnFigure = false) => {
-      const k = `${studySession.paperId}_${q.id}`;
+    const renderExamQuestionCard = (
+      q: PlaygroundQuestion,
+      globalIdx: number,
+      hideSharedAssets = false,
+      sharedDiagramIds = new Set<string>()
+    ) => {
+      const k = `${studySession.paper.id}_${q.id}`;
+      const isStruct = q.kind === 'structured';
       const picked = answersMap[k]?.choice ?? null;
-      const isRight = picked === q.ans;
-      const qParsed = parseQuestionText(q.text, studySession.subject.id);
-      const qHasFig = Boolean(q.diagram && !hideOwnFigure);
+      const isRight = !isStruct && picked === q.ans;
+      const qLabel = getQuestionNumberBadge(q, globalIdx);
+      const qExplicitCode = q.code || null;
+      const qExplicitExpr = q.expressionBox || null;
+      const qParsed = parseQuestionText(q.text, studySession.subject.id, Boolean(qExplicitCode || qExplicitExpr));
+      const qCode = qExplicitCode || qParsed.code;
+      const qExpr = qExplicitExpr || qParsed.expressionBox;
+      const qDiagrams = hideSharedAssets
+        ? []
+        : collectQuestionDiagrams(q.diagram, q.diagramLabel, q.diagramAlt, q.extraDiagrams);
+      const shownDiagramIds = new Set<string>([...sharedDiagramIds, ...qDiagrams.map((d) => d.id)]);
+      const hasOptDiagrams = Boolean(q.optDiagrams && q.optDiagrams.some(Boolean));
 
       const renderOptionButtons = (isNarrow: boolean) => (
-        <div className={getExamOptionGridClass(q.opts, isNarrow)}>
+        <div className={getExamOptionGridClass(q.opts, isNarrow, hasOptDiagrams)}>
           {q.opts.map((optText, optIdx) => {
             const letter = String.fromCharCode(65 + optIdx);
             const isSelected = picked === optIdx;
             const isCorrectOpt = optIdx === q.ans;
+            const optDiag = q.optDiagrams?.[optIdx] || null;
 
             let cardCls = 'bg-white border-[rgba(0,0,0,0.12)] hover:border-[#140404]';
             let badgeCls = 'bg-[#F5F5F5] text-[#140404] border-[rgba(0,0,0,0.08)]';
@@ -872,6 +1169,53 @@ export function QuizPlaygroundApp() {
               badgeCls = 'bg-[#3B82F6] text-white border-[#3B82F6]';
             }
 
+            if (optDiag) {
+              return (
+                <button
+                  key={optIdx}
+                  type="button"
+                  onClick={() => handleSelectChoiceForKey(k, optIdx, false)}
+                  className={`w-full text-left p-3 rounded-xl border-[1.5px] flex flex-col gap-2 transition-all cursor-pointer ${cardCls}`}
+                >
+                  <div className="flex items-center justify-between gap-2 w-full">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-6 h-6 rounded-md border text-xs font-semibold flex items-center justify-center flex-shrink-0 ${badgeCls}`}
+                      >
+                        {letter}
+                      </span>
+                      <span
+                        className="text-xs font-medium text-[#140404] leading-snug"
+                        dangerouslySetInnerHTML={{ __html: formatMathHtml(optText) }}
+                      />
+                    </div>
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLightboxFigure({ diagram: optDiag, label: `${qLabel} · Option ${letter}` });
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          setLightboxFigure({ diagram: optDiag, label: `${qLabel} · Option ${letter}` });
+                        }
+                      }}
+                      title="Zoom option figure"
+                      className="w-6 h-6 rounded-full bg-white/90 border border-[rgba(0,0,0,0.08)] hover:border-[#140404] flex items-center justify-center text-[rgba(0,0,0,0.5)] flex-shrink-0"
+                    >
+                      <Maximize2 className="w-3 h-3" />
+                    </span>
+                  </div>
+                  <div className="w-full rounded-lg bg-white border border-[rgba(0,0,0,0.06)] p-2 flex items-center justify-center">
+                    <PaperDiagram id={optDiag} size="option" />
+                  </div>
+                </button>
+              );
+            }
+
             return (
               <button
                 key={optIdx}
@@ -879,7 +1223,9 @@ export function QuizPlaygroundApp() {
                 onClick={() => handleSelectChoiceForKey(k, optIdx, false)}
                 className={`w-full text-left px-3.5 py-2.5 rounded-xl border-[1.5px] flex items-center gap-3 transition-all cursor-pointer ${cardCls}`}
               >
-                <span className={`w-7 h-7 rounded-lg border text-xs font-semibold flex items-center justify-center flex-shrink-0 ${badgeCls}`}>
+                <span
+                  className={`w-7 h-7 rounded-lg border text-xs font-semibold flex items-center justify-center flex-shrink-0 ${badgeCls}`}
+                >
                   {letter}
                 </span>
                 <span
@@ -898,9 +1244,11 @@ export function QuizPlaygroundApp() {
           id={`exam-q-${globalIdx}`}
           className={`snap-start scroll-mt-4 rounded-[22px] bg-white border-[1.5px] p-5 sm:p-6 transition-colors ${
             examSubmitted
-              ? isRight
-                ? 'border-[#2ac852]'
-                : 'border-[#F5B800]'
+              ? isStruct
+                ? 'border-[#3B82F6]/45'
+                : isRight
+                  ? 'border-[#2ac852]'
+                  : 'border-[#F5B800]'
               : 'border-[rgba(0,0,0,0.08)]'
           }`}
         >
@@ -911,8 +1259,17 @@ export function QuizPlaygroundApp() {
                 className="px-2.5 py-0.5 rounded-[54px] text-white text-[11px] font-semibold tabular-nums"
                 style={{ backgroundColor: practiceBadgeStyle === 'module' ? studySession.subject.hex : '#140404' }}
               >
-                Q{globalIdx + 1}
+                {qLabel}
               </span>
+              {isStruct ? (
+                <span className="px-2.5 py-0.5 rounded-[54px] bg-[#EEF2FF] border border-[#6366F1]/25 text-[11px] font-semibold text-[#4338CA]">
+                  Structured{q.marks ? ` · ${q.marks}` : ''}
+                </span>
+              ) : q.marks ? (
+                <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.58)]">
+                  {q.marks}
+                </span>
+              ) : null}
               {q.unit ? (
                 <span
                   className="px-2.5 py-0.5 rounded-[54px] border text-[11px] font-medium"
@@ -953,22 +1310,37 @@ export function QuizPlaygroundApp() {
 
           {qParsed.lead ? (
             <p
-              className="text-[13.5px] font-normal text-[#140404]/70 mb-1.5 leading-[1.55]"
+              className="text-[13.5px] font-normal text-[#140404]/72 mb-1.5 leading-[1.58]"
               dangerouslySetInnerHTML={{ __html: formatMathHtml(qParsed.lead) }}
             />
           ) : null}
 
-          {qParsed.code && !hideOwnFigure ? (
+          {qCode && !hideSharedAssets ? (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
               <div className="lg:col-span-5 flex flex-col">
-                <PythonCodeCard code={qParsed.code} copied={copiedCode} onCopy={handleCopyCode} fullHeight={true} />
+                <PythonCodeCard code={qCode} copied={copiedCode} onCopy={handleCopyCode} fullHeight={true} />
               </div>
               <div className="lg:col-span-7 flex flex-col justify-start">
                 <h2
                   className="text-[16px] sm:text-[17.5px] font-semibold leading-[1.46] text-[#140404] mb-3.5"
                   dangerouslySetInnerHTML={{ __html: formatMathHtml(qParsed.prompt) }}
                 />
-                {renderOptionButtons(true)}
+                {qParsed.statements.length > 0 ? (
+                  <div className="mb-3.5 rounded-xl bg-[#F7F8FA] border border-[rgba(0,0,0,0.08)] px-4 py-2.5 space-y-1.5">
+                    {qParsed.statements.map((st) => (
+                      <div key={st.num} className="flex items-baseline gap-2.5 text-sm">
+                        <span
+                          className="text-xs font-semibold min-w-[26px] flex-shrink-0"
+                          style={{ color: studySession.subject.hex }}
+                        >
+                          {st.num}
+                        </span>
+                        <span className="leading-[1.5]" dangerouslySetInnerHTML={{ __html: formatMathHtml(st.text) }} />
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {!isStruct ? renderOptionButtons(true) : null}
               </div>
             </div>
           ) : (
@@ -978,9 +1350,9 @@ export function QuizPlaygroundApp() {
                 dangerouslySetInnerHTML={{ __html: formatMathHtml(qParsed.prompt) }}
               />
 
-              {qParsed.expressionBox ? (
+              {qExpr ? (
                 <div className="mb-3.5 rounded-xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] px-4 py-2.5 overflow-x-auto mora-pg-hscroll">
-                  <code className="font-mono text-sm text-[#140404] whitespace-nowrap">{qParsed.expressionBox}</code>
+                  <code className="font-mono text-sm text-[#140404] whitespace-nowrap">{qExpr}</code>
                 </div>
               ) : null}
 
@@ -1017,62 +1389,99 @@ export function QuizPlaygroundApp() {
                 </div>
               ) : null}
 
-              {q.dataTable && !hideOwnFigure ? (
-                <div className="mb-4 rounded-2xl border border-[rgba(0,0,0,0.1)] overflow-x-auto mora-pg-hscroll bg-white">
-                  <table className="w-full text-left border-collapse text-xs sm:text-[13px]">
-                    <thead>
-                      <tr className="bg-[#F4F4F5] border-b border-[rgba(0,0,0,0.08)]">
-                        {q.dataTable.headers.map((h) => (
-                          <th key={h} className="px-3.5 py-2.5 font-semibold text-[#140404]">{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[rgba(0,0,0,0.06)]">
-                      {q.dataTable.rows.map((row, rIdx) => (
-                        <tr key={rIdx} className="hover:bg-[#FAFAFA]">
-                          {row.map((cell, cIdx) => (
-                            <td key={cIdx} className={`px-3.5 py-2 tabular-nums ${cIdx === 0 ? 'font-semibold text-[#140404]' : 'text-[rgba(0,0,0,0.75)]'}`}>
-                              {cell}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {q.dataTable && !hideSharedAssets ? (
+                <div className="mb-4">
+                  <DataTableBlock table={q.dataTable} compact={true} />
                 </div>
               ) : null}
 
-              {qHasFig && q.diagram ? (
-                <div
-                  onClick={() => setLightboxFigure({ diagram: q.diagram!, label: q.diagramLabel || 'Reference Figure', alt: q.diagramAlt })}
-                  className="mb-4 rounded-xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] p-3.5 cursor-zoom-in"
-                  title="Click figure to enlarge"
-                >
-                  <div className="bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-3 flex items-center justify-center">
-                    <SyntheticDiagram id={q.diagram} size="compact" />
+              {qDiagrams.length > 0 ? (
+                <div className="mb-4 rounded-xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] p-3.5 space-y-3">
+                  {qDiagrams.map((fig) => (
+                    <div
+                      key={fig.id}
+                      onClick={() => setLightboxFigure({ diagram: fig.id, label: fig.label, alt: fig.alt })}
+                      className="bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-3 cursor-zoom-in flex flex-col items-center gap-1.5"
+                      title="Click figure to enlarge"
+                    >
+                      <span className="text-[11px] font-medium text-[rgba(0,0,0,0.5)]">{fig.label}</span>
+                      <PaperDiagram id={fig.id} size="compact" />
+                    </div>
+                  ))}
+                  <GivenDataStrip items={q.givenData} className="mt-1" />
+                </div>
+              ) : !hideSharedAssets && q.givenData && q.givenData.length > 0 ? (
+                <GivenDataStrip items={q.givenData} className="mb-4" />
+              ) : null}
+
+              {isStruct ? (
+                <div className="space-y-3">
+                  <StructuredSubPartsList
+                    subParts={q.subParts || []}
+                    accentHex={studySession.subject.hex}
+                    alreadyDisplayedDiagramIds={shownDiagramIds}
+                    onOpenLightbox={setLightboxFigure}
+                  />
+                  <div className="rounded-xl bg-[#FAFAFA] border border-[rgba(0,0,0,0.08)] p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[rgba(0,0,0,0.5)]">
+                        Working Notes (Optional)
+                      </span>
+                      <button
+                        type="button"
+                        disabled={examSubmitted}
+                        onClick={() => {
+                          playQuizSound('select', soundMuted, audioCtxRef);
+                          setStructuredReviewed((prev) => ({ ...prev, [k]: !prev[k] }));
+                        }}
+                        className={`px-3 py-1 rounded-[54px] border text-[11px] font-semibold transition-colors cursor-pointer ${
+                          structuredReviewed[k]
+                            ? 'bg-[#EAFAEE] border-[#2ac852] text-[#008A5E]'
+                            : 'bg-white border-[rgba(0,0,0,0.12)] text-[#140404] hover:border-[#140404]'
+                        }`}
+                      >
+                        {structuredReviewed[k] ? '✓ Marked Attempted' : 'Mark Attempted'}
+                      </button>
+                    </div>
+                    <textarea
+                      value={structuredNotes[k] || ''}
+                      disabled={examSubmitted}
+                      onChange={(e) => setStructuredNotes((prev) => ({ ...prev, [k]: e.target.value }))}
+                      rows={3}
+                      placeholder="Jot key steps, final answers, or proof outline..."
+                      className="w-full rounded-xl bg-white border border-[rgba(0,0,0,0.1)] focus:border-[#140404] focus:outline-none px-3 py-2 text-sm text-[#140404] resize-y"
+                    />
                   </div>
-                  <GivenDataStrip items={q.givenData} />
                 </div>
-              ) : null}
-
-              {renderOptionButtons(hideOwnFigure)}
+              ) : (
+                renderOptionButtons(hideSharedAssets)
+              )}
             </>
           )}
 
           {examSubmitted && q.exp ? (
             <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-[#F5F0FF]/70 border border-[#9D62FF]/20 px-4 py-2.5">
               <span className="text-xs font-medium text-[#140404]">
-                Correct answer: <strong className="text-[#008A5E]">{String.fromCharCode(65 + q.ans)}</strong>
+                {isStruct ? (
+                  <>
+                    Structured Question · <strong className="text-[#4338CA]">Marking Scheme Ready</strong>
+                  </>
+                ) : (
+                  <>
+                    Correct answer: <strong className="text-[#008A5E]">{String.fromCharCode(65 + q.ans)}</strong>
+                  </>
+                )}
               </span>
               <button
                 type="button"
                 onClick={() => {
                   setActiveExplainItem({
-                    num: globalIdx + 1,
+                    label: qLabel,
                     prompt: qParsed.prompt,
                     exp: q.exp,
-                    correctLetter: String.fromCharCode(65 + q.ans),
-                    isCorrect: isRight
+                    correctLetter: isStruct ? 'Marking Scheme' : String.fromCharCode(65 + q.ans),
+                    isCorrect: isRight,
+                    isStructured: isStruct
                   });
                   setHelpWithMode('Current question');
                   setTutorOpen(true);
@@ -1080,7 +1489,7 @@ export function QuizPlaygroundApp() {
                 className="px-3.5 py-1.5 rounded-[54px] bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/40 text-xs font-semibold inline-flex items-center gap-1.5 shadow-[0_4px_14px_rgba(57,255,20,0.18)] transition-all cursor-pointer"
               >
                 <Lightbulb className="w-3.5 h-3.5 text-[#39FF14]" />
-                <span>View explanation</span>
+                <span>{isStruct ? 'View marking scheme' : 'View explanation'}</span>
               </button>
             </div>
           ) : null}
@@ -1089,6 +1498,7 @@ export function QuizPlaygroundApp() {
     };
 
     const showFloatingMascot = !tutorOpen && (sessionMode === 'practice' || examSubmitted);
+    const hasCurrentOptDiagrams = Boolean(currentQ.optDiagrams && currentQ.optDiagrams.some(Boolean));
 
     return (
       <div className="h-screen overflow-hidden bg-[#FFFFFF] text-[#140404] antialiased flex flex-col mora-pg-studio">
@@ -1229,20 +1639,38 @@ export function QuizPlaygroundApp() {
 
           {/* Sub-Header Strip */}
           <div className="border-t border-[rgba(0,0,0,0.05)] bg-[#FAFAFA]/90">
-            <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-11 flex items-center justify-between gap-3 overflow-x-auto no-scrollbar mora-pg-hscroll">
-              <div className="flex items-center gap-2.5 min-w-0">
+            <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-11 flex items-center justify-between gap-2 sm:gap-3 overflow-x-auto no-scrollbar mora-pg-hscroll">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-shrink-0">
                 <button
                   type="button"
                   onClick={() => setStudySession(null)}
-                  className="text-xs font-semibold px-3 py-1 rounded-[54px] whitespace-nowrap cursor-pointer transition-opacity hover:opacity-85"
+                  className="text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1 rounded-[54px] whitespace-nowrap cursor-pointer transition-opacity hover:opacity-85"
                   style={{ backgroundColor: studySession.subject.softHex, color: studySession.subject.hex }}
-                  title="Switch module"
+                  title="Back to All Papers Dashboard"
                 >
-                  {studySession.subject.code} &middot; {studySession.subject.name}
+                  <span className="sm:hidden">{studySession.subject.code}</span>
+                  <span className="hidden sm:inline">
+                    {studySession.subject.code} &middot; {studySession.subject.name}
+                  </span>
                 </button>
-                <span className="text-[13px] font-medium text-[#140404]/80 whitespace-nowrap hidden sm:inline">
-                  {studySession.title}
-                </span>
+
+                {/* Instant 8-Paper Switcher */}
+                <select
+                  aria-label="Switch exam paper"
+                  value={studySession.paper.id}
+                  onChange={(e) => switchToPaperById(e.target.value)}
+                  className="mora-pg-select px-2 sm:px-2.5 rounded-full bg-white border border-[rgba(0,0,0,0.1)] text-[11px] sm:text-[12px] font-medium text-[#140404] cursor-pointer max-w-[115px] sm:max-w-[260px]"
+                >
+                  {PLAYGROUND_SUBJECTS.map((subj) => (
+                    <optgroup key={subj.id} label={`${subj.code} · ${subj.name}`}>
+                      {subj.papers.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.batch} ({(PLAYGROUND_BANK[p.id] || []).length} Qs)
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
               </div>
 
               {sessionMode === 'exam' ? (
@@ -1256,13 +1684,13 @@ export function QuizPlaygroundApp() {
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
-                  <div className="inline-flex items-center bg-[#EFEFF1] p-0.5 rounded-full border border-[rgba(0,0,0,0.06)]">
+                  <div className="inline-flex items-center bg-[#EFEFF1] p-0.5 rounded-full border border-[rgba(0,0,0,0.06)] max-w-[480px] overflow-x-auto no-scrollbar mora-pg-hscroll">
                     {examPages.map((pg, idx) => (
                       <button
                         key={pg.pageNum}
                         type="button"
                         onClick={() => handleExamPageChange(idx)}
-                        className={`px-3 py-1 rounded-full text-[11px] font-medium tabular-nums transition-all cursor-pointer whitespace-nowrap ${
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-medium tabular-nums transition-all cursor-pointer whitespace-nowrap ${
                           idx === safePageIdx
                             ? 'bg-white text-[#140404] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
                             : 'text-[rgba(0,0,0,0.5)] hover:text-[#140404]'
@@ -1283,23 +1711,35 @@ export function QuizPlaygroundApp() {
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  {/* Playground Quick-Jump Selector */}
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                  {/* Quick-Jump Question Selector */}
                   <select
-                    aria-label="Jump to sample layout question"
+                    aria-label="Jump to question"
                     value={safeProblemIdx}
-                    onChange={(e) => navigatePractice(Number(e.target.value))}
-                    className="px-2.5 py-1 rounded-full bg-white border border-[rgba(0,0,0,0.1)] text-[11px] font-medium text-[#140404] cursor-pointer max-w-[200px]"
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      playQuizSound(next >= safeProblemIdx ? 'navNext' : 'navPrev', soundMuted, audioCtxRef);
+                      navigatePractice(next);
+                    }}
+                    className="mora-pg-select px-2 sm:px-2.5 rounded-full bg-white border border-[rgba(0,0,0,0.1)] text-[11px] font-medium text-[#140404] cursor-pointer max-w-[125px] sm:max-w-[230px]"
                   >
-                    {activeBank.map((item, idx) => (
-                      <option key={item.id} value={idx}>
-                        Q{idx + 1} · {item.layoutTag}
-                      </option>
-                    ))}
+                    {activeBank.map((item, idx) => {
+                      const itemKey = `${studySession.paper.id}_${item.id}`;
+                      const done =
+                        item.kind === 'structured'
+                          ? Boolean(structuredReviewed[itemKey])
+                          : Boolean(answersMap[itemKey]?.checked);
+                      return (
+                        <option key={item.id} value={idx}>
+                          {done ? '✓ ' : ''}
+                          {getQuestionNumberBadge(item, idx)} · {item.layoutTag}
+                        </option>
+                      );
+                    })}
                   </select>
 
                   <div
-                    className="inline-flex items-center bg-[#EFEFF1] p-0.5 rounded-full border border-[rgba(0,0,0,0.06)]"
+                    className="hidden sm:inline-flex items-center bg-[#EFEFF1] p-0.5 rounded-full border border-[rgba(0,0,0,0.06)]"
                     title="Compare question badge styles"
                   >
                     <button
@@ -1333,14 +1773,15 @@ export function QuizPlaygroundApp() {
                   <button
                     type="button"
                     onClick={() => toggleFlagForKey(qKey)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] border text-[11px] font-medium cursor-pointer flex-shrink-0 ${
+                    aria-label={flaggedIds[qKey] ? 'Unflag question' : 'Flag question'}
+                    className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[54px] border text-[11px] font-medium cursor-pointer flex-shrink-0 ${
                       flaggedIds[qKey]
                         ? 'bg-[#FFFCF4] border-[#F5B800] text-[#92400E]'
                         : 'bg-white border-[rgba(0,0,0,0.08)] text-[rgba(0,0,0,0.55)] hover:text-[#140404]'
                     }`}
                   >
                     <Flag className="w-3 h-3" />
-                    <span>{flaggedIds[qKey] ? 'Flagged' : 'Flag'}</span>
+                    <span className="hidden sm:inline">{flaggedIds[qKey] ? 'Flagged' : 'Flag'}</span>
                   </button>
                 </div>
               )}
@@ -1358,9 +1799,13 @@ export function QuizPlaygroundApp() {
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
                   <div>
-                    <h2 className="text-2xl font-semibold text-[#140404]">Practice preview complete</h2>
+                    <h2 className="text-2xl font-semibold text-[#140404]">Paper practice complete</h2>
                     <p className="text-sm text-[rgba(0,0,0,0.58)] mt-1">
-                      {scoreTotal} / {activeBank.length} correct · {formatTimer(elapsedSeconds)} elapsed
+                      {mcqBank.length > 0 && structuredBank.length > 0
+                        ? `${mcqScoreTotal} / ${mcqBank.length} MCQs correct · ${structuredDoneTotal} / ${structuredBank.length} structured reviewed · ${formatTimer(elapsedSeconds)}`
+                        : mcqBank.length > 0
+                          ? `${mcqScoreTotal} / ${mcqBank.length} correct · ${formatTimer(elapsedSeconds)} elapsed`
+                          : `${structuredDoneTotal} / ${structuredBank.length} structured solutions reviewed · ${formatTimer(elapsedSeconds)}`}
                     </p>
                   </div>
                   <div className="flex flex-col gap-2.5">
@@ -1369,20 +1814,22 @@ export function QuizPlaygroundApp() {
                       onClick={() => {
                         setPracticeFinishedSummary(false);
                         setAnswersMap({});
+                        setStructuredNotes({});
+                        setStructuredReviewed({});
                         setProblemIdx(0);
                         setElapsedSeconds(0);
                         resetQuestionHints();
                       }}
                       className="w-full py-3 rounded-[54px] bg-[#0B0B0D] text-[#39FF14] border border-[#39FF14]/45 font-semibold text-sm cursor-pointer"
                     >
-                      Restart this module
+                      Restart this paper
                     </button>
                     <button
                       type="button"
                       onClick={() => setStudySession(null)}
                       className="w-full py-3 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] text-[#140404] font-medium text-sm cursor-pointer"
                     >
-                      Back to All Modules
+                      Back to All 8 Papers
                     </button>
                   </div>
                 </div>
@@ -1399,7 +1846,11 @@ export function QuizPlaygroundApp() {
                       <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#008A5E]">
                         <CheckCircle2 className="w-4 h-4" />
                         <span>
-                          Paper Graded: {scoreTotal} / {activeBank.length} ({Math.round((scoreTotal / Math.max(1, activeBank.length)) * 100)}%)
+                          {mcqBank.length > 0 && structuredBank.length > 0
+                            ? `MCQs Graded: ${mcqScoreTotal} / ${mcqBank.length} (${Math.round((mcqScoreTotal / mcqBank.length) * 100)}%) · ${structuredBank.length} Structured marking schemes unlocked`
+                            : mcqBank.length > 0
+                              ? `Paper Graded: ${mcqScoreTotal} / ${mcqBank.length} (${Math.round((mcqScoreTotal / mcqBank.length) * 100)}%)`
+                              : `Marking Schemes Unlocked: ${structuredBank.length} Structured Questions`}
                         </span>
                       </div>
                       <button
@@ -1407,6 +1858,8 @@ export function QuizPlaygroundApp() {
                         onClick={() => {
                           setExamSubmitted(false);
                           setAnswersMap({});
+                          setStructuredNotes({});
+                          setStructuredReviewed({});
                           setExamPageIdx(0);
                           setTutorOpen(false);
                         }}
@@ -1417,12 +1870,39 @@ export function QuizPlaygroundApp() {
                     </div>
                   ) : null}
 
-                  {currentExamPage.blocks.map((block, bIdx) => {
-                    const isSharedGroup = Boolean(block.groupKey && block.items.length > 1);
-                    const firstNum = block.items[0].globalIdx + 1;
-                    const lastNum = block.items[block.items.length - 1].globalIdx + 1;
+                  {currentExamPage.section ? (
+                    <div className="flex items-center justify-between gap-3 px-1">
+                      <div className="inline-flex items-center gap-2">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full"
+                          style={{ backgroundColor: studySession.subject.hex }}
+                        />
+                        <span className="text-xs font-semibold uppercase tracking-[0.06em] text-[rgba(0,0,0,0.58)]">
+                          {currentExamPage.section}
+                        </span>
+                      </div>
+                      <span className="text-xs text-[rgba(0,0,0,0.45)] tabular-nums">
+                        Page {currentExamPage.pageNum} of {examPages.length} · {currentExamPage.rangeLabel}
+                      </span>
+                    </div>
+                  ) : null}
 
-                    if (isSharedGroup) {
+                  {currentExamPage.blocks.map((block, bIdx) => {
+                    const hasSharedPanel = Boolean(
+                      block.groupKey &&
+                        block.items.length > 1 &&
+                        (block.sharedContext ||
+                          block.sharedCode ||
+                          block.dataTable ||
+                          block.diagrams.length > 0)
+                    );
+                    const firstItem = block.items[0];
+                    const lastItem = block.items[block.items.length - 1];
+                    const firstLabel = getQuestionNumberBadge(firstItem.q, firstItem.globalIdx);
+                    const lastLabel = getQuestionNumberBadge(lastItem.q, lastItem.globalIdx);
+
+                    if (hasSharedPanel) {
+                      const sharedDiagramIds = new Set(block.diagrams.map((d) => d.id));
                       return (
                         <section
                           key={`shared-${bIdx}`}
@@ -1438,19 +1918,16 @@ export function QuizPlaygroundApp() {
                                   borderColor: `${studySession.subject.hex}35`
                                 }}
                               >
-                                {block.sharedTitle || `Questions ${firstNum}–${lastNum} · Shared Reference`}
+                                {block.sharedTitle || `Questions ${firstLabel}–${lastLabel} · Shared Reference`}
                               </span>
-                              {block.diagramLabel ? (
-                                <span className="text-xs text-[rgba(0,0,0,0.52)]">{block.diagramLabel}</span>
-                              ) : null}
                             </div>
                           </div>
 
                           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                            <div className="lg:col-span-5 lg:sticky lg:top-4 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] p-3.5 space-y-3">
+                            <div className="lg:col-span-5 lg:sticky lg:top-4 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] p-3.5 space-y-3 max-h-[82vh] overflow-y-auto no-scrollbar">
                               {block.sharedContext ? (
-                                <p
-                                  className="text-xs sm:text-[13px] text-[#140404] leading-relaxed bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-3.5 m-0"
+                                <div
+                                  className="text-xs sm:text-[13px] text-[#140404] leading-relaxed bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-3.5 whitespace-pre-line"
                                   dangerouslySetInnerHTML={{ __html: formatMathHtml(block.sharedContext) }}
                                 />
                               ) : null}
@@ -1459,52 +1936,33 @@ export function QuizPlaygroundApp() {
                                 <PythonCodeCard code={block.sharedCode} copied={copiedCode} onCopy={handleCopyCode} />
                               ) : null}
 
-                              {block.dataTable ? (
-                                <div className="rounded-xl border border-[rgba(0,0,0,0.08)] overflow-x-auto mora-pg-hscroll bg-white">
-                                  <table className="w-full text-left border-collapse text-xs">
-                                    <thead>
-                                      <tr className="bg-[#F4F4F5] border-b border-[rgba(0,0,0,0.08)]">
-                                        {block.dataTable.headers.map((h) => (
-                                          <th key={h} className="px-3 py-2 font-semibold text-[#140404]">{h}</th>
-                                        ))}
-                                      </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-[rgba(0,0,0,0.06)]">
-                                      {block.dataTable.rows.map((row, rIdx) => (
-                                        <tr key={rIdx}>
-                                          {row.map((cell, cIdx) => (
-                                            <td key={cIdx} className={`px-3 py-2 tabular-nums ${cIdx === 0 ? 'font-semibold text-[#140404]' : 'text-[rgba(0,0,0,0.75)]'}`}>
-                                              {cell}
-                                            </td>
-                                          ))}
-                                        </tr>
-                                      ))}
-                                    </tbody>
-                                  </table>
-                                </div>
-                              ) : null}
+                              {block.dataTable ? <DataTableBlock table={block.dataTable} compact={true} /> : null}
 
-                              {block.rootDiagram ? (
+                              {block.diagrams.map((fig) => (
                                 <div
+                                  key={fig.id}
                                   onClick={() =>
                                     setLightboxFigure({
-                                      diagram: block.rootDiagram!,
-                                      label: block.diagramLabel || 'Shared Reference Figure',
-                                      alt: block.diagramAlt || undefined
+                                      diagram: fig.id,
+                                      label: fig.label,
+                                      alt: fig.alt
                                     })
                                   }
-                                  className="bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-3.5 cursor-zoom-in flex items-center justify-center"
+                                  className="bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-3.5 cursor-zoom-in flex flex-col items-center gap-1.5"
                                   title="Click figure to enlarge"
                                 >
-                                  <SyntheticDiagram id={block.rootDiagram} size="question" />
+                                  <span className="text-[11px] font-medium text-[rgba(0,0,0,0.5)]">{fig.label}</span>
+                                  <PaperDiagram id={fig.id} size="question" />
                                 </div>
-                              ) : null}
+                              ))}
 
-                              <GivenDataStrip items={block.givenData} />
+                              <GivenDataStrip items={block.givenData} className="mt-1" />
                             </div>
 
                             <div className="lg:col-span-7 space-y-4">
-                              {block.items.map(({ q, globalIdx }) => renderExamQuestionCard(q, globalIdx, true))}
+                              {block.items.map(({ q, globalIdx }) =>
+                                renderExamQuestionCard(q, globalIdx, true, sharedDiagramIds)
+                              )}
                             </div>
                           </div>
                         </section>
@@ -1553,9 +2011,11 @@ export function QuizPlaygroundApp() {
                 <main
                   className={`flex-1 min-w-0 min-h-0 bg-white rounded-[24px] border-[1.5px] flex flex-col justify-between p-5 sm:p-6 ${
                     answerChecked
-                      ? isCorrect
-                        ? 'border-[#2ac852] shadow-[0_0_0_3px_rgba(42,200,82,0.12)]'
-                        : 'border-[#F5B800] shadow-[0_0_0_3px_rgba(249,210,92,0.18)]'
+                      ? isStructuredQ
+                        ? 'border-[#3B82F6]/45 shadow-[0_0_0_3px_rgba(59,130,246,0.1)]'
+                        : isCorrect
+                          ? 'border-[#2ac852] shadow-[0_0_0_3px_rgba(42,200,82,0.12)]'
+                          : 'border-[#F5B800] shadow-[0_0_0_3px_rgba(249,210,92,0.18)]'
                       : 'border-[rgba(0,0,0,0.08)]'
                   }`}
                 >
@@ -1567,11 +2027,37 @@ export function QuizPlaygroundApp() {
                           : 'w-full flex flex-col justify-start'
                       }
                     >
-                      {/* LEFT REFERENCE PANEL (Code / Table / Figure — click figure directly to enlarge) */}
+                      {/* LEFT REFERENCE PANEL (Code / Table / Figures / Long Reference Sheet) */}
                       {isSplitLayout ? (
                         <div className="lg:col-span-6 lg:sticky lg:top-0 flex flex-col justify-start gap-4">
                           {leftCode ? (
                             <PythonCodeCard code={leftCode} copied={copiedCode} onCopy={handleCopyCode} />
+                          ) : null}
+
+                          {longContextForLeftPanel && canonicalSharedContext ? (
+                            <div className="rounded-2xl overflow-hidden bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] flex flex-col justify-start">
+                              <div className="px-4 py-2.5 bg-white border-b border-[rgba(0,0,0,0.06)] flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <BookOpen
+                                    className="w-3.5 h-3.5 flex-shrink-0"
+                                    style={{ color: studySession.subject.hex }}
+                                  />
+                                  <span className="text-xs font-semibold text-[#140404] truncate">
+                                    {canonicalSharedTitle || 'Reference Sheet'}
+                                  </span>
+                                </div>
+                                <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.55)]">
+                                  {studySession.subject.code}
+                                </span>
+                              </div>
+                              <div className="p-4 bg-[#F8F8F8] max-h-[62vh] overflow-y-auto no-scrollbar">
+                                <div
+                                  className="text-[13.5px] text-[#140404]/85 leading-[1.65] bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-4 whitespace-pre-line"
+                                  dangerouslySetInnerHTML={{ __html: formatMathHtml(canonicalSharedContext) }}
+                                />
+                                <GivenDataStrip items={canonicalGivenData} />
+                              </div>
+                            </div>
                           ) : null}
 
                           {activeDataTable ? (
@@ -1580,7 +2066,7 @@ export function QuizPlaygroundApp() {
                                 <div className="flex items-center gap-2 min-w-0">
                                   <FileText className="w-3.5 h-3.5 text-[#7C3AED] flex-shrink-0" />
                                   <span className="text-xs font-semibold text-[#140404] truncate">
-                                    {canonicalSharedTitle || 'Reference Data Table'}
+                                    {activeDataTable.caption || canonicalSharedTitle || 'Reference Data Table'}
                                   </span>
                                 </div>
                                 <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.55)] flex-shrink-0">
@@ -1590,67 +2076,57 @@ export function QuizPlaygroundApp() {
                               <div className="p-4 space-y-3 bg-[#F8F8F8]">
                                 {canonicalSharedContext ? (
                                   <p
-                                    className="text-[13.5px] text-[#140404]/80 leading-[1.55] bg-white rounded-xl border border-[rgba(0,0,0,0.06)] px-3.5 py-2.5 m-0"
+                                    className="text-[13.5px] text-[#140404]/80 leading-[1.55] bg-white rounded-xl border border-[rgba(0,0,0,0.06)] px-3.5 py-2.5 m-0 whitespace-pre-line"
                                     dangerouslySetInnerHTML={{ __html: formatMathHtml(canonicalSharedContext) }}
                                   />
                                 ) : null}
-                                <div className="rounded-xl border border-[rgba(0,0,0,0.08)] overflow-x-auto mora-pg-hscroll bg-white">
-                                  <table className="w-full text-left border-collapse text-[13.5px]">
-                                    <thead>
-                                      <tr className="bg-[#F4F4F5] border-b border-[rgba(0,0,0,0.08)]">
-                                        {activeDataTable.headers.map((h) => (
-                                          <th key={h} className="px-3.5 py-2.5 font-semibold text-[#140404]">{h}</th>
-                                        ))}
-                                      </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-[rgba(0,0,0,0.06)]">
-                                      {activeDataTable.rows.map((row, rIdx) => (
-                                        <tr key={rIdx} className="hover:bg-[#FAFAFA]">
-                                          {row.map((cell, cIdx) => (
-                                            <td
-                                              key={cIdx}
-                                              className={`px-3.5 py-2 tabular-nums ${
-                                                cIdx === 0 ? 'font-semibold text-[#140404]' : 'text-[#140404]/80'
-                                              }`}
-                                            >
-                                              {cell}
-                                            </td>
-                                          ))}
-                                        </tr>
-                                      ))}
-                                    </tbody>
-                                  </table>
-                                </div>
+                                <DataTableBlock table={{ ...activeDataTable, caption: undefined }} />
+                                {!hasFigure ? <GivenDataStrip items={canonicalGivenData} className="mt-1" /> : null}
                               </div>
                             </div>
                           ) : null}
 
-                          {hasFigure && canonicalDiagram ? (
+                          {hasFigure ? (
                             <div className="rounded-2xl overflow-hidden bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] flex flex-col justify-start">
                               <div className="px-4 py-2.5 bg-white border-b border-[rgba(0,0,0,0.06)] flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 min-w-0">
-                                  <FileText className="w-3.5 h-3.5 flex-shrink-0" style={{ color: studySession.subject.hex }} />
+                                  <FileText
+                                    className="w-3.5 h-3.5 flex-shrink-0"
+                                    style={{ color: studySession.subject.hex }}
+                                  />
                                   <span className="text-xs font-semibold text-[#140404] truncate">
-                                    {canonicalDiagramLabel}
+                                    {allDiagrams.length > 1
+                                      ? canonicalSharedTitle || `${allDiagrams.length} Reference Figures`
+                                      : allDiagrams[0].label}
                                   </span>
                                 </div>
-                                <span className="text-[11px] text-[rgba(0,0,0,0.42)] flex-shrink-0">Click figure to zoom</span>
+                                <span className="text-[11px] text-[rgba(0,0,0,0.42)] flex-shrink-0">
+                                  Click figure to zoom
+                                </span>
                               </div>
-                              <div className="p-4 bg-[#F8F8F8]">
-                                <div
-                                  onClick={() =>
-                                    setLightboxFigure({
-                                      diagram: canonicalDiagram,
-                                      label: canonicalDiagramLabel,
-                                      alt: canonicalDiagramAlt
-                                    })
-                                  }
-                                  className="bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-4 cursor-zoom-in flex items-center justify-center"
-                                  title="Click to enlarge"
-                                >
-                                  <SyntheticDiagram id={canonicalDiagram} size="question" />
-                                </div>
-                                <GivenDataStrip items={canonicalGivenData} />
+                              <div className="p-4 bg-[#F8F8F8] space-y-3">
+                                {allDiagrams.map((fig) => (
+                                  <div
+                                    key={fig.id}
+                                    onClick={() =>
+                                      setLightboxFigure({
+                                        diagram: fig.id,
+                                        label: fig.label,
+                                        alt: fig.alt
+                                      })
+                                    }
+                                    className="bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-3.5 cursor-zoom-in flex flex-col items-center gap-2"
+                                    title="Click to enlarge"
+                                  >
+                                    {allDiagrams.length > 1 ? (
+                                      <span className="text-[11px] font-semibold text-[rgba(0,0,0,0.52)]">
+                                        {fig.label}
+                                      </span>
+                                    ) : null}
+                                    <PaperDiagram id={fig.id} size={allDiagrams.length > 1 ? 'compact' : 'question'} />
+                                  </div>
+                                ))}
+                                <GivenDataStrip items={canonicalGivenData} className="mt-1" />
                               </div>
                             </div>
                           ) : null}
@@ -1662,17 +2138,29 @@ export function QuizPlaygroundApp() {
                         className={
                           isSplitLayout
                             ? 'lg:col-span-6 flex flex-col justify-start'
-                            : 'w-full max-w-[780px] mx-auto pt-2 flex flex-col justify-start'
+                            : 'w-full max-w-[800px] mx-auto pt-2 flex flex-col justify-start'
                         }
                       >
                         <div className="mb-4">
                           <div className="flex flex-wrap items-center gap-2 mb-3">
                             <span
                               className="px-2.5 py-0.5 rounded-[54px] text-white text-[11px] font-semibold tabular-nums shadow-2xs"
-                              style={{ backgroundColor: practiceBadgeStyle === 'module' ? studySession.subject.hex : '#140404' }}
+                              style={{
+                                backgroundColor: practiceBadgeStyle === 'module' ? studySession.subject.hex : '#140404'
+                              }}
                             >
-                              Q{safeProblemIdx + 1}
+                              {currentQNumber}
                             </span>
+
+                            {isStructuredQ ? (
+                              <span className="px-2.5 py-0.5 rounded-[54px] bg-[#EEF2FF] border border-[#6366F1]/25 text-[11px] font-semibold text-[#4338CA]">
+                                Structured{currentQ.marks ? ` · ${currentQ.marks}` : ''}
+                              </span>
+                            ) : currentQ.marks ? (
+                              <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.58)]">
+                                {currentQ.marks}
+                              </span>
+                            ) : null}
 
                             <span
                               className="px-2.5 py-0.5 rounded-[54px] border text-[11px] font-medium"
@@ -1698,8 +2186,8 @@ export function QuizPlaygroundApp() {
                             </span>
                           </div>
 
-                          {canonicalSharedContext && !activeDataTable ? (
-                            <ReferenceContextCard text={canonicalSharedContext} />
+                          {canonicalSharedContext && !activeDataTable && !longContextForLeftPanel ? (
+                            <ReferenceContextCard text={canonicalSharedContext} title={canonicalSharedTitle || undefined} />
                           ) : null}
 
                           {parsed.lead ? (
@@ -1713,46 +2201,52 @@ export function QuizPlaygroundApp() {
                             className={`${
                               !isSplitLayout
                                 ? 'text-[19px] sm:text-[21px] leading-[1.44]'
-                                : 'text-[18px] sm:text-[19.5px] leading-[1.46]'
+                                : 'text-[17.5px] sm:text-[19px] leading-[1.46]'
                             } font-semibold tracking-[-0.3px] text-[#140404] m-0`}
                             dangerouslySetInnerHTML={{ __html: formatMathHtml(parsed.prompt) }}
                           />
 
-                          {parsed.expressionBox ? (
+                          {!hasFigure && !activeDataTable && !longContextForLeftPanel ? (
+                            <GivenDataStrip items={canonicalGivenData} />
+                          ) : null}
+
+                          {activeExpressionBox ? (
                             <div className="mt-3 rounded-2xl bg-[#F7F8FA] border border-[rgba(0,0,0,0.08)] px-4 py-3 overflow-x-auto mora-pg-hscroll">
                               <code className="font-mono text-[15px] text-[#140404] whitespace-nowrap">
-                                {parsed.expressionBox}
+                                {activeExpressionBox}
                               </code>
                             </div>
                           ) : null}
 
-                          {parsed.statements.length > 0 ? (() => {
-                            const hasTallMath = parsed.statements.some((st) =>
-                              /\\(d?frac|int|sum|begin\{[pv]matrix\})/.test(st.text)
-                            );
-                            return (
-                              <div
-                                className={`mt-3 rounded-2xl bg-[#F7F8FA] border border-[rgba(0,0,0,0.08)] px-4 py-3 ${
-                                  hasTallMath ? 'space-y-3' : 'space-y-2'
-                                }`}
-                              >
-                                {parsed.statements.map((st) => (
-                                  <div key={st.num} className="flex items-baseline gap-3">
-                                    <span
-                                      className="text-[13px] font-semibold min-w-[28px] flex-shrink-0"
-                                      style={{ color: studySession.subject.hex }}
-                                    >
-                                      {st.num}
-                                    </span>
-                                    <span
-                                      className="text-[15px] text-[#140404] leading-[1.58] min-w-0"
-                                      dangerouslySetInnerHTML={{ __html: formatMathHtml(st.text) }}
-                                    />
+                          {parsed.statements.length > 0
+                            ? (() => {
+                                const hasTallMath = parsed.statements.some((st) =>
+                                  /\\(d?frac|int|sum|begin\{[pv]matrix\})/.test(st.text)
+                                );
+                                return (
+                                  <div
+                                    className={`mt-3 rounded-2xl bg-[#F7F8FA] border border-[rgba(0,0,0,0.08)] px-4 py-3 ${
+                                      hasTallMath ? 'space-y-3' : 'space-y-2'
+                                    }`}
+                                  >
+                                    {parsed.statements.map((st) => (
+                                      <div key={st.num} className="flex items-baseline gap-3">
+                                        <span
+                                          className="text-[13px] font-semibold min-w-[28px] flex-shrink-0"
+                                          style={{ color: studySession.subject.hex }}
+                                        >
+                                          {st.num}
+                                        </span>
+                                        <span
+                                          className="text-[15px] text-[#140404] leading-[1.58] min-w-0"
+                                          dangerouslySetInnerHTML={{ __html: formatMathHtml(st.text) }}
+                                        />
+                                      </div>
+                                    ))}
                                   </div>
-                                ))}
-                              </div>
-                            );
-                          })() : null}
+                                );
+                              })()
+                            : null}
 
                           {currentQ.pseudoTable ? (
                             <div className="mt-3.5 rounded-2xl border border-[rgba(0,0,0,0.12)] overflow-hidden bg-white">
@@ -1772,85 +2266,178 @@ export function QuizPlaygroundApp() {
                           ) : null}
                         </div>
 
-                        {/* OPTION CARDS (1-col centered stack for text-only/5-opt, balanced 2-col only for even-count compact/matrix) */}
-                        <div
-                          className={getPracticeOptionGridClass(
-                            currentQ.opts,
-                            isSplitLayout,
-                            Boolean(
-                              parsed.statements.length > 0 ||
-                                parsed.expressionBox ||
-                                (canonicalSharedContext && !activeDataTable)
-                            )
-                          )}
-                        >
-                          {currentQ.opts.map((optText, optIdx) => {
-                            const letter = String.fromCharCode(65 + optIdx);
-                            const isSelected = selectedChoice === optIdx;
-                            const isCorrectOpt = optIdx === currentQ.ans;
+                        {/* STRUCTURED SUB-PARTS OR MCQ OPTION CARDS */}
+                        {isStructuredQ ? (
+                          <div className="space-y-4">
+                            <StructuredSubPartsList
+                              subParts={currentQ.subParts || []}
+                              accentHex={studySession.subject.hex}
+                              alreadyDisplayedDiagramIds={panelDiagramIds}
+                              onOpenLightbox={setLightboxFigure}
+                            />
 
-                            let cardCls = 'bg-white border-[rgba(0,0,0,0.12)] hover:border-[#140404]';
-                            let badgeCls = 'bg-[#F8F8F8] text-[#140404] border-[rgba(0,0,0,0.1)]';
-
-                            if (answerChecked && isCorrectOpt) {
-                              cardCls = 'bg-[#EAFAEE] border-[#2ac852]';
-                              badgeCls = 'bg-[#15B441] text-white border-[#15B441]';
-                            } else if (answerChecked && isSelected && !isCorrectOpt) {
-                              cardCls = 'bg-[#FFFCF4] border-[#F5B800]';
-                              badgeCls = 'bg-[#F5B800] text-[#140404] border-[#F5B800]';
-                            } else if (isSelected) {
-                              cardCls = 'bg-[#F0F7FF] border-[#3B82F6] shadow-[0_0_0_1px_#3B82F6]';
-                              badgeCls = 'bg-[#3B82F6] text-white border-[#3B82F6]';
-                            }
-
-                            return (
-                              <button
-                                key={optIdx}
-                                type="button"
-                                onClick={() => handleSelectChoiceForKey(qKey, optIdx, true)}
-                                className={`w-full text-left px-4 ${
-                                  !isSplitLayout && currentQ.opts.length <= 4 ? 'py-3' : 'py-2.5'
-                                } rounded-2xl border-[1.5px] flex items-center justify-between gap-3 transition-all cursor-pointer ${cardCls}`}
+                            <div className="rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] p-4 space-y-2">
+                              <label
+                                htmlFor={`scratchpad-${qKey}`}
+                                className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[rgba(0,0,0,0.5)]"
                               >
-                                <div className="flex items-center gap-3.5 min-w-0">
-                                  <span
-                                    className={`${
-                                      !isSplitLayout ? 'w-8 h-8 rounded-xl text-[13px]' : 'w-7 h-7 rounded-lg text-xs'
-                                    } border font-semibold flex items-center justify-center flex-shrink-0 ${badgeCls}`}
-                                  >
-                                    {letter}
-                                  </span>
-                                  <span
-                                    className="text-[15px] text-[#140404] leading-[1.45] min-w-0"
-                                    dangerouslySetInnerHTML={{ __html: formatMathHtml(optText) }}
-                                  />
-                                </div>
-                                {answerChecked && isCorrectOpt ? (
-                                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008A5E] flex-shrink-0">
-                                    <Check className="w-3.5 h-3.5 stroke-[2.8]" />
-                                    <span>Correct</span>
-                                  </span>
-                                ) : null}
-                                {answerChecked && isSelected && !isCorrectOpt ? (
-                                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309] flex-shrink-0">
-                                    <X className="w-3.5 h-3.5 stroke-[2.6]" />
-                                    <span>Incorrect</span>
-                                  </span>
-                                ) : null}
-                              </button>
-                            );
-                          })}
-                        </div>
+                                Working / Answer Notes (Optional)
+                              </label>
+                              <textarea
+                                id={`scratchpad-${qKey}`}
+                                value={structuredNotes[qKey] || ''}
+                                onChange={(e) => setStructuredNotes((prev) => ({ ...prev, [qKey]: e.target.value }))}
+                                rows={3}
+                                placeholder="Write your working steps, key formulas, or final numeric answers before revealing the marking scheme..."
+                                className="w-full rounded-xl bg-white border border-[rgba(0,0,0,0.1)] focus:border-[#140404] focus:outline-none px-3.5 py-2.5 text-sm text-[#140404] resize-y"
+                              />
+                            </div>
 
-                        {answerChecked ? (
-                          <div className="pt-2.5 text-xs font-semibold">
-                            {isCorrect ? (
-                              <span className="text-[#008A5E]">Correct! Great job.</span>
-                            ) : (
-                              <span className="text-[#B45309]">Not quite. Open Januda Ayya for the step-by-step explanation.</span>
-                            )}
+                            {answerChecked ? (
+                              <div className="pt-1 text-xs font-semibold text-[#1D4ED8]">
+                                Marking scheme opened in Januda Ayya. Review each step and move on when ready.
+                              </div>
+                            ) : null}
                           </div>
-                        ) : null}
+                        ) : (
+                          <>
+                            <div
+                              className={getPracticeOptionGridClass(
+                                currentQ.opts,
+                                isSplitLayout,
+                                Boolean(
+                                  parsed.statements.length > 0 ||
+                                    activeExpressionBox ||
+                                    (canonicalSharedContext && !activeDataTable)
+                                ),
+                                hasCurrentOptDiagrams
+                              )}
+                            >
+                              {currentQ.opts.map((optText, optIdx) => {
+                                const letter = String.fromCharCode(65 + optIdx);
+                                const isSelected = selectedChoice === optIdx;
+                                const isCorrectOpt = optIdx === currentQ.ans;
+                                const optDiag = currentQ.optDiagrams?.[optIdx] || null;
+
+                                let cardCls = 'bg-white border-[rgba(0,0,0,0.12)] hover:border-[#140404]';
+                                let badgeCls = 'bg-[#F8F8F8] text-[#140404] border-[rgba(0,0,0,0.1)]';
+
+                                if (answerChecked && isCorrectOpt) {
+                                  cardCls = 'bg-[#EAFAEE] border-[#2ac852]';
+                                  badgeCls = 'bg-[#15B441] text-white border-[#15B441]';
+                                } else if (answerChecked && isSelected && !isCorrectOpt) {
+                                  cardCls = 'bg-[#FFFCF4] border-[#F5B800]';
+                                  badgeCls = 'bg-[#F5B800] text-[#140404] border-[#F5B800]';
+                                } else if (isSelected) {
+                                  cardCls = 'bg-[#F0F7FF] border-[#3B82F6] shadow-[0_0_0_1px_#3B82F6]';
+                                  badgeCls = 'bg-[#3B82F6] text-white border-[#3B82F6]';
+                                }
+
+                                if (optDiag) {
+                                  return (
+                                    <button
+                                      key={optIdx}
+                                      type="button"
+                                      onClick={() => handleSelectChoiceForKey(qKey, optIdx, true)}
+                                      className={`w-full text-left p-3 rounded-2xl border-[1.5px] flex flex-col gap-2.5 transition-all cursor-pointer ${cardCls}`}
+                                    >
+                                      <div className="flex items-center justify-between gap-2 w-full">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                          <span
+                                            className={`w-7 h-7 rounded-lg text-xs border font-semibold flex items-center justify-center flex-shrink-0 ${badgeCls}`}
+                                          >
+                                            {letter}
+                                          </span>
+                                          <span
+                                            className="text-[13px] font-medium text-[#140404] leading-snug"
+                                            dangerouslySetInnerHTML={{ __html: formatMathHtml(optText) }}
+                                          />
+                                        </div>
+                                        <span
+                                          role="button"
+                                          tabIndex={0}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setLightboxFigure({
+                                              diagram: optDiag,
+                                              label: `${currentQNumber} · Option ${letter}`
+                                            });
+                                          }}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter' || e.key === ' ') {
+                                              e.stopPropagation();
+                                              e.preventDefault();
+                                              setLightboxFigure({
+                                                diagram: optDiag,
+                                                label: `${currentQNumber} · Option ${letter}`
+                                              });
+                                            }
+                                          }}
+                                          title="Zoom option figure"
+                                          className="w-7 h-7 rounded-full bg-white border border-[rgba(0,0,0,0.08)] hover:border-[#140404] flex items-center justify-center text-[rgba(0,0,0,0.5)] flex-shrink-0"
+                                        >
+                                          <Maximize2 className="w-3.5 h-3.5" />
+                                        </span>
+                                      </div>
+                                      <div className="w-full rounded-xl bg-white border border-[rgba(0,0,0,0.06)] p-2.5 flex items-center justify-center">
+                                        <PaperDiagram id={optDiag} size="option" />
+                                      </div>
+                                    </button>
+                                  );
+                                }
+
+                                return (
+                                  <button
+                                    key={optIdx}
+                                    type="button"
+                                    onClick={() => handleSelectChoiceForKey(qKey, optIdx, true)}
+                                    className={`w-full text-left px-4 ${
+                                      !isSplitLayout && currentQ.opts.length <= 4 ? 'py-3' : 'py-2.5'
+                                    } rounded-2xl border-[1.5px] flex items-center justify-between gap-3 transition-all cursor-pointer ${cardCls}`}
+                                  >
+                                    <div className="flex items-center gap-3.5 min-w-0">
+                                      <span
+                                        className={`${
+                                          !isSplitLayout ? 'w-8 h-8 rounded-xl text-[13px]' : 'w-7 h-7 rounded-lg text-xs'
+                                        } border font-semibold flex items-center justify-center flex-shrink-0 ${badgeCls}`}
+                                      >
+                                        {letter}
+                                      </span>
+                                      <span
+                                        className="text-[15px] text-[#140404] leading-[1.45] min-w-0"
+                                        dangerouslySetInnerHTML={{ __html: formatMathHtml(optText) }}
+                                      />
+                                    </div>
+                                    {answerChecked && isCorrectOpt ? (
+                                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008A5E] flex-shrink-0">
+                                        <Check className="w-3.5 h-3.5 stroke-[2.8]" />
+                                        <span>Correct</span>
+                                      </span>
+                                    ) : null}
+                                    {answerChecked && isSelected && !isCorrectOpt ? (
+                                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309] flex-shrink-0">
+                                        <X className="w-3.5 h-3.5 stroke-[2.6]" />
+                                        <span>Incorrect</span>
+                                      </span>
+                                    ) : null}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {answerChecked ? (
+                              <div className="pt-2.5 text-xs font-semibold">
+                                {isCorrect ? (
+                                  <span className="text-[#008A5E]">Correct! Great job.</span>
+                                ) : (
+                                  <span className="text-[#B45309]">
+                                    Not quite. Open Januda Ayya for the step-by-step explanation.
+                                  </span>
+                                )}
+                              </div>
+                            ) : null}
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1872,26 +2459,49 @@ export function QuizPlaygroundApp() {
                           <span>{hintStep > 0 ? `Hint (${hintStep}/3)` : 'Hint'}</span>
                         </button>
 
-                        <button
-                          type="button"
-                          disabled={selectedChoice === null || selectedChoice === undefined}
-                          onClick={() => {
-                            if (selectedChoice === null) return;
-                            const right = selectedChoice === currentQ.ans;
-                            playQuizSound(right ? 'correct' : 'wrong', soundMuted, audioCtxRef);
-                            setAnswersMap((prev) => ({
-                              ...prev,
-                              [qKey]: { choice: selectedChoice, checked: true }
-                            }));
-                          }}
-                          className={`min-w-[180px] px-9 py-3 rounded-[54px] font-semibold text-[15px] transition-all ${
-                            selectedChoice !== null && selectedChoice !== undefined
-                              ? 'bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/45 shadow-[0_6px_22px_rgba(57,255,20,0.22)] cursor-pointer'
-                              : 'bg-[rgba(0,0,0,0.06)] text-[rgba(0,0,0,0.35)] cursor-not-allowed'
-                          }`}
-                        >
-                          Check
-                        </button>
+                        {isStructuredQ ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playQuizSound('correct', soundMuted, audioCtxRef);
+                              setStructuredReviewed((prev) => ({ ...prev, [qKey]: true }));
+                              setActiveExplainItem({
+                                label: currentQNumber,
+                                prompt: parsed.prompt,
+                                exp: currentQ.exp,
+                                correctLetter: 'Marking Scheme',
+                                isCorrect: true,
+                                isStructured: true
+                              });
+                              setHelpWithMode('Current question');
+                              setTutorOpen(true);
+                            }}
+                            className="min-w-[200px] px-8 py-3 rounded-[54px] font-semibold text-[15px] bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/45 shadow-[0_6px_22px_rgba(57,255,20,0.22)] transition-all cursor-pointer"
+                          >
+                            Reveal Solution
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={selectedChoice === null || selectedChoice === undefined}
+                            onClick={() => {
+                              if (selectedChoice === null) return;
+                              const right = selectedChoice === currentQ.ans;
+                              playQuizSound(right ? 'correct' : 'wrong', soundMuted, audioCtxRef);
+                              setAnswersMap((prev) => ({
+                                ...prev,
+                                [qKey]: { choice: selectedChoice, checked: true }
+                              }));
+                            }}
+                            className={`min-w-[180px] px-9 py-3 rounded-[54px] font-semibold text-[15px] transition-all ${
+                              selectedChoice !== null && selectedChoice !== undefined
+                                ? 'bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/45 shadow-[0_6px_22px_rgba(57,255,20,0.22)] cursor-pointer'
+                                : 'bg-[rgba(0,0,0,0.06)] text-[rgba(0,0,0,0.35)] cursor-not-allowed'
+                            }`}
+                          >
+                            Check
+                          </button>
+                        )}
                       </>
                     ) : (
                       <div className="flex flex-wrap items-center justify-center gap-3">
@@ -1899,11 +2509,12 @@ export function QuizPlaygroundApp() {
                           type="button"
                           onClick={() => {
                             setActiveExplainItem({
-                              num: safeProblemIdx + 1,
+                              label: currentQNumber,
                               prompt: parsed.prompt,
                               exp: currentQ.exp,
                               correctLetter,
-                              isCorrect
+                              isCorrect,
+                              isStructured: isStructuredQ
                             });
                             setHelpWithMode('Current question');
                             setTutorOpen(true);
@@ -1911,10 +2522,10 @@ export function QuizPlaygroundApp() {
                           className="px-6 py-3 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] text-[#140404] font-medium text-sm inline-flex items-center gap-2 cursor-pointer"
                         >
                           <Lightbulb className="w-4 h-4 text-[#140404]" />
-                          <span>Explanation</span>
+                          <span>{isStructuredQ ? 'Marking Scheme' : 'Explanation'}</span>
                         </button>
 
-                        {!isCorrect ? (
+                        {!isStructuredQ && !isCorrect ? (
                           <button
                             type="button"
                             onClick={() => {
@@ -1934,6 +2545,7 @@ export function QuizPlaygroundApp() {
                         <button
                           type="button"
                           onClick={() => {
+                            playQuizSound('navNext', soundMuted, audioCtxRef);
                             if (safeProblemIdx < activeBank.length - 1) {
                               navigatePractice(safeProblemIdx + 1);
                             } else {
@@ -1941,7 +2553,7 @@ export function QuizPlaygroundApp() {
                             }
                           }}
                           className={`px-8 py-3 rounded-[54px] font-semibold text-sm inline-flex items-center gap-2 transition-all cursor-pointer ${
-                            isCorrect
+                            isCorrect || isStructuredQ
                               ? 'bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/45 shadow-[0_6px_22px_rgba(57,255,20,0.22)]'
                               : 'bg-[#140404] hover:opacity-90 text-white'
                           }`}
@@ -1957,16 +2569,16 @@ export function QuizPlaygroundApp() {
             )}
           </div>
 
-          {/* RIGHT DOCKED JANUDA AYYA PANEL (Hints + Explanations live here) */}
+          {/* RIGHT DOCKED JANUDA AYYA PANEL (Hints + Explanations / Marking Schemes live here) */}
           <aside
             aria-hidden={!tutorOpen}
             className={`flex-shrink-0 bg-white border-l border-[rgba(0,0,0,0.08)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden ${
               tutorOpen
-                ? 'w-full lg:w-[350px] xl:w-[380px] opacity-100 translate-x-0 pointer-events-auto'
+                ? 'w-full lg:w-[370px] xl:w-[410px] opacity-100 translate-x-0 pointer-events-auto'
                 : 'w-0 opacity-0 translate-x-6 pointer-events-none border-l-0'
             }`}
           >
-            <div className="w-full lg:w-[350px] xl:w-[380px] h-full flex flex-col">
+            <div className="w-full lg:w-[370px] xl:w-[410px] h-full flex flex-col">
               <div className="px-4 py-3 border-b border-[rgba(0,0,0,0.06)] flex items-center justify-between gap-2 flex-shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <img src={janudaMascotUrl} alt="Januda Ayya" className="w-9 h-9 object-contain flex-shrink-0" />
@@ -2000,7 +2612,7 @@ export function QuizPlaygroundApp() {
                   </div>
                 ))}
 
-                {/* Progressive Hint Card */}
+                {/* Progressive Hint Card (with full KaTeX support) */}
                 {sessionMode === 'practice' && hintStep > 0 ? (
                   <div className="rounded-[20px] rounded-bl-md bg-[#FFFCF4] border border-[#F5D67B] p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#F5E7B8]">
@@ -2037,9 +2649,8 @@ export function QuizPlaygroundApp() {
                                 ? 'text-[#140404] font-normal'
                                 : 'text-[rgba(0,0,0,0.52)] pb-2 border-b border-[#F5E7B8]'
                             }`}
-                          >
-                            {clue}
-                          </div>
+                            dangerouslySetInnerHTML={{ __html: formatMathHtml(clue) }}
+                          />
                         ))}
 
                         <div className="pt-2 border-t border-[#F5E7B8] flex items-center justify-between gap-2">
@@ -2061,19 +2672,19 @@ export function QuizPlaygroundApp() {
                   </div>
                 ) : null}
 
-                {/* Explanation Card (Always inside Januda Ayya, zero simulations) */}
+                {/* Explanation / Marking Scheme Card */}
                 {activeExplainItem ? (
                   <div className="rounded-[20px] rounded-bl-md bg-[#F2F8FF] border border-[#DCEBFF] p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DCEBFF]">
                       <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#1D4ED8]">
-                        Q{activeExplainItem.num} Explanation
+                        {activeExplainItem.label} {activeExplainItem.isStructured ? 'Marking Scheme' : 'Explanation'}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-[54px] bg-[#EAFAEE] text-[#008A5E] text-[11px] font-semibold">
-                        Correct: {activeExplainItem.correctLetter}
+                        {activeExplainItem.isStructured ? 'Worked Solution' : `Correct: ${activeExplainItem.correctLetter}`}
                       </span>
                     </div>
                     <div
-                      className="text-[13.5px] text-[#140404] leading-[1.65] [&_strong]:font-semibold [&_code]:bg-white [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-md [&_code]:border [&_code]:border-[rgba(0,0,0,0.08)] [&_code]:font-mono [&_code]:text-[0.9em]"
+                      className="text-[13.5px] text-[#140404] leading-[1.68] [&_strong]:font-semibold [&_code]:bg-white [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-md [&_code]:border [&_code]:border-[rgba(0,0,0,0.08)] [&_code]:font-mono [&_code]:text-[0.9em]"
                       dangerouslySetInnerHTML={{ __html: formatMathHtml(activeExplainItem.exp) }}
                     />
                   </div>
@@ -2146,24 +2757,29 @@ export function QuizPlaygroundApp() {
           onClick={() => {
             if (sessionMode === 'practice' && answerChecked) {
               setActiveExplainItem({
-                num: safeProblemIdx + 1,
+                label: currentQNumber,
                 prompt: parsed.prompt,
                 exp: currentQ.exp,
                 correctLetter,
-                isCorrect
+                isCorrect,
+                isStructured: isStructuredQ
               });
             }
             setTutorOpen(true);
           }}
           title="Ask Januda Ayya"
           aria-label="Ask Januda Ayya"
-          className={`fixed bottom-20 right-3 sm:bottom-5 sm:right-5 z-40 transition-all duration-300 ease-out cursor-pointer bg-transparent border-0 p-0 ${
+          className={`fixed mora-pg-mascot-fab z-40 transition-all duration-300 ease-out cursor-pointer bg-transparent border-0 p-0 ${
             showFloatingMascot
               ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto hover:-translate-y-1'
               : 'opacity-0 scale-90 translate-y-2 pointer-events-none'
           }`}
         >
-          <img src={janudaMascotUrl} alt="Januda Ayya" className="w-12 h-12 sm:w-16 sm:h-16 object-contain drop-shadow-md" />
+          <img
+            src={janudaMascotUrl}
+            alt="Januda Ayya"
+            className="w-11 h-11 sm:w-16 sm:h-16 object-contain drop-shadow-md"
+          />
         </button>
 
         {/* CLICK-ANYWHERE LIGHTBOX MODAL */}
@@ -2172,7 +2788,7 @@ export function QuizPlaygroundApp() {
             onClick={() => setLightboxFigure(null)}
             className="fixed inset-0 z-50 bg-[#140404]/55 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out"
           >
-            <div className="bg-white w-full max-w-3xl rounded-[28px] border border-[rgba(0,0,0,0.1)] p-6 shadow-2xl mora-modal-pop cursor-zoom-out">
+            <div className="bg-white w-full max-w-4xl rounded-[28px] border border-[rgba(0,0,0,0.1)] p-6 shadow-2xl mora-modal-pop cursor-zoom-out">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="text-base font-semibold text-[#140404] m-0">{lightboxFigure.label}</h3>
@@ -2188,7 +2804,7 @@ export function QuizPlaygroundApp() {
                 </button>
               </div>
               <div className="bg-[#F8F8F8] rounded-2xl p-6 flex items-center justify-center">
-                <SyntheticDiagram id={lightboxFigure.diagram} size="large" />
+                <PaperDiagram id={lightboxFigure.diagram} size="large" />
               </div>
             </div>
           </div>
@@ -2202,7 +2818,10 @@ export function QuizPlaygroundApp() {
               <p className="text-xs text-[rgba(0,0,0,0.55)] mb-6">Timer stopped at {formatTimer(elapsedSeconds)}.</p>
               <button
                 type="button"
-                onClick={() => setIsPaused(false)}
+                onClick={() => {
+                  playQuizSound('resume', soundMuted, audioCtxRef);
+                  setIsPaused(false);
+                }}
                 className="w-full py-3 rounded-[54px] bg-[#140404] text-white font-medium text-sm cursor-pointer"
               >
                 Resume
@@ -2219,11 +2838,15 @@ export function QuizPlaygroundApp() {
                 {skippedWarningModal.count} unanswered {skippedWarningModal.count === 1 ? 'question' : 'questions'}
               </h3>
               <p className="text-xs text-[rgba(0,0,0,0.58)] mb-6 leading-relaxed">
-                You skipped {skippedWarningModal.count} {skippedWarningModal.count === 1 ? 'question' : 'questions'} in this session. Submit anyway or go back to answer them?
+                You skipped {skippedWarningModal.count} {skippedWarningModal.count === 1 ? 'question' : 'questions'} in
+                this paper. Submit anyway or go back to answer them?
               </p>
               <button
                 type="button"
-                onClick={() => setSkippedWarningModal(null)}
+                onClick={() => {
+                  playQuizSound('promptCancel', soundMuted, audioCtxRef);
+                  setSkippedWarningModal(null);
+                }}
                 className="w-full py-3 rounded-[54px] bg-[#140404] text-white font-medium text-sm mb-2.5 cursor-pointer"
               >
                 Keep answering
@@ -2232,6 +2855,7 @@ export function QuizPlaygroundApp() {
                 type="button"
                 onClick={() => {
                   const target = skippedWarningModal.target;
+                  playQuizSound('promptConfirm', soundMuted, audioCtxRef);
                   setSkippedWarningModal(null);
                   if (target === 'exam') {
                     setExamSubmitted(true);
@@ -2249,17 +2873,21 @@ export function QuizPlaygroundApp() {
           </div>
         ) : null}
 
-        {/* EXIT / SWITCH MODULE MODAL */}
+        {/* EXIT / SWITCH PAPER MODAL */}
         {confirmExitModal ? (
           <div className="fixed inset-0 z-50 bg-[#140404]/35 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="bg-white w-full max-w-sm rounded-[28px] border border-[rgba(0,0,0,0.1)] p-7 text-center shadow-2xl mora-modal-pop">
-              <h3 className="text-xl font-medium text-[#140404] mb-1.5 mt-0">Switch preview module?</h3>
+              <h3 className="text-xl font-medium text-[#140404] mb-1.5 mt-0">Switch exam paper?</h3>
               <p className="text-xs text-[rgba(0,0,0,0.55)] mb-6">
-                Return to the Quiz Preview Playground dashboard to test any of the 6 Semester 1 module layouts.
+                Return to the Quiz Preview Playground dashboard to open any of the {totals.papers} Semester 1 papers (
+                {totals.totalQuestions} questions).
               </p>
               <button
                 type="button"
-                onClick={() => setConfirmExitModal(false)}
+                onClick={() => {
+                  playQuizSound('promptCancel', soundMuted, audioCtxRef);
+                  setConfirmExitModal(false);
+                }}
                 className="w-full py-3 rounded-[54px] bg-[#140404] text-white font-medium text-sm mb-2.5 cursor-pointer"
               >
                 Keep previewing
@@ -2267,12 +2895,13 @@ export function QuizPlaygroundApp() {
               <button
                 type="button"
                 onClick={() => {
+                  playQuizSound('promptConfirm', soundMuted, audioCtxRef);
                   setConfirmExitModal(false);
                   setStudySession(null);
                 }}
                 className="w-full py-2.5 rounded-[54px] text-[#C43939] hover:bg-[#FFF1EE] font-medium text-sm cursor-pointer"
               >
-                All Preview Modules
+                All {totals.papers} Papers
               </button>
             </div>
           </div>
@@ -2282,40 +2911,57 @@ export function QuizPlaygroundApp() {
   }
 
   // ============================================================================
-  // QUIZ PREVIEW PLAYGROUND DASHBOARD (ALL 6 MODULES, NO SIMULATIONS)
+  // QUIZ PREVIEW PLAYGROUND DASHBOARD (ALL 6 MODULES · 8 REAL PAPERS · 290 QS)
   // ============================================================================
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#140404] antialiased pb-20">
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[rgba(0,0,0,0.06)]">
-        <div className="max-w-[1160px] mx-auto px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <img src={moraCrestUrl} alt="Mora" className="w-8 h-8 object-contain" />
-            <span className="text-xl font-bold tracking-tight text-[#140404]">Mora · Quiz Preview Playground</span>
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 min-h-16 py-2.5 flex items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <img src={moraCrestUrl} alt="Mora" className="w-7 h-7 sm:w-8 sm:h-8 object-contain flex-shrink-0" />
+            <span className="text-[15px] sm:text-xl font-bold tracking-tight text-[#140404] truncate">
+              <span className="sm:hidden">Mora Playground</span>
+              <span className="hidden sm:inline">Mora · Quiz Preview Playground</span>
+            </span>
           </div>
-          <span className="px-3.5 py-1 rounded-[54px] bg-[#EAFAEE] text-[#008A5E] text-xs font-semibold">
-            Synthetic Layouts · No Simulations
+          <span className="px-2.5 sm:px-3.5 py-1 rounded-[54px] bg-[#EAFAEE] text-[#008A5E] text-[11px] sm:text-xs font-semibold whitespace-nowrap flex-shrink-0">
+            {totals.papers} Papers · {totals.totalQuestions} Qs
           </span>
         </div>
       </header>
 
-      <main className="max-w-[1160px] mx-auto px-6 pt-10 space-y-8">
-        <div>
-          <h1 className="text-[30px] font-semibold tracking-[-0.6px] text-[#140404] m-0">
-            Quiz Studio Preview Playground
-          </h1>
-          <p className="text-sm text-[rgba(0,0,0,0.58)] mt-1.5 max-w-2xl">
-            Tweak Practice Mode and Flowing Exam Mode across every question archetype — text-only 5-option MCQs, 4-option &amp; 6-option KaTeX grids, shared figures, 3-column pseudocode, Python code cards, and data tables — before attaching changes to the live quiz.
-          </p>
+      <main className="max-w-[1200px] mx-auto px-6 pt-10 space-y-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.6px] text-[#140404] m-0">
+              Semester 1 Past &amp; Model Papers Studio
+            </h1>
+            <p className="text-sm text-[rgba(0,0,0,0.58)] mt-1.5 max-w-2xl">
+              Every question from all {totals.papers} uploaded UoM Engineering Semester 1 papers ({totals.totalMcqs}{' '}
+              MCQs + {totals.totalStructured} Structured questions, 56 custom vector diagrams, full KaTeX &amp; Januda
+              Ayya explanations) ready to test in Practice Mode and Flowing Exam Mode.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-3 py-1.5 rounded-[54px] bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] text-xs font-semibold text-[#140404] tabular-nums">
+              {totals.totalMcqs} MCQs
+            </span>
+            <span className="px-3 py-1.5 rounded-[54px] bg-[#EEF2FF] border border-[#6366F1]/25 text-xs font-semibold text-[#4338CA] tabular-nums">
+              {totals.totalStructured} Structured
+            </span>
+            <span className="px-3 py-1.5 rounded-[54px] bg-[#F5F0FF] border border-[#9D62FF]/25 text-xs font-semibold text-[#7C3AED]">
+              Zero Simulations
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {PLAYGROUND_SUBJECTS.map((subj) => {
-            const paper = subj.papers[0];
-            const count = (PLAYGROUND_BANK[paper.id] || []).length;
+            const subjTotal = subj.papers.reduce((sum, p) => sum + (PLAYGROUND_BANK[p.id] || []).length, 0);
             return (
               <div
                 key={subj.id}
-                className="rounded-[24px] bg-white border border-[rgba(0,0,0,0.08)] hover:border-[#140404] p-6 flex flex-col justify-between gap-4 transition-all"
+                className="rounded-[24px] bg-white border border-[rgba(0,0,0,0.08)] hover:border-[#140404] p-6 flex flex-col justify-between gap-5 transition-all"
               >
                 <div className="space-y-3">
                   <div className="flex items-center gap-3.5">
@@ -2327,28 +2973,57 @@ export function QuizPlaygroundApp() {
                     </div>
                     <div className="min-w-0">
                       <h2 className="text-base font-semibold text-[#140404] truncate m-0">{subj.name}</h2>
-                      <div className="text-xs font-mono text-[rgba(0,0,0,0.45)]">{subj.code} · {count} layouts</div>
+                      <div className="text-xs font-mono text-[rgba(0,0,0,0.48)]">
+                        {subj.code} · {subj.papers.length} {subj.papers.length === 1 ? 'paper' : 'papers'} · {subjTotal}{' '}
+                        Qs
+                      </div>
                     </div>
                   </div>
                   <p className="text-xs text-[rgba(0,0,0,0.58)] leading-relaxed m-0">{subj.subtitle}</p>
                 </div>
 
-                <div className="flex items-center gap-2.5 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => launchStudySession(subj, paper.title, 'practice', paper.id)}
-                    style={{ backgroundColor: subj.hex }}
-                    className="flex-1 py-2.5 px-4 rounded-[54px] text-white text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
-                  >
-                    Practice Mode
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => launchStudySession(subj, paper.title, 'exam', paper.id)}
-                    className="flex-1 py-2.5 px-4 rounded-[54px] bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/40 text-xs font-semibold shadow-[0_4px_16px_rgba(57,255,20,0.18)] transition-all cursor-pointer"
-                  >
-                    Exam Mode
-                  </button>
+                <div className="space-y-3 pt-1">
+                  {subj.papers.map((paper) => {
+                    const qs = PLAYGROUND_BANK[paper.id] || [];
+                    return (
+                      <div
+                        key={paper.id}
+                        className="rounded-2xl bg-[#FAFAFA] border border-[rgba(0,0,0,0.07)] p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[#140404] leading-snug">{paper.batch}</div>
+                            <div className="text-[11px] text-[rgba(0,0,0,0.5)] mt-0.5">
+                              {paper.sectionSummary || `${qs.length} Questions`} · {paper.duration}
+                            </div>
+                          </div>
+                          <span
+                            className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold tabular-nums flex-shrink-0"
+                            style={{ backgroundColor: subj.softHex, color: subj.hex }}
+                          >
+                            {qs.length} Qs
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => launchStudySession(subj, paper, 'practice')}
+                            style={{ backgroundColor: subj.hex }}
+                            className="flex-1 py-2 px-3 rounded-[54px] text-white text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                          >
+                            Practice
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => launchStudySession(subj, paper, 'exam')}
+                            className="flex-1 py-2 px-3 rounded-[54px] bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/40 text-xs font-semibold shadow-[0_4px_14px_rgba(57,255,20,0.16)] transition-all cursor-pointer"
+                          >
+                            Exam Mode
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             );
