@@ -1234,3 +1234,158 @@ test('onboarding-tour.min.js and onboarding-quiz.min.js run as standalone lazy S
     window.close();
   }
 });
+
+test('Step 1 live player rotating exam pagination, calm module pills, and renderer split/visual/definition cards', async () => {
+  const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', {
+    url: 'http://127.0.0.1:4173/',
+    runScripts: 'outside-only'
+  });
+  const { window } = dom;
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  window.requestAnimationFrame = cb => setTimeout(() => cb(Date.now()), 0);
+  window.cancelAnimationFrame = id => clearTimeout(id);
+
+  try {
+    const ctx = dom.getInternalVMContext();
+    for (const file of ['react-runtime.min.js', 'study-ui.min.js']) {
+      vm.runInContext(fs.readFileSync(path.join(bundleDir, file), 'utf8'), ctx, { filename: file });
+    }
+    const app = window.document.getElementById('app');
+    const pagesMeta9 = Array.from({ length: 9 }, (_, i) => ({
+      pageIndex: i,
+      startNum: i * 10 + 1,
+      endNum: (i + 1) * 10,
+      items: [{ id: `q${i + 1}`, globalNum: i * 10 + 1, answered: false, flagged: false }]
+    }));
+    const navCalls = [];
+    const baseExam9 = {
+      kind: 'legacy-exam',
+      isV2: true,
+      pageKey: 'v2-exam-rot',
+      subjectCode: 'MT1023',
+      subjectLabel: 'Engineering Materials',
+      paperLabel: '2025 Synthetic Paper',
+      totalAnswered: 0,
+      totalQuestions: 90,
+      timerText: '60:00',
+      isLowCountdown: false,
+      paused: false,
+      pageIndex: 0,
+      totalPages: 9,
+      pageStart: 1,
+      pageEnd: 10,
+      pagesMeta: pagesMeta9,
+      flagsEnabled: true,
+      questions: [{ id: 'q1', globalNum: 1, unitTag: 'Materials Selection', unitClass: '', year: '2025', isHard: false, flagged: false, selectedOpt: -1, hasFigure: false, hasBlockBody: false, bodyBlockKey: '', figureSrc: '', figureAlt: '', rawQuestionText: '', bodyHtml: '', options: [] }],
+      onTogglePause() {},
+      onSubmitConfirm() {},
+      onGoToPage: delta => navCalls.push(delta),
+      onSelectAnswer() {},
+      onToggleFlag() {},
+      onEnlargeFigure() {}
+    };
+
+    // Page 0: 1-10, 11-20, 21-30, 31-40, ..., 81-90
+    window.MoraStudyUI.mountQuestionPlayer(app, baseExam9);
+    assert.deepEqual([...app.querySelectorAll('.mora-exam-page-tab')].map(b => b.textContent.trim()), ['1–10', '11–20', '21–30', '31–40', '81–90']);
+    assert.equal(app.querySelectorAll('.mora-exam-page-ellipsis').length, 1);
+    assert.equal(app.querySelectorAll('.mora-exam-page-arrow')[0].disabled, true);
+    assert.equal(app.querySelectorAll('.mora-exam-page-arrow')[1].disabled, false);
+    assert.equal(app.querySelector('.mora-studio-subject-pill').style.color, 'rgb(22, 101, 52)'); // Soft Mint tintText
+
+    // Page 4 (middle): 1-10, ..., 31-40, 41-50, 51-60, ..., 81-90
+    window.MoraStudyUI.mountQuestionPlayer(app, { ...baseExam9, pageIndex: 4, pageKey: 'v2-exam-rot-4' });
+    assert.deepEqual([...app.querySelectorAll('.mora-exam-page-tab')].map(b => b.textContent.trim()), ['1–10', '31–40', '41–50', '51–60', '81–90']);
+    assert.equal(app.querySelectorAll('.mora-exam-page-ellipsis').length, 2);
+    assert.equal(app.querySelector('.mora-exam-page-tab[data-active="true"]').textContent.trim(), '41–50');
+
+    // Page 8 (last): 1-10, ..., 51-60, 61-70, 71-80, 81-90
+    window.MoraStudyUI.mountQuestionPlayer(app, { ...baseExam9, pageIndex: 8, pageKey: 'v2-exam-rot-8' });
+    assert.deepEqual([...app.querySelectorAll('.mora-exam-page-tab')].map(b => b.textContent.trim()), ['1–10', '51–60', '61–70', '71–80', '81–90']);
+    assert.equal(app.querySelectorAll('.mora-exam-page-ellipsis').length, 1);
+    assert.equal(app.querySelectorAll('.mora-exam-page-arrow')[1].disabled, true);
+    app.querySelectorAll('.mora-exam-page-arrow')[0].click();
+    assert.deepEqual(navCalls, [-1]);
+
+    // V2 Practice renders 3B badge strip with Q#, unit pill, year pill
+    window.MoraStudyUI.mountQuestionPlayer(app, {
+      kind: 'v2', sessionKey: 'v2-p', subjectCode: 'MT1023', subjectLabel: 'Materials',
+      unitTag: 'Materials Selection', yearTag: '2025 Synthetic', isHard: false,
+      isExam: false, displayNum: 3, displayTotal: 10, pct: 30,
+      timerText: '0:12', isLowCountdown: false, paused: false, flagsEnabled: true,
+      currentIndex: 2, currentFlagged: false, flagOptions: [],
+      showPrev: true, showNext: false, showFinish: false, showCheck: true, checkLabel: 'Check',
+      onTogglePause() {}, onToggleFlag() {}, onJumpFlag() {},
+      onPrev() {}, onNext() {}, onCheck() {}, onFinish() {}
+    });
+    const badges = [...app.querySelectorAll('.mora-practice-q-meta .mora-player-tag')].map(el => el.textContent.trim());
+    assert.deepEqual(badges, ['Q3', 'Materials Selection', '2025 Synthetic']);
+
+    // question_renderer.js: visual options grid, table split, stimulus split, and numbered theorem definition cards
+    const prevDoc = globalThis.document;
+    const prevWin = globalThis.window;
+    globalThis.document = window.document;
+    globalThis.window = window;
+    try {
+      const renderer = await import(`../js/question_renderer.js?t=${Date.now()}`);
+      const host = window.document.createElement('div');
+      window.document.body.append(host);
+
+      // 1. Visual diagram options + table split
+      renderer.renderQuestion(host, {
+        id: 'syn-vis',
+        type: 'mcq',
+        body: [
+          { type: 'table', header: true, rows: [['Property', 'Value'], ['Span', '4 m']] },
+          { type: 'text', value: 'Choose the matching synthetic diagram.' }
+        ],
+        options: [
+          { id: 'a', label: 'A', body: [{ type: 'image', assetId: 'fig_a' }] },
+          { id: 'b', label: 'B', body: [{ type: 'image', assetId: 'fig_b' }] }
+        ],
+        answer: { mode: 'single', value: 'a' }
+      }, {
+        images: {
+          fig_a: { src: '/a.svg', alt: 'Option A' },
+          fig_b: { src: '/b.svg', alt: 'Option B' }
+        }
+      }, { studyLayout: true, studyPlayer: true, hideControls: true });
+
+      assert.ok(host.querySelector('.mora-question-layout.mora-question-with-table'), 'Single table block should lift into split left column');
+      const optFieldset = host.querySelector('.mq-options');
+      assert.ok(optFieldset.classList.contains('mora-options-visual'), 'Image options must use .mora-options-visual grid');
+      assert.equal(optFieldset.classList.contains('mora-options-wide'), false, 'Image options must not force 1-column .mora-options-wide');
+      assert.equal(host.querySelectorAll('.mq-option.mq-option-visual .mq-opt-zoom-btn').length, 2, 'Visual options must render zoom corner button');
+
+      // 2. Stimulus split + airy numbered theorem definition cards
+      renderer.renderQuestion(host, {
+        id: 'syn-def',
+        type: 'mcq',
+        stimulusId: 'stim_math',
+        body: [{ type: 'text', value: 'Which identity applies?' }],
+        options: [{ id: 'a', label: 'A', body: [{ type: 'text', value: 'Identity 1' }] }],
+        answer: { mode: 'single', value: 'a' }
+      }, {
+        stimuli: {
+          stim_math: {
+            title: 'Reference Sheet',
+            body: [{
+              type: 'text',
+              value: 'Use the definitions below:\n1. Inner Product :: Defined for vectors $u, v$ as $$\\langle u, v \\rangle = u^T v$$\n2. Norm :: Defined as $$\\|u\\| = \\sqrt{\\langle u, u \\rangle}$$'
+            }]
+          }
+        }
+      }, { studyLayout: true, studyPlayer: true, hideControls: true });
+
+      assert.ok(host.querySelector('.mora-question-layout.mora-question-with-stimulus'), 'Stimulus should lift into split left column in studyPlayer');
+      assert.equal(host.querySelectorAll('.mora-ref-def-list .mora-ref-def').length, 2, 'Numbered theorem sheet must render 2 airy definition cards');
+      assert.deepEqual([...host.querySelectorAll('.mora-ref-def-title')].map(el => el.textContent), ['Inner Product', 'Norm']);
+      assert.equal(host.querySelectorAll('.mora-ref-def .mq-math-display').length, 2, 'Display math in definition cards must render inside .mq-math-display boxes');
+    } finally {
+      globalThis.document = prevDoc;
+      globalThis.window = prevWin;
+    }
+  } finally {
+    window.close();
+  }
+});

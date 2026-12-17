@@ -42,6 +42,102 @@ function HintBulbIcon() {
   );
 }
 
+function ExplanationBookIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+      <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+    </svg>
+  );
+}
+
+interface CalmModulePalette {
+  tintBg: string;
+  tintBorder: string;
+  tintText: string;
+  deepSolid: string;
+}
+
+const CALM_MODULE_PALETTES: Record<string, CalmModulePalette> = {
+  cs: { tintBg: '#F4F0FF', tintBorder: '#DDD1FE', tintText: '#5B21B6', deepSolid: '#4E3580' },
+  materials: { tintBg: '#ECFDF3', tintBorder: '#BDECCF', tintText: '#166534', deepSolid: '#1F633B' },
+  mechanics: { tintBg: '#FEF9EC', tintBorder: '#EED89A', tintText: '#854D0E', deepSolid: '#7B5A16' },
+  fluid: { tintBg: '#EFF6FF', tintBorder: '#C7DDFD', tintText: '#1E40AF', deepSolid: '#234C8A' },
+  math: { tintBg: '#FEF2F0', tintBorder: '#F5CBC3', tintText: '#9A3412', deepSolid: '#8E3A2B' },
+  electrical: { tintBg: '#F0F9FF', tintBorder: '#BFE2FA', tintText: '#075985', deepSolid: '#17577A' }
+};
+
+function resolveCalmModulePalette(
+  subjectCode?: string,
+  subjectLabel?: string,
+  accentColor?: string,
+  surfaceColor?: string
+): CalmModulePalette {
+  const probe = `${subjectCode || ''} ${subjectLabel || ''}`.toLowerCase();
+  if (/\bcs\d|computer|program/i.test(probe)) return CALM_MODULE_PALETTES.cs;
+  if (/\bmt\d|material/i.test(probe)) return CALM_MODULE_PALETTES.materials;
+  if (/\bme\d|mechanic|statics|dynamics/i.test(probe)) return CALM_MODULE_PALETTES.mechanics;
+  if (/\bce\d|fluid/i.test(probe)) return CALM_MODULE_PALETTES.fluid;
+  if (/\bma\d|math|calc/i.test(probe)) return CALM_MODULE_PALETTES.math;
+  if (/\bee\d|electric/i.test(probe)) return CALM_MODULE_PALETTES.electrical;
+  return {
+    tintBg: surfaceColor || '#F4F4F5',
+    tintBorder: '#E4E4E7',
+    tintText: accentColor || '#3F3F46',
+    deepSolid: '#27272A'
+  };
+}
+
+type ExamPageToken =
+  | { type: 'page'; index: number }
+  | { type: 'ellipsis'; key: string };
+
+function buildExamPageTokens(totalPages: number, currentIdx: number): ExamPageToken[] {
+  if (totalPages <= 5) {
+    return Array.from({ length: totalPages }, (_, i) => ({ type: 'page', index: i }));
+  }
+  const last = totalPages - 1;
+  if (currentIdx <= 2) {
+    return [
+      { type: 'page', index: 0 },
+      { type: 'page', index: 1 },
+      { type: 'page', index: 2 },
+      { type: 'page', index: 3 },
+      { type: 'ellipsis', key: 'el-r' },
+      { type: 'page', index: last }
+    ];
+  }
+  if (currentIdx >= last - 2) {
+    return [
+      { type: 'page', index: 0 },
+      { type: 'ellipsis', key: 'el-l' },
+      { type: 'page', index: last - 3 },
+      { type: 'page', index: last - 2 },
+      { type: 'page', index: last - 1 },
+      { type: 'page', index: last }
+    ];
+  }
+  return [
+    { type: 'page', index: 0 },
+    { type: 'ellipsis', key: 'el-l' },
+    { type: 'page', index: currentIdx - 1 },
+    { type: 'page', index: currentIdx },
+    { type: 'page', index: currentIdx + 1 },
+    { type: 'ellipsis', key: 'el-r' },
+    { type: 'page', index: last }
+  ];
+}
+
 interface HintButtonSnapshot {
   revealedCount: number;
   total: number;
@@ -350,6 +446,7 @@ function StudioHeaderBar({
   const badgeText = subjectCode && subjectLabel
     ? `${subjectCode} · ${subjectLabel}`
     : (subjectLabel || subjectCode || 'Study Session');
+  const calmPalette = resolveCalmModulePalette(subjectCode, subjectLabel, accentColor, surfaceColor);
   return (
     <div className="q-header mora-studio-header-wrap">
       <div className="mora-mobile-studio-bar">
@@ -417,8 +514,9 @@ function StudioHeaderBar({
             <span
               className="mora-studio-subject-pill"
               style={{
-                backgroundColor: surfaceColor || '#EEF2FF',
-                color: accentColor || '#3B5BFF'
+                backgroundColor: calmPalette.tintBg,
+                color: calmPalette.tintText,
+                border: `1px solid ${calmPalette.tintBorder}`
               }}
             >
               {badgeText}
@@ -996,6 +1094,8 @@ export const QuestionPlayerView = function QuestionPlayerView({
     };
 
     const continueLabel = props.nextLabel === 'Next →' ? 'Continue →' : props.nextLabel;
+    const calmPalette = resolveCalmModulePalette(props.subjectCode, props.subjectLabel, props.accentColor, props.surfaceColor);
+    const practiceUnitLabel = props.isTargetMode ? props.modeLabel : props.unitTag;
 
     return (
       <section
@@ -1003,7 +1103,11 @@ export const QuestionPlayerView = function QuestionPlayerView({
         data-react-player="legacy-practice"
         style={{
           '--practice-accent': props.accentColor || '#3B5BFF',
-          '--practice-surface': props.surfaceColor || '#EEF2FF'
+          '--practice-surface': props.surfaceColor || '#EEF2FF',
+          '--mora-mod-tint-bg': calmPalette.tintBg,
+          '--mora-mod-tint-border': calmPalette.tintBorder,
+          '--mora-mod-tint-text': calmPalette.tintText,
+          '--mora-mod-deep': calmPalette.deepSolid
         } as React.CSSProperties}
       >
         <StudioHeaderBar
@@ -1062,6 +1166,22 @@ export const QuestionPlayerView = function QuestionPlayerView({
                   />
                 )}
                 <div className="mora-question-main">
+                  <div className="mora-practice-q-meta">
+                    <span className="mora-player-tag mora-player-tag-qnum">Q{props.displayNum}</span>
+                    {practiceUnitLabel && (
+                      <span className={`mora-player-tag mora-player-tag-unit${props.unitClass ? ` ${props.unitClass}` : ''}`}>
+                        {practiceUnitLabel}
+                      </span>
+                    )}
+                    {props.yearTag && <span className="mora-player-tag mora-player-tag-year">{props.yearTag}</span>}
+                    {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
+                    {props.prevAnswer && (
+                      <MemoSpanHtml
+                        className={`mora-player-tag mora-player-tag-prev ${props.prevAnswer.correct ? 'is-correct' : 'is-wrong'}`}
+                        html={props.prevAnswer.html}
+                      />
+                    )}
+                  </div>
                   <MemoHtml
                     key={`body-${props.questionKey}`}
                     className="mora-player-body"
@@ -1210,7 +1330,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
                     setExplanationOpen(v => !v);
                   }}
                 >
-                  {isCorrect ? 'Why?' : 'Get help'}
+                  <ExplanationBookIcon /><span>{isCorrect ? 'Why?' : 'Get help'}</span>
                 </button>
               </div>
               {!isCorrect && (
@@ -1254,6 +1374,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
     const flagOptions = v2Override?.flagOptions ?? props.flagOptions;
     const currentFlagged = v2Override?.currentFlagged ?? props.currentFlagged;
     const v2Verdict = !isExam && answered ? v2Override?.verdict ?? undefined : undefined;
+    const calmPalette = resolveCalmModulePalette(props.subjectCode, props.subjectLabel, props.accentColor, props.surfaceColor);
 
     return (
       <section
@@ -1261,7 +1382,11 @@ export const QuestionPlayerView = function QuestionPlayerView({
         data-react-player="v2"
         style={{
           '--practice-accent': props.accentColor || '#3B5BFF',
-          '--practice-surface': props.surfaceColor || '#EEF2FF'
+          '--practice-surface': props.surfaceColor || '#EEF2FF',
+          '--mora-mod-tint-bg': calmPalette.tintBg,
+          '--mora-mod-tint-border': calmPalette.tintBorder,
+          '--mora-mod-tint-text': calmPalette.tintText,
+          '--mora-mod-deep': calmPalette.deepSolid
         } as React.CSSProperties}
       >
         <StudioHeaderBar
@@ -1319,6 +1444,12 @@ export const QuestionPlayerView = function QuestionPlayerView({
             data-verdict={v2Verdict}
             data-shake={v2Verdict === 'wrong' && shakeNonce > 0 ? (shakeNonce % 2 === 1 ? 'a' : 'b') : undefined}
           >
+            <div className="mora-practice-q-meta">
+              <span className="mora-player-tag mora-player-tag-qnum">Q{props.displayNum}</span>
+              {props.unitTag && <span className="mora-player-tag mora-player-tag-unit">{props.unitTag}</span>}
+              {props.yearTag && <span className="mora-player-tag mora-player-tag-year">{props.yearTag}</span>}
+              {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
+            </div>
             <div id="v2-question-host" data-mora-block-render="" />
             <aside id="v2-question-visual" className="v2-question-visual" aria-label="Question visual" hidden />
           </div>
@@ -1390,6 +1521,7 @@ function ExamModeView({
   const isLast = props.pageIndex === props.totalPages - 1;
   const accentColor = props.accentColor || '#3B5BFF';
   const surfaceColor = props.surfaceColor || '#EEF2FF';
+  const calmPalette = resolveCalmModulePalette(props.subjectCode, props.subjectLabel, accentColor, surfaceColor);
   const totalAnswered = metaOverride ? metaOverride.totalAnswered : props.totalAnswered;
   const examPct = props.totalQuestions > 0 ? Math.round((totalAnswered / props.totalQuestions) * 100) : 0;
 
@@ -1444,8 +1576,8 @@ function ExamModeView({
         <div className="exam-q-meta">
           <div className="mora-exam-q-badges">
             <span className="exam-q-num">Q{q.globalNum}</span>
-            {q.unitTag && <span className={`mora-player-tag ${q.unitClass}`}>{q.unitTag}</span>}
-            {q.year && <span className="mora-player-tag">{q.year}</span>}
+            {q.unitTag && <span className={`mora-player-tag mora-player-tag-unit${q.unitClass ? ` ${q.unitClass}` : ''}`}>{q.unitTag}</span>}
+            {q.year && <span className="mora-player-tag mora-player-tag-year">{q.year}</span>}
             {q.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
           </div>
           {props.flagsEnabled && (
@@ -1522,11 +1654,20 @@ function ExamModeView({
     );
   };
 
+  const visiblePageTokens = buildExamPageTokens(pagesMeta.length, props.pageIndex);
+
   return (
     <div
       className="exam-wrap mora-unified-exam"
       data-react-player={props.isV2 ? 'v2-exam' : 'legacy-exam'}
-      style={{ '--exam-accent': accentColor, '--exam-surface': surfaceColor } as React.CSSProperties}
+      style={{
+        '--exam-accent': accentColor,
+        '--exam-surface': surfaceColor,
+        '--mora-mod-tint-bg': calmPalette.tintBg,
+        '--mora-mod-tint-border': calmPalette.tintBorder,
+        '--mora-mod-tint-text': calmPalette.tintText,
+        '--mora-mod-deep': calmPalette.deepSolid
+      } as React.CSSProperties}
     >
       <StudioHeaderBar
         subjectCode={props.subjectCode}
@@ -1555,26 +1696,73 @@ function ExamModeView({
               <strong>{totalAnswered}</strong> / {props.totalQuestions} answered
             </span>
             {pagesMeta.length > 0 && (
-              <div className="mora-exam-page-tabs" role="navigation" aria-label="Exam pages">
-                {pagesMeta.map(pg => {
-                  const active = pg.pageIndex === props.pageIndex;
-                  const label = pg.startNum === pg.endNum ? `${pg.startNum}` : `${pg.startNum}–${pg.endNum}`;
-                  return (
-                    <button
-                      key={pg.pageIndex}
-                      type="button"
-                      className="mora-exam-page-tab"
-                      data-active={active ? 'true' : 'false'}
-                      aria-current={active ? 'page' : undefined}
-                      disabled={paused}
-                      onClick={() => {
-                        if (!active) props.onGoToPage(pg.pageIndex - props.pageIndex);
-                      }}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
+              <div className="mora-exam-pagination" role="navigation" aria-label="Exam pages">
+                {pagesMeta.length > 1 && (
+                  <button
+                    type="button"
+                    className="mora-exam-page-arrow"
+                    aria-label="Previous exam page"
+                    disabled={paused || isFirst}
+                    onClick={() => {
+                      playNavPrevSound();
+                      props.onGoToPage(-1);
+                    }}
+                  >
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m15 18-6-6 6-6" />
+                    </svg>
+                  </button>
+                )}
+                <div className="mora-exam-page-tabs">
+                  {visiblePageTokens.map(tok => {
+                    if (tok.type === 'ellipsis') {
+                      return (
+                        <span key={tok.key} className="mora-exam-page-ellipsis" aria-hidden="true">
+                          …
+                        </span>
+                      );
+                    }
+                    const pg = pagesMeta[tok.index];
+                    if (!pg) return null;
+                    const active = pg.pageIndex === props.pageIndex;
+                    const label = pg.startNum === pg.endNum ? `${pg.startNum}` : `${pg.startNum}–${pg.endNum}`;
+                    return (
+                      <button
+                        key={pg.pageIndex}
+                        type="button"
+                        className="mora-exam-page-tab"
+                        data-active={active ? 'true' : 'false'}
+                        aria-current={active ? 'page' : undefined}
+                        disabled={paused}
+                        onClick={() => {
+                          if (!active) {
+                            if (pg.pageIndex > props.pageIndex) playNavNextSound();
+                            else playNavPrevSound();
+                            props.onGoToPage(pg.pageIndex - props.pageIndex);
+                          }
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {pagesMeta.length > 1 && (
+                  <button
+                    type="button"
+                    className="mora-exam-page-arrow"
+                    aria-label="Next exam page"
+                    disabled={paused || isLast}
+                    onClick={() => {
+                      playNavNextSound();
+                      props.onGoToPage(1);
+                    }}
+                  >
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </button>
+                )}
               </div>
             )}
             <button type="button" className="exam-submit-btn" onClick={props.onSubmitConfirm}>

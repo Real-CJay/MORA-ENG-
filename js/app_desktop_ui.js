@@ -492,6 +492,7 @@
  function mountFigures(root){
   if(!root)return;
   for(const figure of root.querySelectorAll('.mq-image-block')){
+   if(figure.closest('.mq-option'))continue;
    const img=figure.querySelector('img.mq-image');
    if(img&&!img.dataset.moraZoomBound){
     img.dataset.moraZoomBound='1';

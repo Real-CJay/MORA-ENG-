@@ -323,6 +323,7 @@ export function renderBlock(block, parent, context = {}, options = {}) {
   const type = block.type;
   if (type === 'text') {
     const text = String(getBlockText(block));
+    if (!block.inline && (options.role === 'stimulus' || options.studyPlayer) && renderDefinitionCards(text, parent, options)) return;
     if (options.studyLayout && !block.inline && renderStatementList(text, parent)) return;
     const paragraph = createEl(block.inline ? 'span' : 'p', 'mq-text-block mora-math-scope');
     paragraph.textContent = text;
@@ -345,6 +346,58 @@ export function renderBlock(block, parent, context = {}, options = {}) {
     warning.textContent = `Unsupported block type: ${String(type ?? 'unknown')}`;
     parent.appendChild(warning);
   }
+}
+
+function renderDefinitionCards(text, parent, options = {}) {
+  const rawLines = text.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (rawLines.length < 2) return false;
+  const items = [];
+  const headerLines = [];
+  for (const line of rawLines) {
+    const m = /^(\d+)\.\s+(?:([^:\n]{2,52}?)\s*::\s*)?(.+)$/.exec(line);
+    if (m) {
+      items.push({ num: m[1], title: m[2] ? m[2].trim() : '', body: m[3].trim() });
+    } else if (items.length === 0) {
+      headerLines.push(line);
+    } else {
+      items[items.length - 1].body += `\n${line}`;
+    }
+  }
+  const hasExplicitTitles = items.some(it => Boolean(it.title));
+  const isMathStimulusList = options.role === 'stimulus' && /\$\$|\\\[|\\(?:frac|int|sum|lim|sqrt)\b/.test(text);
+  if (items.length < 2 || (!hasExplicitTitles && !isMathStimulusList)) return false;
+
+  const wrap = createEl('div', 'mora-ref-def-list');
+  if (headerLines.length) {
+    const lead = createEl('p', 'mora-ref-def-lead mora-math-scope', headerLines.join(' '));
+    renderTextMathIfAvailable(lead);
+    wrap.appendChild(lead);
+  }
+  for (const item of items) {
+    const card = createEl('div', 'mora-ref-def');
+    const head = createEl('div', 'mora-ref-def-head');
+    head.appendChild(createEl('span', 'mora-ref-def-num', item.num));
+    if (item.title) head.appendChild(createEl('span', 'mora-ref-def-title', item.title));
+    card.appendChild(head);
+
+    const bodyWrap = createEl('div', 'mora-ref-def-body');
+    const segments = item.body.split(/(\$\$[\s\S]+?\$\$)/g);
+    for (const seg of segments) {
+      const trimmed = seg.trim();
+      if (!trimmed) continue;
+      if (trimmed.startsWith('$$') && trimmed.endsWith('$$') && trimmed.length > 4) {
+        renderMathBlock({ type: 'math', latex: trimmed.slice(2, -2).trim(), display: true }, bodyWrap);
+      } else {
+        const p = createEl('p', 'mora-ref-def-text mora-math-scope', trimmed);
+        renderTextMathIfAvailable(p);
+        bodyWrap.appendChild(p);
+      }
+    }
+    card.appendChild(bodyWrap);
+    wrap.appendChild(card);
+  }
+  parent.appendChild(wrap);
+  return true;
 }
 
 function renderStatementList(text, parent) {
@@ -463,9 +516,11 @@ function renderOptions(question, parent, context, multiple, initial, notify) {
   const options = Array.isArray(question.options) ? question.options : [];
   const groupName = `mq-${question.id || Math.random().toString(36).slice(2)}`;
   const fieldset = createEl('fieldset', 'mq-options');
-  if (options.some(option => {
+  const hasVisualOptions = options.some(option => optionBlocks(option).some(block => block?.type === 'image'));
+  if (hasVisualOptions) fieldset.classList.add('mora-options-visual');
+  if (!hasVisualOptions && options.some(option => {
     const content = optionBlocks(option);
-    return content.some(block => ['code', 'table', 'image'].includes(block?.type) ||
+    return content.some(block => ['code', 'table'].includes(block?.type) ||
       (block?.type === 'math' && block.display !== false)) ||
       content.map(getBlockText).join(' ').length > 74;
   })) fieldset.classList.add('mora-options-wide');
@@ -475,7 +530,9 @@ function renderOptions(question, parent, context, multiple, initial, notify) {
 
   options.forEach((option, index) => {
     const labelValue = optionLabel(option, index);
-    const row = createEl('label', 'mq-option');
+    const contentBlocks = optionBlocks(option);
+    const isVisualOption = contentBlocks.some(block => block?.type === 'image');
+    const row = createEl('label', isVisualOption ? 'mq-option mq-option-visual' : 'mq-option');
     const input = document.createElement('input');
     input.type = multiple ? 'checkbox' : 'radio';
     input.name = groupName;
@@ -487,8 +544,26 @@ function renderOptions(question, parent, context, multiple, initial, notify) {
 
     const marker = createEl('span', 'mq-option-marker', labelValue.toUpperCase());
     const body = createEl('span', 'mq-option-body');
-    renderBlocks(optionBlocks(option), body, context, { role: 'option' });
+    renderBlocks(contentBlocks, body, context, { role: 'option', studyPlayer: Boolean(context?.studyPlayer) });
     row.append(input, marker, body);
+    if (isVisualOption) {
+      const img = body.querySelector('img.mq-image');
+      if (img) {
+        const zoomBtn = createEl('button', 'mq-opt-zoom-btn');
+        zoomBtn.type = 'button';
+        zoomBtn.setAttribute('aria-label', `Inspect option ${labelValue.toUpperCase()} diagram`);
+        zoomBtn.title = 'Inspect diagram';
+        zoomBtn.innerHTML = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+        zoomBtn.addEventListener('click', event => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (typeof window !== 'undefined' && typeof window.openImgViewer === 'function') {
+            window.openImgViewer(img.currentSrc || img.src, img.alt || `Option ${labelValue.toUpperCase()}`, '');
+          }
+        });
+        row.appendChild(zoomBtn);
+      }
+    }
     fieldset.appendChild(row);
   });
 
@@ -757,7 +832,7 @@ export function renderSharedReference(container, ref = {}, context = {}, options
   };
 }
 
-function renderStimulus(question, root, context) {
+function renderStimulus(question, root, context, options = {}) {
   if (!question.stimulusId) return;
   const stimulus = context?.stimuli?.[question.stimulusId] || context?.pack?.stimuli?.[question.stimulusId];
   const section = createEl('section', 'mq-stimulus');
@@ -768,9 +843,9 @@ function renderStimulus(question, root, context) {
     const warning = createEl('div', 'mq-render-warning', `Missing stimulus: ${question.stimulusId}`);
     section.appendChild(warning);
   } else {
-    renderBlocks(stimulus.body || [], section, context, { role: 'stimulus' });
+    renderBlocks(stimulus.body || [], section, context, { role: 'stimulus', studyPlayer: Boolean(options.studyPlayer) });
     if (Array.isArray(stimulus.images)) {
-      for (const assetId of stimulus.images) renderImageBlock({ type: 'image', assetId }, section, context);
+      for (const assetId of stimulus.images) renderImageBlock({ type: 'image', assetId }, section, context, { studyPlayer: Boolean(options.studyPlayer) });
     }
   }
   root.appendChild(section);
@@ -915,6 +990,7 @@ export function renderQuestion(container, question, context = {}, options = {}) 
     ...context,
     question,
     cleanups,
+    studyPlayer: Boolean(options.studyPlayer),
     disablePlaygrounds: Boolean(options.disablePlaygrounds || context.disablePlaygrounds),
     suppressAssetId: options.suppressAssetId || ''
   };
@@ -931,7 +1007,7 @@ export function renderQuestion(container, question, context = {}, options = {}) 
     root.append(layout);
     root.classList.add('mora-structured-question');
   }
-  if (!options.suppressStimulus) renderStimulus(question, main, localContext);
+  if (!options.suppressStimulus) renderStimulus(question, main, localContext, options);
 
   const body = createEl('section', 'mq-question-body');
   renderBlocks(question.body || [], body, localContext, {
@@ -946,14 +1022,25 @@ export function renderQuestion(container, question, context = {}, options = {}) 
   }
   if (options.studyLayout && !question.stimulusId) {
     const references = [...body.children].filter(block =>
-      block.classList.contains('mq-image-block') || (options.studyPlayer && block.classList.contains('mq-code-block')));
+      block.classList.contains('mq-image-block') ||
+      (options.studyPlayer && (block.classList.contains('mq-code-block') || block.classList.contains('mq-table-scroll'))));
     // Keep shared, interleaved, and multiple references in their authored order.
     const reference = references.length === 1 && references[0];
     if (reference && !reference.querySelector('.mq-image-unavailable') &&
         (reference === body.firstElementChild || reference === body.lastElementChild)) {
-      const code = reference.classList.contains('mq-code-block');
-      layout.classList.add(code ? 'mora-question-with-code' : 'mora-question-with-figure');
+      const splitClass = reference.classList.contains('mq-code-block')
+        ? 'mora-question-with-code'
+        : reference.classList.contains('mq-table-scroll')
+          ? 'mora-question-with-table'
+          : 'mora-question-with-figure';
+      layout.classList.add(splitClass);
       layout.prepend(reference);
+    }
+  } else if (options.studyLayout && options.studyPlayer && !options.suppressStimulus && question.stimulusId) {
+    const stimulusEl = main.querySelector(':scope > .mq-stimulus');
+    if (stimulusEl && !stimulusEl.querySelector('.mq-render-warning')) {
+      layout.classList.add('mora-question-with-stimulus');
+      layout.prepend(stimulusEl);
     }
   }
   main.appendChild(body);
