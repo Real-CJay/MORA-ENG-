@@ -171,6 +171,18 @@ class ClaudePromptGeneratorTests(unittest.TestCase):
         self.assertIn("--legacy", result.stdout)
         self.assertIn("--block-types", result.stdout)
 
+    def test_live_studio_layout_and_authoring_rules_are_present(self):
+        prompt = generator.build_prompt(generator.PromptConfig())
+        self.assertIn("Live studio layout and presentation rules:", prompt)
+        self.assertIn("Side-by-side split layout:", prompt)
+        self.assertIn("Visual diagram MCQ options (no hint subtext):", prompt)
+        self.assertIn("ONLY its image block", prompt)
+        self.assertIn("1. Short Title :: Statement text", prompt)
+        self.assertIn("Side-by-side code comparison:", prompt)
+        self.assertIn("Include hints as exactly two nonempty plain-text strings", prompt)
+        self.assertIn("gated off for v1 launch", prompt)
+        self.assertIn("do not wrap $$ inside math.latex", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

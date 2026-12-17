@@ -56,28 +56,35 @@ QUESTION_TYPE_GUIDANCE = {
 BLOCK_GUIDANCE = {
     "text": (
         "Text blocks: use {\"type\":\"text\",\"value\":\"...\"} for prose. "
-        "Inline math may stay inside text as \\( ... \\) or $...$."
+        "Inline math may stay inside text as \\( ... \\) or $...$. "
+        "For ordinary I./II./III. question statements, put each statement on its own line without \"::\". "
+        "For numbered theorem/definition reference sheets inside a stimulus, use one line per entry with "
+        "\"1. Short Title :: Statement text with optional $$...$$ display math\" so the live studio renders airy definition cards."
     ),
     "math": (
         "Math blocks: use {\"type\":\"math\",\"latex\":\"...\",\"display\":true} "
-        "for standalone formulas. Use \\frac{numerator}{denominator} for fractions; "
+        "for standalone formulas (do not wrap $$ inside math.latex). Use \\frac{numerator}{denominator} for fractions; "
         "do not use malformed shortcuts like \\frac12. Preserve units and symbols."
     ),
     "code": (
         "Code blocks: use {\"type\":\"code\",\"language\":\"python\",\"value\":\"...\"}. "
-        "Keep indentation and newlines exactly when they affect meaning."
+        "Keep indentation and newlines exactly when they affect meaning. "
+        "When comparing 2-3 code/pseudocode algorithms, emit short label text blocks (\"I\", \"II\", \"III\") "
+        "immediately before each code block so the live studio renders a side-by-side comparison grid."
     ),
     "table": (
         "Table blocks: use {\"type\":\"table\",\"header\":true,\"rows\":[[...],[...]]}. "
-        "Every row must be an array of strings."
+        "Every row must be an array of strings; inline $...$ math is allowed inside cells."
     ),
     "image": (
         "Image blocks: register each asset under pack-level images, then reference it "
-        "with {\"type\":\"image\",\"assetId\":\"...\"}. Include useful alt text."
+        "with {\"type\":\"image\",\"assetId\":\"...\"}. Include neutral alt text that does not spoil the answer. "
+        "Never convert diagrams, flowcharts, circuits, or curves into ASCII art or prose; always use an image block."
     ),
     "playground": (
         "Playground blocks: use {\"type\":\"playground\",\"kind\":\"<registered_id>\",\"config\":{...},\"caption\":\"...\"} "
-        "only with registered interactive playground IDs when live exploration genuinely aids understanding."
+        "only when explicitly requested for experimental interactive packs; live playgrounds are gated off for v1 launch, "
+        "so standard v1 packs should omit playground blocks and use image blocks instead."
     ),
 }
 
@@ -267,6 +274,8 @@ Schema rules:
 - Every question in a Studio upload pack requires unit as a positive integer registered for the selected semester/module placement. Never output a blank, null, string, or "unknown" unit. For mixed past papers, assign each question from its source topic; do not copy one unit to every question without evidence. Ask the user to classify unclear question IDs.
 - When explicitly assigned to multiple topics, add optional unitKeys: an array of 1-100 distinct positive integer keys registered for this same placement, including the primary unit. Retain one question ID and one question object. Omit unitKeys for ordinary single-unit questions.
 - Set tutorCategory to standard for routine help, reasoning for multi-step calculations, proofs or code reasoning, or diagram when interpreting a visual is essential. Use only these category IDs.
+- Include hints as exactly two nonempty plain-text strings (each <= 500 characters; inline $...$ math allowed): Hint 1 is a small conceptual nudge, Hint 2 is a concrete next step; neither may reveal the final answer or option letter.
+- Keep topic concise (2-5 words, e.g., "Materials Selection", "Bending Moment Diagrams") because it renders directly as the module-tinted pill next to Q#.
 - For past-paper uploads, every question also requires the exact selected paper key as a year string. A paper year is not a unit number.
 - Every question must include source.order as a unique positive integer giving its position in the complete source paper, even when generating only one chunk. Preserve the printed question label separately in source.qno. If the whole-paper order cannot be established, ask the user instead of guessing or assigning positions by chunk arrival.
 - Allowed question types in this prompt: {", ".join(question_types)}.
@@ -307,8 +316,15 @@ Images and shared context:
 - Pack-level stimuli and images are allowed in this generated JSON for review, validation, and future pack workflows.
 - A non-empty pack-level stimuli object or images registry can be validated and reviewed, but quiz_manager currently refuses live apply because subject_data chunks cannot preserve pack-level shared context yet.
 - Do not flatten, duplicate, or hide shared context merely to bypass that quiz_manager limitation.
-- For shared passages, figures, or tables, use stimuli with stimulusId when that is the most faithful representation.
-- For image blocks, register the asset in images and reference by assetId. Include alt text and sourcePage when known.
+- For shared passages, figures, code, tables, or theorem sheets, use stimuli with stimulusId when that is the most faithful representation.
+- For image blocks, register the asset in images and reference by assetId. Include neutral alt text and sourcePage when known.
+
+Live studio layout and presentation rules:
+- Side-by-side split layout: for a standalone question (no stimulusId) with a single primary image, code, or table block, place that block first or last in body so the live player displays it on the left beside the question and options on the right.
+- Visual diagram MCQ options (no hint subtext): when choices are diagrams, curves, graphs, or waveforms, each option's body must contain ONLY its image block (e.g., {{"label":"a","body":[{{"type":"image","assetId":"q13_opt_a"}}]}}). Never add descriptive prose subtext or shape hints unless literally printed on the source paper, and keep alt text neutral.
+- Numbered reference / theorem sheets: inside a stimulus listing 2+ numbered definitions or theorems, put one item per line using "1. Short Title :: Statement text with optional $$...$$ display math" so the live studio renders airy definition cards instead of a dense wall of text.
+- Side-by-side code comparison: when comparing 2-3 code/pseudocode snippets, place short label text blocks ("I", "II", "III") directly before each code block in question.body.
+- Keep v1 packs free of playground blocks unless explicitly requested; use clean image blocks for all diagrams and figures.
 
 Source fidelity and uncertainty:
 - Preserve the source meaning, numbers, units, symbols, code indentation, table rows, option order, and question grouping.
@@ -322,13 +338,13 @@ Validation checklist before output:
 - schemaVersion is the number 2.
 - No markdown fences or extra text surround the JSON.
 - No html blocks appear anywhere.
-- Every question has id, type, numeric unit, body or stimulusId, answer, explanation, and status.
+- Every question has id, type, numeric unit, body or stimulusId, answer, explanation, hints (two progressive strings <= 500 chars), and status.
 - Every question has a unique positive integer source.order and its printed source.qno; IDs are unchanged when correcting ordering.
-- MCQ/multi_select options have labels and block-array bodies.
+- MCQ/multi_select options have labels and block-array bodies; visual diagram options contain only the image block with zero leaked descriptive subtext.
 - single/multiple answer labels match option labels.
 - numeric/text arrays with two or more values include matchMode.
 - manual/self_mark values are null.
-- Image assetIds used by blocks exist in the pack-level images registry.
+- Image assetIds used by blocks exist in the pack-level images registry, and standalone math blocks do not wrap $$ inside latex.
 - The JSON should be compatible with tools/validate_questions.py and with quiz_manager.py dry-run preview. Remember that quiz_manager live apply refuses non-empty pack-level stimuli/images for now.
 
 Output:

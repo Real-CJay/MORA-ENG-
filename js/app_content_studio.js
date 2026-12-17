@@ -675,7 +675,7 @@ QUESTION OBJECT — METADATA FIELDS:
 ${unitRule}
 ${membershipRule}
 ${yearRule}
-- topic: string
+- topic: concise 2-5 word string (renders directly as the module-tinted pill next to Q#)
 - stimulusId: string (reference to a shared stimulus)
 - options: array (required for mcq and multi_select)
 - source: object with pdf, page, qno and order fields. qno preserves the printed question label; order is a unique positive integer giving its exact position in the complete paper.
@@ -683,14 +683,21 @@ ${yearRule}
 
 BLOCK TYPES (used in body, explanation, option bodies):
 - Text: {"type":"text","value":"Prose text with $x^2$ inline."}
-- Math: {"type":"math","latex":"x^2","display":true}  — for standalone formulas; escape backslashes properly in JSON LaTeX
-- Code: {"type":"code","language":"python","value":"print(42)"}  — preserve indentation
-- Table: {"type":"table","header":true,"rows":[["Col1","Col2"],["val1","val2"]]}  — all cells are strings
+  - Ordinary I./II./III. question statements: one line per statement without "::" (renders in statement box).
+  - Numbered theorem/definition reference sheets inside a stimulus: one entry per line using "1. Short Title :: Statement text with optional $$...$$ display math" (renders as airy definition cards).
+- Math: {"type":"math","latex":"x^2","display":true}  — for standalone formulas; never wrap $$ inside latex; escape backslashes properly in JSON LaTeX (e.g., \\frac{a}{b})
+- Code: {"type":"code","language":"python","value":"print(42)"}  — preserve indentation; for 2-3 side-by-side algorithms, precede each code block with a short label text block ("I", "II", "III")
+- Table: {"type":"table","header":true,"rows":[["Col1","Col2"],["val1","val2"]]}  — all cells are strings; inline $...$ math is allowed
 - Image: {"type":"image","assetId":"my_figure"}  — asset must exist in pack-level images registry
-- Image registry entry example: "my_figure":{"src":"my_figure.png","alt":"Figure description","sourcePage":1}. This is a crop reference, never a remote URL.
+- Image registry entry example: "my_figure":{"src":"my_figure.png","alt":"Neutral figure description","sourcePage":1}. This is a crop reference, never a remote URL. Keep alt neutral so it does not spoil the answer.
 - Shared stimulus example: "shared_figure":{"images":["my_figure"]}; a question may then use "stimulusId":"shared_figure". Every referenced assetId must exist in images.
 - NEVER convert flowcharts, circuit diagrams, or complex figures into text or pseudocode. You MUST use an Image block.
+- Do NOT emit interactive playground blocks for standard v1 uploads (playgrounds are gated off in v1); use image blocks for all diagrams.
 - There is NO html block type. Never output type "html" or raw HTML.
+
+LIVE STUDIO LAYOUT RULES:
+- Split layout: for a standalone question (no stimulusId) with one primary image, code, or table block, place it first or last in body so the player shows it on the left beside the question and options on the right.
+- Visual diagram MCQ options: when choices are diagrams, curves, or waveforms, each option's body must contain ONLY {"type":"image","assetId":"..."}. NEVER add descriptive text subtext or shape hints unless literally printed beside the option on the source paper.
 
 OPTIONS (required for mcq and multi_select):
 [
@@ -700,7 +707,7 @@ OPTIONS (required for mcq and multi_select):
 
 ANSWER MODES:
 - single (for mcq): {"mode":"single","value":"b"}  — value is one option label
-- multiple (for multi_select): {"mode":"multiple","value":["a","c"],"matchMode":"all"}
+- multiple (for multi_select): {"mode":"multiple","value":["a","c"]}  — exact option-label set; do not add matchMode to mode multiple
 - numeric exact: {"mode":"numeric","value":3.14,"tolerance":0}
   - Exact answers: tolerance 0. Nonzero tolerance only when explicitly approximate.
   - For approximate values only, use toleranceType "absolute" or "relative" as justified by the source.
@@ -738,11 +745,11 @@ VALIDATION CHECKLIST (check before outputting):
 ✓ Every question has id, type, numeric unit, body, answer, explanation, and status
 ✓ Every newly generated question has exactly two nonempty hints, each at most 500 characters
 ✓ Every question has a numeric unit from the selected semester/module placement; no "unknown" placeholder
-✓ MCQ/multi_select options have labels and block-array bodies
-✓ single/multiple answer labels match option labels
+✓ MCQ/multi_select options have labels and block-array bodies; visual diagram options contain only the image block with zero leaked subtext
+✓ single/multiple answer labels match option labels (no matchMode on multiple)
 ✓ numeric/text arrays with 2+ values include matchMode
 ✓ manual/self_mark values are null
-✓ Image assetIds used by blocks exist in pack-level images registry`;
+✓ Image assetIds used by blocks exist in pack-level images registry, and standalone math blocks do not wrap $$ inside latex`;
   }
 
   function getChunkInstruction(setup, chunk, catalog) {

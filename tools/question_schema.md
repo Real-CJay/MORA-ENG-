@@ -174,6 +174,57 @@ Blocks are used in question body, explanation, option body, and stimulus body.
 
 There is no `html` block type. Do not add one. Legacy raw HTML in old `exp` fields is handled separately by a future adapter and must not become a first-class schema escape hatch.
 
+## Live Studio Layout & Authoring Rules
+
+The live Mora Quiz V2 renderer (`js/question_renderer.js`) reads standard schema v2 blocks and applies structured studio layouts automatically. Follow these authoring rules so packs render cleanly without custom UI code:
+
+### 1. Side-by-side split layout (figures, code, tables, stimuli)
+
+- For a standalone question (no `stimulusId`) with one primary `image`, `code`, or `table` reference, place that block **first** or **last** in `body`. The live player automatically places it in the left column and displays the question stem and options on the right simultaneously (in both Practice Mode and standalone Exam Mode cards).
+- For figures, code snippets, tables, or passages shared across multiple questions, put the shared content in pack-level `stimuli` and link each question with `stimulusId`. In Practice Mode the stimulus opens in the left split pane; in Exam Mode, 2+ consecutive questions sharing the same `stimulusId` automatically group inside one sticky left-reference panel.
+- Keep interleaved or multi-figure layouts in their exact authored block order; do not split a single diagram into redundant blocks.
+
+### 2. Visual diagram MCQ options (zero descriptive subtext)
+
+When MCQ choices are diagrams, curves, waveforms, or circuits, each option's `body` must contain **only** its `image` block:
+
+```json
+{
+  "options": [
+    { "label": "a", "body": [{ "type": "image", "assetId": "q13_opt_a" }] },
+    { "label": "b", "body": [{ "type": "image", "assetId": "q13_opt_b" }] }
+  ]
+}
+```
+
+- **Do not add descriptive subtext** summarizing curve shapes, features, or hints inside `option.body` unless that text is literally printed beside the option in the source paper.
+- Keep each option asset's `images[assetId].alt` neutral (e.g., `"Option A diagram for Q13"`) so alt text does not spoil the answer.
+- The live renderer automatically lays visual-only options in a responsive 2-column (or 3-column wide Exam) card grid with a dedicated corner zoom button that inspects the diagram without interfering with answer selection.
+
+### 3. Numbered theorem & definition sheets vs statement lists
+
+- **Reference / definition sheets (`1. Title :: body`)**: Inside a `stimulus` (or reference sheet) containing 2+ numbered definitions, theorems, or formulas, put one entry per line in a `text` block using `N. Short Title :: Statement text` (inline `$...$` and display `$$...$$` math supported):
+
+```json
+{
+  "type": "text",
+  "value": "Use the definitions below:\n1. Inner Product :: For vectors $u, v \\in \\mathbb{R}^n$, $$\\langle u, v \\rangle = \\sum_{i=1}^n u_i v_i$$\n2. Euclidean Norm :: Defined as $$\\|u\\| = \\sqrt{\\langle u, u \\rangle}$$"
+}
+```
+
+  The live renderer automatically renders these as airy white definition cards with numbered badges, concept titles, and bordered KaTeX display-math boxes.
+- **Question statement boxes (`I.`, `II.`, `III.` or `1.`, `2.`, `3.`)**: Inside `question.body`, write ordinary statements on separate lines **without** `::` (e.g., `I. ...`, `II. ...`, `III. ...`). The live renderer groups them into a clean `.mora-statement-box`.
+
+### 4. Side-by-side code comparison grids
+
+When a question compares 2 or 3 code/pseudocode snippets, place short label `text` blocks (`"I"`, `"II"`, `"III"` or `"Algorithm I"`, `"Algorithm II"`) immediately before each `code` block in `question.body`. The live renderer displays them in a responsive 2-column or 3-column comparison grid.
+
+### 5. Concise badge metadata & KaTeX hygiene
+
+- Keep `topic` concise (2–5 words, e.g. `"Materials Selection"`, `"Bending Moment Diagrams"`) — it renders directly as the calm module-tinted pill next to `Q#`.
+- Use standalone `{"type":"math","latex":"...","display":true}` blocks for display equations (do not wrap `$$` inside `math.latex`), and `$...$` / `\( ... \)` for inline math inside `text` and `table` cells. Always escape JSON backslashes (`\\frac{a}{b}`).
+- Interactive `playground` blocks remain schema-valid but are **gated off for v1 launch** — omit `playground` blocks for standard v1 packs and supply `image` assets (cropped PNG or standalone SVG) instead unless explicitly requested.
+
 ## Answer Modes
 
 ### Single
