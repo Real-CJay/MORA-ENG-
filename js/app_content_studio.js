@@ -1333,9 +1333,151 @@ If all units can be assigned from the source, return corrected complete JSON onl
     const right = el('div');
     right.className = 'studio-crop-checklist';
 
+    const directImportBar = el('div');
+    directImportBar.className = 'studio-crop-direct-import';
+    directImportBar.style.cssText = 'display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 12px;';
+    const imgFileInput = el('input');
+    imgFileInput.type = 'file';
+    imgFileInput.multiple = true;
+    imgFileInput.accept = 'image/png,image/jpeg,image/webp,image/svg+xml,.svg';
+    imgFileInput.setAttribute('aria-label', 'Import pre-made image files');
+    imgFileInput.style.display = 'none';
+    const importStatus = el('span', '');
+    importStatus.className = 'studio-subcopy';
+    importStatus.style.cssText = 'font-size:12px; color:#52525b;';
+    const importImagesBtn = btn('Import image files (.png, .svg)', () => imgFileInput.click());
+
+    const readPngBounds = async blob => {
+      try {
+        const buf = await blob.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        if (bytes.length >= 24 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+          const dv = new DataView(buf);
+          const width = dv.getUint32(16, false);
+          const height = dv.getUint32(20, false);
+          if (width > 0 && height > 0) return { blob, width, height };
+        }
+      } catch (_) {}
+      return null;
+    };
+
+    const prepareSvgBlob = async file => {
+      const raw = await file.text();
+      const openMatch = /<svg\b([^>]*)>/i.exec(raw);
+      if (!openMatch) throw new Error('Invalid SVG file.');
+      const attrs = openMatch[1];
+      let width = 0, height = 0;
+      const vbMatch = /\bviewBox\s*=\s*["']([^"']+)["']/i.exec(attrs);
+      if (vbMatch) {
+        const parts = vbMatch[1].trim().split(/[\s,]+/).map(Number);
+        if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+          width = Math.round(parts[2]);
+          height = Math.round(parts[3]);
+        }
+      }
+      if (!width || !height) {
+        const wMatch = /\bwidth\s*=\s*["']\s*([0-9.]+)(?:px)?\s*["']/i.exec(attrs);
+        const hMatch = /\bheight\s*=\s*["']\s*([0-9.]+)(?:px)?\s*["']/i.exec(attrs);
+        if (wMatch && hMatch) {
+          width = Math.round(Number(wMatch[1]));
+          height = Math.round(Number(hMatch[1]));
+        }
+      }
+      if (!width || !height) { width = 640; height = 360; }
+      let normalizedAttrs = attrs;
+      if (!/\bxmlns\s*=/i.test(normalizedAttrs)) normalizedAttrs += ' xmlns="http://www.w3.org/2000/svg"';
+      normalizedAttrs = normalizedAttrs
+        .replace(/\s+width\s*=\s*["'][^"']*["']/gi, '')
+        .replace(/\s+height\s*=\s*["'][^"']*["']/gi, '');
+      const cleanSvg = raw.slice(0, openMatch.index) + `<svg${normalizedAttrs} width="${width}" height="${height}">` + raw.slice(openMatch.index + openMatch[0].length);
+      return { blob: new Blob([cleanSvg], { type: 'image/svg+xml;charset=utf-8' }), width, height };
+    };
+
+    const normalizeUploadedImage = async file => {
+      const isPng = file.type === 'image/png' || /\.png$/i.test(file.name || '');
+      const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '');
+      if (isPng) {
+        const direct = await readPngBounds(file);
+        if (direct && direct.width <= 4096 && direct.height <= 4096 && direct.blob.size <= 2097152) return direct;
+      }
+      if (typeof Image !== 'function') throw new Error('Image decoding is unavailable in this browser.');
+      const svgPrepared = isSvg ? await prepareSvgBlob(file) : null;
+      const sourceBlob = svgPrepared ? svgPrepared.blob : file;
+      const tempUrl = URL.createObjectURL(sourceBlob);
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const node = new Image();
+          node.onload = () => resolve(node);
+          node.onerror = () => reject(new Error('Could not decode ' + (file.name || 'image')));
+          node.src = tempUrl;
+        });
+        const baseW = (svgPrepared && svgPrepared.width) || img.naturalWidth || img.width;
+        const baseH = (svgPrepared && svgPrepared.height) || img.naturalHeight || img.height;
+        if (!baseW || !baseH) throw new Error('Image dimensions could not be determined.');
+        let outW = baseW, outH = baseH, pad = 0;
+        if (isSvg) {
+          const maxDim = Math.max(baseW, baseH, 1);
+          const scale = maxDim > 3200 ? (3200 / maxDim) : Math.min(2, Math.max(1, Math.floor(3200 / maxDim)));
+          pad = Math.round(12 * scale);
+          outW = Math.min(4096, Math.round(baseW * scale) + pad * 2);
+          outH = Math.min(4096, Math.round(baseH * scale) + pad * 2);
+        }
+        if (outW > 4096 || outH > 4096 || outW * outH > 16000000) throw new Error('Image dimensions exceed 4096px limit.');
+        const c = document.createElement('canvas');
+        c.width = outW; c.height = outH;
+        const ctx = c.getContext('2d');
+        if (isSvg && typeof ctx.fillRect === 'function') {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, outW, outH);
+        }
+        ctx.drawImage(img, pad, pad, outW - pad * 2, outH - pad * 2);
+        const pngBlob = await new Promise((resolve, reject) => c.toBlob(b => b ? resolve(b) : reject(new Error('PNG conversion failed')), 'image/png'));
+        if (pngBlob.size > 2097152) throw new Error('Converted PNG exceeds 2 MiB limit.');
+        return { blob: pngBlob, width: outW, height: outH };
+      } finally {
+        URL.revokeObjectURL(tempUrl);
+      }
+    };
+
+    imgFileInput.addEventListener('change', async e => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (!files.length || working(s) || !current(s)) return;
+      const sourcePack = s.mergedPack;
+      const byLowerId = new Map(required.map(r => [r.assetId.toLowerCase(), r.assetId]));
+      let matched = 0;
+      const unmatched = [];
+      for (const file of files) {
+        const stem = String(file.name || '').replace(/\.[^.]+$/, '').trim().toLowerCase();
+        let targetId = byLowerId.get(stem) || '';
+        if (!targetId && files.length === 1 && assignSelect.value) targetId = assignSelect.value;
+        if (!targetId) { unmatched.push(file.name || 'unnamed'); continue; }
+        try {
+          const normalized = await normalizeUploadedImage(file);
+          if (!current(s) || s.mergedPack !== sourcePack) return;
+          invalidateUpload(s);
+          const url = URL.createObjectURL(normalized.blob);
+          for (const crop of s.crops) if (crop.assetId === targetId) URL.revokeObjectURL(crop.url);
+          s.crops = s.crops.filter(c => c.assetId !== targetId);
+          s.crops.push({ assetId: targetId, blob: normalized.blob, url, width: normalized.width, height: normalized.height });
+          matched++;
+        } catch (err) {
+          unmatched.push(`${file.name || targetId} (${err.message})`);
+        }
+      }
+      const missing = required.find(r => !s.crops.some(c => c.assetId === r.assetId));
+      if (missing) assignSelect.value = missing.assetId;
+      importStatus.textContent = unmatched.length
+        ? `Matched ${matched} image(s). Skipped: ${unmatched.slice(0, 4).join(', ')}${unmatched.length > 4 ? '…' : ''}`
+        : `Matched ${matched} image(s).`;
+      renderChecklist();
+      scheduleWorkspace(s);
+    });
+    directImportBar.append(importImagesBtn, imgFileInput, importStatus);
+
     const renderChecklist = () => {
       right.replaceChildren();
-      right.append(el('h4', 'Required Images'));
+      right.append(el('h4', 'Required Images'), directImportBar);
       let allDone = true;
       required.forEach(r => {
         const item = el('div');

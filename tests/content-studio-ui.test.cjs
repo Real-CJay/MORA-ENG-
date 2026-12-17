@@ -423,3 +423,60 @@ test('Studio upload timeout exposes an explicit retry and never starts another o
  u.click('Upload Private Draft');await settle(u.host,'Request timed out');assert.equal(u.calls.length,1);
  assert.ok(text(u.host).includes('Retry same draft'));u.c.MoraContentStudio.close();release();await u.drain();
 });
+test('Tab 4 batch image import matches pre-made PNG filenames to required assetIds without PDF cropping',async()=>{
+ const u=ui();await u.assemble(pack=>{
+  pack.images.fig_alpha={src:'fig_alpha.png'};pack.images.fig_beta={src:'fig_beta.png'};
+  pack.questions[0].body.push({type:'image',assetId:'fig_alpha'});
+  pack.questions[0].options[0].body=[{type:'image',assetId:'fig_beta'}];
+ });
+ u.click('Merge & Save to Studio');u.click('4. Guided Cropping');
+ const imgInput=all(u.host).find(x=>x.tag==='input'&&x.type==='file'&&x['aria-label']==='Import pre-made image files');
+ assert.ok(imgInput,'Direct PNG import file input missing');
+ const makePng=(w,h)=>{const b=new Uint8Array(24);b.set([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a],0);const dv=new DataView(b.buffer);dv.setUint32(16,w,false);dv.setUint32(20,h,false);return b;};
+ const f1=new File([makePng(640,320)],'fig_alpha.png',{type:'image/png'});
+ const f2=new File([makePng(400,200)],'FIG_BETA.png',{type:'image/png'});
+ imgInput.files=[f1,f2];
+ await imgInput.handlers.change[0]({target:imgInput});
+ assert.match(text(u.host),/All images cropped/);
+ assert.match(text(u.host),/Matched 2 image\(s\)/);
+ u.c.MoraContentStudio.close();
+});
+test('Tab 4 batch image import accepts .svg files and safely rasterizes them to crisp 2x PNG via canvas',async()=>{
+ const u=ui();await u.assemble(pack=>{
+  pack.images.beam_fig={src:'beam_fig.png'};
+  pack.questions[0].body.push({type:'image',assetId:'beam_fig'});
+ });
+ u.click('Merge & Save to Studio');u.click('4. Guided Cropping');
+ const imgInput=all(u.host).find(x=>x.tag==='input'&&x.type==='file'&&x['aria-label']==='Import pre-made image files');
+ assert.ok(imgInput,'Direct image import file input missing');
+ assert.match(imgInput.accept,/image\/svg\+xml/);
+ const canvases=[];const origCreate=u.c.document.createElement;
+ u.c.document.createElement=tag=>{
+  const node=origCreate(tag);
+  if(tag==='canvas'){
+   const origCtx=node.getContext;
+   node.getContext=type=>{
+    const ctx=origCtx.call(node,type);
+    ctx.fillRect=(...args)=>{node.filled=args;};
+    return ctx;
+   };
+   canvases.push(node);
+  }
+  return node;
+ };
+ u.c.Image=class FakeImage{
+  set src(val){this._src=val;this.naturalWidth=320;this.naturalHeight=160;queueMicrotask(()=>this.onload?.());}
+  get src(){return this._src;}
+ };
+ const svgFile=new File(['<svg viewBox="0 0 320 160"><line x1="0" y1="80" x2="320" y2="80" stroke="#000"/></svg>'],'beam_fig.svg',{type:'image/svg+xml'});
+ imgInput.files=[svgFile];
+ await imgInput.handlers.change[0]({target:imgInput});
+ assert.match(text(u.host),/All images cropped/);
+ assert.match(text(u.host),/Matched 1 image\(s\)/);
+ const raster=canvases.at(-1);
+ assert.ok(raster,'SVG should be drawn onto an offscreen canvas');
+ assert.equal(raster.width,688,'320px SVG should rasterize at 2x + 24px padding on each side');
+ assert.equal(raster.height,368,'160px SVG should rasterize at 2x + 24px padding on each side');
+ assert.deepEqual(raster.filled,[0,0,688,368],'SVG rasterization should paint a crisp white background');
+ u.c.MoraContentStudio.close();
+});
