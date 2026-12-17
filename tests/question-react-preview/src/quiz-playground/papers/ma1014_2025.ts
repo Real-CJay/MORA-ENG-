@@ -1,12 +1,12 @@
 import type { PlaygroundQuestion } from '../types';
 
 const SECTION_A_DEFINITIONS =
-  '<strong>Some useful definitions and theorems (p. 3):</strong><br>' +
-  '1. $f$ is sequentially continuous at $a$ iff for all sequences $x_n$ converging to $a$, $f(x_n)$ converges to $f(a)$.<br>' +
-  '2. $f$ is uniformly continuous on $A$ iff $\\forall \\varepsilon > 0\\;\\exists \\delta > 0\\;\\forall x, y \\in A;\\; |x - y| < \\delta \\Rightarrow |f(x) - f(y)| < \\varepsilon$.<br>' +
-  '3. $f$ is Lipschitz continuous on $A$ iff $\\exists L \\ge 0\\;\\forall x, y \\in A;\\; |f(x) - f(y)| \\le L|x - y|$.<br>' +
-  '4. $u_n(x)$ is uniformly converging to $u(x)$ on $A$ iff $\\forall \\varepsilon > 0\\;\\exists N \\in \\mathbb{Z}^+\\;\\forall n \\in \\mathbb{Z}^+;\\; n > N \\Rightarrow |u_n(x) - u(x)| < \\varepsilon$.<br>' +
-  '5. <strong>Raabe’s test:</strong> Let $u_n > 0$ and $\\lim_{n\\to\\infty} n\\left(\\frac{u_n}{u_{n+1}} - 1\\right) = L$. If $L > 1$ the series $\\sum_{n=1}^{\\infty} u_n$ converges and, if $L < 1$ the series $\\sum_{n=1}^{\\infty} u_n$ diverges.';
+  'Some useful definitions and theorems (p. 3)\n' +
+  '1. Sequential continuity :: $f$ is sequentially continuous at $a$ iff for all sequences $x_n$ converging to $a$, $f(x_n)$ converges to $f(a)$.\n' +
+  '2. Uniform continuity :: $f$ is uniformly continuous on $A$ iff $$\\forall \\varepsilon > 0\\;\\exists \\delta > 0\\;\\forall x, y \\in A;\\quad |x - y| < \\delta \\implies |f(x) - f(y)| < \\varepsilon$$\n' +
+  '3. Lipschitz continuity :: $f$ is Lipschitz continuous on $A$ iff $$\\exists L \\ge 0\\;\\forall x, y \\in A;\\quad |f(x) - f(y)| \\le L|x - y|$$\n' +
+  '4. Uniform convergence :: $u_n(x)$ is uniformly converging to $u(x)$ on $A$ iff $$\\forall \\varepsilon > 0\\;\\exists N \\in \\mathbb{Z}^+\\;\\forall n \\in \\mathbb{Z}^+;\\quad n > N \\implies |u_n(x) - u(x)| < \\varepsilon$$\n' +
+  '5. Raabe’s test :: Let $u_n > 0$ and $$\\lim_{n\\to\\infty} n\\left(\\frac{u_n}{u_{n+1}} - 1\\right) = L$$ If $L > 1$ the series $\\sum_{n=1}^{\\infty} u_n$ converges, and if $L < 1$ the series $\\sum_{n=1}^{\\infty} u_n$ diverges.';
 
 export const MA1014_2025_QUESTIONS: PlaygroundQuestion[] = [
   // ============================================================================

@@ -641,15 +641,9 @@ export const MT1023_2025_QUESTIONS: PlaygroundQuestion[] = [
     diagramLabel: 'Figure 3 · Cubic Unit Cell ABCDEFGH',
     diagramAlt:
       'Cubic unit cell ABCDEFGH with origin at H, x-axis along HA, y-axis along HC, z-axis along HE, and midpoints P on EF, Q on DG, R on CB, and S on HA.',
-    givenData: ['Origin $H(0,0,0)$', '$P(\\frac{1}{2},0,1),\\; Q(\\frac{1}{2},1,1),\\; R(\\frac{1}{2},1,0),\\; S(\\frac{1}{2},0,0)$', 'Simple Cubic: $a = 2R$'],
+    givenData: ['Origin $H(0,0,0)$', '$P(\\frac{1}{2},0,1),\\; Q(\\frac{1}{2},1,1),\\; R(\\frac{1}{2},1,0),\\; S(\\frac{1}{2},0,0)$'],
     text: 'Appearance of plane PQRS of simple cubic structure will be',
-    opts: [
-      '(i) Single large circle centered in the square',
-      '(ii) Four semicircles centered on the four edge midpoints',
-      '(iii) Four quarter-circles centered at the four corners',
-      '(iv) Empty square (no atomic cross-sections)',
-      '(v) Center circle touching four corner quarter-circles'
-    ],
+    opts: ['(i)', '(ii)', '(iii)', '(iv)', '(v)'],
     optDiagrams: [
       'mt24-q26-opt1',
       'mt24-q26-opt2',
@@ -814,13 +808,7 @@ export const MT1023_2025_QUESTIONS: PlaygroundQuestion[] = [
     section: 'Multiple Choice · Q32–Q35',
     layoutTag: 'Visual Options · 14 Bravais Lattices',
     text: 'In the following unit cell types, which cell does not exist in reality?',
-    opts: [
-      '(i) Vertical square-base prism with 8 corner points',
-      '(ii) Slanted prism with 8 corner points and top & bottom face centers',
-      '(iii) Rectangular prism with 8 corner points and all 6 face centers',
-      '(iv) Rectangular prism with 8 corner points and 4 face centers (top, bottom, left, right)',
-      '(v) Vertical square-base prism with 8 corner points and 1 body center'
-    ],
+    opts: ['(i)', '(ii)', '(iii)', '(iv)', '(v)'],
     optDiagrams: [
       'mt24-q32-opt1',
       'mt24-q32-opt2',

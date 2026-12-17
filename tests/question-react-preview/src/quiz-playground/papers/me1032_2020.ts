@@ -255,13 +255,7 @@ export const ME1032_2020_QUESTIONS: PlaygroundQuestion[] = [
     diagramAlt: 'Simply supported 8 m beam AB carrying a uniformly distributed load over its left 4 m span, hand-corrected from 4 kN/m to 8 kN/m on the original paper.',
     givenData: Q7_9_GIVEN,
     text: 'Which diagram best describes the bending moment variation in beam AB (described in Q.7) in Figure Q.(7-9)? (Note: Bending Moment at any distance along the beam is the height of the shaded area at that distance.)',
-    opts: [
-      'Diagram (A) — parabolic left half peaking at x = 3 m, linear right half',
-      'Diagram (B) — linear left half, parabolic right half peaking right of center',
-      'Diagram (C) — sign-reversing S-curve crossing zero at midspan',
-      'Diagram (D) — piecewise linear triangle with sharp vertex',
-      'Diagram (E) — concave-inward downward cusp'
-    ],
+    opts: ['(A)', '(B)', '(C)', '(D)', '(E)'],
     optDiagrams: ['me19-q9-a', 'me19-q9-b', 'me19-q9-c', 'me19-q9-d', 'me19-q9-e'],
     ans: 0,
     hints: [
@@ -368,13 +362,7 @@ export const ME1032_2020_QUESTIONS: PlaygroundQuestion[] = [
     diagramAlt: 'Simply supported 8 m beam AB carrying 5 kN/m downward UDL with a 60 kNm counter-clockwise end moment at A and a 40 kNm counter-clockwise end moment at B.',
     givenData: ['Span $L = 8\\text{ m}$', 'UDL $w = 5\\text{ kN/m}$', 'Left end $A$: $60\\text{ kNm}$ CCW', 'Right end $B$: $40\\text{ kNm}$ CCW', 'Hogging positive (above baseline)'],
     text: 'What is the likely bending moment distribution for the simply supported beam, with a uniformly distributed load and unequal point moments at its ends, as shown in Figure Q.13. (Hogging moments are considered positive and drawn above the baseline).',
-    opts: [
-      'Diagram (A) — piecewise linear V dipping below baseline, ending above at B',
-      'Diagram (B) — parabolic curve starting above baseline at A, crossing below baseline, ending below at B',
-      'Diagram (C) — parabolic curve staying entirely above baseline from A to B',
-      'Diagram (D) — inverted arch starting and ending below baseline',
-      'Diagram (E) — parabolic curve starting and ending above baseline, dipping below in middle'
-    ],
+    opts: ['(A)', '(B)', '(C)', '(D)', '(E)'],
     optDiagrams: ['me19-q13-a', 'me19-q13-b', 'me19-q13-c', 'me19-q13-d', 'me19-q13-e'],
     ans: 1,
     hints: [

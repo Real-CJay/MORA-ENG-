@@ -46,6 +46,83 @@ import type {
 import { PLAYGROUND_BANK, PLAYGROUND_SUBJECTS, PaperDiagram } from './papers/index';
 
 // ============================================================================
+// CALM ACCESSIBLE MODULE PALETTES (GLARE-FREE MODULAR BUTTON & BADGE STYLES)
+// ============================================================================
+
+type ModuleButtonStyle = 'soft-tint' | 'muted-deep' | 'neutral-dot' | 'hairline';
+
+interface CalmModulePalette {
+  tintBg: string;
+  tintHover: string;
+  tintBorder: string;
+  tintText: string;
+  deepSolid: string;
+  deepHover: string;
+  dot: string;
+}
+
+const CALM_MODULE_PALETTES: Record<PlaygroundSubject['id'], CalmModulePalette> = {
+  cs: {
+    tintBg: '#F4F0FF',
+    tintHover: '#EAE2FF',
+    tintBorder: '#DDD1FE',
+    tintText: '#5B21B6',
+    deepSolid: '#4E3580',
+    deepHover: '#412B6B',
+    dot: '#7C3AED'
+  },
+  'mat-sci': {
+    tintBg: '#ECFDF3',
+    tintHover: '#DCFCE7',
+    tintBorder: '#BDECCF',
+    tintText: '#166534',
+    deepSolid: '#1F633B',
+    deepHover: '#18502F',
+    dot: '#16A34A'
+  },
+  mechanics: {
+    tintBg: '#FEF9EC',
+    tintHover: '#FDF0CE',
+    tintBorder: '#EED89A',
+    tintText: '#854D0E',
+    deepSolid: '#7B5A16',
+    deepHover: '#654911',
+    dot: '#CA8A04'
+  },
+  fluid: {
+    tintBg: '#EFF6FF',
+    tintHover: '#DBEAFE',
+    tintBorder: '#C7DDFD',
+    tintText: '#1E40AF',
+    deepSolid: '#234C8A',
+    deepHover: '#1B3D70',
+    dot: '#2563EB'
+  },
+  math: {
+    tintBg: '#FEF2F0',
+    tintHover: '#FDE4DF',
+    tintBorder: '#F5CBC3',
+    tintText: '#9A3412',
+    deepSolid: '#8E3A2B',
+    deepHover: '#762F22',
+    dot: '#DC4C38'
+  },
+  electrical: {
+    tintBg: '#F0F9FF',
+    tintHover: '#E0F2FE',
+    tintBorder: '#BFE2FA',
+    tintText: '#075985',
+    deepSolid: '#17577A',
+    deepHover: '#114663',
+    dot: '#0284C7'
+  }
+};
+
+function getModulePalette(id: PlaygroundSubject['id']): CalmModulePalette {
+  return CALM_MODULE_PALETTES[id] || CALM_MODULE_PALETTES.cs;
+}
+
+// ============================================================================
 // MATH (REAL KATEX + ENGINEERING NOTATION), PARSER & EXAM PAGE BUILDER
 // ============================================================================
 
@@ -61,7 +138,7 @@ function formatMathHtml(raw: string): string {
   let out = raw.replace(/\$\$([\s\S]+?)\$\$/g, (_, expr: string) => {
     try {
       return stash(
-        `<span class="block my-2 overflow-x-auto mora-pg-hscroll">${katex.renderToString(expr.trim(), {
+        `<span class="block mt-3 mb-1 overflow-x-auto mora-pg-hscroll">${katex.renderToString(expr.trim(), {
           displayMode: true,
           throwOnError: false,
           trust: false,
@@ -131,9 +208,16 @@ function getPracticeOptionGridClass(
   hasOptDiagrams = false
 ): string {
   if (hasOptDiagrams) {
-    return 'grid gap-3 grid-cols-1 sm:grid-cols-2';
+    return 'grid gap-2.5 grid-cols-1 sm:grid-cols-2';
   }
-  if (isSplitLayout) return 'grid gap-2.5 grid-cols-1';
+  if (isSplitLayout) {
+    const maxLen = Math.max(0, ...opts.map((o) => stripLatexForLength(o).length));
+    const isEvenCount = opts.length % 2 === 0;
+    if (isEvenCount && maxLen <= 18) {
+      return 'grid gap-2 grid-cols-1 sm:grid-cols-2';
+    }
+    return 'grid gap-2 grid-cols-1';
+  }
 
   const hasMatrix = opts.some((o) => /\\begin\{[pv]matrix\}/.test(o));
   const maxLen = Math.max(0, ...opts.map((o) => stripLatexForLength(o).length));
@@ -150,9 +234,16 @@ function getPracticeOptionGridClass(
 
 function getExamOptionGridClass(opts: string[], isNarrowCard: boolean, hasOptDiagrams = false): string {
   if (hasOptDiagrams) {
-    return isNarrowCard ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5';
+    return isNarrowCard
+      ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5'
+      : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5';
   }
-  if (isNarrowCard) return 'grid grid-cols-1 gap-2.5';
+  if (isNarrowCard) {
+    const maxLen = Math.max(0, ...opts.map((o) => stripLatexForLength(o).length));
+    const isEvenCount = opts.length % 2 === 0;
+    if (isEvenCount && maxLen <= 18) return 'grid grid-cols-1 sm:grid-cols-2 gap-2';
+    return 'grid grid-cols-1 gap-2';
+  }
   const maxLen = Math.max(0, ...opts.map((o) => stripLatexForLength(o).length));
   const isEvenCount = opts.length % 2 === 0;
   if (isEvenCount && maxLen <= 46) return 'grid grid-cols-1 sm:grid-cols-2 gap-2.5';
@@ -234,13 +325,7 @@ function parseQuestionText(
 
   const nonEmptyLines = nonStmtLines.map((l) => l.trim()).filter(Boolean);
 
-  if (nonEmptyLines.length >= 2 && statements.length > 0) {
-    lead = nonEmptyLines.slice(0, -1).join(' ');
-    prompt = nonEmptyLines[nonEmptyLines.length - 1];
-    return { lead, prompt, code, expressionBox, statements };
-  }
-
-  if (nonEmptyLines.length >= 2 && statements.length === 0) {
+  if (nonEmptyLines.length >= 2) {
     lead = nonEmptyLines.slice(0, -1).join(' ');
     prompt = nonEmptyLines[nonEmptyLines.length - 1];
     return { lead, prompt, code, expressionBox, statements };
@@ -287,6 +372,49 @@ function collectQuestionDiagrams(
 
 function getQuestionNumberBadge(q: PlaygroundQuestion, idx: number): string {
   return q.numberLabel || `Q${idx + 1}`;
+}
+
+type ExamPageToken = { type: 'page'; index: number } | { type: 'ellipsis'; key: string };
+
+/**
+ * Shopping-site rotating / sliding window pagination:
+ * Always keeps first page, last page, and the active page centered cleanly in view
+ * with ellipsis gaps so pills never clip off the right edge.
+ */
+function buildExamPageTokens(totalPages: number, currentIdx: number): ExamPageToken[] {
+  if (totalPages <= 5) {
+    return Array.from({ length: totalPages }, (_, i) => ({ type: 'page', index: i }));
+  }
+  const last = totalPages - 1;
+  if (currentIdx <= 2) {
+    return [
+      { type: 'page', index: 0 },
+      { type: 'page', index: 1 },
+      { type: 'page', index: 2 },
+      { type: 'page', index: 3 },
+      { type: 'ellipsis', key: 'el-r' },
+      { type: 'page', index: last }
+    ];
+  }
+  if (currentIdx >= last - 2) {
+    return [
+      { type: 'page', index: 0 },
+      { type: 'ellipsis', key: 'el-l' },
+      { type: 'page', index: last - 3 },
+      { type: 'page', index: last - 2 },
+      { type: 'page', index: last - 1 },
+      { type: 'page', index: last }
+    ];
+  }
+  return [
+    { type: 'page', index: 0 },
+    { type: 'ellipsis', key: 'el-l' },
+    { type: 'page', index: currentIdx - 1 },
+    { type: 'page', index: currentIdx },
+    { type: 'page', index: currentIdx + 1 },
+    { type: 'ellipsis', key: 'el-r' },
+    { type: 'page', index: last }
+  ];
 }
 
 interface ExamBlock {
@@ -416,29 +544,29 @@ function PythonCodeCard({
   const lines = code.split('\n');
   return (
     <div
-      className={`rounded-2xl overflow-hidden border border-[rgba(0,0,0,0.08)] bg-[#F8F8F8] flex flex-col justify-start items-stretch ${
+      className={`rounded-2xl overflow-hidden border border-[#E4E4E7] bg-[#FBFBFB] flex flex-col justify-start items-stretch ${
         fullHeight ? 'h-full' : ''
       }`}
     >
-      <div className="px-4 py-2.5 bg-white border-b border-[rgba(0,0,0,0.06)] flex items-center justify-between flex-shrink-0">
+      <div className="px-4 py-2 bg-white border-b border-[#EFEFF1] flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-2">
-          <Terminal className="w-3.5 h-3.5 text-[#009B2B]" />
-          <span className="text-xs font-normal tracking-wide text-[rgba(0,0,0,0.55)]">code</span>
+          <Terminal className="w-3.5 h-3.5 text-[#52525B]" />
+          <span className="text-xs font-normal tracking-wide text-[#71717A]">code</span>
         </div>
         {onCopy ? (
           <button
             type="button"
             onClick={() => onCopy(code)}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#F8F8F8] hover:bg-[rgba(0,0,0,0.06)] border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[#140404] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#FAFAFB] hover:bg-[#F4F4F5] border border-[#E4E4E7] text-[11px] font-medium text-[#3F3F46] transition-colors cursor-pointer"
           >
             {copied ? (
               <>
-                <Check className="w-3 h-3 text-[#009B2B]" />
-                <span className="text-[#009B2B]">Copied</span>
+                <Check className="w-3 h-3 text-[#16A34A]" />
+                <span className="text-[#166534]">Copied</span>
               </>
             ) : (
               <>
-                <Copy className="w-3 h-3 text-[rgba(0,0,0,0.55)]" />
+                <Copy className="w-3 h-3 text-[#71717A]" />
                 <span>Copy</span>
               </>
             )}
@@ -446,7 +574,7 @@ function PythonCodeCard({
         ) : null}
       </div>
 
-      <div className="px-4 py-3.5 font-mono font-normal text-[13px] leading-relaxed overflow-x-auto mora-pg-hscroll bg-[#F8F8F8] text-left flex-1 flex flex-col justify-start items-start">
+      <div className="px-4 py-3 font-mono font-normal text-[13px] leading-[1.6] overflow-x-auto mora-pg-hscroll bg-[#FBFBFB] text-left flex-1 flex flex-col justify-start items-start">
         {lines.map((line, i) => {
           const commentIdx = line.indexOf('#');
           const codeSeg = commentIdx !== -1 ? line.slice(0, commentIdx) : line;
@@ -457,28 +585,28 @@ function PythonCodeCard({
 
           return (
             <div key={i} className="flex items-start gap-3.5 py-0.5 w-full">
-              <span className="w-5 text-right text-[rgba(0,0,0,0.3)] select-none text-xs pt-0.5 flex-shrink-0 tabular-nums">
+              <span className="w-5 text-right text-[#A1A1AA] select-none text-xs pt-0.5 flex-shrink-0 tabular-nums">
                 {i + 1}
               </span>
-              <span className="whitespace-pre text-[#140404]">
+              <span className="whitespace-pre text-[#3F3F46]">
                 {parts.map((tok, tIdx) => {
                   if (!tok) return null;
-                  if (/^["']/.test(tok)) return <span key={tIdx} className="text-[#059669]">{tok}</span>;
+                  if (/^["']/.test(tok)) return <span key={tIdx} className="text-[#0F766E]">{tok}</span>;
                   if (
                     /^(def|class|return|if|elif|else|for|in|while|and|or|not|True|False|None|try|except|with|as|pass|break|continue|self|match|case|global|BEGIN|END|IF|ENDIF|RETURN|WHILE|ENDWHILE|REPEAT|UNTIL|FOR|TO|ENDFOR|INPUT|OUTPUT)$/.test(
                       tok
                     )
                   ) {
-                    return <span key={tIdx} className="text-[#7C3AED] font-medium">{tok}</span>;
+                    return <span key={tIdx} className="text-[#6D28D9] font-medium">{tok}</span>;
                   }
                   if (/^(len|range|print|type|int|str|list|open|input)$/.test(tok)) {
-                    return <span key={tIdx} className="text-[#2563EB]">{tok}</span>;
+                    return <span key={tIdx} className="text-[#1D4ED8]">{tok}</span>;
                   }
-                  if (/^\d+(?:\.\d+)?$/.test(tok)) return <span key={tIdx} className="text-[#008A5E]">{tok}</span>;
-                  if (/^([<>!=]=|[+\-*/%]=?)$/.test(tok)) return <span key={tIdx} className="text-[#DC2626]">{tok}</span>;
+                  if (/^\d+(?:\.\d+)?$/.test(tok)) return <span key={tIdx} className="text-[#047857]">{tok}</span>;
+                  if (/^([<>!=]=|[+\-*/%]=?)$/.test(tok)) return <span key={tIdx} className="text-[#B91C1C]">{tok}</span>;
                   return <React.Fragment key={tIdx}>{tok}</React.Fragment>;
                 })}
-                {commentSeg ? <span className="text-[rgba(0,0,0,0.42)] italic">{commentSeg}</span> : null}
+                {commentSeg ? <span className="text-[#71717A] italic">{commentSeg}</span> : null}
               </span>
             </div>
           );
@@ -488,18 +616,18 @@ function PythonCodeCard({
   );
 }
 
-function GivenDataStrip({ items, className = 'mt-3' }: { items: string[] | null | undefined; className?: string }) {
+function GivenDataStrip({ items, className = 'mt-2.5' }: { items: string[] | null | undefined; className?: string }) {
   if (!items || items.length === 0) return null;
   return (
-    <div className={`${className} rounded-xl bg-white border border-[rgba(0,0,0,0.08)] p-3`}>
-      <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[rgba(0,0,0,0.46)] mb-2">
+    <div className={`${className} rounded-xl bg-white border border-[#E4E4E7] p-3`}>
+      <div className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-[#71717A] mb-1.5">
         Given Data
       </div>
       <div className="flex flex-wrap gap-1.5">
         {items.map((item, idx) => (
           <span
             key={idx}
-            className="px-2.5 py-1 rounded-lg bg-[#F7F8FA] border border-[rgba(0,0,0,0.07)] text-[13px] font-medium text-[#140404] tabular-nums"
+            className="px-2.5 py-1 rounded-lg bg-[#FAFAFB] border border-[#E4E4E7] text-[12.5px] font-normal text-[#27272A] tabular-nums"
             dangerouslySetInnerHTML={{ __html: formatMathHtml(item) }}
           />
         ))}
@@ -510,33 +638,33 @@ function GivenDataStrip({ items, className = 'mt-3' }: { items: string[] | null 
 
 function DataTableBlock({ table, compact = false }: { table: DataTableSpec; compact?: boolean }) {
   return (
-    <div className="rounded-xl border border-[rgba(0,0,0,0.1)] overflow-hidden bg-white">
+    <div className="rounded-xl border border-[#E4E4E7] overflow-hidden bg-white">
       {table.caption ? (
-        <div className="px-3.5 py-2 bg-[#FAFAFA] border-b border-[rgba(0,0,0,0.06)] text-xs font-semibold text-[#140404]">
+        <div className="px-3.5 py-2 bg-[#FAFAFB] border-b border-[#EFEFF1] text-xs font-medium text-[#3F3F46]">
           {table.caption}
         </div>
       ) : null}
       <div className="overflow-x-auto mora-pg-hscroll">
         <table className={`w-full text-left border-collapse ${compact ? 'text-xs' : 'text-[13px]'}`}>
           <thead>
-            <tr className="bg-[#F4F4F5] border-b border-[rgba(0,0,0,0.08)]">
+            <tr className="bg-[#F4F4F5] border-b border-[#E4E4E7]">
               {table.headers.map((h, i) => (
                 <th
                   key={i}
-                  className={`${compact ? 'px-3 py-2' : 'px-3.5 py-2.5'} font-semibold text-[#140404]`}
+                  className={`${compact ? 'px-3 py-2' : 'px-3.5 py-2.5'} font-medium text-[#27272A]`}
                   dangerouslySetInnerHTML={{ __html: formatMathHtml(h) }}
                 />
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[rgba(0,0,0,0.06)]">
+          <tbody className="divide-y divide-[#F4F4F5]">
             {table.rows.map((row, rIdx) => (
-              <tr key={rIdx} className="hover:bg-[#FAFAFA]">
+              <tr key={rIdx} className="hover:bg-[#FAFAFB]">
                 {row.map((cell, cIdx) => (
                   <td
                     key={cIdx}
                     className={`${compact ? 'px-3 py-2' : 'px-3.5 py-2'} tabular-nums ${
-                      cIdx === 0 ? 'font-semibold text-[#140404]' : 'text-[#140404]/80'
+                      cIdx === 0 ? 'font-medium text-[#27272A]' : 'text-[#52525B]'
                     }`}
                     dangerouslySetInnerHTML={{ __html: formatMathHtml(cell) }}
                   />
@@ -550,50 +678,142 @@ function DataTableBlock({ table, compact = false }: { table: DataTableSpec; comp
   );
 }
 
-function ReferenceContextCard({ text, title }: { text: string; title?: string }) {
+/**
+ * Structured, reader-friendly renderer for shared context & numbered theorem/definition sheets
+ * (Fixes Tweak #8: turns dense maths theorem walls into clean, scannable cards with display math pills).
+ */
+function ReferenceContextContent({
+  text,
+  accentText = '#52525B',
+  accentBg = '#F4F4F5'
+}: {
+  text: string;
+  accentText?: string;
+  accentBg?: string;
+}) {
+  if (!text) return null;
+  const rawLines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const numberedItems: Array<{ num: string; title?: string; body: string }> = [];
+  const headerLines: string[] = [];
+
+  rawLines.forEach((line) => {
+    const match = line.match(/^(\d+)\.\s+(?:([^:]{2,42}?)\s*::\s*)?(.+)$/);
+    if (match) {
+      numberedItems.push({
+        num: match[1],
+        title: match[2]?.trim(),
+        body: match[3].trim()
+      });
+    } else if (numberedItems.length === 0) {
+      headerLines.push(line);
+    } else {
+      numberedItems[numberedItems.length - 1].body += `\n${line}`;
+    }
+  });
+
+  if (numberedItems.length >= 2) {
+    return (
+      <div className="space-y-2.5 mora-pg-calm">
+        {headerLines.length > 0 ? (
+          <div className="text-[12.5px] font-medium text-[#52525B] px-0.5">
+            {headerLines.join(' ')}
+          </div>
+        ) : null}
+        <div className="space-y-2.5">
+          {numberedItems.map((item) => (
+            <div
+              key={item.num}
+              className="mora-ref-def rounded-xl bg-white border border-[#E4E4E7] px-3.5 py-3 space-y-1.5"
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-5 h-5 rounded-md text-[11px] font-semibold flex items-center justify-center flex-shrink-0 tabular-nums"
+                  style={{ backgroundColor: accentBg, color: accentText }}
+                >
+                  {item.num}
+                </span>
+                {item.title ? (
+                  <span className="text-[13px] font-medium text-[#1F2328]">{item.title}</span>
+                ) : null}
+              </div>
+              <div
+                className="text-[13.5px] leading-[1.68] text-[#3F3F46] pl-0.5"
+                dangerouslySetInnerHTML={{ __html: formatMathHtml(item.body) }}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="text-[13.5px] leading-[1.65] text-[#3F3F46] whitespace-pre-line mora-pg-calm"
+      dangerouslySetInnerHTML={{ __html: formatMathHtml(text) }}
+    />
+  );
+}
+
+function ReferenceContextCard({
+  text,
+  title,
+  accentText,
+  accentBg
+}: {
+  text: string;
+  title?: string;
+  accentText?: string;
+  accentBg?: string;
+}) {
   if (!text) return null;
   return (
-    <div className="mb-3.5 rounded-2xl bg-[#F7F8FA] border border-[rgba(0,0,0,0.08)] px-4 py-3 text-[13.5px] leading-[1.65] text-[#140404]/85">
+    <div className="mb-3 rounded-2xl bg-[#FAFAFB] border border-[#E4E4E7] px-4 py-3">
       {title ? (
-        <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[rgba(0,0,0,0.48)] mb-1.5">
+        <div className="text-[11px] font-medium uppercase tracking-[0.05em] text-[#71717A] mb-1.5">
           {title}
         </div>
       ) : null}
-      <div
-        className="whitespace-pre-line space-y-1"
-        dangerouslySetInnerHTML={{ __html: formatMathHtml(text) }}
-      />
+      <ReferenceContextContent text={text} accentText={accentText} accentBg={accentBg} />
     </div>
   );
 }
 
 function StructuredSubPartsList({
   subParts,
-  accentHex,
+  palette,
   alreadyDisplayedDiagramIds,
   onOpenLightbox
 }: {
   subParts: StructuredSubPart[];
-  accentHex: string;
+  palette: CalmModulePalette;
   alreadyDisplayedDiagramIds: Set<string>;
   onOpenLightbox: (fig: { diagram: DiagramId; label: string; alt?: string }) => void;
 }) {
   if (!subParts || subParts.length === 0) return null;
   return (
-    <div className="mt-4 space-y-3">
+    <div className="mt-3.5 space-y-2.5 mora-pg-calm">
       {subParts.map((part, idx) => {
         const isInlineDiagram = Boolean(part.diagram && !alreadyDisplayedDiagramIds.has(part.diagram));
         const isPanelDiagram = Boolean(part.diagram && alreadyDisplayedDiagramIds.has(part.diagram));
         return (
           <div
             key={`${part.label}-${idx}`}
-            className="rounded-2xl bg-[#FAFAFA] border border-[rgba(0,0,0,0.08)] p-4 space-y-2.5"
+            className="rounded-2xl bg-[#FAFAFB] border border-[#E4E4E7] p-4 space-y-2"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span
-                  className="px-2.5 py-0.5 rounded-lg text-xs font-bold text-white"
-                  style={{ backgroundColor: accentHex }}
+                  className="px-2.5 py-0.5 rounded-lg text-xs font-medium border"
+                  style={{
+                    backgroundColor: palette.tintBg,
+                    color: palette.tintText,
+                    borderColor: palette.tintBorder
+                  }}
                 >
                   {part.label}
                 </span>
@@ -607,7 +827,7 @@ function StructuredSubPartsList({
                         alt: part.diagramAlt
                       })
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-[rgba(0,0,0,0.1)] hover:border-[#140404] text-[11px] font-medium text-[#140404] cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-[#E4E4E7] hover:border-[#A1A1AA] text-[11px] font-medium text-[#3F3F46] cursor-pointer"
                   >
                     <Maximize2 className="w-3 h-3" />
                     <span>{part.diagramLabel || 'Inspect figure'}</span>
@@ -615,14 +835,14 @@ function StructuredSubPartsList({
                 ) : null}
               </div>
               {part.marks ? (
-                <span className="px-2.5 py-0.5 rounded-[54px] bg-white border border-[rgba(0,0,0,0.08)] text-[11px] font-semibold text-[rgba(0,0,0,0.58)] tabular-nums">
+                <span className="px-2.5 py-0.5 rounded-[54px] bg-white border border-[#E4E4E7] text-[11px] font-medium text-[#71717A] tabular-nums">
                   [{part.marks}]
                 </span>
               ) : null}
             </div>
 
             <div
-              className="text-[14.5px] leading-[1.65] text-[#140404] whitespace-pre-line"
+              className="text-[14.5px] leading-[1.65] text-[#27272A] whitespace-pre-line"
               dangerouslySetInnerHTML={{ __html: formatMathHtml(part.text) }}
             />
 
@@ -637,11 +857,11 @@ function StructuredSubPartsList({
                     alt: part.diagramAlt
                   })
                 }
-                className="rounded-xl bg-white border border-[rgba(0,0,0,0.08)] p-3 cursor-zoom-in flex flex-col items-center gap-1.5"
+                className="rounded-xl bg-white border border-[#E4E4E7] p-3 cursor-zoom-in flex flex-col items-center gap-1.5"
                 title="Click figure to enlarge"
               >
                 {part.diagramLabel ? (
-                  <span className="text-[11px] font-medium text-[rgba(0,0,0,0.5)]">{part.diagramLabel}</span>
+                  <span className="text-[11px] font-medium text-[#71717A]">{part.diagramLabel}</span>
                 ) : null}
                 <PaperDiagram id={part.diagram} size="compact" />
               </div>
@@ -810,7 +1030,7 @@ function getProgressiveHints(q: PlaygroundQuestion, subjectName: string): [strin
 }
 
 // ============================================================================
-// MAIN QUIZ PREVIEW PLAYGROUND (ALL 8 PAST & MODEL PAPERS, SIMULATION-FREE)
+// MAIN QUIZ PREVIEW PLAYGROUND (ALL 8 PAST & MODEL PAPERS, CALM STUDIO UI)
 // ============================================================================
 
 interface StudySessionState {
@@ -832,12 +1052,24 @@ interface ActiveExplainItem {
   isStructured?: boolean;
 }
 
+// Shared calm Mora app button classes (matches real live app desktop_ui.css — zero neon green)
+const MORA_PRIMARY_BTN =
+  'bg-[#191919] hover:bg-[#2E2E32] text-white border border-[#191919] transition-colors cursor-pointer';
+const MORA_DISABLED_BTN =
+  'bg-[#EFEFF1] text-[#A1A1AA] border border-transparent cursor-not-allowed';
+const MORA_HINT_BTN_IDLE =
+  'bg-white border-[1.5px] border-[#EBE5D3] text-[#27272A] hover:bg-[#FFFDF4] hover:border-[#E5C35F] hover:text-[#7C5200] hover:shadow-[0_3px_10px_rgba(201,138,9,0.10)] transition-all cursor-pointer';
+const MORA_HINT_BTN_ACTIVE =
+  'bg-[#FFFCF0] border-[1.5px] border-[#E8C45E] text-[#7C5200] shadow-[0_2px_8px_rgba(201,138,9,0.10)] transition-all cursor-pointer';
+const MORA_EXPLAIN_BTN =
+  'bg-white border-[1.5px] border-[#E3DCFA] text-[#27272A] hover:bg-[#FAF7FF] hover:border-[#C4B5FD] hover:text-[#5B21B6] hover:shadow-[0_3px_10px_rgba(124,58,237,0.10)] transition-all cursor-pointer';
+
 export function QuizPlaygroundApp() {
-  // Start on Dashboard so all 8 papers (290 questions) are immediately browsable
   const [studySession, setStudySession] = useState<StudySessionState | null>(null);
 
   const [sessionMode, setSessionMode] = useState<'practice' | 'exam'>('practice');
   const [practiceBadgeStyle, setPracticeBadgeStyle] = useState<'classic' | 'module'>('module');
+  const [moduleBtnStyle, setModuleBtnStyle] = useState<ModuleButtonStyle>('soft-tint');
   const [problemIdx, setProblemIdx] = useState(0);
   const [examPageIdx, setExamPageIdx] = useState(0);
   const [examSubmitted, setExamSubmitted] = useState(false);
@@ -985,8 +1217,10 @@ export function QuizPlaygroundApp() {
   }, []);
 
   if (studySession && activeBank.length > 0) {
+    const palette = getModulePalette(studySession.subject.id);
     const safePageIdx = Math.min(examPageIdx, Math.max(0, examPages.length - 1));
     const currentExamPage = examPages[safePageIdx] || examPages[0];
+    const visiblePageTokens = buildExamPageTokens(examPages.length, safePageIdx);
     const safeProblemIdx = Math.min(problemIdx, Math.max(0, activeBank.length - 1));
     const currentQ = activeBank[safeProblemIdx];
     const isStructuredQ = currentQ.kind === 'structured';
@@ -1023,15 +1257,16 @@ export function QuizPlaygroundApp() {
       .replace(/^Questions?\s+[\w–-]+\s*·\s*/i, '')
       .trim();
 
-    const longContextForLeftPanel = Boolean(
+    // Put shared context on the left panel whenever there is code on the left (saves right-column height so all options stay visible!),
+    // OR when it's a long multi-theorem reference sheet.
+    const contextBelongsInLeftPanel = Boolean(
       canonicalSharedContext &&
-        canonicalSharedContext.length > 360 &&
-        !leftCode &&
-        allDiagrams.length === 0 &&
-        !activeDataTable
+        (leftCode ||
+          activeDataTable ||
+          (canonicalSharedContext.length > 320 && allDiagrams.length === 0))
     );
     const hasFigure = allDiagrams.length > 0;
-    const isSplitLayout = Boolean(leftCode || hasFigure || activeDataTable || longContextForLeftPanel);
+    const isSplitLayout = Boolean(leftCode || hasFigure || activeDataTable || contextBelongsInLeftPanel);
 
     const mcqBank = activeBank.filter((q) => q.kind !== 'structured');
     const structuredBank = activeBank.filter((q) => q.kind === 'structured');
@@ -1125,6 +1360,48 @@ export function QuizPlaygroundApp() {
       }
     };
 
+    const renderQuestionNumberPill = (label: string) => (
+      <span
+        className="px-2.5 py-0.5 rounded-[54px] text-[11px] font-medium tabular-nums border"
+        style={
+          practiceBadgeStyle === 'module'
+            ? {
+                backgroundColor: palette.deepSolid,
+                color: '#FFFFFF',
+                borderColor: palette.deepSolid
+              }
+            : {
+                backgroundColor: '#27272A',
+                color: '#FFFFFF',
+                borderColor: '#27272A'
+              }
+        }
+      >
+        {label}
+      </span>
+    );
+
+    const renderUnitPill = (unitText: string) => (
+      <span
+        className="px-2.5 py-0.5 rounded-[54px] border text-[11px] font-medium"
+        style={
+          practiceBadgeStyle === 'module'
+            ? {
+                backgroundColor: palette.tintBg,
+                color: palette.tintText,
+                borderColor: palette.tintBorder
+              }
+            : {
+                backgroundColor: '#F4F4F5',
+                color: '#52525B',
+                borderColor: '#E4E4E7'
+              }
+        }
+      >
+        {unitText}
+      </span>
+    );
+
     const renderExamQuestionCard = (
       q: PlaygroundQuestion,
       globalIdx: number,
@@ -1147,6 +1424,10 @@ export function QuizPlaygroundApp() {
       const shownDiagramIds = new Set<string>([...sharedDiagramIds, ...qDiagrams.map((d) => d.id)]);
       const hasOptDiagrams = Boolean(q.optDiagrams && q.optDiagrams.some(Boolean));
 
+      // Tweak #2: Put figure / table / code on the LEFT and question + options on the RIGHT
+      // for standalone exam cards too so figure + question + options stay visible simultaneously!
+      const hasOwnLeftMedia = !hideSharedAssets && Boolean(qCode || qDiagrams.length > 0 || q.dataTable);
+
       const renderOptionButtons = (isNarrow: boolean) => (
         <div className={getExamOptionGridClass(q.opts, isNarrow, hasOptDiagrams)}>
           {q.opts.map((optText, optIdx) => {
@@ -1155,40 +1436,36 @@ export function QuizPlaygroundApp() {
             const isCorrectOpt = optIdx === q.ans;
             const optDiag = q.optDiagrams?.[optIdx] || null;
 
-            let cardCls = 'bg-white border-[rgba(0,0,0,0.12)] hover:border-[#140404]';
-            let badgeCls = 'bg-[#F5F5F5] text-[#140404] border-[rgba(0,0,0,0.08)]';
+            let cardCls = 'bg-white border-[#E4E4E7] hover:border-[#A1A1AA]';
+            let badgeCls = 'bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]';
 
             if (examSubmitted && isCorrectOpt) {
-              cardCls = 'bg-[#EAFAEE] border-[#15B441]';
-              badgeCls = 'bg-[#15B441] text-white border-[#15B441]';
+              cardCls = 'bg-[#ECFDF3] border-[#22C55E]';
+              badgeCls = 'bg-[#16A34A] text-white border-[#16A34A]';
             } else if (examSubmitted && isSelected && !isCorrectOpt) {
-              cardCls = 'bg-[#FFFCF4] border-[#F5B800]';
-              badgeCls = 'bg-[#F5B800] text-[#140404] border-[#F5B800]';
+              cardCls = 'bg-[#FEFCE8] border-[#EAB308]';
+              badgeCls = 'bg-[#EAB308] text-[#27272A] border-[#EAB308]';
             } else if (!examSubmitted && isSelected) {
-              cardCls = 'bg-[#F0F7FF] border-[#3B82F6] shadow-[0_0_0_1px_#3B82F6]';
-              badgeCls = 'bg-[#3B82F6] text-white border-[#3B82F6]';
+              cardCls = 'bg-[#EFF6FF] border-[#3B82F6] ring-1 ring-inset ring-[#3B82F6]';
+              badgeCls = 'bg-[#2563EB] text-white border-[#2563EB]';
             }
 
+            // Tweak #4: Visual diagram options — ZERO descriptive hint subtext, only letter badge + zoom icon + SVG
             if (optDiag) {
               return (
                 <button
                   key={optIdx}
                   type="button"
+                  aria-label={`Option ${letter}`}
                   onClick={() => handleSelectChoiceForKey(k, optIdx, false)}
-                  className={`w-full text-left p-3 rounded-xl border-[1.5px] flex flex-col gap-2 transition-all cursor-pointer ${cardCls}`}
+                  className={`w-full text-left p-2.5 rounded-xl border-[1.5px] flex flex-col gap-2 transition-all cursor-pointer ${cardCls}`}
                 >
                   <div className="flex items-center justify-between gap-2 w-full">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`w-6 h-6 rounded-md border text-xs font-semibold flex items-center justify-center flex-shrink-0 ${badgeCls}`}
-                      >
-                        {letter}
-                      </span>
-                      <span
-                        className="text-xs font-medium text-[#140404] leading-snug"
-                        dangerouslySetInnerHTML={{ __html: formatMathHtml(optText) }}
-                      />
-                    </div>
+                    <span
+                      className={`w-6 h-6 rounded-md border text-xs font-medium flex items-center justify-center flex-shrink-0 ${badgeCls}`}
+                    >
+                      {letter}
+                    </span>
                     <span
                       role="button"
                       tabIndex={0}
@@ -1204,12 +1481,12 @@ export function QuizPlaygroundApp() {
                         }
                       }}
                       title="Zoom option figure"
-                      className="w-6 h-6 rounded-full bg-white/90 border border-[rgba(0,0,0,0.08)] hover:border-[#140404] flex items-center justify-center text-[rgba(0,0,0,0.5)] flex-shrink-0"
+                      className="w-6 h-6 rounded-full bg-white/90 border border-[#E4E4E7] hover:border-[#71717A] flex items-center justify-center text-[#71717A] flex-shrink-0"
                     >
                       <Maximize2 className="w-3 h-3" />
                     </span>
                   </div>
-                  <div className="w-full rounded-lg bg-white border border-[rgba(0,0,0,0.06)] p-2 flex items-center justify-center">
+                  <div className="w-full rounded-lg bg-white border border-[#F4F4F5] p-2 flex items-center justify-center">
                     <PaperDiagram id={optDiag} size="option" />
                   </div>
                 </button>
@@ -1224,12 +1501,12 @@ export function QuizPlaygroundApp() {
                 className={`w-full text-left px-3.5 py-2.5 rounded-xl border-[1.5px] flex items-center gap-3 transition-all cursor-pointer ${cardCls}`}
               >
                 <span
-                  className={`w-7 h-7 rounded-lg border text-xs font-semibold flex items-center justify-center flex-shrink-0 ${badgeCls}`}
+                  className={`w-7 h-7 rounded-lg border text-xs font-medium flex items-center justify-center flex-shrink-0 ${badgeCls}`}
                 >
                   {letter}
                 </span>
                 <span
-                  className="text-sm text-[#140404] leading-snug min-w-0"
+                  className="text-[14px] font-normal text-[#27272A] leading-snug min-w-0"
                   dangerouslySetInnerHTML={{ __html: formatMathHtml(optText) }}
                 />
               </button>
@@ -1238,69 +1515,150 @@ export function QuizPlaygroundApp() {
         </div>
       );
 
+      const renderExamPromptAndBody = (isNarrow: boolean) => (
+        <div className="min-w-0">
+          {qParsed.lead ? (
+            <p
+              className="text-[13.5px] font-normal text-[#52525B] mb-1.5 leading-[1.6]"
+              dangerouslySetInnerHTML={{ __html: formatMathHtml(qParsed.lead) }}
+            />
+          ) : null}
+
+          <h2
+            className="text-[15.5px] sm:text-[16.5px] font-medium leading-[1.5] text-[#1F2328] mb-3 tracking-[-0.01em]"
+            dangerouslySetInnerHTML={{ __html: formatMathHtml(qParsed.prompt) }}
+          />
+
+          {qExpr ? (
+            <div className="mb-3 rounded-xl bg-[#FAFAFB] border border-[#E4E4E7] px-4 py-2.5 overflow-x-auto mora-pg-hscroll">
+              <code className="font-mono text-sm text-[#27272A] whitespace-nowrap">{qExpr}</code>
+            </div>
+          ) : null}
+
+          {qParsed.statements.length > 0 ? (
+            <div className="mb-3 rounded-xl bg-[#FAFAFB] border border-[#E4E4E7] px-4 py-2.5 space-y-1.5">
+              {qParsed.statements.map((st) => (
+                <div key={st.num} className="flex items-baseline gap-2.5 text-[14px]">
+                  <span
+                    className="text-xs font-medium min-w-[26px] flex-shrink-0"
+                    style={{ color: palette.tintText }}
+                  >
+                    {st.num}
+                  </span>
+                  <span
+                    className="leading-[1.55] text-[#27272A]"
+                    dangerouslySetInnerHTML={{ __html: formatMathHtml(st.text) }}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {q.pseudoTable ? (
+            <div className="mb-3.5 rounded-2xl border border-[#E4E4E7] overflow-hidden bg-white">
+              <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#E4E4E7]">
+                {q.pseudoTable.map((col) => (
+                  <div key={col.label} className="flex flex-col justify-between min-w-0">
+                    <pre className="px-3.5 py-3 font-mono text-[12.5px] leading-[1.55] tracking-[-0.01em] text-[#27272A] whitespace-pre overflow-x-auto mora-pg-hscroll bg-[#FBFBFB] flex-1 m-0">
+                      {col.code}
+                    </pre>
+                    <div className="py-2 text-center text-[12.5px] font-medium text-[#3F3F46] bg-[#F4F4F5] border-t border-[#E4E4E7]">
+                      {col.label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {!hasOwnLeftMedia && !hideSharedAssets && q.givenData && q.givenData.length > 0 ? (
+            <GivenDataStrip items={q.givenData} className="mb-3.5" />
+          ) : null}
+
+          {isStruct ? (
+            <div className="space-y-3">
+              <StructuredSubPartsList
+                subParts={q.subParts || []}
+                palette={palette}
+                alreadyDisplayedDiagramIds={shownDiagramIds}
+                onOpenLightbox={setLightboxFigure}
+              />
+              <div className="rounded-xl bg-[#FAFAFB] border border-[#E4E4E7] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium uppercase tracking-[0.05em] text-[#71717A]">
+                    Working Notes (Optional)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={examSubmitted}
+                    onClick={() => {
+                      playQuizSound('select', soundMuted, audioCtxRef);
+                      setStructuredReviewed((prev) => ({ ...prev, [k]: !prev[k] }));
+                    }}
+                    className={`px-3 py-1 rounded-[54px] border text-[11px] font-medium transition-colors cursor-pointer ${
+                      structuredReviewed[k]
+                        ? 'bg-[#ECFDF3] border-[#86EFAC] text-[#166534]'
+                        : 'bg-white border-[#E4E4E7] text-[#3F3F46] hover:border-[#A1A1AA]'
+                    }`}
+                  >
+                    {structuredReviewed[k] ? '✓ Marked Attempted' : 'Mark Attempted'}
+                  </button>
+                </div>
+                <textarea
+                  value={structuredNotes[k] || ''}
+                  disabled={examSubmitted}
+                  onChange={(e) => setStructuredNotes((prev) => ({ ...prev, [k]: e.target.value }))}
+                  rows={3}
+                  placeholder="Jot key steps, final answers, or proof outline..."
+                  className="w-full rounded-xl bg-white border border-[#E4E4E7] focus:border-[#71717A] focus:outline-none px-3 py-2 text-sm text-[#27272A] resize-y"
+                />
+              </div>
+            </div>
+          ) : (
+            renderOptionButtons(isNarrow)
+          )}
+        </div>
+      );
+
       return (
         <article
           key={k}
           id={`exam-q-${globalIdx}`}
-          className={`snap-start scroll-mt-4 rounded-[22px] bg-white border-[1.5px] p-5 sm:p-6 transition-colors ${
+          className={`snap-start scroll-mt-4 rounded-[22px] bg-white border-[1.5px] p-5 sm:p-6 transition-colors mora-pg-calm ${
             examSubmitted
               ? isStruct
-                ? 'border-[#3B82F6]/45'
+                ? 'border-[#93C5FD]'
                 : isRight
-                  ? 'border-[#2ac852]'
-                  : 'border-[#F5B800]'
-              : 'border-[rgba(0,0,0,0.08)]'
+                  ? 'border-[#4ADE80]'
+                  : 'border-[#FACC15]'
+              : 'border-[#E4E4E7]'
           }`}
         >
           {/* 3B Card Header */}
-          <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center justify-between gap-2 mb-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                className="px-2.5 py-0.5 rounded-[54px] text-white text-[11px] font-semibold tabular-nums"
-                style={{ backgroundColor: practiceBadgeStyle === 'module' ? studySession.subject.hex : '#140404' }}
-              >
-                {qLabel}
-              </span>
+              {renderQuestionNumberPill(qLabel)}
               {isStruct ? (
-                <span className="px-2.5 py-0.5 rounded-[54px] bg-[#EEF2FF] border border-[#6366F1]/25 text-[11px] font-semibold text-[#4338CA]">
+                <span className="px-2.5 py-0.5 rounded-[54px] bg-[#EEF2FF] border border-[#C7D2FE] text-[11px] font-medium text-[#4338CA]">
                   Structured{q.marks ? ` · ${q.marks}` : ''}
                 </span>
               ) : q.marks ? (
-                <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.58)]">
+                <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F4F4F5] border border-[#E4E4E7] text-[11px] font-medium text-[#52525B]">
                   {q.marks}
                 </span>
               ) : null}
-              {q.unit ? (
-                <span
-                  className="px-2.5 py-0.5 rounded-[54px] border text-[11px] font-medium"
-                  style={
-                    practiceBadgeStyle === 'module'
-                      ? {
-                          backgroundColor: studySession.subject.softHex,
-                          color: studySession.subject.hex,
-                          borderColor: `${studySession.subject.hex}30`
-                        }
-                      : {
-                          backgroundColor: '#F8F8F8',
-                          color: 'rgba(0,0,0,0.62)',
-                          borderColor: 'rgba(0,0,0,0.08)'
-                        }
-                  }
-                >
-                  {q.unit}
-                </span>
-              ) : null}
-              <span className="px-2.5 py-0.5 rounded-[54px] bg-white border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.52)]">
+              {q.unit ? renderUnitPill(q.unit) : null}
+              <span className="px-2.5 py-0.5 rounded-[54px] bg-white border border-[#E4E4E7] text-[11px] font-normal text-[#71717A]">
                 {q.year}
               </span>
             </div>
             <button
               type="button"
               onClick={() => toggleFlagForKey(k)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[54px] border text-[11px] font-medium cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[54px] border text-[11px] font-medium cursor-pointer transition-colors ${
                 flaggedIds[k]
-                  ? 'bg-[#FFFCF4] border-[#F5B800] text-[#92400E]'
-                  : 'bg-white border-[rgba(0,0,0,0.08)] text-[rgba(0,0,0,0.5)] hover:text-[#140404]'
+                  ? 'bg-[#FEF9EC] border-[#EED89A] text-[#854D0E]'
+                  : 'bg-white border-[#E4E4E7] text-[#71717A] hover:text-[#27272A]'
               }`}
             >
               <Flag className="w-3 h-3" />
@@ -1308,167 +1666,54 @@ export function QuizPlaygroundApp() {
             </button>
           </div>
 
-          {qParsed.lead ? (
-            <p
-              className="text-[13.5px] font-normal text-[#140404]/72 mb-1.5 leading-[1.58]"
-              dangerouslySetInnerHTML={{ __html: formatMathHtml(qParsed.lead) }}
-            />
-          ) : null}
+          {hasOwnLeftMedia ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div className="lg:col-span-5 flex flex-col gap-3">
+                {qCode ? (
+                  <PythonCodeCard code={qCode} copied={copiedCode} onCopy={handleCopyCode} />
+                ) : null}
 
-          {qCode && !hideSharedAssets ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              <div className="lg:col-span-5 flex flex-col">
-                <PythonCodeCard code={qCode} copied={copiedCode} onCopy={handleCopyCode} fullHeight={true} />
-              </div>
-              <div className="lg:col-span-7 flex flex-col justify-start">
-                <h2
-                  className="text-[16px] sm:text-[17.5px] font-semibold leading-[1.46] text-[#140404] mb-3.5"
-                  dangerouslySetInnerHTML={{ __html: formatMathHtml(qParsed.prompt) }}
-                />
-                {qParsed.statements.length > 0 ? (
-                  <div className="mb-3.5 rounded-xl bg-[#F7F8FA] border border-[rgba(0,0,0,0.08)] px-4 py-2.5 space-y-1.5">
-                    {qParsed.statements.map((st) => (
-                      <div key={st.num} className="flex items-baseline gap-2.5 text-sm">
-                        <span
-                          className="text-xs font-semibold min-w-[26px] flex-shrink-0"
-                          style={{ color: studySession.subject.hex }}
-                        >
-                          {st.num}
-                        </span>
-                        <span className="leading-[1.5]" dangerouslySetInnerHTML={{ __html: formatMathHtml(st.text) }} />
+                {q.dataTable ? <DataTableBlock table={q.dataTable} compact={true} /> : null}
+
+                {qDiagrams.length > 0 ? (
+                  <div className="rounded-2xl bg-[#FAFAFB] border border-[#E4E4E7] p-3 space-y-2.5">
+                    {qDiagrams.map((fig) => (
+                      <div
+                        key={fig.id}
+                        onClick={() => setLightboxFigure({ diagram: fig.id, label: fig.label, alt: fig.alt })}
+                        className="bg-white rounded-xl border border-[#EFEFF1] p-3 cursor-zoom-in flex flex-col items-center gap-1.5"
+                        title="Click figure to enlarge"
+                      >
+                        <span className="text-[11px] font-medium text-[#71717A]">{fig.label}</span>
+                        <PaperDiagram id={fig.id} size="compact" />
                       </div>
                     ))}
+                    <GivenDataStrip items={q.givenData} className="mt-0.5" />
                   </div>
+                ) : q.givenData && q.givenData.length > 0 ? (
+                  <GivenDataStrip items={q.givenData} className="mt-0" />
                 ) : null}
-                {!isStruct ? renderOptionButtons(true) : null}
+              </div>
+
+              <div className="lg:col-span-7 flex flex-col justify-start">
+                {renderExamPromptAndBody(true)}
               </div>
             </div>
           ) : (
-            <>
-              <h2
-                className="text-[16px] sm:text-[17.5px] font-semibold leading-[1.46] text-[#140404] mb-3.5"
-                dangerouslySetInnerHTML={{ __html: formatMathHtml(qParsed.prompt) }}
-              />
-
-              {qExpr ? (
-                <div className="mb-3.5 rounded-xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] px-4 py-2.5 overflow-x-auto mora-pg-hscroll">
-                  <code className="font-mono text-sm text-[#140404] whitespace-nowrap">{qExpr}</code>
-                </div>
-              ) : null}
-
-              {qParsed.statements.length > 0 ? (
-                <div className="mb-3.5 rounded-xl bg-[#F7F8FA] border border-[rgba(0,0,0,0.08)] px-4 py-2.5 space-y-1.5">
-                  {qParsed.statements.map((st) => (
-                    <div key={st.num} className="flex items-baseline gap-2.5 text-sm">
-                      <span
-                        className="text-xs font-semibold min-w-[26px] flex-shrink-0"
-                        style={{ color: studySession.subject.hex }}
-                      >
-                        {st.num}
-                      </span>
-                      <span className="leading-[1.5]" dangerouslySetInnerHTML={{ __html: formatMathHtml(st.text) }} />
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-
-              {q.pseudoTable ? (
-                <div className="mb-4 rounded-2xl border border-[rgba(0,0,0,0.12)] overflow-hidden bg-white">
-                  <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[rgba(0,0,0,0.1)]">
-                    {q.pseudoTable.map((col) => (
-                      <div key={col.label} className="flex flex-col justify-between min-w-0">
-                        <pre className="px-3.5 py-3 font-mono text-[12.5px] leading-[1.55] tracking-[-0.01em] text-[#140404] whitespace-pre overflow-x-auto mora-pg-hscroll bg-[#FAFAFA]/70 flex-1 m-0">
-                          {col.code}
-                        </pre>
-                        <div className="py-2 text-center text-[13px] font-semibold text-[#140404] bg-[#F4F4F5] border-t border-[rgba(0,0,0,0.08)]">
-                          {col.label}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {q.dataTable && !hideSharedAssets ? (
-                <div className="mb-4">
-                  <DataTableBlock table={q.dataTable} compact={true} />
-                </div>
-              ) : null}
-
-              {qDiagrams.length > 0 ? (
-                <div className="mb-4 rounded-xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] p-3.5 space-y-3">
-                  {qDiagrams.map((fig) => (
-                    <div
-                      key={fig.id}
-                      onClick={() => setLightboxFigure({ diagram: fig.id, label: fig.label, alt: fig.alt })}
-                      className="bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-3 cursor-zoom-in flex flex-col items-center gap-1.5"
-                      title="Click figure to enlarge"
-                    >
-                      <span className="text-[11px] font-medium text-[rgba(0,0,0,0.5)]">{fig.label}</span>
-                      <PaperDiagram id={fig.id} size="compact" />
-                    </div>
-                  ))}
-                  <GivenDataStrip items={q.givenData} className="mt-1" />
-                </div>
-              ) : !hideSharedAssets && q.givenData && q.givenData.length > 0 ? (
-                <GivenDataStrip items={q.givenData} className="mb-4" />
-              ) : null}
-
-              {isStruct ? (
-                <div className="space-y-3">
-                  <StructuredSubPartsList
-                    subParts={q.subParts || []}
-                    accentHex={studySession.subject.hex}
-                    alreadyDisplayedDiagramIds={shownDiagramIds}
-                    onOpenLightbox={setLightboxFigure}
-                  />
-                  <div className="rounded-xl bg-[#FAFAFA] border border-[rgba(0,0,0,0.08)] p-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[rgba(0,0,0,0.5)]">
-                        Working Notes (Optional)
-                      </span>
-                      <button
-                        type="button"
-                        disabled={examSubmitted}
-                        onClick={() => {
-                          playQuizSound('select', soundMuted, audioCtxRef);
-                          setStructuredReviewed((prev) => ({ ...prev, [k]: !prev[k] }));
-                        }}
-                        className={`px-3 py-1 rounded-[54px] border text-[11px] font-semibold transition-colors cursor-pointer ${
-                          structuredReviewed[k]
-                            ? 'bg-[#EAFAEE] border-[#2ac852] text-[#008A5E]'
-                            : 'bg-white border-[rgba(0,0,0,0.12)] text-[#140404] hover:border-[#140404]'
-                        }`}
-                      >
-                        {structuredReviewed[k] ? '✓ Marked Attempted' : 'Mark Attempted'}
-                      </button>
-                    </div>
-                    <textarea
-                      value={structuredNotes[k] || ''}
-                      disabled={examSubmitted}
-                      onChange={(e) => setStructuredNotes((prev) => ({ ...prev, [k]: e.target.value }))}
-                      rows={3}
-                      placeholder="Jot key steps, final answers, or proof outline..."
-                      className="w-full rounded-xl bg-white border border-[rgba(0,0,0,0.1)] focus:border-[#140404] focus:outline-none px-3 py-2 text-sm text-[#140404] resize-y"
-                    />
-                  </div>
-                </div>
-              ) : (
-                renderOptionButtons(hideSharedAssets)
-              )}
-            </>
+            renderExamPromptAndBody(hideSharedAssets)
           )}
 
           {examSubmitted && q.exp ? (
-            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-[#F5F0FF]/70 border border-[#9D62FF]/20 px-4 py-2.5">
-              <span className="text-xs font-medium text-[#140404]">
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-[#FAF7FF] border border-[#E3DCFA] px-4 py-2.5">
+              <span className="text-xs font-medium text-[#3F3F46]">
                 {isStruct ? (
                   <>
-                    Structured Question · <strong className="text-[#4338CA]">Marking Scheme Ready</strong>
+                    Structured Question · <span className="font-semibold text-[#5B21B6]">Marking Scheme Ready</span>
                   </>
                 ) : (
                   <>
-                    Correct answer: <strong className="text-[#008A5E]">{String.fromCharCode(65 + q.ans)}</strong>
+                    Correct answer:{' '}
+                    <span className="font-semibold text-[#166534]">{String.fromCharCode(65 + q.ans)}</span>
                   </>
                 )}
               </span>
@@ -1486,9 +1731,9 @@ export function QuizPlaygroundApp() {
                   setHelpWithMode('Current question');
                   setTutorOpen(true);
                 }}
-                className="px-3.5 py-1.5 rounded-[54px] bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/40 text-xs font-semibold inline-flex items-center gap-1.5 shadow-[0_4px_14px_rgba(57,255,20,0.18)] transition-all cursor-pointer"
+                className={`px-3.5 py-1.5 rounded-[54px] text-xs font-medium inline-flex items-center gap-1.5 ${MORA_EXPLAIN_BTN}`}
               >
-                <Lightbulb className="w-3.5 h-3.5 text-[#39FF14]" />
+                <Sparkles className="w-3.5 h-3.5 text-[#7C3AED]" />
                 <span>{isStruct ? 'View marking scheme' : 'View explanation'}</span>
               </button>
             </div>
@@ -1501,9 +1746,9 @@ export function QuizPlaygroundApp() {
     const hasCurrentOptDiagrams = Boolean(currentQ.optDiagrams && currentQ.optDiagrams.some(Boolean));
 
     return (
-      <div className="h-screen overflow-hidden bg-[#FFFFFF] text-[#140404] antialiased flex flex-col mora-pg-studio">
+      <div className="h-screen overflow-hidden bg-[#FAFAFB] text-[#27272A] antialiased flex flex-col mora-pg-studio mora-pg-calm">
         {/* TOP HEADER */}
-        <header className="flex-shrink-0 z-30 bg-white/95 backdrop-blur-md border-b border-[rgba(0,0,0,0.06)]">
+        <header className="flex-shrink-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#EFEFF1]">
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <button
@@ -1512,15 +1757,15 @@ export function QuizPlaygroundApp() {
                   playQuizSound('promptOpen', soundMuted, audioCtxRef);
                   setConfirmExitModal(true);
                 }}
-                className="w-9 h-9 rounded-full border border-[rgba(0,0,0,0.1)] hover:border-[#140404] flex items-center justify-center cursor-pointer"
-                title="Switch module or exit preview"
+                className="w-9 h-9 rounded-full border border-[#E4E4E7] hover:border-[#71717A] text-[#3F3F46] flex items-center justify-center cursor-pointer transition-colors"
+                title="Switch paper or exit preview"
                 aria-label="Exit session"
               >
                 <X className="w-4 h-4" />
               </button>
 
               {/* Playground Mode Switcher (Practice / Exam) */}
-              <div className="inline-flex items-center bg-[#F6F6F6] p-0.5 sm:p-1 rounded-[54px] border border-[rgba(0,0,0,0.06)] flex-shrink-0">
+              <div className="inline-flex items-center bg-[#F4F4F5] p-0.5 sm:p-1 rounded-[54px] border border-[#E4E4E7]/80 flex-shrink-0">
                 {(
                   [
                     { id: 'practice', label: 'Practice', shortLabel: 'Practice' },
@@ -1537,8 +1782,8 @@ export function QuizPlaygroundApp() {
                     }}
                     className={`px-2.5 sm:px-3 py-1 rounded-[54px] text-[11px] sm:text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                       sessionMode === m.id
-                        ? 'bg-white text-[#140404] shadow-2xs'
-                        : 'text-[rgba(0,0,0,0.5)] hover:text-[#140404]'
+                        ? 'bg-white text-[#1F2328] shadow-2xs'
+                        : 'text-[#71717A] hover:text-[#27272A]'
                     }`}
                   >
                     <span className="sm:hidden">{m.shortLabel}</span>
@@ -1559,15 +1804,15 @@ export function QuizPlaygroundApp() {
                     navigatePractice(safeProblemIdx - 1);
                   }}
                   aria-label="Previous question"
-                  className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#F5F5F5] disabled:opacity-25 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[#52525B] hover:bg-[#F4F4F5] disabled:opacity-25 cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
               ) : null}
 
-              <div className="flex-1 h-2 bg-[#F2F2F2] rounded-full overflow-hidden">
+              <div className="flex-1 h-2 bg-[#EFEFF1] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-[#2AC852] rounded-full transition-all duration-300"
+                  className="h-full bg-[#22C55E] rounded-full transition-all duration-300"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -1582,7 +1827,7 @@ export function QuizPlaygroundApp() {
                   }}
                   aria-label="Next question (skip allowed)"
                   title="Skip / Next question"
-                  className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[#F5F5F5] disabled:opacity-25 cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[#52525B] hover:bg-[#F4F4F5] disabled:opacity-25 cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -1591,9 +1836,9 @@ export function QuizPlaygroundApp() {
 
             {/* Right Timer, Sound & Counter */}
             <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-              <div className="inline-flex items-center bg-[#F6F6F6] border border-[rgba(0,0,0,0.07)] rounded-full p-0.5 pl-2.5 sm:pl-3 gap-1.5 sm:gap-2">
-                <div className="flex items-center gap-1 text-[11px] sm:text-xs font-medium text-[#140404] tabular-nums whitespace-nowrap">
-                  <Clock className="w-3.5 h-3.5 text-[rgba(0,0,0,0.45)] hidden sm:block" />
+              <div className="inline-flex items-center bg-[#F4F4F5] border border-[#E4E4E7]/80 rounded-full p-0.5 pl-2.5 sm:pl-3 gap-1.5 sm:gap-2">
+                <div className="flex items-center gap-1 text-[11px] sm:text-xs font-medium text-[#3F3F46] tabular-nums whitespace-nowrap">
+                  <Clock className="w-3.5 h-3.5 text-[#71717A] hidden sm:block" />
                   <span>{formatTimer(elapsedSeconds)}</span>
                 </div>
                 <button
@@ -1606,8 +1851,8 @@ export function QuizPlaygroundApp() {
                   title={isPaused ? 'Resume timer' : 'Pause timer'}
                   className={`px-2 sm:px-2.5 py-1 rounded-full border text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
                     isPaused
-                      ? 'bg-[#140404] text-white border-[#140404] hover:bg-[#27272a]'
-                      : 'bg-white hover:bg-[#140404] hover:text-white border-[rgba(0,0,0,0.08)] text-[#140404]'
+                      ? 'bg-[#191919] text-white border-[#191919] hover:bg-[#2E2E32]'
+                      : 'bg-white hover:bg-[#191919] hover:text-white border-[#E4E4E7] text-[#3F3F46]'
                   }`}
                 >
                   {isPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
@@ -1622,14 +1867,14 @@ export function QuizPlaygroundApp() {
                 aria-label={soundMuted ? 'Unmute sounds' : 'Mute sounds'}
                 className={`w-8 h-8 rounded-full border hidden sm:flex items-center justify-center transition-colors cursor-pointer ${
                   soundMuted
-                    ? 'bg-[#F6F6F6] border-[rgba(0,0,0,0.08)] text-[rgba(0,0,0,0.4)] hover:text-[#140404]'
-                    : 'bg-white border-[rgba(0,0,0,0.1)] text-[#140404] hover:border-[#140404]'
+                    ? 'bg-[#F4F4F5] border-[#E4E4E7] text-[#A1A1AA] hover:text-[#27272A]'
+                    : 'bg-white border-[#E4E4E7] text-[#3F3F46] hover:border-[#A1A1AA]'
                 }`}
               >
-                {soundMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-[#1EA846]" />}
+                {soundMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-[#16A34A]" />}
               </button>
 
-              <span className="text-[11px] sm:text-xs font-semibold bg-[#F5F5F5] border border-[rgba(0,0,0,0.06)] px-2.5 sm:px-3 py-1.5 rounded-[54px] tabular-nums whitespace-nowrap">
+              <span className="text-[11px] sm:text-xs font-medium bg-[#F4F4F5] border border-[#E4E4E7]/80 text-[#3F3F46] px-2.5 sm:px-3 py-1.5 rounded-[54px] tabular-nums whitespace-nowrap">
                 {sessionMode === 'exam'
                   ? `${answeredTotal}/${activeBank.length}`
                   : `${safeProblemIdx + 1} / ${activeBank.length}`}
@@ -1638,14 +1883,18 @@ export function QuizPlaygroundApp() {
           </div>
 
           {/* Sub-Header Strip */}
-          <div className="border-t border-[rgba(0,0,0,0.05)] bg-[#FAFAFA]/90">
+          <div className="border-t border-[#EFEFF1] bg-[#FAFAFB]">
             <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-11 flex items-center justify-between gap-2 sm:gap-3 overflow-x-auto no-scrollbar mora-pg-hscroll">
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-shrink-0">
                 <button
                   type="button"
                   onClick={() => setStudySession(null)}
-                  className="text-[11px] sm:text-xs font-semibold px-2.5 sm:px-3 py-1 rounded-[54px] whitespace-nowrap cursor-pointer transition-opacity hover:opacity-85"
-                  style={{ backgroundColor: studySession.subject.softHex, color: studySession.subject.hex }}
+                  className="text-[11px] sm:text-xs font-medium px-2.5 sm:px-3 py-1 rounded-[54px] border whitespace-nowrap cursor-pointer transition-opacity hover:opacity-85"
+                  style={{
+                    backgroundColor: palette.tintBg,
+                    color: palette.tintText,
+                    borderColor: palette.tintBorder
+                  }}
                   title="Back to All Papers Dashboard"
                 >
                   <span className="sm:hidden">{studySession.subject.code}</span>
@@ -1659,7 +1908,7 @@ export function QuizPlaygroundApp() {
                   aria-label="Switch exam paper"
                   value={studySession.paper.id}
                   onChange={(e) => switchToPaperById(e.target.value)}
-                  className="mora-pg-select px-2 sm:px-2.5 rounded-full bg-white border border-[rgba(0,0,0,0.1)] text-[11px] sm:text-[12px] font-medium text-[#140404] cursor-pointer max-w-[115px] sm:max-w-[260px]"
+                  className="mora-pg-select px-2 sm:px-2.5 rounded-full bg-white border border-[#E4E4E7] text-[11px] sm:text-[12px] font-medium text-[#3F3F46] cursor-pointer max-w-[115px] sm:max-w-[260px]"
                 >
                   {PLAYGROUND_SUBJECTS.map((subj) => (
                     <optgroup key={subj.id} label={`${subj.code} · ${subj.name}`}>
@@ -1674,38 +1923,57 @@ export function QuizPlaygroundApp() {
               </div>
 
               {sessionMode === 'exam' ? (
+                /* Tweak #6: Shopping-site sliding/rotating page pills (active always centered, never clipped!) */
                 <div className="inline-flex items-center gap-1.5 flex-shrink-0">
                   <button
                     type="button"
                     disabled={safePageIdx === 0}
                     onClick={() => handleExamPageChange(safePageIdx - 1)}
                     aria-label="Previous exam page"
-                    className="w-7 h-7 rounded-full border border-[rgba(0,0,0,0.08)] bg-white flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                    className="w-7 h-7 rounded-full border border-[#E4E4E7] bg-white hover:border-[#A1A1AA] text-[#3F3F46] flex items-center justify-center disabled:opacity-30 cursor-pointer transition-colors"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
-                  <div className="inline-flex items-center bg-[#EFEFF1] p-0.5 rounded-full border border-[rgba(0,0,0,0.06)] max-w-[480px] overflow-x-auto no-scrollbar mora-pg-hscroll">
-                    {examPages.map((pg, idx) => (
-                      <button
-                        key={pg.pageNum}
-                        type="button"
-                        onClick={() => handleExamPageChange(idx)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-medium tabular-nums transition-all cursor-pointer whitespace-nowrap ${
-                          idx === safePageIdx
-                            ? 'bg-white text-[#140404] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
-                            : 'text-[rgba(0,0,0,0.5)] hover:text-[#140404]'
-                        }`}
-                      >
-                        {pg.rangeLabel}
-                      </button>
-                    ))}
+
+                  <div className="inline-flex items-center bg-[#EFEFF1] p-0.5 rounded-full border border-[#E4E4E7]">
+                    {visiblePageTokens.map((tok) => {
+                      if (tok.type === 'ellipsis') {
+                        return (
+                          <span
+                            key={tok.key}
+                            className="px-1.5 text-[11px] text-[#71717A] select-none"
+                            aria-hidden="true"
+                          >
+                            &hellip;
+                          </span>
+                        );
+                      }
+                      const pg = examPages[tok.index];
+                      const isActive = tok.index === safePageIdx;
+                      return (
+                        <button
+                          key={pg.pageNum}
+                          type="button"
+                          onClick={() => handleExamPageChange(tok.index)}
+                          aria-current={isActive ? 'page' : undefined}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium tabular-nums transition-all cursor-pointer whitespace-nowrap ${
+                            isActive
+                              ? 'bg-[#191919] text-white shadow-[0_1px_2px_rgba(0,0,0,0.12)]'
+                              : 'text-[#52525B] hover:text-[#1F2328] hover:bg-white/60'
+                          }`}
+                        >
+                          {pg.rangeLabel}
+                        </button>
+                      );
+                    })}
                   </div>
+
                   <button
                     type="button"
                     disabled={safePageIdx >= examPages.length - 1}
                     onClick={() => handleExamPageChange(safePageIdx + 1)}
                     aria-label="Next exam page"
-                    className="w-7 h-7 rounded-full border border-[rgba(0,0,0,0.08)] bg-white flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                    className="w-7 h-7 rounded-full border border-[#E4E4E7] bg-white hover:border-[#A1A1AA] text-[#3F3F46] flex items-center justify-center disabled:opacity-30 cursor-pointer transition-colors"
                   >
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
@@ -1721,7 +1989,7 @@ export function QuizPlaygroundApp() {
                       playQuizSound(next >= safeProblemIdx ? 'navNext' : 'navPrev', soundMuted, audioCtxRef);
                       navigatePractice(next);
                     }}
-                    className="mora-pg-select px-2 sm:px-2.5 rounded-full bg-white border border-[rgba(0,0,0,0.1)] text-[11px] font-medium text-[#140404] cursor-pointer max-w-[125px] sm:max-w-[230px]"
+                    className="mora-pg-select px-2 sm:px-2.5 rounded-full bg-white border border-[#E4E4E7] text-[11px] font-medium text-[#3F3F46] cursor-pointer max-w-[125px] sm:max-w-[230px]"
                   >
                     {activeBank.map((item, idx) => {
                       const itemKey = `${studySession.paper.id}_${item.id}`;
@@ -1739,7 +2007,7 @@ export function QuizPlaygroundApp() {
                   </select>
 
                   <div
-                    className="hidden sm:inline-flex items-center bg-[#EFEFF1] p-0.5 rounded-full border border-[rgba(0,0,0,0.06)]"
+                    className="hidden sm:inline-flex items-center bg-[#EFEFF1] p-0.5 rounded-full border border-[#E4E4E7]"
                     title="Compare question badge styles"
                   >
                     <button
@@ -1747,8 +2015,8 @@ export function QuizPlaygroundApp() {
                       onClick={() => setPracticeBadgeStyle('classic')}
                       className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap ${
                         practiceBadgeStyle === 'classic'
-                          ? 'bg-white text-[#140404] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
-                          : 'text-[rgba(0,0,0,0.5)] hover:text-[#140404]'
+                          ? 'bg-white text-[#1F2328] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                          : 'text-[#71717A] hover:text-[#27272A]'
                       }`}
                     >
                       Q1 Classic
@@ -1758,13 +2026,13 @@ export function QuizPlaygroundApp() {
                       onClick={() => setPracticeBadgeStyle('module')}
                       className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
                         practiceBadgeStyle === 'module'
-                          ? 'bg-white text-[#140404] shadow-[0_1px_2px_rgba(0,0,0,0.08)]'
-                          : 'text-[rgba(0,0,0,0.5)] hover:text-[#140404]'
+                          ? 'bg-white text-[#1F2328] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                          : 'text-[#71717A] hover:text-[#27272A]'
                       }`}
                     >
                       <span
                         className="w-2 h-2 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: studySession.subject.hex }}
+                        style={{ backgroundColor: palette.dot }}
                       />
                       <span>Module Color</span>
                     </button>
@@ -1774,10 +2042,10 @@ export function QuizPlaygroundApp() {
                     type="button"
                     onClick={() => toggleFlagForKey(qKey)}
                     aria-label={flaggedIds[qKey] ? 'Unflag question' : 'Flag question'}
-                    className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[54px] border text-[11px] font-medium cursor-pointer flex-shrink-0 ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[54px] border text-[11px] font-medium cursor-pointer flex-shrink-0 transition-colors ${
                       flaggedIds[qKey]
-                        ? 'bg-[#FFFCF4] border-[#F5B800] text-[#92400E]'
-                        : 'bg-white border-[rgba(0,0,0,0.08)] text-[rgba(0,0,0,0.55)] hover:text-[#140404]'
+                        ? 'bg-[#FEF9EC] border-[#EED89A] text-[#854D0E]'
+                        : 'bg-white border-[#E4E4E7] text-[#71717A] hover:text-[#27272A]'
                     }`}
                   >
                     <Flag className="w-3 h-3" />
@@ -1793,14 +2061,14 @@ export function QuizPlaygroundApp() {
         <div className="flex-1 min-h-0 flex items-stretch overflow-hidden relative">
           <div className="flex-1 min-w-0 min-h-0 flex flex-col transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]">
             {practiceFinishedSummary && sessionMode === 'practice' ? (
-              <div className="flex-1 min-h-0 overflow-y-auto bg-[#FAFAFA] flex items-center justify-center p-6">
-                <div className="max-w-md w-full rounded-[28px] bg-white border border-[rgba(0,0,0,0.08)] p-8 text-center shadow-sm space-y-5">
-                  <div className="w-12 h-12 rounded-2xl bg-[#EAFAEE] text-[#15B441] mx-auto flex items-center justify-center">
+              <div className="flex-1 min-h-0 overflow-y-auto bg-[#FAFAFB] flex items-center justify-center p-6">
+                <div className="max-w-md w-full rounded-[28px] bg-white border border-[#E4E4E7] p-8 text-center shadow-sm space-y-5">
+                  <div className="w-12 h-12 rounded-2xl bg-[#ECFDF3] text-[#16A34A] mx-auto flex items-center justify-center">
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
                   <div>
-                    <h2 className="text-2xl font-semibold text-[#140404]">Paper practice complete</h2>
-                    <p className="text-sm text-[rgba(0,0,0,0.58)] mt-1">
+                    <h2 className="text-2xl font-medium text-[#1F2328]">Paper practice complete</h2>
+                    <p className="text-sm text-[#52525B] mt-1">
                       {mcqBank.length > 0 && structuredBank.length > 0
                         ? `${mcqScoreTotal} / ${mcqBank.length} MCQs correct · ${structuredDoneTotal} / ${structuredBank.length} structured reviewed · ${formatTimer(elapsedSeconds)}`
                         : mcqBank.length > 0
@@ -1820,14 +2088,14 @@ export function QuizPlaygroundApp() {
                         setElapsedSeconds(0);
                         resetQuestionHints();
                       }}
-                      className="w-full py-3 rounded-[54px] bg-[#0B0B0D] text-[#39FF14] border border-[#39FF14]/45 font-semibold text-sm cursor-pointer"
+                      className={`w-full py-3 rounded-[54px] font-medium text-sm ${MORA_PRIMARY_BTN}`}
                     >
                       Restart this paper
                     </button>
                     <button
                       type="button"
                       onClick={() => setStudySession(null)}
-                      className="w-full py-3 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] text-[#140404] font-medium text-sm cursor-pointer"
+                      className="w-full py-3 rounded-[54px] bg-white border border-[#E4E4E7] hover:border-[#A1A1AA] text-[#27272A] font-medium text-sm cursor-pointer transition-colors"
                     >
                       Back to All 8 Papers
                     </button>
@@ -1835,15 +2103,15 @@ export function QuizPlaygroundApp() {
                 </div>
               </div>
             ) : sessionMode === 'exam' ? (
-              /* FLOWING EXAM MODE (No top Q1–Q24 number bar, clean sticky groups + magnetic snap) */
+              /* FLOWING EXAM MODE */
               <div
                 ref={examScrollRef}
-                className="flex-1 min-h-0 overflow-y-auto snap-y snap-proximity bg-[#FAFAFA]"
+                className="flex-1 min-h-0 overflow-y-auto snap-y snap-proximity bg-[#FAFAFB]"
               >
-                <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+                <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-6 space-y-5">
                   {examSubmitted ? (
-                    <div className="rounded-2xl bg-[#EAFAEE] border border-[#2ac852]/30 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-                      <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#008A5E]">
+                    <div className="rounded-2xl bg-[#ECFDF3] border border-[#BBF7D0] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="inline-flex items-center gap-2 text-sm font-medium text-[#166534]">
                         <CheckCircle2 className="w-4 h-4" />
                         <span>
                           {mcqBank.length > 0 && structuredBank.length > 0
@@ -1863,7 +2131,7 @@ export function QuizPlaygroundApp() {
                           setExamPageIdx(0);
                           setTutorOpen(false);
                         }}
-                        className="px-4 py-1.5 rounded-full bg-white border border-[#2ac852]/40 text-xs font-semibold text-[#008A5E] cursor-pointer"
+                        className="px-4 py-1.5 rounded-full bg-white border border-[#BBF7D0] hover:border-[#86EFAC] text-xs font-medium text-[#166534] cursor-pointer"
                       >
                         Retake Exam Preview
                       </button>
@@ -1874,14 +2142,14 @@ export function QuizPlaygroundApp() {
                     <div className="flex items-center justify-between gap-3 px-1">
                       <div className="inline-flex items-center gap-2">
                         <span
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: studySession.subject.hex }}
+                          className="w-2 h-2 rounded-full"
+                          style={{ backgroundColor: palette.dot }}
                         />
-                        <span className="text-xs font-semibold uppercase tracking-[0.06em] text-[rgba(0,0,0,0.58)]">
+                        <span className="text-xs font-medium uppercase tracking-[0.06em] text-[#52525B]">
                           {currentExamPage.section}
                         </span>
                       </div>
-                      <span className="text-xs text-[rgba(0,0,0,0.45)] tabular-nums">
+                      <span className="text-xs text-[#71717A] tabular-nums">
                         Page {currentExamPage.pageNum} of {examPages.length} · {currentExamPage.rangeLabel}
                       </span>
                     </div>
@@ -1906,29 +2174,28 @@ export function QuizPlaygroundApp() {
                       return (
                         <section
                           key={`shared-${bIdx}`}
-                          className="rounded-[26px] bg-white/75 border border-[rgba(0,0,0,0.08)] p-4 sm:p-5 space-y-4"
+                          className="rounded-[26px] bg-white/80 border border-[#E4E4E7] p-4 sm:p-5 space-y-4"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                            <div className="flex items-center gap-2">
-                              <span
-                                className="px-2.5 py-0.5 rounded-[54px] border text-[11px] font-semibold"
-                                style={{
-                                  backgroundColor: studySession.subject.softHex,
-                                  color: studySession.subject.hex,
-                                  borderColor: `${studySession.subject.hex}35`
-                                }}
-                              >
-                                {block.sharedTitle || `Questions ${firstLabel}–${lastLabel} · Shared Reference`}
-                              </span>
-                            </div>
+                            <span
+                              className="px-2.5 py-0.5 rounded-[54px] border text-[11px] font-medium"
+                              style={{
+                                backgroundColor: palette.tintBg,
+                                color: palette.tintText,
+                                borderColor: palette.tintBorder
+                              }}
+                            >
+                              {block.sharedTitle || `Questions ${firstLabel}–${lastLabel} · Shared Reference`}
+                            </span>
                           </div>
 
                           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                            <div className="lg:col-span-5 lg:sticky lg:top-4 rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] p-3.5 space-y-3 max-h-[82vh] overflow-y-auto no-scrollbar">
+                            <div className="lg:col-span-5 lg:sticky lg:top-4 rounded-2xl bg-[#FAFAFB] border border-[#E4E4E7] p-3.5 space-y-3 max-h-[82vh] overflow-y-auto no-scrollbar">
                               {block.sharedContext ? (
-                                <div
-                                  className="text-xs sm:text-[13px] text-[#140404] leading-relaxed bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-3.5 whitespace-pre-line"
-                                  dangerouslySetInnerHTML={{ __html: formatMathHtml(block.sharedContext) }}
+                                <ReferenceContextContent
+                                  text={block.sharedContext}
+                                  accentBg={palette.tintBg}
+                                  accentText={palette.tintText}
                                 />
                               ) : null}
 
@@ -1948,10 +2215,10 @@ export function QuizPlaygroundApp() {
                                       alt: fig.alt
                                     })
                                   }
-                                  className="bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-3.5 cursor-zoom-in flex flex-col items-center gap-1.5"
+                                  className="bg-white rounded-xl border border-[#EFEFF1] p-3.5 cursor-zoom-in flex flex-col items-center gap-1.5"
                                   title="Click figure to enlarge"
                                 >
-                                  <span className="text-[11px] font-medium text-[rgba(0,0,0,0.5)]">{fig.label}</span>
+                                  <span className="text-[11px] font-medium text-[#71717A]">{fig.label}</span>
                                   <PaperDiagram id={fig.id} size="question" />
                                 </div>
                               ))}
@@ -1972,13 +2239,13 @@ export function QuizPlaygroundApp() {
                     return block.items.map(({ q, globalIdx }) => renderExamQuestionCard(q, globalIdx, false));
                   })}
 
-                  {/* Exam Page Footer Navigation & Submit */}
+                  {/* Exam Page Footer Navigation & Submit (Authentic Mora buttons — zero neon green) */}
                   <div className="pt-4 pb-12 flex flex-wrap items-center justify-between gap-3">
                     <button
                       type="button"
                       disabled={safePageIdx === 0}
                       onClick={() => handleExamPageChange(safePageIdx - 1)}
-                      className="px-5 py-2.5 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] disabled:opacity-35 text-xs font-medium text-[#140404] cursor-pointer"
+                      className="px-5 py-2.5 rounded-[54px] bg-white border border-[#E4E4E7] hover:border-[#A1A1AA] disabled:opacity-35 text-xs font-medium text-[#27272A] cursor-pointer transition-colors"
                     >
                       ← Previous Page
                     </button>
@@ -1987,39 +2254,39 @@ export function QuizPlaygroundApp() {
                       <button
                         type="button"
                         onClick={() => handleExamPageChange(safePageIdx + 1)}
-                        className="px-7 py-3 rounded-[54px] bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/45 text-sm font-semibold inline-flex items-center gap-2 shadow-[0_6px_22px_rgba(57,255,20,0.22)] transition-all cursor-pointer"
+                        className={`px-7 py-2.5 rounded-[54px] text-sm font-medium inline-flex items-center gap-2 ${MORA_PRIMARY_BTN}`}
                       >
                         <span>Next ({examPages[safePageIdx + 1].rangeLabel})</span>
-                        <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                        <ArrowRight className="w-4 h-4 stroke-[2.2]" />
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={requestSubmitExam}
-                        className="px-8 py-3 rounded-[54px] bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/50 text-sm font-semibold inline-flex items-center gap-2 shadow-[0_6px_24px_rgba(57,255,20,0.26)] transition-all cursor-pointer"
+                        className={`px-8 py-2.5 rounded-[54px] text-sm font-medium inline-flex items-center gap-2 ${MORA_PRIMARY_BTN}`}
                       >
                         <span>{examSubmitted ? 'Paper Graded' : 'Submit Paper'}</span>
-                        <Check className="w-4 h-4 stroke-[2.8]" />
+                        <Check className="w-4 h-4 stroke-[2.5]" />
                       </button>
                     )}
                   </div>
                 </div>
               </div>
             ) : (
-              /* PRACTICE MODE (redesign_5 layout, zero simulations) */
-              <div className="flex-1 min-h-0 w-full max-w-[1320px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col items-stretch overflow-x-hidden">
+              /* PRACTICE MODE (Calm editorial typography, figure/code left & question+answers right) */
+              <div className="flex-1 min-h-0 w-full max-w-[1320px] mx-auto px-4 sm:px-6 py-3 flex flex-col items-stretch overflow-x-hidden">
                 <main
                   className={`flex-1 min-w-0 min-h-0 bg-white rounded-[24px] border-[1.5px] flex flex-col justify-between p-5 sm:p-6 ${
                     answerChecked
                       ? isStructuredQ
-                        ? 'border-[#3B82F6]/45 shadow-[0_0_0_3px_rgba(59,130,246,0.1)]'
+                        ? 'border-[#93C5FD] shadow-[0_0_0_3px_rgba(59,130,246,0.08)]'
                         : isCorrect
-                          ? 'border-[#2ac852] shadow-[0_0_0_3px_rgba(42,200,82,0.12)]'
-                          : 'border-[#F5B800] shadow-[0_0_0_3px_rgba(249,210,92,0.18)]'
-                      : 'border-[rgba(0,0,0,0.08)]'
+                          ? 'border-[#4ADE80] shadow-[0_0_0_3px_rgba(34,197,94,0.10)]'
+                          : 'border-[#FACC15] shadow-[0_0_0_3px_rgba(234,179,8,0.12)]'
+                      : 'border-[#E4E4E7]'
                   }`}
                 >
-                  <div className="w-full flex-1 min-h-0 max-w-[1140px] mx-auto overflow-y-auto no-scrollbar pb-2 flex flex-col justify-start">
+                  <div className="w-full flex-1 min-h-0 max-w-[1160px] mx-auto px-1 overflow-y-auto no-scrollbar pb-2 flex flex-col justify-start">
                     <div
                       className={
                         isSplitLayout
@@ -2027,58 +2294,62 @@ export function QuizPlaygroundApp() {
                           : 'w-full flex flex-col justify-start'
                       }
                     >
-                      {/* LEFT REFERENCE PANEL (Code / Table / Figures / Long Reference Sheet) */}
+                      {/* LEFT REFERENCE PANEL (Code + Shared Context / Table / Figures / Reader-friendly Reference Sheet) */}
                       {isSplitLayout ? (
-                        <div className="lg:col-span-6 lg:sticky lg:top-0 flex flex-col justify-start gap-4">
+                        <div className="lg:col-span-6 lg:sticky lg:top-0 flex flex-col justify-start gap-3.5">
                           {leftCode ? (
                             <PythonCodeCard code={leftCode} copied={copiedCode} onCopy={handleCopyCode} />
                           ) : null}
 
-                          {longContextForLeftPanel && canonicalSharedContext ? (
-                            <div className="rounded-2xl overflow-hidden bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] flex flex-col justify-start">
-                              <div className="px-4 py-2.5 bg-white border-b border-[rgba(0,0,0,0.06)] flex items-center justify-between gap-2">
+                          {contextBelongsInLeftPanel && canonicalSharedContext && !activeDataTable ? (
+                            <div className="rounded-2xl overflow-hidden bg-[#FAFAFB] border border-[#E4E4E7] flex flex-col justify-start">
+                              <div className="px-4 py-2.5 bg-white border-b border-[#EFEFF1] flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 min-w-0">
                                   <BookOpen
                                     className="w-3.5 h-3.5 flex-shrink-0"
-                                    style={{ color: studySession.subject.hex }}
+                                    style={{ color: palette.tintText }}
                                   />
-                                  <span className="text-xs font-semibold text-[#140404] truncate">
-                                    {canonicalSharedTitle || 'Reference Sheet'}
+                                  <span className="text-xs font-medium text-[#27272A] truncate">
+                                    {canonicalSharedTitle || 'Reference Notes'}
                                   </span>
                                 </div>
-                                <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.55)]">
+                                <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F4F4F5] border border-[#E4E4E7] text-[11px] font-medium text-[#52525B]">
                                   {studySession.subject.code}
                                 </span>
                               </div>
-                              <div className="p-4 bg-[#F8F8F8] max-h-[62vh] overflow-y-auto no-scrollbar">
-                                <div
-                                  className="text-[13.5px] text-[#140404]/85 leading-[1.65] bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-4 whitespace-pre-line"
-                                  dangerouslySetInnerHTML={{ __html: formatMathHtml(canonicalSharedContext) }}
+                              <div className="p-3.5 bg-[#FAFAFB] max-h-[62vh] overflow-y-auto no-scrollbar">
+                                <ReferenceContextContent
+                                  text={canonicalSharedContext}
+                                  accentBg={palette.tintBg}
+                                  accentText={palette.tintText}
                                 />
-                                <GivenDataStrip items={canonicalGivenData} />
+                                {!hasFigure ? <GivenDataStrip items={canonicalGivenData} /> : null}
                               </div>
                             </div>
                           ) : null}
 
                           {activeDataTable ? (
-                            <div className="rounded-2xl overflow-hidden bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] flex flex-col justify-start">
-                              <div className="px-4 py-2.5 bg-white border-b border-[rgba(0,0,0,0.06)] flex items-center justify-between gap-2">
+                            <div className="rounded-2xl overflow-hidden bg-[#FAFAFB] border border-[#E4E4E7] flex flex-col justify-start">
+                              <div className="px-4 py-2.5 bg-white border-b border-[#EFEFF1] flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 min-w-0">
-                                  <FileText className="w-3.5 h-3.5 text-[#7C3AED] flex-shrink-0" />
-                                  <span className="text-xs font-semibold text-[#140404] truncate">
+                                  <FileText className="w-3.5 h-3.5 text-[#52525B] flex-shrink-0" />
+                                  <span className="text-xs font-medium text-[#27272A] truncate">
                                     {activeDataTable.caption || canonicalSharedTitle || 'Reference Data Table'}
                                   </span>
                                 </div>
-                                <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.55)] flex-shrink-0">
+                                <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F4F4F5] border border-[#E4E4E7] text-[11px] font-medium text-[#52525B] flex-shrink-0">
                                   {studySession.subject.code}
                                 </span>
                               </div>
-                              <div className="p-4 space-y-3 bg-[#F8F8F8]">
+                              <div className="p-3.5 space-y-3 bg-[#FAFAFB]">
                                 {canonicalSharedContext ? (
-                                  <p
-                                    className="text-[13.5px] text-[#140404]/80 leading-[1.55] bg-white rounded-xl border border-[rgba(0,0,0,0.06)] px-3.5 py-2.5 m-0 whitespace-pre-line"
-                                    dangerouslySetInnerHTML={{ __html: formatMathHtml(canonicalSharedContext) }}
-                                  />
+                                  <div className="bg-white rounded-xl border border-[#E4E4E7] px-3.5 py-2.5">
+                                    <ReferenceContextContent
+                                      text={canonicalSharedContext}
+                                      accentBg={palette.tintBg}
+                                      accentText={palette.tintText}
+                                    />
+                                  </div>
                                 ) : null}
                                 <DataTableBlock table={{ ...activeDataTable, caption: undefined }} />
                                 {!hasFigure ? <GivenDataStrip items={canonicalGivenData} className="mt-1" /> : null}
@@ -2087,24 +2358,22 @@ export function QuizPlaygroundApp() {
                           ) : null}
 
                           {hasFigure ? (
-                            <div className="rounded-2xl overflow-hidden bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] flex flex-col justify-start">
-                              <div className="px-4 py-2.5 bg-white border-b border-[rgba(0,0,0,0.06)] flex items-center justify-between gap-2">
+                            <div className="rounded-2xl overflow-hidden bg-[#FAFAFB] border border-[#E4E4E7] flex flex-col justify-start">
+                              <div className="px-4 py-2 bg-white border-b border-[#EFEFF1] flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 min-w-0">
                                   <FileText
                                     className="w-3.5 h-3.5 flex-shrink-0"
-                                    style={{ color: studySession.subject.hex }}
+                                    style={{ color: palette.tintText }}
                                   />
-                                  <span className="text-xs font-semibold text-[#140404] truncate">
+                                  <span className="text-xs font-medium text-[#27272A] truncate">
                                     {allDiagrams.length > 1
                                       ? canonicalSharedTitle || `${allDiagrams.length} Reference Figures`
                                       : allDiagrams[0].label}
                                   </span>
                                 </div>
-                                <span className="text-[11px] text-[rgba(0,0,0,0.42)] flex-shrink-0">
-                                  Click figure to zoom
-                                </span>
+                                <span className="text-[11px] text-[#71717A] flex-shrink-0">Click to zoom</span>
                               </div>
-                              <div className="p-4 bg-[#F8F8F8] space-y-3">
+                              <div className="p-3.5 bg-[#FAFAFB] space-y-2.5">
                                 {allDiagrams.map((fig) => (
                                   <div
                                     key={fig.id}
@@ -2115,18 +2384,16 @@ export function QuizPlaygroundApp() {
                                         alt: fig.alt
                                       })
                                     }
-                                    className="bg-white rounded-xl border border-[rgba(0,0,0,0.06)] p-3.5 cursor-zoom-in flex flex-col items-center gap-2"
+                                    className="bg-white rounded-xl border border-[#EFEFF1] p-3 cursor-zoom-in flex flex-col items-center gap-1.5"
                                     title="Click to enlarge"
                                   >
                                     {allDiagrams.length > 1 ? (
-                                      <span className="text-[11px] font-semibold text-[rgba(0,0,0,0.52)]">
-                                        {fig.label}
-                                      </span>
+                                      <span className="text-[11px] font-medium text-[#71717A]">{fig.label}</span>
                                     ) : null}
                                     <PaperDiagram id={fig.id} size={allDiagrams.length > 1 ? 'compact' : 'question'} />
                                   </div>
                                 ))}
-                                <GivenDataStrip items={canonicalGivenData} className="mt-1" />
+                                <GivenDataStrip items={canonicalGivenData} className="mt-0.5" />
                               </div>
                             </div>
                           ) : null}
@@ -2137,82 +2404,68 @@ export function QuizPlaygroundApp() {
                       <div
                         className={
                           isSplitLayout
-                            ? 'lg:col-span-6 flex flex-col justify-start'
-                            : 'w-full max-w-[800px] mx-auto pt-2 flex flex-col justify-start'
+                            ? 'lg:col-span-6 pt-1 flex flex-col justify-start'
+                            : 'w-full max-w-[780px] mx-auto pt-3 sm:pt-4 flex flex-col justify-start'
                         }
                       >
-                        <div className="mb-4">
-                          <div className="flex flex-wrap items-center gap-2 mb-3">
-                            <span
-                              className="px-2.5 py-0.5 rounded-[54px] text-white text-[11px] font-semibold tabular-nums shadow-2xs"
-                              style={{
-                                backgroundColor: practiceBadgeStyle === 'module' ? studySession.subject.hex : '#140404'
-                              }}
-                            >
-                              {currentQNumber}
-                            </span>
+                        <div className={isSplitLayout && parsed.statements.length > 0 ? 'mb-3' : 'mb-4'}>
+                          <div
+                            className={`flex flex-wrap items-center gap-2 ${
+                              isSplitLayout ? 'mb-4' : 'mb-5'
+                            }`}
+                          >
+                            {renderQuestionNumberPill(currentQNumber)}
 
                             {isStructuredQ ? (
-                              <span className="px-2.5 py-0.5 rounded-[54px] bg-[#EEF2FF] border border-[#6366F1]/25 text-[11px] font-semibold text-[#4338CA]">
+                              <span className="px-2.5 py-0.5 rounded-[54px] bg-[#EEF2FF] border border-[#C7D2FE] text-[11px] font-medium text-[#4338CA]">
                                 Structured{currentQ.marks ? ` · ${currentQ.marks}` : ''}
                               </span>
                             ) : currentQ.marks ? (
-                              <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.58)]">
+                              <span className="px-2.5 py-0.5 rounded-[54px] bg-[#F4F4F5] border border-[#E4E4E7] text-[11px] font-medium text-[#52525B]">
                                 {currentQ.marks}
                               </span>
                             ) : null}
 
-                            <span
-                              className="px-2.5 py-0.5 rounded-[54px] border text-[11px] font-medium"
-                              style={
-                                practiceBadgeStyle === 'module'
-                                  ? {
-                                      backgroundColor: studySession.subject.softHex,
-                                      color: studySession.subject.hex,
-                                      borderColor: `${studySession.subject.hex}30`
-                                    }
-                                  : {
-                                      backgroundColor: '#F8F8F8',
-                                      color: 'rgba(0,0,0,0.62)',
-                                      borderColor: 'rgba(0,0,0,0.08)'
-                                    }
-                              }
-                            >
-                              {currentQ.unit || studySession.subject.name}
-                            </span>
+                            {renderUnitPill(currentQ.unit || studySession.subject.name)}
 
-                            <span className="px-2.5 py-0.5 rounded-[54px] bg-white border border-[rgba(0,0,0,0.08)] text-[11px] font-medium text-[rgba(0,0,0,0.52)]">
+                            <span className="px-2.5 py-0.5 rounded-[54px] bg-white border border-[#E4E4E7] text-[11px] font-normal text-[#71717A]">
                               {currentQ.year}
                             </span>
                           </div>
 
-                          {canonicalSharedContext && !activeDataTable && !longContextForLeftPanel ? (
-                            <ReferenceContextCard text={canonicalSharedContext} title={canonicalSharedTitle || undefined} />
+                          {canonicalSharedContext && !contextBelongsInLeftPanel && !activeDataTable ? (
+                            <ReferenceContextCard
+                              text={canonicalSharedContext}
+                              title={canonicalSharedTitle || undefined}
+                              accentBg={palette.tintBg}
+                              accentText={palette.tintText}
+                            />
                           ) : null}
 
                           {parsed.lead ? (
                             <p
-                              className="text-[15px] font-normal text-[#140404]/76 mb-2.5 leading-[1.6]"
+                              className="text-[14.5px] font-normal text-[#52525B] mb-2 leading-[1.6]"
                               dangerouslySetInnerHTML={{ __html: formatMathHtml(parsed.lead) }}
                             />
                           ) : null}
 
+                          {/* Tweak #3 & #7: Calm font-medium heading in soft charcoal #1F2328 (no harsh heavy contrast) */}
                           <h1
                             className={`${
                               !isSplitLayout
-                                ? 'text-[19px] sm:text-[21px] leading-[1.44]'
-                                : 'text-[17.5px] sm:text-[19px] leading-[1.46]'
-                            } font-semibold tracking-[-0.3px] text-[#140404] m-0`}
+                                ? 'text-[17.5px] sm:text-[19px] leading-[1.5]'
+                                : 'text-[16.5px] sm:text-[18px] leading-[1.5]'
+                            } font-medium tracking-[-0.012em] text-[#1F2328] m-0`}
                             dangerouslySetInnerHTML={{ __html: formatMathHtml(parsed.prompt) }}
                           />
 
-                          {!hasFigure && !activeDataTable && !longContextForLeftPanel ? (
+                          {!hasFigure && !activeDataTable && !contextBelongsInLeftPanel ? (
                             <GivenDataStrip items={canonicalGivenData} />
                           ) : null}
 
                           {activeExpressionBox ? (
-                            <div className="mt-3 rounded-2xl bg-[#F7F8FA] border border-[rgba(0,0,0,0.08)] px-4 py-3 overflow-x-auto mora-pg-hscroll">
-                              <code className="font-mono text-[15px] text-[#140404] whitespace-nowrap">
+                            <div className="mt-3 rounded-2xl bg-[#FAFAFB] border border-[#E4E4E7] px-4 py-2.5 overflow-x-auto mora-pg-hscroll">
+                              <code className="font-mono text-[14.5px] text-[#27272A] whitespace-nowrap">
                                 {activeExpressionBox}
                               </code>
                             </div>
@@ -2225,20 +2478,20 @@ export function QuizPlaygroundApp() {
                                 );
                                 return (
                                   <div
-                                    className={`mt-3 rounded-2xl bg-[#F7F8FA] border border-[rgba(0,0,0,0.08)] px-4 py-3 ${
-                                      hasTallMath ? 'space-y-3' : 'space-y-2'
+                                    className={`mt-2.5 rounded-2xl bg-[#FAFAFB] border border-[#E4E4E7] px-3.5 ${
+                                      hasTallMath ? 'py-2.5 space-y-2.5' : 'py-2 space-y-1'
                                     }`}
                                   >
                                     {parsed.statements.map((st) => (
-                                      <div key={st.num} className="flex items-baseline gap-3">
+                                      <div key={st.num} className="flex items-baseline gap-2.5">
                                         <span
-                                          className="text-[13px] font-semibold min-w-[28px] flex-shrink-0"
-                                          style={{ color: studySession.subject.hex }}
+                                          className="text-[12px] font-medium min-w-[24px] flex-shrink-0"
+                                          style={{ color: palette.tintText }}
                                         >
                                           {st.num}
                                         </span>
                                         <span
-                                          className="text-[15px] text-[#140404] leading-[1.58] min-w-0"
+                                          className="text-[14px] font-normal text-[#27272A] leading-[1.48] min-w-0"
                                           dangerouslySetInnerHTML={{ __html: formatMathHtml(st.text) }}
                                         />
                                       </div>
@@ -2249,14 +2502,14 @@ export function QuizPlaygroundApp() {
                             : null}
 
                           {currentQ.pseudoTable ? (
-                            <div className="mt-3.5 rounded-2xl border border-[rgba(0,0,0,0.12)] overflow-hidden bg-white">
-                              <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[rgba(0,0,0,0.1)]">
+                            <div className="mt-3 rounded-2xl border border-[#E4E4E7] overflow-hidden bg-white">
+                              <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#E4E4E7]">
                                 {currentQ.pseudoTable.map((col) => (
                                   <div key={col.label} className="flex flex-col justify-between min-w-0">
-                                    <pre className="px-3 py-3 font-mono text-[12.5px] leading-[1.55] tracking-[-0.01em] text-[#140404] whitespace-pre overflow-x-auto mora-pg-hscroll bg-[#FAFAFA]/70 flex-1 m-0">
+                                    <pre className="px-3 py-2.5 font-mono text-[12.5px] leading-[1.52] tracking-[-0.01em] text-[#27272A] whitespace-pre overflow-x-auto mora-pg-hscroll bg-[#FBFBFB] flex-1 m-0">
                                       {col.code}
                                     </pre>
-                                    <div className="py-2 text-center text-[13px] font-semibold text-[#140404] bg-[#F4F4F5] border-t border-[rgba(0,0,0,0.08)]">
+                                    <div className="py-1.5 text-center text-[12.5px] font-medium text-[#3F3F46] bg-[#F4F4F5] border-t border-[#E4E4E7]">
                                       {col.label}
                                     </div>
                                   </div>
@@ -2268,18 +2521,18 @@ export function QuizPlaygroundApp() {
 
                         {/* STRUCTURED SUB-PARTS OR MCQ OPTION CARDS */}
                         {isStructuredQ ? (
-                          <div className="space-y-4">
+                          <div className="space-y-3.5">
                             <StructuredSubPartsList
                               subParts={currentQ.subParts || []}
-                              accentHex={studySession.subject.hex}
+                              palette={palette}
                               alreadyDisplayedDiagramIds={panelDiagramIds}
                               onOpenLightbox={setLightboxFigure}
                             />
 
-                            <div className="rounded-2xl bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] p-4 space-y-2">
+                            <div className="rounded-2xl bg-[#FAFAFB] border border-[#E4E4E7] p-3.5 space-y-2">
                               <label
                                 htmlFor={`scratchpad-${qKey}`}
-                                className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[rgba(0,0,0,0.5)]"
+                                className="block text-[11px] font-medium uppercase tracking-[0.06em] text-[#71717A]"
                               >
                                 Working / Answer Notes (Optional)
                               </label>
@@ -2289,12 +2542,12 @@ export function QuizPlaygroundApp() {
                                 onChange={(e) => setStructuredNotes((prev) => ({ ...prev, [qKey]: e.target.value }))}
                                 rows={3}
                                 placeholder="Write your working steps, key formulas, or final numeric answers before revealing the marking scheme..."
-                                className="w-full rounded-xl bg-white border border-[rgba(0,0,0,0.1)] focus:border-[#140404] focus:outline-none px-3.5 py-2.5 text-sm text-[#140404] resize-y"
+                                className="w-full rounded-xl bg-white border border-[#E4E4E7] focus:border-[#71717A] focus:outline-none px-3.5 py-2.5 text-sm text-[#27272A] resize-y"
                               />
                             </div>
 
                             {answerChecked ? (
-                              <div className="pt-1 text-xs font-semibold text-[#1D4ED8]">
+                              <div className="pt-1 text-xs font-medium text-[#4338CA]">
                                 Marking scheme opened in Januda Ayya. Review each step and move on when ready.
                               </div>
                             ) : null}
@@ -2308,7 +2561,7 @@ export function QuizPlaygroundApp() {
                                 Boolean(
                                   parsed.statements.length > 0 ||
                                     activeExpressionBox ||
-                                    (canonicalSharedContext && !activeDataTable)
+                                    (canonicalSharedContext && !activeDataTable && !contextBelongsInLeftPanel)
                                 ),
                                 hasCurrentOptDiagrams
                               )}
@@ -2319,40 +2572,36 @@ export function QuizPlaygroundApp() {
                                 const isCorrectOpt = optIdx === currentQ.ans;
                                 const optDiag = currentQ.optDiagrams?.[optIdx] || null;
 
-                                let cardCls = 'bg-white border-[rgba(0,0,0,0.12)] hover:border-[#140404]';
-                                let badgeCls = 'bg-[#F8F8F8] text-[#140404] border-[rgba(0,0,0,0.1)]';
+                                let cardCls = 'bg-white border-[#E4E4E7] hover:border-[#A1A1AA]';
+                                let badgeCls = 'bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]';
 
                                 if (answerChecked && isCorrectOpt) {
-                                  cardCls = 'bg-[#EAFAEE] border-[#2ac852]';
-                                  badgeCls = 'bg-[#15B441] text-white border-[#15B441]';
+                                  cardCls = 'bg-[#ECFDF3] border-[#22C55E]';
+                                  badgeCls = 'bg-[#16A34A] text-white border-[#16A34A]';
                                 } else if (answerChecked && isSelected && !isCorrectOpt) {
-                                  cardCls = 'bg-[#FFFCF4] border-[#F5B800]';
-                                  badgeCls = 'bg-[#F5B800] text-[#140404] border-[#F5B800]';
+                                  cardCls = 'bg-[#FEFCE8] border-[#EAB308]';
+                                  badgeCls = 'bg-[#EAB308] text-[#27272A] border-[#EAB308]';
                                 } else if (isSelected) {
-                                  cardCls = 'bg-[#F0F7FF] border-[#3B82F6] shadow-[0_0_0_1px_#3B82F6]';
-                                  badgeCls = 'bg-[#3B82F6] text-white border-[#3B82F6]';
+                                  cardCls = 'bg-[#EFF6FF] border-[#3B82F6] ring-1 ring-inset ring-[#3B82F6]';
+                                  badgeCls = 'bg-[#2563EB] text-white border-[#2563EB]';
                                 }
 
+                                // Tweak #4: Zero hint subtext on visual diagram options!
                                 if (optDiag) {
                                   return (
                                     <button
                                       key={optIdx}
                                       type="button"
+                                      aria-label={`Option ${letter}`}
                                       onClick={() => handleSelectChoiceForKey(qKey, optIdx, true)}
-                                      className={`w-full text-left p-3 rounded-2xl border-[1.5px] flex flex-col gap-2.5 transition-all cursor-pointer ${cardCls}`}
+                                      className={`w-full text-left p-2.5 rounded-2xl border-[1.5px] flex flex-col gap-2 transition-all cursor-pointer ${cardCls}`}
                                     >
                                       <div className="flex items-center justify-between gap-2 w-full">
-                                        <div className="flex items-center gap-2.5 min-w-0">
-                                          <span
-                                            className={`w-7 h-7 rounded-lg text-xs border font-semibold flex items-center justify-center flex-shrink-0 ${badgeCls}`}
-                                          >
-                                            {letter}
-                                          </span>
-                                          <span
-                                            className="text-[13px] font-medium text-[#140404] leading-snug"
-                                            dangerouslySetInnerHTML={{ __html: formatMathHtml(optText) }}
-                                          />
-                                        </div>
+                                        <span
+                                          className={`w-6 h-6 rounded-md text-xs border font-medium flex items-center justify-center flex-shrink-0 ${badgeCls}`}
+                                        >
+                                          {letter}
+                                        </span>
                                         <span
                                           role="button"
                                           tabIndex={0}
@@ -2374,12 +2623,12 @@ export function QuizPlaygroundApp() {
                                             }
                                           }}
                                           title="Zoom option figure"
-                                          className="w-7 h-7 rounded-full bg-white border border-[rgba(0,0,0,0.08)] hover:border-[#140404] flex items-center justify-center text-[rgba(0,0,0,0.5)] flex-shrink-0"
+                                          className="w-6 h-6 rounded-full bg-white border border-[#E4E4E7] hover:border-[#71717A] flex items-center justify-center text-[#71717A] flex-shrink-0"
                                         >
-                                          <Maximize2 className="w-3.5 h-3.5" />
+                                          <Maximize2 className="w-3 h-3" />
                                         </span>
                                       </div>
-                                      <div className="w-full rounded-xl bg-white border border-[rgba(0,0,0,0.06)] p-2.5 flex items-center justify-center">
+                                      <div className="w-full rounded-xl bg-white border border-[#F4F4F5] p-2 flex items-center justify-center">
                                         <PaperDiagram id={optDiag} size="option" />
                                       </div>
                                     </button>
@@ -2391,32 +2640,36 @@ export function QuizPlaygroundApp() {
                                     key={optIdx}
                                     type="button"
                                     onClick={() => handleSelectChoiceForKey(qKey, optIdx, true)}
-                                    className={`w-full text-left px-4 ${
-                                      !isSplitLayout && currentQ.opts.length <= 4 ? 'py-3' : 'py-2.5'
+                                    className={`w-full text-left px-3.5 ${
+                                      isSplitLayout && parsed.statements.length > 0 && currentQ.opts.length >= 5
+                                        ? 'py-1.5'
+                                        : !isSplitLayout && currentQ.opts.length <= 4
+                                          ? 'py-3'
+                                          : 'py-2.5'
                                     } rounded-2xl border-[1.5px] flex items-center justify-between gap-3 transition-all cursor-pointer ${cardCls}`}
                                   >
-                                    <div className="flex items-center gap-3.5 min-w-0">
+                                    <div className="flex items-center gap-3 min-w-0">
                                       <span
                                         className={`${
-                                          !isSplitLayout ? 'w-8 h-8 rounded-xl text-[13px]' : 'w-7 h-7 rounded-lg text-xs'
-                                        } border font-semibold flex items-center justify-center flex-shrink-0 ${badgeCls}`}
+                                          !isSplitLayout ? 'w-7 h-7 rounded-lg text-[12.5px]' : 'w-7 h-7 rounded-lg text-xs'
+                                        } border font-medium flex items-center justify-center flex-shrink-0 ${badgeCls}`}
                                       >
                                         {letter}
                                       </span>
                                       <span
-                                        className="text-[15px] text-[#140404] leading-[1.45] min-w-0"
+                                        className="text-[14.5px] font-normal text-[#27272A] leading-[1.48] min-w-0"
                                         dangerouslySetInnerHTML={{ __html: formatMathHtml(optText) }}
                                       />
                                     </div>
                                     {answerChecked && isCorrectOpt ? (
-                                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008A5E] flex-shrink-0">
-                                        <Check className="w-3.5 h-3.5 stroke-[2.8]" />
+                                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#166534] flex-shrink-0">
+                                        <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                                         <span>Correct</span>
                                       </span>
                                     ) : null}
                                     {answerChecked && isSelected && !isCorrectOpt ? (
-                                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309] flex-shrink-0">
-                                        <X className="w-3.5 h-3.5 stroke-[2.6]" />
+                                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#854D0E] flex-shrink-0">
+                                        <X className="w-3.5 h-3.5 stroke-[2.5]" />
                                         <span>Incorrect</span>
                                       </span>
                                     ) : null}
@@ -2426,11 +2679,11 @@ export function QuizPlaygroundApp() {
                             </div>
 
                             {answerChecked ? (
-                              <div className="pt-2.5 text-xs font-semibold">
+                              <div className="pt-2 text-xs font-medium">
                                 {isCorrect ? (
-                                  <span className="text-[#008A5E]">Correct! Great job.</span>
+                                  <span className="text-[#166534]">Correct! Great job.</span>
                                 ) : (
-                                  <span className="text-[#B45309]">
+                                  <span className="text-[#854D0E]">
                                     Not quite. Open Januda Ayya for the step-by-step explanation.
                                   </span>
                                 )}
@@ -2442,20 +2695,18 @@ export function QuizPlaygroundApp() {
                     </div>
                   </div>
 
-                  {/* BOTTOM PRACTICE ACTION BAR */}
-                  <div className="mt-3 pt-3 border-t border-[rgba(0,0,0,0.05)] flex flex-wrap items-center justify-center gap-3 flex-shrink-0">
+                  {/* BOTTOM PRACTICE ACTION BAR (Tweak #1 & #5: Real Mora buttons, zero neon green, styled Explanation pill) */}
+                  <div className="mt-3 pt-3 border-t border-[#EFEFF1] flex flex-wrap items-center justify-center gap-3 flex-shrink-0">
                     {!answerChecked ? (
                       <>
                         <button
                           type="button"
                           onClick={() => handleRequestHint(hintStep === 0 ? 1 : hintStep)}
-                          className={`px-6 py-3 rounded-[54px] border text-sm font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
-                            hintStep > 0
-                              ? 'bg-[#FFFCF4] border-[#F5B800] text-[#92400E]'
-                              : 'bg-white border-[rgba(0,0,0,0.12)] hover:border-[#F5B800] hover:bg-[#FFFCF4]/60 text-[#140404]'
+                          className={`min-h-[44px] px-5 py-2.5 rounded-[54px] text-sm font-medium inline-flex items-center gap-2 ${
+                            hintStep > 0 ? MORA_HINT_BTN_ACTIVE : MORA_HINT_BTN_IDLE
                           }`}
                         >
-                          <Lightbulb className="w-4 h-4 text-[#D97706]" />
+                          <Lightbulb className="w-4 h-4 text-[#C98A09]" />
                           <span>{hintStep > 0 ? `Hint (${hintStep}/3)` : 'Hint'}</span>
                         </button>
 
@@ -2476,7 +2727,7 @@ export function QuizPlaygroundApp() {
                               setHelpWithMode('Current question');
                               setTutorOpen(true);
                             }}
-                            className="min-w-[200px] px-8 py-3 rounded-[54px] font-semibold text-[15px] bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/45 shadow-[0_6px_22px_rgba(57,255,20,0.22)] transition-all cursor-pointer"
+                            className={`min-h-[44px] min-w-[180px] px-8 py-2.5 rounded-[54px] font-medium text-[14.5px] ${MORA_PRIMARY_BTN}`}
                           >
                             Reveal Solution
                           </button>
@@ -2493,10 +2744,10 @@ export function QuizPlaygroundApp() {
                                 [qKey]: { choice: selectedChoice, checked: true }
                               }));
                             }}
-                            className={`min-w-[180px] px-9 py-3 rounded-[54px] font-semibold text-[15px] transition-all ${
+                            className={`min-h-[44px] min-w-[168px] px-9 py-2.5 rounded-[54px] font-medium text-[14.5px] ${
                               selectedChoice !== null && selectedChoice !== undefined
-                                ? 'bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/45 shadow-[0_6px_22px_rgba(57,255,20,0.22)] cursor-pointer'
-                                : 'bg-[rgba(0,0,0,0.06)] text-[rgba(0,0,0,0.35)] cursor-not-allowed'
+                                ? MORA_PRIMARY_BTN
+                                : MORA_DISABLED_BTN
                             }`}
                           >
                             Check
@@ -2519,9 +2770,9 @@ export function QuizPlaygroundApp() {
                             setHelpWithMode('Current question');
                             setTutorOpen(true);
                           }}
-                          className="px-6 py-3 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] text-[#140404] font-medium text-sm inline-flex items-center gap-2 cursor-pointer"
+                          className={`min-h-[44px] px-5 py-2.5 rounded-[54px] text-sm font-medium inline-flex items-center gap-2 ${MORA_EXPLAIN_BTN}`}
                         >
-                          <Lightbulb className="w-4 h-4 text-[#140404]" />
+                          <Sparkles className="w-4 h-4 text-[#7C3AED]" />
                           <span>{isStructuredQ ? 'Marking Scheme' : 'Explanation'}</span>
                         </button>
 
@@ -2535,7 +2786,7 @@ export function QuizPlaygroundApp() {
                               }));
                               setActiveExplainItem(null);
                             }}
-                            className="px-6 py-3 rounded-[54px] bg-[#FEF3C7] hover:bg-[#FDE68A] border border-[#F59E0B]/40 text-[#92400E] font-medium text-sm inline-flex items-center gap-2 cursor-pointer"
+                            className="min-h-[44px] px-5 py-2.5 rounded-[54px] bg-[#FFFBEB] hover:bg-[#FEF3C7] border-[1.5px] border-[#FDE047] text-[#854D0E] font-medium text-sm inline-flex items-center gap-2 cursor-pointer transition-colors"
                           >
                             <RotateCcw className="w-4 h-4" />
                             <span>Try again</span>
@@ -2552,11 +2803,7 @@ export function QuizPlaygroundApp() {
                               requestFinishPractice();
                             }
                           }}
-                          className={`px-8 py-3 rounded-[54px] font-semibold text-sm inline-flex items-center gap-2 transition-all cursor-pointer ${
-                            isCorrect || isStructuredQ
-                              ? 'bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/45 shadow-[0_6px_22px_rgba(57,255,20,0.22)]'
-                              : 'bg-[#140404] hover:opacity-90 text-white'
-                          }`}
+                          className={`min-h-[44px] px-8 py-2.5 rounded-[54px] font-medium text-sm inline-flex items-center gap-2 ${MORA_PRIMARY_BTN}`}
                         >
                           <span>{safeProblemIdx < activeBank.length - 1 ? 'Next' : 'Finish'}</span>
                           <ArrowRight className="w-4 h-4" />
@@ -2572,39 +2819,39 @@ export function QuizPlaygroundApp() {
           {/* RIGHT DOCKED JANUDA AYYA PANEL (Hints + Explanations / Marking Schemes live here) */}
           <aside
             aria-hidden={!tutorOpen}
-            className={`flex-shrink-0 bg-white border-l border-[rgba(0,0,0,0.08)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden ${
+            className={`flex-shrink-0 bg-white border-l border-[#E4E4E7] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden ${
               tutorOpen
                 ? 'w-full lg:w-[370px] xl:w-[410px] opacity-100 translate-x-0 pointer-events-auto'
                 : 'w-0 opacity-0 translate-x-6 pointer-events-none border-l-0'
             }`}
           >
             <div className="w-full lg:w-[370px] xl:w-[410px] h-full flex flex-col">
-              <div className="px-4 py-3 border-b border-[rgba(0,0,0,0.06)] flex items-center justify-between gap-2 flex-shrink-0">
+              <div className="px-4 py-3 border-b border-[#EFEFF1] flex items-center justify-between gap-2 flex-shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <img src={janudaMascotUrl} alt="Januda Ayya" className="w-9 h-9 object-contain flex-shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#140404] leading-tight truncate">Januda Ayya</div>
-                    <div className="text-[11px] text-[#7C3AED] font-medium">Hints &amp; Explanations</div>
+                    <div className="text-sm font-medium text-[#1F2328] leading-tight truncate">Januda Ayya</div>
+                    <div className="text-[11px] text-[#6D28D9] font-medium">Hints &amp; Explanations</div>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setTutorOpen(false)}
                   aria-label="Close Januda Ayya"
-                  className="w-8 h-8 rounded-full border border-[rgba(0,0,0,0.08)] hover:border-[#140404] flex items-center justify-center cursor-pointer"
+                  className="w-8 h-8 rounded-full border border-[#E4E4E7] hover:border-[#A1A1AA] text-[#52525B] flex items-center justify-center cursor-pointer"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3.5 bg-[#FAFAFA]/60">
+              <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3.5 bg-[#FAFAFB]">
                 {tutorMessages.map((msg, idx) => (
                   <div key={idx} className={`flex ${msg.role === 'student' ? 'justify-end' : 'justify-start'}`}>
                     <div
-                      className={`max-w-[90%] rounded-[18px] px-3.5 py-2.5 text-[13px] leading-[1.58] ${
+                      className={`max-w-[90%] rounded-[18px] px-3.5 py-2.5 text-[13px] leading-[1.6] ${
                         msg.role === 'student'
-                          ? 'bg-[#140404] text-white rounded-br-sm'
-                          : 'bg-white border border-[rgba(0,0,0,0.08)] text-[#140404] rounded-bl-sm'
+                          ? 'bg-[#191919] text-white rounded-br-sm'
+                          : 'bg-white border border-[#E4E4E7] text-[#27272A] rounded-bl-sm'
                       }`}
                     >
                       {msg.text}
@@ -2614,10 +2861,10 @@ export function QuizPlaygroundApp() {
 
                 {/* Progressive Hint Card (with full KaTeX support) */}
                 {sessionMode === 'practice' && hintStep > 0 ? (
-                  <div className="rounded-[20px] rounded-bl-md bg-[#FFFCF4] border border-[#F5D67B] p-4 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#F5E7B8]">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#B45309]">
-                        <Lightbulb className="w-3.5 h-3.5" />
+                  <div className="rounded-[20px] rounded-bl-md bg-[#FFFDF4] border border-[#F1DD9E] p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#F5E9C2]">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.05em] text-[#854D0E]">
+                        <Lightbulb className="w-3.5 h-3.5 text-[#C98A09]" />
                         <span>Hint {hintStep} of 3</span>
                       </span>
                       <div className="flex items-center gap-1">
@@ -2625,7 +2872,7 @@ export function QuizPlaygroundApp() {
                           <span
                             key={step}
                             className={`h-1.5 rounded-full transition-all ${
-                              step <= hintStep ? 'w-3.5 bg-[#D97706]' : 'w-1.5 bg-[#F3E2A9]'
+                              step <= hintStep ? 'w-3.5 bg-[#CA8A04]' : 'w-1.5 bg-[#F3E2A9]'
                             }`}
                           />
                         ))}
@@ -2634,7 +2881,7 @@ export function QuizPlaygroundApp() {
 
                     {hintLoading ? (
                       <div className="space-y-1 py-1">
-                        <div className="inline-flex items-center gap-2 text-xs font-medium text-[#B45309]">
+                        <div className="inline-flex items-center gap-2 text-xs font-medium text-[#854D0E]">
                           <Sparkles className="w-3.5 h-3.5 animate-pulse" />
                           <span>Thinking of hint {hintStep} of 3...</span>
                         </div>
@@ -2644,24 +2891,24 @@ export function QuizPlaygroundApp() {
                         {currentHints.slice(0, hintStep).map((clue, cIdx) => (
                           <div
                             key={cIdx}
-                            className={`text-[13px] leading-[1.6] ${
+                            className={`text-[13px] leading-[1.62] ${
                               cIdx === hintStep - 1
-                                ? 'text-[#140404] font-normal'
-                                : 'text-[rgba(0,0,0,0.52)] pb-2 border-b border-[#F5E7B8]'
+                                ? 'text-[#27272A] font-normal'
+                                : 'text-[#71717A] pb-2 border-b border-[#F5E9C2]'
                             }`}
                             dangerouslySetInnerHTML={{ __html: formatMathHtml(clue) }}
                           />
                         ))}
 
-                        <div className="pt-2 border-t border-[#F5E7B8] flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-[rgba(0,0,0,0.48)]">
+                        <div className="pt-2 border-t border-[#F5E9C2] flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-[#71717A]">
                             {hintStep < 3 ? 'Need another nudge?' : 'All 3 clues revealed'}
                           </span>
                           {hintStep < 3 ? (
                             <button
                               type="button"
                               onClick={() => handleRequestHint(hintStep + 1)}
-                              className="px-3 py-1 rounded-[54px] bg-[#FEF3C7] hover:bg-[#FDE68A] border border-[#F59E0B]/40 text-[11px] font-semibold text-[#92400E] cursor-pointer"
+                              className="px-3 py-1 rounded-[54px] bg-[#FEF3C7] hover:bg-[#FDE68A] border border-[#EED89A] text-[11px] font-medium text-[#854D0E] cursor-pointer"
                             >
                               Next hint →
                             </button>
@@ -2674,17 +2921,17 @@ export function QuizPlaygroundApp() {
 
                 {/* Explanation / Marking Scheme Card */}
                 {activeExplainItem ? (
-                  <div className="rounded-[20px] rounded-bl-md bg-[#F2F8FF] border border-[#DCEBFF] p-4 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DCEBFF]">
-                      <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#1D4ED8]">
+                  <div className="rounded-[20px] rounded-bl-md bg-[#F7F9FF] border border-[#DBEAFE] p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#DBEAFE]">
+                      <span className="text-[11px] font-medium uppercase tracking-[0.05em] text-[#1E40AF]">
                         {activeExplainItem.label} {activeExplainItem.isStructured ? 'Marking Scheme' : 'Explanation'}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-[54px] bg-[#EAFAEE] text-[#008A5E] text-[11px] font-semibold">
+                      <span className="px-2.5 py-0.5 rounded-[54px] bg-[#ECFDF3] text-[#166534] text-[11px] font-medium">
                         {activeExplainItem.isStructured ? 'Worked Solution' : `Correct: ${activeExplainItem.correctLetter}`}
                       </span>
                     </div>
                     <div
-                      className="text-[13.5px] text-[#140404] leading-[1.68] [&_strong]:font-semibold [&_code]:bg-white [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-md [&_code]:border [&_code]:border-[rgba(0,0,0,0.08)] [&_code]:font-mono [&_code]:text-[0.9em]"
+                      className="text-[13.5px] text-[#27272A] leading-[1.68] [&_code]:bg-white [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded-md [&_code]:border [&_code]:border-[#E4E4E7] [&_code]:font-mono [&_code]:text-[0.9em]"
                       dangerouslySetInnerHTML={{ __html: formatMathHtml(activeExplainItem.exp) }}
                     />
                   </div>
@@ -2692,39 +2939,39 @@ export function QuizPlaygroundApp() {
               </div>
 
               {/* Composer */}
-              <div className="px-4 pt-3 pb-3.5 border-t border-[rgba(0,0,0,0.06)] bg-white flex-shrink-0 space-y-2.5">
+              <div className="px-4 pt-3 pb-3.5 border-t border-[#EFEFF1] bg-white flex-shrink-0 space-y-2.5">
                 <form
                   onSubmit={handleTutorSubmit}
-                  className="flex items-center gap-2 bg-[#F8F8F8] border border-[rgba(0,0,0,0.1)] focus-within:border-[#9D62FF] focus-within:bg-white rounded-[54px] pl-4 pr-1.5 py-1.5 transition-all"
+                  className="flex items-center gap-2 bg-[#FAFAFB] border border-[#E4E4E7] focus-within:border-[#A78BFA] focus-within:bg-white rounded-[54px] pl-4 pr-1.5 py-1.5 transition-all"
                 >
                   <input
                     type="text"
                     value={tutorInput}
                     onChange={(e) => setTutorInput(e.target.value)}
                     placeholder={helpWithMode === 'Get a hint' ? 'Ask for another clue...' : 'Ask Januda Ayya anything...'}
-                    className="flex-1 bg-transparent focus:outline-none text-[13px] text-[#140404] placeholder:text-[rgba(0,0,0,0.4)]"
+                    className="flex-1 bg-transparent focus:outline-none text-[13px] text-[#27272A] placeholder:text-[#A1A1AA]"
                   />
                   <button
                     type="submit"
                     aria-label="Send"
-                    className="w-8 h-8 rounded-full bg-[#140404] hover:opacity-90 text-white flex items-center justify-center cursor-pointer flex-shrink-0"
+                    className="w-8 h-8 rounded-full bg-[#191919] hover:bg-[#2E2E32] text-white flex items-center justify-center cursor-pointer flex-shrink-0"
                   >
                     <ArrowUp className="w-4 h-4" />
                   </button>
                 </form>
 
                 <div className="flex items-center justify-between px-1 relative">
-                  <span className="text-[11.5px] font-medium text-[rgba(0,0,0,0.48)]">Help with</span>
+                  <span className="text-[11.5px] font-normal text-[#71717A]">Help with</span>
                   <button
                     type="button"
                     onClick={() => setShowHelpMenu((o) => !o)}
-                    className="px-3 py-1 rounded-[54px] bg-[#F8F8F8] hover:bg-[#EFEFEF] border border-[rgba(0,0,0,0.08)] text-[11.5px] font-medium text-[#140404] inline-flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1 rounded-[54px] bg-[#FAFAFB] hover:bg-[#F4F4F5] border border-[#E4E4E7] text-[11.5px] font-medium text-[#3F3F46] inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <span>{helpWithMode}</span>
-                    <ChevronDown className="w-3 h-3 text-[rgba(0,0,0,0.5)]" />
+                    <ChevronDown className="w-3 h-3 text-[#71717A]" />
                   </button>
                   {showHelpMenu ? (
-                    <div className="absolute bottom-full right-0 mb-1.5 w-44 rounded-2xl bg-white border border-[rgba(0,0,0,0.1)] shadow-lg p-1 z-40">
+                    <div className="absolute bottom-full right-0 mb-1.5 w-44 rounded-2xl bg-white border border-[#E4E4E7] shadow-lg p-1 z-40">
                       {['Ask anything', 'Get a hint', 'Current question'].map((opt) => (
                         <button
                           key={opt}
@@ -2737,7 +2984,7 @@ export function QuizPlaygroundApp() {
                             }
                           }}
                           className={`w-full text-left px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer ${
-                            helpWithMode === opt ? 'bg-[#F5F0FF] text-[#7C3AED]' : 'text-[#140404] hover:bg-[#F8F8F8]'
+                            helpWithMode === opt ? 'bg-[#F4F0FF] text-[#5B21B6]' : 'text-[#27272A] hover:bg-[#FAFAFB]'
                           }`}
                         >
                           {opt}
@@ -2769,7 +3016,7 @@ export function QuizPlaygroundApp() {
           }}
           title="Ask Januda Ayya"
           aria-label="Ask Januda Ayya"
-          className={`fixed mora-pg-mascot-fab z-40 transition-all duration-300 ease-out cursor-pointer bg-transparent border-0 p-0 ${
+          className={`fixed mora-pg-mascot-fab z-40 transition-[opacity,transform] duration-300 ease-out cursor-pointer bg-transparent border-0 p-0 ${
             showFloatingMascot
               ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto hover:-translate-y-1'
               : 'opacity-0 scale-90 translate-y-2 pointer-events-none'
@@ -2786,24 +3033,24 @@ export function QuizPlaygroundApp() {
         {lightboxFigure ? (
           <div
             onClick={() => setLightboxFigure(null)}
-            className="fixed inset-0 z-50 bg-[#140404]/55 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out"
+            className="fixed inset-0 z-50 bg-[#18181B]/50 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out"
           >
-            <div className="bg-white w-full max-w-4xl rounded-[28px] border border-[rgba(0,0,0,0.1)] p-6 shadow-2xl mora-modal-pop cursor-zoom-out">
+            <div className="bg-white w-full max-w-4xl rounded-[28px] border border-[#E4E4E7] p-6 shadow-2xl mora-modal-pop cursor-zoom-out">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-base font-semibold text-[#140404] m-0">{lightboxFigure.label}</h3>
-                  <p className="text-xs text-[rgba(0,0,0,0.48)] m-0 mt-0.5">Click anywhere to close</p>
+                  <h3 className="text-base font-medium text-[#1F2328] m-0">{lightboxFigure.label}</h3>
+                  <p className="text-xs text-[#71717A] m-0 mt-0.5">Click anywhere to close</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setLightboxFigure(null)}
                   aria-label="Close figure"
-                  className="w-9 h-9 rounded-full border border-[rgba(0,0,0,0.1)] hover:border-[#140404] flex items-center justify-center cursor-pointer"
+                  className="w-9 h-9 rounded-full border border-[#E4E4E7] hover:border-[#A1A1AA] text-[#52525B] flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="bg-[#F8F8F8] rounded-2xl p-6 flex items-center justify-center">
+              <div className="bg-[#FAFAFB] rounded-2xl p-6 flex items-center justify-center">
                 <PaperDiagram id={lightboxFigure.diagram} size="large" />
               </div>
             </div>
@@ -2813,16 +3060,16 @@ export function QuizPlaygroundApp() {
         {/* PAUSED OVERLAY */}
         {isPaused ? (
           <div className="fixed inset-0 z-50 bg-white/85 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white max-w-sm w-full rounded-[28px] border border-[rgba(0,0,0,0.1)] p-8 text-center shadow-xl mora-modal-pop">
-              <h3 className="text-xl font-medium text-[#140404] mb-1.5 mt-0">Session paused</h3>
-              <p className="text-xs text-[rgba(0,0,0,0.55)] mb-6">Timer stopped at {formatTimer(elapsedSeconds)}.</p>
+            <div className="bg-white max-w-sm w-full rounded-[28px] border border-[#E4E4E7] p-8 text-center shadow-xl mora-modal-pop">
+              <h3 className="text-xl font-medium text-[#1F2328] mb-1.5 mt-0">Session paused</h3>
+              <p className="text-xs text-[#71717A] mb-6">Timer stopped at {formatTimer(elapsedSeconds)}.</p>
               <button
                 type="button"
                 onClick={() => {
                   playQuizSound('resume', soundMuted, audioCtxRef);
                   setIsPaused(false);
                 }}
-                className="w-full py-3 rounded-[54px] bg-[#140404] text-white font-medium text-sm cursor-pointer"
+                className={`w-full py-3 rounded-[54px] font-medium text-sm ${MORA_PRIMARY_BTN}`}
               >
                 Resume
               </button>
@@ -2832,12 +3079,12 @@ export function QuizPlaygroundApp() {
 
         {/* SKIPPED QUESTIONS WARNING MODAL */}
         {skippedWarningModal ? (
-          <div className="fixed inset-0 z-50 bg-[#140404]/35 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white w-full max-w-sm rounded-[28px] border border-[rgba(0,0,0,0.1)] p-7 text-center shadow-2xl mora-modal-pop">
-              <h3 className="text-xl font-medium text-[#140404] mb-1.5 mt-0">
+          <div className="fixed inset-0 z-50 bg-[#18181B]/35 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white w-full max-w-sm rounded-[28px] border border-[#E4E4E7] p-7 text-center shadow-2xl mora-modal-pop">
+              <h3 className="text-xl font-medium text-[#1F2328] mb-1.5 mt-0">
                 {skippedWarningModal.count} unanswered {skippedWarningModal.count === 1 ? 'question' : 'questions'}
               </h3>
-              <p className="text-xs text-[rgba(0,0,0,0.58)] mb-6 leading-relaxed">
+              <p className="text-xs text-[#52525B] mb-6 leading-relaxed">
                 You skipped {skippedWarningModal.count} {skippedWarningModal.count === 1 ? 'question' : 'questions'} in
                 this paper. Submit anyway or go back to answer them?
               </p>
@@ -2847,7 +3094,7 @@ export function QuizPlaygroundApp() {
                   playQuizSound('promptCancel', soundMuted, audioCtxRef);
                   setSkippedWarningModal(null);
                 }}
-                className="w-full py-3 rounded-[54px] bg-[#140404] text-white font-medium text-sm mb-2.5 cursor-pointer"
+                className={`w-full py-3 rounded-[54px] font-medium text-sm mb-2.5 ${MORA_PRIMARY_BTN}`}
               >
                 Keep answering
               </button>
@@ -2865,7 +3112,7 @@ export function QuizPlaygroundApp() {
                     setPracticeFinishedSummary(true);
                   }
                 }}
-                className="w-full py-2.5 rounded-[54px] text-[#C43939] hover:bg-[#FFF1EE] font-medium text-sm cursor-pointer"
+                className="w-full py-2.5 rounded-[54px] text-[#B91C1C] hover:bg-[#FEF2F2] font-medium text-sm cursor-pointer transition-colors"
               >
                 Submit anyway
               </button>
@@ -2875,10 +3122,10 @@ export function QuizPlaygroundApp() {
 
         {/* EXIT / SWITCH PAPER MODAL */}
         {confirmExitModal ? (
-          <div className="fixed inset-0 z-50 bg-[#140404]/35 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white w-full max-w-sm rounded-[28px] border border-[rgba(0,0,0,0.1)] p-7 text-center shadow-2xl mora-modal-pop">
-              <h3 className="text-xl font-medium text-[#140404] mb-1.5 mt-0">Switch exam paper?</h3>
-              <p className="text-xs text-[rgba(0,0,0,0.55)] mb-6">
+          <div className="fixed inset-0 z-50 bg-[#18181B]/35 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white w-full max-w-sm rounded-[28px] border border-[#E4E4E7] p-7 text-center shadow-2xl mora-modal-pop">
+              <h3 className="text-xl font-medium text-[#1F2328] mb-1.5 mt-0">Switch exam paper?</h3>
+              <p className="text-xs text-[#52525B] mb-6">
                 Return to the Quiz Preview Playground dashboard to open any of the {totals.papers} Semester 1 papers (
                 {totals.totalQuestions} questions).
               </p>
@@ -2888,7 +3135,7 @@ export function QuizPlaygroundApp() {
                   playQuizSound('promptCancel', soundMuted, audioCtxRef);
                   setConfirmExitModal(false);
                 }}
-                className="w-full py-3 rounded-[54px] bg-[#140404] text-white font-medium text-sm mb-2.5 cursor-pointer"
+                className={`w-full py-3 rounded-[54px] font-medium text-sm mb-2.5 ${MORA_PRIMARY_BTN}`}
               >
                 Keep previewing
               </button>
@@ -2899,7 +3146,7 @@ export function QuizPlaygroundApp() {
                   setConfirmExitModal(false);
                   setStudySession(null);
                 }}
-                className="w-full py-2.5 rounded-[54px] text-[#C43939] hover:bg-[#FFF1EE] font-medium text-sm cursor-pointer"
+                className="w-full py-2.5 rounded-[54px] text-[#B91C1C] hover:bg-[#FEF2F2] font-medium text-sm cursor-pointer transition-colors"
               >
                 All {totals.papers} Papers
               </button>
@@ -2911,112 +3158,186 @@ export function QuizPlaygroundApp() {
   }
 
   // ============================================================================
-  // QUIZ PREVIEW PLAYGROUND DASHBOARD (ALL 6 MODULES · 8 REAL PAPERS · 290 QS)
+  // QUIZ PREVIEW PLAYGROUND DASHBOARD (ALL 6 MODULES · 8 PAPERS · 4 CALM BUTTON STYLES)
   // ============================================================================
+  const renderModularPracticeButton = (subj: PlaygroundSubject, paper: PlaygroundPaper) => {
+    const pal = getModulePalette(subj.id);
+    if (moduleBtnStyle === 'soft-tint') {
+      return (
+        <button
+          type="button"
+          onClick={() => launchStudySession(subj, paper, 'practice')}
+          style={{
+            backgroundColor: pal.tintBg,
+            color: pal.tintText,
+            borderColor: pal.tintBorder
+          }}
+          className="flex-1 py-2 px-3 rounded-[54px] border text-xs font-medium hover:brightness-[0.97] transition-all cursor-pointer"
+        >
+          Practice
+        </button>
+      );
+    }
+    if (moduleBtnStyle === 'muted-deep') {
+      return (
+        <button
+          type="button"
+          onClick={() => launchStudySession(subj, paper, 'practice')}
+          style={{ backgroundColor: pal.deepSolid }}
+          className="flex-1 py-2 px-3 rounded-[54px] text-white/95 text-xs font-medium hover:opacity-92 transition-opacity cursor-pointer"
+        >
+          Practice
+        </button>
+      );
+    }
+    if (moduleBtnStyle === 'neutral-dot') {
+      return (
+        <button
+          type="button"
+          onClick={() => launchStudySession(subj, paper, 'practice')}
+          className="flex-1 py-2 px-3 rounded-[54px] bg-white hover:bg-[#F4F4F5] border border-[#E4E4E7] text-[#27272A] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: pal.dot }} />
+          <span>Practice</span>
+        </button>
+      );
+    }
+    // hairline
+    return (
+      <button
+        type="button"
+        onClick={() => launchStudySession(subj, paper, 'practice')}
+        style={{
+          color: pal.tintText,
+          borderColor: pal.tintBorder
+        }}
+        className="flex-1 py-2 px-3 rounded-[54px] bg-white hover:bg-[#FAFAFB] border text-xs font-medium transition-colors cursor-pointer"
+      >
+        Practice
+      </button>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#140404] antialiased pb-20">
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[rgba(0,0,0,0.06)]">
+    <div className="min-h-screen bg-[#FAFAFB] text-[#27272A] antialiased pb-20 mora-pg-calm">
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#EFEFF1]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 min-h-16 py-2.5 flex items-center justify-between gap-2.5 sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <img src={moraCrestUrl} alt="Mora" className="w-7 h-7 sm:w-8 sm:h-8 object-contain flex-shrink-0" />
-            <span className="text-[15px] sm:text-xl font-bold tracking-tight text-[#140404] truncate">
+            <span className="text-[15px] sm:text-lg font-semibold tracking-tight text-[#1F2328] truncate">
               <span className="sm:hidden">Mora Playground</span>
               <span className="hidden sm:inline">Mora · Quiz Preview Playground</span>
             </span>
           </div>
-          <span className="px-2.5 sm:px-3.5 py-1 rounded-[54px] bg-[#EAFAEE] text-[#008A5E] text-[11px] sm:text-xs font-semibold whitespace-nowrap flex-shrink-0">
+          <span className="px-2.5 sm:px-3.5 py-1 rounded-[54px] bg-[#ECFDF3] border border-[#BDECCF] text-[#166534] text-[11px] sm:text-xs font-medium whitespace-nowrap flex-shrink-0">
             {totals.papers} Papers · {totals.totalQuestions} Qs
           </span>
         </div>
       </header>
 
-      <main className="max-w-[1200px] mx-auto px-6 pt-10 space-y-8">
+      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-9 space-y-7">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-[-0.6px] text-[#140404] m-0">
+            <h1 className="text-[26px] sm:text-[30px] font-medium tracking-[-0.02em] text-[#1F2328] m-0">
               Semester 1 Past &amp; Model Papers Studio
             </h1>
-            <p className="text-sm text-[rgba(0,0,0,0.58)] mt-1.5 max-w-2xl">
-              Every question from all {totals.papers} uploaded UoM Engineering Semester 1 papers ({totals.totalMcqs}{' '}
-              MCQs + {totals.totalStructured} Structured questions, 56 custom vector diagrams, full KaTeX &amp; Januda
-              Ayya explanations) ready to test in Practice Mode and Flowing Exam Mode.
+            <p className="text-sm text-[#52525B] mt-1.5 max-w-2xl leading-relaxed">
+              All {totals.papers} uploaded UoM Engineering Semester 1 papers ({totals.totalMcqs} MCQs +{' '}
+              {totals.totalStructured} Structured questions, 56 vector diagrams, KaTeX &amp; Januda Ayya explanations).
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1.5 rounded-[54px] bg-[#F8F8F8] border border-[rgba(0,0,0,0.08)] text-xs font-semibold text-[#140404] tabular-nums">
-              {totals.totalMcqs} MCQs
+
+          {/* Live Modular Color Button Style Explorer (4 calm glare-free styles) */}
+          <div className="flex flex-col items-start sm:items-end gap-1.5">
+            <span className="text-[11px] font-medium text-[#71717A] uppercase tracking-[0.05em]">
+              Module Button Style
             </span>
-            <span className="px-3 py-1.5 rounded-[54px] bg-[#EEF2FF] border border-[#6366F1]/25 text-xs font-semibold text-[#4338CA] tabular-nums">
-              {totals.totalStructured} Structured
-            </span>
-            <span className="px-3 py-1.5 rounded-[54px] bg-[#F5F0FF] border border-[#9D62FF]/25 text-xs font-semibold text-[#7C3AED]">
-              Zero Simulations
-            </span>
+            <div className="inline-flex flex-wrap items-center bg-[#EFEFF1] p-0.5 rounded-full border border-[#E4E4E7]">
+              {(
+                [
+                  { id: 'soft-tint', label: 'Soft Tint' },
+                  { id: 'muted-deep', label: 'Muted Deep' },
+                  { id: 'neutral-dot', label: 'Neutral + Dot' },
+                  { id: 'hairline', label: 'Hairline' }
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setModuleBtnStyle(opt.id)}
+                  className={`px-3 py-1 rounded-full text-[11.5px] font-medium transition-all cursor-pointer whitespace-nowrap ${
+                    moduleBtnStyle === opt.id
+                      ? 'bg-white text-[#1F2328] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                      : 'text-[#52525B] hover:text-[#1F2328]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {PLAYGROUND_SUBJECTS.map((subj) => {
+            const pal = getModulePalette(subj.id);
             const subjTotal = subj.papers.reduce((sum, p) => sum + (PLAYGROUND_BANK[p.id] || []).length, 0);
             return (
               <div
                 key={subj.id}
-                className="rounded-[24px] bg-white border border-[rgba(0,0,0,0.08)] hover:border-[#140404] p-6 flex flex-col justify-between gap-5 transition-all"
+                className="rounded-[24px] bg-white border border-[#E4E4E7] hover:border-[#A1A1AA] p-5 sm:p-6 flex flex-col justify-between gap-5 transition-colors"
               >
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   <div className="flex items-center gap-3.5">
                     <div
                       className="w-11 h-11 rounded-2xl flex items-center justify-center border flex-shrink-0"
-                      style={{ backgroundColor: subj.softHex, borderColor: `${subj.hex}35` }}
+                      style={{ backgroundColor: pal.tintBg, borderColor: pal.tintBorder }}
                     >
-                      <SubjectIcon id={subj.id} className="w-5 h-5" style={{ color: subj.hex }} />
+                      <SubjectIcon id={subj.id} className="w-5 h-5" style={{ color: pal.tintText }} />
                     </div>
                     <div className="min-w-0">
-                      <h2 className="text-base font-semibold text-[#140404] truncate m-0">{subj.name}</h2>
-                      <div className="text-xs font-mono text-[rgba(0,0,0,0.48)]">
+                      <h2 className="text-[15.5px] font-medium text-[#1F2328] truncate m-0">{subj.name}</h2>
+                      <div className="text-xs font-mono text-[#71717A]">
                         {subj.code} · {subj.papers.length} {subj.papers.length === 1 ? 'paper' : 'papers'} · {subjTotal}{' '}
                         Qs
                       </div>
                     </div>
                   </div>
-                  <p className="text-xs text-[rgba(0,0,0,0.58)] leading-relaxed m-0">{subj.subtitle}</p>
+                  <p className="text-xs text-[#52525B] leading-relaxed m-0">{subj.subtitle}</p>
                 </div>
 
-                <div className="space-y-3 pt-1">
+                <div className="space-y-2.5 pt-1">
                   {subj.papers.map((paper) => {
                     const qs = PLAYGROUND_BANK[paper.id] || [];
                     return (
                       <div
                         key={paper.id}
-                        className="rounded-2xl bg-[#FAFAFA] border border-[rgba(0,0,0,0.07)] p-3.5 space-y-2.5"
+                        className="rounded-2xl bg-[#FAFAFB] border border-[#EFEFF1] p-3.5 space-y-2.5"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-[#140404] leading-snug">{paper.batch}</div>
-                            <div className="text-[11px] text-[rgba(0,0,0,0.5)] mt-0.5">
+                            <div className="text-xs font-medium text-[#1F2328] leading-snug">{paper.batch}</div>
+                            <div className="text-[11px] text-[#71717A] mt-0.5">
                               {paper.sectionSummary || `${qs.length} Questions`} · {paper.duration}
                             </div>
                           </div>
                           <span
-                            className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold tabular-nums flex-shrink-0"
-                            style={{ backgroundColor: subj.softHex, color: subj.hex }}
+                            className="px-2 py-0.5 rounded-full border text-[10.5px] font-medium tabular-nums flex-shrink-0"
+                            style={{
+                              backgroundColor: pal.tintBg,
+                              color: pal.tintText,
+                              borderColor: pal.tintBorder
+                            }}
                           >
                             {qs.length} Qs
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => launchStudySession(subj, paper, 'practice')}
-                            style={{ backgroundColor: subj.hex }}
-                            className="flex-1 py-2 px-3 rounded-[54px] text-white text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
-                          >
-                            Practice
-                          </button>
+                          {renderModularPracticeButton(subj, paper)}
                           <button
                             type="button"
                             onClick={() => launchStudySession(subj, paper, 'exam')}
-                            className="flex-1 py-2 px-3 rounded-[54px] bg-[#0B0B0D] hover:bg-[#16161B] text-[#39FF14] border border-[#39FF14]/40 text-xs font-semibold shadow-[0_4px_14px_rgba(57,255,20,0.16)] transition-all cursor-pointer"
+                            className={`flex-1 py-2 px-3 rounded-[54px] text-xs font-medium ${MORA_PRIMARY_BTN}`}
                           >
                             Exam Mode
                           </button>
