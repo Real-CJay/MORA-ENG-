@@ -2,6 +2,12 @@ import type { DiagramComponentProps, PlaygroundQuestion, PlaygroundSubject } fro
 import { CS1033_2024_QUESTIONS } from './cs1033_2024';
 import { MT1023_2025_QUESTIONS } from './mt1023_2025';
 import { ME1032_2020_QUESTIONS } from './me1032_2020';
+import { ME1032_2019_QUESTIONS } from './me1032_2019';
+import { ME1032_2018_QUESTIONS } from './me1032_2018';
+import { ME1032_2017_QUESTIONS } from './me1032_2017';
+import { ME1032_2016_QUESTIONS } from './me1032_2016';
+import { ME1032_2015_QUESTIONS } from './me1032_2015';
+import { ME1032_2014_QUESTIONS } from './me1032_2014';
 import { CE1023_2025_QUESTIONS } from './ce1023_2025';
 import { CE1023_2022_QUESTIONS } from './ce1023_2022';
 import { CE1023_2019_QUESTIONS } from './ce1023_2019';
@@ -16,6 +22,12 @@ import { EE1040_2023_SAMPLE_QUESTIONS } from './ee1040_2023_sample';
 import { Cs1033Diagram } from './diagrams/cs1033Diagrams';
 import { Mt1023Diagram } from './diagrams/mt1023Diagrams';
 import { Me1032Diagram } from './diagrams/me1032Diagrams';
+import { Me1032_2019Diagram } from './diagrams/me1032_2019Diagrams';
+import { Me1032_2018Diagram } from './diagrams/me1032_2018Diagrams';
+import { Me1032_2017Diagram } from './diagrams/me1032_2017Diagrams';
+import { Me1032_2016Diagram } from './diagrams/me1032_2016Diagrams';
+import { Me1032_2015Diagram } from './diagrams/me1032_2015Diagrams';
+import { Me1032_2014Diagram } from './diagrams/me1032_2014Diagrams';
 import { Ce1023Diagram } from './diagrams/ce1023Diagrams';
 import { Ce1023_2022Diagram } from './diagrams/ce1023_2022Diagrams';
 import { Ce1023_2019Diagram } from './diagrams/ce1023_2019Diagrams';
@@ -83,6 +95,54 @@ export const PLAYGROUND_SUBJECTS: PlaygroundSubject[] = [
         title: 'ME1032 Statics & Dynamics (19 Batch · 2020)',
         duration: '3h',
         sectionSummary: '20 MCQs + 3 Structured'
+      },
+      {
+        id: 'me1032_2019',
+        year: '2019',
+        batch: '18 Batch',
+        title: 'ME1032 Statics & Dynamics (18 Batch · 2019)',
+        duration: '3h',
+        sectionSummary: '20 MCQs + 3 Structured'
+      },
+      {
+        id: 'me1032_2018',
+        year: '2018',
+        batch: '17 Batch',
+        title: 'ME1032 Dynamics (17 Batch · 2018)',
+        duration: '1.5h',
+        sectionSummary: '3 Structured (Dynamics)'
+      },
+      {
+        id: 'me1032_2017',
+        year: '2017',
+        batch: '16 Batch',
+        title: 'ME1032 Dynamics (16 Batch · 2017)',
+        duration: '1.5h',
+        sectionSummary: '2 Structured (Dynamics)'
+      },
+      {
+        id: 'me1032_2016',
+        year: '2016',
+        batch: '15 Batch',
+        title: 'ME1032 Statics & Dynamics (15 Batch · June 2016)',
+        duration: '2h',
+        sectionSummary: '20 MCQs + 3 Structured'
+      },
+      {
+        id: 'me1032_2015',
+        year: '2015',
+        batch: '14 Batch',
+        title: 'ME1032 Statics & Dynamics (14 Batch · June 2015)',
+        duration: '2h',
+        sectionSummary: '20 MCQs + 3 Structured'
+      },
+      {
+        id: 'me1032_2014',
+        year: '2014',
+        batch: '13 Batch',
+        title: 'ME1032 Statics & Dynamics (13 Batch · 2014)',
+        duration: '3h',
+        sectionSummary: '20 MCQs + 4 Structured'
       }
     ]
   },
@@ -213,6 +273,12 @@ export const PLAYGROUND_BANK: Record<string, PlaygroundQuestion[]> = {
   cs1033_2024: CS1033_2024_QUESTIONS,
   mt1023_2025: MT1023_2025_QUESTIONS,
   me1032_2020: ME1032_2020_QUESTIONS,
+  me1032_2019: ME1032_2019_QUESTIONS,
+  me1032_2018: ME1032_2018_QUESTIONS,
+  me1032_2017: ME1032_2017_QUESTIONS,
+  me1032_2016: ME1032_2016_QUESTIONS,
+  me1032_2015: ME1032_2015_QUESTIONS,
+  me1032_2014: ME1032_2014_QUESTIONS,
   ce1023_2025: CE1023_2025_QUESTIONS,
   ce1023_2022: CE1023_2022_QUESTIONS,
   ce1023_2019: CE1023_2019_QUESTIONS,
@@ -231,6 +297,12 @@ export function PaperDiagram({ id, size = 'question' }: DiagramComponentProps) {
   if (id.startsWith('cs23-')) return <Cs1033Diagram id={id} size={size} />;
   if (id.startsWith('mt24-')) return <Mt1023Diagram id={id} size={size} />;
   if (id.startsWith('me19-')) return <Me1032Diagram id={id} size={size} />;
+  if (id.startsWith('me18-')) return <Me1032_2019Diagram id={id} size={size} />;
+  if (id.startsWith('me17-')) return <Me1032_2018Diagram id={id} size={size} />;
+  if (id.startsWith('me16-')) return <Me1032_2017Diagram id={id} size={size} />;
+  if (id.startsWith('me15-')) return <Me1032_2016Diagram id={id} size={size} />;
+  if (id.startsWith('me14-')) return <Me1032_2015Diagram id={id} size={size} />;
+  if (id.startsWith('me13-')) return <Me1032_2014Diagram id={id} size={size} />;
   if (id.startsWith('ce24-')) return <Ce1023Diagram id={id} size={size} />;
   if (id.startsWith('ce21-')) return <Ce1023_2022Diagram id={id} size={size} />;
   if (id.startsWith('ce18-')) return <Ce1023_2019Diagram id={id} size={size} />;
