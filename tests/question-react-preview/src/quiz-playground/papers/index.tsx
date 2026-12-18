@@ -3,6 +3,12 @@ import { CS1033_2024_QUESTIONS } from './cs1033_2024';
 import { MT1023_2025_QUESTIONS } from './mt1023_2025';
 import { ME1032_2020_QUESTIONS } from './me1032_2020';
 import { CE1023_2025_QUESTIONS } from './ce1023_2025';
+import { CE1023_2022_QUESTIONS } from './ce1023_2022';
+import { CE1023_2019_QUESTIONS } from './ce1023_2019';
+import { CE1023_2017_QUESTIONS } from './ce1023_2017';
+import { CE1023_2016_QUESTIONS } from './ce1023_2016';
+import { CE1023_2015_QUESTIONS } from './ce1023_2015';
+import { CE1023_2014_QUESTIONS } from './ce1023_2014';
 import { MA1014_2025_QUESTIONS } from './ma1014_2025';
 import { MA1014_2022_QUESTIONS } from './ma1014_2022';
 import { EE1040_MODEL_QUESTIONS } from './ee1040_model';
@@ -11,6 +17,12 @@ import { Cs1033Diagram } from './diagrams/cs1033Diagrams';
 import { Mt1023Diagram } from './diagrams/mt1023Diagrams';
 import { Me1032Diagram } from './diagrams/me1032Diagrams';
 import { Ce1023Diagram } from './diagrams/ce1023Diagrams';
+import { Ce1023_2022Diagram } from './diagrams/ce1023_2022Diagrams';
+import { Ce1023_2019Diagram } from './diagrams/ce1023_2019Diagrams';
+import { Ce1023_2017Diagram } from './diagrams/ce1023_2017Diagrams';
+import { Ce1023_2016Diagram } from './diagrams/ce1023_2016Diagrams';
+import { Ce1023_2015Diagram } from './diagrams/ce1023_2015Diagrams';
+import { Ce1023_2014Diagram } from './diagrams/ce1023_2014Diagrams';
 import { Ma1014_2025Diagram } from './diagrams/ma1014_2025Diagrams';
 import { Ma1014_2022Diagram } from './diagrams/ma1014_2022Diagrams';
 import { Ee1040ModelDiagram } from './diagrams/ee1040ModelDiagrams';
@@ -90,6 +102,54 @@ export const PLAYGROUND_SUBJECTS: PlaygroundSubject[] = [
         title: 'CE1023 Fluid Mechanics (24 Batch · July 2025)',
         duration: '2h',
         sectionSummary: '25 MCQs'
+      },
+      {
+        id: 'ce1023_2022',
+        year: '2022',
+        batch: '21 Batch',
+        title: 'CE1022 Fluid Mechanics I (21 Batch · Dec 2022)',
+        duration: '2h',
+        sectionSummary: '25 MCQs'
+      },
+      {
+        id: 'ce1023_2019',
+        year: '2019',
+        batch: '18 Batch',
+        title: 'CE1022 Fluid Mechanics I (18 Batch · June 2019)',
+        duration: '2h',
+        sectionSummary: '25 MCQs'
+      },
+      {
+        id: 'ce1023_2017',
+        year: '2017',
+        batch: '16 Batch',
+        title: 'CE1022 Fluid Mechanics I (16 Batch · May 2017)',
+        duration: '2h',
+        sectionSummary: '25 MCQs'
+      },
+      {
+        id: 'ce1023_2016',
+        year: '2016',
+        batch: '15 Batch',
+        title: 'CE1022 Fluid Mechanics I (15 Batch · June 2016)',
+        duration: '2h',
+        sectionSummary: '25 MCQs'
+      },
+      {
+        id: 'ce1023_2015',
+        year: '2015',
+        batch: '14 Batch',
+        title: 'CE1022 Fluid Mechanics I (14 Batch · June 2015)',
+        duration: '2h',
+        sectionSummary: '25 MCQs'
+      },
+      {
+        id: 'ce1023_2014',
+        year: '2014',
+        batch: '13 Batch',
+        title: 'CE1022 Fluid Mechanics I (13 Batch · 2014)',
+        duration: '2h',
+        sectionSummary: '25 MCQs'
       }
     ]
   },
@@ -154,6 +214,12 @@ export const PLAYGROUND_BANK: Record<string, PlaygroundQuestion[]> = {
   mt1023_2025: MT1023_2025_QUESTIONS,
   me1032_2020: ME1032_2020_QUESTIONS,
   ce1023_2025: CE1023_2025_QUESTIONS,
+  ce1023_2022: CE1023_2022_QUESTIONS,
+  ce1023_2019: CE1023_2019_QUESTIONS,
+  ce1023_2017: CE1023_2017_QUESTIONS,
+  ce1023_2016: CE1023_2016_QUESTIONS,
+  ce1023_2015: CE1023_2015_QUESTIONS,
+  ce1023_2014: CE1023_2014_QUESTIONS,
   ma1014_2025: MA1014_2025_QUESTIONS,
   ma1014_2022: MA1014_2022_QUESTIONS,
   ee1040_model: EE1040_MODEL_QUESTIONS,
@@ -166,6 +232,12 @@ export function PaperDiagram({ id, size = 'question' }: DiagramComponentProps) {
   if (id.startsWith('mt24-')) return <Mt1023Diagram id={id} size={size} />;
   if (id.startsWith('me19-')) return <Me1032Diagram id={id} size={size} />;
   if (id.startsWith('ce24-')) return <Ce1023Diagram id={id} size={size} />;
+  if (id.startsWith('ce21-')) return <Ce1023_2022Diagram id={id} size={size} />;
+  if (id.startsWith('ce18-')) return <Ce1023_2019Diagram id={id} size={size} />;
+  if (id.startsWith('ce16-')) return <Ce1023_2017Diagram id={id} size={size} />;
+  if (id.startsWith('ce15-')) return <Ce1023_2016Diagram id={id} size={size} />;
+  if (id.startsWith('ce14-')) return <Ce1023_2015Diagram id={id} size={size} />;
+  if (id.startsWith('ce13-')) return <Ce1023_2014Diagram id={id} size={size} />;
   if (id.startsWith('ma24-')) return <Ma1014_2025Diagram id={id} size={size} />;
   if (id.startsWith('ma20-')) return <Ma1014_2022Diagram id={id} size={size} />;
   if (id.startsWith('eemod-')) return <Ee1040ModelDiagram id={id} size={size} />;
