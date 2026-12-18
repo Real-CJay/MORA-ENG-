@@ -16,7 +16,11 @@ import { CE1023_2016_QUESTIONS } from './ce1023_2016';
 import { CE1023_2015_QUESTIONS } from './ce1023_2015';
 import { CE1023_2014_QUESTIONS } from './ce1023_2014';
 import { MA1014_2025_QUESTIONS } from './ma1014_2025';
+import { MA1014_2024_QUESTIONS } from './ma1014_2024';
+import { MA1014_2023_QUESTIONS } from './ma1014_2023';
+import { MA1014_2022_B21_QUESTIONS } from './ma1014_2022_b21';
 import { MA1014_2022_QUESTIONS } from './ma1014_2022';
+import { MA1014_MODEL_QUESTIONS } from './ma1014_model';
 import { EE1040_MODEL_QUESTIONS } from './ee1040_model';
 import { EE1040_2023_SAMPLE_QUESTIONS } from './ee1040_2023_sample';
 import { Cs1033Diagram } from './diagrams/cs1033Diagrams';
@@ -231,12 +235,44 @@ export const PLAYGROUND_SUBJECTS: PlaygroundSubject[] = [
         sectionSummary: '6 Structured + 40 MCQs'
       },
       {
+        id: 'ma1014_2024',
+        year: '2024',
+        batch: '23 Batch',
+        title: 'MA1014 Mathematics (23 Batch · Nov 2024)',
+        duration: '3h',
+        sectionSummary: '6 Structured + 40 MCQs'
+      },
+      {
+        id: 'ma1014_2023',
+        year: '2023',
+        batch: '22 Batch',
+        title: 'MA1014 Mathematics (22 Batch · Sept 2023)',
+        duration: '3h',
+        sectionSummary: '75 MCQs'
+      },
+      {
+        id: 'ma1014_2022_b21',
+        year: '2022 Dec',
+        batch: '21 Batch',
+        title: 'MA1014 Mathematics (21 Batch · Dec 2022)',
+        duration: '3h',
+        sectionSummary: '9 Structured'
+      },
+      {
         id: 'ma1014_2022',
-        year: '2022',
+        year: '2022 Jan',
         batch: '20 Batch',
         title: 'MA1014 Mathematics (20 Batch · Jan 2022)',
         duration: '3h',
         sectionSummary: '9 Structured'
+      },
+      {
+        id: 'ma1014_model',
+        year: 'Model',
+        batch: '22 Batch',
+        title: 'MA1014 Mathematics Model Paper (22 Batch · Sept 2023)',
+        duration: '3h',
+        sectionSummary: '75 MCQs'
       }
     ]
   },
@@ -287,7 +323,11 @@ export const PLAYGROUND_BANK: Record<string, PlaygroundQuestion[]> = {
   ce1023_2015: CE1023_2015_QUESTIONS,
   ce1023_2014: CE1023_2014_QUESTIONS,
   ma1014_2025: MA1014_2025_QUESTIONS,
+  ma1014_2024: MA1014_2024_QUESTIONS,
+  ma1014_2023: MA1014_2023_QUESTIONS,
+  ma1014_2022_b21: MA1014_2022_B21_QUESTIONS,
   ma1014_2022: MA1014_2022_QUESTIONS,
+  ma1014_model: MA1014_MODEL_QUESTIONS,
   ee1040_model: EE1040_MODEL_QUESTIONS,
   ee1040_2023_sample: EE1040_2023_SAMPLE_QUESTIONS
 };
