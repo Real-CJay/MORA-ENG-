@@ -124,3 +124,15 @@ test('completion invalidation is module-scoped and leaves another module read us
  await api.record('first',[{questionId:'q',versionId:'v1',correct:false}],{userId:'A',operationId:randomUUID(),occurredAt:new Date().toISOString()});
  release({data:[]});await other;assert.equal(api.snapshot('second').status,'ready');assert.equal(api.snapshot('first').status,'idle');
 });
+
+for(const count of [999,1000,1001])test('Smart history reads all '+count+' records in order',async()=>{
+  const {api}=harness(),ranges=[];
+  const rows=Array.from({length:count},(_,i)=>({operation_id:'op'+i,module_key:'synthetic',
+    answers:[{questionId:'q',versionId:'v',correct:true}],occurred_at:new Date(i*1000).toISOString()}));
+  const query={select(){return this;},eq(){return this;},order(){return this;},
+    async range(a,b){ranges.push(a);return {data:rows.slice(a,b+1)};}};
+  api.configure({userId:()=> 'A',generation:()=>1,outbox:()=>({pending:async()=>[]}),client:{from:()=>query}});
+  await api.load('synthetic');
+  assert.equal(api.snapshot('synthetic').status,'ready');
+  assert.deepEqual(ranges,count<1000?[0]:[0,1000]);
+});

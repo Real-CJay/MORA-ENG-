@@ -106,6 +106,7 @@
     if (!owner) return {ok:false,reason:'SIGN_IN'};
     if (!Array.isArray(moduleIds) || status !== 'ready')
       return {ok:false,reason:'NOT_READY'};
+    if (moduleIds.some(id=>pending.has(id))) return {ok:false,reason:'PENDING'};
     const targets = [...new Set(moduleIds.filter(id =>
       typeof id === 'string' && /^[a-z][a-z0-9_-]{0,63}$/.test(id) &&
       ids.has(id) !== shouldEnroll && !pending.has(id)
@@ -138,7 +139,7 @@
     if (owner !== expectedOwner || generation !== expectedGeneration ||
         config.userId() !== expectedOwner || config.accountGeneration() !== expectedGeneration)
       return {ok:false,reason:'ACCOUNT_CHANGED'};
-    const confirmed = !firstError && status === 'ready' && targets.every(id => ids.has(id) === shouldEnroll);
+    const confirmed = !firstError && status === 'ready' && moduleIds.every(id => ids.has(id) === shouldEnroll);
     if (!confirmed) {
       if (firstError) error = messageFor(firstError);
       else if (status === 'ready') error = 'Could not confirm enrollment. Try again.';

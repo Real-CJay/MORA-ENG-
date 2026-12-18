@@ -60,12 +60,24 @@
         if(!capturedOwner)return guestOperations();
         // Capture pending before cloud reads, preserving receipts removed by replay.
         const pending=await config.outbox().pending(capturedOwner);if(!current())throw Error('Account changed');
-        const result=await config.client.from('smart_attempt_history').select('operation_id,module_key,answers,occurred_at')
-          .eq('user_id',capturedOwner).eq('module_key',moduleKey).limit(1000);
-        if(result.error)throw result.error;
-        if(!Array.isArray(result.data)||result.data.length>=1000)throw Error('Smart history is incomplete');
-        const cloud=result.data.map(row=>({operationId:row.operation_id,type:'smart_attempt',occurredAt:row.occurred_at,
-          payload:{moduleKey:row.module_key,answers:row.answers}}));
+        const cloud=[];
+        const seen=new Set();
+        for(let offset=0;current();offset+=1000){
+          const query=config.client.from('smart_attempt_history').select('operation_id,module_key,answers,occurred_at')
+            .eq('user_id',capturedOwner).eq('module_key',moduleKey);
+          const paged=typeof query.order==='function'&&typeof query.range==='function';
+          const result=await (paged?query.order('occurred_at').order('operation_id').range(offset,offset+999):query.limit(1000));
+          if(result.error)throw result.error;
+          if(!Array.isArray(result.data)||result.data.length>1000)throw Error('Smart history is incomplete');
+          for(const row of result.data){
+            if(!row.operation_id||seen.has(row.operation_id))throw Error('Smart history is incomplete');
+            seen.add(row.operation_id);
+            cloud.push({operationId:row.operation_id,type:'smart_attempt',occurredAt:row.occurred_at,
+              payload:{moduleKey:row.module_key,answers:row.answers}});
+          }
+          if(result.data.length<1000)break;
+          if(!paged)throw Error('Smart history is incomplete');
+        }
         const merged=new Map(cloud.map(op=>[op.operationId,op]));
         for(const op of pending)if(op.type==='smart_attempt'&&op.userId===capturedOwner)merged.set(op.operationId,op);
         return [...merged.values()];

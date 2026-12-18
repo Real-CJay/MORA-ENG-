@@ -782,8 +782,10 @@ test('guest import preserves receipts on retry and only imports later work for t
   vm.runInNewContext(source.slice(source.indexOf('async function dbImportGuestProgress('),
     source.indexOf('async function dbImportGuestV2Progress(')),ctx);
   assert.equal(await ctx.dbImportGuestProgress(),false);
-  online=true;
+  // An unrelated regrade can remain queued after the guest answer was acknowledged.
+  ctx.MoraProgressOutbox.pending=async()=>[{operationId:'unrelated',type:'regrade_attempt'}];
   assert.equal(await ctx.dbImportGuestProgress(),true);
+  online=true;
   assert.equal(sent[0].operationId,sent[1].operationId);
   assert.equal(await ctx.dbImportGuestProgress(),false);
   timestamp++;
@@ -796,22 +798,20 @@ test('guest import preserves receipts on retry and only imports later work for t
   assert.ok(sent.every(op=>op.userId==='A'));
 });
 
-test('delivery splits the remaining deadline and still tries the second mailer', async () => {
+test('delivery stops after an ambiguous acknowledgement but retries an explicit rejection', async () => {
   const {deliverWithFailover}=await import('../supabase/functions/send-email/core.mjs');
+  for(const first of [()=>{throw Error('lost reply')},()=>new Response('invalid'),()=>new Response('',{status:503})]){
+    let calls=0;
+    const result=await deliverWithFailover({},['first','second'],'test',async()=>{
+      if(++calls===1)return first();
+      return Response.json({ok:true});
+    });
+    assert.deepEqual(result,{ok:false,attempts:1,uncertain:true});
+    assert.equal(calls,1);
+  }
   let attempts=0;
-  const send=async (_,options)=>{
-    attempts++;
-    if(attempts===1) await new Promise(resolve=>options.signal.addEventListener('abort',resolve,{once:true}));
-    return Response.json({ok:attempts===2});
-  };
-  const deadline=Date.now()+500;
-  const keepAlive=setTimeout(()=>{},1000);
-  try {
-    const result=await deliverWithFailover({},['first','second'],'test',send,deadline);
-    assert.equal(result.ok,true);
-    assert.equal(attempts,2);
-    assert.ok(Date.now()<deadline);
-  } finally { clearTimeout(keepAlive); }
+  const result=await deliverWithFailover({},['first','second'],'test',async()=>Response.json({ok:++attempts===2}));
+  assert.deepEqual(result,{ok:true,attempts:2});
 });
 
 test('cold recovery accepts the matching SDK session even when the event has already fired', async () => {

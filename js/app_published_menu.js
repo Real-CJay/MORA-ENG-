@@ -28,6 +28,8 @@
   function progress(entries,answers=[],units=null){
     const latest=new Map();
     for(const row of answers){
+      // A skip belongs to the attempt, never to the mastery projection.
+      if(!root.MoraV2Responses.hasValue(row.response?.value))continue;
       const key=row.content_version_id+'|'+row.question_id,prior=latest.get(key);
       if(!prior||Date.parse(row.answered_at)>Date.parse(prior.answered_at))latest.set(key,row);
     }

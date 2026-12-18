@@ -96,7 +96,9 @@ function html(){return `<!doctype html><meta charset="utf-8"><meta name="viewpor
  ${section('function revealPracticeAnswer(', '// ── Keyboard Shortcuts')}
  ${section('function renderQuiz()', 'function renderResults()')}
  ${section('function finishQuizAttempt(', 'async function submitExamPaper()')}
- ${section('function confirmLeaveActiveQuiz()', 'function initRouter()')}
+ ${section('function clearPracticeSubmitWarning()', 'function initRouter()')}
+ ${section('function publishedUnitLabel(', 'function buildV2QuizProps()')}
+ ${section('function captureV2Draft(', 'function toggleV2ExamFlag(')}
  ${section('function renderV2Quiz()', '// Intercept checkAnswer for legacy')}
  ${section('window.nextQuestion = function()', 'function renderV2Results()')}
  ${section('function renderV2Results()', 'function hydrateV2Review()')}

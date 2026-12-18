@@ -1066,7 +1066,7 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
                     <div>
                       <h2 className="text-base font-medium text-[#140404]">Export study data</h2>
                       <p className="text-xs text-[rgba(0,0,0,0.52)] mt-0.5 leading-relaxed">
-                        Download a JSON recovery copy of study progress waiting to sync on this device.
+                        Download pending records for this account as JSON. This file is for review and cannot be imported automatically.
                       </p>
                     </div>
                   </div>

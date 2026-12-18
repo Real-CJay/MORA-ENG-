@@ -23,7 +23,7 @@
     const items=freeze(copy(questions)),pinnedSources=freeze(copy(sources)),
       pinnedVersions=questionVersions===null?null:freeze(copy(questionVersions)),
       byId=new Map(),responses=new Map(),assessments=new Map(),records=new Map(),revealedHints=new Map(),
-      flags=new Set(),checked=new Set();
+      flags=new Set(),checked=new Set(),aiHints=new Map();
     const allowedVersions=new Set(pinnedSources.map(source=>source.versionId));
     for(const question of items){
       if(!validId(question?.id)||byId.has(question.id))throw Error('INVALID_V2_ATTEMPT');
@@ -35,7 +35,7 @@
     }
     if(pinnedVersions&&Object.keys(pinnedVersions).length!==items.length)throw Error('INVALID_V2_ATTEMPT');
     const versionFor=questionId=>pinnedVersions?.[questionId]||contentVersionId;
-    const startedAt=now();
+    let startedAt=now();
     if(!Number.isFinite(startedAt))throw Error('INVALID_V2_ATTEMPT');
     let pausedAt=null,pausedMs=0,completedAt=null,result=null,inFlight=null,sessionSaved=false;
     const sessionOperationId=operationId(),smartOperationId=saveSmart?operationId():null;
@@ -81,7 +81,13 @@
       if(!byId.has(questionId))throw Error('UNKNOWN_QUESTION');
       return revealedHints.get(questionId)||0;
     }
-    const assisted=()=>revealedHints.size>0;
+    function revealAiHint(questionId,step){
+      if(state()!=='active'||mode!=='practice')throw Error('ATTEMPT_NOT_ACTIVE');
+      if(!byId.has(questionId))throw Error('UNKNOWN_QUESTION');
+      if(!Number.isInteger(step)||step<1||step>3)throw Error('INVALID_HINT_LEVEL');
+      aiHints.set(questionId,Math.max(step,aiHints.get(questionId)||0));
+    }
+    const assisted=()=>revealedHints.size>0||aiHints.size>0;
     function feedback(questionId){
       if(!byId.has(questionId))throw Error('UNKNOWN_QUESTION');
       if(mode==='exam'&&!result)throw Error('EXAM_FEEDBACK_LOCKED');
@@ -92,6 +98,10 @@
     }
     function pause(){if(result||pausedAt!==null)return false;pausedAt=now();return true;}
     function resume(){if(result||pausedAt===null)return false;pausedMs+=Math.max(0,now()-pausedAt);pausedAt=null;return true;}
+    function startClock(){
+      if(result||pausedAt!==null)return;
+      startedAt=now();pausedMs=0;
+    }
     function elapsed(){return elapsedAt(completedAt??now());}
     function complete(){
       if(result)return result;
@@ -140,44 +150,47 @@
       if(!result)throw Error('ATTEMPT_NOT_COMPLETE');
       if(inFlight)return inFlight;
       inFlight=(async()=>{
-        for(const question of items){
-          const record=records.get(question.id);
-          if(record.saved)continue;
-          const savedId=record.operationId;
-          const acknowledged=await saveAnswer(moduleKey,copy(record.response),record.assessment,
-            {operationId:savedId,occurredAt:record.occurredAt,userId:ownerId,
-              sessionId:sessionOperationId,position:record.position});
-          if(acknowledged!==savedId)throw Error('V2_SAVE_NOT_QUEUED');
-          if(record.operationId===savedId)record.saved=true;
-        }
-        if(!sessionSaved){
-          const acknowledged=await saveSession(moduleKey,contentVersionId,mode,result.summary,result.timeTaken,
-            {operationId:sessionOperationId,occurredAt:new Date(completedAt).toISOString(),userId:ownerId,
-              sources:copy(pinnedSources),assisted:result.assisted});
-          if(acknowledged!==sessionOperationId)throw Error('V2_SAVE_NOT_QUEUED');
-          sessionSaved=true;
-        }
-        if(saveRegrade&&!regradeSaved){
-          const acknowledged=await saveRegrade(moduleKey,mode,result.answers,result.timeTaken,
-            {operationId:regradeOperationId,sessionId:sessionOperationId,
-              occurredAt:new Date(completedAt).toISOString(),userId:ownerId});
-          if(ownerId&&acknowledged!==regradeOperationId)throw Error('V2_SAVE_NOT_QUEUED');
-          regradeSaved=true;
-        }
-        if(saveSmart&&!smartSaved){
-          const answers=items.flatMap(q=>{
-            const record=records.get(q.id),mark=root.MoraV2Responses.mark(q,record.response,versionFor(q.id),record.assessment);
-            return mark.automatic&&mark.completed?[{questionId:q.id,versionId:versionFor(q.id),correct:mark.correct}]:[];
-          });
-          await saveSmart(moduleKey,answers,{operationId:smartOperationId,occurredAt:new Date(completedAt).toISOString(),userId:ownerId});
-          smartSaved=true;
-        }
+        do {
+          for(const question of items){
+            const record=records.get(question.id);
+            if(record.saved)continue;
+            const savedId=record.operationId;
+            const acknowledged=await saveAnswer(moduleKey,copy(record.response),record.assessment,
+              {operationId:savedId,occurredAt:record.occurredAt,userId:ownerId,
+                sessionId:sessionOperationId,position:record.position});
+            if(acknowledged!==savedId)throw Error('V2_SAVE_NOT_QUEUED');
+            if(record.operationId===savedId)record.saved=true;
+          }
+          if(!sessionSaved){
+            const acknowledged=await saveSession(moduleKey,contentVersionId,options.fullPaper===true?'fullpaper':mode,result.summary,result.timeTaken,
+              {operationId:sessionOperationId,occurredAt:new Date(completedAt).toISOString(),userId:ownerId,
+                sources:copy(pinnedSources),assisted:result.assisted});
+            if(acknowledged!==sessionOperationId)throw Error('V2_SAVE_NOT_QUEUED');
+            sessionSaved=true;
+          }
+          if(saveRegrade&&!regradeSaved){
+            const acknowledged=await saveRegrade(moduleKey,mode,result.answers,result.timeTaken,
+              {operationId:regradeOperationId,sessionId:sessionOperationId,
+                occurredAt:new Date(completedAt).toISOString(),userId:ownerId});
+            if(ownerId&&acknowledged!==regradeOperationId)throw Error('V2_SAVE_NOT_QUEUED');
+            regradeSaved=true;
+          }
+          if(saveSmart&&!smartSaved){
+            const answers=items.flatMap(q=>{
+              const record=records.get(q.id),mark=root.MoraV2Responses.mark(q,record.response,versionFor(q.id),record.assessment);
+              return mark.automatic&&mark.completed?[{questionId:q.id,versionId:versionFor(q.id),correct:mark.correct}]:[];
+            });
+            await saveSmart(moduleKey,answers,{operationId:smartOperationId,occurredAt:new Date(completedAt).toISOString(),userId:ownerId});
+            smartSaved=true;
+          }
+          // A review mark may have changed while any of the receipts was pending.
+        } while([...records.values()].some(record=>!record.saved));
       })().finally(()=>{inFlight=null;});
       return inFlight;
     }
-    return Object.freeze({state,setAnswer,getAnswer,toggleFlag,isFlagged:questionId=>
+    return Object.freeze({state,isPractice:()=>mode==='practice',setAnswer,getAnswer,toggleFlag,isFlagged:questionId=>
       byId.has(questionId)&&(flagStore?flagStore.has(questionId):flags.has(questionId)),
-      markChecked,isChecked:questionId=>checked.has(questionId),revealHint,hintLevel,assisted,feedback,pause,resume,elapsed,complete,selfAssess,summary,persist,
+      markChecked,isChecked:questionId=>checked.has(questionId),revealHint,hintLevel,revealAiHint,assisted,feedback,pause,resume,startClock,elapsed,complete,selfAssess,summary,persist,
       questions:()=>copy(items)});
   }
   root.MoraV2Attempt=Object.freeze({create});

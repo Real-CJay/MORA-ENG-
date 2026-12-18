@@ -87,12 +87,21 @@
     const needed=new Set();
     for(const question of merged.questions)for(const assetId of questionAssets({...merged,manifest},question))needed.add(assetId);
     for(const assetId of needed)assert(assets.has(assetId),'MISSING_PUBLISHED_ASSET');
-    const urls=new Map();
+    const urls=new Map(),inFlight=new Map();
+    let released=false;
     async function image(assetId){
       assert(needed.has(assetId),'UNREFERENCED_PUBLISHED_ASSET');
+      assert(!released,'PUBLISHED_ENTRY_RELEASED');
       if(urls.has(assetId))return urls.get(assetId);
+      if(inFlight.has(assetId))return inFlight.get(assetId);
+      const loading=loadImage(assetId).finally(()=>inFlight.delete(assetId));
+      inFlight.set(assetId,loading);
+      return loading;
+    }
+    async function loadImage(assetId){
       const asset=assets.get(assetId),raw=bytes(await transport('asset',{...scope,versionId:head.versionId,assetId}));
       assert(raw.length===asset.bytes&&await digest(raw)===asset.sha256,'PUBLISHED_ASSET_INTEGRITY');
+      assert(!released,'PUBLISHED_ENTRY_RELEASED');
       const url=URL.createObjectURL(new Blob([raw],{type:asset.mime}));
       urls.set(assetId,url);
       return url;
@@ -101,7 +110,7 @@
     return Object.freeze({scope,versionId:head.versionId,revision:head.revision,
       questions:merged.questions,stimuli:merged.stimuli||{},images:merged.images||{},manifest,
       attemptQuestions:()=>structuredClone(merged.questions),questionAssets:question=>questionAssets({...merged,manifest},question),image,
-      release(){for(const url of urls.values())URL.revokeObjectURL(url);urls.clear();}
+      release(){released=true;for(const url of urls.values())URL.revokeObjectURL(url);urls.clear();}
     });
   }
   const loadEntry=(input,transport)=>loadVerified(input,transport);

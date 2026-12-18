@@ -133,3 +133,16 @@ test('setMany batch-enrolls and batch-removes modules with one readback and reco
  assert.ok(f.api.snapshot().error);
  f.fail(false);
 });
+
+test('Join all waits for the result of an overlapping module request before reporting success',async()=>{
+  const f=fixture();f.switchTo('account-a');await tick();
+  let release;
+  f.holdWrite(new Promise(resolve=>release=resolve));
+  const adding=f.api.set('math',true);
+  const blocked=await f.api.setMany(['math','fluid'],true);
+  assert.equal(blocked.ok,false);assert.equal(blocked.reason,'PENDING');
+  assert.equal(f.writes,1);release();await adding;
+  assert.equal((await f.api.setMany(['math','fluid'],true)).ok,true);
+  assert.equal(f.writes,2);
+  assert.deepEqual([...f.api.snapshot().ids].sort(),['fluid','math']);
+});

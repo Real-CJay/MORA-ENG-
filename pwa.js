@@ -18,7 +18,7 @@
 
   function isActiveQuiz() {
     try {
-      return typeof state !== 'undefined' && (state.screen === 'quiz' || state.screen === 'examQuiz');
+      return typeof state !== 'undefined' && (state.screen === 'quiz' || state.screen === 'examQuiz' || state.screen === 'quizLoading');
     } catch(e) {
       return false;
     }
@@ -269,7 +269,9 @@
 
     document.addEventListener('keydown', event => {
       if (isTypingTarget(event.target)) return;
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || document.getElementById('imgViewer')?.classList?.contains('is-open')) return;
+      if (['profileTutorialOverlay','examSubmitDlg','practiceSubmitSkippedPrompt','routeLeaveQuizPrompt','appTutorialOverlay','janudaIntroModal']
+        .some(id=>document.getElementById(id))) return;
 
       const key = event.key;
       const screen = (typeof state !== 'undefined') ? state.screen : '';
@@ -301,8 +303,9 @@
           goHome();
         } else if (k === 'l' && typeof renderApp === 'function' && typeof state !== 'undefined') {
           event.preventDefault();
-          state.screen = 'leaderboards';
-          renderApp();
+          if (screen === 'quizLoading') return;
+          if (typeof navigateDesktopPage === 'function') navigateDesktopPage('leaderboards');
+          else if (!isActiveQuiz()) { state.screen = 'leaderboards'; renderApp(); }
         } else if (k === 'i') {
           event.preventDefault();
           window.pwaPromptInstall();

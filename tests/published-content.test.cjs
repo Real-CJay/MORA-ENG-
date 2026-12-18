@@ -111,7 +111,9 @@ test('only referenced verified assets can be loaded',async()=>{
   const entry=await loadEntry(scope,f.transport);
   assert.deepEqual(entry.questionAssets(entry.questions[2]),['figure_one']);
   await assert.rejects(entry.image('unlisted'),/UNREFERENCED_PUBLISHED_ASSET/);
-  const url=await entry.image('figure_one');assert.equal(await entry.image('figure_one'),url);
+  const [url,shared]=await Promise.all([entry.image('figure_one'),entry.image('figure_one')]);
+  assert.equal(shared,url);
+  assert.equal(await entry.image('figure_one'),url);
   assert.equal(f.calls.filter(call=>call.action==='asset').length,1);
   entry.release();
 });
@@ -138,4 +140,16 @@ test('published sources support the existing 100-source save boundary and refuse
   assert.throws(()=>globalThis.MoraPublishedContent.combineEntries(Array(101).fill(combined.entries[0])),/INVALID_CONTENT_SCOPE/);
   await assert.rejects(loadEntries([...inputs,inputs[0]],many.transport),/INVALID_CONTENT_SCOPE/);
   combined.release();
+});
+
+test('an in-flight verified figure cannot create a new object URL after release',async()=>{
+  const {png}=await import('./image-fixtures.mjs');
+  const f=fixture((pack,assets)=>{
+    assets.set('img',png());pack.images.img={src:'img.png',alt:'Synthetic'};
+    pack.questions[0].body.push({type:'image',assetId:'img'});
+  });
+  const entry=await loadEntry(scope,f.transport);
+  const pending=entry.image('img');
+  entry.release();
+  await assert.rejects(pending,/PUBLISHED_ENTRY_RELEASED/);
 });

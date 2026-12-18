@@ -174,3 +174,24 @@ test('publication is separate, confirmed and a lost response retries one receipt
   const publishes=second.calls.filter(c=>c.action==='publish');
   assert.equal(publishes.length,2);assert.equal(publishes[1].payload.operationId,operation);
 });
+
+test('acknowledged publication keeps the active revision and grading retry when status refresh fails',async()=>{
+  const h=ui();await h.submit();await settled(h.host,'Validated.');
+  h.click('Load verified preview');await settled(h.host,'Check answer');
+  const fetch=h.context.fetch;
+  let sent=0;
+  h.context.fetch=async(url,options)=>{
+    const input=JSON.parse(options.body);
+    if(input.action==='publish'){
+      sent++;
+      return Response.json({revision:input.payload.expectedRevision+1,gradingStatus:'pending'});
+    }
+    if(input.action==='publishStatus')throw Error('connection lost');
+    return fetch(url,options);
+  };
+  h.click('Publish publicly');await settled(h.host,'Status refresh pending.');
+  assert.match(text(h.host),/This validated version is public at revision/);
+  assert.doesNotMatch(text(h.host),/This draft is still private/);
+  assert.match(text(h.host),/Retry server grading setup/);
+  assert.equal(sent,1);
+});

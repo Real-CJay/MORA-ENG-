@@ -274,8 +274,8 @@ test('paused V2 navigation refuses stale calls without capturing answers or chan
   const state={screen:'examQuiz',timerPaused:true,current:1,questions:[{id:'a'},{id:'b'},{id:'c'}],
     v2ResponseApi:{getAnswer:()=>{captures++;return 'b';}},v2RenderedQuestionId:'b',
     v2Attempt:{setAnswer:()=>{captures++;},getAnswer:()=>null}};
-  const ctx={state,window:{},renderApp:()=>{renders++;},finishQuizAttempt:()=>{throw Error('unexpected finish');}};
-  vm.createContext(ctx);vm.runInContext(section(app,'window.nextQuestion = function()', 'let v2QuestionRenderer'),ctx);
+  const ctx={state,window:{},document:{getElementById:()=>null},renderApp:()=>{renders++;},finishQuizAttempt:()=>{throw Error('unexpected finish');}};
+  vm.createContext(ctx);vm.runInContext(section(app,'function captureV2Draft(', 'function canSubmitV2Drafts(')+section(app,'window.nextQuestion = function()', 'let v2QuestionRenderer'),ctx);
   ctx.window.nextQuestion();ctx.window.prevQuestion();
   assert.equal(state.current,1);assert.equal(captures,0);assert.equal(renders,0);
   state.timerPaused=false;ctx.window.nextQuestion();assert.equal(state.current,2);assert.equal(captures,2);

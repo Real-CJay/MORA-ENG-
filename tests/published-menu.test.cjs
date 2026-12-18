@@ -431,7 +431,10 @@ test('latest corrected response wins; incomplete, obsolete and manual responses 
   const p=globalThis.MoraPublishedMenu.progress([data],[wrong,corrected]);
   assert.equal(p.synthetic_Q001.correct,true);
   const pending={...corrected,response:{...corrected.response,value:null},answered_at:'2026-10-12T02:00:00Z'};
-  assert.equal(globalThis.MoraPublishedMenu.progress([data],[corrected,pending]).synthetic_Q001,undefined);
+  for(const rows of [[corrected,pending],[pending,corrected]]){
+    assert.deepEqual(globalThis.MoraPublishedMenu.progress([data],rows),p);
+  }
+  assert.deepEqual(globalThis.MoraPublishedMenu.progress([data],[pending]),{});
   const manual={id:'synthetic_written',type:'written',body:[],answer:{mode:'manual'}};
   const manualData={versionId:'synthetic_version',questionIndex:[{id:manual.id,unit:1,grading:manual}]};
   const response=globalThis.MoraV2Responses.capture(manual,'Synthetic written response','synthetic_version');
@@ -536,4 +539,51 @@ test('unavailable or loading source catalogs never expose a stale multi-unit sta
   h.state.remoteCatalog.status=status;
   assert.doesNotMatch(h.ctx.renderRemoteSubjectHome(),/data-remote-start-selected/);
  }
+});
+
+test('a failed source keeps verified siblings and targeted retry reuses pinned summaries',async()=>{
+  const h=harness(),base=h.f.transport,broken=h.f.rows[0].scope;
+  const matches=req=>req.bucket===broken.bucket&&req.entryId===broken.entryId;
+  h.ctx.window._devV2Transport=async(action,req)=>action==='pack'&&matches(req)?new Uint8Array([1]):base(action,req);
+  await h.ctx.loadRemoteCatalog();
+  const partial=h.state.remoteCatalog;
+  assert.equal(partial.status,'ready');
+  assert.equal(partial.failed.length,1);
+  assert.ok(partial.entries.length);
+  assert.match(h.ctx.renderRemoteSubjectHome(),/Retry missing sources/);
+  const saved=h.f.calls.length;
+  h.ctx.window._devV2Transport=base;
+  await h.ctx.loadRemoteCatalog(true);
+  assert.equal(h.state.remoteCatalog.failed.length,0);
+  assert.equal(h.f.calls.slice(saved).filter(c=>c.action==='pack').length,1);
+});
+
+test('only whole published past papers get the full-paper history marker in both modes',async()=>{
+  for(const mode of ['practice','exam']){
+    const h=harness();await h.ctx.loadRemoteCatalog();h.state.appMode='fullpaper';
+    const row=h.state.remoteCatalog.entries.find(e=>e.id==='paper_2024');
+    await h.ctx.startV2Quiz(false,row,false,null,{mode});
+    const attempt=h.state.v2Attempt;
+    attempt.setAnswer(h.state.questions[0].id,'b');
+    assert.equal(attempt.complete().mode,mode);await attempt.persist();
+    assert.equal(h.saved.find(s=>s[0]==='session')[3],'fullpaper');
+    await h.ctx.startV2Quiz(true);
+    assert.equal(h.state.questions.length,1);
+    h.state.v2Attempt.complete();await h.state.v2Attempt.persist();
+    assert.equal(h.saved.filter(s=>s[0]==='session').at(-1)[3],mode);
+    h.state.v2Entry.release();
+  }
+});
+
+test('Studio rejects unanswerable keys and allows a usable alternative within the player limits',()=>{
+  const pack=JSON.parse(new TextDecoder().decode(fixture().rows[0].packRaw));
+  const q=pack.questions[0];
+  delete q.options;q.type='numeric';q.answer={mode:'numeric',matchMode:'all',value:Array.from({length:100},(_,i)=>i)};
+  const validate=()=>globalThis.MoraContentSchema.validate(pack);
+  assert.doesNotThrow(validate);
+  q.answer.value.push(100);assert.throws(validate,/ANSWER_EXCEEDS_RESPONSE_LIMIT/);
+  q.type='short_answer';q.answer={mode:'text',matchMode:'all',value:['水'.repeat(6000),'ok']};
+  assert.throws(validate,/ANSWER_EXCEEDS_RESPONSE_LIMIT/);
+  q.answer.matchMode='any';assert.doesNotThrow(validate);
+  q.answer.value=['x'.repeat(10001)];assert.throws(validate,/ANSWER_EXCEEDS_RESPONSE_LIMIT/);
 });

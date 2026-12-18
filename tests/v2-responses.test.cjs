@@ -48,3 +48,16 @@ test('manual work and self-assessment never enter automatic percentages',()=>{
   const freeText=question('free_text','text','a');
   assert.throws(()=>capture(freeText,['😀'.repeat(5000)],version),/INVALID_V2_RESPONSE/);
 });
+
+test('both tolerance edges are inclusive, with strict zero and near-zero handling',()=>{
+  const equal=globalThis.MoraQuestionRuntime.equalNumber;
+  for(const type of ['relative','absolute']){
+    for(const target of [1,-1]){
+      for(const edge of [0.9,1.1])assert.equal(equal(Math.sign(target)*edge,target,{tolerance:0.1,toleranceType:type}),true);
+      assert.equal(equal(Math.sign(target)*1.1000000000000003,target,{tolerance:0.1,toleranceType:type}),false);
+    }
+  }
+  assert.equal(equal(1+Number.EPSILON,1,{tolerance:0}),false);
+  assert.equal(equal(1.1e-30,1e-30,{tolerance:0.1}),true);
+  assert.equal(equal(1.2e-30,1e-30,{tolerance:0.1}),false);
+});

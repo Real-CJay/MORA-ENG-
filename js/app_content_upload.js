@@ -279,9 +279,15 @@
     try {
       const p = receipt.publication;
       const result = await rpc(s, 'publish', { draftId: p.draftId, operationId: p.operationId, expectedRevision: p.expectedRevision });
-      s.publication = await rpc(s, 'publishStatus', destination(s));
-      s.message = 'Published revision ' + result.revision + '. Previous versions remain available for recovery.';
+      if (!current(s)) return;
+      s.publication = { ...s.publication, activeDraftId:p.draftId, revision:result.revision };
       s.gradingPending=result.gradingStatus==='pending';
+      s.message = 'Published revision ' + result.revision + '. Previous versions remain available for recovery.';
+      try {
+        const latest=await rpc(s, 'publishStatus', destination(s));
+        if(latest.revision>=result.revision)s.publication=latest;
+        else s.message+=' Status refresh pending.';
+      } catch (_) { s.message+=' Status refresh pending.'; }
       if(s.gradingPending)s.message+=' Server grading setup is pending. Students’ answers will remain queued for regrading.';
     } catch (error) {
       if (current(s) && error.code === 'CONTENT_PUBLICATION_CONFLICT') {

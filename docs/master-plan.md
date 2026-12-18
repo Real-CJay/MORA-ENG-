@@ -9,6 +9,12 @@ This approves the roadmap direction, not service activation or spending.
 
 ## Current position
 
+### Post-quiz expansion order — approved 2026-12-12
+
+- Owner approved re-ordering the post-release expansion stages: **Stage 17 Python coding practice & shared playground**, followed by **Stage 18 Interactive notes, LMS & curated academic library**, followed by **Stage 19 Course hosting platform, paid units/bundles & marketplace**.
+- Opening non-`@uom.lk` public accounts (e.g., for pre-engineering course buyers) remains deferred until Stage 19; current `@uom.lk` verification rules stay unchanged.
+- This updates roadmap sequencing only; it does not authorize implementation, hosted service activation, payment setup, or spending.
+
 ### Unified React UI direction — approved 2026-12-05
 
 - Owner approved Option 1: consolidate Mora's UI into a **single shared Vite + React + TypeScript UI layer** compiled into `vendor/react-question/` on static hosting, while preserving all existing classic Supabase, curriculum, progress/storage key, grading runtime, and security services untouched.
@@ -150,8 +156,10 @@ This is the current status. Superseded checkpoints are retained only in
   while authentication/membership is pending. This edit is deployed on the current protected v130 preview; signed-in delayed reload passed on 2026-10-30.
 - **Next:** verify the Android TWA toolchain and settle Stage 15 identity/cost
   decisions; local Smart work is implemented. Then Stage 16 free store release,
-  Stage 17 lessons, Stage 18 subscriptions and Stage 19 coding practice. These
-  remain plans, not implementation approvals.
+  Stage 17 Python coding practice, Stage 18 interactive LMS/notes & academic
+  library, and Stage 19 course hosting/marketplace & paid access (re-ordered
+  2026-12-12; public non-`@uom.lk` accounts remain deferred until Stage 19).
+  These remain plans, not implementation approvals.
 
 See the release checklist's latest staging record for evidence and limits.
 
@@ -452,17 +460,17 @@ Stage 16 implementation; no native package has yet been built.
 
 Build the approved mobile packages; complete privacy, account deletion, accessibility, device/beta testing and authorized store submissions.
 
-### 17 — Notes and lessons
+### 17 — Python coding practice and shared playground
 
-Add searchable notes, tutorials and video resources using the established curriculum and enrollment structure.
+Add HackerRank-style past-exam Python coding exercises, an editor, and a reusable Python playground component that can later embed directly into LMS notes and quiz explanations. Separately approve the execution boundary (client-side WebAssembly vs. server-side judge), CSP updates, security limits, and any operating costs before implementation.
 
-### 18 — Paid modules and subscriptions
+### 18 — Interactive notes, LMS and curated academic library
 
-Define free/premium boundaries; implement protected delivery, verified purchases, restoration, expiry/refunds and applicable store billing. No paid content should depend on secrecy of public files or Drive links.
+Add searchable `notes.sahithyan.dev`-style notes and tutorials embedding KaTeX, existing interactive engineering playgrounds, and Stage 17's Python playground within the established curriculum and enrollment structure. Split large free academic archives by media type (e.g., unlisted video embeds for permitted original *kuppi*, bounded R2 storage for compressed core PDFs, and curated institutional/cloud deep links for bulk archives) rather than attempting single-host free bulk video streaming.
 
-### 19 — Coding practice
+### 19 — Course hosting platform, paid units/bundles and marketplace
 
-Add exercises and an editor first. Separately approve automated execution, security and operating costs.
+Open non-`@uom.lk` public accounts as a separate tier (keeping `@uom.lk` verification for UoM-scoped access), define free/premium and creator-owned content boundaries, and implement protected video/live-class delivery, unit-wise and bundle entitlements, verified purchases (local gateway + bank-transfer verification), creator payout ledgers, refunds, and Play Store consumption-only/billing compliance. No paid content should depend on secrecy of public files or Drive links.
 
 ## Verification and approval gates
 

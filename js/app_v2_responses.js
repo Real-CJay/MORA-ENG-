@@ -39,6 +39,21 @@
     if(new TextEncoder().encode(JSON.stringify(value)).byteLength>16384)fail();
     return Object.freeze({formatVersion:2,contentVersionId,questionId:question.id,mode,value});
   }
+  function hasValue(value){
+    if(Array.isArray(value))return value.some(item=>typeof item==='string'?!!item.trim():!!item);
+    return !!String(value??'').trim();
+  }
+  function status(question,value){
+    if(!hasValue(value))return 'blank';
+    const {mode,matchMode,value:expected}=question.answer;
+    if(mode==='matching')return value.length===question.matching?.left?.length?'complete':'partial';
+    if(mode==='numeric'||mode==='text'){
+      const count=matchMode==='all'&&Array.isArray(expected)?expected.length:1;
+      if(!Array.isArray(value)||value.length<count||!value.slice(0,count).every(v=>
+        typeof v==='string'&&v.trim()&&(mode!=='numeric'||Number.isFinite(Number(v)))))return 'partial';
+    }
+    return 'complete';
+  }
   function mark(question,response,contentVersionId,selfAssessment=null){
     if(response?.formatVersion!==2||response.contentVersionId!==contentVersionId||
       response.questionId!==question?.id||response.mode!==question.answer?.mode)fail();
@@ -47,8 +62,7 @@
     if(graded.automatic&&selfAssessment!==null)fail();
     if(!graded.automatic&&selfAssessment!==null&&
       (!['correct','partial','incorrect'].includes(selfAssessment)||!String(clean.value||'').trim()))fail();
-    const completed=Array.isArray(clean.value)?clean.value.some(item=>
-      typeof item==='string'?!!item.trim():true):!!String(clean.value??'').trim();
+    const completed=status(question,clean.value)==='complete';
     return Object.freeze({response:clean,automatic:graded.automatic,correct:graded.correct,completed,selfAssessment});
   }
   function summarize(results){
@@ -65,5 +79,5 @@
       selfAssessedPartial:manual.filter(item=>item.selfAssessment==='partial').length,
       selfAssessedIncorrect:manual.filter(item=>item.selfAssessment==='incorrect').length});
   }
-  root.MoraV2Responses=Object.freeze({capture,mark,summarize});
+  root.MoraV2Responses=Object.freeze({capture,mark,summarize,hasValue,status});
 })(typeof window!=='undefined'?window:globalThis);

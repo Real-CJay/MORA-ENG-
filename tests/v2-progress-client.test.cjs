@@ -49,8 +49,8 @@ test('guest attempts preserve separate answers to the same question',async()=>{
   assert.deepEqual(Object.values(answers).map(op=>op.payload.response.value),['A','B']);
 });
 test('signed-in saves include bounded attempt links and pinned sources',async()=>{
-  const queued=[],sessionId=randomUUID();
-  const ctx={TextEncoder,structuredClone,getUserId:()=> 'account_a',
+  const queued=[],events=[],sessionId=randomUUID();
+  const ctx={TextEncoder,structuredClone,getUserId:()=> 'account_a',Event,window:{dispatchEvent:event=>events.push(event.type)},
     queueProgress:async(type,payload)=>{queued.push({type,payload});return randomUUID();}};
   vm.createContext(ctx);vm.runInContext(saving,ctx);
   const response={formatVersion:2,contentVersionId:'version_one',questionId:'q_one',mode:'single',value:'a'};
@@ -62,6 +62,7 @@ test('signed-in saves include bounded attempt links and pinned sources',async()=
   assert.equal(queued[0].payload.position,1);
   assert.equal(queued[1].payload.sources[0].entryId,'paper_one');
   assert.equal(queued[1].payload.assisted,true);
+  assert.deepEqual(events,['mora-quiz-completed']);
   await assert.rejects(ctx.dbSaveV2Answer('synthetic',response,null,{sessionId,position:5001}),/Invalid V2 attempt link/);
 });
 test('account-scoped history overlays pending answers but rejects late account responses',async()=>{
@@ -86,6 +87,13 @@ test('account-scoped history overlays pending answers but rejects late account r
     response:{formatVersion:2,contentVersionId:'version_one',questionId:'q_one',mode:'single',value:'b'},
     answered_at:'2026-01-03T00:00:00Z'}]});
   const newer=await load('synthetic');assert.equal(newer.answers[0].response.value,'b');
+  require('../js/app_v2_responses.js');
+  ctx.window.MoraV2Responses=globalThis.MoraV2Responses;
+  const [skip]=await ctx.window.MoraProgressOutbox.pending();
+  skip.occurredAt='2026-01-04T00:00:00Z';
+  skip.payload.response.value=null;
+  ctx.window.MoraProgressOutbox.pending=async()=>[skip];
+  assert.equal((await load('synthetic')).answers[0].response.value,'b');
 });
 test('guest V2 import retries stable receipts, accepts new work, and keeps one account owner',async()=>{
   const answerId=randomUUID(),sessionId=randomUUID(),queued=[];
@@ -99,7 +107,11 @@ test('guest V2 import retries stable receipts, accepts new work, and keeps one a
   vm.createContext(ctx);vm.runInContext(slice('async function dbImportGuestV2Progress(', '// ── Sign up'),ctx);
   const run=vm.runInContext('dbImportGuestV2Progress',ctx);
   assert.equal(await run(),false);
-  allowFlush=true;assert.equal(await run(),true);
+  ctx.MoraProgressOutbox.pending=async()=>[{operationId:'unrelated'}];
+  const flush=ctx.MoraProgressOutbox.flush;
+  ctx.MoraProgressOutbox.flush=async()=>{throw Error('Unrelated subject failed');};
+  assert.equal(await run(),true);
+  ctx.MoraProgressOutbox.flush=flush;allowFlush=true;
   assert.deepEqual(queued.slice(0,2).map(op=>op.operationId),[answerId,sessionId]);
   assert.ok(queued.every(op=>op.userId==='A'));assert.ok(queued.some(op=>op.operationId===smartId));
   const laterId=randomUUID();answers.two={operationId:laterId,type:'v2_answer',occurredAt:'2026-01-02T00:00:00Z',payload:{moduleKey:'synthetic'}};

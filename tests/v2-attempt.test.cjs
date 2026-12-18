@@ -190,3 +190,42 @@ test('Smart tracks automatic completed responses once and reuses its receipt aft
  fail=false;await a.persist();await a.persist();assert.equal(calls.length,2);assert.equal(calls[0][2].operationId,calls[1][2].operationId);
  assert.deepEqual(calls[1][1],[{questionId:'one',versionId:'version_one',correct:false}]);
 });
+
+test('unchecked Practice drafts are graded and retained separately from blank answers',async()=>{
+  const {attempt:a,saved}=fixture('practice');
+  a.setAnswer('one','b');
+  assert.equal(a.isChecked('one'),false);
+  assert.equal(a.complete().summary.automaticCorrect,1);
+  await a.persist();
+  assert.deepEqual(saved.filter(row=>row[0]==='answer').map(row=>row[2].value),['b',null]);
+  assert.equal(a.isChecked('one'),false);
+});
+test('AI assistance counts independently of the two written hint levels',async()=>{
+  const {attempt:a,saved}=fixture('practice');
+  assert.equal(a.assisted(),false);
+  for(let step=1;step<=3;step++)a.revealAiHint('one',step);
+  assert.equal(a.hintLevel('one'),0);
+  assert.equal(a.assisted(),true);
+  assert.equal(a.revealHint('two',1),1);
+  assert.throws(()=>a.revealAiHint('two',4),/INVALID_HINT_LEVEL/);
+  a.setAnswer('one','b');
+  assert.equal(a.complete().summary.automaticCorrect,1);
+  await a.persist();
+  assert.equal(saved.find(row=>row[0]==='session').at(-1).assisted,true);
+  assert.throws(()=>a.revealAiHint('one',1),/ATTEMPT_NOT_ACTIVE/);
+});
+
+test('a self-mark made during the first write is drained without a second session',async()=>{
+  const marks=[],sessions=[];let release;
+  const a=create({moduleKey:'synthetic',contentVersionId:'v1',ownerId:null,questions:[questions[1]],
+    saveAnswer:async(_,response,mark,metadata)=>{
+      marks.push(mark);
+      if(marks.length===1)await new Promise(done=>release=done);
+      return metadata.operationId;
+    },saveSession:async(...args)=>{sessions.push(args);return args.at(-1).operationId;}});
+  a.setAnswer('two','Synthetic work');a.complete();
+  const writing=a.persist();
+  a.selfAssess('two','partial');release();await writing;
+  assert.deepEqual(marks,[null,'partial']);
+  assert.equal(sessions.length,1);
+});

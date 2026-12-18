@@ -561,7 +561,7 @@ export function ResultsView({ props }: { props: ResultsViewProps }) {
                   <p className="mt-2.5 text-xs sm:text-sm text-[rgba(20,4,4,0.52)] font-medium">{statusText}</p>
                   {props.assisted ? (
                     <span className="mt-2.5 px-3 py-1 rounded-[54px] bg-[#FFF7E0] border border-[#F3D27A] text-[#8F6000] text-xs font-semibold">
-                      Assisted &middot; hints used &middot; not ranked
+                      Assisted &middot; hints used
                     </span>
                   ) : null}
                 </div>

@@ -56,6 +56,17 @@
       seen.add(item.id);blocks(item.body,images,true);
     }
   }
+  function validateResponseSize(answer) {
+    const {mode,value,matchMode}=answer;
+    if(mode==='manual'||mode==='self_mark')return;
+    const fits=raw=>(!Array.isArray(raw)||raw.length<=100)&&
+      (Array.isArray(raw)?raw:[raw]).every(item=>typeof item!=='string'||item.length<=10000)&&
+      new TextEncoder().encode(JSON.stringify(raw)).byteLength<=16384;
+    if(mode==='text'||mode==='numeric'){
+      const values=(Array.isArray(value)?value:[value]).map(String);
+      assert(matchMode==='all'?fits(values):values.some(item=>fits([item])),'ANSWER_EXCEEDS_RESPONSE_LIMIT');
+    }else assert(fits(value),'ANSWER_EXCEEDS_RESPONSE_LIMIT');
+  }
   function answer(a, labels, type, matching) {
     assert(keys(a,['mode','value'],['matchMode','orderedMatch','extraAllowed','tolerance','toleranceType']),'INVALID_ANSWER');
     assert(['single','multiple','numeric','text','self_mark','manual','matching'].includes(a.mode),'INVALID_ANSWER_MODE');
@@ -202,6 +213,7 @@
       if(['mcq','multi_select'].includes(q.type))assert(options.length>=2,'INVALID_OPTIONS');
       for(const o of options){assert(keys(o,['label','body'])&&text(o.label)&&!labels.includes(o.label),'INVALID_OPTIONS');labels.push(o.label);blocks(o.body,images,true);}
       answer(q.answer,labels,q.type,q.matching);
+      validateResponseSize(q.answer);
     }
     return pack;
   }

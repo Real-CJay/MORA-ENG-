@@ -75,6 +75,7 @@
       overlayEl = null;
     }
     delete document.body.dataset.celebrationOpen;
+    if (typeof state !== 'undefined') state.clockReady?.();
   }
 
   function showLoadingOverlay(options = {}) {
@@ -88,7 +89,7 @@
     const minDurationMs = Number(options.minDurationMs) > 0 ? Number(options.minDurationMs) : 1750;
 
     const safeDone = () => {
-      if (finished) return;
+      if (finished || epoch !== overlayEpoch) return;
       finished = true;
       clearAutoHide();
       if (epoch === overlayEpoch) hideAll();
@@ -96,8 +97,8 @@
     };
 
     const armReadySafetyTimer = () => {
-      clearAutoHide();
       if (finished || epoch !== overlayEpoch || !currentProps.ready) return;
+      clearAutoHide();
       autoHideTimer = setTimeout(() => {
         if (epoch === overlayEpoch) safeDone();
       }, minDurationMs + 2500);
@@ -118,12 +119,12 @@
       loadedApi.mountLoading(host, { ...currentProps });
     };
 
+    if (currentProps.ready) armReadySafetyTimer();
     preload().then(api => {
       if (epoch !== overlayEpoch || !host.isConnected || finished) return;
       loadedApi = api;
       mounted = true;
       renderCurrent();
-      if (currentProps.ready) armReadySafetyTimer();
     }).catch(() => {
       if (epoch === overlayEpoch) safeDone();
     });
@@ -147,7 +148,7 @@
         armReadySafetyTimer();
       },
       cancel() {
-        if (finished) return;
+        if (finished || epoch !== overlayEpoch) return;
         finished = true;
         clearAutoHide();
         if (epoch === overlayEpoch) hideAll();
@@ -276,13 +277,14 @@
     let loadedApi = null;
 
     const safeSwap = () => {
+      if (epoch !== overlayEpoch) return;
       midpointPassed = true;
       if (swapped || !latestOnSwap) return;
       swapped = true;
       latestOnSwap();
     };
     const safeDone = () => {
-      if (finished) return;
+      if (finished || epoch !== overlayEpoch) return;
       finished = true;
       clearAutoHide();
       safeSwap();
@@ -291,8 +293,8 @@
     };
 
     const armReadySafetyTimer = () => {
-      clearAutoHide();
       if (finished || epoch !== overlayEpoch) return;
+      clearAutoHide();
       autoHideTimer = setTimeout(() => {
         if (epoch === overlayEpoch) safeDone();
       }, currentProps.mode === 'practice' ? 4500 : 7500);
@@ -320,6 +322,7 @@
       loadedApi.mountPaperLaunch(host, { ...currentProps });
     };
 
+    if (currentProps.isReady) armReadySafetyTimer();
     preload().then(api => {
       if (epoch !== overlayEpoch || !host.isConnected || finished) return;
       if (typeof api.mountPaperLaunch !== 'function') {
@@ -329,12 +332,12 @@
       loadedApi = api;
       mounted = true;
       renderCurrent();
-      if (currentProps.isReady) armReadySafetyTimer();
     }).catch(() => {
       if (epoch === overlayEpoch) safeDone();
     });
 
     return {
+      get finished() { return finished; },
       update(patch = {}) {
         if (finished || epoch !== overlayEpoch) return;
         if (typeof patch.paperLabel === 'string') currentProps.paperLabel = patch.paperLabel;
@@ -363,7 +366,7 @@
         armReadySafetyTimer();
       },
       cancel() {
-        if (finished) return;
+        if (finished || epoch !== overlayEpoch) return;
         finished = true;
         clearAutoHide();
         if (epoch === overlayEpoch) hideAll();

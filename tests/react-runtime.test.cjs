@@ -581,7 +581,8 @@ test('landing.min.js mounts MoraLandingPage in open Shadow DOM and wires auth ca
     assert.match(text, /Master every module\./);
     assert.match(text, /Smart Practice/);
     assert.match(text, /Januda Ayya/);
-    assert.match(text, /Explore all 6 modules/);
+    assert.match(text, /Explore module previews/);
+    assert.doesNotMatch(text, /unlock all 6 core modules/);
     assert.ok(
       window.document.head.querySelector('#mora-landing-tw-properties'),
       'MoraLanding should register Tailwind v4 @property rules in document.head for Shadow DOM'

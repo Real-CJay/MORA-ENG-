@@ -311,18 +311,24 @@ export async function deliverWithFailover(
           ...(idempotencyKey ? { idempotencyKey } : {})
         })
       });
-      if (!response.ok) continue;
+      if (!response.ok) {
+        if(response.status>=500 || response.status===408) return {ok:false,attempts,uncertain:true};
+        continue;
+      }
       let data = null;
       try {
         data = await response.json();
       } catch {
-        continue;
+        return {ok:false,attempts,uncertain:true};
       }
+      if (data?.ok !== true && data?.ok !== false) return {ok:false,attempts,uncertain:true};
       if (data && data.ok === true) {
         return { ok: true, attempts };
       }
     } catch {
-      // Network error or timeout: fall through to next mailer URL
+      // A lost acknowledgement may already have delivered the message.
+      // Retry through the original keyed transport, never a second mailbox.
+      return {ok:false,attempts,uncertain:true};
     }
   }
   return { ok: false, attempts };
@@ -405,8 +411,9 @@ export function createSendEmailHandler({
     }
 
     const deliveryPromise = (async () => {
-      const results = await Promise.all(messages.map(message =>
-        deliverWithFailover(message, mailerUrls, mailerSecret, fetchFn, deadline, webhookId)));
+      const results = await Promise.all(messages.map((message,index) =>
+        deliverWithFailover(message, mailerUrls, mailerSecret, fetchFn, deadline,
+          webhookId && messages.length>1 ? webhookId+'-'+index : webhookId)));
       const allOk = !results.some(result => !result.ok);
       if (allOk && webhookId) {
         processedWebhookIds.set(webhookId, now());

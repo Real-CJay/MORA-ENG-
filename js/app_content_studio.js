@@ -641,6 +641,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
 
 ${tutorRule}
 ${hintRule}
+Keep each correct response within 100 entries, 10,000 characters per field and 16,384 UTF-8 bytes for its JSON value. For matchMode all, the complete set must fit.
 
 ROLE: You are generating Mora Quiz schemaVersion 2 JSON question packs.
 Return valid JSON only. No markdown fences. No commentary before or after the JSON.

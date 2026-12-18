@@ -57,6 +57,10 @@
     if (!navigator.onLine || !sendOperation || !currentUser?.()) return false;
     running = (async () => {
       const owner = currentUser();
+      const blocked = new Set();
+      let firstFailure;
+      // Related answers, sessions and regrades must keep their original order.
+      const scope = op => op.payload.moduleKey || op.payload.subject || op.operationId;
       // Other tabs may also replay. Server receipts make this safe; deletes are per ID.
       do {
         queuedDuringFlush = false;
@@ -64,21 +68,28 @@
           Number(a.type==='regrade_attempt')-Number(b.type==='regrade_attempt')||a.occurredAt.localeCompare(b.occurredAt));
         for (const operation of operations) {
           if (currentUser() !== owner || !navigator.onLine) return false;
+          if (blocked.has(scope(operation))) continue;
           let timer;
           let acknowledgement;
           try{acknowledgement=await Promise.race([sendOperation(operation),new Promise((_,reject)=>{
             timer=setTimeout(()=>reject(Error('Progress sync timed out. Retry when online.')),10000);
-          })]);}catch(error){
+          })]);
+            if (acknowledgement?.operationId !== operation.operationId) throw new Error('Save was not acknowledged');
+          }catch(error){
             // Regrading is independent of personal save receipts. An inactive
             // backend or unavailable historical key must not block other saves.
             // Keep the answers and immutable ID for a later explicit retry.
             if(operation.type==='regrade_attempt')continue;
-            throw error;
+            if (!navigator.onLine || currentUser()!==owner || error?.message?.includes('timed out') ||
+                error?.name==='AbortError' || error?.name==='TypeError') throw error;
+            firstFailure ||= error;
+            blocked.add(scope(operation));
+            continue;
           }finally{clearTimeout(timer);}
-          if (acknowledgement?.operationId !== operation.operationId) throw new Error('Save was not acknowledged');
           await transaction('operations', 'readwrite', store => store.delete(operation.operationId));
         }
       } while (queuedDuringFlush);
+      if (firstFailure) throw firstFailure;
       return (await pending(owner)).length === 0;
     })().finally(() => { running = null; });
     return running;
@@ -91,8 +102,16 @@
       if (!existing) await transaction('recovery', 'readwrite', store => store.put({ key, raw: localStorage.getItem(key), preservedAt: new Date().toISOString() }));
     }
   }
-  function exportRecovery() {
-    return transaction('recovery', 'readonly', store => store.getAll());
+  async function exportRecovery() {
+    const owner=currentUser?.();
+    if(!owner)return transaction('recovery', 'readonly', store => store.getAll());
+    const rows=await pending(owner);
+    if(currentUser()!==owner)throw Error('Account changed');
+    // Same recovery envelope as the old download. Never mix accounts or
+    // assume that unowned legacy rows belong to the signed-in student.
+    return rows.filter(op=>op.userId===owner).map(op=>({
+      key:'operations/'+op.operationId,raw:JSON.stringify(op),preservedAt:new Date().toISOString()
+    }));
   }
   async function getOrCreateImport(key, candidate) {
     const db = await open();
@@ -118,6 +137,7 @@
     try {
       await preserveLegacy();
       const rows = await exportRecovery();
+      if(!rows.length)throw Error('No pending records are available for this account.');
       const url = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = url; link.download = 'mora-offline-recovery.json';

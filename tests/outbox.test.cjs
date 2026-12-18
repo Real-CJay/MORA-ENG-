@@ -77,3 +77,23 @@ test('stalled send releases replay lock without deleting receipts or trusting la
  box.configure(async item=>{sends++;return {operationId:item.operationId};},()=> 'A');await box.flush();
  release({operationId:'timeout'});await new Promise(r=>setImmediate(r));assert.equal(sends,2);assert.equal((await box.pending('A')).length,0);
 });
+
+test('a failed subject keeps its order without blocking other subjects or exporting a different owner',async()=>{
+  const box=harness(),calls=[];
+  for(const id of ['1','2','3','4']){
+    const item=op(id,id==='4'?'B':'A');
+    if(id==='3')item.payload.subject='second';
+    await box.enqueue(item);
+  }
+  box.configure(async item=>{
+    calls.push(item.operationId);
+    if(item.operationId==='1')throw Error('rejected');
+    return {operationId:item.operationId};
+  },()=> 'A');
+  await assert.rejects(box.flush(),/rejected/);
+  assert.deepEqual(calls,['1','3']);
+  const exported=await box.exportRecovery();
+  assert.deepEqual(Array.from(exported,x=>JSON.parse(x.raw).operationId),['1','2']);
+  assert.equal((await box.pending('A')).length,2);
+  assert.equal((await box.pending('B')).length,1);
+});

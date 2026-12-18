@@ -48,6 +48,23 @@ test('attempt links retain exact old answers with owner-only paged review',async
     await assert.rejects(save({...first,payload:{...first.payload,position:2}}),/another attempt/);
     await assert.rejects(save({...firstSession,payload:{...firstSession.payload,
       sources:[{...sources[0],entryId:'other'}]}}),/different sources/);
+    const mastery=async()=> (await db.query("select response->'value' as value from public.v2_answer_history where question_id='q_one'")).rows[0]?.value;
+    const skipped=randomUUID();
+    await save(answer(skipped,null,new Date(Date.now()-20000).toISOString()));await save(session(skipped));
+    assert.equal(await mastery(),null);
+    await db.exec('reset role');
+    await db.exec(migration('_v2_mastery_nonblank.sql'));
+    await db.exec('set role authenticated');
+    assert.equal(await mastery(),'B');
+    for(const value of [null,'','  ',[],['','  ']]){
+      const retry=randomUUID(),op=answer(retry,value,new Date(Date.now()-10000).toISOString());
+      if(Array.isArray(value))op.payload.response.mode='text';
+      await save(op);await save(session(retry));
+      assert.equal(await mastery(),'B');
+      assert.deepEqual((await review(retry)).rows[0].result.answers[0].response.value,value);
+      assert.equal((await save(op)).rows[0].result.duplicate,true);
+    }
+    assert.equal((await review(skipped)).rows[0].result.answers[0].response.value,null);
     const assistedSession=session(randomUUID());assistedSession.payload.assisted=true;
     await save(assistedSession);
     assert.equal((await db.query('select assisted from public.v2_quiz_sessions where operation_id=$1',[assistedSession.operationId])).rows[0].assisted,true);

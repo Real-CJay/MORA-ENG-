@@ -188,6 +188,7 @@ function resetQuizAttemptState() {
   state.v2Entry = null;
   state.v2Attempt = null;
   state.v2Scope = null;
+  state.invalidDrafts = new Map();
   state.v2ResponseApi = null;
   state.v2ExamApis?.forEach?.(api => { try { api?.dispose?.(); } catch (_) {} });
   state.v2ExamApis = null;
@@ -196,6 +197,10 @@ function resetQuizAttemptState() {
   state.v2SaveStatus = '';
   state.v2ReturnScreen = null;
   state.timerPaused = false;
+  state.timerSeconds = 0;
+  state.timerStartedAt = null;
+  state.clockReady = null;
+  state.countdownRemaining = state.countdownLimit || 0;
   state.questions = [];
   state.current = 0;
   state.answered = false;
@@ -435,6 +440,27 @@ function playAlarm() {
 function startTimer() {
   stopTimer();
   state.timerSeconds = 0;
+  state.timerStartedAt = null;
+  state.countdownRemaining = state.countdownLimit || 0;
+  const id = state.attemptId, attempt = state.v2Attempt;
+  // Includes delayed hydration, transition skip, reduced motion and retries.
+  const ready = () => {
+    if (state.clockReady !== ready || state.attemptId !== id || state.v2Attempt !== attempt ||
+        state.examSubmitted || !['quiz','examQuiz'].includes(state.screen)) return;
+    if (state.timerPaused || document.getElementById('moraCelebrationOverlay')) return;
+    if (attempt && !state.v2ResponseApi && !(state.v2ExamApis?.size &&
+        state.examPages[state.examCurrentPage]?.every(q => state.v2ExamApis.has(q.id)))) return;
+    state.clockReady = null;
+    attempt?.startClock?.();
+    runQuizClock();
+  };
+  state.clockReady = ready;
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(ready);
+  else ready();
+}
+
+function runQuizClock() {
+  state.timerSeconds = 0;
   state.timerPaused = false;
   state.timerStartedAt = Date.now();
   state.timerPausedMs = 0;
@@ -443,7 +469,7 @@ function startTimer() {
     state.countdownRemaining = state.countdownLimit;
   }
   state.timerInterval = setInterval(() => {
-    if (state.timerPaused) return;
+    if (state.timerPaused || !['quiz','examQuiz'].includes(state.screen)) return;
     updateElapsedTime();
     if (state.countdownLimit > 0) {
       state.countdownRemaining = Math.max(0, state.countdownLimit - state.timerSeconds);
@@ -503,6 +529,7 @@ function resumeTimer() {
   window.MoraStudyUI?.syncPause?.(false);
   window.MoraDesktopUI?.mountStudySurface();
   if (state.v2Attempt) renderApp();
+  state.clockReady?.();
 }
 
 function togglePauseTimer() {
@@ -517,6 +544,7 @@ function updateElapsedTime() {
 }
 
 function stopTimer() {
+  state.clockReady = null;
   if (state.timerInterval) updateElapsedTime();
   if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
 }
@@ -574,7 +602,8 @@ function getPracticeQuizPool(onlyWrong = false) {
 
   if (onlyWrong && state.results.length > 0) {
     const wrongIds = state.results.filter(r => !r.correct).map(r => r.id);
-    const pool = allPast.filter(q => wrongIds.includes(q.id));
+    const originals = new Map(state.results.filter(r => r.question).map(r => [r.id,r.question]));
+    const pool = wrongIds.map(id => originals.get(id) || allPast.find(q => q.id === id)).filter(Boolean);
     return { activeMode, pool, fullScope: pool };
   }
 
@@ -1043,7 +1072,7 @@ function revealPracticeAnswer(q, idx) {
 }
 
 function selectAnswer(idx, desktopCommit = false) {
-  if (state.answered || state.examSubmitted || state.screen !== 'quiz') return;
+  if (state.timerPaused || state.answered || state.examSubmitted || state.screen !== 'quiz') return;
   if(!desktopCommit&&(window.MoraStudyUI?.chooseLegacyAnswer?.(idx)||window.MoraDesktopUI?.chooseLegacyAnswer(idx)))return;
   state.answered = true;
   state.selected = idx;
@@ -1152,6 +1181,18 @@ window.showShortcutsPanel = showShortcutsPanel;
 (function initQuizKeyboard() {
   const SHORTCUT_NUDGE_KEY = 'mora_shortcut_nudge_seen';
   document.addEventListener('keydown', (e) => {
+    if (document.getElementById('appTutorialOverlay') || document.getElementById('profileTutorialOverlay') ||
+        document.getElementById('janudaIntroModal') || document.getElementById('imgViewer')?.classList?.contains('is-open')) return;
+    if (document.getElementById('practiceSubmitSkippedPrompt') || document.getElementById('examSubmitDlg') ||
+        document.getElementById('routeLeaveQuizPrompt')) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (document.getElementById('practiceSubmitSkippedPrompt')) cancelPracticeSubmitWarning();
+        else if (document.getElementById('examSubmitDlg')) closeExamSubmitDialog();
+        else cancelRouteLeaveQuiz();
+      }
+      return;
+    }
     if (e.key === 'Escape') {
       if (document.getElementById('appTutorialOverlay') || document.getElementById('profileTutorialOverlay')) {
         e.preventDefault();
@@ -1201,7 +1242,12 @@ window.showShortcutsPanel = showShortcutsPanel;
       if (flag && !flag.disabled) { e.preventDefault(); flag.click(); }
       return;
     }
-    if (state.screen !== 'quiz') return;
+    if (e.key === ' ' && ['quiz','examQuiz'].includes(state.screen)) {
+      e.preventDefault();
+      togglePauseTimer();
+      return;
+    }
+    if (state.screen !== 'quiz' || state.timerPaused) return;
 
     // 1–8 → select answer option (supports up to 8 options)
     const num = parseInt(e.key, 10);
@@ -1219,24 +1265,23 @@ window.showShortcutsPanel = showShortcutsPanel;
     // Enter → next question
     if (e.key === 'Enter' && state.answered) {
       e.preventDefault();
-      next();
+      if (state.v2Attempt) window.nextQuestion();
+      else next();
       return;
     }
 
     // Backspace → go back one step (only when not mid-answer)
+    if (e.key === 'Backspace' && state.v2Attempt && state.current > 0) {
+      e.preventDefault();
+      navigateV2Question(state.current - 1, true);
+      return;
+    }
     if (e.key === 'Backspace' && !state.answered && state.current > 0) {
       e.preventDefault();
       state.current--;
       state.answered = false;
       state.selected = -1;
       renderApp();
-      return;
-    }
-
-    // Space → pause/resume
-    if (e.key === ' ') {
-      e.preventDefault();
-      if (typeof togglePauseTimer === 'function') togglePauseTimer();
       return;
     }
 
@@ -1505,11 +1550,13 @@ function getV2SingleImageAssetId(q) {
 
 function getExamSharedGroupKey(q) {
   if (!q) return '';
-  if (q.stimulusId) return `stim:${q.stimulusId}`;
+  const source = typeof state !== 'undefined' && state.v2Entry?.entryFor?.(q);
+  const prefix = source?.versionId ? source.versionId + ':' : '';
+  if (q.stimulusId) return prefix + `stim:${q.stimulusId}`;
   if (q.img) return `img:${q.img}`;
   if (q.context) return `ctx:${q.context}`;
   const v2Img = getV2SingleImageAssetId(q);
-  if (v2Img) return `v2img:${v2Img}`;
+  if (v2Img) return prefix + `v2img:${v2Img}`;
   return '';
 }
 
@@ -1625,7 +1672,7 @@ function startExamQuiz(pathAttempt = null) {
 window.startExamQuiz = startExamQuiz;
 
 function examSelectAnswer(qId, optIdx) {
-  if (state.examSubmitted || state.screen !== 'examQuiz') return;
+  if (state.timerPaused || state.examSubmitted || state.screen !== 'examQuiz') return;
   state.examAnswers[qId] = optIdx;
   window.MoraDesktopShell?.refreshSession?.();
   if (document.querySelector('#app [data-react-player="legacy-exam"]') && typeof mountUnifiedQuestionPlayer === 'function') {
@@ -1718,7 +1765,7 @@ async function doResetProgress(type, id, label) {
   }
   const owner=getUserId(),generation=authGeneration,history=answerHistory;
   try{await dbResetAnswers(s.key,qIds);}
-  catch(error){if(owner===getUserId()&&generation===authGeneration)alert('Could not reset progress. Please retry.');return;}
+  catch(error){if(owner===getUserId()&&generation===authGeneration)alert(error?.message==='PENDING_RESET'?'Sync your pending answers before resetting this unit or paper.':'Could not reset progress. Please retry.');return;}
   if(owner!==getUserId()||generation!==authGeneration||history!==answerHistory)return;
   qIds.forEach(qId=>{delete history[qId];});
   renderApp();
@@ -1726,7 +1773,7 @@ async function doResetProgress(type, id, label) {
 window.doResetProgress = doResetProgress;
 
 function examGoToPage(delta, scrollToQuestionId = null) {
-  if (state.v2Attempt && state.timerPaused) return;
+  if (state.timerPaused) return;
   const next = state.examCurrentPage + delta;
   if (next < 0 || next >= state.examPages.length) return;
   if (typeof flushV2ExamApis === 'function') flushV2ExamApis();
@@ -1756,33 +1803,45 @@ function examGoToPage(delta, scrollToQuestionId = null) {
 }
 window.examGoToPage = examGoToPage;
 
+function closeExamSubmitDialog() {
+  document.getElementById('examSubmitDlg')?.remove();
+  state.submitFocus?.focus?.();
+  state.submitFocus = null;
+}
+
 function submitExamConfirm() {
   const total     = state.questions.length;
   if (state.v2Attempt && typeof flushV2ExamApis === 'function') flushV2ExamApis();
-  const answered  = state.v2Attempt && typeof v2ExamProgressSnapshot === 'function'
-    ? v2ExamProgressSnapshot().totalAnswered
+  if (state.invalidDrafts?.size && !canSubmitV2Drafts()) return;
+  state.submitFocus = document.activeElement;
+  const progress = state.v2Attempt && typeof v2ExamProgressSnapshot === 'function' ? v2ExamProgressSnapshot() : null;
+  const answered = progress
+    ? progress.totalAnswered
     : Object.keys(state.examAnswers).length;
-  const missing   = total - answered;
+  const missing = total - answered;
+  const partial = progress?.totalPartial || 0;
+  const blank = missing - partial;
   document.getElementById('examSubmitDlg')?.remove();
   document.body.insertAdjacentHTML('beforeend', `
-    <div id="examSubmitDlg" class="guest-auth-overlay" onclick="if(event.target===this)document.getElementById('examSubmitDlg')?.remove()">
+    <div id="examSubmitDlg" class="guest-auth-overlay" role="dialog" aria-modal="true" aria-label="Submit exam" onclick="if(event.target===this)closeExamSubmitDialog()">
       <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:20px;padding:1.8rem 1.5rem;max-width:380px;width:calc(100% - 2rem);position:relative;">
-        <button class="auth-close" onclick="document.getElementById('examSubmitDlg')?.remove()">×</button>
+        <button class="auth-close" onclick="closeExamSubmitDialog()">×</button>
         <div style="font-size:0.68rem;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#8090c8;margin-bottom:0.7rem;">Submit Exam</div>
         <h2 style="font-size:1.05rem;margin-bottom:0.5rem;">
           ${missing > 0 ? missing + ' question' + (missing > 1 ? 's' : '') + ' unanswered' : '✓ All questions answered'}
         </h2>
         <p style="font-size:0.86rem;color:var(--text-muted);line-height:1.6;margin-bottom:1.2rem;">
-          ${missing > 0 ? `<strong style="color:#f87171;">${missing}</strong> question${missing>1?'s':''} left blank. ` : ''}
-          Once submitted your answers are locked and the review is shown.
+          ${blank ? blank + ' blank. ' : ''}${partial ? partial + ' incomplete. ' : ''}
+      Once submitted your answers are locked and the review is shown.
         </p>
         <div class="guest-auth-actions">
           <button class="primary" onclick="document.getElementById('examSubmitDlg')?.remove();submitExamPaper()">Submit Paper</button>
-          <button class="guest-primary" onclick="document.getElementById('examSubmitDlg')?.remove()">Keep going</button>
+          <button class="guest-primary" onclick="closeExamSubmitDialog()">Keep going</button>
         </div>
       </div>
     </div>
   `);
+  document.getElementById('examSubmitDlg')?.querySelector?.('.guest-primary')?.focus?.();
 }
 window.submitExamConfirm = submitExamConfirm;
 
@@ -2026,22 +2085,31 @@ function launchPostQuizCelebration({ isV2, exam, score, total, pct, manualComple
 
 function finishQuizAttempt(exam) {
   if (state.examSubmitted || !isActiveQuizScreen()) return;
+  if (typeof clearPracticeSubmitWarning === 'function') clearPracticeSubmitWarning();
+  document.getElementById('routeLeaveQuizPrompt')?.remove();
+  if (typeof _pendingActiveQuizLeaveAction !== 'undefined') _pendingActiveQuizLeaveAction = null;
+  state.submitFocus = null;
+  state.leaveFocus = null;
+  if (document.getElementById('imgViewer')?.classList?.contains('is-open')) window.closeImgViewer?.();
   if (state.v2Attempt) {
     const attempt = state.v2Attempt;
     const currentQuestion = state.questions[state.current];
     if (state.screen === 'examQuiz' && !state.timerPaused) {
       if (typeof flushV2ExamApis === 'function') flushV2ExamApis();
       if (currentQuestion && state.v2ResponseApi && state.v2RenderedQuestionId === currentQuestion.id) {
-        attempt.setAnswer(currentQuestion.id, state.v2ResponseApi.getAnswer());
+        const raw = state.v2ResponseApi.getAnswer();
+        if (typeof captureV2Draft === 'function') captureV2Draft(attempt,currentQuestion.id,raw,document.getElementById('v2-question-host'));
+        else attempt.setAnswer(currentQuestion.id,raw);
       }
     }
+    if (state.invalidDrafts?.size && !canSubmitV2Drafts()) return;
     state.examSubmitted = true;
     stopTimer();
     document.getElementById('examSubmitDlg')?.remove();
     document.body.classList.remove('exam-active');
     const completed = attempt.complete();
     state.score = completed.summary.automaticCorrect;
-    state.showReview = exam;
+    state.showReview = exam || !!state.invalidDrafts?.size;
     state.screen = 'results';
     state.v2SaveStatus = 'pending';
     renderApp();
@@ -2082,6 +2150,10 @@ function finishQuizAttempt(exam) {
       correct: (state.examAnswers[q.id] ?? -1) >= 0 && window.MoraQuestionRuntime.grade(q,String(canonicalAnswer(q,state.examAnswers[q.id]))).correct
     }));
     state.score = state.results.filter(r => r.correct).length;
+  }
+  if (!exam) {
+    const byId = new Map(state.results.map(r => [r.id,r]));
+    state.results = state.questions.map(q => byId.get(q.id) || {id:q.id,question:q,selected:-1,correct:false});
   }
   const attempt = {
     subject: state.currentSubject, mode: state.appMode, score: state.score,
@@ -2352,6 +2424,7 @@ function routeForState() {
 function routePayloadForState() {
   return {
     screen: state.screen,
+    attemptId: isActiveQuizScreen() ? state.attemptId : undefined,
     subject: state.currentSubject,
     appMode: state.appMode,
     categoryMode: state.categoryMode,
@@ -2501,11 +2574,21 @@ function applyRoute(path, routeState) {
     if (parts[2] === 'past-papers' && parts[3] === 'full') nextAppMode = 'fullpaper';
     else if (parts[2] === 'target') nextAppMode = 'target';
     else if (parts[2] === 'past-papers' && parts[3] === 'units') nextAppMode = 'pastpaper';
-  } else if (parts[0] === 'quiz' && parts[1] && SUBJECTS[parts[1]]) {
+  } else if (parts[0] === 'quiz' && parts[1] && (SUBJECTS[parts[1]] ||
+      (parts[1] === state.currentSubject && state.curriculumRoute?.placementId && state.curriculumRoute.moduleKey === parts[1]))) {
     subjectKey = parts[1];
+    if (subjectKey === state.currentSubject && state.curriculumRoute?.moduleKey === subjectKey)
+      nextCurriculumRoute = state.curriculumRoute;
     if (parts[2] === 'results') nextScreen = state.questions.length ? 'results' : 'subjectHome';
     else if (parts[2] === 'all-done') nextScreen = 'allDone';
-    else nextScreen = state.questions.length ? 'quiz' : 'subjectHome';
+    else {
+      const matching = state.questions.length && !state.examSubmitted && state.currentSubject === subjectKey &&
+        state.attemptId && routeState?.attemptId === state.attemptId;
+      const requested = parts[2] === 'exam' ? 'examQuiz' : 'quiz';
+      const isExam = Boolean(state.examPages?.length || state.v2Attempt?.isPractice?.() === false);
+      nextScreen = matching && requested === routeState.screen && (requested === 'examQuiz') === isExam
+        ? requested : 'subjectHome';
+    }
   } else {
     const simpleRoutes = {
       history: 'history',
@@ -2600,15 +2683,24 @@ function applyRoute(path, routeState) {
   dbLoadPerformance(subjectKey).catch(() => {});
 }
 
+function clearPracticeSubmitWarning() {
+  document.getElementById('practiceSubmitSkippedPrompt')?.remove();
+  window._pendingPracticeSubmitConfirm = null;
+  window._pendingPracticeReviewSkipped = null;
+}
+
 function cancelPracticeSubmitWarning() {
   window.MoraSoundEffects?.playPromptCancel?.();
-  document.getElementById('practiceSubmitSkippedPrompt')?.remove();
+  clearPracticeSubmitWarning();
+  state.submitFocus?.focus?.();
+  state.submitFocus = null;
 }
 window.cancelPracticeSubmitWarning = cancelPracticeSubmitWarning;
 
-function confirmPracticeSubmitWithSkipped(unansweredCount, firstSkippedIdx, onConfirmSubmit) {
+function confirmPracticeSubmitWithSkipped(unansweredCount, firstSkippedIdx, onConfirmSubmit, unchecked = 0, partial = 0) {
   window.MoraSoundEffects?.playPromptOpen?.();
   document.getElementById('practiceSubmitSkippedPrompt')?.remove();
+  state.submitFocus = document.activeElement;
   window._pendingPracticeSubmitConfirm = () => {
     window.MoraSoundEffects?.playPromptConfirm?.();
     document.getElementById('practiceSubmitSkippedPrompt')?.remove();
@@ -2624,19 +2716,26 @@ function confirmPracticeSubmitWithSkipped(unansweredCount, firstSkippedIdx, onCo
     if (state.v2Attempt) navigateV2Question(firstSkippedIdx, true);
     else if (typeof goToLegacyQuestion === 'function') goToLegacyQuestion(firstSkippedIdx);
   };
-  const plural = unansweredCount === 1 ? 'question' : 'questions';
+  const counts = [unansweredCount && unansweredCount + ' blank', partial && partial + ' incomplete',
+    unchecked && unchecked + ' unchecked'].filter(Boolean).join(' · ');
+  const explanation = [
+    unchecked && 'Unchecked answers will be submitted for grading.',
+    partial && 'Incomplete answers may receive no credit.',
+    unansweredCount && 'Blank answers receive no credit.'
+  ].filter(Boolean).join(' ');
   document.body.insertAdjacentHTML('beforeend', `
-    <div id="practiceSubmitSkippedPrompt" class="guest-auth-overlay" onclick="if(event.target===this)cancelPracticeSubmitWarning()">
+    <div id="practiceSubmitSkippedPrompt" class="guest-auth-overlay" role="dialog" aria-modal="true" aria-label="Finish practice" onclick="if(event.target===this)cancelPracticeSubmitWarning()">
       <div class="guest-auth-card guest-confirm-card mora-exit-modal" role="dialog" aria-modal="true" aria-labelledby="moraPracticeSkipTitle">
-        <h2 id="moraPracticeSkipTitle">${unansweredCount} skipped ${plural}</h2>
-        <p>You still have ${unansweredCount} unanswered ${plural} in this session. Submit anyway, or jump back to review them?</p>
+        <h2 id="moraPracticeSkipTitle">${counts}</h2>
+        <p>${explanation}</p>
         <div class="guest-auth-actions mora-exit-actions">
-          <button class="primary" onclick="window._pendingPracticeReviewSkipped && window._pendingPracticeReviewSkipped()">Review skipped</button>
+          <button class="primary" onclick="window._pendingPracticeReviewSkipped && window._pendingPracticeReviewSkipped()">${unchecked || partial ? 'Review answers' : 'Review skipped'}</button>
           <button class="guest-primary" onclick="window._pendingPracticeSubmitConfirm && window._pendingPracticeSubmitConfirm()">Submit anyway</button>
         </div>
       </div>
     </div>
   `);
+  document.getElementById('practiceSubmitSkippedPrompt')?.querySelector('button')?.focus();
 }
 
 function requestFinishPracticeAttempt(examFlag = false) {
@@ -2646,31 +2745,39 @@ function requestFinishPracticeAttempt(examFlag = false) {
     return;
   }
   const questions = Array.isArray(state.questions) ? state.questions : [];
-  let missingIndices = [];
-  if (state.v2Attempt) {
-    missingIndices = questions
-      .map((q, idx) => (state.v2Attempt.isChecked?.(q.id) ? -1 : idx))
-      .filter(idx => idx >= 0);
-  } else {
-    missingIndices = questions
-      .map((q, idx) => (state.results.some(r => r.question === q) ? -1 : idx))
-      .filter(idx => idx >= 0);
-  }
-  if (missingIndices.length > 0) {
-    confirmPracticeSubmitWithSkipped(missingIndices.length, missingIndices[0], () => finishQuizAttempt(examFlag));
+  if (state.invalidDrafts?.size && !canSubmitV2Drafts()) return;
+  let blank = 0, unchecked = 0, partial = 0, first = -1;
+  questions.forEach((q, index) => {
+    if (state.v2Attempt) {
+      if (state.v2Attempt.isChecked(q.id)) return;
+      const status = window.MoraV2Responses.status(q, state.v2Attempt.getAnswer(q.id));
+      if (status === 'complete') unchecked++;
+      else if (status === 'partial') partial++;
+      else blank++;
+    } else {
+      if (state.results.some(r => r.question === q || r.id === q.id)) return;
+      blank++;
+    }
+    if (first < 0) first = index;
+  });
+  if (first >= 0) {
+    confirmPracticeSubmitWithSkipped(blank, first, () => finishQuizAttempt(examFlag), unchecked, partial);
     return;
   }
   finishQuizAttempt(examFlag);
 }
 
 function confirmLeaveActiveQuiz() {
+  if (document.getElementById('routeLeaveQuizPrompt') || document.getElementById('practiceSubmitSkippedPrompt') ||
+      document.getElementById('examSubmitDlg')) return;
+  state.leaveFocus = document.activeElement;
   window.MoraSoundEffects?.playPromptOpen?.();
   document.getElementById('routeLeaveQuizPrompt')?.remove();
   document.body.insertAdjacentHTML('beforeend', `
     <div id="routeLeaveQuizPrompt" class="guest-auth-overlay" onclick="if(event.target===this)cancelRouteLeaveQuiz()">
       <div class="guest-auth-card guest-confirm-card mora-exit-modal" role="dialog" aria-modal="true" aria-labelledby="moraExitModalTitle">
         <h2 id="moraExitModalTitle">Are you sure?</h2>
-        <p>If you quit now, this active session will end. Your answered history is already saved.</p>
+        <p>If you quit now, this active session will end. ${state.v2Attempt || state.screen === 'examQuiz' ? 'Unsubmitted answers will be lost.' : 'Checked answers may still be syncing.'}</p>
         <div class="guest-auth-actions mora-exit-actions">
           <button class="primary" onclick="cancelRouteLeaveQuiz()">Keep learning</button>
           <button class="guest-primary" onclick="confirmRouteLeaveQuiz()">Quit</button>
@@ -2678,16 +2785,19 @@ function confirmLeaveActiveQuiz() {
       </div>
     </div>
   `);
+  document.getElementById('routeLeaveQuizPrompt')?.querySelector?.('button')?.focus?.();
 }
 
 function confirmRouteLeaveQuiz() {
+  state.leaveFocus = null;
+  clearPracticeSubmitWarning();
   window.MoraSoundEffects?.playPromptConfirm?.();
   document.getElementById('routeLeaveQuizPrompt')?.remove();
   const pendingLeaveAction = _pendingActiveQuizLeaveAction;
   _pendingActiveQuizLeaveAction = null;
   document.body.classList.remove('exam-active');
   stopTimer();
-  if (state.v2Attempt) resetQuizAttemptState();
+  resetQuizAttemptState();
   if (pendingLeaveAction) {
     _allowQuizBackOnce = false;
     pendingLeaveAction();
@@ -2702,10 +2812,13 @@ function confirmRouteLeaveQuiz() {
 }
 
 function cancelRouteLeaveQuiz() {
+  const trigger = state.leaveFocus;
+  state.leaveFocus = null;
   window.MoraSoundEffects?.playPromptCancel?.();
   document.getElementById('routeLeaveQuizPrompt')?.remove();
   _pendingActiveQuizLeaveAction = null;
   _allowQuizBackOnce = false;
+  trigger?.focus?.();
   if (isActiveQuizScreen()) writeRouteForCurrentState(true);
   else syncRouteFromState(true);
 }
@@ -3083,6 +3196,12 @@ function buildLegacyQuizProps() {
   };
 }
 
+function publishedUnitLabel(q, units) {
+  const item = Array.isArray(units) ? units.find(u => u?.id === q.unit) : units?.[q.unit];
+  const value = q.topic || q.unitLabel || item?.label || item;
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 function buildV2QuizProps() {
   const q = state.questions[state.current];
   const isExam = state.screen === 'examQuiz';
@@ -3091,7 +3210,7 @@ function buildV2QuizProps() {
     : q.answer?.mode === 'manual' ? 'Submit response' : 'Check';
   const qEntry = state.v2Entry?.entryFor?.(q) || state.v2Entry;
   const unitMap = qEntry?.manifest?.units || {};
-  const resolvedUnit = q?.topic || q?.unitLabel || (q?.unit !== undefined ? unitMap[q.unit] : '') || '';
+  const resolvedUnit = publishedUnitLabel(q, unitMap);
   const resolvedYear = q?.year || qEntry?.meta?.year || '';
   const headerMeta = getStudioHeaderMeta(
     state.examPaperTitle || state.pathAttempt?.label || qEntry?.meta?.title || resolvedUnit || 'Practice'
@@ -3327,7 +3446,7 @@ function buildLegacyResultsProps() {
       hasBlockBody: !!plan.hasBody,
       blockKey: plan.key || '',
       bodyHtml: flatBody,
-      chosenHtml: normalizePlainMathText(opts[r.selected] ?? ''),
+      chosenHtml: normalizePlainMathText(opts[r.selected] ?? 'Skipped'),
       correctHtml: normalizePlainMathText(opts[q.ans] ?? ''),
       hasExplanation: !!(q.exp || plan.hasExplanation),
       hasBlockExplanation: !!plan.hasExplanation,
@@ -3513,30 +3632,18 @@ function buildAllDoneProps() {
   };
 }
 
-function isV2AnswerFilled(val) {
-  if (val === null || val === undefined) return false;
-  if (typeof val === 'string') return val.trim().length > 0;
-  if (typeof val === 'number') return Number.isFinite(val);
-  if (Array.isArray(val)) {
-    if (val.length === 0) return false;
-    if (typeof val[0] === 'object' && val[0] !== null && 'rightId' in val[0]) {
-      return val.some(pair => pair && String(pair.rightId || '').trim().length > 0);
-    }
-    return val.some(item => item !== null && item !== undefined && String(item).trim().length > 0);
-  }
-  return true;
-}
-
 function v2ExamProgressSnapshot() {
   const attempt = state.v2Attempt;
   const pages = Array.isArray(state.examPages) && state.examPages.length ? state.examPages : [state.questions || []];
-  let totalAnswered = 0;
+  let totalAnswered = 0, totalPartial = 0;
   let runningStart = 0;
   const flaggedMap = {};
   const pagesMeta = pages.map((pg, idx) => {
     const startNum = runningStart + 1;
     const items = pg.map((q, qi) => {
-      const answered = attempt ? isV2AnswerFilled(attempt.getAnswer(q.id)) : false;
+      const status = attempt ? window.MoraV2Responses.status(q,attempt.getAnswer(q.id)) : 'blank';
+      const answered = status === 'complete';
+      if (status === 'partial') totalPartial++;
       const flagged = attempt ? Boolean(attempt.isFlagged(q.id)) : false;
       if (answered) totalAnswered += 1;
       flaggedMap[q.id] = flagged;
@@ -3545,18 +3652,56 @@ function v2ExamProgressSnapshot() {
     runningStart += pg.length;
     return { pageIndex: idx, startNum, endNum: runningStart, items };
   });
-  return { totalAnswered, pagesMeta, flaggedMap };
+  return { totalAnswered, totalPartial, pagesMeta, flaggedMap };
+}
+
+function captureV2Draft(attempt, id, value, host) {
+  const drafts = state.invalidDrafts ||= new Map();
+  let warning = host?.querySelector?.('[data-response-error]');
+  try {
+    attempt.setAnswer(id, value);
+    drafts.delete(id);
+    warning?.remove();
+    return true;
+  } catch (error) {
+    if (error.message !== 'INVALID_V2_RESPONSE') throw error;
+    // Invalidate the old answer immediately. The raw draft stays in memory
+    // only, so a timeout cannot silently submit an earlier valid version.
+    attempt.setAnswer(id, null);
+    drafts.set(id, value);
+    if (host && !warning) {
+      warning = document.createElement('p');
+      warning.dataset.responseError = '';
+      warning.setAttribute('role','alert');
+      warning.textContent = 'Shorten this response. Each field allows 10,000 characters, with 100 entries and 16,384 bytes total. Invalid drafts are excluded at timeout.';
+      host.append(warning);
+    }
+    return false;
+  }
+}
+
+function canSubmitV2Drafts() {
+  if (!state.invalidDrafts?.size || (state.countdownLimit > 0 && state.countdownRemaining === 0)) return true;
+  const index = state.questions.findIndex(q => state.invalidDrafts.has(q.id));
+  alert('Question ' + (index + 1) + ' has an invalid response. Shorten or clear it before submitting.');
+  if (!state.timerPaused && index >= 0) {
+    if (state.screen === 'quiz') navigateV2Question(index, true);
+    else {
+      const page = state.examPages.findIndex(items=>items.some(q=>q.id===state.questions[index].id));
+      if (page>=0 && page!==state.examCurrentPage) examGoToPage(page-state.examCurrentPage,state.questions[index].id);
+    }
+  }
+  return false;
 }
 
 function flushV2ExamApis() {
   const attempt = state.v2Attempt;
   if (!attempt || attempt.state() !== 'active' || !(state.v2ExamApis instanceof Map)) return;
   for (const [qId, api] of state.v2ExamApis.entries()) {
-    try {
-      if (api && typeof api.getAnswer === 'function') {
-        attempt.setAnswer(qId, api.getAnswer());
-      }
-    } catch (_) {}
+    if (api && typeof api.getAnswer === 'function') {
+      const host = document.querySelector?.('[data-v2-exam-qid="' + qId + '"]');
+      captureV2Draft(attempt, qId, api.getAnswer(), host);
+    }
   }
 }
 
@@ -3630,7 +3775,7 @@ function buildV2ExamProps() {
       const globalNum = globalStart + pIdx + 1;
       const qEntry = entry?.entryFor?.(q) || entry;
       const unitMap = qEntry?.manifest?.units || s?.units || {};
-      const resolvedUnit = q.topic || q.unitLabel || (q.unit !== undefined ? unitMap[q.unit] : '') || '';
+      const resolvedUnit = publishedUnitLabel(q, unitMap);
       const resolvedYear = q.year || qEntry?.meta?.year || '';
       const grpMeta = v2RunMetaByIdx[pIdx];
       return {
@@ -3829,22 +3974,36 @@ async function toggleSemesterMembership(semId, join) {
     return { ok: false, reason: 'INVALID' };
   }
   const semesterModuleKeys = [...new Set((model.modules || []).map(item => item.module?.key).filter(Boolean))];
+  const reconcile = async result => {
+    if (owner !== getUserId()) return {ok:false,reason:'ACCOUNT_CHANGED'};
+    if (result?.ok) return result;
+    await Promise.allSettled([window.MoraEnrollments?.refresh?.(), window.MoraSemesterEnrollments?.refresh?.()]);
+    if (owner !== getUserId()) return {ok:false,reason:'ACCOUNT_CHANGED'};
+    const memberships = window.MoraSemesterEnrollments?.snapshot?.();
+    const modules = window.MoraEnrollments?.snapshot?.();
+    const summary = memberships?.status === 'ready' && modules?.status === 'ready'
+      ? 'Semester ' + (memberships.ids.includes(semId) ? 'joined' : 'not joined') + '. ' +
+        semesterModuleKeys.filter(key=>modules.ids.includes(key)).length + ' of ' + semesterModuleKeys.length + ' modules joined.'
+      : 'Membership could not be confirmed.';
+    if (typeof showAuthToast === 'function') showAuthToast(summary + ' Retry to finish the change.', 'danger');
+    return result || {ok:false,reason:'FAILED'};
+  };
   _semesterBulkPending.add(semId);
   if (typeof renderApp === 'function') renderApp();
   try {
     if (join) {
       if (!semState?.ids?.includes(semId)) {
         const semRes = await window.MoraSemesterEnrollments?.set(semId, true, model.departmentId, model.streamId);
-        if (!semRes?.ok || owner !== getUserId()) return semRes || { ok: false };
+        if (!semRes?.ok || owner !== getUserId()) return await reconcile(semRes);
       }
       if (semesterModuleKeys.length > 0) {
         if (typeof window.MoraEnrollments?.setMany === 'function') {
-          return await window.MoraEnrollments.setMany(semesterModuleKeys, true);
+          return await reconcile(await window.MoraEnrollments.setMany(semesterModuleKeys, true));
         }
         for (const key of semesterModuleKeys) {
           if (owner !== getUserId()) return { ok: false, reason: 'ACCOUNT_CHANGED' };
           const res = await window.MoraEnrollments?.set?.(key, true);
-          if (res && !res.ok) return res;
+          if (!res?.ok) return await reconcile(res);
         }
       }
       return { ok: true };
@@ -3875,9 +4034,11 @@ async function toggleSemesterMembership(semId, join) {
           if (res && !res.ok) { modRes = res; break; }
         }
       }
-      if (!modRes?.ok || owner !== getUserId()) return modRes || { ok: false };
+      if (!modRes?.ok || owner !== getUserId()) return await reconcile(modRes);
     }
-    return await window.MoraSemesterEnrollments?.set(semId, false, model.departmentId, model.streamId);
+    return await reconcile(await window.MoraSemesterEnrollments?.set(semId, false, model.departmentId, model.streamId));
+  } catch (_) {
+    return await reconcile({ok:false,reason:'FAILED'});
   } finally {
     _semesterBulkPending.delete(semId);
     if (typeof renderApp === 'function') renderApp();
@@ -4846,7 +5007,7 @@ document.addEventListener('click', event => {
     return;
   }
   const retryRemote=event.target.closest?.('[data-remote-retry]');
-  if(retryRemote){event.preventDefault();loadRemoteCatalog();return;}
+  if(retryRemote){event.preventDefault();loadRemoteCatalog(true);return;}
   const remoteDownload=event.target.closest?.('[data-remote-download]');
   if(remoteDownload){
     event.preventDefault();
@@ -5164,7 +5325,7 @@ function buildReviewText() {
   state.results.forEach((r, i) => {
     const q = r.question;
     lines.push(`\nQ${i+1}. ${q.text.replace(/\n/g,' ')}`);
-    lines.push(`   Your answer: ${q.opts[r.selected]}  ${r.correct ? '✓' : '✗'}`);
+    lines.push(`   Your answer: ${(q.opts[r.selected] ?? 'Skipped')}  ${r.correct ? '✓' : '✗'}`);
     if (!r.correct) lines.push(`   Correct:     ${q.opts[q.ans]}`);
     lines.push(`   Explanation: ${q.exp}`);
   });
@@ -5196,7 +5357,7 @@ function buildReviewHTML() {
     return C('div','style="background:' + bg + ';border:1px solid ' + bdr + ';border-radius:10px;padding:1rem;margin-bottom:10px;"',
       C('div','style="font-weight:600;margin-bottom:6px;font-size:0.93rem;"',
         icon + ' ' + C('span','style="color:' + iconColor + ';"', icon) + ' Q' + (i+1) + '. ' + qText) +
-      C('div','style="font-size:0.85rem;color:#aaa;"','Your answer: ' + C('strong','style="color:' + iconColor + ';"', q.opts[r.selected])) +
+      C('div','style="font-size:0.85rem;color:#aaa;"','Your answer: ' + C('strong','style="color:' + iconColor + ';"', (q.opts[r.selected] ?? 'Skipped'))) +
       wrongLine +
       C('div','style="font-size:0.82rem;color:#888;margin-top:6px;border-top:1px solid #333;padding-top:6px;"', q.exp)
     );
@@ -5276,6 +5437,41 @@ function markAppTutorialSeen() {
   try { localStorage.setItem(appTutorialStorageKey(), '1'); } catch(e) {}
 }
 
+function containGuideFocus(host) {
+  if (!host?.addEventListener || host.releaseFocus) return;
+  const previous = document.activeElement;
+  const background = [...document.body.children].filter(el=>el!==host && !el.inert);
+  for (const el of background) el.inert = true;
+  const root = host.shadowRoot || host;
+  const visible = el=>el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
+  function focusables() {
+    const dialog = [...root.querySelectorAll('[role="dialog"]')].filter(visible).at(-1) || root;
+    return [...dialog.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')]
+      .filter(el=>el.tabIndex>=0 && !el.disabled && !el.closest('[inert],[hidden]') && visible(el));
+  }
+  function ensureFocus() {
+    const controls = focusables();
+    if (!controls.includes(root.activeElement || document.activeElement)) controls[0]?.focus({preventScroll:true});
+  }
+  const trap = event => {
+    if (event.key !== 'Tab') return;
+    const controls = focusables(), index = controls.indexOf(root.activeElement || document.activeElement);
+    event.preventDefault();
+    if (controls.length) controls[index < 0 ? 0 : (index + (event.shiftKey ? -1 : 1) + controls.length) % controls.length].focus();
+  };
+  const observer = new MutationObserver(ensureFocus);
+  observer.observe(root,{childList:true,subtree:true});
+  host.addEventListener('keydown',trap,true);
+  host.releaseFocus = () => {
+    observer.disconnect();
+    host.removeEventListener('keydown',trap,true);
+    for (const el of background) el.inert = false;
+    if (previous?.isConnected) previous.focus?.({preventScroll:true});
+    delete host.releaseFocus;
+  };
+  ensureFocus();
+}
+
 function lockTutorialInteraction() {
   document.body.classList.add('app-tutorial-locked');
 }
@@ -5336,6 +5532,7 @@ async function renderAppTutorialStep() {
       onFinish: () => finishAppTutorial(),
       onSkip: () => skipAppTutorial()
     });
+    containGuideFocus(overlay);
     return;
   }
   window.MoraAccount.mountWelcomeGuide(overlay, {
@@ -5350,6 +5547,7 @@ async function renderAppTutorialStep() {
     onFinish: () => finishAppTutorial(),
     onSkip: () => skipAppTutorial()
   });
+  containGuideFocus(overlay);
 }
 
 function finishAppTutorial(render = false) {
@@ -5358,6 +5556,7 @@ function finishAppTutorial(render = false) {
   ++_appTutorialGeneration;
   const overlay = document.getElementById('appTutorialOverlay');
   if (overlay) {
+    overlay.releaseFocus?.();
     window.MoraOnboardingTour?.unmount?.(overlay);
     window.MoraAccount?.unmount?.(overlay);
     overlay.remove();
@@ -5658,6 +5857,7 @@ async function showJanudaIntroModal() {
   const gen = ++_janudaIntroGeneration;
   const existing = document.getElementById('janudaIntroModal');
   if (existing) {
+    existing.releaseFocus?.();
     window.MoraOnboardingQuiz?.unmount?.(existing);
     window.MoraAccount?.unmount?.(existing);
     existing.remove();
@@ -5678,6 +5878,7 @@ async function showJanudaIntroModal() {
       onFinish: () => continueAfterJanudaIntro(),
       onSkip: () => continueAfterJanudaIntro()
     });
+    containGuideFocus(overlay);
     return;
   }
   if (typeof window.MoraAccount?.mountWelcomeGuide === 'function') {
@@ -5692,6 +5893,7 @@ async function showJanudaIntroModal() {
       onFinish: () => continueAfterJanudaIntro(),
       onSkip: () => continueAfterJanudaIntro()
     });
+  containGuideFocus(overlay);
     return;
   }
   const name = String(rawName).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -5720,6 +5922,7 @@ function continueAfterJanudaIntro() {
   markJanudaIntroSeen();
   const introEl = document.getElementById('janudaIntroModal');
   if (introEl) {
+    introEl.releaseFocus?.();
     window.MoraOnboardingQuiz?.unmount?.(introEl);
     window.MoraAccount?.unmount?.(introEl);
     introEl.remove();
@@ -5737,6 +5940,7 @@ function startJanudaTutorial() {
   markJanudaIntroSeen();
   const introEl = document.getElementById('janudaIntroModal');
   if (introEl) {
+    introEl.releaseFocus?.();
     window.MoraOnboardingQuiz?.unmount?.(introEl);
     window.MoraAccount?.unmount?.(introEl);
     introEl.remove();
@@ -5936,7 +6140,7 @@ function renderResults() {
           <div class="ri-ans">
             ${r.correct
               ? `<span class="c">&#10003; ${normalizePlainMathText(opts[q.ans])}</span>`
-              : `<span class="w">&#10007; You chose: ${normalizePlainMathText(opts[r.selected])}</span>
+              : `<span class="w">&#10007; You chose: ${normalizePlainMathText(opts[r.selected] ?? 'Skipped')}</span>
                  <span class="c">&#10003; Correct: ${normalizePlainMathText(opts[q.ans])}</span>`
             }
           </div>
@@ -6411,19 +6615,19 @@ function renderRemoteSubjectHome() {
       actions:action(`data-remote-entry="${escapeHTML(item.id)}" data-remote-bucket="pastPaper"`,'Start paper')}));
     return window.MoraDesktopUI.modulePath({key:state.currentSubject,placement:route?.placementId,label:info.label,description:'',papers,
       ...studyPathPlatforms(catalog),
-      notice:renderRemoteFlaggedAction()+(catalog?.status==='offline'?'<p class="mora-path-notice" role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
+      notice:remoteSourceNotice(catalog)+renderRemoteFlaggedAction()+(catalog?.status==='offline'?'<p class="mora-path-notice" role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
         (catalog?.status==='error'?'<p class="mora-path-notice" role="status">Published questions could not load right now. <button type="button" data-remote-retry>Retry</button></p>':'')+
         (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
         (!entries.length&&catalog?.status==='ready'?'<p class="mora-path-notice"><button type="button" data-remote-retry>Refresh published content</button></p>':''),
       archiveActions:papers.length?action('data-remote-view="papers"','All paper actions and downloads'):''});
   }
   const practiceTitle={units:'Past Paper Questions',targetNormal:'Normal Target Questions',targetHard:'Hard Target Questions'}[view];
-  if(window.MoraDesktopUI?.modulePage&&!practiceTitle)return window.MoraDesktopUI.modulePage({key:state.currentSubject,label:info.label,description:info.desc||'Choose a paper or practice mode.',cards:renderRemoteModeMenu()});
+  if(window.MoraDesktopUI?.modulePage&&!practiceTitle)return window.MoraDesktopUI.modulePage({key:state.currentSubject,label:info.label,description:info.desc||'Choose a paper or practice mode.',cards:remoteSourceNotice(catalog)+renderRemoteModeMenu()});
   const artwork=practiceTitle?'':'<span class="compact-module-art">'+(window.MoraDesktopUI?.moduleArtwork?.(state.currentSubject,info.label)||'')+'</span>';
   return '<div class="header">'+artwork+'<div class="header-badge" style="'+remoteMenuPresentation().style+'color:var(--card-color);border-color:var(--card-color);">'+
     escapeHTML(info.label)+'</div><h1>'+escapeHTML(practiceTitle||info.label)+'</h1><p>'+escapeHTML(practiceTitle?
       'Practice by unit using verified published questions.':info.desc||'')+'</p></div>'+
-    renderRemoteModeMenu();
+    remoteSourceNotice(catalog)+renderRemoteModeMenu();
 }
 
 function remoteMenuPresentation(kind){
@@ -6698,11 +6902,18 @@ function renderRemoteCatalogCards(){
       ? '<p role="status">Checking published content…</p>'
       : (catalog?.status==='offline'?'<p role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
         (rows || '<p>No free published quizzes are available for this placement yet. <button type="button" data-remote-retry>Refresh</button></p>');
-  return (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
+  return remoteSourceNotice(catalog)+(state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
     (catalog?.downloadError?'<p role="alert">'+escapeHTML(catalog.downloadError)+'</p>':'')+
     '<div class="topic-grid">'+notice+'</div>'+
     (!bucketFilter&&['ready','offline'].includes(catalog?.status)&&catalog?.selectedUnitIds?.length>1?'<button type="button" data-remote-start-selected>Start selected units ('+
       catalog.selectedUnitIds.length+')</button>':'');
+}
+
+function remoteSourceNotice(catalog){
+  if(!catalog?.failed?.length)return '';
+  const labels=catalog.failed.map(item=>escapeHTML(item.label)).join(', ');
+  return '<p role="status" class="mora-path-notice">Unavailable sources: '+labels+
+    '. Related mixed quizzes are paused. <button type="button" data-remote-retry>Retry missing sources</button></p>';
 }
 
 function renderPastpaperHome() {
@@ -8052,14 +8263,15 @@ async function unlockNextJanudaHint() {
   const nextStep = _activeHints.revealed.length + 1;
 
   if (_activeHints.source === 'authored') {
+    const item = _activeHints.authoredItems[nextStep - 1];
+    if (!item?.body || !_activeHints.open) return;
     if (_activeHints.v2Attempt && _activeHints.v2QuestionId) {
       const currentLevel = _activeHints.v2Attempt.hintLevel?.(_activeHints.v2QuestionId) || 0;
       if (nextStep > currentLevel) {
         try { _activeHints.v2Attempt.revealHint(_activeHints.v2QuestionId, nextStep); } catch (_) {}
       }
     }
-    const item = _activeHints.authoredItems[nextStep - 1];
-    if (item) _activeHints.revealed.push(item);
+    _activeHints.revealed.push(item);
     _activeHints.error = '';
     _activeHints.needsSignIn = false;
     emitHintState();
@@ -8083,7 +8295,11 @@ async function unlockNextJanudaHint() {
   renderChatMessages();
 
   const generation = janudaGeneration;
-  const key = _activeHints.questionKey;
+  const requestHints = _activeHints;
+  const current = () => generation === janudaGeneration && owner === getUserId() &&
+    _activeHints === requestHints && requestHints.open && canUsePracticeHints() &&
+    getActiveQuestionHintConfig()?.questionKey === requestHints.questionKey &&
+    (state.v2Attempt || null) === requestHints.v2Attempt;
   const inputContext = janudaContext();
   const history = _activeHints.revealed.slice(-4).map((h, i) => ({
     role: 'assistant',
@@ -8108,19 +8324,22 @@ async function unlockNextJanudaHint() {
     if (typeof text !== 'string' || !text.trim()) {
       throw Error('Januda Ayya couldn’t generate a hint this time. Try again.');
     }
-    if (generation !== janudaGeneration || owner !== getUserId() || _activeHints?.questionKey !== key || !canUsePracticeHints()) {
+    if (!current()) {
       window.MoraChatMascot?.failed?.(mascotRequest);
       return;
     }
     markJanudaUsed();
-    _activeHints.revealed.push(parseHintEntry(text, nextStep));
+    const item = parseHintEntry(text, nextStep);
+    if (!item.body) throw Error('No hint was returned. Try again.');
+    requestHints.v2Attempt?.revealAiHint(requestHints.v2QuestionId, nextStep);
+    requestHints.revealed.push(item);
     _activeHints.loading = false;
     _activeHints.error = '';
     window.MoraChatMascot?.answered?.(mascotRequest);
     emitHintState();
     renderChatMessages();
   } catch (error) {
-    if (generation !== janudaGeneration || owner !== getUserId() || _activeHints?.questionKey !== key) {
+    if (!current()) {
       window.MoraChatMascot?.failed?.(mascotRequest);
       return;
     }
@@ -8129,6 +8348,14 @@ async function unlockNextJanudaHint() {
     window.MoraChatMascot?.failed?.(mascotRequest);
     emitHintState();
     renderChatMessages();
+  } finally {
+    if (requestHints.loading) {
+      requestHints.loading = false;
+      if (_activeHints === requestHints) {
+        emitHintState();
+        renderChatMessages();
+      }
+    }
   }
 }
 
@@ -8137,7 +8364,7 @@ function openJanudaWithHints() {
   const cfg = getActiveQuestionHintConfig();
   if (!cfg) return;
 
-  if (!_activeHints || _activeHints.questionKey !== cfg.questionKey) {
+  if (!_activeHints || _activeHints.questionKey !== cfg.questionKey || _activeHints.v2Attempt !== cfg.v2Attempt) {
     const preRevealed = [];
     if (cfg.source === 'authored' && cfg.v2Attempt && cfg.v2QuestionId) {
       const level = cfg.v2Attempt.hintLevel?.(cfg.v2QuestionId) || 0;
@@ -8973,13 +9200,16 @@ async function publishedContentTransport(action,req) {
 }
 window.MoraPublishedContentTransport=publishedContentTransport;
 
-async function loadRemoteCatalog() {
+async function loadRemoteCatalog(retryFailed = false) {
   const route=state.curriculumRoute,key=state.currentSubject;
   if(!route?.placementId)return;
   const serial=++_remoteCatalogRequest,generation=authGeneration,navigation=_navigationEpoch;
   const current=()=>serial===_remoteCatalogRequest&&generation===authGeneration&&
     navigation===_navigationEpoch&&state.currentSubject===key&&
     state.curriculumRoute?.placementId===route.placementId&&state.screen==='subjectHome';
+  const previous=state.remoteCatalog;
+  const reusable=retryFailed && previous?.placementId===route.placementId && previous?.failed?.length &&
+    previous.status==='ready' ? previous.entries : [];
   const previousView=state.remoteCatalog?.placementId===route.placementId?state.remoteCatalog.view:'home';
   const previousSetup=state.remoteCatalog?.placementId===route.placementId?{
     selectedUnitIds:state.remoteCatalog.selectedUnitIds?.slice(),practiceMode:state.remoteCatalog.practiceMode,
@@ -8993,12 +9223,17 @@ async function loadRemoteCatalog() {
     const allowed={pastUnit:unitRows,targetNormal:unitRows,targetHard:unitRows,
       pastPaper:new Map(authored.papers.map(row=>[row.id,row.label]))};
     const buckets=window.MoraPublishedMenu?.buckets||['pastUnit','pastPaper'];
-    const groups=await Promise.all(buckets.map(bucket=>
-      publishedContentTransport('list',{placementId:route.placementId,bucket})));
+    const failed=[];
+    const groups=await Promise.all(buckets.map(async bucket=>{
+      try{return await publishedContentTransport('list',{placementId:route.placementId,bucket});}
+      catch(_){failed.push({bucket,label:bucket});return null;}
+    }));
+    if(groups.every(group=>!group))throw Error('CATALOG_UNAVAILABLE');
     if(!current())return;
     const entries=[];
     for(let i=0;i<groups.length;i++){
       const bucket=buckets[i],group=groups[i];
+      if(group===null)continue;
       if(group?.placementId!==route.placementId||group.moduleKey!==key||!Array.isArray(group.entries)||group.entries.length>100)
         throw Error('INVALID_PUBLISHED_LIST');
       for(const item of group.entries){
@@ -9022,12 +9257,24 @@ async function loadRemoteCatalog() {
         while(next<entries.length){
           const item=entries[next++];
           if(!current())return;
-          const verified=await window.MoraPublishedContent.loadVersion({moduleKey:key,
-            placementId:route.placementId,bucket:item.bucket,entryId:item.id},item.versionId,publishedContentTransport);
-          try{Object.assign(item,window.MoraPublishedMenu.summarize(verified));}finally{verified.release();}
+          const prior=reusable.find(row=>row.bucket===item.bucket&&row.id===item.id&&row.versionId===item.versionId);
+          if(prior?.questionIndex){
+            item.questionCount=prior.questionCount;
+            item.questionIndex=prior.questionIndex;
+            continue;
+          }
+          try{
+            const verified=await window.MoraPublishedContent.loadVersion({moduleKey:key,
+              placementId:route.placementId,bucket:item.bucket,entryId:item.id},item.versionId,publishedContentTransport);
+            try{Object.assign(item,window.MoraPublishedMenu.summarize(verified));}finally{verified.release();}
+          }catch(_){failed.push(item);}
         }
       }));
       if(!current())return;
+    }
+    if(failed.length){
+      for(let i=entries.length-1;i>=0;i--)if(failed.includes(entries[i]))entries.splice(i,1);
+      if(!entries.length)throw Error('CATALOG_UNAVAILABLE');
     }
     if(window.MoraPublishedCache){
       try{
@@ -9041,7 +9288,7 @@ async function loadRemoteCatalog() {
         }
       }catch(_){/* Online catalog still works when offline storage is unavailable. */}
     }
-    state.remoteCatalog={status:'ready',placementId:route.placementId,entries,authored,view:previousView,...previousSetup};
+    state.remoteCatalog={status:'ready',placementId:route.placementId,entries,failed,authored,view:previousView,...previousSetup};
     if(['units','targetNormal','targetHard'].includes(previousView)){
       const available=remoteMenuUnits().filter(u=>u.questionCount).map(u=>u.unitKey);
       state.remoteCatalog.selectedUnitIds=previousSetup.selectedUnitIds?.filter(id=>available.includes(id))||available;
@@ -9049,7 +9296,7 @@ async function loadRemoteCatalog() {
     await loadRemotePracticeProgress();renderApp();
   }catch(error){
     if(current()){
-      let entries=[];
+      const entries=[],failed=[];
       try{
         const authored=window.MoraCurriculum?.getModuleEntries(key,route.placementId);
         const saved=await window.MoraPublishedCache?.listReady({project:SUPABASE_URL,
@@ -9062,16 +9309,18 @@ async function loadRemoteCatalog() {
             const item={id:row.entryId,bucket:row.bucket,label:match.label,
               placementId:route.placementId,versionId:row.versionId,savedVersionId:row.versionId,cached:true};
             if(window.MoraPublishedMenu){
-              const verified=await window.MoraPublishedCache.openCached({...row,moduleKey:key,
-                placementId:route.placementId,project:SUPABASE_URL});
-              try{Object.assign(item,window.MoraPublishedMenu.summarize(verified));}finally{verified.release();}
+              try{
+                const verified=await window.MoraPublishedCache.openCached({...row,moduleKey:key,
+                  placementId:route.placementId,project:SUPABASE_URL});
+                try{Object.assign(item,window.MoraPublishedMenu.summarize(verified));}finally{verified.release();}
+              }catch(_){failed.push(item);continue;}
             }
             entries.push(item);
           }
         }
       }catch(_){/* Keep the explicit retry state. */}
       if(!current())return;
-      state.remoteCatalog={status:entries.length?'offline':'error',placementId:route.placementId,entries,
+      state.remoteCatalog={status:entries.length?'offline':'error',placementId:route.placementId,entries,failed,
         authored:window.MoraCurriculum?.getModuleEntries(key,route.placementId),view:previousView,...previousSetup};
       if(entries.length&&['units','targetNormal','targetHard'].includes(previousView)){
         const available=remoteMenuUnits().filter(u=>u.questionCount).map(u=>u.unitKey);
@@ -9148,6 +9397,13 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     unitKeys.some(key=>!Number.isSafeInteger(key)||key<1)))return;
   const pathSource=practiceOptions?.pathSource;
   const allowedBuckets=pathSource&&Object.hasOwn(studyPathSources,pathSource)?studyPathSources[pathSource]:null;
+  const missing=state.remoteCatalog?.failed||[];
+  const relevant=allowedBuckets || (state.appMode==='target'?[state.remoteCatalog?.view]:['pastPaper','pastUnit']);
+  if(!onlyWrong&&missing.some(row=>flaggedOnly||((unitKeys||selectedRows.length>1)&&relevant.includes(row.bucket)))){
+    state.v2LoadError='Retry the missing sources before starting this mixed quiz.';
+    renderApp();
+    return;
+  }
   if(pathSource&&(!allowedBuckets||!unitKeys||!selectedRows.length))return;
   if(unitKeys&&selectedRows.some(row=>allowedBuckets ? !allowedBuckets.includes(row.bucket) : state.appMode==='target'
     ? row.bucket!==state.remoteCatalog?.view : !['pastUnit','pastPaper'].includes(row.bucket)))return;
@@ -9336,6 +9592,8 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
       questionVersions:v2QuestionVersions(entry,attemptQuestions),
       ownerId: ownerAtStart === 'guest' ? null : ownerAtStart,
       questions: attemptQuestions,
+      fullPaper: isPaper && !unitKeys && !onlyWrong && !flaggedOnly && scope.bucket==='pastPaper' &&
+        scopes.length===1 && attemptQuestions.length===entry.questions.length,
       mode,
       flagStore: v2FlagStore(scope.moduleKey),
       saveAnswer: window.dbSaveV2Answer,
@@ -9371,9 +9629,10 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     }
     state.screen = isExam ? 'examQuiz' : 'quiz';
     if (isExam) document.body.classList.add('exam-active');
-    if(isExam||practiceOptions)startTimer();
+    if(!isExam&&!practiceOptions)state.countdownLimit=0;
+    startTimer();
     if (isExam) {
-      if (examLaunch && typeof examLaunch.setReady === 'function') {
+      if (examLaunch && !examLaunch.finished && typeof examLaunch.setReady === 'function') {
         examLaunch.setReady({
           paperLabel: examPaperTitle,
           questionCount: attemptQuestions.length,
@@ -9461,7 +9720,12 @@ async function startV2HistoryRetry(detail){
     state.quizStartTime=Date.now();
     state.quizPausedTotalMs=0;
     state.quizLastPausedAt=0;
-    state.screen='quiz';renderApp();
+    state.countdownLimit=0;
+    state.countdownRemaining=0;
+    state.timerSeconds=0;
+    state.screen='quiz';
+    if(typeof startTimer==='function')startTimer();
+    renderApp();
   }catch(error){
     if(state.v2Entry===entry)resetQuizAttemptState();
     else entry?.release?.();
@@ -9480,7 +9744,7 @@ function renderV2Quiz() {
   const isExam = state.screen === 'examQuiz';
 
   const navigationDisabled = state.timerPaused ? ' disabled' : '';
-  const finishButton = '<button class="btn-check v2-finish-attempt" onclick="finishQuizAttempt(true)">Finish Attempt</button>';
+  const finishButton = '<button class="btn-check v2-finish-attempt" onclick="requestFinishPracticeAttempt(true)">Finish Attempt</button>';
   let navButtons = '';
   if (state.current > 0) {
     navButtons += '<button class="nav-btn prev" onclick="prevQuestion()"' + navigationDisabled + '>&larr; Previous</button>';
@@ -9676,7 +9940,7 @@ function revealV2Navigation() {
   } else {
     button.className = 'btn-check v2-finish-attempt';
     button.textContent = 'Finish Attempt';
-    button.addEventListener('click', () => finishQuizAttempt(true));
+    button.addEventListener('click', () => requestFinishPracticeAttempt(true));
   }
   nav.append(button);
   window.MoraDesktopShell?.refreshSession();
@@ -9688,6 +9952,7 @@ function checkV2Answer() {
   const q = state.questions[state.current];
   if (state.screen !== 'quiz' || state.answered || state.timerPaused || !state.v2ResponseApi ||
       state.v2RenderedQuestionId !== q?.id || !state.v2ResponseApi.canCheck()) return;
+  if (state.invalidDrafts?.has(q.id)) return;
   const val = state.v2ResponseApi.checkAnswer();
   state.v2Attempt.setAnswer(q.id, val.value);
   if (q.answer?.mode === 'self_mark') {
@@ -9752,7 +10017,7 @@ function navigateV2Question(index, allowSkip = false) {
   if (typeof resetAndCloseJanudaForNextQuestion === 'function') resetAndCloseJanudaForNextQuestion();
   else if (typeof clearActiveWalkthrough === 'function') clearActiveWalkthrough();
   if (exam && state.v2ResponseApi && state.v2RenderedQuestionId === state.questions[state.current].id)
-    state.v2Attempt.setAnswer(state.questions[state.current].id, state.v2ResponseApi.getAnswer());
+    captureV2Draft(state.v2Attempt,state.questions[state.current].id,state.v2ResponseApi.getAnswer(),document.getElementById('v2-question-host'));
   state.v2ResponseApi = null;
   state.v2ExamApis?.forEach?.(api => { try { api?.dispose?.(); } catch (_) {} });
   state.v2ExamApis = null;
@@ -9798,7 +10063,7 @@ function buildV2WalkthroughInfo(explanationEl) {
   const q = state.questions?.[state.current];
   const qEntry = state.v2Entry?.entryFor?.(q) || state.v2Entry;
   const unitMap = qEntry?.manifest?.units || {};
-  const unitLabel = String(q?.topic || q?.unitLabel || (q?.unit !== undefined ? unitMap[q.unit] : '') || '').trim();
+  const unitLabel = String(publishedUnitLabel(q, unitMap)).trim();
   const fb = q && state.v2Attempt?.feedback?.(q.id);
   const isCorrect = Boolean(fb?.automatic && fb?.correct);
   let correctLetter = '';
@@ -9973,16 +10238,18 @@ function hydrateV2ExamPage() {
         suppressAssetId,
         disablePlaygrounds: !(typeof isLivePlaygroundsEnabled === 'function' && isLivePlaygroundsEnabled()),
         locked: !!state.timerPaused,
-        response: attempt.getAnswer(q.id),
+        response: state.invalidDrafts?.get(q.id) ?? attempt.getAnswer(q.id),
         onChange: () => {
           if (attempt.state() === 'active' && isCurrent()) {
-            attempt.setAnswer(q.id, api.getAnswer());
+            captureV2Draft(attempt,q.id,api.getAnswer(),host);
             window.MoraStudyUI?.syncExamMeta?.(v2ExamProgressSnapshot());
             window.MoraDesktopShell?.refreshSession?.();
           }
         }
       });
+      if (!state.timerPaused && state.invalidDrafts?.has(q.id)) captureV2Draft(attempt,q.id,api.getAnswer(),host);
       apis.set(q.id, api);
+      state.clockReady?.();
       window.MoraDesktopUI?.mountFigures?.(host);
       keepTopBeforeInteraction();
       if (state.timerPaused) {
@@ -10035,7 +10302,7 @@ function hydrateV2Question() {
       [id,{...questionEntry.images[id],src}]));
     const checkButton = document.getElementById('btnCheck');
     const updateCheck = () => {
-      if (checkButton) checkButton.disabled = state.timerPaused || !state.v2ResponseApi.canCheck();
+      if (checkButton) checkButton.disabled = state.timerPaused || state.invalidDrafts?.has(q.id) || !state.v2ResponseApi.canCheck();
     };
     state.v2ResponseApi = renderer.renderQuestion(host, q, {
       images, stimuli: questionEntry.stimuli
@@ -10048,12 +10315,12 @@ function hydrateV2Question() {
       deferExplanation: mode === 'practice',
       disablePlaygrounds: !(typeof isLivePlaygroundsEnabled === 'function' && isLivePlaygroundsEnabled()),
       locked: state.timerPaused || (mode === 'practice' && state.answered),
-      response: attempt.getAnswer(q.id),
+      response: state.invalidDrafts?.get(q.id) ?? attempt.getAnswer(q.id),
       assessment: mode === 'practice' && state.answered && q.answer.mode === 'self_mark'
         ? attempt.feedback(q.id).selfAssessment : null,
       onChange: () => {
         if (!state.answered && attempt.state() === 'active' && isCurrent()) {
-          attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
+          captureV2Draft(attempt,q.id,state.v2ResponseApi.getAnswer(),host);
           updateCheck();
         }
       },
@@ -10066,8 +10333,10 @@ function hydrateV2Question() {
         if (!revealV2Navigation()) renderApp();
       }
     });
+    if (!state.timerPaused && state.invalidDrafts?.has(q.id)) captureV2Draft(attempt,q.id,state.v2ResponseApi.getAnswer(),host);
     updateCheck();
     state.v2RenderedQuestionId = q.id;
+    state.clockReady?.();
     let hintPanel = null;
     const useUnifiedJanudaHints = mode === 'practice' && typeof window.openJanudaWithHints === 'function';
     if (!useUnifiedJanudaHints && Array.isArray(authoredHints) && authoredHints.length === 2) {
@@ -10186,7 +10455,7 @@ function renderV2Results() {
   return `
     <div class="res-card">
       <div class="res-title">Quiz Complete</div>
-      ${state.v2Attempt.assisted?.()?'<p class="v2-assisted-result">Assisted · hints used · not ranked. Your score is unchanged.</p>':''}
+      ${state.v2Attempt.assisted?.()?'<p class="v2-assisted-result">Assisted · hints used. Your score is unchanged.</p>':''}
       <p>Device score. After syncing, Quiz History shows the server-regraded score. Manual work and time remain self-reported.</p>
       ` + (grade ? `<div class="res-grade" style="color: ${grade.color}">${grade.label}</div>` : '') + `
       ` + autoScore + `
@@ -10262,6 +10531,22 @@ function hydrateV2Review() {
         // checkAnswer() will apply standard visual correct/wrong markers to options if auto-graded.
         api.checkAnswer();
         api.showExplanation();
+        if (state.invalidDrafts?.has(q.id)) {
+          const draft = document.createElement('textarea');
+          draft.readOnly = true;
+          draft.setAttribute('aria-label','Unsubmitted draft');
+          const raw = state.invalidDrafts.get(q.id);
+          draft.value = typeof raw === 'string' ? raw : JSON.stringify(raw);
+          const message = document.createElement('p');
+          message.textContent = 'This draft exceeded the response limit at timeout. Copy it before leaving this review.';
+          host.prepend(message,draft);
+        }
+        const status = window.MoraV2Responses.status(q, attempt.getAnswer(q.id));
+        if (status !== 'complete' || (attempt.isPractice() && !attempt.isChecked(q.id))) {
+          const label = document.createElement('strong');
+          label.textContent = status === 'blank' ? 'Blank' : status === 'partial' ? 'Incomplete' : 'Unchecked';
+          host.prepend(label);
+        }
         window.MoraDesktopUI?.mountFigures(host);
       })
       .catch(err => {

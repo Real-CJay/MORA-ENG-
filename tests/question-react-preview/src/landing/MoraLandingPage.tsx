@@ -1374,7 +1374,7 @@ const SNAP_SECTIONS = [
   { id: 'study-modes', label: 'Mastery & Papers' },
   { id: 'smart-practice', label: 'Smart Practice' },
   { id: 'januda', label: 'Januda Ayya' },
-  { id: 'curriculum', label: '6 Modules' },
+  { id: 'curriculum', label: 'Modules' },
   { id: 'voices', label: 'Students' }
 ] as const;
 
@@ -1895,7 +1895,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
               onClick={() => scrollToSection('curriculum')}
               className="w-full sm:w-auto sm:min-w-[175px] px-7 py-3.5 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] text-[14.5px] font-medium text-[#140404] transition-colors cursor-pointer"
             >
-              Browse 6 modules
+              Browse module previews
             </button>
           </div>
         </div>
@@ -2336,10 +2336,10 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
               Semester 1 Engineering Core
             </span>
             <h2 className="text-[30px] sm:text-[38px] font-medium tracking-[-0.8px] text-[#140404] mt-1.5">
-              Explore all 6 modules
+              Explore module previews
             </h2>
             <p className="text-sm text-[rgba(0,0,0,0.55)] mt-2">
-              Auto-rotates through every core module, or click any tab to explore and test live models.
+              These examples preview the study tools. Sign in to see the modules available to you.
             </p>
           </div>
 
@@ -2483,7 +2483,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
               Ready for your next exam?
             </h2>
             <p className="text-sm text-white/65 max-w-md mx-auto">
-              Join your Batch league, unlock all 6 core modules, and turn past papers into your strongest advantage.
+              Sign in and open Browse Modules to see which modules are available to your account.
             </p>
             <div className="pt-2">
               <button
@@ -2522,11 +2522,11 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
               <div>Januda Ayya Tutor</div>
             </div>
             <div className="space-y-2">
-              <div className="text-white font-semibold mb-2">Semester 1 Modules</div>
+              <div className="text-white font-semibold mb-2">Semester 1 previews</div>
               <div>Material Science · MT1022</div>
               <div>Computer Science · CS1033</div>
               <div>Mathematics · MA1014</div>
-              <div>Electrical · EE1013</div>
+              <div>Electrical · EE1013 (preview)</div>
             </div>
             <div className="space-y-2">
               <div className="text-white font-semibold mb-2">Community</div>

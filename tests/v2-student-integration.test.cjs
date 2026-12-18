@@ -217,3 +217,177 @@ test('retry wrong answers excludes ungraded written work',async()=>{
   await ctx.startV2Quiz(true);
   assert.deepEqual(Array.from(state.questions,q=>q.id),['auto_wrong']);
 });
+
+test('Practice Finish separates unchecked, incomplete and blank, with safe cancel and review',()=>{
+  require('../js/app_v2_responses.js');
+  const questions=['ok','draft','empty','part'].map(id=>({id,answer:{mode:'numeric',value:[1,2],matchMode:'all'}}));
+  const values={ok:['1','2'],draft:['1','2'],empty:['',' '],part:['1','']};
+  const state={screen:'quiz',questions,v2Attempt:{isChecked:id=>id==='ok',getAnswer:id=>values[id]}};
+  let html,reviewed,submitted=0;
+  const ctx={state,window:{MoraV2Responses:globalThis.MoraV2Responses},isActiveQuizScreen:()=>true,
+    document:{getElementById:()=>null,body:{insertAdjacentHTML:(_,value)=>html=value}},
+    finishQuizAttempt:()=>submitted++,navigateV2Question:i=>reviewed=i};
+  vm.runInNewContext(section('function clearPracticeSubmitWarning()', 'function confirmLeaveActiveQuiz()'),ctx);
+  ctx.requestFinishPracticeAttempt();
+  assert.match(html,/1 blank.*1 incomplete.*1 unchecked/);
+  assert.equal(submitted,0);
+  ctx.cancelPracticeSubmitWarning();
+  assert.equal(ctx.window._pendingPracticeSubmitConfirm,null);
+  ctx.requestFinishPracticeAttempt();
+  ctx.window._pendingPracticeReviewSkipped();
+  assert.equal(reviewed,1);
+  ctx.requestFinishPracticeAttempt();
+  ctx.window._pendingPracticeSubmitConfirm();
+  assert.equal(submitted,1);
+});
+test('Januda discards hidden, paused and stale responses and unlocks the next request',async()=>{
+  let resolve,assisted=0;
+  const v2Attempt={revealAiHint:()=>assisted++};
+  const ctx={window:{},state:{screen:'quiz',questions:[{id:'q'}],current:0,v2Attempt},
+    JANUDA_AI_HINT_TOTAL:3,janudaGeneration:0,getUserId:()=> 'student',janudaContext:()=>({}),
+    fetchJanudaProxy:()=>new Promise(done=>resolve=done),crypto:require('node:crypto'),
+    emitHintState(){},renderChatMessages(){},markJanudaUsed(){}};
+  vm.runInNewContext(section('function canUsePracticeHints()', 'function getHintButtonSnapshot()')+
+    section('async function unlockNextJanudaHint()', 'function openJanudaWithHints()'),ctx);
+  const hints=ctx._activeHints={...ctx.getActiveQuestionHintConfig(),revealed:[],open:true};
+  for(const action of ['pause','close','replace','show']){
+    ctx.state.timerPaused=false;hints.open=true;ctx._activeHints=hints;
+    const task=ctx.unlockNextJanudaHint();
+    assert.equal(hints.loading,true);
+    if(action==='pause')ctx.state.timerPaused=true;
+    if(action==='close')hints.open=false;
+    if(action==='replace')ctx._activeHints={...hints};
+    resolve({text:'A synthetic hint.'});await task;
+    if(action==='replace')assert.equal(ctx._activeHints.loading,true);
+    assert.equal(hints.loading,false);
+    assert.equal(assisted,action==='show'?1:0);
+    assert.equal(hints.revealed.length,assisted);
+  }
+});
+
+test('published labels use the unit identity and group only references from the same source',()=>{
+  const ctx={state:{v2Entry:{entryFor:q=>({versionId:q.source})}}};
+  vm.runInNewContext(section('function publishedUnitLabel(', 'function buildV2QuizProps()')+
+    section('function getExamSharedGroupKey(', 'function buildExamPages('),ctx);
+  const units=[{id:5,label:'Five'},Object.assign(Object.create(null),{id:1,label:'One'})];
+  assert.equal(ctx.publishedUnitLabel({unit:1},units),'One');
+  assert.equal(ctx.publishedUnitLabel({unit:5},units),'Five');
+  assert.equal(ctx.publishedUnitLabel({unit:1,topic:'Override'},units),'Override');
+  assert.equal(ctx.publishedUnitLabel({unit:3},units),'');
+  const key=source=>ctx.getExamSharedGroupKey({source,stimulusId:'shared'});
+  assert.notEqual(key('v1'),key('v2'));assert.equal(key('v2'),key('v2'));
+});
+test('invalid drafts cannot submit stale text and can be corrected before the timer expires',()=>{
+  require('../js/question_runtime.js');require('../js/app_v2_responses.js');require('../js/app_v2_attempt.js');
+  const q={id:'text',type:'written',body:[],answer:{mode:'manual',value:null}};
+  const attempt=globalThis.MoraV2Attempt.create({questions:[q],ownerId:null,moduleKey:'module',contentVersionId:'v1',
+    mode:'exam',saveAnswer(){},saveSession(){}});
+  const state={screen:'examQuiz',questions:[q],examPages:[[q]],examCurrentPage:0,countdownLimit:60,countdownRemaining:1};
+  const ctx={state,alert(){}};
+  vm.runInNewContext(section('function captureV2Draft(', 'function flushV2ExamApis('),ctx);
+  for(const value of ['a'.repeat(10001),'අ'.repeat(5500)]){
+    assert.equal(ctx.captureV2Draft(attempt,'text','valid'),true);
+    assert.equal(ctx.captureV2Draft(attempt,'text',value),false);
+    assert.equal(attempt.getAnswer('text'),null);
+    assert.equal(ctx.canSubmitV2Drafts(),false);
+    assert.equal(state.invalidDrafts.get('text'),value);
+    assert.equal(ctx.captureV2Draft(attempt,'text','corrected'),true);
+    assert.equal(ctx.canSubmitV2Drafts(),true);
+  }
+  ctx.captureV2Draft(attempt,'text','a'.repeat(10001));state.countdownRemaining=0;
+  assert.equal(ctx.canSubmitV2Drafts(),true);assert.equal(attempt.complete().answers[0].value,null);
+});
+test('the app and attempt clocks wait for both usable input and loader dismissal',()=>{
+  let visible=true,ticks=0,starts=0,frame;
+  const state={screen:'quiz',attemptId:'one',v2Attempt:{startClock(){starts++;}}};
+  const ctx={state,document:{getElementById:()=>visible?{}:null},requestAnimationFrame:fn=>frame=fn,
+    setInterval(){ticks++;return 1;},clearInterval(){}};
+  vm.runInNewContext(section('function startTimer()', 'function getAnsweredQuestionIds()'),ctx);
+  ctx.startTimer();frame();assert.equal(ticks,0);
+  visible=false;frame();assert.equal(ticks,0);
+  state.v2ResponseApi={};frame();frame();assert.equal(starts,1);assert.equal(ticks,1);
+  ctx.startTimer();state.attemptId='new';frame();assert.equal(ticks,1);
+});
+test('incomplete multipart and matching responses stay separate from complete wrong answers',()=>{
+  require('../js/app_v2_responses.js');
+  const state={questions:[{id:'n',answer:{mode:'numeric',value:[1,2],matchMode:'all'}},
+    {id:'m',answer:{mode:'matching'},matching:{left:[{},{}]}},{id:'s',answer:{mode:'single',value:'A'}}],
+    v2Attempt:{isFlagged:()=>false,getAnswer:id=>({n:['1',''],m:[{leftId:'one',rightId:'a'}],s:'B'})[id]}};
+  const ctx={state,window:{MoraV2Responses:globalThis.MoraV2Responses}};
+  vm.runInNewContext(section('function v2ExamProgressSnapshot()', 'function captureV2Draft('),ctx);
+  assert.equal(ctx.v2ExamProgressSnapshot().totalAnswered,1);
+  assert.equal(ctx.v2ExamProgressSnapshot().totalPartial,2);
+});
+
+test('Alt+L guards an exam and history restores only the matching exam, including a remote module',()=>{
+  let keydown,prompts=0;
+  const route={semesterId:'s1',moduleKey:'synthetic',dataKey:'synthetic',placementId:'place_one'};
+  const state={screen:'examQuiz',attemptId:'attempt',currentSubject:'synthetic',curriculumRoute:route,
+    questions:[{id:'a'},{id:'b'}],examCurrentPage:1,examPages:[['a'],['b']],examAnswers:{a:'b'},
+    timerSeconds:17,v2Attempt:{isFlagged:id=>id==='a',isPractice:()=>false}};
+  const ctx={state,SUBJECTS:{},window:{},document:{addEventListener:(_,fn)=>keydown=fn,getElementById:()=>null},
+    confirmLeaveActiveQuiz:()=>prompts++,isTypingTarget:()=>false,location:{pathname:'/quiz/synthetic/exam'},
+    renderApp(){},isRemoteModule:()=>true,loadRemoteCatalog(){},loadCurrentSubjectHistory:async()=>{},
+    reportSaveFailure(){},dbLoadFlags:async()=>{},dbLoadPerformance:async()=>{}};
+  const pwa=fs.readFileSync(path.join(__dirname,'../pwa.js'),'utf8');
+  const start=pwa.indexOf("document.addEventListener('keydown', event => {");
+  vm.runInNewContext(section('function isActiveQuizScreen(', 'function resetQuizAttemptState(')+
+    section('function requestLeaveActiveQuiz(', 'function setupRouteDefaults(')+
+    section('function navigateDesktopPage(', 'function _doRenderApp(')+
+    section('function routePayloadForState()', 'function canUseAppHistory(')+
+    section('function applyRoute(', 'function clearPracticeSubmitWarning(')+
+    pwa.slice(start,pwa.indexOf('});',start)+3),ctx);
+  const payload=ctx.routePayloadForState();
+  keydown({key:'L',altKey:true,preventDefault(){}});
+  assert.equal(prompts,1);assert.equal(state.screen,'examQuiz');
+  state.screen='leaderboards';
+  ctx.applyRoute('/quiz/synthetic/exam',payload);
+  assert.equal(state.screen,'examQuiz');assert.equal(state.examCurrentPage,1);
+  assert.equal(state.curriculumRoute,route);assert.equal(state.timerSeconds,17);
+  assert.equal(state.examAnswers.a,'b');assert.ok(state.v2Attempt.isFlagged('a'));
+  ctx.applyRoute('/quiz/synthetic',payload);assert.equal(state.screen,'subjectHome');
+  ctx.applyRoute('/quiz/synthetic/exam',{...payload,attemptId:'stale'});assert.equal(state.screen,'subjectHome');
+});
+
+test('guided tour traps Tab in the visible dialog and restores focus and inert state',()=>{
+  const {JSDOM}=require('jsdom');
+  const dom=new JSDOM('<button id="start">Open</button><aside></aside><div id="host"></div>');
+  const {document,MutationObserver,KeyboardEvent,getComputedStyle}=dom.window;
+  const ctx={document,MutationObserver,getComputedStyle};
+  vm.runInNewContext(section('function containGuideFocus(', 'function lockTutorialInteraction('),ctx);
+  const start=document.querySelector('#start'),host=document.querySelector('#host'),aside=document.querySelector('aside');
+  aside.inert=true;
+  const root=host.attachShadow({mode:'open'});
+  root.innerHTML='<div role="dialog"><button>Prev</button><button disabled>Off</button><button>Next</button></div>';
+  for(const el of root.querySelectorAll('*'))el.getClientRects=()=>[{}];
+  start.focus();ctx.containGuideFocus(host);
+  assert.equal(root.activeElement.textContent,'Prev');assert.equal(start.inert,true);
+  for(const [shiftKey,expected] of [[true,'Next'],[false,'Prev']]){
+    root.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',shiftKey,bubbles:true,composed:true}));
+    assert.equal(root.activeElement.textContent,expected);
+  }
+  host.releaseFocus();assert.equal(start.inert,false);assert.equal(aside.inert,true);
+  assert.equal(document.activeElement,start);dom.window.close();
+});
+
+test('Escape closes only the active quiz dialog and puts focus back on its trigger',()=>{
+  const {JSDOM}=require('jsdom');
+  const dom=new JSDOM('<button id="open">Open</button><div id="imgViewer"></div>');
+  const {window}=dom,{document,KeyboardEvent}=window;
+  const state={screen:'examQuiz',questions:[{}],examAnswers:{}};
+  const ctx={state,window,document,writeRouteForCurrentState(){},_pendingActiveQuizLeaveAction:null};
+  vm.runInNewContext(section('function isActiveQuizScreen(', 'function resetQuizAttemptState(')+
+    section('(function initQuizKeyboard()', 'function _maybeNudgeShortcuts(')+
+    section('function closeExamSubmitDialog()', 'function snapshotPreQuizCelebrationBaseline(')+
+    section('function clearPracticeSubmitWarning()', 'function initRouter()'),ctx);
+  const escape=()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  const trigger=document.getElementById('open');trigger.focus();ctx.submitExamConfirm();
+  assert.equal(document.activeElement.textContent,'Keep going');escape();
+  assert.equal(document.querySelector('[role=dialog]'),null);assert.equal(document.activeElement,trigger);
+  document.getElementById('imgViewer').classList.add('is-open');
+  escape();assert.equal(document.getElementById('routeLeaveQuizPrompt'),null);
+  document.getElementById('imgViewer').classList.remove('is-open');
+  escape();assert.equal(document.activeElement.textContent,'Keep learning');
+  escape();assert.equal(document.activeElement,trigger);assert.equal(document.querySelector('[role=dialog]'),null);
+  dom.window.close();
+});

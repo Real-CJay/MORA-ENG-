@@ -29,6 +29,7 @@ function getAnswerMode(question) {
 }
 
 function canCheckResponse(question, value) {
+  if (globalThis.MoraV2Responses?.status) return globalThis.MoraV2Responses.status(question, value) === 'complete';
   const { mode, matchMode, value: expected } = question.answer;
   if (mode === 'matching') return Array.isArray(value) && value.length === question.matching?.left?.length;
   if (mode === 'multiple') return Array.isArray(value) && value.length > 0;
@@ -638,13 +639,14 @@ function numericEquals(student, expected, answer = {}) {
   if (!Number.isFinite(student) || !Number.isFinite(expected)) return false;
   const tolerance = Number(answer.tolerance ?? 0);
   if (!Number.isFinite(tolerance) || tolerance < 0) return false;
+  if (globalThis.MoraQuestionRuntime?.equalNumber)
+    return globalThis.MoraQuestionRuntime.equalNumber(student, expected, answer);
   const diff = Math.abs(student - expected);
   if (tolerance === 0) return diff === 0;
 
-  const type = answer.toleranceType || 'relative';
-  if (type === 'absolute') return diff <= tolerance;
-  if (expected === 0) return diff <= tolerance;
-  return diff <= Math.abs(expected) * tolerance;
+  const limit = answer.toleranceType === 'absolute' || expected === 0 ? tolerance : Math.abs(expected) * tolerance;
+  return diff <= limit || (Number.isFinite(diff) && diff - limit <=
+    Number.EPSILON * Math.max(Math.abs(student), Math.abs(expected), limit));
 }
 
 function normalizeAnswerArray(value) {
@@ -763,8 +765,11 @@ function renderInputs(question, parent, kind, initial, options) {
     for (let index = count; index < savedCount; index += 1) addInput(index, true);
     const addButton = createEl('button', 'mq-secondary-button', 'Add another answer');
     addButton.type = 'button';
-    addButton.disabled = Boolean(options.locked);
-    addButton.addEventListener('click', () => addInput(inputs.length, true));
+    addButton.disabled = Boolean(options.locked) || inputs.length >= 100;
+    addButton.addEventListener('click', () => {
+      if(inputs.length<100)addInput(inputs.length, true);
+      if(inputs.length>=100)addButton.disabled=true;
+    });
     wrapper.appendChild(addButton);
   }
 

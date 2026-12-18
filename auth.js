@@ -508,7 +508,14 @@ async function dbImportGuestProgress() {
     if (!current()) return false;
     await MoraProgressOutbox.enqueue(operation);
   }
-  if (!current() || !await MoraProgressOutbox.flush() || !current()) return false;
+  if (!current()) return false;
+  const flushed=await MoraProgressOutbox.flush().catch(()=>false);
+  if(!current())return false;
+  if(!flushed){
+    if(!MoraProgressOutbox.pending)return false;
+    const remaining=new Set((await MoraProgressOutbox.pending(uid)).map(op=>op.operationId));
+    if(!current()||operations.some(op=>remaining.has(op.operationId)))return false;
+  }
   markGuestImported();
   for (const {receipt} of operations) if (receipt) localStorage.setItem(receipt,uid);
   return true;
@@ -535,8 +542,13 @@ async function dbImportGuestV2Progress() {
     await MoraProgressOutbox.enqueue({...operation,userId:uid});
   }
   if(generation!==authGeneration)return false;
-  const synced=await MoraProgressOutbox.flush();
-  if (!synced || generation !== authGeneration || uid !== getUserId()) return false;
+  const synced=await MoraProgressOutbox.flush().catch(()=>false);
+  if (!synced) {
+    if(!MoraProgressOutbox.pending)return false;
+    const remaining=new Set((await MoraProgressOutbox.pending(uid)).map(op=>op.operationId));
+    if(pending.some(op=>remaining.has(op.operationId)))return false;
+  }
+  if (generation !== authGeneration || uid !== getUserId()) return false;
   if (typeof localStorage !== 'undefined') {
     for (const op of pending) localStorage.setItem('mora_guest_synced_' + op.operationId,uid);
   }
@@ -615,6 +627,8 @@ async function authSignInWithGoogle(remember = true) {
 async function dbLoadAnswerHistory(subject) {
   if (isGuest()) return getGuestHistory(subject);
   const uid = getUserId(), generation = authGeneration;
+  const pending = await window.MoraProgressOutbox.pending(uid);
+  if(generation!==authGeneration||uid!==getUserId())return {};
   const { data, error } = await dbRun('dbLoadAnswerHistory', () => _sb
     .from('answer_history')
     .select('question_id, selected, correct, answered_at, answer_format')
@@ -630,7 +644,6 @@ async function dbLoadAnswerHistory(subject) {
     };
   });
   // Unacknowledged answers remain visible after an offline reload.
-  const pending = await window.MoraProgressOutbox.pending(uid);
   for (const operation of pending) {
     if (operation.type !== 'answer' || operation.payload.subject !== subject) continue;
     const p = operation.payload, timestamp = Date.parse(operation.occurredAt);
@@ -638,7 +651,7 @@ async function dbLoadAnswerHistory(subject) {
       hist[p.questionId] = { selected: p.selected, correct: p.correct, answerFormat: p.answerFormat, timestamp };
     }
   }
-  if (generation !== authGeneration) return {};
+  if (generation !== authGeneration || uid !== getUserId()) return {};
   return hist;
 }
 
@@ -773,10 +786,15 @@ async function dbSaveV2Session(moduleKey,contentVersionId,appMode,summary,timeTa
     if(metadata.assisted)payload.assisted=true;
   }
   const owner=Object.prototype.hasOwnProperty.call(metadata,'userId') ? metadata.userId : getUserId();
-  if(owner)return queueProgress('v2_session',payload,{...metadata,userId:owner});
+  if(owner){
+    const receipt=await queueProgress('v2_session',payload,{...metadata,userId:owner});
+    if(owner===getUserId())window.dispatchEvent?.(new Event('mora-quiz-completed'));
+    return receipt;
+  }
   const operation={operationId:metadata.operationId||crypto.randomUUID(),type:'v2_session',
     occurredAt:metadata.occurredAt||new Date().toISOString(),payload};
   const sessions=getGuestV2Sessions();sessions.push(operation);saveGuestV2Sessions(sessions);
+  window.dispatchEvent?.(new Event('mora-quiz-completed'));
   return operation.operationId;
 }
 
@@ -820,7 +838,9 @@ async function dbLoadV2History(moduleKey) {
       if(operation.payload.moduleKey!==moduleKey)continue;
       if(operation.type==='v2_answer'){
         const p=operation.payload,key=[p.contentVersionId,p.questionId].join('|'),previous=answers.get(key);
-        if(!previous||Date.parse(operation.occurredAt)>Date.parse(previous.answered_at))
+        const hasValue=window.MoraV2Responses?.hasValue;
+        if(hasValue && !hasValue(p.response.value))continue;
+        if(!previous||(hasValue && !hasValue(previous.response?.value))||Date.parse(operation.occurredAt)>Date.parse(previous.answered_at))
           answers.set(key,v2AnswerRow(operation));
       }else if(operation.type==='v2_session'&&!sessions.some(row=>row.operation_id===operation.operationId)){
         sessions.push(v2SessionRow(operation));
@@ -907,13 +927,22 @@ async function dbLoadHistory(limit = 30) {
       current();
       if (legacyRes.error) throw legacyRes.error;
       if (v2Res.error && !['42P01','PGRST205'].includes(v2Res.error.code)) throw v2Res.error;
+      const legacy = [...(legacyRes.data||[])];
+      const known = new Set(legacy.map(row=>row.progress_operation_id));
+      for(const op of pending){
+        if(op.type!=='session'||op.userId!==owner||known.has(op.operationId))continue;
+        const p=op.payload;
+        legacy.push({progress_operation_id:op.operationId,subject:p.subject,app_mode:p.appMode,
+          score:p.score,total:p.total,time_taken:p.timeTaken,countdown_limit:p.countdownLimit,completed_at:op.occurredAt});
+        known.add(op.operationId);
+      }
       const v2 = [...(v2Res.error?[]:v2Res.data||[])];
       for (const op of pending) {
         if (op.type !== 'v2_session' || op.userId !== owner) continue;
         const row = v2SessionRow(op);
         if (!v2.some(item=>item.operation_id===row.operation_id)) v2.push(row);
       }
-      const rows=combine(legacyRes.data||[],v2);
+      const rows=combine(legacy,v2);
       const graded=window.MoraRegrading?await window.MoraRegrading.overlay(rows,owner):rows;
       current();return graded;
     })(),new Promise((_,reject)=>{
@@ -1050,6 +1079,10 @@ async function dbResetAnswers(subject, questionIds) {
   }
   // Logged in: delete rows in batches of 50 (Supabase IN clause limit)
   const uid = getUserId(),generation=authGeneration;
+  const affected=new Set(questionIds);
+  const pending=await window.MoraProgressOutbox.pending(uid);
+  if(pending.some(op=>op.type==='answer'&&op.payload.subject===subject&&affected.has(op.payload.questionId)))
+    throw Error('PENDING_RESET');
   for (let i = 0; i < questionIds.length; i += 50) {
     const batch = questionIds.slice(i, i + 50);
     const result=await dbRun('reset answers', () => {

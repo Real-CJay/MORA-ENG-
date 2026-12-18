@@ -297,6 +297,7 @@ Answer guidance:
 {answer_lines}
 - For self_mark and manual, value must be null exactly, for example {ANSWER_GUIDANCE["self_mark"]} and {ANSWER_GUIDANCE["manual"]}.
 - True/false questions should be modelled as mcq options, usually labels a and b, with answer mode single.
+- A complete correct response must fit 100 entries, 10,000 characters per field and 16,384 UTF-8 bytes for the JSON response value.
 - Multi-select uses an exact option-label set; do not add matchMode to mode multiple.
 - Code-output mode text is for one-line exact output only: case matters, outer whitespace does not. Use manual/self_mark for multiline or ambiguous output.
 - Matching questions require matching.left and matching.right arrays of unique stable id and block-array body items, plus mode matching with one correct leftId/rightId pair for every left item. Right-item reuse is disallowed unless matching.allowReuse is explicitly true. Do not infer pairs from prose; use manual/self_mark if the exact mapping is unavailable.

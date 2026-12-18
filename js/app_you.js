@@ -521,7 +521,12 @@
       const button=dialog.querySelector('[type=submit]'), status=dialog.querySelector('[data-intake-status]');
       button.disabled=true;
       try {
-        const batch=await saveIntake(Number(event.currentTarget.elements.batch.value), student);
+        const requested=Number(event.currentTarget.elements.batch.value);
+        const batch=await saveIntake(requested, student);
+        if(batch!==requested){
+          status.textContent='Your saved intake is Batch '+batch+'. Contact an administrator for a correction.';
+          return;
+        }
         if (dialog.open) dialog.close();
         showAuthToast(`Batch ${batch} saved`);
         if (!student) renderApp();

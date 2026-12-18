@@ -39,8 +39,22 @@
     if (a===null || b===null || typeof tolerance!=='number' || !Number.isFinite(tolerance) || tolerance<0) return false;
     const delta=Math.abs(a-b);
     if(tolerance===0) return delta===0;
-    if(answer.toleranceType==='absolute' || b===0) return delta<=tolerance;
-    return delta<=Math.abs(b)*tolerance;
+    const absolute=answer.toleranceType==='absolute'||b===0;
+    const limit=absolute?tolerance:Math.abs(b)*tolerance;
+    // Only redo comparisons at a rounding boundary. Compare the represented
+    // decimal values exactly instead of expanding the accepted range.
+    if(Number.isFinite(delta)&&Number.isFinite(limit)&&
+       Math.abs(delta-limit)>4*Number.EPSILON*Math.max(Math.abs(a),Math.abs(b),limit))
+      return delta<limit;
+    const decimal=n=>{
+      const [mantissa,power='0']=String(n).split('e');
+      return [BigInt(mantissa.replace('.','')),Number(power)-(mantissa.split('.')[1]?.length||0)];
+    };
+    const [x,px]=decimal(a),[y,py]=decimal(b),[t,pt]=decimal(tolerance);
+    const pl=absolute?pt:py+pt, base=Math.min(px,py,pl);
+    const scale=p=>10n**BigInt(p-base);
+    const d=x*scale(px)-y*scale(py);
+    return (d<0n?-d:d)<=(absolute?t:(y<0n?-y:y)*t)*scale(pl);
   }
 
   function equalAll(required, selected, same, ordered, extraAllowed) {
@@ -103,5 +117,5 @@
     throw Error('UNSUPPORTED_ANSWER_MODE');
   }
 
-  root.MoraQuestionRuntime=Object.freeze({adaptBundled,grade});
+  root.MoraQuestionRuntime=Object.freeze({adaptBundled,grade,equalNumber});
 })(typeof window!=='undefined'?window:globalThis);
