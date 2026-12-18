@@ -727,7 +727,8 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 [data-path-pane=mastery]:has(.mora-path-dock-slot) .mora-path-track { padding-bottom:172px; }
 .mora-path-dock h3 { margin:0; font-size:20px; line-height:25px; overflow-wrap:anywhere; }
 .mora-path-dock p,.mora-path-empty,.mora-path-notice { margin:4px 0; color:#666; font-size:14px; }
-.mora-path-empty,.mora-path-notice,.mora-path-secondary { margin-top:18px; }
+.mora-path-empty,.mora-path-secondary { margin-top:18px; }
+.mora-path-notice { margin:16px auto 0; max-width:720px; position:relative; z-index:1; }
 .mora-path-empty-mastery {
   margin:0;
   padding:72px 8px 40px;
@@ -4285,13 +4286,48 @@ body:has(#app [data-react-player$="-exam"]) .chat-panel {
   flex: none !important;
   min-width: 26px !important;
   font: 500 12px/1.45 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
-  color: var(--practice-accent, var(--exam-accent, #9D62FF)) !important;
+  color: var(--mora-mod-tint-text, var(--mora-mod-deep, var(--practice-accent, var(--exam-accent, #9D62FF)))) !important;
 }
 #app .mora-stmt-text {
   flex: 1 !important;
   min-width: 0 !important;
   font: 400 14px/1.42 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
   color: #140404 !important;
+}
+#app .mora-given-data-box {
+  margin: 10px 0 12px !important;
+  padding: 12px !important;
+  border-radius: 12px !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E4E4E7 !important;
+}
+#app .mora-given-data-title {
+  font: 500 10.5px/1.3 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.06em !important;
+  color: #71717A !important;
+  margin: 0 0 6px !important;
+}
+#app .mora-given-data-chips {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+#app .mora-given-data-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  padding: 4px 10px !important;
+  border-radius: 8px !important;
+  background: #FAFAFB !important;
+  border: 1px solid #E4E4E7 !important;
+  font: 400 12.5px/1.4 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
+  color: #27272A !important;
+  font-variant-numeric: tabular-nums !important;
+}
+#app .mora-given-data-chip .katex {
+  font-size: 0.98em !important;
 }
 /* Compact muted lead paragraph before statement box so prompt + statements + all 5 options fit cleanly on screen */
 #app .mora-unified-player #v2-question-host .mq-question-body > .mq-text-block:has(+ .mora-statement-box) {

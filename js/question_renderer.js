@@ -325,6 +325,7 @@ export function renderBlock(block, parent, context = {}, options = {}) {
   if (type === 'text') {
     const text = String(getBlockText(block));
     if (!block.inline && (options.role === 'stimulus' || options.studyPlayer) && renderDefinitionCards(text, parent, options)) return;
+    if (!block.inline && (options.studyPlayer || options.studyLayout || options.role === 'stimulus') && renderGivenDataCard(text, parent)) return;
     if (options.studyLayout && !block.inline && renderStatementList(text, parent)) return;
     const paragraph = createEl(block.inline ? 'span' : 'p', 'mq-text-block mora-math-scope');
     paragraph.textContent = text;
@@ -401,10 +402,129 @@ function renderDefinitionCards(text, parent, options = {}) {
   return true;
 }
 
+function splitOutsideMath(input, separatorRe) {
+  const parts = [];
+  let buf = '';
+  let inMath = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (ch === '\\' && i + 1 < input.length) {
+      buf += ch + input[i + 1];
+      i++;
+      continue;
+    }
+    if (ch === '$') {
+      inMath = !inMath;
+      buf += ch;
+      continue;
+    }
+    if (!inMath) {
+      const slice = input.slice(i);
+      const m = separatorRe.exec(slice);
+      if (m && m.index === 0) {
+        parts.push(buf.trim());
+        buf = '';
+        i += m[0].length - 1;
+        continue;
+      }
+    }
+    buf += ch;
+  }
+  if (buf.trim()) parts.push(buf.trim());
+  return parts.filter(Boolean);
+}
+
+function renderGivenDataCard(text, parent) {
+  const trimmed = String(text || '').trim();
+  if (!trimmed || trimmed.length > 600 || /\r?\n\s*\r?\n/.test(trimmed)) return false;
+  const m = /^Given(?:\s+data)?\s*:\s*([\s\S]+)$/i.exec(trimmed);
+  if (!m) return false;
+  const body = m[1].trim();
+  if (!body) return false;
+  const hasDotOrPipe = /[·|]/.test(body);
+  const items = hasDotOrPipe
+    ? splitOutsideMath(body, /^\s*(?:·|\|)\s*/)
+    : splitOutsideMath(body, /^\s*\r?\n\s*/);
+  if (!items.length || items.some(item => item.length > 220)) return false;
+  if (items.length === 1 && (items[0].length > 120 || !/[=0-9]/.test(items[0]))) return false;
+
+  const box = createEl('div', 'mora-given-data-box');
+  box.appendChild(createEl('div', 'mora-given-data-title', 'Given Data'));
+  const chips = createEl('div', 'mora-given-data-chips');
+  for (const item of items) {
+    const chip = createEl('span', 'mora-given-data-chip mora-math-scope', item);
+    chips.appendChild(chip);
+    renderTextMathIfAvailable(chip);
+  }
+  box.appendChild(chips);
+  parent.appendChild(box);
+  return true;
+}
+
+const ROMAN_ORDER = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+
+function splitInlineRomanStatements(line) {
+  if (!line || /\$\$|\\\[/.test(line)) return null;
+  const matches = [];
+  let inMath = false;
+  const tokenRe = /(?:^|\s)((?:i{1,3}|iv|v|vi{0,3}|ix|x)[.)])\s+(?=\S)/gi;
+  // Build a mask of math-span positions so we never split inside $...$
+  const mathRanges = [];
+  let start = -1;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '\\' && i + 1 < line.length) { i++; continue; }
+    if (line[i] === '$') {
+      if (!inMath) { inMath = true; start = i; }
+      else { inMath = false; mathRanges.push([start, i]); start = -1; }
+    }
+  }
+  const insideMath = pos => mathRanges.some(([a, b]) => pos >= a && pos <= b);
+  let m;
+  while ((m = tokenRe.exec(line)) !== null) {
+    const markerPos = m.index + (m[0].length - m[0].trimStart().length);
+    if (insideMath(markerPos)) continue;
+    const roman = m[1].slice(0, -1).toLowerCase();
+    const expected = ROMAN_ORDER[matches.length];
+    if (roman === expected) {
+      matches.push({ pos: markerPos });
+    } else if (matches.length === 0 && roman === 'i') {
+      matches.push({ pos: markerPos });
+    }
+  }
+  if (matches.length < 2) return null;
+  const out = [];
+  const lead = line.slice(0, matches[0].pos).trim();
+  if (lead) out.push(lead);
+  for (let k = 0; k < matches.length; k++) {
+    const segStart = matches[k].pos;
+    const segEnd = k + 1 < matches.length ? matches[k + 1].pos : line.length;
+    const seg = line.slice(segStart, segEnd).trim();
+    if (seg) out.push(seg);
+  }
+  return out;
+}
+
 function renderStatementList(text, parent) {
-  const lines = text.trim().split(/\r?\n/).filter(line => line.trim());
-  const markers = /^(?:I|II|III|IV|V|VI|VII|VIII|IX|X|[1-9]\d*)[.)]\s+\S/;
-  const first = lines.findIndex(line => markers.test(line.trim()));
+  let lines = text.trim().split(/\r?\n/).filter(line => line.trim());
+  const markers = /^(?:(?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)[.)])\s+\S/;
+  let first = lines.findIndex(line => markers.test(line.trim()));
+  if ((first < 0 || lines.slice(first).filter(line => markers.test(line.trim())).length < 2) && !text.match(/\$\$|\\\[/)) {
+    const expanded = [];
+    let didSplit = false;
+    for (const line of lines) {
+      const split = splitInlineRomanStatements(line.trim());
+      if (split) {
+        expanded.push(...split);
+        didSplit = true;
+      } else {
+        expanded.push(line);
+      }
+    }
+    if (didSplit) {
+      lines = expanded;
+      first = lines.findIndex(line => markers.test(line.trim()));
+    }
+  }
   if (first < 0 || (text.match(/\$\$|\\\[/) && lines.length > 1)) return false;
   let end = first;
   while (end < lines.length && markers.test(lines[end].trim())) end++;
@@ -419,7 +539,7 @@ function renderStatementList(text, parent) {
   for (const line of lines.slice(first, end)) {
     const trimmed = line.trim();
     const li = createEl('li', 'mora-statement');
-    const m = /^((?:I|II|III|IV|V|VI|VII|VIII|IX|X|[1-9]\d*)[.)])\s+(.*)$/.exec(trimmed);
+    const m = /^((?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)[.)])\s+(.*)$/.exec(trimmed);
     if (m) {
       const num = createEl('span', 'mora-stmt-num', m[1]);
       const body = createEl('span', 'mora-stmt-text', m[2]);

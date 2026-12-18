@@ -1382,6 +1382,33 @@ test('Step 1 live player rotating exam pagination, calm module pills, and render
       assert.equal(host.querySelectorAll('.mora-ref-def-list .mora-ref-def').length, 2, 'Numbered theorem sheet must render 2 airy definition cards');
       assert.deepEqual([...host.querySelectorAll('.mora-ref-def-title')].map(el => el.textContent), ['Inner Product', 'Norm']);
       assert.equal(host.querySelectorAll('.mora-ref-def .mq-math-display').length, 2, 'Display math in definition cards must render inside .mq-math-display boxes');
+
+      // 3. Given Data pill card + inline lowercase Roman statement list
+      renderer.renderQuestion(host, {
+        id: 'syn-given-stmt',
+        type: 'mcq',
+        body: [
+          { type: 'text', value: 'Given: $\\mu = 45$ · $\\rho = 900$' },
+          { type: 'text', value: 'Which statement(s) are correct? i. First claim ii. Second claim iii. Third claim' }
+        ],
+        options: [{ id: 'a', label: 'A', body: [{ type: 'text', value: 'i only' }] }],
+        answer: { mode: 'single', value: 'a' }
+      }, {}, { studyLayout: true, studyPlayer: true, hideControls: true });
+
+      assert.equal(host.querySelectorAll('.mora-given-data-box .mora-given-data-chip').length, 2, 'Given: ... · ... must render 2 Given Data chips');
+      assert.equal(host.querySelectorAll('.mora-statement-box .mora-statement').length, 3, 'Inline i./ii./iii. statements must render 3 vertical statement rows');
+
+      // 4. Fluid Mechanics resolves to Fluid blue (#234C8A), not Mechanics gold (#7B5A16)
+      window.MoraStudyUI.mountQuestionPlayer(app, {
+        ...baseExam9,
+        subjectCode: 'CE1023',
+        subjectLabel: 'Fluid Mechanics'
+      });
+      await new Promise(resolve => setTimeout(resolve, 15));
+      const fluidExamRoot = app.querySelector('.mora-unified-exam');
+      assert.ok(fluidExamRoot, 'Fluid Mechanics exam player root should mount');
+      assert.equal(fluidExamRoot.style.getPropertyValue('--mora-mod-deep').toUpperCase(), '#234C8A', 'Fluid Mechanics must resolve to Fluid blue #234C8A');
+      assert.equal(fluidExamRoot.style.getPropertyValue('--mora-mod-tint-bg').toUpperCase(), '#EFF6FF', 'Fluid Mechanics must resolve to Fluid soft tint #EFF6FF');
     } finally {
       globalThis.document = prevDoc;
       globalThis.window = prevWin;

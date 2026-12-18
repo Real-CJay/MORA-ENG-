@@ -200,10 +200,26 @@
     <path d="M-10-5h3c5 0 6 10 11 10h6m-4-4 4 4-4 4M-10 5h3c5 0 6-10 11-10h6m-4-4 4 4-4 4" class="mora-path-icon" transform="translate(71 49)"/>
    </g></svg></span>`;
  }
+ function orderPapers(papers){
+  const hasExplicit = papers.some(p => Number.isInteger(p?.sortOrder));
+  if (hasExplicit) {
+    const distinct = new Set(papers.map(p => Number.isInteger(p?.sortOrder) ? p.sortOrder : Number.MAX_SAFE_INTEGER));
+    if (distinct.size > 1) {
+      const byOrder = new Map();
+      for (const p of papers) {
+        const key = Number.isInteger(p?.sortOrder) ? p.sortOrder : Number.MAX_SAFE_INTEGER;
+        if (!byOrder.has(key)) byOrder.set(key, []);
+        byOrder.get(key).push(p);
+      }
+      return [...byOrder.entries()].sort(([a],[b]) => a - b).flatMap(([,items]) => papersByYear(items));
+    }
+  }
+  return papersByYear(papers);
+ }
  function modulePath({key,placement,label,description,mastery=[],papers=[],notice='',mixed=null,archiveActions=''}){
   const slug = moduleSlug(key,label);
   const [accent,deep] = Object.hasOwn(pathColors,slug) ? pathColors[slug] : ['#3b5bff','#253ecc'];
-  const orderedPapers = papersByYear(papers);
+  const orderedPapers = orderPapers(papers);
   const toNode = (item, isMixed = false) => {
    const count = num(item.count);
    const detail = isMixed ? 'Choose sources and quiz mode' : `${count} ${count===1?'question':'questions'}`;

@@ -86,8 +86,8 @@ function resolveCalmModulePalette(
   const probe = `${subjectCode || ''} ${subjectLabel || ''}`.toLowerCase();
   if (/\bcs\d|computer|program/i.test(probe)) return CALM_MODULE_PALETTES.cs;
   if (/\bmt\d|material/i.test(probe)) return CALM_MODULE_PALETTES.materials;
-  if (/\bme\d|mechanic|statics|dynamics/i.test(probe)) return CALM_MODULE_PALETTES.mechanics;
   if (/\bce\d|fluid/i.test(probe)) return CALM_MODULE_PALETTES.fluid;
+  if (/\bme\d|mechanic|statics|dynamics/i.test(probe)) return CALM_MODULE_PALETTES.mechanics;
   if (/\bma\d|math|calc/i.test(probe)) return CALM_MODULE_PALETTES.math;
   if (/\bee\d|electric/i.test(probe)) return CALM_MODULE_PALETTES.electrical;
   return {

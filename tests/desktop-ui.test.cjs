@@ -249,3 +249,18 @@ test('resetAndCloseJanudaForNextQuestion closes chat, trims history to greeting,
   assert.equal(closed,1);assert.equal(reset,1);
  }finally{dom.window.close()}
 });
+test('modulePath respects explicit distinct sortOrder on papers while keeping papersByYear default',()=>{
+ const f=fixture();
+ try{
+  const app=f.c.document.getElementById('app');
+  const papers=[
+   {key:'p-2025',year:'2025',label:'2025 Paper',count:10,sortOrder:30,actions:'<button>Start</button>'},
+   {key:'p-2023',year:'2023',label:'2023 Paper',count:20,sortOrder:10,actions:'<button>Start</button>'},
+   {key:'p-2024',year:'2024',label:'2024 Paper',count:15,sortOrder:20,actions:'<button>Start</button>'}
+  ];
+  f.paint(f.ui.modulePath({key:'math',label:'Mathematics',papers,mastery:[]}));
+  f.ui.mountModulePath(app);
+  const archives=app.querySelector('[data-path-pane=archives]');
+  assert.deepEqual([...archives.querySelectorAll('[data-path-node]')].map(el=>el.dataset.pathKey),['p-2023','p-2024','p-2025']);
+ }finally{f.dom.window.close()}
+});
