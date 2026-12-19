@@ -918,7 +918,7 @@ function StructuredSubPartsList({
 
                 {childText ? (
                   <div
-                    className="text-[14px] leading-[1.6] text-[#27272A] whitespace-pre-line overflow-x-auto mora-pg-hscroll"
+                    className="text-[14px] leading-[1.6] text-[#27272A] whitespace-pre-line overflow-x-auto overflow-y-hidden py-0.5 mora-pg-hscroll"
                     dangerouslySetInnerHTML={{ __html: formatMathHtml(childText) }}
                   />
                 ) : null}
@@ -1004,7 +1004,7 @@ function StructuredSubPartsList({
 
             {partText ? (
               <div
-                className="text-[14.5px] leading-[1.65] text-[#27272A] whitespace-pre-line overflow-x-auto mora-pg-hscroll"
+                className="text-[14.5px] leading-[1.65] text-[#27272A] whitespace-pre-line overflow-x-auto overflow-y-hidden py-0.5 mora-pg-hscroll"
                 dangerouslySetInnerHTML={{ __html: formatMathHtml(partText) }}
               />
             ) : null}
@@ -1272,6 +1272,8 @@ export function QuizPlaygroundApp() {
   ]);
 
   const examScrollRef = useRef<HTMLDivElement | null>(null);
+  const [examUseJsSettle, setExamUseJsSettle] = useState(false);
+  const examSuppressSnapUntilRef = useRef(0);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1361,6 +1363,208 @@ export function QuizPlaygroundApp() {
   }, [studySession]);
 
   const examPages = useMemo(() => buildExamPages(activeBank, 10), [activeBank]);
+  const safeExamPageIdx = Math.min(examPageIdx, Math.max(0, examPages.length - 1));
+  const activeExamPage = examPages[safeExamPageIdx] || examPages[0];
+  const pageHasMultiPartStructured = Boolean(
+    activeExamPage &&
+      activeExamPage.blocks.some((b) =>
+        b.items.some(({ q }) => q.kind === 'structured' && (q.subParts?.length || 0) > 0)
+      )
+  );
+
+  // Option 2 Hybrid Exam Mode: keep pure native CSS scroll-snap-type: y proximity on standard
+  // MCQ pages where every card fits in the viewport, and switch to gentle top-only JS settle
+  // when a page has multi-part structured essays or any card taller than the scrollport.
+  useEffect(() => {
+    if (sessionMode !== 'exam' || !studySession) {
+      setExamUseJsSettle(false);
+      return undefined;
+    }
+    const checkOversized = () => {
+      const sc = examScrollRef.current;
+      if (!sc) return;
+      if (pageHasMultiPartStructured) {
+        setExamUseJsSettle(true);
+        return;
+      }
+      const limit = sc.clientHeight - 24;
+      const hasTall =
+        limit > 0 &&
+        Array.from(sc.querySelectorAll<HTMLElement>('article[id^="exam-q-"]')).some((el) => el.offsetHeight > limit);
+      setExamUseJsSettle(hasTall);
+    };
+    checkOversized();
+    const rafId = window.requestAnimationFrame(checkOversized);
+    const sc = examScrollRef.current;
+    let ro: ResizeObserver | null = null;
+    if (sc && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(checkOversized);
+      ro.observe(sc);
+      sc.querySelectorAll<HTMLElement>('article[id^="exam-q-"]').forEach((el) => ro?.observe(el));
+    }
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+    };
+  }, [sessionMode, studySession?.paper.id, safeExamPageIdx, pageHasMultiPartStructured]);
+
+  // Gentle top-only, direction-aware scrollend JS settle (active ONLY when examUseJsSettle is true).
+  useEffect(() => {
+    if (sessionMode !== 'exam' || !examUseJsSettle || !studySession) return undefined;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const sc = examScrollRef.current;
+    if (!sc) return undefined;
+
+    let isPointerDown = false;
+    let isAutoSettling = false;
+    let autoSettleResetTimer: ReturnType<typeof setTimeout> | null = null;
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    let lastScrollTop = sc.scrollTop;
+    let lastScrollAt = 0;
+    let gestureStartTop = sc.scrollTop;
+    let lastDirection = 0;
+
+    const clearIdle = () => {
+      if (idleTimer !== null) {
+        clearTimeout(idleTimer);
+        idleTimer = null;
+      }
+    };
+
+    const clearAutoReset = () => {
+      if (autoSettleResetTimer !== null) {
+        clearTimeout(autoSettleResetTimer);
+        autoSettleResetTimer = null;
+      }
+    };
+
+    const onUserInput = () => {
+      clearIdle();
+      if (isAutoSettling) {
+        isAutoSettling = false;
+        clearAutoReset();
+      }
+      if (Date.now() - lastScrollAt > 220) {
+        gestureStartTop = sc.scrollTop;
+      }
+    };
+
+    const onPointerDown = () => {
+      isPointerDown = true;
+      onUserInput();
+    };
+
+    const onPointerUp = () => {
+      isPointerDown = false;
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Space', ' ', 'Home', 'End'].includes(e.key)) {
+        onUserInput();
+      }
+    };
+
+    const runTopOnlySettle = () => {
+      clearIdle();
+      if (isPointerDown || isAutoSettling || Date.now() < examSuppressSnapUntilRef.current || lastDirection === 0) {
+        return;
+      }
+      const cur = sc.scrollTop;
+      if (cur >= sc.scrollHeight - sc.clientHeight - 16) return;
+
+      const scRect = sc.getBoundingClientRect();
+      const targets = Array.from(sc.querySelectorAll<HTMLElement>('article[id^="exam-q-"]')).map((a) => {
+        const r = a.getBoundingClientRect();
+        const mt = parseFloat(getComputedStyle(a).scrollMarginTop) || 16;
+        return Math.max(0, Math.round(cur + (r.top - scRect.top) - mt));
+      });
+
+      let bestTarget: number | null = null;
+      let bestDist = Infinity;
+
+      for (const target of targets) {
+        const diff = target - cur;
+        const absDiff = Math.abs(diff);
+        if (absDiff < 3) continue;
+        // Never pull back to the exact card top the user just deliberately scrolled away from
+        if (Math.abs(gestureStartTop - target) <= 20 && Math.abs(cur - gestureStartTop) >= 20) {
+          continue;
+        }
+        const approaching = diff * lastDirection > 0 && absDiff <= 115;
+        const slightCrossedOvershoot =
+          (target - gestureStartTop) * lastDirection > 20 && diff * lastDirection < 0 && absDiff <= 65;
+        if ((approaching || slightCrossedOvershoot) && absDiff < bestDist) {
+          bestDist = absDiff;
+          bestTarget = target;
+        }
+      }
+
+      if (bestTarget !== null) {
+        isAutoSettling = true;
+        sc.scrollTo({ top: bestTarget, behavior: 'smooth' });
+        clearAutoReset();
+        autoSettleResetTimer = setTimeout(() => {
+          isAutoSettling = false;
+          lastScrollTop = sc.scrollTop;
+          gestureStartTop = sc.scrollTop;
+        }, 450);
+      }
+    };
+
+    const onScroll = () => {
+      if (isAutoSettling) {
+        lastScrollTop = sc.scrollTop;
+        return;
+      }
+      const now = Date.now();
+      if (now - lastScrollAt > 220) {
+        gestureStartTop = lastScrollTop;
+      }
+      const cur = sc.scrollTop;
+      if (Math.abs(cur - lastScrollTop) >= 1) {
+        lastDirection = cur > lastScrollTop ? 1 : -1;
+      }
+      lastScrollTop = cur;
+      lastScrollAt = now;
+      clearIdle();
+      idleTimer = setTimeout(runTopOnlySettle, 160);
+    };
+
+    const onScrollEnd = () => {
+      if (isAutoSettling) {
+        isAutoSettling = false;
+        clearAutoReset();
+        lastScrollTop = sc.scrollTop;
+        gestureStartTop = sc.scrollTop;
+        return;
+      }
+      runTopOnlySettle();
+    };
+
+    sc.addEventListener('scroll', onScroll, { passive: true });
+    sc.addEventListener('scrollend', onScrollEnd, { passive: true });
+    sc.addEventListener('wheel', onUserInput, { passive: true });
+    sc.addEventListener('touchstart', onPointerDown, { passive: true });
+    sc.addEventListener('touchend', onPointerUp, { passive: true });
+    sc.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    window.addEventListener('pointercancel', onPointerUp, { passive: true });
+    window.addEventListener('keydown', onKeyDown, { passive: true });
+
+    return () => {
+      clearIdle();
+      clearAutoReset();
+      sc.removeEventListener('scroll', onScroll);
+      sc.removeEventListener('scrollend', onScrollEnd);
+      sc.removeEventListener('wheel', onUserInput);
+      sc.removeEventListener('touchstart', onPointerDown);
+      sc.removeEventListener('touchend', onPointerUp);
+      sc.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [sessionMode, examUseJsSettle, studySession?.paper.id, safeExamPageIdx]);
 
   const totals = useMemo(() => {
     let papers = 0;
@@ -1491,6 +1695,7 @@ export function QuizPlaygroundApp() {
     const handleExamPageChange = (nextIdx: number) => {
       if (nextIdx < 0 || nextIdx >= examPages.length) return;
       playQuizSound(nextIdx > safePageIdx ? 'navNext' : 'navPrev', soundMuted, audioCtxRef);
+      examSuppressSnapUntilRef.current = Date.now() + 700;
       setExamPageIdx(nextIdx);
       if (examScrollRef.current) {
         examScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1521,6 +1726,7 @@ export function QuizPlaygroundApp() {
       } else {
         setExamSubmitted(true);
         playQuizSound('correct', soundMuted, audioCtxRef);
+        examSuppressSnapUntilRef.current = Date.now() + 700;
         if (examScrollRef.current) examScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
       }
     };
@@ -1793,7 +1999,7 @@ export function QuizPlaygroundApp() {
         <article
           key={k}
           id={`exam-q-${globalIdx}`}
-          className={`snap-start ${isFirstInSharedGroup ? 'scroll-mt-20' : 'scroll-mt-4'} overflow-visible rounded-[22px] bg-white border-[1.5px] p-5 sm:p-6 transition-colors mora-pg-calm ${
+          className={`${examUseJsSettle ? '' : 'snap-start '}${isFirstInSharedGroup ? 'scroll-mt-20' : 'scroll-mt-4'} overflow-visible rounded-[22px] bg-white border-[1.5px] p-5 sm:p-6 transition-colors mora-pg-calm ${
             examSubmitted
               ? isStruct
                 ? 'border-[#93C5FD]'
@@ -2275,7 +2481,9 @@ export function QuizPlaygroundApp() {
               /* FLOWING EXAM MODE */
               <div
                 ref={examScrollRef}
-                className="flex-1 min-h-0 overflow-y-auto snap-y snap-proximity motion-reduce:snap-none bg-[#FAFAFB]"
+                className={`flex-1 min-h-0 overflow-y-auto ${
+                  examUseJsSettle ? '' : 'snap-y snap-proximity motion-reduce:snap-none '
+                }bg-[#FAFAFB]`}
               >
                 <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-6 space-y-5">
                   {examSubmitted ? (
@@ -3279,6 +3487,7 @@ export function QuizPlaygroundApp() {
                   if (target === 'exam') {
                     setExamSubmitted(true);
                     playQuizSound('correct', soundMuted, audioCtxRef);
+                    examSuppressSnapUntilRef.current = Date.now() + 700;
                     if (examScrollRef.current) examScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
                   } else {
                     setPracticeFinishedSummary(true);
