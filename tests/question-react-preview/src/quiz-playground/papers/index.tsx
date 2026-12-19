@@ -20,6 +20,13 @@ import { MA1014_2024_QUESTIONS } from './ma1014_2024';
 import { MA1014_2023_QUESTIONS } from './ma1014_2023';
 import { MA1014_2022_B21_QUESTIONS } from './ma1014_2022_b21';
 import { MA1014_2022_QUESTIONS } from './ma1014_2022';
+import { MA1014_2020_QUESTIONS } from './ma1014_2020';
+import { MA1014_2019_QUESTIONS } from './ma1014_2019';
+import { MA1014_2018_QUESTIONS } from './ma1014_2018';
+import { MA1014_2017_QUESTIONS } from './ma1014_2017';
+import { MA1014_2016_QUESTIONS } from './ma1014_2016';
+import { MA1014_2015_QUESTIONS } from './ma1014_2015';
+import { MA1014_2014_QUESTIONS } from './ma1014_2014';
 import { MA1014_MODEL_QUESTIONS } from './ma1014_model';
 import { EE1040_MODEL_QUESTIONS } from './ee1040_model';
 import { EE1040_2023_SAMPLE_QUESTIONS } from './ee1040_2023_sample';
@@ -267,6 +274,62 @@ export const PLAYGROUND_SUBJECTS: PlaygroundSubject[] = [
         sectionSummary: '9 Structured'
       },
       {
+        id: 'ma1014_2020',
+        year: '2020',
+        batch: '19 Batch',
+        title: 'MA1013 Mathematics (19 Batch · Sept 2020)',
+        duration: '3h',
+        sectionSummary: '9 Structured'
+      },
+      {
+        id: 'ma1014_2019',
+        year: '2019',
+        batch: '18 Batch',
+        title: 'MA1013 Mathematics (18 Batch · June 2019)',
+        duration: '3h',
+        sectionSummary: '9 Structured'
+      },
+      {
+        id: 'ma1014_2018',
+        year: '2018',
+        batch: '17 Batch',
+        title: 'MA1013 Mathematics (17 Batch · July 2018)',
+        duration: '3h',
+        sectionSummary: '9 Structured'
+      },
+      {
+        id: 'ma1014_2017',
+        year: '2017',
+        batch: '16 Batch',
+        title: 'MA1013 Mathematics (16 Batch · May 2017)',
+        duration: '3h',
+        sectionSummary: '9 Structured'
+      },
+      {
+        id: 'ma1014_2016',
+        year: '2016',
+        batch: '15 Batch',
+        title: 'MA1013 Mathematics (15 Batch · June 2016)',
+        duration: '3h',
+        sectionSummary: '9 Structured'
+      },
+      {
+        id: 'ma1014_2015',
+        year: '2015',
+        batch: '14 Batch',
+        title: 'MA1013 Mathematics (14 Batch · June 2015)',
+        duration: '3h',
+        sectionSummary: '9 Structured'
+      },
+      {
+        id: 'ma1014_2014',
+        year: '2014',
+        batch: '13 Batch',
+        title: 'MA1013 Mathematics (13 Batch · Aug 2014)',
+        duration: '3h',
+        sectionSummary: '9 Structured'
+      },
+      {
         id: 'ma1014_model',
         year: 'Model',
         batch: 'Model Paper (22 Batch)',
@@ -327,6 +390,13 @@ export const PLAYGROUND_BANK: Record<string, PlaygroundQuestion[]> = {
   ma1014_2023: MA1014_2023_QUESTIONS,
   ma1014_2022_b21: MA1014_2022_B21_QUESTIONS,
   ma1014_2022: MA1014_2022_QUESTIONS,
+  ma1014_2020: MA1014_2020_QUESTIONS,
+  ma1014_2019: MA1014_2019_QUESTIONS,
+  ma1014_2018: MA1014_2018_QUESTIONS,
+  ma1014_2017: MA1014_2017_QUESTIONS,
+  ma1014_2016: MA1014_2016_QUESTIONS,
+  ma1014_2015: MA1014_2015_QUESTIONS,
+  ma1014_2014: MA1014_2014_QUESTIONS,
   ma1014_model: MA1014_MODEL_QUESTIONS,
   ee1040_model: EE1040_MODEL_QUESTIONS,
   ee1040_2023_sample: EE1040_2023_SAMPLE_QUESTIONS
