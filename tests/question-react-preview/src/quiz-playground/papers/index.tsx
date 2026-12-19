@@ -1,5 +1,10 @@
 import type { DiagramComponentProps, PlaygroundQuestion, PlaygroundSubject } from '../types';
+import { CS1033_2025_QUESTIONS } from './cs1033_2025';
 import { CS1033_2024_QUESTIONS } from './cs1033_2024';
+import { CS1033_2023_QUESTIONS } from './cs1033_2023';
+import { CS1033_2022_B21_QUESTIONS } from './cs1033_2022_b21';
+import { CS1033_2022_QUESTIONS } from './cs1033_2022';
+import { CS1033_2020_QUESTIONS } from './cs1033_2020';
 import { MT1023_2025_QUESTIONS } from './mt1023_2025';
 import { MT1023_2024_QUESTIONS } from './mt1023_2024';
 import { MT1023_2023_QUESTIONS } from './mt1023_2023';
@@ -41,7 +46,12 @@ import { MA1014_2014_QUESTIONS } from './ma1014_2014';
 import { MA1014_MODEL_QUESTIONS } from './ma1014_model';
 import { EE1040_MODEL_QUESTIONS } from './ee1040_model';
 import { EE1040_2023_SAMPLE_QUESTIONS } from './ee1040_2023_sample';
+import { Cs1033_2025Diagram } from './diagrams/cs1033_2025Diagrams';
 import { Cs1033Diagram } from './diagrams/cs1033Diagrams';
+import { Cs1033_2023Diagram } from './diagrams/cs1033_2023Diagrams';
+import { Cs1033_2022_b21Diagram } from './diagrams/cs1033_2022_b21Diagrams';
+import { Cs1033_2022Diagram } from './diagrams/cs1033_2022Diagrams';
+import { Cs1033_2020Diagram } from './diagrams/cs1033_2020Diagrams';
 import { Mt1023Diagram } from './diagrams/mt1023Diagrams';
 import { Mt1023_2024Diagram } from './diagrams/mt1023_2024Diagrams';
 import { Mt1023_2023Diagram } from './diagrams/mt1023_2023Diagrams';
@@ -84,12 +94,52 @@ export const PLAYGROUND_SUBJECTS: PlaygroundSubject[] = [
     softHex: '#F5F0FF',
     papers: [
       {
+        id: 'cs1033_2025',
+        year: '2025',
+        batch: '24 Batch',
+        title: 'CS1033 Programming Fundamentals (24 Batch · July 2025)',
+        duration: '2h',
+        sectionSummary: '80 MCQs'
+      },
+      {
         id: 'cs1033_2024',
         year: '2024',
         batch: '23 Batch',
         title: 'CS1033 Programming Fundamentals (23 Batch · Nov 2024)',
         duration: '2h',
         sectionSummary: '80 MCQs'
+      },
+      {
+        id: 'cs1033_2023',
+        year: '2023',
+        batch: '22 Batch',
+        title: 'CS1033 Programming Fundamentals (22 Batch · Sep 2023)',
+        duration: '3h',
+        sectionSummary: '80 MCQs'
+      },
+      {
+        id: 'cs1033_2022_b21',
+        year: '2022 Dec',
+        batch: '21 Batch',
+        title: 'CS1033 Programming Fundamentals (21 Batch · Dec 2022)',
+        duration: '3h',
+        sectionSummary: '90 MCQs'
+      },
+      {
+        id: 'cs1033_2022',
+        year: '2022 Jan',
+        batch: '20 Batch',
+        title: 'CS1033 Programming Fundamentals (20 Batch · Jan 2022)',
+        duration: '3h',
+        sectionSummary: '38 MCQs + 52 Short Answer'
+      },
+      {
+        id: 'cs1033_2020',
+        year: '2020',
+        batch: '19 Batch',
+        title: 'CS1032 Programming Fundamentals (19 Batch · Sep 2020)',
+        duration: '3h',
+        sectionSummary: '27 MCQs + 63 Short Answer'
       }
     ]
   },
@@ -479,7 +529,12 @@ export const PLAYGROUND_SUBJECTS: PlaygroundSubject[] = [
 ];
 
 export const PLAYGROUND_BANK: Record<string, PlaygroundQuestion[]> = {
+  cs1033_2025: CS1033_2025_QUESTIONS,
   cs1033_2024: CS1033_2024_QUESTIONS,
+  cs1033_2023: CS1033_2023_QUESTIONS,
+  cs1033_2022_b21: CS1033_2022_B21_QUESTIONS,
+  cs1033_2022: CS1033_2022_QUESTIONS,
+  cs1033_2020: CS1033_2020_QUESTIONS,
   mt1023_2025: MT1023_2025_QUESTIONS,
   mt1023_2024: MT1023_2024_QUESTIONS,
   mt1023_2023: MT1023_2023_QUESTIONS,
@@ -525,7 +580,12 @@ export const PLAYGROUND_BANK: Record<string, PlaygroundQuestion[]> = {
 
 export function PaperDiagram({ id, size = 'question' }: DiagramComponentProps) {
   if (!id) return null;
+  if (id.startsWith('cs25-')) return <Cs1033_2025Diagram id={id} size={size} />;
+  if (id.startsWith('cs23-2023-')) return <Cs1033_2023Diagram id={id} size={size} />;
   if (id.startsWith('cs23-')) return <Cs1033Diagram id={id} size={size} />;
+  if (id.startsWith('cs22b21-')) return <Cs1033_2022_b21Diagram id={id} size={size} />;
+  if (id.startsWith('cs22-')) return <Cs1033_2022Diagram id={id} size={size} />;
+  if (id.startsWith('cs20-')) return <Cs1033_2020Diagram id={id} size={size} />;
   if (id.startsWith('mt24-')) return <Mt1023Diagram id={id} size={size} />;
   if (id.startsWith('mt23-')) return <Mt1023_2024Diagram id={id} size={size} />;
   if (id.startsWith('mt22-')) return <Mt1023_2023Diagram id={id} size={size} />;
