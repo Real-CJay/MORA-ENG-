@@ -1221,10 +1221,10 @@ export const MT1023_2015_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Nanomaterials',
     kind: 'structured',
     marks: '4 marks',
-    text: 'Answer the following short questions on nanotechnology.',
+    text: '',
     subParts: [
-      { label: 'a', marks: '2 marks', text: 'State two (2) reasons why nanomaterials exhibit significantly different properties compared to their bulk counterparts.' },
-      { label: 'b', marks: '2 marks', text: 'Briefly differentiate between top-down and bottom-up approaches in nanofabrication.' }
+      { label: '(a)', marks: '2 marks', text: 'State two (2) reasons why nanomaterials exhibit significantly different properties compared to their bulk counterparts.' },
+      { label: '(b)', marks: '2 marks', text: 'Briefly differentiate between top-down and bottom-up approaches in nanofabrication.' }
     ],
     opts: [],
     ans: -1,
@@ -1244,10 +1244,10 @@ export const MT1023_2015_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Stress-Strain & Creep',
     kind: 'structured',
     marks: '4 marks',
-    text: 'Answer the following short questions on mechanical properties of materials.',
+    text: '',
     subParts: [
-      { label: 'a', marks: '2 marks', text: 'Differentiate between resilience and toughness of a material using a stress–strain curve.' },
-      { label: 'b', marks: '2 marks', text: 'Define creep and state the three stages of a typical creep curve.' }
+      { label: '(a)', marks: '2 marks', text: 'Differentiate between resilience and toughness of a material using a stress–strain curve.' },
+      { label: '(b)', marks: '2 marks', text: 'Define creep and state the three stages of a typical creep curve.' }
     ],
     opts: [],
     ans: -1,

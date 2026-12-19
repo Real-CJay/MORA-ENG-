@@ -581,7 +581,7 @@ export const ME1032_2020_QUESTIONS: PlaygroundQuestion[] = [
       '$\\angle AOC = 60^\\circ$, $\\angle BCO = 30^\\circ$',
       '$\\omega_{OA} = 8\\text{ rad/s}$ (clockwise)'
     ],
-    text: 'Answer both parts (a) and (b) using Figure Q21-(a) and Figure Q21-(b).',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -592,18 +592,25 @@ export const ME1032_2020_QUESTIONS: PlaygroundQuestion[] = [
         text: "Figure Q21-(a) shows a mechanism used to operate a valve through a cam. The pinion gear drives a gear wheel fitted with a cam. The rocker arm carries two rollers A and B at its ends as shown. Identify the types of kinematic pairs and use Gruebler's equation to assess, based on the overall number of degrees of freedom, the mobility of the system as a kinematic link mechanism. Clearly write the kinematic pairs stating if they are lower (primary) or higher pairs. Choose the appropriate kinematic elements with labels 1-Fixed members, 2-Pinion gear, 3- Gear wheel fitted with the cam, and 4-Rocker arm, and 5-Valve. If rollers A and B were locked, how will this affect the movements of the kinematic elements of the mechanism?"
       },
       {
-        label: '(b)(i)',
-        marks: '04 Marks',
+        label: '(b)',
+        marks: '10 Marks',
         diagram: 'me19-q21b',
         diagramLabel: 'Figure Q21-(b) · Four-Bar Link Mechanism',
         diagramAlt: 'Four-bar link mechanism OABC with OA = 0.3 m at 60°, BC = 0.8 m at 30°, and OC = 1.2 m.',
         givenData: ['$OA = 0.3\\text{ m}$ at $60^\\circ$', '$BC = 0.8\\text{ m}$ at $30^\\circ$', '$OC = 1.2\\text{ m}$', '$\\omega_{OA} = 8\\text{ rad/s}$ CW'],
-        text: 'A schematic diagram of a four-bar link mechanism is shown Figure Q21-(b). The crank OA rotates clockwise at a uniform velocity of 8 rad/s.\n(i) Locate the instantaneous centre of rotation of link AB.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '06 Marks',
-        text: 'Use the location of the instantaneous centre obtained in part-(i) above to determine the angular velocity of link AB for the instant shown. What is the angular velocity of link BC for the same instant?'
+        text: 'A schematic diagram of a four-bar link mechanism is shown Figure Q21-(b). The crank OA rotates clockwise at a uniform velocity of 8 rad/s.',
+        children: [
+          {
+            label: '(i)',
+            marks: '04 Marks',
+            text: 'Locate the instantaneous centre of rotation of link AB.'
+          },
+          {
+            label: '(ii)',
+            marks: '06 Marks',
+            text: 'Use the location of the instantaneous centre obtained in part-(i) above to determine the angular velocity of link AB for the instant shown. What is the angular velocity of link BC for the same instant?'
+          }
+        ]
       }
     ],
     opts: [],
@@ -671,7 +678,7 @@ export const ME1032_2020_QUESTIONS: PlaygroundQuestion[] = [
       '3 extra passengers: $3 \\times 70 = 210\\text{ kg}$',
       '$g = 9.81\\text{ m/s}^2$'
     ],
-    text: 'Mechanical Vibrations — Answer parts (a) and (b).',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -679,25 +686,31 @@ export const ME1032_2020_QUESTIONS: PlaygroundQuestion[] = [
         text: 'State the purpose of dampers used in systems subjected to mechanical vibrations. Describe briefly the importance to reach critical damping condition in certain engineering designs.'
       },
       {
-        label: '(b)(i)',
-        marks: '02 Marks',
-        givenData: ['$m_b = 1400\\text{ kg}$', '$k = 150\\text{ kN/m}$', '$m_d = 70\\text{ kg}$'],
-        text: 'A sports car has a body of mass 1400 kg. The suspension springs have a total stiffness of 150 kN/m. The car is designed to reach critical damping condition with a driver of 70 kg. Assume that the car can be modelled as a single degree of freedom system for its vertical oscillations.\n(i) Find the static deflection of the car body (without the driver) when mounted on the suspension springs.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '04 Marks',
-        text: 'Determine the equivalent damping coefficient of the suspensions units.'
-      },
-      {
-        label: '(b)(iii)',
-        marks: '02 Marks',
-        text: 'In addition to the driver, if three passengers of 70 kg each are now in the car, comment on the new damping condition estimating the value of new damping ratio.'
-      },
-      {
-        label: '(b)(iv)',
-        marks: '02 Marks',
-        text: 'Calculate the percentage change needed for the damping constant in order to reach critical damping condition under the new load described in part-(iii) above. Assume that magneto rheological fluids are used in dampers.'
+        label: '(b)',
+        marks: '10 Marks',
+        text: 'A sports car has a body of mass 1400 kg. The suspension springs have a total stiffness of 150 kN/m. The car is designed to reach critical damping condition with a driver of 70 kg. Assume that the car can be modelled as a single degree of freedom system for its vertical oscillations.',
+        children: [
+          {
+            label: '(i)',
+            marks: '02 Marks',
+            text: 'Find the static deflection of the car body (without the driver) when mounted on the suspension springs.'
+          },
+          {
+            label: '(ii)',
+            marks: '04 Marks',
+            text: 'Determine the equivalent damping coefficient of the suspensions units.'
+          },
+          {
+            label: '(iii)',
+            marks: '02 Marks',
+            text: 'In addition to the driver, if three passengers of 70 kg each are now in the car, comment on the new damping condition estimating the value of new damping ratio.'
+          },
+          {
+            label: '(iv)',
+            marks: '02 Marks',
+            text: 'Calculate the percentage change needed for the damping constant in order to reach critical damping condition under the new load described in part-(iii) above. Assume that magneto rheological fluids are used in dampers.'
+          }
+        ]
       }
     ],
     opts: [],

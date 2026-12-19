@@ -13,46 +13,52 @@ export const MA1014_2014_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Rules of Inference, Truth Tables & Predicate Quantifiers (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on propositional rules of inference, symbolizing and validating an argument by deduction and truth table, and quantifier laws for predicates.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '30 Marks',
-        text: 'Show that the following is a valid conclusion from the given premises.'
-      },
-      {
-        label: '(a)(i)',
-        text: '$s \\Rightarrow \\sim t,\\; p \\Rightarrow (s \\wedge t),\\; p \\vee q$ then $q$'
-      },
-      {
-        label: '(a)(ii)',
-        text: '$s \\Rightarrow p,\\; t \\Rightarrow s$ then $\\sim((\\sim p) \\wedge t)$'
+        text: 'Show that the following is a valid conclusion from the given premises.',
+        children: [
+          {
+            label: '(i)',
+            text: '$s \\Rightarrow \\sim t,\\; p \\Rightarrow (s \\wedge t),\\; p \\vee q$ then $q$'
+          },
+          {
+            label: '(ii)',
+            text: '$s \\Rightarrow p,\\; t \\Rightarrow s$ then $\\sim((\\sim p) \\wedge t)$'
+          }
+        ]
       },
       {
         label: '(b)',
         marks: '40 Marks',
-        text: 'Let<br>$P$ – The light is on.<br>$Q$ – The switch is down.<br>$R$ – The door is open.<br><br>If the switch is down then the light is on.<br>If the switch is not down then the door is open.<br>If the door is open then the light is on.<br>Therefore<br>The light is on.'
-      },
-      {
-        label: '(b)(i)',
-        text: 'Symbolize the arguments using the notations given.'
-      },
-      {
-        label: '(b)(ii)',
-        text: 'Prove or disprove the argument using:<br>i. rule of inference.<br>ii. truth table.'
+        text: 'Let<br>$P$ – The light is on.<br>$Q$ – The switch is down.<br>$R$ – The door is open.<br><br>If the switch is down then the light is on.<br>If the switch is not down then the door is open.<br>If the door is open then the light is on.<br>Therefore<br>The light is on.',
+        children: [
+          {
+            label: '(i)',
+            text: 'Symbolize the arguments using the notations given.'
+          },
+          {
+            label: '(ii)',
+            text: 'Prove or disprove the argument using:<br>i. rule of inference.<br>ii. truth table.'
+          }
+        ]
       },
       {
         label: '(c)',
         marks: '30 Marks',
-        text: 'For any non-empty set $S$, and for any two predicates $p$ and $q$ defined on $S^2$ and $S$ respectively, Prove or disprove the following,'
-      },
-      {
-        label: '(c)(i)',
-        text: '$\\forall x\\,\\forall y\\,p(x, y) \\Leftrightarrow \\forall y\\,\\forall x\\,p(x, y)$'
-      },
-      {
-        label: '(c)(ii)',
-        text: '$\\exists y \\in S\\;\\forall x \\in S\\;p(x, y) \\Rightarrow \\forall x \\in S\\;\\exists y \\in S\\;p(x, y)$'
+        text: 'For any non-empty set $S$, and for any two predicates $p$ and $q$ defined on $S^2$ and $S$ respectively, Prove or disprove the following,',
+        children: [
+          {
+            label: '(i)',
+            text: '$\\forall x\\,\\forall y\\,p(x, y) \\Leftrightarrow \\forall y\\,\\forall x\\,p(x, y)$'
+          },
+          {
+            label: '(ii)',
+            text: '$\\exists y \\in S\\;\\forall x \\in S\\;p(x, y) \\Rightarrow \\forall x \\in S\\;\\exists y \\in S\\;p(x, y)$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -115,63 +121,71 @@ export const MA1014_2014_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Boolean Functions, Axioms, Equivalence Relations & Karnaugh Maps (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on truth tables and minterms of Boolean functions, proving De Morgan\'s laws from Boolean algebra axioms, equivalence relations, and Karnaugh map simplification.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '30 Marks',
-        text: 'Let consider Boolean function $$f(a, b, c) = ((a \\cdot b \\cdot c + a \\cdot b + b \\cdot c) \\cdot a + b) \\cdot c + a \\cdot b \\cdot c$$'
-      },
-      {
-        label: '(a)(i)',
-        text: 'Construct truth table for $f(a, b, c)$.'
-      },
-      {
-        label: '(a)(ii)',
-        text: 'Write $f(a, b, c)$ as sum of minterms.'
-      },
-      {
-        label: '(a)(iii)',
-        text: 'Simplify it.'
+        text: 'Let consider Boolean function $$f(a, b, c) = ((a \\cdot b \\cdot c + a \\cdot b + b \\cdot c) \\cdot a + b) \\cdot c + a \\cdot b \\cdot c$$',
+        children: [
+          {
+            label: '(i)',
+            text: 'Construct truth table for $f(a, b, c)$.'
+          },
+          {
+            label: '(ii)',
+            text: 'Write $f(a, b, c)$ as sum of minterms.'
+          },
+          {
+            label: '(iii)',
+            text: 'Simplify it.'
+          }
+        ]
       },
       {
         label: '(b)',
         marks: '20 Marks',
-        text: 'State axioms of Boolean algebra.<br>Using axioms only prove the following theorems:'
-      },
-      {
-        label: '(b)(i)',
-        text: '$(x \\cdot y)\' = x\' + y\'$'
-      },
-      {
-        label: '(b)(ii)',
-        text: '$(x + y)\' = x\' \\cdot y\'$'
+        text: 'State axioms of Boolean algebra.<br>Using axioms only prove the following theorems:',
+        children: [
+          {
+            label: '(i)',
+            text: '$(x \\cdot y)\' = x\' + y\'$'
+          },
+          {
+            label: '(ii)',
+            text: '$(x + y)\' = x\' \\cdot y\'$'
+          }
+        ]
       },
       {
         label: '(c)',
         marks: '30 Marks',
-        text: 'Determine whether or not the following relations are equivalence relations on the given set.'
-      },
-      {
-        label: '(c)(i)',
-        text: '${}_m R_n$ in $\\mathbb{Z}$ if $mn > 0$.'
-      },
-      {
-        label: '(c)(ii)',
-        text: '${}_x R_y$ in $\\mathbb{R}$ if $|x - y| \\le 4$.'
+        text: 'Determine whether or not the following relations are equivalence relations on the given set.',
+        children: [
+          {
+            label: '(i)',
+            text: '${}_m R_n$ in $\\mathbb{Z}$ if $mn > 0$.'
+          },
+          {
+            label: '(ii)',
+            text: '${}_x R_y$ in $\\mathbb{R}$ if $|x - y| \\le 4$.'
+          }
+        ]
       },
       {
         label: '(d)',
         marks: '20 Marks',
-        text: 'Using Karnaugh maps simplify the following expressions.'
-      },
-      {
-        label: '(d)(i)',
-        text: '$f(X, Y, Z, W) = X\'Y\'ZW + X\'Y\'ZW\' + XY\'Z\'W\' + XY\'ZW\'$'
-      },
-      {
-        label: '(d)(ii)',
-        text: '$f(X, Y, Z) = X\'Y\'Z\' + X\'Y\'Z + X\'YZ + XZ$'
+        text: 'Using Karnaugh maps simplify the following expressions.',
+        children: [
+          {
+            label: '(i)',
+            text: '$f(X, Y, Z, W) = X\'Y\'ZW + X\'Y\'ZW\' + XY\'Z\'W\' + XY\'ZW\'$'
+          },
+          {
+            label: '(ii)',
+            text: '$f(X, Y, Z) = X\'Y\'Z\' + X\'Y\'Z + X\'YZ + XZ$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -249,7 +263,7 @@ export const MA1014_2014_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Strong Induction, Nested Radicals, Pigeonhole Principle & Set Identities (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on the Tribonacci inequality by strong induction, a nested square-root bound by induction, the pigeonhole principle on prime factorizations, and algebraic set proofs.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -269,19 +283,21 @@ export const MA1014_2014_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(d)',
         marks: '20 Marks',
-        text: 'Show that without using Venn diagrams,'
-      },
-      {
-        label: '(d)(i)',
-        text: '$(A \\cap B) \\cup (A \\cap B\') \\cup (A\' \\cap B) = A \\cup B$'
-      },
-      {
-        label: '(d)(ii)',
-        text: '$(A \\cup B)\' = A\' \\cap B\'$'
-      },
-      {
-        label: '(d)(iii)',
-        text: '$A \\cup (A\' \\cap B) = A \\cup B$'
+        text: 'Show that without using Venn diagrams,',
+        children: [
+          {
+            label: '(i)',
+            text: '$(A \\cap B) \\cup (A \\cap B\') \\cup (A\' \\cap B) = A \\cup B$'
+          },
+          {
+            label: '(ii)',
+            text: '$(A \\cup B)\' = A\' \\cap B\'$'
+          },
+          {
+            label: '(iii)',
+            text: '$A \\cup (A\' \\cap B) = A \\cup B$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -341,7 +357,7 @@ export const MA1014_2014_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Multiplicative Functions, One-Sided Limits & Limit of Absolute Value (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on multiplicative functions on $\\mathbb{R}$, the $\\varepsilon$–$\\delta$ equivalence between a two-sided limit and matching one-sided limits, and continuity of the absolute value under limits.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -409,7 +425,7 @@ export const MA1014_2014_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Scaling Continuity & Carathéodory Differentiability Theorem (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on continuity under argument scaling at the origin and Carathéodory\'s characterization of differentiability at a point.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -463,7 +479,7 @@ export const MA1014_2014_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Divergent p-Series, Series Counterexamples & Taylor Series of cos(4x) (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on divergence of $p$-series for $q \\le 1$, proving or disproving series implications, and computing the Maclaurin/Taylor expansion of $\\cos 4x$ up to $x^6$.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -472,17 +488,19 @@ export const MA1014_2014_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(b)',
-        text: 'Prove or disprove the following claims.'
-      },
-      {
-        label: '(b)(i)',
-        marks: '20 Marks',
-        text: '$\\sum a_n$ is convergent $\\Rightarrow \\sum a_n^2$ is convergent'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '20 Marks',
-        text: '$\\sum a_n$ is convergent with $a_n > 0 \\;\\; \\forall n \\Rightarrow \\sum \\sqrt{a_n}$ is convergent'
+        text: 'Prove or disprove the following claims.',
+        children: [
+          {
+            label: '(i)',
+            marks: '20 Marks',
+            text: '$\\sum a_n$ is convergent $\\Rightarrow \\sum a_n^2$ is convergent'
+          },
+          {
+            label: '(ii)',
+            marks: '20 Marks',
+            text: '$\\sum a_n$ is convergent with $a_n > 0 \\;\\; \\forall n \\Rightarrow \\sum \\sqrt{a_n}$ is convergent'
+          }
+        ]
       },
       {
         label: '(c)',
@@ -546,7 +564,7 @@ export const MA1014_2014_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Orthogonal Vectors, Section Formula, Non-Collinearity & Plane Equation (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on perpendicular vectors via the dot product, internal division of a diagonal and collinearity testing in 3D, and finding the equation of a plane containing a line and a point.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -555,17 +573,19 @@ export const MA1014_2014_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(b)',
-        text: 'Quadrilateral $PQRS$ has vertices $P \\equiv (0, 1, 4),\\; Q \\equiv (3, 6, 1),\\; R \\equiv (9, -5, -1),\\; S \\equiv (7, -6, -3)$. $T$ is a point on the diagonal $PR$. Given that $PT : TR = 2 : 1$,'
-      },
-      {
-        label: '(b)(i)',
-        marks: '25 Marks',
-        text: 'Obtain the position vector of $T$.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '25 Marks',
-        text: 'Prove that $Q, T$ and $S$ do not lie on a straight line.'
+        text: 'Quadrilateral $PQRS$ has vertices $P \\equiv (0, 1, 4),\\; Q \\equiv (3, 6, 1),\\; R \\equiv (9, -5, -1),\\; S \\equiv (7, -6, -3)$. $T$ is a point on the diagonal $PR$. Given that $PT : TR = 2 : 1$,',
+        children: [
+          {
+            label: '(i)',
+            marks: '25 Marks',
+            text: 'Obtain the position vector of $T$.'
+          },
+          {
+            label: '(ii)',
+            marks: '25 Marks',
+            text: 'Prove that $Q, T$ and $S$ do not lie on a straight line.'
+          }
+        ]
       },
       {
         label: '(c)',
@@ -618,21 +638,23 @@ export const MA1014_2014_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Adjoint, Matrix Inverse & Kirchhoff Circuit Linear System (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on finding the adjoint and inverse of a symmetric $3 \\times 3$ matrix $D$ and applying $D^{-1}$ to solve Kirchhoff\'s voltage equations for loop currents $I_1, I_2, I_3$.',
+    text: '',
     subParts: [
       {
         label: '(a)',
-        text: 'For the matrix $$D = \\begin{pmatrix} 3 & -1 & -1 \\\\ -1 & 3 & -1 \\\\ -1 & -1 & 3 \\end{pmatrix}$$ Find:'
-      },
-      {
-        label: '(a)(i)',
-        marks: '45 Marks',
-        text: 'Adjoint of $D$'
-      },
-      {
-        label: '(a)(ii)',
-        marks: '25 Marks',
-        text: 'Inverse of $D$'
+        text: 'For the matrix $$D = \\begin{pmatrix} 3 & -1 & -1 \\\\ -1 & 3 & -1 \\\\ -1 & -1 & 3 \\end{pmatrix}$$ Find:',
+        children: [
+          {
+            label: '(i)',
+            marks: '45 Marks',
+            text: 'Adjoint of $D$'
+          },
+          {
+            label: '(ii)',
+            marks: '25 Marks',
+            text: 'Inverse of $D$'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -675,7 +697,7 @@ export const MA1014_2014_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Row Echelon Form, Consistency & Parametric Linear System (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on reducing a $3 \\times 4$ matrix to row echelon form, testing consistency of the corresponding linear system, and finding the singular parameter $k$ and general solution set.',
+    text: '',
     subParts: [
       {
         label: '(a)',

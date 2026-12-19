@@ -609,7 +609,7 @@ export const ME1032_2019_QUESTIONS: PlaygroundQuestion[] = [
       'Sliding speed $v_{\\text{rel}} = 0.1\\text{ m/s}$ outwards',
       '$OB$ vertical, $\\angle AOB = 60^\\circ$, $\\angle OBA = 30^\\circ$ ($\\Rightarrow \\angle OAB = 90^\\circ$)'
     ],
-    text: 'Answer both parts (a) and (b) using Figure Q21-(a) and Figure Q21-(b).',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -620,18 +620,25 @@ export const ME1032_2019_QUESTIONS: PlaygroundQuestion[] = [
         text: "Figure Q21-(a) shows a toggle mechanism in which a pinion wheel drives a gear wheel. An arm is rigidly fitted to the gear wheel as shown. Identify the types of kinematic pairs and use Gruebler's equation to assess, based on the overall number of degrees of freedom, the mobility of the system as a kinematic link mechanism. Clearly write the kinematic pairs stating if they are lower (primary) or higher pairs. Choose the appropriate kinematic elements with labels 1-Fixed members, 2-Pinion gear, 3- Gear wheel with the arm, and 4, 5, and 6 -pivoted links as shown, 7- sliding element."
       },
       {
-        label: '(b)(i)',
-        marks: '08 Marks',
+        label: '(b)',
+        marks: '12 Marks',
         diagram: 'me18-q21b',
         diagramLabel: 'Figure Q21-(b) · Crank-Cylinder Actuator',
         diagramAlt: 'Actuator piston rod AB sliding in cylinder rigidly attached to crank OA rotating clockwise at 4 rad/s about O.',
         givenData: ['$OA = 100\\text{ mm} = 0.1\\text{ m}$', '$\\omega = 4\\text{ rad/s}$ CW', '$v_{\\text{rel}} = 0.1\\text{ m/s}$ outwards', '$OB$ vertical, $\\angle OBA = 30^\\circ$'],
-        text: 'Piston rod AB of an actuator is sliding in a cylinder as shown in Figure Q21-(b). The cylinder is rigidly fitted to crank OA. The crank-cylinder unit rotates at a uniform speed of 4 rad/s clockwise about fixed axis O as shown. The piston rod slides at a uniform speed of 0.1 m/s outwards, relative to the cylinder. At the instant shown, OB is vertical and AB makes an angle of $30^\\circ$ with the vertical. OA is 100 mm.\n(i) Find the location of the instantaneous centre of rotation of piston rod AB.\nHint: Need to determine the absolute velocities of A and B.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '04 Marks',
-        text: 'Using the location of the instantaneous centre of rotation obtained in part-(i) above, determine the angular velocity of piston rod AB.'
+        text: 'Piston rod AB of an actuator is sliding in a cylinder as shown in Figure Q21-(b). The cylinder is rigidly fitted to crank OA. The crank-cylinder unit rotates at a uniform speed of 4 rad/s clockwise about fixed axis O as shown. The piston rod slides at a uniform speed of 0.1 m/s outwards, relative to the cylinder. At the instant shown, OB is vertical and AB makes an angle of $30^\\circ$ with the vertical. OA is 100 mm.',
+        children: [
+          {
+            label: '(i)',
+            marks: '08 Marks',
+            text: 'Find the location of the instantaneous centre of rotation of piston rod AB.\nHint: Need to determine the absolute velocities of A and B.'
+          },
+          {
+            label: '(ii)',
+            marks: '04 Marks',
+            text: 'Using the location of the instantaneous centre of rotation obtained in part-(i) above, determine the angular velocity of piston rod AB.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -705,7 +712,7 @@ export const ME1032_2019_QUESTIONS: PlaygroundQuestion[] = [
       '3 extra passengers: $3 \\times 70 = 210\\text{ kg}$',
       '$g = 9.81\\text{ m/s}^2$'
     ],
-    text: 'Mechanical Vibrations — Answer parts (a) and (b).',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -713,25 +720,31 @@ export const ME1032_2019_QUESTIONS: PlaygroundQuestion[] = [
         text: 'State two types of dampers used in systems subjected to mechanical vibrations. Describe briefly the importance to reach critical damping condition in certain engineering designs.'
       },
       {
-        label: '(b)(i)',
-        marks: '02 Marks',
-        givenData: ['$m_b = 1500\\text{ kg}$', '$\\delta_{\\text{st}} = 8\\text{ cm} = 0.08\\text{ m}$', '$g = 9.81\\text{ m/s}^2$'],
-        text: 'A sports car has a body of mass 1500 kg and it gives a static deflection of 8 cm when mounted on suspension springs. The car is designed to reach critical damping condition with a driver of 70 kg. Assume that the car can be modelled as a single degree of freedom system for its vertical oscillations.\n(i) Find the total stiffness of the suspension springs.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '04 Marks',
-        text: 'Determine the equivalent damping coefficient of the suspensions units.'
-      },
-      {
-        label: '(b)(iii)',
-        marks: '03 Marks',
-        text: 'In addition to the driver, if three passengers of weight 70 kg each are now in the car, comment on the new damping condition estimating the value of new damping ratio.'
-      },
-      {
-        label: '(b)(iv)',
-        marks: '02 Marks',
-        text: 'Calculate the percentage change needed for the damping constant in order to reach critical damping condition under the new load described in part-(iii) above. Assume that magneto rheological fluids are used in dampers.'
+        label: '(b)',
+        marks: '11 Marks',
+        text: 'A sports car has a body of mass 1500 kg and it gives a static deflection of 8 cm when mounted on suspension springs. The car is designed to reach critical damping condition with a driver of 70 kg. Assume that the car can be modelled as a single degree of freedom system for its vertical oscillations.',
+        children: [
+          {
+            label: '(i)',
+            marks: '02 Marks',
+            text: 'Find the total stiffness of the suspension springs.'
+          },
+          {
+            label: '(ii)',
+            marks: '04 Marks',
+            text: 'Determine the equivalent damping coefficient of the suspensions units.'
+          },
+          {
+            label: '(iii)',
+            marks: '03 Marks',
+            text: 'In addition to the driver, if three passengers of weight 70 kg each are now in the car, comment on the new damping condition estimating the value of new damping ratio.'
+          },
+          {
+            label: '(iv)',
+            marks: '02 Marks',
+            text: 'Calculate the percentage change needed for the damping constant in order to reach critical damping condition under the new load described in part-(iii) above. Assume that magneto rheological fluids are used in dampers.'
+          }
+        ]
       }
     ],
     opts: [],

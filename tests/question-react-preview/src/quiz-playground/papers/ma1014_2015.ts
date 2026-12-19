@@ -13,28 +13,30 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Predicate Truth Values, Propositional Deduction, Conditionals & Quantifiers (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on predicate truth values over restricted integer domains, formal propositional deduction, conditional statements, and quantified syllogisms.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '30 Marks',
-        text: 'Let $P(x, y)$ be the predicate $2x + y = xy$, where the domain of discourse for $x$ is $\\{u / u \\in \\mathbb{Z} \\text{ and } u \\neq 1\\}$ and the domain of discourse for $y$ is $\\{u / u \\in \\mathbb{Z} \\text{ and } u \\neq 2\\}$. Determine the truth value of each statement. Show work or briefly explain.'
-      },
-      {
-        label: '(a)(i)',
-        text: '$P(-1, -1)$'
-      },
-      {
-        label: '(a)(ii)',
-        text: '$\\exists y\\, P(4, y)$'
-      },
-      {
-        label: '(a)(iii)',
-        text: '$\\forall x\\,\\exists y\\, P(x, y)$'
-      },
-      {
-        label: '(a)(iv)',
-        text: '$\\forall x\\,\\forall y\\, [(P(x, y) \\wedge (x > 0)) \\Rightarrow (y > 1)]$'
+        text: 'Let $P(x, y)$ be the predicate $2x + y = xy$, where the domain of discourse for $x$ is $\\{u / u \\in \\mathbb{Z} \\text{ and } u \\neq 1\\}$ and the domain of discourse for $y$ is $\\{u / u \\in \\mathbb{Z} \\text{ and } u \\neq 2\\}$. Determine the truth value of each statement. Show work or briefly explain.',
+        children: [
+          {
+            label: '(i)',
+            text: '$P(-1, -1)$'
+          },
+          {
+            label: '(ii)',
+            text: '$\\exists y\\, P(4, y)$'
+          },
+          {
+            label: '(iii)',
+            text: '$\\forall x\\,\\exists y\\, P(x, y)$'
+          },
+          {
+            label: '(iv)',
+            text: '$\\forall x\\,\\forall y\\, [(P(x, y) \\wedge (x > 0)) \\Rightarrow (y > 1)]$'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -44,15 +46,17 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(c)',
         marks: '20 Marks',
-        text: 'Determine the truth value of the following statements:'
-      },
-      {
-        label: '(c)(i)',
-        text: 'If $3 \\times 5 = 15$ then $3 + 5 = 8$'
-      },
-      {
-        label: '(c)(ii)',
-        text: 'If $3 \\times 5 = 24$ then $3 + 5 = 10$'
+        text: 'Determine the truth value of the following statements:',
+        children: [
+          {
+            label: '(i)',
+            text: 'If $3 \\times 5 = 15$ then $3 + 5 = 8$'
+          },
+          {
+            label: '(ii)',
+            text: 'If $3 \\times 5 = 24$ then $3 + 5 = 10$'
+          }
+        ]
       },
       {
         label: '(d)',
@@ -114,7 +118,7 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Mathematical Induction, Equivalence Relations, Classes & Pigeonhole Principle (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on mathematical induction, congruence modulo $n$ as an equivalence relation, properties of equivalence classes, and the pigeonhole principle.<br><em>[Note: Parts (b)–(d) are reconstructed from the 2015 solution scripts because printed pp. 3–4 were omitted from the question paper scan; they share the remaining 75 Marks of Q2.]</em>',
+    text: '<em>[Note: Parts (b)–(d) are reconstructed from the 2015 solution scripts because printed pp. 3–4 were omitted from the question paper scan; they share the remaining 75 Marks of Q2.]</em>',
     subParts: [
       {
         label: '(a)',
@@ -127,15 +131,17 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(c)',
-        text: '<em>[Reconstructed]</em> Let $R$ be an equivalence relation on a set $A$, and for each $x \\in A$ let $[x] = \\{a \\in A \\mid a R x\\}$ denote the equivalence class of $x$. Prove that:'
-      },
-      {
-        label: '(c)(i)',
-        text: '$[x] = [y] \\iff x R y$.'
-      },
-      {
-        label: '(c)(ii)',
-        text: 'For any two equivalence classes $[x]$ and $[y]$, either $[x] \\cap [y] = \\emptyset$ or $[x] = [y]$.'
+        text: '<em>[Reconstructed]</em> Let $R$ be an equivalence relation on a set $A$, and for each $x \\in A$ let $[x] = \\{a \\in A \\mid a R x\\}$ denote the equivalence class of $x$. Prove that:',
+        children: [
+          {
+            label: '(i)',
+            text: '$[x] = [y] \\iff x R y$.'
+          },
+          {
+            label: '(ii)',
+            text: 'For any two equivalence classes $[x]$ and $[y]$, either $[x] \\cap [y] = \\emptyset$ or $[x] = [y]$.'
+          }
+        ]
       },
       {
         label: '(d)',
@@ -192,20 +198,22 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Boolean Algebra, DNF & Logic Circuits, Set Proofs & 4-Variable K-Map (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on Boolean algebra axioms and simplification, disjunctive normal form and logic circuit diagrams, set identities, and Karnaugh-map minimization.<br><em>[Note: Part (a) and the stem/truth table of part (b) are reconstructed from the 2015 solution scripts because printed pp. 3–4 were omitted from the question paper scan.]</em>',
+    text: '<em>[Note: Part (a) and the stem/truth table of part (b) are reconstructed from the 2015 solution scripts because printed pp. 3–4 were omitted from the question paper scan.]</em>',
     subParts: [
       {
         label: '(a)',
         marks: '25 Marks',
-        text: '<em>[Reconstructed; 25 Marks deduced from $100 - (30 + 20 + 25)$]</em> Answer the following on Boolean algebra:'
-      },
-      {
-        label: '(a)(i)',
-        text: 'State the axioms (laws) of a Boolean algebra.'
-      },
-      {
-        label: '(a)(ii)',
-        text: 'Using the laws of Boolean algebra, simplify $A \\cdot (A + B) + (B + A \\cdot A)(A + B)$.'
+        text: '<em>[Reconstructed; 25 Marks deduced from $100 - (30 + 20 + 25)$]</em> Answer the following on Boolean algebra:',
+        children: [
+          {
+            label: '(i)',
+            text: 'State the axioms (laws) of a Boolean algebra.'
+          },
+          {
+            label: '(ii)',
+            text: 'Using the laws of Boolean algebra, simplify $A \\cdot (A + B) + (B + A \\cdot A)(A + B)$.'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -224,36 +232,40 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
             ['0', '0', '1', '0'],
             ['0', '0', '0', '0']
           ]
-        }
-      },
-      {
-        label: '(b)(i)',
-        text: 'Find disjunctive normal form of the function.'
-      },
-      {
-        label: '(b)(ii)',
-        text: 'Draw logic circuit diagram for the function.'
-      },
-      {
-        label: '(b)(iii)',
-        text: 'Simplify the expression of part (i) using Boolean algebra.'
-      },
-      {
-        label: '(b)(iv)',
-        text: 'Redraw the equivalent simplified logic circuit diagram for the function.'
+        },
+        children: [
+          {
+            label: '(i)',
+            text: 'Find disjunctive normal form of the function.'
+          },
+          {
+            label: '(ii)',
+            text: 'Draw logic circuit diagram for the function.'
+          },
+          {
+            label: '(iii)',
+            text: 'Simplify the expression of part (i) using Boolean algebra.'
+          },
+          {
+            label: '(iv)',
+            text: 'Redraw the equivalent simplified logic circuit diagram for the function.'
+          }
+        ]
       },
       {
         label: '(c)',
         marks: '20 Marks',
-        text: 'For the three sets $A, B, C$ Show that'
-      },
-      {
-        label: '(c)(i)',
-        text: '$A - (B \\cup C) = (A - B) \\cap (A - C)$'
-      },
-      {
-        label: '(c)(ii)',
-        text: 'If $A \\subseteq B$ then $\\overline{B} \\subseteq \\overline{A}$'
+        text: 'For the three sets $A, B, C$ Show that',
+        children: [
+          {
+            label: '(i)',
+            text: '$A - (B \\cup C) = (A - B) \\cap (A - C)$'
+          },
+          {
+            label: '(ii)',
+            text: 'If $A \\subseteq B$ then $\\overline{B} \\subseteq \\overline{A}$'
+          }
+        ]
       },
       {
         label: '(d)',
@@ -320,7 +332,7 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Supremum of Sum Sets, Mean Value Theorem & Rolle\'s Theorem Application (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on the completeness property of $\\mathbb{R}$ (supremum of $A + B$), the Mean Value Theorem, and an application of Rolle\'s theorem to a trigonometric equation.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -328,14 +340,19 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
         text: 'Let $A$ and $B$ be two non empty subsets of $\\mathbb{R}$ which are bounded above. In standard notation, we denote the set of real numbers $\\{x + y \\mid x \\in A \\text{ and } y \\in B\\}$ by $A + B$. Prove that the set $A + B$ is bounded above and that $\\sup(A + B) = \\sup A + \\sup B$.'
       },
       {
-        label: '(b)(i)',
-        marks: '20 Marks',
-        text: 'State and prove the mean value theorem.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '40 Marks',
-        text: 'By applying either Rolle\'s theorem or the mean value theorem on a suitable function, show that there is $\\theta \\in \\left(\\dfrac{13\\pi}{6}, \\dfrac{7\\pi}{2}\\right)$ such that $$\\tan(2\\theta - 5\\pi)\\tan(3\\theta + 4\\pi) = \\frac{2}{3}.$$'
+        label: '(b)',
+        children: [
+          {
+            label: '(i)',
+            marks: '20 Marks',
+            text: 'State and prove the mean value theorem.'
+          },
+          {
+            label: '(ii)',
+            marks: '40 Marks',
+            text: 'By applying either Rolle\'s theorem or the mean value theorem on a suitable function, show that there is $\\theta \\in \\left(\\dfrac{13\\pi}{6}, \\dfrac{7\\pi}{2}\\right)$ such that $$\\tan(2\\theta - 5\\pi)\\tan(3\\theta + 4\\pi) = \\frac{2}{3}.$$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -389,7 +406,7 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Inverse Functions (Injectivity Equivalence) & Non-Existence of Limits (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on the equivalence between injectivity and the existence of an inverse function, and proving the non-existence of a limit for a Dirichlet-type piecewise function.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -438,34 +455,38 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Order Limit Theorem & Convergence of Infinite Series (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on order properties of convergent sequences and convergence tests for infinite series.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '55 Marks',
-        text: 'Let $\\{a_n\\}$ and $\\{b_n\\}$ be two sequences such that $\\lim_{n \\to \\infty} a_n = L$ and $\\lim_{n \\to \\infty} b_n = M$. Prove or disprove the following claims:'
-      },
-      {
-        label: '(a)(i)',
-        text: '$\\forall n\\; a_n \\ge b_n \\Rightarrow L \\ge M$'
-      },
-      {
-        label: '(a)(ii)',
-        text: '$\\forall n\\; a_n > b_n \\Rightarrow L > M$'
+        text: 'Let $\\{a_n\\}$ and $\\{b_n\\}$ be two sequences such that $\\lim_{n \\to \\infty} a_n = L$ and $\\lim_{n \\to \\infty} b_n = M$. Prove or disprove the following claims:',
+        children: [
+          {
+            label: '(i)',
+            text: '$\\forall n\\; a_n \\ge b_n \\Rightarrow L \\ge M$'
+          },
+          {
+            label: '(ii)',
+            text: '$\\forall n\\; a_n > b_n \\Rightarrow L > M$'
+          }
+        ]
       },
       {
         label: '(b)',
-        text: 'Discuss the convergence of the following series:'
-      },
-      {
-        label: '(b)(i)',
-        marks: '20 Marks',
-        text: '$\\displaystyle \\sum_{n=1}^{\\infty} \\sin\\!\\left(\\frac{1}{n^3}\\right)$'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '25 Marks',
-        text: '$\\displaystyle \\sum_{n=1}^{\\infty} \\frac{1}{n^{5/2} - 43}$'
+        text: 'Discuss the convergence of the following series:',
+        children: [
+          {
+            label: '(i)',
+            marks: '20 Marks',
+            text: '$\\displaystyle \\sum_{n=1}^{\\infty} \\sin\\!\\left(\\frac{1}{n^3}\\right)$'
+          },
+          {
+            label: '(ii)',
+            marks: '25 Marks',
+            text: '$\\displaystyle \\sum_{n=1}^{\\infty} \\frac{1}{n^{5/2} - 43}$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -512,36 +533,43 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Cross Product, Coplanarity, Vector Plane Equation & Line–Plane Intersection (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on cross products, coplanarity of three vectors, the vector equation of a plane, and finding where a 3D line meets a plane.',
+    text: '',
     subParts: [
       {
         label: '(a)',
-        text: 'Given the three vectors $\\underline{a} = \\langle 3, 1, 1 \\rangle$, $\\underline{b} = \\langle 2, -1, 1 \\rangle$ and $\\underline{c} = \\langle 0, 1, 2 \\rangle$:'
+        text: 'Given the three vectors $\\underline{a} = \\langle 3, 1, 1 \\rangle$, $\\underline{b} = \\langle 2, -1, 1 \\rangle$ and $\\underline{c} = \\langle 0, 1, 2 \\rangle$:',
+        children: [
+          {
+            label: '(i)',
+            marks: '20 Marks',
+            text: 'Find the vector perpendicular to the plane containing $\\underline{a}$ and $\\underline{b}$.'
+          },
+          {
+            label: '(ii)',
+            marks: '20 Marks',
+            text: 'Determine whether the vector $\\underline{c}$ lies on the plane containing $\\underline{a}$ and $\\underline{b}$.'
+          }
+        ]
       },
       {
-        label: '(a)(i)',
-        marks: '20 Marks',
-        text: 'Find the vector perpendicular to the plane containing $\\underline{a}$ and $\\underline{b}$.'
-      },
-      {
-        label: '(a)(ii)',
-        marks: '20 Marks',
-        text: 'Determine whether the vector $\\underline{c}$ lies on the plane containing $\\underline{a}$ and $\\underline{b}$.'
-      },
-      {
-        label: '(b)(i)',
-        marks: '10 Marks',
-        text: 'If the vector $\\underline{n}$ is normal to the plane $\\alpha$ and $\\underline{a}$ is the position vector of a point $A$ on $\\alpha$ then show that the vector equation of the plane can be written as $\\underline{r} \\cdot \\underline{n} = p$ where $p$ is a constant.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '15 Marks',
-        text: 'Obtain vector equation of the line $l$ given by $\\dfrac{x - 2}{1} = \\dfrac{y - 1}{1} = \\dfrac{z + 1}{2}$.'
-      },
-      {
-        label: '(b)(iii)',
-        marks: '35 Marks',
-        text: 'Find the point where the plane $\\underline{r} \\cdot \\langle 1, 2, 1 \\rangle = 4$ meets $l$.'
+        label: '(b)',
+        children: [
+          {
+            label: '(i)',
+            marks: '10 Marks',
+            text: 'If the vector $\\underline{n}$ is normal to the plane $\\alpha$ and $\\underline{a}$ is the position vector of a point $A$ on $\\alpha$ then show that the vector equation of the plane can be written as $\\underline{r} \\cdot \\underline{n} = p$ where $p$ is a constant.'
+          },
+          {
+            label: '(ii)',
+            marks: '15 Marks',
+            text: 'Obtain vector equation of the line $l$ given by $\\dfrac{x - 2}{1} = \\dfrac{y - 1}{1} = \\dfrac{z + 1}{2}$.'
+          },
+          {
+            label: '(iii)',
+            marks: '35 Marks',
+            text: 'Find the point where the plane $\\underline{r} \\cdot \\langle 1, 2, 1 \\rangle = 4$ meets $l$.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -586,17 +614,22 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Plane Through Three Points, Point–Plane Distance & Line of Intersection (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on finding the Cartesian equation of a plane through three points, computing the perpendicular distance from a point to a plane, and finding the line of intersection of two planes.',
+    text: '',
     subParts: [
       {
-        label: '(a)(i)',
-        marks: '25 Marks',
-        text: 'Find the equation of the plane $\\beta$ through the points $(3, 2, 0),\\; (1, 3, -1),\\; (0, -2, 3)$ in Cartesian form.'
-      },
-      {
-        label: '(a)(ii)',
-        marks: '35 Marks',
-        text: 'Obtain perpendicular distance from the point $(2, -3, 5)$ to the plane $\\beta$ above.'
+        label: '(a)',
+        children: [
+          {
+            label: '(i)',
+            marks: '25 Marks',
+            text: 'Find the equation of the plane $\\beta$ through the points $(3, 2, 0),\\; (1, 3, -1),\\; (0, -2, 3)$ in Cartesian form.'
+          },
+          {
+            label: '(ii)',
+            marks: '35 Marks',
+            text: 'Obtain perpendicular distance from the point $(2, -3, 5)$ to the plane $\\beta$ above.'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -644,31 +677,38 @@ export const MA1014_2015_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Matrix Inverse, Linear Systems & Row Echelon Form Parameter Analysis (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on computing the inverse of a $3 \\times 3$ matrix, solving a linear system using the inverse, reducing a parametric matrix to echelon form, and determining conditions for infinitely many solutions.',
+    text: '',
     subParts: [
       {
         label: '(a)',
-        text: 'If $$A = \\begin{pmatrix} 1 & -2 & 1 \\\\ 0 & -1 & 1 \\\\ 2 & 0 & -3 \\end{pmatrix},$$'
+        text: 'If $$A = \\begin{pmatrix} 1 & -2 & 1 \\\\ 0 & -1 & 1 \\\\ 2 & 0 & -3 \\end{pmatrix},$$',
+        children: [
+          {
+            label: '(i)',
+            marks: '30 Marks',
+            text: 'Find the inverse of $A$.'
+          },
+          {
+            label: '(ii)',
+            marks: '30 Marks',
+            text: 'Using matrices solve the following system of linear equations: $$\\begin{aligned} x - 2y + z &= 0, \\\\ -y + z &= -2, \\\\ 2x - 3z &= 10. \\end{aligned}$$'
+          }
+        ]
       },
       {
-        label: '(a)(i)',
-        marks: '30 Marks',
-        text: 'Find the inverse of $A$.'
-      },
-      {
-        label: '(a)(ii)',
-        marks: '30 Marks',
-        text: 'Using matrices solve the following system of linear equations: $$\\begin{aligned} x - 2y + z &= 0, \\\\ -y + z &= -2, \\\\ 2x - 3z &= 10. \\end{aligned}$$'
-      },
-      {
-        label: '(b)(i)',
-        marks: '20 Marks',
-        text: 'Obtain the echelon form of the matrix $$\\begin{pmatrix} 1 & 1 & 1 & 5 \\\\ 1 & 2 & 3 & 10 \\\\ 1 & 2 & p & q \\end{pmatrix}$$ for some constants $p, q$.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '20 Marks',
-        text: 'Using the answer in part (i) determine the values of $p, q$ for which the following system has an infinite number of solutions: $$\\begin{aligned} x + y + z &= 5, \\\\ x + 2y + 3z &= 10, \\\\ x + 2y + pz &= q. \\end{aligned}$$'
+        label: '(b)',
+        children: [
+          {
+            label: '(i)',
+            marks: '20 Marks',
+            text: 'Obtain the echelon form of the matrix $$\\begin{pmatrix} 1 & 1 & 1 & 5 \\\\ 1 & 2 & 3 & 10 \\\\ 1 & 2 & p & q \\end{pmatrix}$$ for some constants $p, q$.'
+          },
+          {
+            label: '(ii)',
+            marks: '20 Marks',
+            text: 'Using the answer in part (i) determine the values of $p, q$ for which the following system has an infinite number of solutions: $$\\begin{aligned} x + y + z &= 5, \\\\ x + 2y + 3z &= 10, \\\\ x + 2y + pz &= q. \\end{aligned}$$'
+          }
+        ]
       }
     ],
     opts: [],

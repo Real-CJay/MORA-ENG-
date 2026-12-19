@@ -10,7 +10,7 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Propositional Logic, Inference & Quantifiers (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on propositional truth evaluation, logical rules of inference, valid arguments, and $\\varepsilon$–$\\delta$ quantifier statements.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -20,15 +20,17 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(b)',
         marks: '30 Marks',
-        text: 'By using logic rules of inference show that following are tautologies.'
-      },
-      {
-        label: '(b)(i)',
-        text: '$\\sim p \\land (p \\lor q) \\Rightarrow q$'
-      },
-      {
-        label: '(b)(ii)',
-        text: '$(p \\lor q) \\land (\\sim p \\lor r) \\Rightarrow (q \\lor r)$'
+        text: 'By using logic rules of inference show that following are tautologies.',
+        children: [
+          {
+            label: '(i)',
+            text: '$\\sim p \\land (p \\lor q) \\Rightarrow q$'
+          },
+          {
+            label: '(ii)',
+            text: '$(p \\lor q) \\land (\\sim p \\lor r) \\Rightarrow (q \\lor r)$'
+          }
+        ]
       },
       {
         label: '(c)',
@@ -38,19 +40,21 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(d)',
         marks: '30 Marks',
-        text: 'A statement is given: $$\\forall \\varepsilon > 0\\;\\exists \\delta > 0\\;|x - x_0| < \\delta \\Rightarrow |f(x) - 7| < \\varepsilon$$ Consider the following functions $$f(x) = \\begin{cases} 2x + 3 & \\text{if } x \\neq 2 \\\\ 7 & \\text{if } x = 2 \\end{cases} \\qquad\\qquad f(x) = \\begin{cases} 2x + 3 & \\text{if } x \\le 2 \\\\ 7x + 5 & \\text{if } x > 2 \\end{cases}$$'
-      },
-      {
-        label: '(d)(i)',
-        text: 'Is $\\delta$ depends on $\\varepsilon$ or $\\varepsilon$ depends on $\\delta$?'
-      },
-      {
-        label: '(d)(ii)',
-        text: 'State whether each of the above functions satisfy the statement when $x_0 = 2$?'
-      },
-      {
-        label: '(d)(iii)',
-        text: 'Justify your answers of (ii) graphically without any proofs.'
+        text: 'A statement is given: $$\\forall \\varepsilon > 0\\;\\exists \\delta > 0\\;|x - x_0| < \\delta \\Rightarrow |f(x) - 7| < \\varepsilon$$ Consider the following functions $$f(x) = \\begin{cases} 2x + 3 & \\text{if } x \\neq 2 \\\\ 7 & \\text{if } x = 2 \\end{cases} \\qquad\\qquad f(x) = \\begin{cases} 2x + 3 & \\text{if } x \\le 2 \\\\ 7x + 5 & \\text{if } x > 2 \\end{cases}$$',
+        children: [
+          {
+            label: '(i)',
+            text: 'Is $\\delta$ depends on $\\varepsilon$ or $\\varepsilon$ depends on $\\delta$?'
+          },
+          {
+            label: '(ii)',
+            text: 'State whether each of the above functions satisfy the statement when $x_0 = 2$?'
+          },
+          {
+            label: '(iii)',
+            text: 'Justify your answers of (ii) graphically without any proofs.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -119,20 +123,22 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Predicate Logic, Induction, Contradiction & Set Theory (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(e) on quantified inference, mathematical induction, proof by contradiction, power sets, and set identities.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '30 Marks',
-        text: 'Let the domain of discourse over all numbers. Two premises are:<br>All integers are rational numbers.<br>The real number $\\pi$ is not a rational number.<br>Taking<br>$P(x)$: $x$ is an integer<br>$Q(x)$: $x$ is a rational number.<br>$R(x)$: $x$ is a real number'
-      },
-      {
-        label: '(a)(i)',
-        text: 'Write down the premises using quantifiers.'
-      },
-      {
-        label: '(a)(ii)',
-        text: 'Conclude that $\\exists x\\,(R(x) \\land \\sim P(x))$'
+        text: 'Let the domain of discourse over all numbers. Two premises are:<br>All integers are rational numbers.<br>The real number $\\pi$ is not a rational number.<br>Taking<br>$P(x)$: $x$ is an integer<br>$Q(x)$: $x$ is a rational number.<br>$R(x)$: $x$ is a real number',
+        children: [
+          {
+            label: '(i)',
+            text: 'Write down the premises using quantifiers.'
+          },
+          {
+            label: '(ii)',
+            text: 'Conclude that $\\exists x\\,(R(x) \\land \\sim P(x))$'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -152,15 +158,17 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(e)',
         marks: '25 Marks',
-        text: 'Prove the following'
-      },
-      {
-        label: '(e)(i)',
-        text: '$(A \\times C) \\cap (B \\times D) = (A \\cap B) \\times (C \\cap D)$'
-      },
-      {
-        label: '(e)(ii)',
-        text: '$[(B - A)\' \\cap A] - A\' = A$'
+        text: 'Prove the following',
+        children: [
+          {
+            label: '(i)',
+            text: '$(A \\times C) \\cap (B \\times D) = (A \\cap B) \\times (C \\cap D)$'
+          },
+          {
+            label: '(ii)',
+            text: '$[(B - A)\' \\cap A] - A\' = A$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -216,7 +224,7 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Relations, Boolean Algebra & Karnaugh Maps (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(e) on equivalence relations, flawed reflexivity proofs, Boolean algebra axioms, and Karnaugh-map minimization.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -236,15 +244,17 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(d)',
         marks: '20 Marks',
-        text: 'Show that the following equalities on Boolean expressions hold using axioms and theorems stating reasons of each step'
-      },
-      {
-        label: '(d)(i)',
-        text: '$(A + C) * (A * D + A * D\') + A * C + C = A + C$'
-      },
-      {
-        label: '(d)(ii)',
-        text: '$A\' * (A + B) + (B + A * A) * (A + B\') = A + B$'
+        text: 'Show that the following equalities on Boolean expressions hold using axioms and theorems stating reasons of each step',
+        children: [
+          {
+            label: '(i)',
+            text: '$(A + C) * (A * D + A * D\') + A * C + C = A + C$'
+          },
+          {
+            label: '(ii)',
+            text: '$A\' * (A + B) + (B + A * A) * (A + B\') = A + B$'
+          }
+        ]
       },
       {
         label: '(e)',
@@ -295,7 +305,7 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Suprema/Infima, Multiplicative Functions & Limit Sums (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on suprema and infima under positive affine transformations, multiplicative functional equations, and $\\varepsilon$–$\\delta$ limit proofs.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -346,7 +356,7 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Functional Differentiability, MVT & Rolle\'s Theorem (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on the exponential functional equation, the Mean Value Theorem, and an application of Rolle\'s Theorem to polynomials.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -400,31 +410,38 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Sequence Limits & Infinite Series Convergence (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(b) on square-root sequence limits, conjugate rationalization, and convergence tests for infinite series.',
+    text: '',
     subParts: [
       {
-        label: '(a)(i)',
-        marks: '30 Marks',
-        text: 'Let $\\{a_n\\}$ be a sequence of positive terms such that $\\lim_{n \\to \\infty} a_n = L$ where $L > 0$. Prove that $\\lim_{n \\to \\infty} \\sqrt{a_n} = \\sqrt{L}$.'
-      },
-      {
-        label: '(a)(ii)',
-        marks: '25 Marks',
-        text: 'Let $K$ be a positive constant. Show that the sequence $\\{\\sqrt{n}(\\sqrt{n + K} - \\sqrt{n})\\}$ is convergent and find its limit.<br><em>Hint:</em> Use part (i).'
+        label: '(a)',
+        children: [
+          {
+            label: '(i)',
+            marks: '30 Marks',
+            text: 'Let $\\{a_n\\}$ be a sequence of positive terms such that $\\lim_{n \\to \\infty} a_n = L$ where $L > 0$. Prove that $\\lim_{n \\to \\infty} \\sqrt{a_n} = \\sqrt{L}$.'
+          },
+          {
+            label: '(ii)',
+            marks: '25 Marks',
+            text: 'Let $K$ be a positive constant. Show that the sequence $\\{\\sqrt{n}(\\sqrt{n + K} - \\sqrt{n})\\}$ is convergent and find its limit.<br><em>Hint:</em> Use part (i).'
+          }
+        ]
       },
       {
         label: '(b)',
-        text: 'Discuss the convergence of the following series.'
-      },
-      {
-        label: '(b)(i)',
-        marks: '15 Marks',
-        text: '$$\\sum_{n=1}^{\\infty} \\sin\\left(\\frac{1}{n^2}\\right)$$ Take $\\frac{22}{7}$ as an approximate value of $\\pi$.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '30 Marks',
-        text: '$$\\sum_{n=1}^{\\infty} \\frac{1}{3n^4 - 2n^3 - 29n^2}$$'
+        text: 'Discuss the convergence of the following series.',
+        children: [
+          {
+            label: '(i)',
+            marks: '15 Marks',
+            text: '$$\\sum_{n=1}^{\\infty} \\sin\\left(\\frac{1}{n^2}\\right)$$ Take $\\frac{22}{7}$ as an approximate value of $\\pi$.'
+          },
+          {
+            label: '(ii)',
+            marks: '30 Marks',
+            text: '$$\\sum_{n=1}^{\\infty} \\frac{1}{3n^4 - 2n^3 - 29n^2}$$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -460,7 +477,7 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · 3D Straight Lines, Distance & Angles (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on vector and parametric equations of lines in $\\mathbb{R}^3$, point-to-line distance, skew lines, and angles between lines.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -517,21 +534,23 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Planes, Line of Intersection & Gaussian Elimination (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on plane equations, dihedral angles, the line of intersection of two planes, and Gaussian elimination of a homogeneous linear system.',
+    text: '',
     subParts: [
       {
         label: '(a)',
-        text: 'The plane $\\pi_1$ passes through the point $\\langle 2, 5, 1 \\rangle$ and is perpendicular to the vector $\\langle 5, -4, 2 \\rangle$.'
-      },
-      {
-        label: '(a)(i)',
-        marks: '10 Marks',
-        text: 'Find the vector equation of $\\pi_1$.'
-      },
-      {
-        label: '(a)(ii)',
-        marks: '15 Marks',
-        text: 'Calculate the Cosine of the acute angle between $\\pi_1$ and the plane $x + y + z = 10$.'
+        text: 'The plane $\\pi_1$ passes through the point $\\langle 2, 5, 1 \\rangle$ and is perpendicular to the vector $\\langle 5, -4, 2 \\rangle$.',
+        children: [
+          {
+            label: '(i)',
+            marks: '10 Marks',
+            text: 'Find the vector equation of $\\pi_1$.'
+          },
+          {
+            label: '(ii)',
+            marks: '15 Marks',
+            text: 'Calculate the Cosine of the acute angle between $\\pi_1$ and the plane $x + y + z = 10$.'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -579,7 +598,7 @@ export const MA1014_2018_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Cyclic Determinants, Matrix Inversion & Parametric Systems (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on determinant properties, solving a linear system via the inverse matrix, and conditions for infinitely many solutions.',
+    text: '',
     subParts: [
       {
         label: '(a)',

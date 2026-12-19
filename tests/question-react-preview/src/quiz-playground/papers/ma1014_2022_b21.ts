@@ -10,7 +10,7 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Vectors, Lines, Planes & Linear Systems (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on vector triple products, skew lines, planes, and systems of linear equations.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -29,17 +29,19 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(d)',
-        text: 'Consider the following system of linear equations of the variables $x, y$ and $z$; $$\\begin{pmatrix} k & 1 & 0 \\\\ 3 & -2 & k - 3 \\\\ 10k & 3 & -2 \\end{pmatrix}\\begin{pmatrix} x \\\\ y \\\\ z \\end{pmatrix} = \\begin{pmatrix} a \\\\ b \\\\ 15 \\end{pmatrix},$$ where $k, a$ and $b$ are constants.'
-      },
-      {
-        label: '(d)(i)',
-        marks: '15 Marks',
-        text: 'Find the value of $k$ for which the system has a unique solution.'
-      },
-      {
-        label: '(d)(ii)',
-        marks: '15 Marks',
-        text: 'If $k = 2$, find under what condition system will be consistent.'
+        text: 'Consider the following system of linear equations of the variables $x, y$ and $z$; $$\\begin{pmatrix} k & 1 & 0 \\\\ 3 & -2 & k - 3 \\\\ 10k & 3 & -2 \\end{pmatrix}\\begin{pmatrix} x \\\\ y \\\\ z \\end{pmatrix} = \\begin{pmatrix} a \\\\ b \\\\ 15 \\end{pmatrix},$$ where $k, a$ and $b$ are constants.',
+        children: [
+          {
+            label: '(i)',
+            marks: '15 Marks',
+            text: 'Find the value of $k$ for which the system has a unique solution.'
+          },
+          {
+            label: '(ii)',
+            marks: '15 Marks',
+            text: 'If $k = 2$, find under what condition system will be consistent.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -60,7 +62,7 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Matrices, Determinants, Rank & Cayley–Hamilton (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on matrix powers, determinants, matrix rank, and the Cayley–Hamilton theorem.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -68,14 +70,19 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
         text: 'A $2 \\times 2$ matrix $T$ is defined as $T = \\begin{pmatrix} -a & b - a \\\\ a + b & a \\end{pmatrix}$, where $a$ and $b$ are real constants. If $n$ is an odd integer, prove that $T^n = b^{n-1} T$.'
       },
       {
-        label: '(b)(i)',
-        marks: '15 Marks',
-        text: 'A $3 \\times 3$ determinant $X$ is given as $$X = \\begin{vmatrix} n(n+1) & n+1 & -1 \\\\ 0 & 1 & n \\\\ 1 & -n-1 & 1 \\end{vmatrix}.$$ Show that $X$ can be simplified to $X = (an^2 + bn + c)^2$, where $a, b$ and $c$ are constants.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '15 Marks',
-        text: 'Show further that $X = [n(n+1)]^2 + n^2 + (n+1)^2$.'
+        label: '(b)',
+        children: [
+          {
+            label: '(i)',
+            marks: '15 Marks',
+            text: 'A $3 \\times 3$ determinant $X$ is given as $$X = \\begin{vmatrix} n(n+1) & n+1 & -1 \\\\ 0 & 1 & n \\\\ 1 & -n-1 & 1 \\end{vmatrix}.$$ Show that $X$ can be simplified to $X = (an^2 + bn + c)^2$, where $a, b$ and $c$ are constants.'
+          },
+          {
+            label: '(ii)',
+            marks: '15 Marks',
+            text: 'Show further that $X = [n(n+1)]^2 + n^2 + (n+1)^2$.'
+          }
+        ]
       },
       {
         label: '(c)',
@@ -106,7 +113,7 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Vector Norms & Complex Differentiability (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(e) on the image of the $\\ell_1$-unit sphere under a linear map, complex limits, and complex differentiability.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -152,7 +159,7 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Suprema, Non-Existence of Limits & Squeeze Theorem (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on suprema and infima under negative affine transformations, Dirichlet-type limits, and the Squeeze Theorem for sequences.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -188,7 +195,7 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Extreme Value Theorem, Differentiability & L\'Hôpital (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on the Extreme Value Theorem, piecewise differentiability, and asymptotic limits of differentiable functions.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -224,7 +231,7 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Series, Uniform Convergence & Power Series (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on convergent series with decreasing positive terms, uniform convergence of function sequences, and radii of convergence.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -238,17 +245,19 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(c)',
-        text: 'For each of the following power series, find the radius of convergence. There is no need to find the interval of convergence.'
-      },
-      {
-        label: '(c)(i)',
-        marks: '15 Marks',
-        text: '$\\displaystyle \\sum_{n=1}^{\\infty} \\frac{n^n}{n!} x^n$'
-      },
-      {
-        label: '(c)(ii)',
-        marks: '15 Marks',
-        text: '$\\displaystyle \\sum_{n=1}^{\\infty} \\frac{(n!)^2}{(2n)!} x^n$'
+        text: 'For each of the following power series, find the radius of convergence. There is no need to find the interval of convergence.',
+        children: [
+          {
+            label: '(i)',
+            marks: '15 Marks',
+            text: '$\\displaystyle \\sum_{n=1}^{\\infty} \\frac{n^n}{n!} x^n$'
+          },
+          {
+            label: '(ii)',
+            marks: '15 Marks',
+            text: '$\\displaystyle \\sum_{n=1}^{\\infty} \\frac{(n!)^2}{(2n)!} x^n$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -269,7 +278,7 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Variation of Parameters, Order/Degree & First-Order ODEs (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on second-order and first-order ordinary differential equations.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -283,22 +292,24 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(c)',
-        text: 'Solve following differential equations'
-      },
-      {
-        label: '(c)(i)',
-        marks: '15 Marks',
-        text: '$(2\\sqrt{xy} - x)\\,dy + y\\,dx = 0$'
-      },
-      {
-        label: '(c)(ii)',
-        marks: '10 Marks',
-        text: '$\\displaystyle \\frac{dy}{dx} = \\frac{x + 2y - 3}{2x + y - 3}$'
-      },
-      {
-        label: '(c)(iii)',
-        marks: '15 Marks',
-        text: '$(1 + x + xy^2)\\,dy + (y + y^3)\\,dx = 0;\\quad y(0) = \\pi/2$'
+        text: 'Solve following differential equations',
+        children: [
+          {
+            label: '(i)',
+            marks: '15 Marks',
+            text: '$(2\\sqrt{xy} - x)\\,dy + y\\,dx = 0$'
+          },
+          {
+            label: '(ii)',
+            marks: '10 Marks',
+            text: '$\\displaystyle \\frac{dy}{dx} = \\frac{x + 2y - 3}{2x + y - 3}$'
+          },
+          {
+            label: '(iii)',
+            marks: '15 Marks',
+            text: '$(1 + x + xy^2)\\,dy + (y + y^3)\\,dx = 0;\\quad y(0) = \\pi/2$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -319,7 +330,7 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Riemann Integrability, Counterexamples & Limits (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(e) on Darboux sums, properties of Riemann integrability, and limits of integrals.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -333,17 +344,19 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(c)',
-        text: 'Give an example for each of the following statements. Justify the statement using your example.'
-      },
-      {
-        label: '(c)(i)',
-        marks: '10 Marks',
-        text: 'If $\\{f_n\\}$ is Riemann integrable on $[a, b]$, with $f_n \\to f$ pointwise on $[a, b]$, $f$ is not Riemann integrable.'
-      },
-      {
-        label: '(c)(ii)',
-        marks: '10 Marks',
-        text: '$|f|$ is Riemann integrable on $[a, b]$ but not $f$.'
+        text: 'Give an example for each of the following statements. Justify the statement using your example.',
+        children: [
+          {
+            label: '(i)',
+            marks: '10 Marks',
+            text: 'If $\\{f_n\\}$ is Riemann integrable on $[a, b]$, with $f_n \\to f$ pointwise on $[a, b]$, $f$ is not Riemann integrable.'
+          },
+          {
+            label: '(ii)',
+            marks: '10 Marks',
+            text: '$|f|$ is Riemann integrable on $[a, b]$ but not $f$.'
+          }
+        ]
       },
       {
         label: '(d)',
@@ -374,7 +387,7 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Gamma/Beta Functions, Improper Integrals & FTC (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(e) on Gamma and Beta functions, improper integrals, the Fundamental Theorem of Calculus, and Green\'s function differentiation.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -388,27 +401,29 @@ export const MA1014_2022_B21_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(c)',
-        text: 'Evaluate the following integrals if they converge.'
-      },
-      {
-        label: '(c)(i)',
-        marks: '10 Marks',
-        text: '$\\displaystyle \\int_0^a \\frac{dx}{(a^n - x^n)^{1/n}}$'
-      },
-      {
-        label: '(c)(ii)',
-        marks: '10 Marks',
-        text: '$\\displaystyle \\int_0^1 \\frac{5\\,dx}{\\sqrt{-\\log(x)}}$'
-      },
-      {
-        label: '(c)(iii)',
-        marks: '10 Marks',
-        text: '$\\displaystyle \\int_0^{\\infty} x^m e^{-ax^n}\\,dx$'
-      },
-      {
-        label: '(c)(iv)',
-        marks: '10 Marks',
-        text: '$\\displaystyle \\int_0^{\\infty} \\frac{x^c}{c^x}\\,dx,\\; c > 0$'
+        text: 'Evaluate the following integrals if they converge.',
+        children: [
+          {
+            label: '(i)',
+            marks: '10 Marks',
+            text: '$\\displaystyle \\int_0^a \\frac{dx}{(a^n - x^n)^{1/n}}$'
+          },
+          {
+            label: '(ii)',
+            marks: '10 Marks',
+            text: '$\\displaystyle \\int_0^1 \\frac{5\\,dx}{\\sqrt{-\\log(x)}}$'
+          },
+          {
+            label: '(iii)',
+            marks: '10 Marks',
+            text: '$\\displaystyle \\int_0^{\\infty} x^m e^{-ax^n}\\,dx$'
+          },
+          {
+            label: '(iv)',
+            marks: '10 Marks',
+            text: '$\\displaystyle \\int_0^{\\infty} \\frac{x^c}{c^x}\\,dx,\\; c > 0$'
+          }
+        ]
       },
       {
         label: '(d)',

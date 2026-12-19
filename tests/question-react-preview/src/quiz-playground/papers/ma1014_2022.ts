@@ -11,7 +11,7 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
     kind: 'structured',
     marks: '100 Marks',
     givenData: ['Notation: $a\\underline{i} + b\\underline{j} + c\\underline{k} = \\langle a, b, c \\rangle$'],
-    text: 'Answer parts (a)–(d) on three-dimensional lines and planes. (Note: The vector $a\\underline{i} + b\\underline{j} + c\\underline{k}$ is written as $\\langle a, b, c \\rangle$.)',
+    text: 'Note: The vector $a\\underline{i} + b\\underline{j} + c\\underline{k}$ is written as $\\langle a, b, c \\rangle$.',
     subParts: [
       {
         label: '(a)',
@@ -52,21 +52,23 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Matrices, Rank & Eigenvalues (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on matrix inversion, rank and consistency of linear systems, and orthogonal diagonalization.',
+    text: '',
     subParts: [
       {
         label: '(a)',
-        text: 'For the non-singular matrix, $$A = \\begin{bmatrix} 3 & 1 & -3 \\\\ 2 & 4 & 3 \\\\ -4 & 2 & -1 \\end{bmatrix}$$'
-      },
-      {
-        label: '(a)(i)',
-        marks: '10 Marks',
-        text: 'evaluate $A^2 - A$'
-      },
-      {
-        label: '(a)(ii)',
-        marks: '10 Marks',
-        text: 'use the result in part $(i)$ to find $A^{-1}$.'
+        text: 'For the non-singular matrix, $$A = \\begin{bmatrix} 3 & 1 & -3 \\\\ 2 & 4 & 3 \\\\ -4 & 2 & -1 \\end{bmatrix}$$',
+        children: [
+          {
+            label: '(i)',
+            marks: '10 Marks',
+            text: 'evaluate $A^2 - A$'
+          },
+          {
+            label: '(ii)',
+            marks: '10 Marks',
+            text: 'use the result in part $(i)$ to find $A^{-1}$.'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -75,17 +77,19 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(c)',
-        text: 'For the following symmetric matrix, $$A = \\begin{bmatrix} 3 & 0 & 0 \\\\ 0 & 3 & 1 \\\\ 0 & 1 & 3 \\end{bmatrix}$$'
-      },
-      {
-        label: '(c)(i)',
-        marks: '30 Marks',
-        text: 'obtain eigen values and the corresponding eigen vectors.'
-      },
-      {
-        label: '(c)(ii)',
-        marks: '20 Marks',
-        text: 'construct an orthogonal diagonalizing matrix, $P$ such that $P^T A P$ is a diagonal matrix.'
+        text: 'For the following symmetric matrix, $$A = \\begin{bmatrix} 3 & 0 & 0 \\\\ 0 & 3 & 1 \\\\ 0 & 1 & 3 \\end{bmatrix}$$',
+        children: [
+          {
+            label: '(i)',
+            marks: '30 Marks',
+            text: 'obtain eigen values and the corresponding eigen vectors.'
+          },
+          {
+            label: '(ii)',
+            marks: '20 Marks',
+            text: 'construct an orthogonal diagonalizing matrix, $P$ such that $P^T A P$ is a diagonal matrix.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -106,7 +110,7 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Matrix Norms & Cauchy–Riemann (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on matrix norms, complex limits, differentiability, and the Cauchy–Riemann equations.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -115,31 +119,35 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(b)',
-        text: 'Show that'
-      },
-      {
-        label: '(b)(i)',
-        marks: '15 Marks',
-        text: '$\\displaystyle \\lim_{z \\to 0} \\left(\\frac{\\bar{z}^2}{z}\\right) = 0$'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '25 Marks',
-        text: '$f(z) = \\bar{z}$ is not differentiable anywhere using the definition of the differentiability.'
+        text: 'Show that',
+        children: [
+          {
+            label: '(i)',
+            marks: '15 Marks',
+            text: '$\\displaystyle \\lim_{z \\to 0} \\left(\\frac{\\bar{z}^2}{z}\\right) = 0$'
+          },
+          {
+            label: '(ii)',
+            marks: '25 Marks',
+            text: '$f(z) = \\bar{z}$ is not differentiable anywhere using the definition of the differentiability.'
+          }
+        ]
       },
       {
         label: '(c)',
-        text: 'Using Cauchy Riemann equations, show that $$f(z) = x^2 + y + i(y^2 - x)$$ for $z = x + iy$ is'
-      },
-      {
-        label: '(c)(i)',
-        marks: '25 Marks',
-        text: 'differentiable only on the line $y = x$,'
-      },
-      {
-        label: '(c)(ii)',
-        marks: '5 Marks',
-        text: 'not analytic anywhere.'
+        text: 'Using Cauchy Riemann equations, show that $$f(z) = x^2 + y + i(y^2 - x)$$ for $z = x + iy$ is',
+        children: [
+          {
+            label: '(i)',
+            marks: '25 Marks',
+            text: 'differentiable only on the line $y = x$,'
+          },
+          {
+            label: '(ii)',
+            marks: '5 Marks',
+            text: 'not analytic anywhere.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -160,7 +168,7 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Sandwich Theorem & Lipschitz (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on the Sandwich theorem, continuity, differentiability, and Lipschitz continuity.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -169,27 +177,29 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(b)',
-        text: 'Let $$f(x) = \\begin{cases} x^{\\frac{4}{3}} \\sin \\frac{1}{x} & ,\\; x \\neq 0 \\\\ 0 & ,\\; x = 0 \\end{cases}.$$'
-      },
-      {
-        label: '(b)(i)',
-        marks: '20 Marks',
-        text: 'Prove that $f$ is continuous.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '20 Marks',
-        text: 'Prove that $f$ is differentiable.'
-      },
-      {
-        label: '(b)(iii)',
-        marks: '20 Marks',
-        text: 'Show that $f\'\\!\\left(\\dfrac{1}{(2n+1)\\pi}\\right) = ((2n+1)\\pi)^{\\frac{2}{3}}$ for $n \\in \\mathbb{Z}^+$. Hence deduce that $f\'$ is not bounded.'
-      },
-      {
-        label: '(b)(iv)',
-        marks: '20 Marks',
-        text: 'Deduce that $f$ is not Lipschitz continuous.'
+        text: 'Let $$f(x) = \\begin{cases} x^{\\frac{4}{3}} \\sin \\frac{1}{x} & ,\\; x \\neq 0 \\\\ 0 & ,\\; x = 0 \\end{cases}.$$',
+        children: [
+          {
+            label: '(i)',
+            marks: '20 Marks',
+            text: 'Prove that $f$ is continuous.'
+          },
+          {
+            label: '(ii)',
+            marks: '20 Marks',
+            text: 'Prove that $f$ is differentiable.'
+          },
+          {
+            label: '(iii)',
+            marks: '20 Marks',
+            text: 'Show that $f\'\\!\\left(\\dfrac{1}{(2n+1)\\pi}\\right) = ((2n+1)\\pi)^{\\frac{2}{3}}$ for $n \\in \\mathbb{Z}^+$. Hence deduce that $f\'$ is not bounded.'
+          },
+          {
+            label: '(iv)',
+            marks: '20 Marks',
+            text: 'Deduce that $f$ is not Lipschitz continuous.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -210,7 +220,7 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Monotone Convergence & Golden Ratio (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on monotone sequence convergence, a recursive golden-ratio sequence, and series convergence.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -219,27 +229,29 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(b)',
-        text: 'Consider the sequence defined by $u_{k+1} = \\sqrt{1 + u_k}$, $u_1 > 0$. Golden ratio $\\phi$ is the positive root of $u^2 - u - 1 = 0$.'
-      },
-      {
-        label: '(b)(i)',
-        marks: '20 Marks',
-        text: 'Prove that if $u_k$ is converging, then it converges to $\\phi$. Also show that if $u_1 = \\phi$ then $u_k = \\phi$.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '20 Marks',
-        text: 'Show that if $u_1 < \\phi$ then $u_k$ is increasing and bounded above by $\\phi$. Hence deduce that $u_k$ is converging to $\\phi$.'
-      },
-      {
-        label: '(b)(iii)',
-        marks: '20 Marks',
-        text: 'Show that if $u_1 > \\phi$ then $u_k$ is decreasing and bounded below by $\\phi$. Hence deduce that $u_k$ is converging to $\\phi$.'
-      },
-      {
-        label: '(b)(iv)',
-        marks: '20 Marks',
-        text: 'Let $u_1 = 1$. Show that $\\displaystyle \\sum_{k=1}^{\\infty} (\\phi - u_k)$ is converging.'
+        text: 'Consider the sequence defined by $u_{k+1} = \\sqrt{1 + u_k}$, $u_1 > 0$. Golden ratio $\\phi$ is the positive root of $u^2 - u - 1 = 0$.',
+        children: [
+          {
+            label: '(i)',
+            marks: '20 Marks',
+            text: 'Prove that if $u_k$ is converging, then it converges to $\\phi$. Also show that if $u_1 = \\phi$ then $u_k = \\phi$.'
+          },
+          {
+            label: '(ii)',
+            marks: '20 Marks',
+            text: 'Show that if $u_1 < \\phi$ then $u_k$ is increasing and bounded above by $\\phi$. Hence deduce that $u_k$ is converging to $\\phi$.'
+          },
+          {
+            label: '(iii)',
+            marks: '20 Marks',
+            text: 'Show that if $u_1 > \\phi$ then $u_k$ is decreasing and bounded below by $\\phi$. Hence deduce that $u_k$ is converging to $\\phi$.'
+          },
+          {
+            label: '(iv)',
+            marks: '20 Marks',
+            text: 'Let $u_1 = 1$. Show that $\\displaystyle \\sum_{k=1}^{\\infty} (\\phi - u_k)$ is converging.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -260,7 +272,7 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Power Series & Taylor Series (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on uniform convergence of power series, Taylor remainder, and deducing the Maclaurin series of $\\sin^{-1} x$.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -269,27 +281,29 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(b)',
-        text: 'Consider the function $f(x) = \\sqrt{1 - x}$ at $a = 0$.'
-      },
-      {
-        label: '(b)(i)',
-        marks: '20 Marks',
-        text: 'Find the Taylor polynomial and show that the radius of convergence is 1. Do not show the convergence at the end points of the interval of convergence.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '20 Marks',
-        text: 'Show that the Integral remainder $R_n(x, 0) \\to 0$ as $n \\to \\infty$ for $0 \\le x < 1$. Assume the same for $-1 < x < 0$ and deduce the infinite Taylor Series $$f(x) = 1 - \\frac{1}{2}x - \\sum_{k=2}^{\\infty} \\frac{(2k - 3)!!}{(2k)!!} x^k \\quad \\text{for } |x| < 1.$$ Here $(2k - 3)!! = (2k - 3)(2k - 1) \\cdots 3 \\cdot 1$ and $(2k)!! = (2k)(2k - 2) \\cdots 4 \\cdot 2$ are the double factorials.'
-      },
-      {
-        label: '(b)(iii)',
-        marks: '20 Marks',
-        text: 'Deduce the Infinite Taylor Series of $f(x^2) = \\sqrt{1 - x^2}$ and that of $g(x) = \\displaystyle \\int_0^x \\sqrt{1 - t^2}\\,dt$ for $|x| < 1$, mention all conditions required for the deduction.'
-      },
-      {
-        label: '(b)(iv)',
-        marks: '20 Marks',
-        text: 'Combine the Infinite Taylor series of $f(x^2)$ and $g(x)$ to obtain the Infinite Taylor series for $\\sin^{-1} x$ for $|x| < 1$, justify each step.'
+        text: 'Consider the function $f(x) = \\sqrt{1 - x}$ at $a = 0$.',
+        children: [
+          {
+            label: '(i)',
+            marks: '20 Marks',
+            text: 'Find the Taylor polynomial and show that the radius of convergence is 1. Do not show the convergence at the end points of the interval of convergence.'
+          },
+          {
+            label: '(ii)',
+            marks: '20 Marks',
+            text: 'Show that the Integral remainder $R_n(x, 0) \\to 0$ as $n \\to \\infty$ for $0 \\le x < 1$. Assume the same for $-1 < x < 0$ and deduce the infinite Taylor Series $$f(x) = 1 - \\frac{1}{2}x - \\sum_{k=2}^{\\infty} \\frac{(2k - 3)!!}{(2k)!!} x^k \\quad \\text{for } |x| < 1.$$ Here $(2k - 3)!! = (2k - 3)(2k - 1) \\cdots 3 \\cdot 1$ and $(2k)!! = (2k)(2k - 2) \\cdots 4 \\cdot 2$ are the double factorials.'
+          },
+          {
+            label: '(iii)',
+            marks: '20 Marks',
+            text: 'Deduce the Infinite Taylor Series of $f(x^2) = \\sqrt{1 - x^2}$ and that of $g(x) = \\displaystyle \\int_0^x \\sqrt{1 - t^2}\\,dt$ for $|x| < 1$, mention all conditions required for the deduction.'
+          },
+          {
+            label: '(iv)',
+            marks: '20 Marks',
+            text: 'Combine the Infinite Taylor series of $f(x^2)$ and $g(x)$ to obtain the Infinite Taylor series for $\\sin^{-1} x$ for $|x| < 1$, justify each step.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -310,7 +324,7 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Variation of Parameters & ODEs (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on solving ordinary differential equations.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -324,22 +338,24 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(c)',
-        text: 'Solve following differential equations'
-      },
-      {
-        label: '(c)(i)',
-        marks: '15 Marks',
-        text: '$y\' = 2x - 3y + 1,\\; y(1) = 5$'
-      },
-      {
-        label: '(c)(ii)',
-        marks: '10 Marks',
-        text: '$\\displaystyle \\frac{dy}{dx} = 4x^2 - 4xy + y^2 - 7$'
-      },
-      {
-        label: '(c)(iii)',
-        marks: '15 Marks',
-        text: '$\\displaystyle x\\frac{dy}{dx} + y = x^2 y^2$'
+        text: 'Solve following differential equations',
+        children: [
+          {
+            label: '(i)',
+            marks: '15 Marks',
+            text: '$y\' = 2x - 3y + 1,\\; y(1) = 5$'
+          },
+          {
+            label: '(ii)',
+            marks: '10 Marks',
+            text: '$\\displaystyle \\frac{dy}{dx} = 4x^2 - 4xy + y^2 - 7$'
+          },
+          {
+            label: '(iii)',
+            marks: '15 Marks',
+            text: '$\\displaystyle x\\frac{dy}{dx} + y = x^2 y^2$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -360,21 +376,23 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Riemann Integrability & Limit Swap (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on Riemann integrability, Thomae’s function, the Fundamental Theorem of Calculus, and uniform convergence of integrals.',
+    text: '',
     subParts: [
       {
         label: '(a)',
-        text: 'Give an example for each of the following statements. Justify the statement using your example.'
-      },
-      {
-        label: '(a)(i)',
-        marks: '10 Marks',
-        text: 'Riemann integrable function on $[a, b]$ having infinite number of points of discontinuity.'
-      },
-      {
-        label: '(a)(ii)',
-        marks: '10 Marks',
-        text: 'Riemann integrable function on $[a, b]$ which is not monotonic on $[a, b]$.'
+        text: 'Give an example for each of the following statements. Justify the statement using your example.',
+        children: [
+          {
+            label: '(i)',
+            marks: '10 Marks',
+            text: 'Riemann integrable function on $[a, b]$ having infinite number of points of discontinuity.'
+          },
+          {
+            label: '(ii)',
+            marks: '10 Marks',
+            text: 'Riemann integrable function on $[a, b]$ which is not monotonic on $[a, b]$.'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -410,7 +428,7 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Improper Integrals & Inverse Identity (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on improper integrals, integral inequalities, and the inverse-function integration identity.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -419,22 +437,24 @@ export const MA1014_2022_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(b)',
-        text: 'Evaluate the following integrals if they converge.'
-      },
-      {
-        label: '(b)(i)',
-        marks: '10 Marks',
-        text: '$\\displaystyle \\int_0^\\infty e^{-x^{1/6}}\\,dx$'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '10 Marks',
-        text: '$\\displaystyle \\int_0^\\infty \\frac{x^2}{(2x + 3)^{15}}\\,dx$'
-      },
-      {
-        label: '(b)(iii)',
-        marks: '10 Marks',
-        text: '$\\displaystyle \\int_0^1 \\left(\\log \\frac{1}{x}\\right)^9 dx$'
+        text: 'Evaluate the following integrals if they converge.',
+        children: [
+          {
+            label: '(i)',
+            marks: '10 Marks',
+            text: '$\\displaystyle \\int_0^\\infty e^{-x^{1/6}}\\,dx$'
+          },
+          {
+            label: '(ii)',
+            marks: '10 Marks',
+            text: '$\\displaystyle \\int_0^\\infty \\frac{x^2}{(2x + 3)^{15}}\\,dx$'
+          },
+          {
+            label: '(iii)',
+            marks: '10 Marks',
+            text: '$\\displaystyle \\int_0^1 \\left(\\log \\frac{1}{x}\\right)^9 dx$'
+          }
+        ]
       },
       {
         label: '(c)',

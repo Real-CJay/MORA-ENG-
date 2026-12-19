@@ -40,12 +40,13 @@ export interface ExtraDiagramSpec {
 export interface StructuredSubPart {
   label: string;
   marks?: string;
-  text: string;
+  text?: string;
   diagram?: DiagramId;
   diagramLabel?: string;
   diagramAlt?: string;
   givenData?: string[];
   dataTable?: DataTableSpec;
+  children?: StructuredSubPart[];
 }
 
 export interface PlaygroundQuestion {

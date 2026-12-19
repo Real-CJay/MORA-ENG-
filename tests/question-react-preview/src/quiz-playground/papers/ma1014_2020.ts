@@ -13,45 +13,49 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Propositional Logic, Predicates & Proof (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on rules of inference in propositional logic, predicate-logic translation, and formal quantifier proofs.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '40 Marks',
-        text: 'Prove the following valid conclusions from the given premises:'
-      },
-      {
-        label: '(a)(i)',
-        text: 'Show that $\\sim q$ is a valid conclusion from the premises $(\\sim p \\vee q) \\Rightarrow r$, $(s \\vee \\sim q)$, $(\\sim t)$, $(p \\Rightarrow t)$ and $(\\sim p \\wedge r) \\Rightarrow \\sim s$.'
-      },
-      {
-        label: '(a)(ii)',
-        text: 'Show that $\\sim t \\vee w$ is a valid conclusion from the premises $\\sim p \\Rightarrow (r \\wedge (\\sim s))$, $(t \\Rightarrow s)$, $(u \\Rightarrow \\sim p)$, $(\\sim w)$ and $(u \\vee w)$.'
+        text: 'Prove the following valid conclusions from the given premises:',
+        children: [
+          {
+            label: '(i)',
+            text: 'Show that $\\sim q$ is a valid conclusion from the premises $(\\sim p \\vee q) \\Rightarrow r$, $(s \\vee \\sim q)$, $(\\sim t)$, $(p \\Rightarrow t)$ and $(\\sim p \\wedge r) \\Rightarrow \\sim s$.'
+          },
+          {
+            label: '(ii)',
+            text: 'Show that $\\sim t \\vee w$ is a valid conclusion from the premises $\\sim p \\Rightarrow (r \\wedge (\\sim s))$, $(t \\Rightarrow s)$, $(u \\Rightarrow \\sim p)$, $(\\sim w)$ and $(u \\vee w)$.'
+          }
+        ]
       },
       {
         label: '(b)',
         marks: '30 Marks',
-        text: 'Predicates are given below based on universal discourse of people set.<br>$S(x)$ — "$x$ is a student"<br>$M(x)$ — "$x$ smiles"<br>$W(x)$ — "$x$ walks"<br>$T(x)$ — "$x$ talks"<br>Write down the following statements in mathematical form using above predicates.'
-      },
-      {
-        label: '(b)(i)',
-        text: 'Every student smiles.'
-      },
-      {
-        label: '(b)(ii)',
-        text: 'Everyone walks or talks.'
-      },
-      {
-        label: '(b)(iii)',
-        text: 'Every student walks or talks.'
-      },
-      {
-        label: '(b)(iv)',
-        text: 'Every student who walks talks.'
-      },
-      {
-        label: '(b)(v)',
-        text: 'Every student except Pradeep smiles.'
+        text: 'Predicates are given below based on universal discourse of people set.<br>$S(x)$ — "$x$ is a student"<br>$M(x)$ — "$x$ smiles"<br>$W(x)$ — "$x$ walks"<br>$T(x)$ — "$x$ talks"<br>Write down the following statements in mathematical form using above predicates.',
+        children: [
+          {
+            label: '(i)',
+            text: 'Every student smiles.'
+          },
+          {
+            label: '(ii)',
+            text: 'Everyone walks or talks.'
+          },
+          {
+            label: '(iii)',
+            text: 'Every student walks or talks.'
+          },
+          {
+            label: '(iv)',
+            text: 'Every student who walks talks.'
+          },
+          {
+            label: '(v)',
+            text: 'Every student except Pradeep smiles.'
+          }
+        ]
       },
       {
         label: '(c)',
@@ -124,7 +128,7 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Strong Induction, Pigeonhole Principle & Sets (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on mathematical induction, subadditive sequences, the Pigeonhole Principle, and set identities.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -144,15 +148,17 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(d)',
         marks: '20 Marks',
-        text: 'For any two sets $A$ and $B$, show that:'
-      },
-      {
-        label: '(d)(i)',
-        text: '$((B - A)^C \\cap A) - A^C = A$'
-      },
-      {
-        label: '(d)(ii)',
-        text: '$(A \\cap B)^C = A^C \\cup B^C$'
+        text: 'For any two sets $A$ and $B$, show that:',
+        children: [
+          {
+            label: '(i)',
+            text: '$((B - A)^C \\cap A) - A^C = A$'
+          },
+          {
+            label: '(ii)',
+            text: '$(A \\cap B)^C = A^C \\cup B^C$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -209,37 +215,41 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Relations, Boolean Algebra, K-Map & Maxterms (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on binary relations, Boolean algebra simplification, truth tables and Karnaugh maps, and canonical product-of-maxterms forms.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '40 Marks',
-        text: 'Say that two real numbers $x$ and $y$ are approximately equal if they differ by $e = 1/32 = 3.125 \\times 10^{-2}$. That is $$x \\approx y \\iff |x - y| \\le e.$$'
-      },
-      {
-        label: '(a)(i)',
-        text: 'Does the relation satisfy reflexive, symmetric, anti-symmetric and transitive properties? Explain.'
-      },
-      {
-        label: '(a)(ii)',
-        text: 'Write down equivalence class of $4$.'
+        text: 'Say that two real numbers $x$ and $y$ are approximately equal if they differ by $e = 1/32 = 3.125 \\times 10^{-2}$. That is $$x \\approx y \\iff |x - y| \\le e.$$',
+        children: [
+          {
+            label: '(i)',
+            text: 'Does the relation satisfy reflexive, symmetric, anti-symmetric and transitive properties? Explain.'
+          },
+          {
+            label: '(ii)',
+            text: 'Write down equivalence class of $4$.'
+          }
+        ]
       },
       {
         label: '(b)',
         marks: '20 Marks',
-        text: 'Simplify the following expressions by using axioms and theorems of Boolean Algebra:'
-      },
-      {
-        label: '(b)(i)',
-        text: '$xy\' + x(y + z)\' + y(y + z)\'$'
-      },
-      {
-        label: '(b)(ii)',
-        text: '$x\'yz + xy\'z\' + x\'y\'z\' + xy\'z + xyz$'
-      },
-      {
-        label: '(b)(iii)',
-        text: '$(x + y)(x\' + y) * y\'$'
+        text: 'Simplify the following expressions by using axioms and theorems of Boolean Algebra:',
+        children: [
+          {
+            label: '(i)',
+            text: '$xy\' + x(y + z)\' + y(y + z)\'$'
+          },
+          {
+            label: '(ii)',
+            text: '$x\'yz + xy\'z\' + x\'y\'z\' + xy\'z + xyz$'
+          },
+          {
+            label: '(iii)',
+            text: '$(x + y)(x\' + y) * y\'$'
+          }
+        ]
       },
       {
         label: '(c)',
@@ -258,28 +268,32 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
             ['1', '1', '0', '1'],
             ['1', '1', '1', '1']
           ]
-        }
-      },
-      {
-        label: '(c)(i)',
-        text: 'Write down corresponding Boolean expression in sum of products (SOP).'
-      },
-      {
-        label: '(c)(ii)',
-        text: 'Simplify it using Karnaugh map.'
+        },
+        children: [
+          {
+            label: '(i)',
+            text: 'Write down corresponding Boolean expression in sum of products (SOP).'
+          },
+          {
+            label: '(ii)',
+            text: 'Simplify it using Karnaugh map.'
+          }
+        ]
       },
       {
         label: '(d)',
         marks: '20 Marks',
-        text: 'Express the following terms in a product of maxterms:'
-      },
-      {
-        label: '(d)(i)',
-        text: '$xy + x\'z\'$'
-      },
-      {
-        label: '(d)(ii)',
-        text: '$(x\' + y + z)(y\' + z + r\')(x + y\' + z\' + r)$'
+        text: 'Express the following terms in a product of maxterms:',
+        children: [
+          {
+            label: '(i)',
+            text: '$xy + x\'z\'$'
+          },
+          {
+            label: '(ii)',
+            text: '$(x\' + y + z)(y\' + z + r\')(x + y\' + z\' + r)$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -342,7 +356,7 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Infimum Criterion & Continued Fraction for √2 (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on the $\\varepsilon$-characterisation of the infimum and the continued fraction approximation of $\\sqrt{2}$.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -350,19 +364,24 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
         text: 'Let $A$ be a non-empty subset of real numbers and $L$ be a lower bound. Show that $$\\forall \\varepsilon > 0\\; \\exists x \\in A,\\; x - \\varepsilon < L \\implies L = \\inf A.$$'
       },
       {
-        label: '(b)(i)',
-        marks: '20 Marks',
-        text: 'Write continued fraction expansion for $\\sqrt{2}$ and show that the stage $n$ rational approximation $u_n$ satisfies $u_n = \\dfrac{4 + 3u_{n-2}}{3 + 2u_{n-2}}$, $n \\ge 3$.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '30 Marks',
-        text: 'Show that $u_n$ is bounded below by $\\sqrt{2}$ for even $n$.'
-      },
-      {
-        label: '(b)(iii)',
-        marks: '30 Marks',
-        text: 'Show that the infimum of the rational number set $A = \\{u_n \\mid n \\text{ even}\\}$ is not rational.'
+        label: '(b)',
+        children: [
+          {
+            label: '(i)',
+            marks: '20 Marks',
+            text: 'Write continued fraction expansion for $\\sqrt{2}$ and show that the stage $n$ rational approximation $u_n$ satisfies $u_n = \\dfrac{4 + 3u_{n-2}}{3 + 2u_{n-2}}$, $n \\ge 3$.'
+          },
+          {
+            label: '(ii)',
+            marks: '30 Marks',
+            text: 'Show that $u_n$ is bounded below by $\\sqrt{2}$ for even $n$.'
+          },
+          {
+            label: '(iii)',
+            marks: '30 Marks',
+            text: 'Show that the infimum of the rational number set $A = \\{u_n \\mid n \\text{ even}\\}$ is not rational.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -409,7 +428,7 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Floor Property, Density of Q & Infimum (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on the existence of the integer part, the density of rational numbers, and the irrationality of $\\inf((\\sqrt{2}, 2) \\cap \\mathbb{Q})$.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -476,7 +495,7 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Injectivity, Bijections, Composition & Inverses (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on injective images of intersections, bijective compositions, and domain, range, and inverses of $f(x) = 1 + \\frac{1}{1+x}$.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -489,14 +508,19 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
         text: 'Let $f, g$ be bijective functions. If $f \\circ g$ is defined, show that $f \\circ g$ is also a bijection. Also show that $(f \\circ g)^{-1} = g^{-1} \\circ f^{-1}$.'
       },
       {
-        label: '(c)(i)',
-        marks: '20 Marks',
-        text: 'Let $f(x) = 1 + \\dfrac{1}{1 + x}$. Find the maximal (largest possible) domain and range and show that $f$ is one-one. Find the inverse function.'
-      },
-      {
-        label: '(c)(ii)',
-        marks: '30 Marks',
-        text: 'Find a suitable domain and the corresponding range for $f \\circ f$. Show that $f^{-1}(y) = -f(-y)$ and deduce that $(f \\circ f)^{-1}(y) = -(f \\circ f)(-y)$. Find formulas for $(f \\circ f)(x)$ and $(f \\circ f)^{-1}(y)$.'
+        label: '(c)',
+        children: [
+          {
+            label: '(i)',
+            marks: '20 Marks',
+            text: 'Let $f(x) = 1 + \\dfrac{1}{1 + x}$. Find the maximal (largest possible) domain and range and show that $f$ is one-one. Find the inverse function.'
+          },
+          {
+            label: '(ii)',
+            marks: '30 Marks',
+            text: 'Find a suitable domain and the corresponding range for $f \\circ f$. Show that $f^{-1}(y) = -f(-y)$ and deduce that $(f \\circ f)^{-1}(y) = -(f \\circ f)(-y)$. Find formulas for $(f \\circ f)(x)$ and $(f \\circ f)^{-1}(y)$.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -549,7 +573,7 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Work Done, Projections, Angles & Triple Product (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on work done by a constant force, orthogonal vector projection, angles between vectors, and the vector triple product.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -614,7 +638,7 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · 3D Straight Lines & Angles (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on perpendicular lines from a point to a 3D line, collinear points, and the angle between two 3D lines.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -675,7 +699,7 @@ export const MA1014_2020_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Matrix Inverse Method, Row-Echelon Form & Rank (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on solving linear systems via the matrix inverse method, Gaussian elimination to row-echelon form, matrix rank, and system consistency.',
+    text: '',
     subParts: [
       {
         label: '(a)',

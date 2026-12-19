@@ -860,7 +860,7 @@ export const EE1040_MODEL_QUESTIONS: PlaygroundQuestion[] = [
       'After adding 1-phase fan to one phase: $I = 14.6\\text{ A}$, $P = 2.5\\text{ kW}$ (voltage unchanged)',
       'Both fans are inductive loads'
     ],
-    text: 'Section B · Question 1 — Answer all parts (a), (b)(i), (b)(ii), and (c) below regarding three-phase sinusoidal electrical systems.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -868,14 +868,21 @@ export const EE1040_MODEL_QUESTIONS: PlaygroundQuestion[] = [
         text: 'Show that the neutral wire is only optional in a 3-phase balanced linear electrical circuit with a sinusoidal source.'
       },
       {
-        label: '(b)(i)',
-        marks: '12 Marks',
-        text: 'In a 3-phase, 4-wire electrical system, a balanced 3-phase sinusoidal voltage source serves a 3-phase industrial fan. At the load end, phase voltage, line current, and power are measured as 229 V, 10.1 A, 1.8 kW in each phase. When a single-phase fan is added to one of the phases, current and power in that phase are increased to 14.6 A and 2.5 kW respectively. No apparent change in voltage is noticed. Note that fans are inductive loads.\nWhat is the current in the neutral wire?'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '3 Marks',
-        text: 'What is the power factor of the single-phase fan?'
+        label: '(b)',
+        marks: '15 Marks',
+        text: 'In a 3-phase, 4-wire electrical system, a balanced 3-phase sinusoidal voltage source serves a 3-phase industrial fan. At the load end, phase voltage, line current, and power are measured as 229 V, 10.1 A, 1.8 kW in each phase. When a single-phase fan is added to one of the phases, current and power in that phase are increased to 14.6 A and 2.5 kW respectively. No apparent change in voltage is noticed. Note that fans are inductive loads.',
+        children: [
+          {
+            label: '(i)',
+            marks: '12 Marks',
+            text: 'What is the current in the neutral wire?'
+          },
+          {
+            label: '(ii)',
+            marks: '3 Marks',
+            text: 'What is the power factor of the single-phase fan?'
+          }
+        ]
       },
       {
         label: '(c)',

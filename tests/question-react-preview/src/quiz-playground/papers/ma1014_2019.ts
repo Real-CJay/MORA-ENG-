@@ -13,7 +13,7 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Propositional Deduction, Predicate Quantifiers & Validity (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on propositional rules of inference, predicate quantification, logical validity, and formal deduction.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -23,23 +23,25 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(b)',
         marks: '20 Marks',
-        text: 'Suppose $P(a, b)$ is the predicate "$a$ understands $b$" the universe of discourse for $a$ is the set of intake 18 students follow logic and set theory section and the universe of discourse for $b$ is the set of examples in the section lecture notes. Write down the following using predicate form.'
-      },
-      {
-        label: '(b)(i)',
-        text: 'There is at least one student in this class who understands every example in the lecture notes.'
-      },
-      {
-        label: '(b)(ii)',
-        text: 'For every example in the lecture notes there is a student in the class who understands that example.'
-      },
-      {
-        label: '(b)(iii)',
-        text: 'Every student in this class understands at least one example in the notes.'
-      },
-      {
-        label: '(b)(iv)',
-        text: 'There is an example in the notes that every student in this class understands.'
+        text: 'Suppose $P(a, b)$ is the predicate "$a$ understands $b$" the universe of discourse for $a$ is the set of intake 18 students follow logic and set theory section and the universe of discourse for $b$ is the set of examples in the section lecture notes. Write down the following using predicate form.',
+        children: [
+          {
+            label: '(i)',
+            text: 'There is at least one student in this class who understands every example in the lecture notes.'
+          },
+          {
+            label: '(ii)',
+            text: 'For every example in the lecture notes there is a student in the class who understands that example.'
+          },
+          {
+            label: '(iii)',
+            text: 'Every student in this class understands at least one example in the notes.'
+          },
+          {
+            label: '(iv)',
+            text: 'There is an example in the notes that every student in this class understands.'
+          }
+        ]
       },
       {
         label: '(c)',
@@ -106,7 +108,7 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Pigeonhole Principle, Strong Induction, Parity & Set Identities (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on the pigeonhole principle, the second principle of mathematical induction, proof/disproof, and set identities.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -169,20 +171,22 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Equivalence Relations, Boolean Algebra & Karnaugh Map (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(e) on equivalence relations, Boolean algebra axioms and De Morgan\'s laws, algebraic simplification, and Karnaugh map minimization.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '20 Marks',
-        text: 'Let $A = \\mathbb{N} \\times \\mathbb{N}$. Define the binary relation $R$ on $A$ as follows: $${}_{(a,b)}R_{(c,d)} \\Leftrightarrow a + d = b + c.$$'
-      },
-      {
-        label: '(a)(i)',
-        text: 'Show that $R$ is an equivalence relation.'
-      },
-      {
-        label: '(a)(ii)',
-        text: 'List five elements in $[(1, 1)]$.'
+        text: 'Let $A = \\mathbb{N} \\times \\mathbb{N}$. Define the binary relation $R$ on $A$ as follows: $${}_{(a,b)}R_{(c,d)} \\Leftrightarrow a + d = b + c.$$',
+        children: [
+          {
+            label: '(i)',
+            text: 'Show that $R$ is an equivalence relation.'
+          },
+          {
+            label: '(ii)',
+            text: 'List five elements in $[(1, 1)]$.'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -197,19 +201,21 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(d)',
         marks: '30 Marks',
-        text: 'Simplify to the smallest form the following Boolean expressions by stating relevant Boolean axioms and theorems.'
-      },
-      {
-        label: '(d)(i)',
-        text: '$(x * y)\' * (x\' + y) * (y\' + y)$'
-      },
-      {
-        label: '(d)(ii)',
-        text: '$(x + y) * (x * z + x * z\') + x * y + y$'
-      },
-      {
-        label: '(d)(iii)',
-        text: '$x\' * (x + y) + (y + x * x) * (x + y\')$'
+        text: 'Simplify to the smallest form the following Boolean expressions by stating relevant Boolean axioms and theorems.',
+        children: [
+          {
+            label: '(i)',
+            text: '$(x * y)\' * (x\' + y) * (y\' + y)$'
+          },
+          {
+            label: '(ii)',
+            text: '$(x + y) * (x * z + x * z\') + x * y + y$'
+          },
+          {
+            label: '(iii)',
+            text: '$x\' * (x + y) + (y + x * x) * (x + y\')$'
+          }
+        ]
       },
       {
         label: '(e)',
@@ -278,21 +284,23 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Suprema/Infima, Injectivity & Product Limit Proof (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on suprema and infima of subsets, characterizing one-to-one functions via set intersections, and the $\\varepsilon$–$\\delta$ proof of the product rule for limits.',
+    text: '',
     subParts: [
       {
         label: '(a)',
-        text: 'Let $A$ and $B$ be two non-empty bounded subsets of $\\mathbb{R}$ with the property $A \\subseteq B$. Prove the followings,'
-      },
-      {
-        label: '(a)(i)',
-        marks: '10 Marks',
-        text: '$\\sup A \\le \\sup B$'
-      },
-      {
-        label: '(a)(ii)',
-        marks: '10 Marks',
-        text: '$\\inf B \\le \\inf A$'
+        text: 'Let $A$ and $B$ be two non-empty bounded subsets of $\\mathbb{R}$ with the property $A \\subseteq B$. Prove the followings,',
+        children: [
+          {
+            label: '(i)',
+            marks: '10 Marks',
+            text: '$\\sup A \\le \\sup B$'
+          },
+          {
+            label: '(ii)',
+            marks: '10 Marks',
+            text: '$\\inf B \\le \\inf A$'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -343,7 +351,7 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Continuity, Non-Differentiability & Mean Value Theorem (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on continuity of sums, continuity and non-differentiability of a piecewise function (without one-sided derivatives), and the Mean Value Theorem.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -352,17 +360,19 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(b)',
-        text: 'Let $$f(x) = \\begin{cases} 2x + 3, & x \\le 1 \\\\ x^2 - 2x + 6, & x > 1 \\end{cases}$$'
-      },
-      {
-        label: '(b)(i)',
-        marks: '20 Marks',
-        text: 'Prove that $f$ is continuous at $x = 1$.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '35 Marks',
-        text: 'Prove that $f$ is not differentiable at $x = 1$.<br>As one sided derivatives were not discussed this semester, using such derivatives are not allowed.'
+        text: 'Let $$f(x) = \\begin{cases} 2x + 3, & x \\le 1 \\\\ x^2 - 2x + 6, & x > 1 \\end{cases}$$',
+        children: [
+          {
+            label: '(i)',
+            marks: '20 Marks',
+            text: 'Prove that $f$ is continuous at $x = 1$.'
+          },
+          {
+            label: '(ii)',
+            marks: '35 Marks',
+            text: 'Prove that $f$ is not differentiable at $x = 1$.<br>As one sided derivatives were not discussed this semester, using such derivatives are not allowed.'
+          }
+        ]
       },
       {
         label: '(c)',
@@ -418,7 +428,7 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Exponential-Dominance Limit, Monotone Sequences & Series Tests (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on exponential growth limits, boundedness and convergence of partial sums of $\\sum 1/n^2$, and convergence tests for infinite series.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -432,17 +442,19 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(c)',
-        text: 'Discuss the convergence of the following series.'
-      },
-      {
-        label: '(c)(i)',
-        marks: '15 Marks',
-        text: '$\\displaystyle \\sum_{n=2}^{\\infty} \\frac{1}{n^l - n^m} \\qquad \\text{where } l, m \\in \\mathbb{Q} \\text{ and } l > m > 1.$'
-      },
-      {
-        label: '(c)(ii)',
-        marks: '25 Marks',
-        text: '$\\displaystyle \\sum_{n=1}^{\\infty} \\frac{n!}{n^n}$'
+        text: 'Discuss the convergence of the following series.',
+        children: [
+          {
+            label: '(i)',
+            marks: '15 Marks',
+            text: '$\\displaystyle \\sum_{n=2}^{\\infty} \\frac{1}{n^l - n^m} \\qquad \\text{where } l, m \\in \\mathbb{Q} \\text{ and } l > m > 1.$'
+          },
+          {
+            label: '(ii)',
+            marks: '25 Marks',
+            text: '$\\displaystyle \\sum_{n=1}^{\\infty} \\frac{n!}{n^n}$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -491,7 +503,7 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Elementary Row Operations, Matrix Inverse, Linear System & Nilpotent Matrix (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on elementary row operations, Gauss–Jordan matrix inversion, solving a linear system, and powers of a nilpotent matrix.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -551,49 +563,53 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Coplanar Points, Parallel & Intersecting 3D Lines, Planes & Angles (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on 3D position vectors, coplanarity, parallel and intersecting lines, planes, normal lines, and the angle between two lines.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '50 Marks',
-        text: 'The position vectors measured relative to the origin $O$, of four points $A, B, C,$ and $D$ are given by $4\\underline{i} + 5\\underline{j} + \\underline{k}$, $-3\\underline{i} + \\underline{k}$, $3\\underline{i} + 9\\underline{j} + 4\\underline{k}$, $-4\\underline{i} + 4\\underline{j} + 4\\underline{k}$, respectively.'
-      },
-      {
-        label: '(a)(i)',
-        text: 'Write down the vectors $\\overrightarrow{AB},\\; \\overrightarrow{AC},\\; \\overrightarrow{AD}$ in terms of $\\underline{i}, \\underline{j}, \\underline{k}$.'
-      },
-      {
-        label: '(a)(ii)',
-        text: 'Prove that the points $A, B, C,$ and $D$ lie in the same plane.'
-      },
-      {
-        label: '(a)(iii)',
-        text: 'Find an equation of the plane passes through lines $AB$ and $CD$.'
-      },
-      {
-        label: '(a)(iv)',
-        text: 'Find also the shortest distance between two lines $AB$ and $CD$.'
+        text: 'The position vectors measured relative to the origin $O$, of four points $A, B, C,$ and $D$ are given by $4\\underline{i} + 5\\underline{j} + \\underline{k}$, $-3\\underline{i} + \\underline{k}$, $3\\underline{i} + 9\\underline{j} + 4\\underline{k}$, $-4\\underline{i} + 4\\underline{j} + 4\\underline{k}$, respectively.',
+        children: [
+          {
+            label: '(i)',
+            text: 'Write down the vectors $\\overrightarrow{AB},\\; \\overrightarrow{AC},\\; \\overrightarrow{AD}$ in terms of $\\underline{i}, \\underline{j}, \\underline{k}$.'
+          },
+          {
+            label: '(ii)',
+            text: 'Prove that the points $A, B, C,$ and $D$ lie in the same plane.'
+          },
+          {
+            label: '(iii)',
+            text: 'Find an equation of the plane passes through lines $AB$ and $CD$.'
+          },
+          {
+            label: '(iv)',
+            text: 'Find also the shortest distance between two lines $AB$ and $CD$.'
+          }
+        ]
       },
       {
         label: '(b)',
         marks: '50 Marks',
-        text: 'Answer sub-parts (i)–(iv) on intersecting 3D lines, planes, normal lines, and angles between lines.'
-      },
-      {
-        label: '(b)(i)',
-        text: 'Prove that the lines $\\dfrac{x+1}{-3} = \\dfrac{y-3}{2} = \\dfrac{z+2}{1}$ and $\\dfrac{x}{1} = \\dfrac{y-7}{-3} = \\dfrac{z+7}{2}$ intersect.'
-      },
-      {
-        label: '(b)(ii)',
-        text: 'Find the coordinates of the point of intersection and the equation of plane containing them.'
-      },
-      {
-        label: '(b)(iii)',
-        text: 'Find equation of line passes through the point of intersection found in (ii) which is normal to the above plane.'
-      },
-      {
-        label: '(b)(iv)',
-        text: 'Find the angle between the lines $\\dfrac{x+1}{2} = \\dfrac{2y-1}{3} = \\dfrac{4-z}{-1}$ and $\\dfrac{3x-5}{3} = \\dfrac{y+2}{0} = \\dfrac{4z-1}{3}$.'
+        text: 'Answer sub-parts (i)–(iv) on intersecting 3D lines, planes, normal lines, and angles between lines.',
+        children: [
+          {
+            label: '(i)',
+            text: 'Prove that the lines $\\dfrac{x+1}{-3} = \\dfrac{y-3}{2} = \\dfrac{z+2}{1}$ and $\\dfrac{x}{1} = \\dfrac{y-7}{-3} = \\dfrac{z+7}{2}$ intersect.'
+          },
+          {
+            label: '(ii)',
+            text: 'Find the coordinates of the point of intersection and the equation of plane containing them.'
+          },
+          {
+            label: '(iii)',
+            text: 'Find equation of line passes through the point of intersection found in (ii) which is normal to the above plane.'
+          },
+          {
+            label: '(iv)',
+            text: 'Find the angle between the lines $\\dfrac{x+1}{2} = \\dfrac{2y-1}{3} = \\dfrac{4-z}{-1}$ and $\\dfrac{3x-5}{3} = \\dfrac{y+2}{0} = \\dfrac{4z-1}{3}$.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -640,7 +656,7 @@ export const MA1014_2019_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Newton Power Sums & Determinant Identities (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on symmetric power sums of roots of a depressed cubic and proving a $4 \\times 4$ determinant identity.',
+    text: '',
     subParts: [
       {
         label: '(a)',

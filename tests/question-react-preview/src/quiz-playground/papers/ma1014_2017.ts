@@ -13,33 +13,37 @@ export const MA1014_2017_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Propositional Logic, Arguments & Predicates (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on propositional inference, validity of arguments, predicate logic symbolization, and logical equivalences.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '20 Marks',
-        text: 'Establish the validity of each conclusion from the given premises.'
-      },
-      {
-        label: '(a)(i)',
-        text: 'Show that $a \\Rightarrow b$ is a valid conclusion from the premises $a \\Rightarrow (b \\lor r),\\; {\\sim}r$.'
-      },
-      {
-        label: '(a)(ii)',
-        text: 'Show that $r$ is a valid conclusion from the premises $$a \\Rightarrow (b \\lor r), \\quad (a \\Rightarrow b) \\Rightarrow c, \\quad {\\sim}(c \\lor r).$$'
+        text: 'Establish the validity of each conclusion from the given premises.',
+        children: [
+          {
+            label: '(i)',
+            text: 'Show that $a \\Rightarrow b$ is a valid conclusion from the premises $a \\Rightarrow (b \\lor r),\\; {\\sim}r$.'
+          },
+          {
+            label: '(ii)',
+            text: 'Show that $r$ is a valid conclusion from the premises $$a \\Rightarrow (b \\lor r), \\quad (a \\Rightarrow b) \\Rightarrow c, \\quad {\\sim}(c \\lor r).$$'
+          }
+        ]
       },
       {
         label: '(b)',
         marks: '30 Marks',
-        text: 'Prove or disprove the following arguments.'
-      },
-      {
-        label: '(b)(i)',
-        text: 'If $2 + 3 \\neq 5$ then either $2 \\times 3 = 7$ or $2 \\times 3 = 5$. But $2 + 3 = 5$ if and only if $6 = 7$. Yet $6 \\neq 7$ and $2 \\times 3 \\neq 7$. Hence $2 \\times 3 = 5$.'
-      },
-      {
-        label: '(b)(ii)',
-        text: 'Sita had money. If she bought a house then she had money. Therefore Sita brought a house.'
+        text: 'Prove or disprove the following arguments.',
+        children: [
+          {
+            label: '(i)',
+            text: 'If $2 + 3 \\neq 5$ then either $2 \\times 3 = 7$ or $2 \\times 3 = 5$. But $2 + 3 = 5$ if and only if $6 = 7$. Yet $6 \\neq 7$ and $2 \\times 3 \\neq 7$. Hence $2 \\times 3 = 5$.'
+          },
+          {
+            label: '(ii)',
+            text: 'Sita had money. If she bought a house then she had money. Therefore Sita brought a house.'
+          }
+        ]
       },
       {
         label: '(c)',
@@ -49,15 +53,17 @@ export const MA1014_2017_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(d)',
         marks: '20 Marks',
-        text: 'Show the following pair of statements are equivalent.'
-      },
-      {
-        label: '(d)(i)',
-        text: '$$\\bigl((n = 6)\\,\\text{OR}\\,(a > 4)\\bigr)\\,\\text{AND}\\,(x = 1)$$ $$\\bigl((n = 6)\\,\\text{AND}\\,(x = 1)\\bigr)\\,\\text{OR}\\,\\bigl((a > 4)\\,\\text{AND}\\,(x = 1)\\bigr)$$'
-      },
-      {
-        label: '(d)(ii)',
-        text: '$$\\text{NOT}\\bigl((n = 6)\\,\\text{AND}\\,(a \\le 4)\\bigr)$$ $$\\bigl((n \\neq 6)\\,\\text{OR}\\,(a > 4)\\bigr)$$'
+        text: 'Show the following pair of statements are equivalent.',
+        children: [
+          {
+            label: '(i)',
+            text: '$$\\bigl((n = 6)\\,\\text{OR}\\,(a > 4)\\bigr)\\,\\text{AND}\\,(x = 1)$$ $$\\bigl((n = 6)\\,\\text{AND}\\,(x = 1)\\bigr)\\,\\text{OR}\\,\\bigl((a > 4)\\,\\text{AND}\\,(x = 1)\\bigr)$$'
+          },
+          {
+            label: '(ii)',
+            text: '$$\\text{NOT}\\bigl((n = 6)\\,\\text{AND}\\,(a \\le 4)\\bigr)$$ $$\\bigl((n \\neq 6)\\,\\text{OR}\\,(a > 4)\\bigr)$$'
+          }
+        ]
       }
     ],
     opts: [],
@@ -126,24 +132,26 @@ export const MA1014_2017_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Set Theory, Pigeonhole Principle & Induction (90 Marks Printed)',
     kind: 'structured',
     marks: '90 Marks',
-    text: 'Answer parts (a)–(d) on set identities, the Pigeonhole Principle, and mathematical induction.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '20 Marks',
-        text: 'Prove the following stating reasons of each step.'
-      },
-      {
-        label: '(a)(i)',
-        text: '$(\\overline{B - A} \\cap A) - \\overline{A} = A$'
-      },
-      {
-        label: '(a)(ii)',
-        text: '$A \\cap (B - A) = \\emptyset$'
-      },
-      {
-        label: '(a)(iii)',
-        text: '$\\overline{A \\cap B} = \\overline{A} \\cup \\overline{B}$'
+        text: 'Prove the following stating reasons of each step.',
+        children: [
+          {
+            label: '(i)',
+            text: '$(\\overline{B - A} \\cap A) - \\overline{A} = A$'
+          },
+          {
+            label: '(ii)',
+            text: '$A \\cap (B - A) = \\emptyset$'
+          },
+          {
+            label: '(iii)',
+            text: '$\\overline{A \\cap B} = \\overline{A} \\cup \\overline{B}$'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -153,19 +161,21 @@ export const MA1014_2017_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(c)',
         marks: '20 Marks',
-        text: 'Answer the following on the First Principle of Mathematical Induction.'
-      },
-      {
-        label: '(c)(i)',
-        text: 'State and prove first principle of mathematical induction.'
-      },
-      {
-        label: '(c)(ii)',
-        text: 'Explain why the first condition of mathematical induction important for your proof.'
-      },
-      {
-        label: '(c)(iii)',
-        text: 'Explain why the second condition of mathematical induction important for your proof.'
+        text: 'Answer the following on the First Principle of Mathematical Induction.',
+        children: [
+          {
+            label: '(i)',
+            text: 'State and prove first principle of mathematical induction.'
+          },
+          {
+            label: '(ii)',
+            text: 'Explain why the first condition of mathematical induction important for your proof.'
+          },
+          {
+            label: '(iii)',
+            text: 'Explain why the second condition of mathematical induction important for your proof.'
+          }
+        ]
       },
       {
         label: '(d)',
@@ -210,66 +220,74 @@ export const MA1014_2017_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Boolean Algebra, Logic Circuits & Equivalence Relations (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on Boolean algebra simplification, logic circuit diagrams, and equivalence relations.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '20 Marks',
-        text: 'Simplify each expression by state and using axioms and theorems.'
-      },
-      {
-        label: '(a)(i)',
-        text: '$x\' * (x * y * z * w)\'$'
-      },
-      {
-        label: '(a)(ii)',
-        text: '$x\' + y\' + x * y * z\'$'
-      },
-      {
-        label: '(a)(iii)',
-        text: '$y + y * y\'$'
+        text: 'Simplify each expression by state and using axioms and theorems.',
+        children: [
+          {
+            label: '(i)',
+            text: '$x\' * (x * y * z * w)\'$'
+          },
+          {
+            label: '(ii)',
+            text: '$x\' + y\' + x * y * z\'$'
+          },
+          {
+            label: '(iii)',
+            text: '$y + y * y\'$'
+          }
+        ]
       },
       {
         label: '(b)',
         marks: '30 Marks',
-        text: 'The Boolean expression is given $$((x * y\')\' + (x\' * z)\') * (x\'(y * z)\').$$'
-      },
-      {
-        label: '(b)(i)',
-        text: 'Draw circuit diagram of the expression.'
-      },
-      {
-        label: '(b)(ii)',
-        text: 'Simplify it to the shortest form using axioms and theorems.'
-      },
-      {
-        label: '(b)(iii)',
-        text: 'Draw circuit diagram for the simplified expression.'
+        text: 'The Boolean expression is given $$((x * y\')\' + (x\' * z)\') * (x\'(y * z)\').$$',
+        children: [
+          {
+            label: '(i)',
+            text: 'Draw circuit diagram of the expression.'
+          },
+          {
+            label: '(ii)',
+            text: 'Simplify it to the shortest form using axioms and theorems.'
+          },
+          {
+            label: '(iii)',
+            text: 'Draw circuit diagram for the simplified expression.'
+          }
+        ]
       },
       {
         label: '(c)',
         marks: '20 Marks',
-        text: 'Let $R$ be an equivalence relation on the set $S$. For any $a, b$ in $S$ show that:'
-      },
-      {
-        label: '(c)(i)',
-        text: '$[a] = [b] \\iff {}_a R_b$'
-      },
-      {
-        label: '(c)(ii)',
-        text: '$[a] = [b] \\iff [a] \\cap [b] \\neq \\emptyset$'
+        text: 'Let $R$ be an equivalence relation on the set $S$. For any $a, b$ in $S$ show that:',
+        children: [
+          {
+            label: '(i)',
+            text: '$[a] = [b] \\iff {}_a R_b$'
+          },
+          {
+            label: '(ii)',
+            text: '$[a] = [b] \\iff [a] \\cap [b] \\neq \\emptyset$'
+          }
+        ]
       },
       {
         label: '(d)',
-        text: 'Define relation $R$ on $\\mathbb{R} \\times \\mathbb{R}$ such that $${}_{(x, y)} R_{(u, v)} \\iff x^2 + y^2 = u^2 + v^2.$$'
-      },
-      {
-        label: '(d)(i)',
-        text: 'Show $R$ is an equivalence relation.'
-      },
-      {
-        label: '(d)(ii)',
-        text: 'Find equivalence classes of $(0, 0)$, $(0, 1)$ and $(2, 3)$.'
+        text: 'Define relation $R$ on $\\mathbb{R} \\times \\mathbb{R}$ such that $${}_{(x, y)} R_{(u, v)} \\iff x^2 + y^2 = u^2 + v^2.$$',
+        children: [
+          {
+            label: '(i)',
+            text: 'Show $R$ is an equivalence relation.'
+          },
+          {
+            label: '(ii)',
+            text: 'Find equivalence classes of $(0, 0)$, $(0, 1)$ and $(2, 3)$.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -323,7 +341,7 @@ export const MA1014_2017_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Suprema, Darboux\'s Theorem, Chain Rule & Recursive Sequences (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(d) on bounded sets of integers, Darboux\'s theorem, Carathéodory\'s differentiability characterization, and recursive sequences.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -491,17 +509,22 @@ export const MA1014_2017_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · 3D Lines, Point-to-Line Distance & Line-Plane Angle (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on vector and parametric equations of lines, point-to-line distance, and the angle between a line and a plane.',
+    text: '',
     subParts: [
       {
-        label: '(a)(i)',
-        marks: '30 + 10 Marks',
-        text: 'Find the vector equation of the line that goes through the point $(6, -2, 1)$ and is perpendicular to both $\\langle x, y, z \\rangle = \\langle 1, 4, -2 \\rangle + t\\langle 3, -1, 1 \\rangle$ and $\\langle x, y, z \\rangle = \\langle 9, 5, -3 \\rangle + s\\langle 1, -3, 7 \\rangle$ where $t$ and $s$ are parameters. <em>[30 Marks]</em><br>Hence obtain parametric equations of the line. <em>[10 Marks]</em>'
-      },
-      {
-        label: '(a)(ii)',
-        marks: '20 Marks',
-        text: 'Find the distance to the point $(1, -2, 1)$ from the line $$\\frac{x - 3}{3} = \\frac{y - 4}{-1} = \\frac{z - 3}{1}.$$'
+        label: '(a)',
+        children: [
+          {
+            label: '(i)',
+            marks: '30 + 10 Marks',
+            text: 'Find the vector equation of the line that goes through the point $(6, -2, 1)$ and is perpendicular to both $\\langle x, y, z \\rangle = \\langle 1, 4, -2 \\rangle + t\\langle 3, -1, 1 \\rangle$ and $\\langle x, y, z \\rangle = \\langle 9, 5, -3 \\rangle + s\\langle 1, -3, 7 \\rangle$ where $t$ and $s$ are parameters. <em>[30 Marks]</em><br>Hence obtain parametric equations of the line. <em>[10 Marks]</em>'
+          },
+          {
+            label: '(ii)',
+            marks: '20 Marks',
+            text: 'Find the distance to the point $(1, -2, 1)$ from the line $$\\frac{x - 3}{3} = \\frac{y - 4}{-1} = \\frac{z - 3}{1}.$$'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -540,7 +563,7 @@ export const MA1014_2017_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Planes, Dihedral Angle & Line of Intersection (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on equations of planes, the acute angle between two planes, and their line of intersection.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -548,14 +571,19 @@ export const MA1014_2017_QUESTIONS: PlaygroundQuestion[] = [
         text: 'Obtain the vector equation of the plane containing the lines $$\\underline{r} = \\langle 0, 3, -5 \\rangle + t\\langle 6, -2, -1 \\rangle \\quad \\text{and} \\quad \\underline{r} = \\langle 1, 7, -4 \\rangle + s\\langle 1, -3, 3 \\rangle$$ where $t$ and $s$ are parameters.'
       },
       {
-        label: '(b)(i)',
-        marks: '30 Marks',
-        text: 'The planes $\\pi_1$ and $\\pi_2$ have Cartesian equations $x - 2y - z = 1$ and $x + 3y + z = 6$ respectively. Find the acute angle between $\\pi_1$ and $\\pi_2$.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '30 Marks',
-        text: 'Show that $\\pi_1$ and $\\pi_2$ intersect along the line $\\underline{r} = \\langle 0, 7, -15 \\rangle + t\\langle 1, -2, 5 \\rangle$ where $t$ is a parameter.'
+        label: '(b)',
+        children: [
+          {
+            label: '(i)',
+            marks: '30 Marks',
+            text: 'The planes $\\pi_1$ and $\\pi_2$ have Cartesian equations $x - 2y - z = 1$ and $x + 3y + z = 6$ respectively. Find the acute angle between $\\pi_1$ and $\\pi_2$.'
+          },
+          {
+            label: '(ii)',
+            marks: '30 Marks',
+            text: 'Show that $\\pi_1$ and $\\pi_2$ intersect along the line $\\underline{r} = \\langle 0, 7, -15 \\rangle + t\\langle 1, -2, 5 \\rangle$ where $t$ is a parameter.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -591,27 +619,37 @@ export const MA1014_2017_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Determinants, Consistency, Matrix Inverse & Linear Systems (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on determinants by row/column operations, consistency of linear systems, matrix inverses, and solution classification.',
+    text: '',
     subParts: [
       {
-        label: '(a)(i)',
-        marks: '20 Marks',
-        text: 'Let $a, b, c$ be three numbers such that $a + b + c = 0$. Using row or column operations find the determinant of the following matrix. $$\\begin{pmatrix} b + c & a + c & a + b \\\\ a & b & c \\\\ 1 & 1 & 1 \\end{pmatrix}$$'
+        label: '(a)',
+        children: [
+          {
+            label: '(i)',
+            marks: '20 Marks',
+            text: 'Let $a, b, c$ be three numbers such that $a + b + c = 0$. Using row or column operations find the determinant of the following matrix. $$\\begin{pmatrix} b + c & a + c & a + b \\\\ a & b & c \\\\ 1 & 1 & 1 \\end{pmatrix}$$'
+          },
+          {
+            label: '(ii)',
+            marks: '30 Marks',
+            text: 'Determine conditions on $b_1, b_2$ and $b_3$ in order for the following system to be consistent. $$\\begin{aligned} x_1 + 3x_2 - 2x_3 &= b_1 \\\\ -x_1 - 5x_2 + 3x_3 &= b_2 \\\\ 2x_1 - 8x_2 + 3x_3 &= b_3 \\end{aligned}$$'
+          }
+        ]
       },
       {
-        label: '(a)(ii)',
-        marks: '30 Marks',
-        text: 'Determine conditions on $b_1, b_2$ and $b_3$ in order for the following system to be consistent. $$\\begin{aligned} x_1 + 3x_2 - 2x_3 &= b_1 \\\\ -x_1 - 5x_2 + 3x_3 &= b_2 \\\\ 2x_1 - 8x_2 + 3x_3 &= b_3 \\end{aligned}$$'
-      },
-      {
-        label: '(b)(i)',
-        marks: '25 Marks',
-        text: 'If $A = \\begin{pmatrix} 1 & 2 & 1 \\\\ 2 & 1 & 3 \\\\ 3 & 4 & 3 \\end{pmatrix}$ then find $A^{-1}$.<br>Hence find the solution of the following system in terms of $\\lambda$. $$\\begin{aligned} x + 2y + z &= 8 \\\\ 2x + y + 3z &= 13 \\\\ 3x + 4y + 3z &= \\lambda \\end{aligned}$$'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '25 Marks',
-        text: 'Determine the values of $\\mu$ for which the following system of equations $$\\begin{aligned} x + 2y + z &= 8 \\\\ 2x + y + 3z &= 13 \\\\ 3x + 4y + \\frac{11}{3}z &= \\mu \\end{aligned}$$ has an infinite number of solutions or no solutions.'
+        label: '(b)',
+        children: [
+          {
+            label: '(i)',
+            marks: '25 Marks',
+            text: 'If $A = \\begin{pmatrix} 1 & 2 & 1 \\\\ 2 & 1 & 3 \\\\ 3 & 4 & 3 \\end{pmatrix}$ then find $A^{-1}$.<br>Hence find the solution of the following system in terms of $\\lambda$. $$\\begin{aligned} x + 2y + z &= 8 \\\\ 2x + y + 3z &= 13 \\\\ 3x + 4y + 3z &= \\lambda \\end{aligned}$$'
+          },
+          {
+            label: '(ii)',
+            marks: '25 Marks',
+            text: 'Determine the values of $\\mu$ for which the following system of equations $$\\begin{aligned} x + 2y + z &= 8 \\\\ 2x + y + 3z &= 13 \\\\ 3x + 4y + \\frac{11}{3}z &= \\mu \\end{aligned}$$ has an infinite number of solutions or no solutions.'
+          }
+        ]
       }
     ],
     opts: [],

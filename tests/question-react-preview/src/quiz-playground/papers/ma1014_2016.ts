@@ -13,24 +13,26 @@ export const MA1014_2016_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Propositional & Predicate Logic Proofs (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(e) on logical equivalences, tautologies, quantifier inference, propositional deduction, and predicate logic validity.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '30 Marks',
-        text: 'Show the following logical equivalences without using truth tables.'
-      },
-      {
-        label: '(a)(i)',
-        text: '$(p \\Rightarrow r) \\lor (q \\Rightarrow r) \\equiv (p \\land q) \\Rightarrow r$'
-      },
-      {
-        label: '(a)(ii)',
-        text: '${\\sim}(p \\Leftrightarrow q) \\equiv p \\Leftrightarrow {\\sim}q$'
-      },
-      {
-        label: '(a)(iii)',
-        text: '${\\sim}(p \\Rightarrow q) \\equiv (p \\land {\\sim}q)$'
+        text: 'Show the following logical equivalences without using truth tables.',
+        children: [
+          {
+            label: '(i)',
+            text: '$(p \\Rightarrow r) \\lor (q \\Rightarrow r) \\equiv (p \\land q) \\Rightarrow r$'
+          },
+          {
+            label: '(ii)',
+            text: '${\\sim}(p \\Leftrightarrow q) \\equiv p \\Leftrightarrow {\\sim}q$'
+          },
+          {
+            label: '(iii)',
+            text: '${\\sim}(p \\Rightarrow q) \\equiv (p \\land {\\sim}q)$'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -102,28 +104,30 @@ export const MA1014_2016_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Relations, Partitions, Sets, Strong Induction & Divisibility (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(e) on properties of binary relations, equivalence class partitions, set inclusion, mathematical induction, and integer divisibility.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '20 Marks',
-        text: 'For $a, b \\in \\mathbb{R}$ define ${}_a R_b$ to mean that $|a - b| < 5$. Prove or disprove each of the statements below:'
-      },
-      {
-        label: '(a)(i)',
-        text: '$R$ is reflexive.'
-      },
-      {
-        label: '(a)(ii)',
-        text: '$R$ is symmetric.'
-      },
-      {
-        label: '(a)(iii)',
-        text: '$R$ is transitive.'
-      },
-      {
-        label: '(a)(iv)',
-        text: '$R$ is anti-symmetric.'
+        text: 'For $a, b \\in \\mathbb{R}$ define ${}_a R_b$ to mean that $|a - b| < 5$. Prove or disprove each of the statements below:',
+        children: [
+          {
+            label: '(i)',
+            text: '$R$ is reflexive.'
+          },
+          {
+            label: '(ii)',
+            text: '$R$ is symmetric.'
+          },
+          {
+            label: '(iii)',
+            text: '$R$ is transitive.'
+          },
+          {
+            label: '(iv)',
+            text: '$R$ is anti-symmetric.'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -138,15 +142,17 @@ export const MA1014_2016_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(d)',
         marks: '30 Marks',
-        text: 'Let $x \\in \\mathbb{R}$ (with $x \\neq 0$).'
-      },
-      {
-        label: '(d)(i)',
-        text: 'Show that $\\left(x + \\dfrac{1}{x}\\right)\\left(x^n + \\dfrac{1}{x^n}\\right) = x^{n+1} + \\dfrac{1}{x^{n+1}} + x^{n-1} + \\dfrac{1}{x^{n-1}}$ for all $n \\in \\mathbb{N}$.'
-      },
-      {
-        label: '(d)(ii)',
-        text: 'Show that if $x + \\dfrac{1}{x}$ is an integer then $x^n + \\dfrac{1}{x^n}$ is an integer for all $n \\in \\mathbb{N}$.'
+        text: 'Let $x \\in \\mathbb{R}$ (with $x \\neq 0$).',
+        children: [
+          {
+            label: '(i)',
+            text: 'Show that $\\left(x + \\dfrac{1}{x}\\right)\\left(x^n + \\dfrac{1}{x^n}\\right) = x^{n+1} + \\dfrac{1}{x^{n+1}} + x^{n-1} + \\dfrac{1}{x^{n-1}}$ for all $n \\in \\mathbb{N}$.'
+          },
+          {
+            label: '(ii)',
+            text: 'Show that if $x + \\dfrac{1}{x}$ is an integer then $x^n + \\dfrac{1}{x^n}$ is an integer for all $n \\in \\mathbb{N}$.'
+          }
+        ]
       },
       {
         label: '(e)',
@@ -201,7 +207,7 @@ export const MA1014_2016_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Boolean Algebra, Logic Circuits & Pigeonhole Principle (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(e) on Boolean algebra axioms, De Morgan\'s laws, algebraic simplification, sum-of-minterms truth-table synthesis, and the Pigeonhole Principle.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -216,19 +222,21 @@ export const MA1014_2016_QUESTIONS: PlaygroundQuestion[] = [
       {
         label: '(c)',
         marks: '30 Marks',
-        text: 'Simplify the following Boolean expressions by stating relevant Boolean axioms and theorems.'
-      },
-      {
-        label: '(c)(i)',
-        text: '$(x * y)\' * (x\' + y) * (y\' + y)$'
-      },
-      {
-        label: '(c)(ii)',
-        text: '$(x + y) * (x * z + x * z\') + x * y + y$'
-      },
-      {
-        label: '(c)(iii)',
-        text: '$x\' * (x + y) + (y + x * x) * (x + y\')$'
+        text: 'Simplify the following Boolean expressions by stating relevant Boolean axioms and theorems.',
+        children: [
+          {
+            label: '(i)',
+            text: '$(x * y)\' * (x\' + y) * (y\' + y)$'
+          },
+          {
+            label: '(ii)',
+            text: '$(x + y) * (x * z + x * z\') + x * y + y$'
+          },
+          {
+            label: '(iii)',
+            text: '$x\' * (x + y) + (y + x * x) * (x + y\')$'
+          }
+        ]
       },
       {
         label: '(d)',
@@ -247,19 +255,21 @@ export const MA1014_2016_QUESTIONS: PlaygroundQuestion[] = [
             ['1', '1', '0', '1'],
             ['1', '1', '1', '1']
           ]
-        }
-      },
-      {
-        label: '(d)(i)',
-        text: 'Find out corresponding Boolean expression in term of sum of minterms.'
-      },
-      {
-        label: '(d)(ii)',
-        text: 'Draw the circuit diagram of the Boolean expression.'
-      },
-      {
-        label: '(d)(iii)',
-        text: 'Simplify the Boolean expression and draw the circuit diagram.'
+        },
+        children: [
+          {
+            label: '(i)',
+            text: 'Find out corresponding Boolean expression in term of sum of minterms.'
+          },
+          {
+            label: '(ii)',
+            text: 'Draw the circuit diagram of the Boolean expression.'
+          },
+          {
+            label: '(iii)',
+            text: 'Simplify the Boolean expression and draw the circuit diagram.'
+          }
+        ]
       },
       {
         label: '(e)',
@@ -323,20 +333,22 @@ export const MA1014_2016_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Supremum Characterization, Sup of {x^2 < 2} & Injectivity (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on the $\\varepsilon$-characterization of the supremum, proving $\\operatorname{Sup}(A) = \\sqrt{2}$, and testing injectivity of a quadratic function on $[3, \\infty)$.',
+    text: '',
     subParts: [
       {
         label: '(a)',
         marks: '35 Marks',
-        text: 'Let $A \\subseteq \\mathbb{R}$. Prove that $u_0 = \\operatorname{Sup}(A)$ if and only if:'
-      },
-      {
-        label: '(a)(i)',
-        text: '$u_0$ is an upper bound of $A$.'
-      },
-      {
-        label: '(a)(ii)',
-        text: 'For any $\\varepsilon > 0$, there exists $a_0 \\in A$ such that $a_0 > u_0 - \\varepsilon$.'
+        text: 'Let $A \\subseteq \\mathbb{R}$. Prove that $u_0 = \\operatorname{Sup}(A)$ if and only if:',
+        children: [
+          {
+            label: '(i)',
+            text: '$u_0$ is an upper bound of $A$.'
+          },
+          {
+            label: '(ii)',
+            text: 'For any $\\varepsilon > 0$, there exists $a_0 \\in A$ such that $a_0 > u_0 - \\varepsilon$.'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -384,7 +396,7 @@ export const MA1014_2016_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Dirichlet Limit Non-Existence & Continuous Unbounded Function (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on non-existence of limits of a Dirichlet-type function and constructing a continuous yet unbounded function on $(0, 1)$.',
+    text: '',
     subParts: [
       {
         label: '(a)',
@@ -393,17 +405,19 @@ export const MA1014_2016_QUESTIONS: PlaygroundQuestion[] = [
       },
       {
         label: '(b)',
-        text: 'Find an example of a function $f$ with the following properties. You must rigorously prove what you claim in part (i) and part (ii).'
-      },
-      {
-        label: '(b)(i)',
-        marks: '40 Marks',
-        text: '$f$ is continuous on $(0, 1)$. This fact should be proven without using a derivative.'
-      },
-      {
-        label: '(b)(ii)',
-        marks: '20 Marks',
-        text: '$f$ is unbounded on $(0, 1)$.'
+        text: 'Find an example of a function $f$ with the following properties. You must rigorously prove what you claim in part (i) and part (ii).',
+        children: [
+          {
+            label: '(i)',
+            marks: '40 Marks',
+            text: '$f$ is continuous on $(0, 1)$. This fact should be proven without using a derivative.'
+          },
+          {
+            label: '(ii)',
+            marks: '20 Marks',
+            text: '$f$ is unbounded on $(0, 1)$.'
+          }
+        ]
       }
     ],
     opts: [],
@@ -449,25 +463,27 @@ export const MA1014_2016_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Infinite Series Convergence & Taylor Series (100 Marks · Page 7 Reconstructed)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on convergence of infinite series, divergent series with convergent difference, and Taylor series expansion. <em>(Scan note: Printed Page 7 of 9 is omitted from the scanned question PDF; parts (a)(i)–(a)(ii) [30 Marks] are verbatim from Page 6 of 9, while parts (a)(iii), (b), and (c) [remaining 70 Marks, individual mark splits unprinted] are reconstructed from the companion 15 Batch Answers PDF.)</em>',
+    text: '<em>(Scan note: Printed Page 7 of 9 is omitted from the scanned question PDF; parts (a)(i)–(a)(ii) [30 Marks] are verbatim from Page 6 of 9, while parts (a)(iii), (b), and (c) [remaining 70 Marks, individual mark splits unprinted] are reconstructed from the companion 15 Batch Answers PDF.)</em>',
     subParts: [
       {
         label: '(a)',
-        text: 'Discuss the convergence of the following series.'
-      },
-      {
-        label: '(a)(i)',
-        marks: '15 Marks',
-        text: '$$\\sum_{n=1}^{\\infty} \\frac{(n!)^2}{(2n)!}$$'
-      },
-      {
-        label: '(a)(ii)',
-        marks: '15 Marks',
-        text: '$$\\sum_{n=1}^{\\infty} \\frac{1}{n^{1/3} + 4}$$'
-      },
-      {
-        label: '(a)(iii)',
-        text: '<em>[Reconstructed from Answers PDF — Page 7 of 9 missing from question scan]</em> $$\\sum_{\\substack{n=1 \\\\ n \\neq 64}}^{\\infty} \\frac{1}{n^{1/3} - 4}$$'
+        text: 'Discuss the convergence of the following series.',
+        children: [
+          {
+            label: '(i)',
+            marks: '15 Marks',
+            text: '$$\\sum_{n=1}^{\\infty} \\frac{(n!)^2}{(2n)!}$$'
+          },
+          {
+            label: '(ii)',
+            marks: '15 Marks',
+            text: '$$\\sum_{n=1}^{\\infty} \\frac{1}{n^{1/3} + 4}$$'
+          },
+          {
+            label: '(iii)',
+            text: '<em>[Reconstructed from Answers PDF — Page 7 of 9 missing from question scan]</em> $$\\sum_{\\substack{n=1 \\\\ n \\neq 64}}^{\\infty} \\frac{1}{n^{1/3} - 4}$$'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -528,21 +544,23 @@ export const MA1014_2016_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Perpendicular 3D Line, Point on Line & Skew-Line Distance (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a) and (b) on 3D lines meeting at right angles, parametric line coordinates, and the shortest distance between skew lines.',
+    text: '',
     subParts: [
       {
         label: '(a)',
-        text: 'Answer sub-parts (i) and (ii) on 3D straight lines.'
-      },
-      {
-        label: '(a)(i)',
-        marks: '30 Marks',
-        text: 'Find the equation of the line through the point $(4, 1, 1)$ that meets the line $$\\frac{x - 1}{3} = \\frac{y + 8}{-1} = \\frac{z - 4}{1}$$ at right angles.'
-      },
-      {
-        label: '(a)(ii)',
-        marks: '20 Marks',
-        text: 'The point $A$ with coordinates $(0, a, b)$ lies on the line $L$ which has the equation $$\\underline{r} = \\langle 6, 19, -1 \\rangle + \\lambda \\langle 1, 4, -2 \\rangle.$$ Find the values of $a$ and $b$.'
+        text: 'Answer sub-parts (i) and (ii) on 3D straight lines.',
+        children: [
+          {
+            label: '(i)',
+            marks: '30 Marks',
+            text: 'Find the equation of the line through the point $(4, 1, 1)$ that meets the line $$\\frac{x - 1}{3} = \\frac{y + 8}{-1} = \\frac{z - 4}{1}$$ at right angles.'
+          },
+          {
+            label: '(ii)',
+            marks: '20 Marks',
+            text: 'The point $A$ with coordinates $(0, a, b)$ lies on the line $L$ which has the equation $$\\underline{r} = \\langle 6, 19, -1 \\rangle + \\lambda \\langle 1, 4, -2 \\rangle.$$ Find the values of $a$ and $b$.'
+          }
+        ]
       },
       {
         label: '(b)',
@@ -650,7 +668,7 @@ export const MA1014_2016_QUESTIONS: PlaygroundQuestion[] = [
     layoutTag: 'Structured · Determinant Divisibility & Augmented-Matrix Linear Systems (100 Marks)',
     kind: 'structured',
     marks: '100 Marks',
-    text: 'Answer parts (a)–(c) on determinant factorization using row/column properties, Gaussian elimination of a $3 \\times 3$ linear system, and parameter conditions for infinitely many solutions.',
+    text: '',
     subParts: [
       {
         label: '(a)',
