@@ -269,7 +269,7 @@ export const PLAYGROUND_SUBJECTS: PlaygroundSubject[] = [
       {
         id: 'ma1014_model',
         year: 'Model',
-        batch: '22 Batch',
+        batch: 'Model Paper (22 Batch)',
         title: 'MA1014 Mathematics Model Paper (22 Batch · Sept 2023)',
         duration: '3h',
         sectionSummary: '75 MCQs'
