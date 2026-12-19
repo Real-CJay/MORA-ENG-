@@ -533,12 +533,16 @@ function PythonCodeCard({
   code,
   copied = false,
   onCopy,
-  fullHeight = false
+  fullHeight = false,
+  colorMode = 'mono',
+  onChangeColorMode
 }: {
   code: string;
   copied?: boolean;
   onCopy?: (code: string) => void;
   fullHeight?: boolean;
+  colorMode?: 'mono' | 'color';
+  onChangeColorMode?: (mode: 'mono' | 'color') => void;
 }) {
   if (!code) return null;
   const lines = code.split('\n');
@@ -548,34 +552,79 @@ function PythonCodeCard({
         fullHeight ? 'h-full' : ''
       }`}
     >
-      <div className="px-4 py-2 bg-white border-b border-[#EFEFF1] flex items-center justify-between flex-shrink-0">
-        <div className="flex items-center gap-2">
-          <Terminal className="w-3.5 h-3.5 text-[#52525B]" />
+      <div className="px-3.5 sm:px-4 py-2 bg-white border-b border-[#EFEFF1] flex items-center justify-between gap-2 flex-shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <Terminal className="w-3.5 h-3.5 text-[#52525B] flex-shrink-0" />
           <span className="text-xs font-normal tracking-wide text-[#71717A]">code</span>
         </div>
-        {onCopy ? (
-          <button
-            type="button"
-            onClick={() => onCopy(code)}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#FAFAFB] hover:bg-[#F4F4F5] border border-[#E4E4E7] text-[11px] font-medium text-[#3F3F46] transition-colors cursor-pointer"
-          >
-            {copied ? (
-              <>
-                <Check className="w-3 h-3 text-[#16A34A]" />
-                <span className="text-[#166534]">Copied</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3 h-3 text-[#71717A]" />
-                <span>Copy</span>
-              </>
-            )}
-          </button>
-        ) : null}
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {onChangeColorMode ? (
+            <div
+              role="group"
+              aria-label="Code color mode"
+              className="inline-flex items-center p-0.5 rounded-[54px] bg-[#F4F4F5] border border-[#E4E4E7]"
+            >
+              <button
+                type="button"
+                aria-pressed={colorMode === 'mono'}
+                onClick={() => onChangeColorMode('mono')}
+                className={`px-2 py-0.5 rounded-[54px] text-[10.5px] font-medium transition-colors cursor-pointer ${
+                  colorMode === 'mono'
+                    ? 'bg-[#18181B] text-white'
+                    : 'text-[#71717A] hover:text-[#27272A]'
+                }`}
+              >
+                B&amp;W
+              </button>
+              <button
+                type="button"
+                aria-pressed={colorMode === 'color'}
+                onClick={() => onChangeColorMode('color')}
+                className={`px-2 py-0.5 rounded-[54px] text-[10.5px] font-medium transition-colors cursor-pointer ${
+                  colorMode === 'color'
+                    ? 'bg-[#18181B] text-white'
+                    : 'text-[#71717A] hover:text-[#27272A]'
+                }`}
+              >
+                Color
+              </button>
+            </div>
+          ) : null}
+          {onCopy ? (
+            <button
+              type="button"
+              onClick={() => onCopy(code)}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[54px] bg-[#FAFAFB] hover:bg-[#F4F4F5] border border-[#E4E4E7] text-[11px] font-medium text-[#3F3F46] transition-colors cursor-pointer"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-3 h-3 text-[#16A34A]" />
+                  <span className="text-[#166534]">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3 text-[#71717A]" />
+                  <span>Copy</span>
+                </>
+              )}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <div className="px-4 py-3 font-mono font-normal text-[13px] leading-[1.6] overflow-x-auto mora-pg-hscroll bg-[#FBFBFB] text-left flex-1 flex flex-col justify-start items-start">
         {lines.map((line, i) => {
+          if (colorMode === 'mono') {
+            return (
+              <div key={i} className="flex items-start gap-3.5 py-0.5 w-full">
+                <span className="w-5 text-right text-[#A1A1AA] select-none text-xs pt-0.5 flex-shrink-0 tabular-nums">
+                  {i + 1}
+                </span>
+                <span className="whitespace-pre text-[#18181B]">{line}</span>
+              </div>
+            );
+          }
+
           const commentIdx = line.indexOf('#');
           const codeSeg = commentIdx !== -1 ? line.slice(0, commentIdx) : line;
           const commentSeg = commentIdx !== -1 ? line.slice(commentIdx) : '';
@@ -1246,6 +1295,7 @@ export function QuizPlaygroundApp() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [codeColorMode, setCodeColorMode] = useState<'mono' | 'color'>('mono');
   const [lightboxFigure, setLightboxFigure] = useState<{ diagram: DiagramId; label: string; alt?: string } | null>(
     null
   );
@@ -1839,7 +1889,13 @@ export function QuizPlaygroundApp() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               <div className="lg:col-span-5 flex flex-col gap-3">
                 {qCode ? (
-                  <PythonCodeCard code={qCode} copied={copiedCode} onCopy={handleCopyCode} />
+                  <PythonCodeCard
+                    code={qCode}
+                    copied={copiedCode}
+                    onCopy={handleCopyCode}
+                    colorMode={codeColorMode}
+                    onChangeColorMode={setCodeColorMode}
+                  />
                 ) : null}
 
                 {q.dataTable ? <DataTableBlock table={q.dataTable} compact={true} /> : null}
@@ -2369,7 +2425,13 @@ export function QuizPlaygroundApp() {
                               ) : null}
 
                               {block.sharedCode ? (
-                                <PythonCodeCard code={block.sharedCode} copied={copiedCode} onCopy={handleCopyCode} />
+                                <PythonCodeCard
+                                  code={block.sharedCode}
+                                  copied={copiedCode}
+                                  onCopy={handleCopyCode}
+                                  colorMode={codeColorMode}
+                                  onChangeColorMode={setCodeColorMode}
+                                />
                               ) : null}
 
                               {block.dataTable ? <DataTableBlock table={block.dataTable} compact={true} /> : null}
@@ -2467,7 +2529,13 @@ export function QuizPlaygroundApp() {
                       {isSplitLayout ? (
                         <div className="lg:col-span-6 lg:sticky lg:top-0 flex flex-col justify-start gap-3.5">
                           {leftCode ? (
-                            <PythonCodeCard code={leftCode} copied={copiedCode} onCopy={handleCopyCode} />
+                            <PythonCodeCard
+                              code={leftCode}
+                              copied={copiedCode}
+                              onCopy={handleCopyCode}
+                              colorMode={codeColorMode}
+                              onChangeColorMode={setCodeColorMode}
+                            />
                           ) : null}
 
                           {contextBelongsInLeftPanel && canonicalSharedContext && !activeDataTable ? (
