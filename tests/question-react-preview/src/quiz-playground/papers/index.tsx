@@ -5,6 +5,12 @@ import { CS1033_2023_QUESTIONS } from './cs1033_2023';
 import { CS1033_2022_B21_QUESTIONS } from './cs1033_2022_b21';
 import { CS1033_2022_QUESTIONS } from './cs1033_2022';
 import { CS1033_2020_QUESTIONS } from './cs1033_2020';
+import { CS1033_2019_QUESTIONS } from './cs1033_2019';
+import { CS1033_2018_QUESTIONS } from './cs1033_2018';
+import { CS1033_2017_QUESTIONS } from './cs1033_2017';
+import { CS1033_2016_QUESTIONS } from './cs1033_2016';
+import { CS1033_2015_QUESTIONS } from './cs1033_2015';
+import { CS1033_2014_QUESTIONS } from './cs1033_2014';
 import { MT1023_2025_QUESTIONS } from './mt1023_2025';
 import { MT1023_2024_QUESTIONS } from './mt1023_2024';
 import { MT1023_2023_QUESTIONS } from './mt1023_2023';
@@ -52,6 +58,11 @@ import { Cs1033_2023Diagram } from './diagrams/cs1033_2023Diagrams';
 import { Cs1033_2022_b21Diagram } from './diagrams/cs1033_2022_b21Diagrams';
 import { Cs1033_2022Diagram } from './diagrams/cs1033_2022Diagrams';
 import { Cs1033_2020Diagram } from './diagrams/cs1033_2020Diagrams';
+import { Cs1033_2019Diagram } from './diagrams/cs1033_2019Diagrams';
+import { Cs1033_2018Diagram } from './diagrams/cs1033_2018Diagrams';
+import { Cs1033_2017Diagram } from './diagrams/cs1033_2017Diagrams';
+import { Cs1033_2016Diagram } from './diagrams/cs1033_2016Diagrams';
+import { Cs1033_2015Diagram } from './diagrams/cs1033_2015Diagrams';
 import { Mt1023Diagram } from './diagrams/mt1023Diagrams';
 import { Mt1023_2024Diagram } from './diagrams/mt1023_2024Diagrams';
 import { Mt1023_2023Diagram } from './diagrams/mt1023_2023Diagrams';
@@ -140,6 +151,54 @@ export const PLAYGROUND_SUBJECTS: PlaygroundSubject[] = [
         title: 'CS1032 Programming Fundamentals (19 Batch · Sep 2020)',
         duration: '3h',
         sectionSummary: '27 MCQs + 63 Short Answer'
+      },
+      {
+        id: 'cs1033_2019',
+        year: '2019',
+        batch: '18 Batch',
+        title: 'CS1032 Programming Fundamentals (18 Batch · June 2019)',
+        duration: '3h',
+        sectionSummary: '28 MCQs + 52 Short Answer'
+      },
+      {
+        id: 'cs1033_2018',
+        year: '2018',
+        batch: '17 Batch',
+        title: 'CS1032 Programming Fundamentals (17 Batch · June 2018)',
+        duration: '3h',
+        sectionSummary: '35 MCQs + 45 Short Answer'
+      },
+      {
+        id: 'cs1033_2017',
+        year: '2017',
+        batch: '16 Batch',
+        title: 'CS1032 Programming Fundamentals (16 Batch · May 2017)',
+        duration: '3h',
+        sectionSummary: '41 MCQs + 39 Short Answer'
+      },
+      {
+        id: 'cs1033_2016',
+        year: '2016',
+        batch: '15 Batch',
+        title: 'CS1032 Programming Fundamentals (15 Batch · June 2016)',
+        duration: '3h',
+        sectionSummary: '48 MCQs + 32 Short Answer'
+      },
+      {
+        id: 'cs1033_2015',
+        year: '2015',
+        batch: '14 Batch',
+        title: 'CS1032 Programming Fundamentals (14 Batch · June 2015)',
+        duration: '3h',
+        sectionSummary: '44 MCQs + 36 Short Answer'
+      },
+      {
+        id: 'cs1033_2014',
+        year: '2014',
+        batch: '13 Batch',
+        title: 'CS1032 Programming Fundamentals (13 Batch · Aug 2014)',
+        duration: '3h',
+        sectionSummary: '43 MCQs + 19 Structured'
       }
     ]
   },
@@ -535,6 +594,12 @@ export const PLAYGROUND_BANK: Record<string, PlaygroundQuestion[]> = {
   cs1033_2022_b21: CS1033_2022_B21_QUESTIONS,
   cs1033_2022: CS1033_2022_QUESTIONS,
   cs1033_2020: CS1033_2020_QUESTIONS,
+  cs1033_2019: CS1033_2019_QUESTIONS,
+  cs1033_2018: CS1033_2018_QUESTIONS,
+  cs1033_2017: CS1033_2017_QUESTIONS,
+  cs1033_2016: CS1033_2016_QUESTIONS,
+  cs1033_2015: CS1033_2015_QUESTIONS,
+  cs1033_2014: CS1033_2014_QUESTIONS,
   mt1023_2025: MT1023_2025_QUESTIONS,
   mt1023_2024: MT1023_2024_QUESTIONS,
   mt1023_2023: MT1023_2023_QUESTIONS,
@@ -586,6 +651,11 @@ export function PaperDiagram({ id, size = 'question' }: DiagramComponentProps) {
   if (id.startsWith('cs22b21-')) return <Cs1033_2022_b21Diagram id={id} size={size} />;
   if (id.startsWith('cs22-')) return <Cs1033_2022Diagram id={id} size={size} />;
   if (id.startsWith('cs20-')) return <Cs1033_2020Diagram id={id} size={size} />;
+  if (id.startsWith('cs19-')) return <Cs1033_2019Diagram id={id} size={size} />;
+  if (id.startsWith('cs18-')) return <Cs1033_2018Diagram id={id} size={size} />;
+  if (id.startsWith('cs17-')) return <Cs1033_2017Diagram id={id} size={size} />;
+  if (id.startsWith('cs16-')) return <Cs1033_2016Diagram id={id} size={size} />;
+  if (id.startsWith('cs15-')) return <Cs1033_2015Diagram id={id} size={size} />;
   if (id.startsWith('mt24-')) return <Mt1023Diagram id={id} size={size} />;
   if (id.startsWith('mt23-')) return <Mt1023_2024Diagram id={id} size={size} />;
   if (id.startsWith('mt22-')) return <Mt1023_2023Diagram id={id} size={size} />;
