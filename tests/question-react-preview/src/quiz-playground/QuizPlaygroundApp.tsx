@@ -1571,7 +1571,8 @@ export function QuizPlaygroundApp() {
       q: PlaygroundQuestion,
       globalIdx: number,
       hideSharedAssets = false,
-      sharedDiagramIds = new Set<string>()
+      sharedDiagramIds = new Set<string>(),
+      isFirstInSharedGroup = false
     ) => {
       const k = `${studySession.paper.id}_${q.id}`;
       const isStruct = q.kind === 'structured';
@@ -1792,7 +1793,7 @@ export function QuizPlaygroundApp() {
         <article
           key={k}
           id={`exam-q-${globalIdx}`}
-          className={`snap-start scroll-mt-4 rounded-[22px] bg-white border-[1.5px] p-5 sm:p-6 transition-colors mora-pg-calm ${
+          className={`snap-start ${isFirstInSharedGroup ? 'scroll-mt-20' : 'scroll-mt-4'} overflow-visible rounded-[22px] bg-white border-[1.5px] p-5 sm:p-6 transition-colors mora-pg-calm ${
             examSubmitted
               ? isStruct
                 ? 'border-[#93C5FD]'
@@ -1802,8 +1803,8 @@ export function QuizPlaygroundApp() {
               : 'border-[#E4E4E7]'
           }`}
         >
-          {/* 3B Card Header */}
-          <div className="flex items-center justify-between gap-2 mb-4">
+          {/* 3B Sticky Card Header */}
+          <div className="sticky top-0 z-10 -mx-5 sm:-mx-6 -mt-5 sm:-mt-6 mb-4 px-5 sm:px-6 pt-4 pb-3 rounded-t-[20px] bg-white/95 backdrop-blur-sm border-b border-black/[0.05] flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               {renderQuestionNumberPill(qLabel)}
               {isStruct ? (
@@ -2274,7 +2275,7 @@ export function QuizPlaygroundApp() {
               /* FLOWING EXAM MODE */
               <div
                 ref={examScrollRef}
-                className="flex-1 min-h-0 overflow-y-auto snap-y snap-proximity bg-[#FAFAFB]"
+                className="flex-1 min-h-0 overflow-y-auto snap-y snap-proximity motion-reduce:snap-none bg-[#FAFAFB]"
               >
                 <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-6 space-y-5">
                   {examSubmitted ? (
@@ -2395,8 +2396,8 @@ export function QuizPlaygroundApp() {
                             </div>
 
                             <div className="lg:col-span-7 space-y-4">
-                              {block.items.map(({ q, globalIdx }) =>
-                                renderExamQuestionCard(q, globalIdx, true, sharedDiagramIds)
+                              {block.items.map(({ q, globalIdx }, itemIdx) =>
+                                renderExamQuestionCard(q, globalIdx, true, sharedDiagramIds, itemIdx === 0)
                               )}
                             </div>
                           </div>
