@@ -6,6 +6,12 @@ import { MT1023_2023_QUESTIONS } from './mt1023_2023';
 import { MT1023_2022_B21_QUESTIONS } from './mt1023_2022_b21';
 import { MT1023_2022_QUESTIONS } from './mt1023_2022';
 import { MT1023_2020_QUESTIONS } from './mt1023_2020';
+import { MT1023_2019_QUESTIONS } from './mt1023_2019';
+import { MT1023_2018_QUESTIONS } from './mt1023_2018';
+import { MT1023_2017_QUESTIONS } from './mt1023_2017';
+import { MT1023_2016_QUESTIONS } from './mt1023_2016';
+import { MT1023_2015_QUESTIONS } from './mt1023_2015';
+import { MT1023_2014_QUESTIONS } from './mt1023_2014';
 import { ME1032_2020_QUESTIONS } from './me1032_2020';
 import { ME1032_2019_QUESTIONS } from './me1032_2019';
 import { ME1032_2018_QUESTIONS } from './me1032_2018';
@@ -42,6 +48,12 @@ import { Mt1023_2023Diagram } from './diagrams/mt1023_2023Diagrams';
 import { Mt1023_2022_b21Diagram } from './diagrams/mt1023_2022_b21Diagrams';
 import { Mt1023_2022Diagram } from './diagrams/mt1023_2022Diagrams';
 import { Mt1023_2020Diagram } from './diagrams/mt1023_2020Diagrams';
+import { Mt1023_2019Diagram } from './diagrams/mt1023_2019Diagrams';
+import { Mt1023_2018Diagram } from './diagrams/mt1023_2018Diagrams';
+import { Mt1023_2017Diagram } from './diagrams/mt1023_2017Diagrams';
+import { Mt1023_2016Diagram } from './diagrams/mt1023_2016Diagrams';
+import { Mt1023_2015Diagram } from './diagrams/mt1023_2015Diagrams';
+import { Mt1023_2014Diagram } from './diagrams/mt1023_2014Diagrams';
 import { Me1032Diagram } from './diagrams/me1032Diagrams';
 import { Me1032_2019Diagram } from './diagrams/me1032_2019Diagrams';
 import { Me1032_2018Diagram } from './diagrams/me1032_2018Diagrams';
@@ -137,6 +149,54 @@ export const PLAYGROUND_SUBJECTS: PlaygroundSubject[] = [
         title: 'MT1022 Properties of Materials (19 Batch · Sept 2020)',
         duration: '2h',
         sectionSummary: '60 MCQs'
+      },
+      {
+        id: 'mt1023_2019',
+        year: '2019',
+        batch: '18 Batch',
+        title: 'MT1022 Properties of Materials (18 Batch · June 2019)',
+        duration: '2h',
+        sectionSummary: '60 MCQs'
+      },
+      {
+        id: 'mt1023_2018',
+        year: '2018',
+        batch: '17 Batch',
+        title: 'MT1022 Properties of Materials (17 Batch · July 2018)',
+        duration: '2h',
+        sectionSummary: '60 MCQs'
+      },
+      {
+        id: 'mt1023_2017',
+        year: '2017',
+        batch: '16 Batch',
+        title: 'MT1022 Properties of Materials (16 Batch · May 2017)',
+        duration: '2h',
+        sectionSummary: '60 MCQs'
+      },
+      {
+        id: 'mt1023_2016',
+        year: '2016',
+        batch: '15 Batch',
+        title: 'MT1022 Properties of Materials (15 Batch · 2016)',
+        duration: '2h',
+        sectionSummary: '60 MCQs'
+      },
+      {
+        id: 'mt1023_2015',
+        year: '2015',
+        batch: '14 Batch',
+        title: 'MT1022 Properties of Materials (14 Batch · June 2015)',
+        duration: '2h',
+        sectionSummary: '50 MCQs + 8 Structured'
+      },
+      {
+        id: 'mt1023_2014',
+        year: '2014',
+        batch: '13 Batch',
+        title: 'MT1022 Properties of Materials (13 Batch · Aug 2014)',
+        duration: '2h',
+        sectionSummary: '50 MCQs'
       }
     ]
   },
@@ -426,6 +486,12 @@ export const PLAYGROUND_BANK: Record<string, PlaygroundQuestion[]> = {
   mt1023_2022_b21: MT1023_2022_B21_QUESTIONS,
   mt1023_2022: MT1023_2022_QUESTIONS,
   mt1023_2020: MT1023_2020_QUESTIONS,
+  mt1023_2019: MT1023_2019_QUESTIONS,
+  mt1023_2018: MT1023_2018_QUESTIONS,
+  mt1023_2017: MT1023_2017_QUESTIONS,
+  mt1023_2016: MT1023_2016_QUESTIONS,
+  mt1023_2015: MT1023_2015_QUESTIONS,
+  mt1023_2014: MT1023_2014_QUESTIONS,
   me1032_2020: ME1032_2020_QUESTIONS,
   me1032_2019: ME1032_2019_QUESTIONS,
   me1032_2018: ME1032_2018_QUESTIONS,
@@ -466,6 +532,12 @@ export function PaperDiagram({ id, size = 'question' }: DiagramComponentProps) {
   if (id.startsWith('mt21-')) return <Mt1023_2022_b21Diagram id={id} size={size} />;
   if (id.startsWith('mt20-')) return <Mt1023_2022Diagram id={id} size={size} />;
   if (id.startsWith('mt19-')) return <Mt1023_2020Diagram id={id} size={size} />;
+  if (id.startsWith('mt18-')) return <Mt1023_2019Diagram id={id} size={size} />;
+  if (id.startsWith('mt17-')) return <Mt1023_2018Diagram id={id} size={size} />;
+  if (id.startsWith('mt16-')) return <Mt1023_2017Diagram id={id} size={size} />;
+  if (id.startsWith('mt15-')) return <Mt1023_2016Diagram id={id} size={size} />;
+  if (id.startsWith('mt14-')) return <Mt1023_2015Diagram id={id} size={size} />;
+  if (id.startsWith('mt13-')) return <Mt1023_2014Diagram id={id} size={size} />;
   if (id.startsWith('me19-')) return <Me1032Diagram id={id} size={size} />;
   if (id.startsWith('me18-')) return <Me1032_2019Diagram id={id} size={size} />;
   if (id.startsWith('me17-')) return <Me1032_2018Diagram id={id} size={size} />;
