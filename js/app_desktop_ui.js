@@ -510,7 +510,7 @@
   for(const figure of root.querySelectorAll('.mq-image-block')){
    if(figure.closest('.mq-option'))continue;
    const img=figure.querySelector('img.mq-image');
-   if(img&&!img.dataset.moraZoomBound){
+   if(img&&!img.dataset.moraZoomBound&&!img.dataset.moraLightboxBound){
     img.dataset.moraZoomBound='1';
     if(!img.title)img.title='Click to enlarge';
     img.addEventListener('click',()=>{if(typeof openImgViewer==='function')openImgViewer(img.currentSrc||img.src,img.alt||'Figure','');});

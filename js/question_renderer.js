@@ -109,6 +109,15 @@ function renderImageBlock(block, parent, context, options = {}) {
   img.loading = 'lazy';
   img.addEventListener('error', unavailable, { once: true });
   img.src = imageDef.src;
+  if (options.studyPlayer && !img.dataset.moraLightboxBound) {
+    img.dataset.moraLightboxBound = '1';
+    img.title = img.title || 'Click figure to enlarge';
+    img.addEventListener('click', () => {
+      if (typeof window !== 'undefined' && typeof window.openImgViewer === 'function') {
+        window.openImgViewer(img.currentSrc || img.src, img.alt || 'Figure', '');
+      }
+    });
+  }
   figure.appendChild(img);
   renderSourceCaption(figure, imageDef, options);
   parent.appendChild(figure);
@@ -190,10 +199,18 @@ function setLiveCodeColorMode(nextMode) {
 }
 
 export function renderCodeBlock(block, options = {}, context = null) {
+  const language = String(block?.language ?? '').trim();
+  const source = String(block?.value ?? block?.code ?? '');
+  if (language.toLowerCase() === 'expression' && !source.includes('\n')) {
+    const exprBox = createEl('div', 'mq-expression-box');
+    const exprCode = createEl('code', 'mq-expression-code', source);
+    exprBox.appendChild(exprCode);
+    return exprBox;
+  }
+
   const wrapper = createEl('div', 'mq-code-block');
   wrapper.dataset.codeColorMode = liveCodeColorMode;
   const top = createEl('div', 'mq-code-toolbar');
-  const language = String(block?.language ?? '').trim();
   const label = createEl('span', 'mq-code-language', language || 'code');
 
   const actions = createEl('div', 'mq-code-actions');
@@ -220,7 +237,6 @@ export function renderCodeBlock(block, options = {}, context = null) {
 
   const pre = createEl('pre', 'mq-code-pre');
   const code = createEl('code', language ? `language-${language}` : '');
-  const source = String(block?.value ?? block?.code ?? '');
   populateCodeElement(code, source, liveCodeColorMode);
   pre.appendChild(code);
 
@@ -432,6 +448,7 @@ export function renderBlock(block, parent, context = {}, options = {}) {
     if (!block.inline && (options.role === 'stimulus' || options.studyPlayer) && renderDefinitionCards(text, parent, options)) return;
     if (!block.inline && (options.studyPlayer || options.studyLayout || options.role === 'stimulus') && renderGivenDataCard(text, parent)) return;
     if (options.studyLayout && !block.inline && renderStatementList(text, parent)) return;
+    if (options.studyLayout && options.studyPlayer && options.role === 'body' && !block.inline && renderLeadAndPrompt(text, parent)) return;
     const paragraph = createEl(block.inline ? 'span' : 'p', 'mq-text-block mora-math-scope');
     paragraph.textContent = text;
     renderTextMathIfAvailable(paragraph);
@@ -607,6 +624,22 @@ function splitInlineRomanStatements(line) {
     if (seg) out.push(seg);
   }
   return out;
+}
+
+function renderLeadAndPrompt(text, parent) {
+  const lines = String(text || '').trim().split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (lines.length < 2) return false;
+  const last = lines[lines.length - 1];
+  if (last.length > 280) return false;
+  const looksLikePrompt = /\?$/.test(last) ||
+    /^(?:Which|What|Find|Calculate|Determine|Evaluate|Identify|Select|Choose|State|Prove|Show|Derive|Obtain|Write|Explain|Sketch|Draw|Compare|List|Give|Name|Express)\b/i.test(last);
+  if (!looksLikePrompt) return false;
+  const lead = createEl('p', 'mq-text-block mora-q-lead mora-math-scope', lines.slice(0, -1).join('\n'));
+  const prompt = createEl('p', 'mq-text-block mora-q-prompt mora-math-scope', last);
+  renderTextMathIfAvailable(lead);
+  renderTextMathIfAvailable(prompt);
+  parent.append(lead, prompt);
+  return true;
 }
 
 function renderStatementList(text, parent) {
@@ -1459,6 +1492,17 @@ export function renderQuestion(container, question, context = {}, options = {}) 
           : 'mora-question-with-figure';
       layout.classList.add(splitClass);
       layout.prepend(reference);
+    } else if (options.studyPlayer && references.length >= 2 && references.length <= 3 &&
+        references.every(el => el.classList.contains('mq-image-block') && !el.querySelector('.mq-image-unavailable'))) {
+      const allLeading = references.every((el, idx) => body.children[idx] === el);
+      const trailStart = body.children.length - references.length;
+      const allTrailing = trailStart >= 0 && references.every((el, idx) => body.children[trailStart + idx] === el);
+      if (allLeading || allTrailing) {
+        const stack = createEl('div', 'mora-figure-stack');
+        for (const fig of references) stack.appendChild(fig);
+        layout.classList.add('mora-question-with-figure');
+        layout.prepend(stack);
+      }
     }
   } else if (options.studyLayout && options.studyPlayer && !options.suppressStimulus && question.stimulusId) {
     const stimulusEl = main.querySelector(':scope > .mq-stimulus');
