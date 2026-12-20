@@ -129,20 +129,125 @@ function renderMathBlock(block, parent) {
   }
 }
 
-export function renderCodeBlock(block, options = {}) {
+const CODE_TOKEN_RE = /("[^"]*"|'[^']*'|\b(?:def|class|return|if|elif|else|for|in|while|and|or|not|True|False|None|try|except|with|as|pass|break|continue|self|match|case|global|BEGIN|END|IF|ENDIF|RETURN|WHILE|ENDWHILE|REPEAT|UNTIL|FOR|TO|ENDFOR|INPUT|OUTPUT)\b|\b(?:len|range|print|type|int|str|list|open|input)\b|\b\d+(?:\.\d+)?\b|[<>!=]=|[+\-*/%]=?)/g;
+const CODE_KW_RE = /^(def|class|return|if|elif|else|for|in|while|and|or|not|True|False|None|try|except|with|as|pass|break|continue|self|match|case|global|BEGIN|END|IF|ENDIF|RETURN|WHILE|ENDWHILE|REPEAT|UNTIL|FOR|TO|ENDFOR|INPUT|OUTPUT)$/;
+const CODE_FN_RE = /^(len|range|print|type|int|str|list|open|input)$/;
+const CODE_NUM_RE = /^\d+(?:\.\d+)?$/;
+const CODE_OP_RE = /^([<>!=]=|[+\-*/%]=?)$/;
+
+let liveCodeColorMode = 'mono';
+const codeModeSubscribers = new Set();
+
+function populateCodeElement(codeEl, source, colorMode) {
+  codeEl.replaceChildren();
+  const lines = String(source ?? '').split('\n');
+  lines.forEach((line, idx) => {
+    const lineSpan = createEl('span', 'mq-code-line');
+    lineSpan.dataset.line = String(idx + 1);
+    if (colorMode === 'color') {
+      const commentIdx = line.indexOf('#');
+      const codeSeg = commentIdx !== -1 ? line.slice(0, commentIdx) : line;
+      const commentSeg = commentIdx !== -1 ? line.slice(commentIdx) : '';
+      const parts = codeSeg.split(CODE_TOKEN_RE);
+      for (const tok of parts) {
+        if (!tok) continue;
+        if (tok[0] === '"' || tok[0] === "'") {
+          lineSpan.appendChild(createEl('span', 'mq-tok-str', tok));
+        } else if (CODE_KW_RE.test(tok)) {
+          lineSpan.appendChild(createEl('span', 'mq-tok-kw', tok));
+        } else if (CODE_FN_RE.test(tok)) {
+          lineSpan.appendChild(createEl('span', 'mq-tok-fn', tok));
+        } else if (CODE_NUM_RE.test(tok)) {
+          lineSpan.appendChild(createEl('span', 'mq-tok-num', tok));
+        } else if (CODE_OP_RE.test(tok)) {
+          lineSpan.appendChild(createEl('span', 'mq-tok-op', tok));
+        } else {
+          lineSpan.appendChild(document.createTextNode(tok));
+        }
+      }
+      if (commentSeg) lineSpan.appendChild(createEl('span', 'mq-tok-com', commentSeg));
+    } else {
+      lineSpan.textContent = line;
+    }
+    codeEl.appendChild(lineSpan);
+    if (idx < lines.length - 1) {
+      codeEl.appendChild(document.createTextNode('\n'));
+    }
+  });
+}
+
+function setLiveCodeColorMode(nextMode) {
+  const normalized = nextMode === 'color' ? 'color' : 'mono';
+  if (liveCodeColorMode === normalized) return;
+  liveCodeColorMode = normalized;
+  for (const sub of [...codeModeSubscribers]) {
+    if (!sub.isAlive()) {
+      codeModeSubscribers.delete(sub);
+      continue;
+    }
+    sub.apply(normalized);
+  }
+}
+
+export function renderCodeBlock(block, options = {}, context = null) {
   const wrapper = createEl('div', 'mq-code-block');
+  wrapper.dataset.codeColorMode = liveCodeColorMode;
   const top = createEl('div', 'mq-code-toolbar');
   const language = String(block?.language ?? '').trim();
   const label = createEl('span', 'mq-code-language', language || 'code');
+
+  const actions = createEl('div', 'mq-code-actions');
+  const toggleGroup = createEl('div', 'mq-code-mode-toggle');
+  toggleGroup.setAttribute('role', 'group');
+  toggleGroup.setAttribute('aria-label', 'Code color mode');
+
+  const monoBtn = createEl('button', 'mq-code-mode-btn', 'B&W');
+  monoBtn.type = 'button';
+  monoBtn.dataset.codeMode = 'mono';
+  monoBtn.setAttribute('aria-pressed', String(liveCodeColorMode === 'mono'));
+
+  const colorBtn = createEl('button', 'mq-code-mode-btn', 'Color');
+  colorBtn.type = 'button';
+  colorBtn.dataset.codeMode = 'color';
+  colorBtn.setAttribute('aria-pressed', String(liveCodeColorMode === 'color'));
+
+  toggleGroup.append(monoBtn, colorBtn);
+
   const copyButton = createEl('button', 'mq-copy-button', 'Copy');
   copyButton.type = 'button';
-  top.append(label, copyButton);
+  actions.append(toggleGroup, copyButton);
+  top.append(label, actions);
 
   const pre = createEl('pre', 'mq-code-pre');
   const code = createEl('code', language ? `language-${language}` : '');
   const source = String(block?.value ?? block?.code ?? '');
-  code.textContent = source;
+  populateCodeElement(code, source, liveCodeColorMode);
   pre.appendChild(code);
+
+  const applyMode = mode => {
+    wrapper.dataset.codeColorMode = mode;
+    monoBtn.setAttribute('aria-pressed', String(mode === 'mono'));
+    colorBtn.setAttribute('aria-pressed', String(mode === 'color'));
+    populateCodeElement(code, source, mode);
+  };
+
+  const subscriber = {
+    isAlive: () => wrapper.isConnected,
+    apply: applyMode
+  };
+  codeModeSubscribers.add(subscriber);
+  if (Array.isArray(context?.cleanups)) {
+    context.cleanups.push(() => codeModeSubscribers.delete(subscriber));
+  }
+
+  monoBtn.addEventListener('click', () => {
+    if (liveCodeColorMode === 'mono') applyMode('mono');
+    else setLiveCodeColorMode('mono');
+  });
+  colorBtn.addEventListener('click', () => {
+    if (liveCodeColorMode === 'color') applyMode('color');
+    else setLiveCodeColorMode('color');
+  });
 
   copyButton.addEventListener('click', async () => {
     if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
@@ -338,7 +443,7 @@ export function renderBlock(block, parent, context = {}, options = {}) {
     if (context?.suppressAssetId && block?.assetId === context.suppressAssetId) return;
     renderImageBlock(block, parent, context, options);
   } else if (type === 'code') {
-    parent.appendChild(renderCodeBlock(block));
+    parent.appendChild(renderCodeBlock(block, options, context));
   } else if (type === 'table') {
     renderTableBlock(block, parent);
   } else if (type === 'playground') {
@@ -583,12 +688,206 @@ function renderCodeCompareGrid(items, parent) {
   parent.appendChild(grid);
 }
 
+const SUBPART_BULLET_RE = /^( *)•\s+(\([a-z0-9ivx]+\)|[a-z0-9]+\.)(?:\s*\[([^\]]{1,24})\])?(?:\s+([\s\S]+))?$/i;
+const SUBPART_ROOT_RE = /^(\([a-z]\)|\([ivx]{1,4}\)|\([1-9]\d?\)|[a-z]\.)(?:\s*\[([^\]]{1,24})\])?(?:\s+([\s\S]+))?$/i;
+
+function parseSubPartHeader(block) {
+  if (!block || block.type !== 'text' || block.inline) return null;
+  const raw = String(getBlockText(block) ?? '');
+  if (!raw.trim()) return null;
+  const nestedMatch = SUBPART_BULLET_RE.exec(raw);
+  if (nestedMatch) {
+    return {
+      depth: Math.max(1, Math.floor((nestedMatch[1] || '').length / 2)),
+      label: nestedMatch[2].trim(),
+      marks: nestedMatch[3] ? nestedMatch[3].trim() : '',
+      text: (nestedMatch[4] || '').trim()
+    };
+  }
+  const rootMatch = SUBPART_ROOT_RE.exec(raw.trim());
+  if (rootMatch) {
+    return {
+      depth: 0,
+      label: rootMatch[1].trim(),
+      marks: rootMatch[2] ? rootMatch[2].trim() : '',
+      text: (rootMatch[3] || '').trim()
+    };
+  }
+  return null;
+}
+
+function collectStructuredSubParts(blocks, startIdx) {
+  const first = parseSubPartHeader(blocks[startIdx]);
+  if (!first || first.depth !== 0) return null;
+
+  const roots = [];
+  const stack = [];
+  let cursor = startIdx;
+
+  while (cursor < blocks.length) {
+    const blk = blocks[cursor];
+    const header = parseSubPartHeader(blk);
+    if (header) {
+      const node = {
+        depth: header.depth,
+        label: header.label,
+        marks: header.marks,
+        text: header.text,
+        extraBlocks: [],
+        children: []
+      };
+      if (header.depth === 0) {
+        roots.push(node);
+        stack.length = 0;
+        stack.push(node);
+      } else {
+        while (stack.length > 0 && stack[stack.length - 1].depth >= header.depth) {
+          stack.pop();
+        }
+        const parentNode = stack[stack.length - 1] || roots[roots.length - 1];
+        if (parentNode) {
+          parentNode.children.push(node);
+          stack.push(node);
+        } else {
+          roots.push(node);
+          stack.push(node);
+        }
+      }
+      cursor += 1;
+      continue;
+    }
+
+    const active = stack[stack.length - 1];
+    if (active) {
+      active.extraBlocks.push(blk);
+      cursor += 1;
+      continue;
+    }
+    break;
+  }
+
+  if (roots.length < 2 && !(roots.length === 1 && roots[0].children.length > 0)) {
+    return null;
+  }
+  return { roots, nextIndex: cursor };
+}
+
+function canUseCompactSubPartGrid(children) {
+  if (!Array.isArray(children) || children.length < 2) return false;
+  return children.every(c => {
+    const t = String(c.text || '').trim();
+    if (!t || t.length > 90) return false;
+    if (c.marks || c.extraBlocks.length > 0 || c.children.length > 0) return false;
+    if (t.includes('$$') || t.includes('\n')) return false;
+    return true;
+  });
+}
+
+function renderSubPartChildren(children, parent, context, options, depth) {
+  if (!Array.isArray(children) || !children.length) return;
+  const rail = createEl('div', 'mora-subpart-rail');
+  const useGrid = depth === 1 && canUseCompactSubPartGrid(children);
+  const container = createEl('div', useGrid ? 'mora-subpart-children mora-subpart-children-grid' : 'mora-subpart-children');
+
+  for (const child of children) {
+    const hasRich = Boolean(child.extraBlocks.length > 0 || child.children.length > 0 || String(child.text || '').includes('$$'));
+    if (useGrid) {
+      const card = createEl('div', 'mora-subpart-child-compact');
+      card.appendChild(createEl('span', 'mora-subpart-child-label', child.label));
+      const textEl = createEl('div', 'mora-subpart-text mora-math-scope', child.text);
+      renderTextMathIfAvailable(textEl);
+      card.appendChild(textEl);
+      container.appendChild(card);
+      continue;
+    }
+
+    if (!hasRich) {
+      const card = createEl('div', 'mora-subpart-child mora-subpart-child-inline');
+      const left = createEl('div', 'mora-subpart-child-inline-main');
+      left.appendChild(createEl('span', 'mora-subpart-child-label', child.label));
+      if (child.text) {
+        const textEl = createEl('div', 'mora-subpart-text mora-math-scope', child.text);
+        renderTextMathIfAvailable(textEl);
+        left.appendChild(textEl);
+      }
+      card.appendChild(left);
+      if (child.marks) {
+        card.appendChild(createEl('span', 'mora-subpart-marks', `[${child.marks}]`));
+      }
+      container.appendChild(card);
+      continue;
+    }
+
+    const card = createEl('div', 'mora-subpart-child');
+    const head = createEl('div', 'mora-subpart-head');
+    head.appendChild(createEl('span', 'mora-subpart-child-label', child.label));
+    if (child.marks) head.appendChild(createEl('span', 'mora-subpart-marks', `[${child.marks}]`));
+    card.appendChild(head);
+    if (child.text) {
+      const textEl = createEl('div', 'mora-subpart-text mora-math-scope', child.text);
+      renderTextMathIfAvailable(textEl);
+      card.appendChild(textEl);
+    }
+    if (child.extraBlocks.length) {
+      const blocksWrap = createEl('div', 'mora-subpart-blocks');
+      for (const eb of child.extraBlocks) {
+        renderBlock(eb, blocksWrap, context, { ...options, role: 'subpart' });
+      }
+      card.appendChild(blocksWrap);
+    }
+    if (child.children.length) {
+      renderSubPartChildren(child.children, card, context, options, depth + 1);
+    }
+    container.appendChild(card);
+  }
+
+  rail.appendChild(container);
+  parent.appendChild(rail);
+}
+
+function renderStructuredSubParts(roots, parent, context, options) {
+  const list = createEl('div', 'mora-subparts-list');
+  for (const part of roots) {
+    const card = createEl('div', 'mora-subpart-card');
+    const head = createEl('div', 'mora-subpart-head');
+    head.appendChild(createEl('span', 'mora-subpart-label', part.label));
+    if (part.marks) head.appendChild(createEl('span', 'mora-subpart-marks', `[${part.marks}]`));
+    card.appendChild(head);
+    if (part.text) {
+      const textEl = createEl('div', 'mora-subpart-text mora-math-scope', part.text);
+      renderTextMathIfAvailable(textEl);
+      card.appendChild(textEl);
+    }
+    if (part.extraBlocks.length) {
+      const blocksWrap = createEl('div', 'mora-subpart-blocks');
+      for (const eb of part.extraBlocks) {
+        renderBlock(eb, blocksWrap, context, { ...options, role: 'subpart' });
+      }
+      card.appendChild(blocksWrap);
+    }
+    if (part.children.length) {
+      renderSubPartChildren(part.children, card, context, options, 1);
+    }
+    list.appendChild(card);
+  }
+  parent.appendChild(list);
+}
+
 export function renderBlocks(blocks, parent, context = {}, options = {}) {
   if (!Array.isArray(blocks)) return;
   if (options.studyLayout && options.role === 'body') {
+    const isStructuredQ = context?.question?.type === 'structured';
     const romans = ['I', 'II', 'III', 'IV'];
     let i = 0;
     while (i < blocks.length) {
+      if (isStructuredQ) {
+        const subPartsParsed = collectStructuredSubParts(blocks, i);
+        if (subPartsParsed) {
+          renderStructuredSubParts(subPartsParsed.roots, parent, context, options);
+          i = subPartsParsed.nextIndex;
+          continue;
+        }
+      }
       const items = [];
       let cursor = i;
       while (cursor < blocks.length && items.length < 3) {
