@@ -52,6 +52,11 @@ import { MA1014_2014_QUESTIONS } from './ma1014_2014';
 import { MA1014_MODEL_QUESTIONS } from './ma1014_model';
 import { EE1040_MODEL_QUESTIONS } from './ee1040_model';
 import { EE1040_2023_SAMPLE_QUESTIONS } from './ee1040_2023_sample';
+import { EE1040_2019_QUESTIONS } from './ee1040_2019';
+import { EE1040_2017_QUESTIONS } from './ee1040_2017';
+import { EE1040_2016_QUESTIONS } from './ee1040_2016';
+import { EE1040_2015_QUESTIONS } from './ee1040_2015';
+import { EE1040_2014_QUESTIONS } from './ee1040_2014';
 import { Cs1033_2025Diagram } from './diagrams/cs1033_2025Diagrams';
 import { Cs1033Diagram } from './diagrams/cs1033Diagrams';
 import { Cs1033_2023Diagram } from './diagrams/cs1033_2023Diagrams';
@@ -93,6 +98,11 @@ import { Ma1014_2025Diagram } from './diagrams/ma1014_2025Diagrams';
 import { Ma1014_2022Diagram } from './diagrams/ma1014_2022Diagrams';
 import { Ee1040ModelDiagram } from './diagrams/ee1040ModelDiagrams';
 import { Ee1040SampleDiagram } from './diagrams/ee1040SampleDiagrams';
+import { Ee1040_2019Diagram } from './diagrams/ee1040_2019Diagrams';
+import { Ee1040_2017Diagram } from './diagrams/ee1040_2017Diagrams';
+import { Ee1040_2016Diagram } from './diagrams/ee1040_2016Diagrams';
+import { Ee1040_2015Diagram } from './diagrams/ee1040_2015Diagrams';
+import { Ee1040_2014Diagram } from './diagrams/ee1040_2014Diagrams';
 
 export const PLAYGROUND_SUBJECTS: PlaygroundSubject[] = [
   {
@@ -582,6 +592,46 @@ export const PLAYGROUND_SUBJECTS: PlaygroundSubject[] = [
         title: 'EE1040 Sample Questions (2023 Intake)',
         duration: '1h',
         sectionSummary: '10 MCQs + 1 Structured'
+      },
+      {
+        id: 'ee1040_2019',
+        year: '2019',
+        batch: '18 Batch',
+        title: 'EE1012 Electrical Engineering (18 Batch · 2019)',
+        duration: '2h',
+        sectionSummary: '11 Structured (scan omits Q6, Q7, Q9)'
+      },
+      {
+        id: 'ee1040_2017',
+        year: '2017',
+        batch: '16 Batch',
+        title: 'EE1012 Electrical Engineering (16 Batch · May 2017)',
+        duration: '2h',
+        sectionSummary: '16 Structured'
+      },
+      {
+        id: 'ee1040_2016',
+        year: '2016',
+        batch: '15 Batch',
+        title: 'EE1012 Electrical Engineering (15 Batch · 2016)',
+        duration: '2h',
+        sectionSummary: '16 Structured'
+      },
+      {
+        id: 'ee1040_2015',
+        year: '2015',
+        batch: '14 Batch',
+        title: 'EE1012 Electrical Engineering (14 Batch · 2015)',
+        duration: '2h',
+        sectionSummary: '12 Structured'
+      },
+      {
+        id: 'ee1040_2014',
+        year: '2014',
+        batch: '13 Batch',
+        title: 'EE1012 / EE1013 Electrical Engineering (13 Batch · Aug 2014)',
+        duration: '2h',
+        sectionSummary: '16 Structured'
       }
     ]
   }
@@ -640,7 +690,12 @@ export const PLAYGROUND_BANK: Record<string, PlaygroundQuestion[]> = {
   ma1014_2014: MA1014_2014_QUESTIONS,
   ma1014_model: MA1014_MODEL_QUESTIONS,
   ee1040_model: EE1040_MODEL_QUESTIONS,
-  ee1040_2023_sample: EE1040_2023_SAMPLE_QUESTIONS
+  ee1040_2023_sample: EE1040_2023_SAMPLE_QUESTIONS,
+  ee1040_2019: EE1040_2019_QUESTIONS,
+  ee1040_2017: EE1040_2017_QUESTIONS,
+  ee1040_2016: EE1040_2016_QUESTIONS,
+  ee1040_2015: EE1040_2015_QUESTIONS,
+  ee1040_2014: EE1040_2014_QUESTIONS
 };
 
 export function PaperDiagram({ id, size = 'question' }: DiagramComponentProps) {
@@ -686,5 +741,10 @@ export function PaperDiagram({ id, size = 'question' }: DiagramComponentProps) {
   if (id.startsWith('ma20-')) return <Ma1014_2022Diagram id={id} size={size} />;
   if (id.startsWith('eemod-')) return <Ee1040ModelDiagram id={id} size={size} />;
   if (id.startsWith('ee23s-')) return <Ee1040SampleDiagram id={id} size={size} />;
+  if (id.startsWith('ee19-')) return <Ee1040_2019Diagram id={id} size={size} />;
+  if (id.startsWith('ee17-')) return <Ee1040_2017Diagram id={id} size={size} />;
+  if (id.startsWith('ee16-')) return <Ee1040_2016Diagram id={id} size={size} />;
+  if (id.startsWith('ee15-')) return <Ee1040_2015Diagram id={id} size={size} />;
+  if (id.startsWith('ee14-')) return <Ee1040_2014Diagram id={id} size={size} />;
   return null;
 }
