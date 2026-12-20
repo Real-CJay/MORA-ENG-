@@ -543,7 +543,7 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     const direct = el('section');
     direct.className = 'studio-inset-card';
     direct.append(el('h3', 'Already have a complete V2 JSON?'));
-    direct.append(el('p', 'Select the destination above, paste the full question pack, then validate and go straight to Guided Cropping. This does not upload or publish it.'));
+    direct.append(el('p', 'Select the destination above, load or paste the full V2 JSON pack, then validate and go straight to Guided Cropping. This does not upload or publish it.'));
     const fullJson = el('textarea');
     fullJson.name = 'full_json'; fullJson.value = s.fullJsonText;
     fullJson.placeholder = '{"schemaVersion":2,"subject":"...","bucket":"pastUnit","stimuli":{},"images":{},"questions":[...]}';
@@ -551,6 +551,42 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
     fullJson.addEventListener('input', () => { s.fullJsonText = fullJson.value; s.fullJsonErrors = []; scheduleWorkspace(s); });
     direct.append(fullJson);
     window.MoraMathAuthoring?.mount({ host: direct, textarea: fullJson, current: () => current(s) });
+    const jsonFileInput = el('input');
+    jsonFileInput.type = 'file';
+    jsonFileInput.accept = '.json,application/json';
+    jsonFileInput.setAttribute('aria-label', 'Load V2 JSON file');
+    jsonFileInput.style.display = 'none';
+    jsonFileInput.addEventListener('change', async () => {
+      const file = jsonFileInput.files?.[0];
+      jsonFileInput.value = '';
+      if (!file || working(s)) return;
+      if (file.size > 4194304) {
+        s.fullJsonErrors = ['JSON file exceeds 4 MiB limit.'];
+        s.message = 'Could not load JSON file.';
+        draw(s);
+        return;
+      }
+      try {
+        const text = await file.text();
+        if (!current(s)) return;
+        s.fullJsonText = text;
+        fullJson.value = text;
+        s.fullJsonErrors = [];
+        s.message = `Loaded ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB). Click "Validate full JSON & open cropping" to import.`;
+        scheduleWorkspace(s);
+        draw(s);
+      } catch (e) {
+        if (!current(s)) return;
+        s.fullJsonErrors = [e.message || 'Could not read JSON file.'];
+        s.message = 'Could not load JSON file.';
+        draw(s);
+      }
+    });
+    const loadJsonBtn = btn('Load .json file', () => {
+      if (working(s)) return;
+      jsonFileInput.click();
+    });
+    loadJsonBtn.disabled = working(s);
     const importFull = btn('Validate full JSON & open cropping', () => {
       if (working(s) || !s.catalog || !s.setup.entryId) return;
       const result = validateV2Pack(s.fullJsonText);
@@ -562,7 +598,15 @@ Do NOT generate the question JSONs yet. Only output the chunk analysis array. In
       s.message = `Validated ${result.questions.length} questions. Continue with Guided Cropping; nothing was uploaded.`; draw(s);
     }, { primary: true });
     importFull.disabled = working(s) || !s.setup.entryId;
-    direct.append(importFull);
+    const directActions = el('div');
+    directActions.className = 'studio-action-row';
+    directActions.style.display = 'flex';
+    directActions.style.flexWrap = 'wrap';
+    directActions.style.gap = '8px';
+    directActions.style.alignItems = 'center';
+    directActions.style.marginTop = '8px';
+    directActions.append(jsonFileInput, loadJsonBtn, importFull);
+    direct.append(directActions);
     if (s.fullJsonErrors.length) {
       const errors = el('ul');
       errors.className = 'studio-error-list';
