@@ -44,7 +44,7 @@ export const ME1032_2017_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'Since roller A rolls on a fixed cylinder centered at O, point A moves along a circle of radius $OA = 1.2 + 0.2 = 1.4\\text{ m}$ ($\\mathbf{v}_A \\perp OA$). Point B moves horizontally on the ground, so $\\mathbf{v}_B$ is horizontal.',
       'Locate instantaneous centre $I$ where radial line $OA$ extended (at $45^\\circ$) meets the vertical line through $B$ ($x = 2\\text{ m}$). Watch the elevation of pin $B$: $B$ sits $r_B = 0.3\\text{ m}$ above the horizontal line through $O$!',
@@ -97,7 +97,7 @@ export const ME1032_2017_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'In (a), count $n = 4$ links and check pair (3–4) carefully: Pin Q (fixed to piston 4) both slides AND rotates inside the slot of link 3, so (3–4) is a higher pair (pin-in-slot) alongside gear mesh (2–3), giving $j_1 = 3$, $j_2 = 2$, and $F = 1$.',
       'In (b) and (c), use $\\theta = 90^\\circ - 60^\\circ = 30^\\circ$ above horizontal and $r = PQ = 0.866 / \\cos 30^\\circ = 1.00\\text{ m}$ to get $v_{Q\'} = 10\\text{ m/s}$, $a_{Q\'}^n = r\\omega^2 = 100\\text{ m/s}^2$ toward $P$, and Coriolis $a_c = 2\\omega v_{Q/Q\'} = 115.47\\text{ m/s}^2$ up-left.',

@@ -646,7 +646,7 @@ export const ME1032_2016_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'In part (a), combine radial inward sliding ($v_r = -1\\text{ m/s}$ at $225^\\circ$) and clockwise transverse velocity ($v_\\theta = r\\omega$ at $-45^\\circ$) for $r_A = 0.100\\text{ m}$ and $r_B = 0.3732\\text{ m}$. Notice $\\cot 15^\\circ = 2 + \\sqrt{3} \\approx 3.732$!',
       'In part (b), draw perpendiculars to $\\mathbf{v}_A$ (straight down $\\Rightarrow$ horizontal line through $A$) and $\\mathbf{v}_B$ (at $-60^\\circ$ $\\Rightarrow$ line at $+30^\\circ$ through $B$), or directly use $OI = |v_s|/\\omega = 100\\text{ mm}$ perpendicular to $OAB$ up-left from $O$.',
@@ -734,7 +734,7 @@ export const ME1032_2016_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'In (a)–(b), $n = 4$ links and $j_1 = 4$ lower pairs give $F = 1$. Since $OA \\perp AQ$, crank velocity $\\mathbf{v}_A$ ($2\\text{ m/s}$) acts purely ALONG the slot $AQ$ — meaning this is a dead-centre reversal instant where $\\omega_{AQ} = 0$!',
       'In (c), because $\\omega_{AQ} = 0$, BOTH the centripetal acceleration of $A\'$ ($\\omega_{AQ}^2 AQ$) AND the Coriolis acceleration ($2\\omega_{AQ} v_{A/A\'}$) vanish! Thus $a_{A\'}^t = a_A = \\omega_{OA}^2 OA = 20\\text{ m/s}^2$, and $\\alpha_{AQ} = a_A / (0.2\\sqrt{3})$.',
@@ -823,7 +823,7 @@ export const ME1032_2016_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'In part (a), because $\\theta$ is measured from the static horizontal equilibrium level (where static spring preload cancels the gravity moments of arm + load, and $\\cos\\theta \\approx 1$ for small $\\theta$), only the incremental restoring torque $-k_t\\theta$ and damping torque $-c_t\\dot{\\theta}$ remain, with total inertia $I_{\\text{eq}} = I_O + M L^2$.',
       'In part (b), compute $I_{\\text{eq},1} = 1.2 + 6(0.5)^2 = 2.7\\text{ kg}\\cdot\\text{m}^2$ and apply $c_t = c_{c1} = 2\\sqrt{k_t I_{\\text{eq},1}}$ (remembering $k_t = 1000\\text{ N}\\cdot\\text{m/rad}$!).',

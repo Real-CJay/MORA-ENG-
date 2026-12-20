@@ -38,7 +38,7 @@ export const ME1032_2018_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'Find the carrier link length $r_L = r_A - r_p = 3r$ from the center $O$ of the annular wheel to the planet center $G$, then write horizontal velocities of $G$ and the top contact point $D$ (all clockwise rotations move top points to the right).',
       'For part (ii), since both $\\mathbf{v}_G$ and $\\mathbf{v}_D$ are horizontal, the instantaneous center $I$ lies on the vertical line $OD$ at distance $l$ below $G$ such that $v_G = l\\omega_p$ (or use similar triangles $v_D / v_G = (l+r)/l$).',
@@ -90,7 +90,7 @@ export const ME1032_2018_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'For (i), count $N = 4$ links: (1) fixed frame, (2) driving pinion, (3) driver wheel $B$, (4) indexing wheel $A$, with $L = 3$ revolute lower pairs and $H = 2$ higher pairs (gear/rim contact $(2,3)$ and pin-in-slot $(3,4)$).',
       'For (ii), let $Q\'$ be the point on indexing wheel $A$ coincident with pin $Q$: $v_Q = \\omega_B \\cdot OQ = 2.0\\text{ m/s}$ perpendicular to $OQ$ (at $120^\\circ$). Close the right-angled velocity triangle $\\mathbf{v}_Q = \\mathbf{v}_{Q\'} + \\mathbf{v}_{Q/Q\'}$ with $\\mathbf{v}_{Q\'} \\perp CQ$ and $\\mathbf{v}_{Q/Q\'} \\parallel CQ$.',
@@ -120,7 +120,7 @@ export const ME1032_2018_QUESTIONS: PlaygroundQuestion[] = [
     ],
     text: 'Robot arm holds a 3 kg load as shown in Figure Q3. Arm is supported by a torsional suspension unit comprising of a spring and a damper. Spring torsional stiffness $= 5\\text{ kNm/rad}$. Arm without the load has a moment of inertia, $I_0 = 3\\text{ kgm}^2$. Radius of gyration of the load $= 100\\text{ mm}$ and mass $= 3\\text{ kg}$. If system is critically damped find $C_t$ (damping constant).',
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'Compute the total mass moment of inertia $I$ of the arm + load about the pivot $O$ using the parallel axis theorem for the load: $I = I_0 + M k_G^2 + M L^2$ (remember to convert $k_G = 100\\text{ mm} = 0.1\\text{ m}$).',
       'For small angular oscillations $\\theta$ about the horizontal static equilibrium position, the linearized equation of motion is $I\\ddot{\\theta} + C_t\\dot{\\theta} + k_t\\theta = 0$ (gravity torque varies as $\\cos\\theta \\approx 1$, giving zero first-order restoring stiffness).',

@@ -804,7 +804,7 @@ export const ME1032_2014_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'Take clockwise as positive. Find the horizontal velocities of planet centre $A$ ($v_A = 3a\\,\\omega_L$) and pitch-point contact $C$ on the sun wheel ($v_C = 2a\\,\\omega_S$).',
       'For planet wheel $P$ rotating CW at $\\omega_P$, the no-slip velocity relation between $A$ and bottom point $C$ (distance $a$ below $A$) is $v_C = v_A - \\omega_P a$, yielding $\\omega_P = 3\\omega_L - 2\\omega_S$.',
@@ -862,7 +862,7 @@ export const ME1032_2014_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'Count all rigid kinematic links carefully: the extended arms are rigidly fitted to driven gears 3 and 6, so they form single links 3 and 6 — giving $n = 8$ links total (1 through 8).',
       'List every revolute (turning/pin) joint as a lower pair ($j_1$): 5 pivots on fixed frame 1 plus 4 moving pivots on the two gripper fingers.',
@@ -918,7 +918,7 @@ export const ME1032_2014_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'Because the cylinder is rigidly attached to arm $OA$, the entire cylinder rotates anticlockwise about $O$ at constant $\\boldsymbol{\\omega} = +0.1\\,\\hat{\\mathbf{k}}\\text{ rad/s}$ ($\\boldsymbol{\\alpha} = \\mathbf{0}$).',
       'For (1), combine $\\mathbf{v}_A = -0.025\\,\\hat{\\mathbf{i}}$ (left), $\\mathbf{v}_{B\'/A} = -0.08\\,\\hat{\\mathbf{j}}$ (down), and relative inward sliding $\\mathbf{v}_{B/B\'} = +0.3\\,\\hat{\\mathbf{i}}$ (right).',
@@ -980,7 +980,7 @@ export const ME1032_2014_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'Find equivalent spring stiffness from the unloaded static deflection: $k = m_1 g / \\delta_{\\text{st}} = (1700 \\times 9.81)/0.050 = 333.54\\text{ kN/m}$.',
       'For part (a), compute BOTH critical damping constants $c_1 = 2\\sqrt{k m_1}$ and $c_2 = 2\\sqrt{k m_2}$ (with $m_2 = 2000\\text{ kg}$), then take their difference $\\Delta c = c_2 - c_1$.',

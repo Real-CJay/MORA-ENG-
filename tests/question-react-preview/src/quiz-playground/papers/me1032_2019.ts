@@ -642,7 +642,7 @@ export const ME1032_2019_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'In (a), remember that the ternary (compound) pin joint where links 4, 5, and 6 meet counts as $3 - 1 = 2$ lower revolute pairs, giving $L = 8$ lower pairs and $H = 1$ higher pair (gear mesh 2–3).',
       'In (b)(i), notice $\\triangle OAB$ is a $30^\\circ\\text{–}60^\\circ\\text{–}90^\\circ$ right triangle ($\\angle OAB = 90^\\circ$), so $OB = 0.2\\text{ m}$ and $AB = 0.1\\sqrt{3}\\text{ m}$; find $\\mathbf{v}_A = \\mathbf{v}_{A\'} + \\mathbf{v}_{A/A\'}$ and $\\mathbf{v}_B = \\mathbf{v}_{B\'} + \\mathbf{v}_{B/B\'}$.',
@@ -688,7 +688,7 @@ export const ME1032_2019_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'In (a), compute $v_{Q\'} = \\omega \\cdot OQ = 2(2) = 4\\text{ m/s}$ perpendicular to $OA$ (up-right at $45^\\circ$). Close the right-angled velocity triangle with horizontal $\\mathbf{v}_Q$ (right) and $\\mathbf{v}_{Q/Q\'}$ along $OA$ (down-right toward $O$).',
       'In (b), combine $a_{Q\'}^n = \\omega^2 r = 8\\text{ m/s}^2$ (down-right toward $O$), $a_{Q\'}^t = 0$, Coriolis $a_c = 2\\omega |v_{Q/Q\'}| = 16\\text{ m/s}^2$ (rotate inward $\\mathbf{v}_{Q/Q\'}$ by $90^\\circ$ CW $\\Rightarrow$ down-left), and sliding acceleration $\\ddot{r}$ along $OA$ to close onto the horizontal line.',
@@ -748,7 +748,7 @@ export const ME1032_2019_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'For (a), name two standard engineering damper types (e.g., viscous/hydraulic dampers, Coulomb/dry-friction dampers, magneto-rheological dampers, or eddy-current/hysteretic dampers) and recall critical damping gives fastest return without overshoot.',
       'For (b)(i)–(ii), compute $k = m_b g / \\delta_{\\text{st}}$ using $m_b = 1500\\text{ kg}$, then use $m_1 = 1500 + 70 = 1570\\text{ kg}$ in $c = 2\\sqrt{k m_1}$.',

@@ -710,7 +710,7 @@ export const ME1032_2015_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'For (a), draw perpendiculars to $\\mathbf{v}_A$ (horizontal from $A$) and $\\mathbf{v}_B$ (vertical from $B$) to meet at $I_{AB} = (2\\sqrt{2}, 2\\sqrt{2})$: find $\\omega_{AB}$, $v_B$, and $v_C = \\omega_{AB}\\cdot I_{AB}C$ (down-right at $45^\\circ$).',
       'Next locate $I_{CD}$ where the normal to $\\mathbf{v}_C$ ($45^\\circ$ up-right from $C$) meets line $DQ$ ($60^\\circ$ above $DC$): solve $\\triangle CDI_{CD}$ ($45^\\circ, 60^\\circ, 75^\\circ$) by the Sine Rule to get $\\omega_{CD}$, $v_D$, and $\\omega_{\\text{roller}} = v_D/r$.',
@@ -751,7 +751,7 @@ export const ME1032_2015_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'For (a), let $A\'$ be the coincident point on cylinder $PA$ at $A$. Write $\\mathbf{v}_A = \\mathbf{v}_{A\'} + \\mathbf{v}_{A/A\'}$ where $\\mathbf{v}_{A/A\'} = 0.2\\text{ m/s}$ downward (vertical), $\\mathbf{v}_{A\'}$ is horizontal ($\\perp PA$), and $\\mathbf{v}_A$ is perpendicular to $OA$ ($30^\\circ$ below horizontal).',
       'Solve the $30^\\circ\\text{–}60^\\circ\\text{–}90^\\circ$ velocity triangle: $v_A \\sin 30^\\circ = 0.2 \\implies v_A = 0.4\\text{ m/s}$ and $v_{A\'} = v_A \\cos 30^\\circ = 0.2\\sqrt{3}\\text{ m/s}$. Divide by $OA = 2\\text{ m}$ and $PA = 1\\text{ m}$.',
@@ -799,7 +799,7 @@ export const ME1032_2015_QUESTIONS: PlaygroundQuestion[] = [
       }
     ],
     opts: [],
-    ans: 0,
+    ans: -1,
     hints: [
       'For (a), 3 complete oscillations means $n - 1 = 3$ (from peak $a_1$ to peak $a_4$): take $\\ln(21.6 / 1.2) = \\ln(18) = \\frac{6\\pi\\beta}{\\sqrt{1-\\beta^2}}$ and solve for $\\beta$.',
       'For (b) & (c), compute undamped natural frequency $\\omega_n = \\sqrt{k/m} = 20\\text{ rad/s}$, then $c = 2\\beta\\sqrt{mk}$ and $\\omega_d = \\omega_n\\sqrt{1-\\beta^2}$.',
