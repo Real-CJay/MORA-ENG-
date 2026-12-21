@@ -193,7 +193,7 @@
       const ordered=v2?window.MoraContentSchema.orderPack(received):received;
       const pack=manifest.questionUnits===undefined?ordered:
         {...ordered,questions:window.MoraContentSchema.applyUnitMetadata(ordered.questions,manifest.questionUnits,true)};
-      const renderer=v2?await import('/js/question_renderer.js?v=290'):null;
+      const renderer=v2?await import('/js/question_renderer.js?v=291'):null;
       assertCurrent(s); s.preview={manifest,pack,questions:pack.questions,renderer,images:{},packIndex,questionIndex:0,byName,mode:'practice',responseApi:null};
       if(v2)resetPreviewAttempt(s.preview,s.owner);
       await previewImage(s);
@@ -346,10 +346,35 @@
     details.append(node('summary', 'Get help'), text, second);
     return details;
   }
+  const STUDIO_CALM_PALETTES = {
+    cs:         { tintBg: '#F4F0FF', tintBorder: '#DDD1FE', tintText: '#5B21B6', deepSolid: '#4E3580' },
+    materials:  { tintBg: '#ECFDF3', tintBorder: '#BDECCF', tintText: '#166534', deepSolid: '#1F633B' },
+    mechanics:  { tintBg: '#FEF9EC', tintBorder: '#EED89A', tintText: '#854D0E', deepSolid: '#7B5A16' },
+    fluid:      { tintBg: '#EFF6FF', tintBorder: '#C7DDFD', tintText: '#1E40AF', deepSolid: '#234C8A' },
+    math:       { tintBg: '#FEF2F0', tintBorder: '#F5CBC3', tintText: '#9A3412', deepSolid: '#8E3A2B' },
+    electrical: { tintBg: '#F0F9FF', tintBorder: '#BFE2FA', tintText: '#075985', deepSolid: '#17577A' }
+  };
+  function resolveStudioCalmPalette(moduleKey, label) {
+    const probe = `${moduleKey || ''} ${label || ''}`.toLowerCase();
+    if (/module_acfd7549-566d-4d70-92ff-5cc52625d3ea|\bcs\b|\bcs\d|computer|program/.test(probe)) return STUDIO_CALM_PALETTES.cs;
+    if (/\bmt\d|material/.test(probe)) return STUDIO_CALM_PALETTES.materials;
+    if (/\bce\d|fluid/.test(probe)) return STUDIO_CALM_PALETTES.fluid;
+    if (/\bme\d|mechanic|statics|dynamics/.test(probe)) return STUDIO_CALM_PALETTES.mechanics;
+    if (/\bma\d|math|calc/.test(probe)) return STUDIO_CALM_PALETTES.math;
+    if (/\bee\d|electric/.test(probe)) return STUDIO_CALM_PALETTES.electrical;
+    return { tintBg: '#F4F4F5', tintBorder: '#E4E4E7', tintText: '#3F3F46', deepSolid: '#27272A' };
+  }
   function drawV2PreviewQuestion(s, p, q) {
     const host = node('section');
     host.className = 'studio-v2-question';
     host.setAttribute('data-mora-block-render', 'preview');
+    const modKey = s.moduleKey || p.pack?.subject || q.subject || '';
+    const modLabel = window.MoraCurriculum?.getModuleInfo?.(modKey)?.label || '';
+    const pal = resolveStudioCalmPalette(modKey, modLabel);
+    host.style.setProperty('--mora-mod-tint-bg', pal.tintBg);
+    host.style.setProperty('--mora-mod-tint-border', pal.tintBorder);
+    host.style.setProperty('--mora-mod-tint-text', pal.tintText);
+    host.style.setProperty('--mora-mod-deep', pal.deepSolid);
     const images = Object.fromEntries(Object.entries(p.images).map(([id, src]) =>
       [id, {...p.pack.images?.[id], src}]));
     const complete = p.attempt.state() === 'complete';
