@@ -110,6 +110,7 @@
     return Object.freeze({scope,versionId:head.versionId,revision:head.revision,
       questions:merged.questions,stimuli:merged.stimuli||{},images:merged.images||{},manifest,
       attemptQuestions:()=>structuredClone(merged.questions),questionAssets:question=>questionAssets({...merged,manifest},question),image,
+      cachedImage:assetId=>!released&&urls.has(assetId)?urls.get(assetId):null,
       release(){released=true;for(const url of urls.values())URL.revokeObjectURL(url);urls.clear();}
     });
   }

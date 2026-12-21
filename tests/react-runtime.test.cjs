@@ -1409,6 +1409,80 @@ test('Step 1 live player rotating exam pagination, calm module pills, and render
       assert.ok(fluidExamRoot, 'Fluid Mechanics exam player root should mount');
       assert.equal(fluidExamRoot.style.getPropertyValue('--mora-mod-deep').toUpperCase(), '#234C8A', 'Fluid Mechanics must resolve to Fluid blue #234C8A');
       assert.equal(fluidExamRoot.style.getPropertyValue('--mora-mod-tint-bg').toUpperCase(), '#EFF6FF', 'Fluid Mechanics must resolve to Fluid soft tint #EFF6FF');
+
+      // 5. Persistent externalStimulus + universal host metaBar + "Also show that..." lead/prompt split + immediate self_mark canCheck
+      const selfMarkApi = renderer.renderQuestion(host, {
+        id: 'syn-ext-stim',
+        type: 'written',
+        stimulusId: 'stim_shared',
+        body: [{
+          type: 'text',
+          value: 'A3 [20 Marks] Let $f: (a, b) \\to \\mathbb{R}$ be uniformly continuous. Also show that $f$ is bounded on $(a, b)$.'
+        }],
+        answer: { mode: 'self_mark' }
+      }, {
+        stimuli: {
+          stim_shared: { title: 'Section A · Useful Definitions', body: [{ type: 'text', value: '1. Uniform Continuity :: Definition' }] }
+        }
+      }, {
+        studyLayout: true,
+        studyPlayer: true,
+        hideControls: true,
+        externalStimulus: true,
+        metaBar: {
+          numberLabel: 'A3',
+          isStructured: true,
+          marks: '20 Marks',
+          unitTag: 'Real Analysis · Continuity',
+          yearTag: '24 Batch · July 2025'
+        }
+      });
+      assert.ok(host.querySelector('.mora-question-layout.mora-question-with-stimulus'), 'externalStimulus must preserve .mora-question-with-stimulus grid class');
+      assert.equal(host.querySelectorAll('.mq-stimulus').length, 0, 'externalStimulus must skip re-rendering .mq-stimulus when live stimulus is persisted');
+      assert.ok(host.querySelector('.mora-question-main > .mora-host-meta'), 'metaBar must render .mora-host-meta inside .mora-question-main');
+      assert.ok(host.querySelector('.mora-q-lead')?.textContent.includes('uniformly continuous'), 'Lead context before "Also show that" must render in .mora-q-lead');
+      assert.ok(host.querySelector('.mora-q-prompt')?.textContent.startsWith('Also show that'), '"Also show that..." must split into .mora-q-prompt');
+      assert.equal(selfMarkApi.canCheck(), true, 'self_mark must allow Show model answer immediately even with empty optional working notes');
+
+      const manualApi = renderer.renderQuestion(host, {
+        id: 'syn-manual-blank',
+        type: 'written',
+        body: [{ type: 'text', value: 'State your experimental assumption.' }],
+        answer: { mode: 'manual' }
+      }, {}, { studyLayout: true, studyPlayer: true, hideControls: true });
+      assert.equal(manualApi.canCheck(), false, 'manual response mode must still require non-empty input before Submit response');
+
+      // 6. Sub-header Quick-Jump Question Picker popover (custom listbox, zero raw <select>)
+      const jumpedTo = [];
+      window.MoraStudyUI.mountQuestionPlayer(app, {
+        kind: 'v2', sessionKey: 'v2-qjump', subjectCode: 'MA1014', subjectLabel: 'Mathematics',
+        sessionTitle: '24 Batch · July 2025',
+        unitTag: 'Real Analysis · Sequences', yearTag: '24 Batch · July 2025', isHard: false,
+        isExam: false, displayNum: 1, displayTotal: 3, pct: 0,
+        timerText: '0:05', isLowCountdown: false, paused: false, flagsEnabled: true,
+        currentIndex: 0, currentFlagged: false, flagOptions: [],
+        jumpOptions: [
+          { index: 0, label: 'A1 · Real Analysis · Sequences', done: true },
+          { index: 1, label: 'A2 · Real Analysis · Limits & Continuity', done: false },
+          { index: 2, label: 'Q7 · Improper Integrals', done: false }
+        ],
+        showPrev: false, showNext: false, showFinish: false, showCheck: true, checkLabel: 'Show model answer',
+        onTogglePause() {}, onToggleFlag() {}, onJumpFlag() {},
+        onJumpQuestion: idx => jumpedTo.push(idx),
+        onPrev() {}, onNext() {}, onCheck() {}, onFinish() {}
+      });
+      await new Promise(resolve => setTimeout(resolve, 15));
+      assert.equal(app.querySelectorAll('select').length, 0, 'Quick-Jump picker must never render a raw OS <select>');
+      const qjumpBtn = app.querySelector('.mora-qjump-btn');
+      assert.ok(qjumpBtn, 'Quick-Jump trigger pill must render in sub-header when 2+ questions exist');
+      assert.ok(qjumpBtn.textContent.includes('✓ A1'), 'Completed active question should display ✓ badge in Quick-Jump pill');
+      qjumpBtn.click();
+      await new Promise(resolve => setTimeout(resolve, 15));
+      const jumpOpts = [...app.querySelectorAll('.mora-qjump-popover [role="option"]')];
+      assert.equal(jumpOpts.length, 3, 'Quick-Jump popover must list all 3 session questions');
+      jumpOpts[2].click();
+      await new Promise(resolve => setTimeout(resolve, 15));
+      assert.deepEqual(jumpedTo, [2], 'Clicking Quick-Jump option must invoke onJumpQuestion with target index');
     } finally {
       globalThis.document = prevDoc;
       globalThis.window = prevWin;

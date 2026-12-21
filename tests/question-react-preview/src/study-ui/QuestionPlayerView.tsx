@@ -604,6 +604,103 @@ function SoundMenuButton() {
   );
 }
 
+function QuestionJumpPopover({
+  options,
+  currentIndex,
+  disabled,
+  onJumpQuestion
+}: {
+  options: V2JumpOptionItem[];
+  currentIndex: number;
+  disabled: boolean;
+  onJumpQuestion: (index: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const activeOptionRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (options.length <= 1 || disabled) setOpen(false);
+  }, [options.length, disabled]);
+
+  useEffect(() => {
+    if (!open) return;
+    activeOptionRef.current?.scrollIntoView?.({ block: 'nearest' });
+    const onPointer = (event: Event) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  if (options.length <= 1) return null;
+  const activeItem = options.find(opt => opt.index === currentIndex) || options[0];
+
+  return (
+    <div ref={wrapRef} className="mora-flag-wrap mora-qjump-wrap">
+      <button
+        type="button"
+        className="mora-qjump-btn"
+        aria-label="Jump to question"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen(v => !v)}
+      >
+        <span className="mora-qjump-label">
+          {activeItem.done ? '✓ ' : ''}
+          {activeItem.label}
+        </span>
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && !disabled && (
+        <div className="mora-flag-popover mora-qjump-popover" role="listbox" aria-label="Jump to question">
+          {options.map(opt => {
+            const isCurrent = opt.index === currentIndex;
+            return (
+              <button
+                key={opt.index}
+                ref={isCurrent ? activeOptionRef : undefined}
+                type="button"
+                role="option"
+                aria-selected={isCurrent}
+                data-active={isCurrent ? 'true' : 'false'}
+                data-done={opt.done ? 'true' : 'false'}
+                className="mora-flag-option mora-qjump-option"
+                onClick={() => {
+                  setOpen(false);
+                  if (opt.index !== currentIndex) {
+                    if (opt.index > currentIndex) playNavNextSound();
+                    else playNavPrevSound();
+                    onJumpQuestion(opt.index);
+                  }
+                }}
+              >
+                <span className="mora-qjump-opt-text">
+                  {opt.done ? '✓ ' : ''}
+                  {opt.label}
+                </span>
+                {isCurrent && <span className="mora-qjump-opt-check" aria-hidden="true">•</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function FlagJumpPopover({
   options,
   disabled,
@@ -747,6 +844,13 @@ export interface V2FlagOptionItem {
   disabled: boolean;
 }
 
+export interface V2JumpOptionItem {
+  index: number;
+  badge: string;
+  label: string;
+  done?: boolean;
+}
+
 export interface V2PlayerProps {
   kind: 'v2';
   sessionKey: string;
@@ -772,6 +876,7 @@ export interface V2PlayerProps {
   currentIndex: number;
   currentFlagged: boolean;
   flagOptions: V2FlagOptionItem[];
+  jumpOptions?: V2JumpOptionItem[];
   showPrev: boolean;
   showNext: boolean;
   showFinish: boolean;
@@ -782,6 +887,7 @@ export interface V2PlayerProps {
   onTogglePause: () => void;
   onToggleFlag: (index: number) => void;
   onJumpFlag: (index: number) => void;
+  onJumpQuestion?: (index: number) => void;
   onPrev: () => void;
   onNext: () => void;
   onHeaderNext?: () => void;
@@ -882,6 +988,7 @@ export interface QuestionPlayerHandle {
     isExam?: boolean;
     currentFlagged?: boolean;
     flagOptions?: V2FlagOptionItem[];
+    jumpOptions?: V2JumpOptionItem[];
     verdict?: 'correct' | 'wrong' | null;
   }): boolean;
 }
@@ -909,6 +1016,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
     isExam?: boolean;
     currentFlagged?: boolean;
     flagOptions?: V2FlagOptionItem[];
+    jumpOptions?: V2JumpOptionItem[];
     verdict?: 'correct' | 'wrong' | null;
   } | null>(null);
 
@@ -1378,6 +1486,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
     const showFinish = isExam ? isLast || paused : answered && isLast;
     const showCheck = !isExam && !answered;
     const flagOptions = v2Override?.flagOptions ?? props.flagOptions;
+    const jumpOptions = v2Override?.jumpOptions ?? props.jumpOptions ?? [];
     const currentFlagged = v2Override?.currentFlagged ?? props.currentFlagged;
     const v2Verdict = !isExam && answered ? v2Override?.verdict ?? undefined : undefined;
     const calmPalette = resolveCalmModulePalette(props.subjectCode, props.subjectLabel, props.accentColor, props.surfaceColor);
@@ -1417,6 +1526,14 @@ export const QuestionPlayerView = function QuestionPlayerView({
           onTogglePause={props.onTogglePause}
           rightSlot={
             <div className="v2-flag-actions">
+              {!isExam && props.onJumpQuestion && jumpOptions.length > 1 && (
+                <QuestionJumpPopover
+                  options={jumpOptions}
+                  currentIndex={currentIndex}
+                  disabled={paused}
+                  onJumpQuestion={props.onJumpQuestion}
+                />
+              )}
               {props.flagsEnabled && (
                 <>
                   <FlagJumpPopover

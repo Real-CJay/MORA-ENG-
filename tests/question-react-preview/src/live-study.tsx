@@ -8,7 +8,7 @@ import type { HomeViewProps } from './study-ui/HomeView';
 import { StudyPathView } from './study-ui/StudyPathView';
 import type { StudyPathViewProps } from './study-ui/StudyPathView';
 import { QuestionPlayerView } from './study-ui/QuestionPlayerView';
-import type { ExamMetaPatch, QuestionPlayerHandle, QuestionPlayerProps, V2FlagOptionItem } from './study-ui/QuestionPlayerView';
+import type { ExamMetaPatch, QuestionPlayerHandle, QuestionPlayerProps, V2FlagOptionItem, V2JumpOptionItem } from './study-ui/QuestionPlayerView';
 import {
   isSoundEnabled,
   playCompleteSound,
@@ -139,6 +139,7 @@ function refreshV2Nav(patch: {
   isExam?: boolean;
   currentFlagged?: boolean;
   flagOptions?: V2FlagOptionItem[];
+  jumpOptions?: V2JumpOptionItem[];
   verdict?: 'correct' | 'wrong' | null;
 }): boolean {
   const handle = activePlayerHandle();

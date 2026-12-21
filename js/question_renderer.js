@@ -29,6 +29,7 @@ function getAnswerMode(question) {
 }
 
 function canCheckResponse(question, value) {
+  if (question?.answer?.mode === 'self_mark') return true;
   if (globalThis.MoraV2Responses?.status) return globalThis.MoraV2Responses.status(question, value) === 'complete';
   const { mode, matchMode, value: expected } = question.answer;
   if (mode === 'matching') return Array.isArray(value) && value.length === question.matching?.left?.length;
@@ -87,6 +88,7 @@ function renderSourceCaption(parent, imageDef, options = {}) {
 function renderImageBlock(block, parent, context, options = {}) {
   const imageDef = resolveImage(block, context);
   const figure = createEl('figure', 'mq-image-block');
+  if (block?.assetId) figure.dataset.assetId = String(block.assetId);
   const unavailable = () => {
     const message = createEl('div', 'mq-image-unavailable');
     message.setAttribute('role', 'status');
@@ -149,35 +151,36 @@ const codeModeSubscribers = new Set();
 
 function populateCodeElement(codeEl, source, colorMode) {
   codeEl.replaceChildren();
-  const lines = String(source ?? '').split('\n');
+  const raw = String(source ?? '');
+  if (colorMode !== 'color') {
+    codeEl.textContent = raw;
+    return;
+  }
+  const lines = raw.split('\n');
   lines.forEach((line, idx) => {
     const lineSpan = createEl('span', 'mq-code-line');
     lineSpan.dataset.line = String(idx + 1);
-    if (colorMode === 'color') {
-      const commentIdx = line.indexOf('#');
-      const codeSeg = commentIdx !== -1 ? line.slice(0, commentIdx) : line;
-      const commentSeg = commentIdx !== -1 ? line.slice(commentIdx) : '';
-      const parts = codeSeg.split(CODE_TOKEN_RE);
-      for (const tok of parts) {
-        if (!tok) continue;
-        if (tok[0] === '"' || tok[0] === "'") {
-          lineSpan.appendChild(createEl('span', 'mq-tok-str', tok));
-        } else if (CODE_KW_RE.test(tok)) {
-          lineSpan.appendChild(createEl('span', 'mq-tok-kw', tok));
-        } else if (CODE_FN_RE.test(tok)) {
-          lineSpan.appendChild(createEl('span', 'mq-tok-fn', tok));
-        } else if (CODE_NUM_RE.test(tok)) {
-          lineSpan.appendChild(createEl('span', 'mq-tok-num', tok));
-        } else if (CODE_OP_RE.test(tok)) {
-          lineSpan.appendChild(createEl('span', 'mq-tok-op', tok));
-        } else {
-          lineSpan.appendChild(document.createTextNode(tok));
-        }
+    const commentIdx = line.indexOf('#');
+    const codeSeg = commentIdx !== -1 ? line.slice(0, commentIdx) : line;
+    const commentSeg = commentIdx !== -1 ? line.slice(commentIdx) : '';
+    const parts = codeSeg.split(CODE_TOKEN_RE);
+    for (const tok of parts) {
+      if (!tok) continue;
+      if (tok[0] === '"' || tok[0] === "'") {
+        lineSpan.appendChild(createEl('span', 'mq-tok-str', tok));
+      } else if (CODE_KW_RE.test(tok)) {
+        lineSpan.appendChild(createEl('span', 'mq-tok-kw', tok));
+      } else if (CODE_FN_RE.test(tok)) {
+        lineSpan.appendChild(createEl('span', 'mq-tok-fn', tok));
+      } else if (CODE_NUM_RE.test(tok)) {
+        lineSpan.appendChild(createEl('span', 'mq-tok-num', tok));
+      } else if (CODE_OP_RE.test(tok)) {
+        lineSpan.appendChild(createEl('span', 'mq-tok-op', tok));
+      } else {
+        lineSpan.appendChild(document.createTextNode(tok));
       }
-      if (commentSeg) lineSpan.appendChild(createEl('span', 'mq-tok-com', commentSeg));
-    } else {
-      lineSpan.textContent = line;
     }
+    if (commentSeg) lineSpan.appendChild(createEl('span', 'mq-tok-com', commentSeg));
     codeEl.appendChild(lineSpan);
     if (idx < lines.length - 1) {
       codeEl.appendChild(document.createTextNode('\n'));
@@ -627,6 +630,8 @@ function splitInlineRomanStatements(line) {
   return out;
 }
 
+const PROMPT_STARTER_RE = /^(?:Which|What|Find|Calculate|Determine|Evaluate|Identify|Select|Choose|State|Prove|Show|Derive|Obtain|Write|Explain|Sketch|Draw|Compare|List|Give|Name|Express|Check|Compute|Also|Hence|Deduce|Verify|Justify|Discuss|Investigate|Estimate|Solve|Simplify|Integrate|Differentiate|Expand|Factor|Test)\b/i;
+
 function splitSentenceLeadPrompt(text) {
   const trimmed = String(text || '').trim();
   if (!trimmed || /\$\$|\\\[/.test(trimmed)) return null;
@@ -656,7 +661,7 @@ function splitSentenceLeadPrompt(text) {
   const lastSentence = trimmed.slice(lastBoundary + matchLen).trim();
   if (prefix.length < 30 || lastSentence.length < 16 || lastSentence.length > 280) return null;
   const looksLikePrompt = /\?$/.test(lastSentence) ||
-    /^(?:Which|What|Find|Calculate|Determine|Evaluate|Identify|Select|Choose|State|Prove|Show|Derive|Obtain|Write|Explain|Sketch|Draw|Compare|List|Give|Name|Express|Check|Compute)\b/i.test(lastSentence) ||
+    PROMPT_STARTER_RE.test(lastSentence) ||
     trimmed.length > 165;
   if (!looksLikePrompt) return null;
   return { lead: prefix, prompt: lastSentence };
@@ -667,8 +672,7 @@ function renderLeadAndPrompt(text, parent) {
   if (lines.length >= 2) {
     const last = lines[lines.length - 1];
     if (last.length > 280) return false;
-    const looksLikePrompt = /\?$/.test(last) ||
-      /^(?:Which|What|Find|Calculate|Determine|Evaluate|Identify|Select|Choose|State|Prove|Show|Derive|Obtain|Write|Explain|Sketch|Draw|Compare|List|Give|Name|Express|Check|Compute)\b/i.test(last);
+    const looksLikePrompt = /\?$/.test(last) || PROMPT_STARTER_RE.test(last);
     if (!looksLikePrompt) return false;
     const lead = createEl('p', 'mq-text-block mora-q-lead mora-math-scope', lines.slice(0, -1).join('\n'));
     const prompt = createEl('p', 'mq-text-block mora-q-prompt mora-math-scope', last);
@@ -991,9 +995,13 @@ export function renderBlocks(blocks, parent, context = {}, options = {}) {
         continue;
       }
       let blockToRender = blocks[i];
-      if (i === 0 && options.studyPlayer && isStructuredQ && blockToRender?.type === 'text') {
+      if (i === 0 && options.studyPlayer && blockToRender?.type === 'text') {
         const rawVal = String(getBlockText(blockToRender));
-        const stripped = rawVal.replace(/^[A-Z]\d+[a-z]?(?:\s+\[[^\]]+\])?(?:\r?\n+|\s+)/, '');
+        const isSelfMarkOrStructured = isStructuredQ || context?.question?.answer?.mode === 'self_mark';
+        const headerRe = isSelfMarkOrStructured
+          ? /^(?:[A-Z]\d+[a-z]?(?:\s+\[[^\]]+\])?|\[[^\]]*marks?[^\]]*\])(?:\r?\n+|\s+)/i
+          : /^(?:[A-Z]\d+[a-z]?\s+\[[^\]]*marks?[^\]]*\]|\[[^\]]*marks?[^\]]*\])(?:\r?\n+|\s+)/i;
+        const stripped = rawVal.replace(headerRe, '');
         if (stripped !== rawVal && stripped.trim()) {
           blockToRender = { ...blockToRender, value: stripped };
         }
@@ -1370,6 +1378,18 @@ function renderStimulus(question, root, context, options = {}) {
   if (!question.stimulusId) return;
   const stimulus = context?.stimuli?.[question.stimulusId] || context?.pack?.stimuli?.[question.stimulusId];
   const section = createEl('section', 'mq-stimulus');
+  section.dataset.stimulusId = String(question.stimulusId);
+  const stimulusCleanups = [];
+  section._moraStimulusCleanups = stimulusCleanups;
+  if (Array.isArray(context?.cleanups)) {
+    context.cleanups.push(() => {
+      if (section.dataset.moraPersisted === '1') return;
+      while (stimulusCleanups.length) {
+        try { stimulusCleanups.pop()?.(); } catch {}
+      }
+    });
+  }
+  const stimContext = { ...context, cleanups: stimulusCleanups };
   const titleText = stimulus?.title || `Stimulus: ${question.stimulusId}`;
   if (options.studyPlayer) {
     const header = createEl('div', 'mq-stimulus-header');
@@ -1393,9 +1413,9 @@ function renderStimulus(question, root, context, options = {}) {
     const warning = createEl('div', 'mq-render-warning', `Missing stimulus: ${question.stimulusId}`);
     bodyHost.appendChild(warning);
   } else {
-    renderBlocks(stimulus.body || [], bodyHost, context, { role: 'stimulus', studyPlayer: Boolean(options.studyPlayer) });
+    renderBlocks(stimulus.body || [], bodyHost, stimContext, { role: 'stimulus', studyPlayer: Boolean(options.studyPlayer) });
     if (Array.isArray(stimulus.images)) {
-      for (const assetId of stimulus.images) renderImageBlock({ type: 'image', assetId }, bodyHost, context, { studyPlayer: Boolean(options.studyPlayer) });
+      for (const assetId of stimulus.images) renderImageBlock({ type: 'image', assetId }, bodyHost, stimContext, { studyPlayer: Boolean(options.studyPlayer) });
     }
   }
   if (bodyHost !== section) section.appendChild(bodyHost);
@@ -1403,18 +1423,26 @@ function renderStimulus(question, root, context, options = {}) {
 }
 
 function renderSelfMark(question, parent, explanationPanel, state, options) {
-  const responseLabel = createEl('label', options.studyPlayer ? 'mq-input-label mq-working-notes-label' : 'mq-input-label');
-  responseLabel.appendChild(createEl('span', null, options.studyPlayer ? 'Working / Answer Notes (Optional)' : 'Your answer'));
+  const isOptionalSelfMark = Boolean(options.studyPlayer && question?.answer?.mode === 'self_mark');
+  const responseLabel = createEl('label', isOptionalSelfMark ? 'mq-input-label mq-working-notes-label' : 'mq-input-label');
+  if (isOptionalSelfMark) {
+    responseLabel.appendChild(createEl('span', 'mq-sr-only', 'Your answer'));
+    const visualHeading = createEl('span', 'mq-working-notes-heading', 'Working / Answer Notes (Optional)');
+    visualHeading.setAttribute('aria-hidden', 'true');
+    responseLabel.appendChild(visualHeading);
+  } else {
+    responseLabel.appendChild(createEl('span', null, 'Your answer'));
+  }
   const response = document.createElement('textarea');
   response.className = 'mq-written-response';
-  if (options.studyPlayer) {
+  if (isOptionalSelfMark) {
     response.rows = 3;
     response.placeholder = 'Write your working steps, key formulas, or final numeric answers before revealing the marking scheme...';
   }
   response.value = String(options.response ?? '');
   if (options.onChange) response.addEventListener('input', options.onChange);
   responseLabel.appendChild(response);
-  if (options.studyPlayer) {
+  if (isOptionalSelfMark) {
     const card = createEl('div', 'mq-working-notes-card');
     card.appendChild(responseLabel);
     parent.appendChild(card);
@@ -1570,7 +1598,7 @@ export function renderQuestion(container, question, context = {}, options = {}) 
     root.append(layout);
     root.classList.add('mora-structured-question');
   }
-  if (!options.suppressStimulus) renderStimulus(question, main, localContext, options);
+  if (!options.suppressStimulus && !options.externalStimulus) renderStimulus(question, main, localContext, options);
 
   const body = createEl('section', 'mq-question-body');
   renderBlocks(question.body || [], body, localContext, {
@@ -1611,10 +1639,14 @@ export function renderQuestion(container, question, context = {}, options = {}) 
       }
     }
   } else if (options.studyLayout && options.studyPlayer && !options.suppressStimulus && question.stimulusId) {
-    const stimulusEl = main.querySelector(':scope > .mq-stimulus');
-    if (stimulusEl && !stimulusEl.querySelector('.mq-render-warning')) {
+    if (options.externalStimulus) {
       layout.classList.add('mora-question-with-stimulus');
-      layout.prepend(stimulusEl);
+    } else {
+      const stimulusEl = main.querySelector(':scope > .mq-stimulus');
+      if (stimulusEl && !stimulusEl.querySelector('.mq-render-warning')) {
+        layout.classList.add('mora-question-with-stimulus');
+        layout.prepend(stimulusEl);
+      }
     }
   }
   const isSplitLayout = Boolean(
@@ -1625,9 +1657,9 @@ export function renderQuestion(container, question, context = {}, options = {}) 
       layout.classList.contains('mora-question-with-table')
     )
   );
-  if (isSplitLayout && options.studyPlayer && options.metaBar) {
+  if (options.studyPlayer && options.metaBar) {
     const mb = options.metaBar;
-    const bar = createEl('div', 'mora-practice-q-meta mora-split-meta');
+    const bar = createEl('div', isSplitLayout ? 'mora-practice-q-meta mora-host-meta mora-split-meta' : 'mora-practice-q-meta mora-host-meta');
     bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-qnum', mb.numberLabel || 'Q1'));
     if (mb.isStructured) {
       bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-structured', mb.marks ? `Structured · ${mb.marks}` : 'Structured'));

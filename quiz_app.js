@@ -1205,11 +1205,13 @@ window.showShortcutsPanel = showShortcutsPanel;
       }
       if (document.getElementById('shortcutsPanel')) { e.preventDefault(); document.getElementById('shortcutsPanel').remove(); return; }
       if (document.getElementById('routeLeaveQuizPrompt')) { e.preventDefault(); cancelRouteLeaveQuiz(); return; }
+      if (document.querySelector?.('.mora-qjump-popover, .mora-flag-popover, .mora-sound-popover')) return;
       if (isActiveQuizScreen()) { e.preventDefault(); confirmLeaveActiveQuiz(); return; }
     }
 
-    // Keep quiz shortcuts out of answer fields and the native flag picker.
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' ||
+    // Keep quiz shortcuts out of text/number answer fields and the native flag picker.
+    const isChoiceInput = e.target.tagName === 'INPUT' && (e.target.type === 'radio' || e.target.type === 'checkbox');
+    if ((!isChoiceInput && e.target.tagName === 'INPUT') || e.target.tagName === 'TEXTAREA' ||
         e.target.isContentEditable || e.target.id === 'v2-flag-jump') return;
 
     if (e.key === '?') {
@@ -1249,10 +1251,38 @@ window.showShortcutsPanel = showShortcutsPanel;
     }
     if (state.screen !== 'quiz' || state.timerPaused) return;
 
-    // 1–8 → select answer option (supports up to 8 options)
+    // ArrowLeft / ArrowRight → smooth question rotation in V2 Practice (outside form fields & popovers)
+    if (state.v2Attempt && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+        !e.altKey && !e.ctrlKey && !e.metaKey && e.target.tagName !== 'SELECT' &&
+        !e.target.closest?.('[role="listbox"], [role="dialog"]')) {
+      if (e.key === 'ArrowLeft' && state.current > 0) {
+        e.preventDefault();
+        window.MoraSoundEffects?.playNavPrev?.();
+        window.prevQuestion?.();
+      } else if (e.key === 'ArrowRight' && state.current < (state.questions?.length || 0) - 1) {
+        e.preventDefault();
+        window.MoraSoundEffects?.playNavNext?.();
+        window.nextQuestion?.(true);
+      }
+      return;
+    }
+
+    // 1–8 → select answer option (supports up to 8 options across Legacy and V2)
     const num = parseInt(e.key, 10);
     if (!isNaN(num) && num >= 1 && num <= 8 && !state.answered) {
       const idx = num - 1;
+      if (state.v2Attempt) {
+        const inputs = document.querySelectorAll?.('#v2-question-host .mq-option input');
+        if (inputs && idx < inputs.length && !inputs[idx].disabled) {
+          e.preventDefault();
+          if (inputs[idx].type === 'checkbox') inputs[idx].checked = !inputs[idx].checked;
+          else inputs[idx].checked = true;
+          inputs[idx].focus?.({ preventScroll: true });
+          if (typeof Event === 'function') inputs[idx].dispatchEvent?.(new Event('change', { bubbles: true }));
+          window.MoraSoundEffects?.playTap?.();
+        }
+        return;
+      }
       if (idx < (state.questions[state.current]?.opts?.length ?? 0)) {
         e.preventDefault();
         selectAnswer(idx);
@@ -1260,10 +1290,19 @@ window.showShortcutsPanel = showShortcutsPanel;
       return;
     }
 
+    if (e.key === 'Enter' && !state.answered && state.v2Attempt &&
+        state.questions?.[state.current]?.answer?.mode !== 'self_mark' &&
+        typeof checkV2Answer === 'function' && state.v2ResponseApi?.canCheck?.()) {
+      e.preventDefault();
+      checkV2Answer();
+      return;
+    }
     if(e.key==='Enter'&&!state.answered&&(window.MoraStudyUI?.commitLegacyAnswer?.()||window.MoraDesktopUI?.commitLegacyAnswer())){e.preventDefault();return;}
     if(e.key==='Backspace'&&!state.v2Attempt&&(window.MoraStudyUI?.isMounted?.(document.getElementById('app'),'question-player')||window.MoraDesktopUI?.isDesktop())){e.preventDefault();return;}
     // Enter → next question
-    if (e.key === 'Enter' && state.answered) {
+    const canEnterNext = state.answered ||
+      (state.v2Attempt && state.v2ModelRevealedId === state.questions?.[state.current]?.id);
+    if (e.key === 'Enter' && canEnterNext) {
       e.preventDefault();
       if (state.v2Attempt) window.nextQuestion();
       else next();
@@ -2974,8 +3013,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=293'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=293') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=294'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=294') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -3218,6 +3257,25 @@ function extractV2QuestionMeta(q, displayNum) {
   return { numberLabel: printed || `Q${displayNum}`, marks, isStructured };
 }
 
+function buildV2JumpOptions() {
+  if (state.screen === 'examQuiz' || !Array.isArray(state.questions) || state.questions.length <= 1) return [];
+  const revealedSet = state._v2RevealedAttempt === state.v2Attempt && state.v2RevealedIds instanceof Set
+    ? state.v2RevealedIds : null;
+  return state.questions.map((item, idx) => {
+    const itemEntry = state.v2Entry?.entryFor?.(item) || state.v2Entry;
+    const itemUnits = itemEntry?.manifest?.units || {};
+    const itemUnit = publishedUnitLabel(item, itemUnits);
+    const meta = extractV2QuestionMeta(item, idx + 1);
+    const shortUnit = itemUnit.length > 28 ? `${itemUnit.slice(0, 27).trimEnd()}…` : itemUnit;
+    const label = shortUnit ? `${meta.numberLabel} · ${shortUnit}` : meta.numberLabel;
+    const done = Boolean(
+      state.v2Attempt?.isChecked?.(item.id) ||
+      (item?.answer?.mode === 'self_mark' && (revealedSet?.has(item.id) || state.v2ModelRevealedId === item.id))
+    );
+    return { index: idx, badge: meta.numberLabel, label, done };
+  });
+}
+
 function buildV2QuizProps() {
   const q = state.questions[state.current];
   const isExam = state.screen === 'examQuiz';
@@ -3258,6 +3316,7 @@ function buildV2QuizProps() {
     currentIndex: state.current,
     currentFlagged: !!state.v2Attempt?.isFlagged?.(q?.id),
     flagOptions: v2FlagOptionsData(),
+    jumpOptions: buildV2JumpOptions(),
     showPrev: state.current > 0,
     showNext: state.current < state.questions.length - 1 && (state.answered || isExam),
     showFinish: (state.current >= state.questions.length - 1 && (state.answered || isExam)) || (isExam && !!state.timerPaused && state.current < state.questions.length - 1),
@@ -3271,6 +3330,7 @@ function buildV2QuizProps() {
       if (btn) toggleV2Flag(idx, btn);
     },
     onJumpFlag: idx => jumpToV2Flag({ value: String(idx) }),
+    onJumpQuestion: idx => navigateV2Question(idx, true),
     onPrev: () => window.prevQuestion(),
     onNext: () => window.nextQuestion(),
     onHeaderNext: () => window.nextQuestion(true),
@@ -3866,8 +3926,8 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=293'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=293') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=294'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=294') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(err => {
       console.warn('[Mora] Failed to load results bundle:', err);
@@ -3881,8 +3941,8 @@ let _modulesPagesBundlePromise = null;
 function preloadModulesPagesBundle() {
   if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
   if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
-  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=293'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=293') : undefined)
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=294'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=294') : undefined)
     .then(() => window.MoraModulesPages || null)
     .catch(err => {
       console.warn('[Mora] Failed to load modules-pages bundle:', err);
@@ -3896,8 +3956,8 @@ let _onboardingTourBundlePromise = null;
 function preloadOnboardingTourBundle() {
   if (window.MoraOnboardingTour?.mount) return Promise.resolve(window.MoraOnboardingTour);
   if (_onboardingTourBundlePromise) return _onboardingTourBundlePromise;
-  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=293'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=293') : undefined)
+  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=294'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=294') : undefined)
     .then(() => window.MoraOnboardingTour || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-tour bundle:', err);
@@ -3911,8 +3971,8 @@ let _onboardingQuizBundlePromise = null;
 function preloadOnboardingQuizBundle() {
   if (window.MoraOnboardingQuiz?.mount) return Promise.resolve(window.MoraOnboardingQuiz);
   if (_onboardingQuizBundlePromise) return _onboardingQuizBundlePromise;
-  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=293'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=293') : undefined)
+  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=294'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=294') : undefined)
     .then(() => window.MoraOnboardingQuiz || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-quiz bundle:', err);
@@ -6911,7 +6971,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=293');
+    const renderer=await import('/js/question_renderer.js?v=294');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -9990,6 +10050,7 @@ function revealV2Navigation() {
       total: state.questions.length,
       isExam: state.screen === 'examQuiz',
       flagOptions: v2FlagOptionsData(),
+      ...(typeof buildV2JumpOptions === 'function' ? { jumpOptions: buildV2JumpOptions() } : {}),
       ...(verdict ? { verdict } : {})
     });
     window.MoraDesktopUI?.mountStudySurface();
@@ -10025,9 +10086,29 @@ function checkV2Answer() {
   const val = state.v2ResponseApi.checkAnswer();
   state.v2Attempt.setAnswer(q.id, val.value);
   if (q.answer?.mode === 'self_mark') {
+    state.v2ModelRevealedId = q.id;
+    if (state._v2RevealedAttempt !== state.v2Attempt || !(state.v2RevealedIds instanceof Set)) {
+      state._v2RevealedAttempt = state.v2Attempt;
+      state.v2RevealedIds = new Set();
+    }
+    state.v2RevealedIds.add(q.id);
     document.getElementById('btnCheck')?.setAttribute('hidden', '');
     v2ReactHelp?.refresh({ checked: true, paused: false, revealModel: true });
     if (typeof syncV2VisualSlot === 'function') syncV2VisualSlot();
+    if (window.MoraStudyUI?.isMounted?.(document.getElementById('app'), 'question-player')) {
+      window.MoraStudyUI.refreshV2Nav({
+        answered: true,
+        paused: !!state.timerPaused,
+        currentIndex: state.current,
+        total: state.questions.length,
+        isExam: false,
+        flagOptions: typeof v2FlagOptionsData === 'function' ? v2FlagOptionsData() : [],
+        ...(typeof buildV2JumpOptions === 'function' ? { jumpOptions: buildV2JumpOptions() } : {})
+      });
+      window.MoraDesktopUI?.mountStudySurface?.();
+      window.MoraDesktopShell?.refreshSession?.();
+      window.MoraDesktopShell?.mountSessionControls?.();
+    }
     return;
   }
   const verdict = val?.isCorrect === true ? 'correct' : val?.isCorrect === false ? 'wrong' : null;
@@ -10064,14 +10145,16 @@ window.nextQuestion = function() {
   const allowSkip = arguments[0] === true;
   if (state.screen !== 'quiz' && state.screen !== 'examQuiz') return;
   if (state.timerPaused) return;
-  if (!allowSkip && !state.answered && state.screen !== 'examQuiz') return;
+  const activeQ = state.questions?.[state.current];
+  const revealedSelfMark = activeQ?.answer?.mode === 'self_mark' && state.v2ModelRevealedId === activeQ?.id;
+  if (!allowSkip && !state.answered && !revealedSelfMark && state.screen !== 'examQuiz') return;
   if (state.current >= state.questions.length - 1) {
     if (state.screen === 'quiz') {
       if (typeof requestFinishPracticeAttempt === 'function') return requestFinishPracticeAttempt(true);
     }
     return finishQuizAttempt(true);
   }
-  navigateV2Question(state.current + 1, Boolean(allowSkip));
+  navigateV2Question(state.current + 1, Boolean(allowSkip || revealedSelfMark));
 };
 
 window.prevQuestion = function() {
@@ -10080,14 +10163,21 @@ window.prevQuestion = function() {
 
 function navigateV2Question(index, allowSkip = false) {
   const exam = state.screen === 'examQuiz';
+  const curQ = state.questions?.[state.current];
+  const canLeaveCurrent = allowSkip || state.answered || (curQ?.answer?.mode === 'self_mark' && state.v2ModelRevealedId === curQ?.id);
   if (!state.v2Attempt || (!exam && state.screen !== 'quiz') || state.timerPaused ||
       !Number.isInteger(index) || index < 0 || index >= state.questions.length || index === state.current ||
-      (!exam && !allowSkip && !state.answered && index > state.current)) return false;
+      (!exam && !canLeaveCurrent && index > state.current)) return false;
   if (typeof resetAndCloseJanudaForNextQuestion === 'function') resetAndCloseJanudaForNextQuestion();
   else if (typeof clearActiveWalkthrough === 'function') clearActiveWalkthrough();
   if (exam && state.v2ResponseApi && state.v2RenderedQuestionId === state.questions[state.current].id)
     captureV2Draft(state.v2Attempt,state.questions[state.current].id,state.v2ResponseApi.getAnswer(),document.getElementById('v2-question-host'));
+  if (state.v2ResponseApi) {
+    try { state._prevV2ResponseApi?.dispose?.(); } catch (_) {}
+    state._prevV2ResponseApi = state.v2ResponseApi;
+  }
   state.v2ResponseApi = null;
+  state.v2ModelRevealedId = null;
   state.v2ExamApis?.forEach?.(api => { try { api?.dispose?.(); } catch (_) {} });
   state.v2ExamApis = null;
   state.v2RenderedQuestionId = null;
@@ -10101,6 +10191,83 @@ function navigateV2Question(index, allowSkip = false) {
 let v2QuestionRenderer = null;
 let v2ReactHelp = null;
 let v2ReactHelpLoading = null;
+const v2AssetUrlCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+const v2AttemptTokens = typeof WeakMap === 'function' ? new WeakMap() : null;
+let v2AttemptTokenCounter = 0;
+let v2StagingEl = null;
+let v2HydrateSeq = 0;
+
+function getV2AttemptToken(attempt) {
+  if (!v2AttemptTokens || !attempt || typeof attempt !== 'object') return '';
+  let tok = v2AttemptTokens.get(attempt);
+  if (!tok) {
+    tok = `att-${++v2AttemptTokenCounter}`;
+    v2AttemptTokens.set(attempt, tok);
+  }
+  return tok;
+}
+
+function getV2CachedAssetMap(questionEntry) {
+  if (!v2AssetUrlCache || !questionEntry || typeof questionEntry !== 'object') return null;
+  let map = v2AssetUrlCache.get(questionEntry);
+  if (!map) {
+    map = new Map();
+    v2AssetUrlCache.set(questionEntry, map);
+  }
+  return map;
+}
+
+function tryResolveSyncV2Assets(questionEntry, assetIds) {
+  if (!Array.isArray(assetIds) || !assetIds.length) return [];
+  const cacheMap = getV2CachedAssetMap(questionEntry);
+  const pairs = [];
+  for (const id of assetIds) {
+    const url = (typeof questionEntry?.cachedImage === 'function' && questionEntry.cachedImage(id)) || cacheMap?.get(id) || null;
+    if (!url) return null;
+    pairs.push([id, url]);
+  }
+  return pairs;
+}
+
+async function resolveAsyncV2Asset(questionEntry, id) {
+  const url = await questionEntry.image(id);
+  getV2CachedAssetMap(questionEntry)?.set(id, url);
+  return [id, url];
+}
+
+function getV2OffscreenStage() {
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function' ||
+      !document.body || typeof document.body.appendChild !== 'function') return null;
+  if (!v2StagingEl || !v2StagingEl.isConnected) {
+    v2StagingEl = document.createElement('div');
+    v2StagingEl.setAttribute('aria-hidden', 'true');
+    v2StagingEl.setAttribute('inert', '');
+    v2StagingEl.style.cssText = 'position:fixed;left:-9999px;top:0;width:760px;height:1px;overflow:hidden;visibility:hidden;pointer-events:none;contain:layout style;';
+    document.body.appendChild(v2StagingEl);
+  }
+  return v2StagingEl;
+}
+
+function nodeNeedsMathFormatting(node) {
+  if (!node) return false;
+  if (typeof node.querySelector === 'function' && node.querySelector('.mq-math-display, .mq-math-inline')) return true;
+  const txt = String(node.textContent || '');
+  return txt.includes('$') || txt.includes('\\(') || txt.includes('\\[');
+}
+
+function disposePersistedStimuli(container, exceptNode = null) {
+  if (!container || typeof container.querySelectorAll !== 'function') return;
+  for (const stim of container.querySelectorAll('.mq-stimulus')) {
+    if (stim === exceptNode) continue;
+    if (stim.dataset) delete stim.dataset.moraPersisted;
+    const fns = stim._moraStimulusCleanups;
+    if (Array.isArray(fns)) {
+      while (fns.length) {
+        try { fns.pop()?.(); } catch (_) {}
+      }
+    }
+  }
+}
 function disposeV2QuestionHelp() {
   v2ReactHelp?.dispose();
   v2ReactHelp = null;
@@ -10120,8 +10287,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=293'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=293') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=294'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=294') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -10177,10 +10344,14 @@ function enhanceV2QuestionHelp(host, hints, explanation, isCurrent) {
       v2ReactHelp = player.mount(helpHost, { hints, explanation, action, visualRegion, onOpenExplanation }, {
         checked: checkedAtLoad, paused: state.timerPaused
       });
+      if (explanation) explanation.hidden = false;
       if (typeof syncV2VisualSlot === 'function') syncV2VisualSlot();
     } catch {
       if (hints) hintParent?.append(hints);
-      if (explanation) explanationParent?.append(explanation);
+      if (explanation) {
+        explanation.hidden = !checkedAtLoad;
+        explanationParent?.append(explanation);
+      }
     }
   });
 }
@@ -10243,7 +10414,7 @@ function hydrateV2ExamPage() {
 
   const rendererPromise = v2QuestionRenderer
     ? Promise.resolve(v2QuestionRenderer)
-    : import('/js/question_renderer.js?v=293').then(module => (v2QuestionRenderer = module));
+    : import('/js/question_renderer.js?v=294').then(module => (v2QuestionRenderer = module));
 
   // Hydrate sticky shared-reference hosts (2+ consecutive questions sharing a stimulus or single figure)
   const sharedHosts = document.querySelectorAll('#app .mora-v2-shared-ref-host[data-v2-shared-group]');
@@ -10269,19 +10440,51 @@ function hydrateV2ExamPage() {
     const mountShared = (renderer, pairs) => {
       if (!isCurrent() || !sHost.isConnected) return;
       const images = Object.fromEntries(pairs.map(([id, src]) => [id, { ...questionEntry.images[id], src }]));
+      const stage = window.MoraFormatting?.renderMath ? getV2OffscreenStage() : null;
+      const target = stage ? document.createElement('div') : sHost;
+      if (stage) stage.appendChild(target);
       const handle = typeof renderer.renderSharedReference === 'function'
-        ? renderer.renderSharedReference(sHost, { stimulus: stimObj, assetId: sharedAssetId }, { images, stimuli: questionEntry.stimuli }, {
+        ? renderer.renderSharedReference(target, { stimulus: stimObj, assetId: sharedAssetId }, { images, stimuli: questionEntry.stimuli }, {
           studyPlayer: true,
           disablePlaygrounds: !(typeof isLivePlaygroundsEnabled === 'function' && isLivePlaygroundsEnabled())
         })
         : { dispose() {} };
-      apis.set(`shared:${sHost.getAttribute('data-v2-shared-group')}`, handle);
-      window.MoraDesktopUI?.mountFigures?.(sHost);
+      const commitShared = () => {
+        if (!isCurrent() || !sHost.isConnected) {
+          try { handle?.dispose?.(); } catch (_) {}
+          target.remove?.();
+          return;
+        }
+        if (target !== sHost) {
+          sHost.replaceChildren(...target.childNodes);
+          target.remove();
+        }
+        apis.set(`shared:${sHost.getAttribute('data-v2-shared-group')}`, {
+          dispose() {
+            try { handle?.dispose?.(); } catch (_) {}
+            sHost.replaceChildren();
+          }
+        });
+        window.MoraDesktopUI?.mountFigures?.(sHost);
+      };
+      if (stage && nodeNeedsMathFormatting(target)) {
+        Promise.race([
+          window.MoraFormatting.renderMath(target).catch(() => false),
+          new Promise(resolve => setTimeout(resolve, 180))
+        ]).then(commitShared);
+      } else {
+        commitShared();
+      }
     };
-    Promise.all([
-      rendererPromise,
-      ...refAssets.map(async id => [id, await questionEntry.image(id)])
-    ]).then(([renderer, ...pairs]) => mountShared(renderer, pairs)).catch(() => {});
+    const syncSharedPairs = v2QuestionRenderer ? tryResolveSyncV2Assets(questionEntry, refAssets) : null;
+    if (v2QuestionRenderer && syncSharedPairs) {
+      try { mountShared(v2QuestionRenderer, syncSharedPairs); } catch (_) {}
+    } else {
+      Promise.all([
+        rendererPromise,
+        ...refAssets.map(id => resolveAsyncV2Asset(questionEntry, id))
+      ]).then(([renderer, ...pairs]) => mountShared(renderer, pairs)).catch(() => {});
+    }
   }
 
   for (const q of page) {
@@ -10294,9 +10497,12 @@ function hydrateV2ExamPage() {
 
     const mountOne = (renderer, pairs) => {
       if (!isCurrent() || !host.isConnected) return;
-      host.innerHTML = '';
       const images = Object.fromEntries(pairs.map(([id, src]) => [id, { ...questionEntry.images[id], src }]));
-      const api = renderer.renderQuestion(host, q, {
+      const stage = window.MoraFormatting?.renderMath ? getV2OffscreenStage() : null;
+      const target = stage ? document.createElement('div') : host;
+      if (stage) stage.appendChild(target);
+      else host.innerHTML = '';
+      const api = renderer.renderQuestion(target, q, {
         images, stimuli: questionEntry.stimuli
       }, {
         studyLayout: true,
@@ -10316,13 +10522,32 @@ function hydrateV2ExamPage() {
           }
         }
       });
-      if (!state.timerPaused && state.invalidDrafts?.has(q.id)) captureV2Draft(attempt,q.id,api.getAnswer(),host);
-      apis.set(q.id, api);
-      state.clockReady?.();
-      window.MoraDesktopUI?.mountFigures?.(host);
-      keepTopBeforeInteraction();
-      if (state.timerPaused) {
-        for (const control of host.querySelectorAll('input,select,textarea,button')) control.disabled = true;
+      const commitOne = () => {
+        if (!isCurrent() || !host.isConnected) {
+          try { api?.dispose?.(); } catch (_) {}
+          target.remove?.();
+          return;
+        }
+        if (target !== host) {
+          host.replaceChildren(api.root);
+          target.remove();
+        }
+        if (!state.timerPaused && state.invalidDrafts?.has(q.id)) captureV2Draft(attempt,q.id,api.getAnswer(),host);
+        apis.set(q.id, api);
+        state.clockReady?.();
+        window.MoraDesktopUI?.mountFigures?.(host);
+        keepTopBeforeInteraction();
+        if (state.timerPaused) {
+          for (const control of host.querySelectorAll('input,select,textarea,button')) control.disabled = true;
+        }
+      };
+      if (stage && nodeNeedsMathFormatting(target)) {
+        Promise.race([
+          window.MoraFormatting.renderMath(target).catch(() => false),
+          new Promise(resolve => setTimeout(resolve, 180))
+        ]).then(commitOne);
+      } else {
+        commitOne();
       }
     };
 
@@ -10334,14 +10559,15 @@ function hydrateV2ExamPage() {
       host.append(message);
     };
 
-    if (v2QuestionRenderer && assetIds.length === 0) {
-      try { mountOne(v2QuestionRenderer, []); } catch { showErr(); }
+    const syncExamPairs = v2QuestionRenderer ? tryResolveSyncV2Assets(questionEntry, assetIds) : null;
+    if (v2QuestionRenderer && syncExamPairs) {
+      try { mountOne(v2QuestionRenderer, syncExamPairs); } catch { showErr(); }
     } else {
       host.innerHTML = '<div style="padding:1.25rem;text-align:center;color:#8E8893;font-size:13.5px;">' +
         (assetIds.length ? 'Loading images…' : 'Loading question…') + '</div>';
       Promise.all([
         rendererPromise,
-        ...assetIds.map(async id => [id, await questionEntry.image(id)])
+        ...assetIds.map(id => resolveAsyncV2Asset(questionEntry, id))
       ])
         .then(([renderer, ...pairs]) => mountOne(renderer, pairs))
         .catch(showErr);
@@ -10360,18 +10586,50 @@ function hydrateV2Question() {
   const questionEntry=entry.entryFor?.(q)||entry;
   const mode = state.screen === 'examQuiz' ? 'exam' : 'practice';
   const authoredHints=questionEntry.manifest?.questionHints?.[q.id];
-  
+  const seq = ++v2HydrateSeq;
+  const attemptToken = getV2AttemptToken(attempt);
+  if (attemptToken && host.dataset && host.dataset.v2AttemptToken !== attemptToken) {
+    disposePersistedStimuli(host, null);
+    if (typeof host.replaceChildren === 'function') host.replaceChildren();
+    else host.innerHTML = '';
+    host.dataset.v2AttemptToken = attemptToken;
+  }
+
   const assetIds = questionEntry.questionAssets(q);
-  const isCurrent = () => state.v2Attempt === attempt && state.v2Entry === entry &&
+  const isCurrent = () => v2HydrateSeq === seq && state.v2Attempt === attempt && state.v2Entry === entry &&
     state.questions[state.current] === q && document.getElementById('v2-question-host') === host;
+
   const mount = (renderer, pairs) => {
     if (!isCurrent()) return;
-    host.innerHTML = '';
+    const stageRoot = (window.MoraFormatting?.renderMath &&
+      typeof host.replaceChildren === 'function' &&
+      typeof host.querySelector === 'function' &&
+      host.isConnected !== false) ? getV2OffscreenStage() : null;
+    const canStage = Boolean(stageRoot);
+
+    const liveRoot = canStage ? host.querySelector(':scope > .mq-question') : null;
+    const liveLayout = liveRoot?.querySelector?.(':scope > .mora-question-layout.mora-question-with-stimulus') || null;
+    const liveStimulus = (canStage && mode === 'practice' && q.stimulusId && liveLayout)
+      ? liveLayout.querySelector(':scope > .mq-stimulus')
+      : null;
+    const reuseStimulus = Boolean(
+      liveStimulus &&
+      liveStimulus.dataset?.stimulusId === String(q.stimulusId) &&
+      !liveStimulus.querySelector('.mq-render-warning')
+    );
+    if (reuseStimulus && liveStimulus.dataset) liveStimulus.dataset.moraPersisted = '1';
+
+    const renderTarget = canStage ? document.createElement('div') : host;
+    if (canStage) stageRoot.appendChild(renderTarget);
+    else host.innerHTML = '';
+
     const images = Object.fromEntries(pairs.map(([id,src])=>
       [id,{...questionEntry.images[id],src}]));
-    const checkButton = document.getElementById('btnCheck');
     const updateCheck = () => {
-      if (checkButton) checkButton.disabled = state.timerPaused || state.invalidDrafts?.has(q.id) || !state.v2ResponseApi.canCheck();
+      const checkButton = document.getElementById('btnCheck');
+      if (checkButton && state.v2ResponseApi) {
+        checkButton.disabled = state.timerPaused || state.invalidDrafts?.has(q.id) || !state.v2ResponseApi.canCheck();
+      }
     };
     const v2Meta = typeof extractV2QuestionMeta === 'function' ? extractV2QuestionMeta(q, state.current + 1) : null;
     const unitMap = questionEntry?.manifest?.units || {};
@@ -10380,134 +10638,208 @@ function hydrateV2Question() {
     const headerMeta = typeof getStudioHeaderMeta === 'function' ? getStudioHeaderMeta(
       state.examPaperTitle || state.pathAttempt?.label || questionEntry?.meta?.title || resolvedUnit || 'Practice'
     ) : null;
-    state.v2ResponseApi = renderer.renderQuestion(host, q, {
-      images, stimuli: questionEntry.stimuli, subjectCode: headerMeta?.subjectCode || ''
-    }, {
-      questionNumber: state.current + 1,
-      ...(v2Meta ? {
-        metaBar: {
-          numberLabel: v2Meta.numberLabel,
-          isStructured: v2Meta.isStructured,
-          marks: v2Meta.marks,
-          unitTag: String(resolvedUnit || ''),
-          yearTag: String(resolvedYear || ''),
-          isHard: !!(q?.hard || q?.difficulty === 'hard'),
-          subjectCode: headerMeta?.subjectCode || ''
+
+    let api;
+    try {
+      api = renderer.renderQuestion(renderTarget, q, {
+        images, stimuli: questionEntry.stimuli, subjectCode: headerMeta?.subjectCode || ''
+      }, {
+        questionNumber: state.current + 1,
+        ...(v2Meta ? {
+          metaBar: {
+            numberLabel: v2Meta.numberLabel,
+            isStructured: v2Meta.isStructured,
+            marks: v2Meta.marks,
+            unitTag: String(resolvedUnit || ''),
+            yearTag: String(resolvedYear || ''),
+            isHard: !!(q?.hard || q?.difficulty === 'hard'),
+            subjectCode: headerMeta?.subjectCode || ''
+          }
+        } : {}),
+        externalStimulus: reuseStimulus,
+        studyLayout: true,
+        studyPlayer: true,
+        mode,
+        hideControls: true,
+        deferExplanation: mode === 'practice',
+        disablePlaygrounds: !(typeof isLivePlaygroundsEnabled === 'function' && isLivePlaygroundsEnabled()),
+        locked: state.timerPaused || (mode === 'practice' && state.answered),
+        response: state.invalidDrafts?.get(q.id) ?? attempt.getAnswer(q.id),
+        assessment: mode === 'practice' && state.answered && q.answer.mode === 'self_mark'
+          ? attempt.feedback(q.id).selfAssessment : null,
+        onChange: () => {
+          if (!state.answered && attempt.state() === 'active' && isCurrent()) {
+            captureV2Draft(attempt,q.id,state.v2ResponseApi.getAnswer(),host);
+            updateCheck();
+          }
+        },
+        onSelfMark: assessment => {
+          if (!isCurrent() || state.screen !== 'quiz' || state.timerPaused) return;
+          attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
+          attempt.selfAssess(q.id, assessment);
+          attempt.markChecked(q.id);
+          state.answered = true;
+          if (!revealV2Navigation()) renderApp();
         }
-      } : {}),
-      studyLayout: true,
-      studyPlayer: true,
-      mode,
-      hideControls: true,
-      deferExplanation: mode === 'practice',
-      disablePlaygrounds: !(typeof isLivePlaygroundsEnabled === 'function' && isLivePlaygroundsEnabled()),
-      locked: state.timerPaused || (mode === 'practice' && state.answered),
-      response: state.invalidDrafts?.get(q.id) ?? attempt.getAnswer(q.id),
-      assessment: mode === 'practice' && state.answered && q.answer.mode === 'self_mark'
-        ? attempt.feedback(q.id).selfAssessment : null,
-      onChange: () => {
-        if (!state.answered && attempt.state() === 'active' && isCurrent()) {
-          captureV2Draft(attempt,q.id,state.v2ResponseApi.getAnswer(),host);
-          updateCheck();
-        }
-      },
-      onSelfMark: assessment => {
-        if (!isCurrent() || state.screen !== 'quiz' || state.timerPaused) return;
-        attempt.setAnswer(q.id, state.v2ResponseApi.getAnswer());
-        attempt.selfAssess(q.id, assessment);
-        attempt.markChecked(q.id);
-        state.answered = true;
-        if (!revealV2Navigation()) renderApp();
-      }
-    });
-    if (!state.timerPaused && state.invalidDrafts?.has(q.id)) captureV2Draft(attempt,q.id,state.v2ResponseApi.getAnswer(),host);
-    updateCheck();
-    state.v2RenderedQuestionId = q.id;
-    state.clockReady?.();
-    let hintPanel = null;
-    const useUnifiedJanudaHints = mode === 'practice' && typeof window.openJanudaWithHints === 'function';
-    if (!useUnifiedJanudaHints && Array.isArray(authoredHints) && authoredHints.length === 2) {
-      const panel=document.createElement('aside');
-      hintPanel = panel;
-      panel.className='v2-hint-panel mora-math-scope';
-      panel.setAttribute('aria-label','Question hints');
-      const controls=document.createElement('div');
-      controls.className='v2-hint-controls';
-      const hintText=document.createElement('div');
-      hintText.className='v2-hint-text';
-      const hintLines=authoredHints.map((value,index)=>{
-        const line=document.createElement('p');
-        line.textContent=value;
-        line.setAttribute('data-hint-level',String(index+1));
-        hintText.append(line);
-        return line;
       });
-      const status=document.createElement('p');
-      status.className='v2-hint-status';
-      status.setAttribute('role','status');
-      const buttons=[1,2].map(level=>{
-        const button=document.createElement('button');
-        button.type='button';button.textContent='Hint '+level;
-        button.addEventListener('click',()=>{
-          if(state.v2Attempt!==attempt||state.questions[state.current]!==q||state.timerPaused)return;
-          try{attempt.revealHint(q.id,level);}catch{return;}
-          showHint();
+    } catch (err) {
+      if (canStage) renderTarget.remove();
+      throw err;
+    }
+
+    const commitMount = () => {
+      if (!isCurrent()) {
+        try { api?.dispose?.(); } catch (_) {}
+        if (canStage) renderTarget.remove();
+        return;
+      }
+      try { state._prevV2ResponseApi?.dispose?.(); } catch (_) {}
+      state._prevV2ResponseApi = null;
+
+      if (canStage) {
+        const stillLiveStimulus = reuseStimulus && liveStimulus?.isConnected && host.contains(liveStimulus)
+          ? liveStimulus : null;
+        const newMain = stillLiveStimulus ? api.root.querySelector('.mora-question-main') : null;
+        const oldMain = stillLiveStimulus ? liveLayout?.querySelector(':scope > .mora-question-main') : null;
+        if (stillLiveStimulus && newMain && oldMain && liveRoot) {
+          disposePersistedStimuli(host, stillLiveStimulus);
+          newMain.classList.add('mora-q-swap-enter');
+          oldMain.replaceWith(newMain);
+          const newExp = api.root.querySelector(':scope > .mq-explanation');
+          const oldExp = liveRoot.querySelector(':scope > .mq-explanation');
+          if (newExp && oldExp) oldExp.replaceWith(newExp);
+          else if (newExp) liveRoot.appendChild(newExp);
+          else oldExp?.remove();
+          for (const stalePanel of host.querySelectorAll(':scope > .v2-hint-panel')) stalePanel.remove();
+        } else {
+          disposePersistedStimuli(host, null);
+          api.root.classList.add('mora-q-swap-enter');
+          host.replaceChildren(api.root);
+        }
+        renderTarget.remove();
+        const scroller = host.closest?.('.v2-player-content');
+        if (scroller && typeof scroller.scrollTo === 'function') scroller.scrollTo(0, 0);
+        else if (scroller) scroller.scrollTop = 0;
+      }
+
+      state.v2ResponseApi = api;
+      if (!state.timerPaused && state.invalidDrafts?.has(q.id)) captureV2Draft(attempt,q.id,state.v2ResponseApi.getAnswer(),host);
+      updateCheck();
+      state.v2RenderedQuestionId = q.id;
+      state.clockReady?.();
+      let hintPanel = null;
+      const useUnifiedJanudaHints = mode === 'practice' && typeof window.openJanudaWithHints === 'function';
+      if (!useUnifiedJanudaHints && Array.isArray(authoredHints) && authoredHints.length === 2) {
+        const panel=document.createElement('aside');
+        hintPanel = panel;
+        panel.className='v2-hint-panel mora-math-scope';
+        panel.setAttribute('aria-label','Question hints');
+        const controls=document.createElement('div');
+        controls.className='v2-hint-controls';
+        const hintText=document.createElement('div');
+        hintText.className='v2-hint-text';
+        const hintLines=authoredHints.map((value,index)=>{
+          const line=document.createElement('p');
+          line.textContent=value;
+          line.setAttribute('data-hint-level',String(index+1));
+          hintText.append(line);
+          return line;
         });
-        controls.append(button);
-        return button;
-      });
-      function showHint(){
-        const level=attempt.hintLevel(q.id);
-        buttons[0].disabled=state.timerPaused||level>0;
-        buttons[1].hidden=level===0;
-        buttons[1].disabled=state.timerPaused||level>1;
-        hintText.hidden=level===0;
-        hintLines.forEach((line,index)=>{line.hidden=index>=level;});
-        status.textContent=attempt.assisted()?'Assisted attempt · score unchanged':'Revealing a hint marks this attempt Assisted.';
-        if(level)window.MoraFormatting?.renderMath(hintText);
+        const status=document.createElement('p');
+        status.className='v2-hint-status';
+        status.setAttribute('role','status');
+        const buttons=[1,2].map(level=>{
+          const button=document.createElement('button');
+          button.type='button';button.textContent='Hint '+level;
+          button.addEventListener('click',()=>{
+            if(state.v2Attempt!==attempt||state.questions[state.current]!==q||state.timerPaused)return;
+            try{attempt.revealHint(q.id,level);}catch{return;}
+            showHint();
+          });
+          controls.append(button);
+          return button;
+        });
+        function showHint(){
+          const level=attempt.hintLevel(q.id);
+          buttons[0].disabled=state.timerPaused||level>0;
+          buttons[1].hidden=level===0;
+          buttons[1].disabled=state.timerPaused||level>1;
+          hintText.hidden=level===0;
+          hintLines.forEach((line,index)=>{line.hidden=index>=level;});
+          status.textContent=attempt.assisted()?'Assisted attempt · score unchanged':'Revealing a hint marks this attempt Assisted.';
+          if(level)window.MoraFormatting?.renderMath(hintText);
+        }
+        panel.append(controls,hintText,status);
+        host.append(panel);
+        showHint();
       }
-      panel.append(controls,hintText,status);
-      host.append(panel);
-      showHint();
-    }
-    window.MoraDesktopUI?.mountFigures(host);
-    if (state.answered && mode === 'practice') {
-      const val = state.v2ResponseApi.checkAnswer();
-      if (typeof syncV2VisualSlot === 'function') syncV2VisualSlot();
-      const verdict = val?.isCorrect === true ? 'correct' : val?.isCorrect === false ? 'wrong' : null;
-      if (verdict && window.MoraStudyUI?.isMounted?.(document.getElementById('app'), 'question-player')) {
-        window.MoraStudyUI.refreshV2Nav({ verdict });
+      window.MoraDesktopUI?.mountFigures(host);
+      if (state.answered && mode === 'practice') {
+        const val = state.v2ResponseApi.checkAnswer();
+        if (typeof syncV2VisualSlot === 'function') syncV2VisualSlot();
+        const verdict = val?.isCorrect === true ? 'correct' : val?.isCorrect === false ? 'wrong' : null;
+        if (verdict && window.MoraStudyUI?.isMounted?.(document.getElementById('app'), 'question-player')) {
+          window.MoraStudyUI.refreshV2Nav({ verdict });
+        }
+      } else if (typeof syncV2VisualSlot === 'function') {
+        syncV2VisualSlot();
       }
-    } else if (typeof syncV2VisualSlot === 'function') {
-      syncV2VisualSlot();
+      window.MoraDesktopUI?.mountStudySurface();
+      if (state.timerPaused) for (const control of host.querySelectorAll('input,select,textarea,button')) control.disabled = true;
+      const explanation = mode === 'practice' && q.answer.mode !== 'manual' && q.explanation?.length
+        ? host.querySelector('.mq-explanation') : null;
+      enhanceV2QuestionHelp(host, hintPanel, explanation, isCurrent);
+    };
+
+    if (canStage && nodeNeedsMathFormatting(renderTarget)) {
+      Promise.race([
+        window.MoraFormatting.renderMath(renderTarget).catch(() => false),
+        new Promise(resolve => setTimeout(resolve, 180))
+      ]).then(commitMount);
+    } else {
+      commitMount();
     }
-    window.MoraDesktopUI?.mountStudySurface();
-    if (state.timerPaused) for (const control of host.querySelectorAll('input,select,textarea,button')) control.disabled = true;
-    const explanation = mode === 'practice' && q.answer.mode !== 'manual' && q.explanation?.length
-      ? host.querySelector('.mq-explanation') : null;
-    enhanceV2QuestionHelp(host, hintPanel, explanation, isCurrent);
   };
+
   const showError = () => {
-    if (state.v2Attempt !== attempt || document.getElementById('v2-question-host') !== host) return;
+    if (!isCurrent()) return;
+    disposePersistedStimuli(host, null);
     host.replaceChildren();
     const message=document.createElement('p');message.textContent='Could not load this question or its images.';
     const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.addEventListener('click',hydrateV2Question);
     host.append(message,retry);
   };
-  // After the first import, text-only questions can mount in this paint.
-  // Do not flash an image-loading message for a question with no images.
-  if (v2QuestionRenderer && assetIds.length === 0) {
-    try { mount(v2QuestionRenderer, []); } catch { showError(); }
+
+  // Synchronously resolve when renderer and any question images are already cached in memory.
+  const syncPairs = v2QuestionRenderer ? tryResolveSyncV2Assets(questionEntry, assetIds) : null;
+  if (v2QuestionRenderer && syncPairs) {
+    try { mount(v2QuestionRenderer, syncPairs); } catch { showError(); }
     return;
   }
-  host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
-    (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
+
+  let loadingTimer = null;
+  const hasExistingQuestion = Boolean(host.children ? host.children.length > 0 : host.innerHTML);
+  const paintLoading = () => {
+    if (!isCurrent()) return;
+    disposePersistedStimuli(host, null);
+    host.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--text-muted);">' +
+      (assetIds.length ? 'Loading images...' : 'Loading question...') + '</div>';
+  };
+  if (!hasExistingQuestion) paintLoading();
+  else loadingTimer = setTimeout(paintLoading, 160);
+
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=293').then(module => (v2QuestionRenderer = module)),
-    ...assetIds.map(async id => [id, await questionEntry.image(id)])
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=294').then(module => (v2QuestionRenderer = module)),
+    ...assetIds.map(id => resolveAsyncV2Asset(questionEntry, id))
   ])
-    .then(([renderer, ...pairs]) => mount(renderer, pairs))
-    .catch(showError);
+    .then(([renderer, ...pairs]) => {
+      if (loadingTimer) clearTimeout(loadingTimer);
+      mount(renderer, pairs);
+    })
+    .catch(() => {
+      if (loadingTimer) clearTimeout(loadingTimer);
+      showError();
+    });
 }
 function renderV2Results() {
   const sum = state.v2Attempt.summary();
@@ -10590,7 +10922,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=293'),
+    Promise.all([import('/js/question_renderer.js?v=294'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||
