@@ -589,7 +589,7 @@ function splitInlineRomanStatements(line) {
   if (!line || /\$\$|\\\[/.test(line)) return null;
   const matches = [];
   let inMath = false;
-  const tokenRe = /(?:^|\s)((?:i{1,3}|iv|v|vi{0,3}|ix|x)[.)])\s+(?=\S)/gi;
+  const tokenRe = /(?:^|\s)((?:\((?:i{1,3}|iv|v|vi{0,3}|ix|x)\)|(?:i{1,3}|iv|v|vi{0,3}|ix|x)[.)]))\s+(?=\S)/gi;
   // Build a mask of math-span positions so we never split inside $...$
   const mathRanges = [];
   let start = -1;
@@ -605,12 +605,13 @@ function splitInlineRomanStatements(line) {
   while ((m = tokenRe.exec(line)) !== null) {
     const markerPos = m.index + (m[0].length - m[0].trimStart().length);
     if (insideMath(markerPos)) continue;
-    const roman = m[1].slice(0, -1).toLowerCase();
+    const roman = m[1].replace(/[().]/g, '').toLowerCase();
+    const paren = m[1].startsWith('(');
     const expected = ROMAN_ORDER[matches.length];
-    if (roman === expected) {
-      matches.push({ pos: markerPos });
+    if (roman === expected && (matches.length === 0 || matches[0].paren === paren)) {
+      matches.push({ pos: markerPos, paren });
     } else if (matches.length === 0 && roman === 'i') {
-      matches.push({ pos: markerPos });
+      matches.push({ pos: markerPos, paren });
     }
   }
   if (matches.length < 2) return null;
@@ -644,7 +645,7 @@ function renderLeadAndPrompt(text, parent) {
 
 function renderStatementList(text, parent) {
   let lines = text.trim().split(/\r?\n/).filter(line => line.trim());
-  const markers = /^(?:(?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)[.)])\s+\S/;
+  const markers = /^(?:\((?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)\)|(?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)[.)])\s+\S/;
   let first = lines.findIndex(line => markers.test(line.trim()));
   if ((first < 0 || lines.slice(first).filter(line => markers.test(line.trim())).length < 2) && !text.match(/\$\$|\\\[/)) {
     const expanded = [];
@@ -677,7 +678,7 @@ function renderStatementList(text, parent) {
   for (const line of lines.slice(first, end)) {
     const trimmed = line.trim();
     const li = createEl('li', 'mora-statement');
-    const m = /^((?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)[.)])\s+(.*)$/.exec(trimmed);
+    const m = /^(\((?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)\)|(?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)[.)])\s+(.*)$/.exec(trimmed);
     if (m) {
       const num = createEl('span', 'mora-stmt-num', m[1]);
       const body = createEl('span', 'mora-stmt-text', m[2]);
