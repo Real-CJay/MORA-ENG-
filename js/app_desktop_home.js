@@ -414,7 +414,7 @@
     if (guestLandingPromise) return guestLandingPromise;
     guestLandingPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/landing.min.js?v=292';
+      script.src = '/vendor/react-question/landing.min.js?v=293';
       script.async = true;
       script.onload = () => {
         if (window.MoraLanding?.mount) resolve(window.MoraLanding);

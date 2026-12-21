@@ -755,6 +755,9 @@ export interface V2PlayerProps {
   sessionTitle?: string;
   accentColor?: string;
   surfaceColor?: string;
+  numberLabel?: string;
+  isStructured?: boolean;
+  marks?: string;
   unitTag?: string;
   yearTag?: string;
   isHard?: boolean;
@@ -790,6 +793,9 @@ export interface V2PlayerProps {
 export interface LegacyExamQuestionItem {
   id: string;
   globalNum: number;
+  numberLabel?: string;
+  isStructured?: boolean;
+  marks?: string;
   unitTag: string;
   unitClass: string;
   year: string;
@@ -1445,7 +1451,14 @@ export const QuestionPlayerView = function QuestionPlayerView({
             data-shake={v2Verdict === 'wrong' && shakeNonce > 0 ? (shakeNonce % 2 === 1 ? 'a' : 'b') : undefined}
           >
             <div className="mora-practice-q-meta">
-              <span className="mora-player-tag mora-player-tag-qnum">Q{props.displayNum}</span>
+              <span className="mora-player-tag mora-player-tag-qnum">{props.numberLabel || `Q${props.displayNum}`}</span>
+              {props.isStructured ? (
+                <span className="mora-player-tag mora-player-tag-structured">
+                  Structured{props.marks ? ` · ${props.marks}` : ''}
+                </span>
+              ) : props.marks ? (
+                <span className="mora-player-tag mora-player-tag-marks">{props.marks}</span>
+              ) : null}
               {props.unitTag && <span className="mora-player-tag mora-player-tag-unit">{props.unitTag}</span>}
               {props.yearTag && <span className="mora-player-tag mora-player-tag-year">{props.yearTag}</span>}
               {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
@@ -1575,7 +1588,14 @@ function ExamModeView({
       <article key={q.id} className="exam-q-card mora-math-scope" id={`eq-${q.id}`}>
         <div className="exam-q-meta">
           <div className="mora-exam-q-badges">
-            <span className="exam-q-num">Q{q.globalNum}</span>
+            <span className="exam-q-num">{q.numberLabel || `Q${q.globalNum}`}</span>
+            {q.isStructured ? (
+              <span className="mora-player-tag mora-player-tag-structured">
+                Structured{q.marks ? ` · ${q.marks}` : ''}
+              </span>
+            ) : q.marks ? (
+              <span className="mora-player-tag mora-player-tag-marks">{q.marks}</span>
+            ) : null}
             {q.unitTag && <span className={`mora-player-tag mora-player-tag-unit${q.unitClass ? ` ${q.unitClass}` : ''}`}>{q.unitTag}</span>}
             {q.year && <span className="mora-player-tag mora-player-tag-year">{q.year}</span>}
             {q.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}

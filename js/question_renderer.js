@@ -627,20 +627,68 @@ function splitInlineRomanStatements(line) {
   return out;
 }
 
+function splitSentenceLeadPrompt(text) {
+  const trimmed = String(text || '').trim();
+  if (!trimmed || /\$\$|\\\[/.test(trimmed)) return null;
+  const mathRanges = [];
+  let inMath = false;
+  let start = -1;
+  for (let i = 0; i < trimmed.length; i++) {
+    if (trimmed[i] === '\\' && i + 1 < trimmed.length) { i++; continue; }
+    if (trimmed[i] === '$') {
+      if (!inMath) { inMath = true; start = i; }
+      else { inMath = false; mathRanges.push([start, i]); start = -1; }
+    }
+  }
+  const insideMath = pos => mathRanges.some(([a, b]) => pos >= a && pos <= b);
+  const boundaryRe = /(?<!\b(?:Fig|Eq|No|vs|St|Dr|i\.e|e\.g))\.\s+(?=[A-Z])/g;
+  let lastBoundary = -1;
+  let matchLen = 0;
+  let m;
+  while ((m = boundaryRe.exec(trimmed)) !== null) {
+    if (!insideMath(m.index)) {
+      lastBoundary = m.index;
+      matchLen = m[0].length;
+    }
+  }
+  if (lastBoundary < 0) return null;
+  const prefix = trimmed.slice(0, lastBoundary + 1).trim();
+  const lastSentence = trimmed.slice(lastBoundary + matchLen).trim();
+  if (prefix.length < 30 || lastSentence.length < 16 || lastSentence.length > 280) return null;
+  const looksLikePrompt = /\?$/.test(lastSentence) ||
+    /^(?:Which|What|Find|Calculate|Determine|Evaluate|Identify|Select|Choose|State|Prove|Show|Derive|Obtain|Write|Explain|Sketch|Draw|Compare|List|Give|Name|Express|Check|Compute)\b/i.test(lastSentence) ||
+    trimmed.length > 165;
+  if (!looksLikePrompt) return null;
+  return { lead: prefix, prompt: lastSentence };
+}
+
 function renderLeadAndPrompt(text, parent) {
   const lines = String(text || '').trim().split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  if (lines.length < 2) return false;
-  const last = lines[lines.length - 1];
-  if (last.length > 280) return false;
-  const looksLikePrompt = /\?$/.test(last) ||
-    /^(?:Which|What|Find|Calculate|Determine|Evaluate|Identify|Select|Choose|State|Prove|Show|Derive|Obtain|Write|Explain|Sketch|Draw|Compare|List|Give|Name|Express)\b/i.test(last);
-  if (!looksLikePrompt) return false;
-  const lead = createEl('p', 'mq-text-block mora-q-lead mora-math-scope', lines.slice(0, -1).join('\n'));
-  const prompt = createEl('p', 'mq-text-block mora-q-prompt mora-math-scope', last);
-  renderTextMathIfAvailable(lead);
-  renderTextMathIfAvailable(prompt);
-  parent.append(lead, prompt);
-  return true;
+  if (lines.length >= 2) {
+    const last = lines[lines.length - 1];
+    if (last.length > 280) return false;
+    const looksLikePrompt = /\?$/.test(last) ||
+      /^(?:Which|What|Find|Calculate|Determine|Evaluate|Identify|Select|Choose|State|Prove|Show|Derive|Obtain|Write|Explain|Sketch|Draw|Compare|List|Give|Name|Express|Check|Compute)\b/i.test(last);
+    if (!looksLikePrompt) return false;
+    const lead = createEl('p', 'mq-text-block mora-q-lead mora-math-scope', lines.slice(0, -1).join('\n'));
+    const prompt = createEl('p', 'mq-text-block mora-q-prompt mora-math-scope', last);
+    renderTextMathIfAvailable(lead);
+    renderTextMathIfAvailable(prompt);
+    parent.append(lead, prompt);
+    return true;
+  }
+  if (lines.length === 1) {
+    const split = splitSentenceLeadPrompt(lines[0]);
+    if (split) {
+      const lead = createEl('p', 'mq-text-block mora-q-lead mora-math-scope', split.lead);
+      const prompt = createEl('p', 'mq-text-block mora-q-prompt mora-math-scope', split.prompt);
+      renderTextMathIfAvailable(lead);
+      renderTextMathIfAvailable(prompt);
+      parent.append(lead, prompt);
+      return true;
+    }
+  }
+  return false;
 }
 
 function renderStatementList(text, parent) {
@@ -942,7 +990,15 @@ export function renderBlocks(blocks, parent, context = {}, options = {}) {
         i = cursor;
         continue;
       }
-      renderBlock(blocks[i], parent, context, options);
+      let blockToRender = blocks[i];
+      if (i === 0 && options.studyPlayer && isStructuredQ && blockToRender?.type === 'text') {
+        const rawVal = String(getBlockText(blockToRender));
+        const stripped = rawVal.replace(/^[A-Z]\d+[a-z]?(?:\s+\[[^\]]+\])?(?:\r?\n+|\s+)/, '');
+        if (stripped !== rawVal && stripped.trim()) {
+          blockToRender = { ...blockToRender, value: stripped };
+        }
+      }
+      renderBlock(blockToRender, parent, context, options);
       i += 1;
     }
     return;
@@ -966,18 +1022,38 @@ function normalizeSelectedSet(values) {
   return new Set((Array.isArray(values) ? values : []).map(value => String(value)));
 }
 
-function renderOptions(question, parent, context, multiple, initial, notify) {
+function stripLatexForLength(raw) {
+  return String(raw || '')
+    .replace(/\\begin\{[pv]?matrix\}[\s\S]*?\\end\{[pv]?matrix\}/g, 'matrix')
+    .replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '$1/$2')
+    .replace(/\\[a-zA-Z]+/g, '')
+    .replace(/[$^{}\s]+/g, ' ')
+    .trim();
+}
+
+function renderOptions(question, parent, context, multiple, initial, notify, isSplitLayout = false) {
   const options = Array.isArray(question.options) ? question.options : [];
   const groupName = `mq-${question.id || Math.random().toString(36).slice(2)}`;
   const fieldset = createEl('fieldset', 'mq-options');
   const hasVisualOptions = options.some(option => optionBlocks(option).some(block => block?.type === 'image'));
   if (hasVisualOptions) fieldset.classList.add('mora-options-visual');
-  if (!hasVisualOptions && options.some(option => {
-    const content = optionBlocks(option);
-    return content.some(block => ['code', 'table'].includes(block?.type) ||
-      (block?.type === 'math' && block.display !== false)) ||
-      content.map(getBlockText).join(' ').length > 74;
-  })) fieldset.classList.add('mora-options-wide');
+  if (!hasVisualOptions) {
+    const rawStrings = options.map(o => optionBlocks(o).map(getBlockText).join(' '));
+    const maxLen = Math.max(0, ...rawStrings.map(s => stripLatexForLength(s).length));
+    const hasHeavyBlock = options.some(option => optionBlocks(option).some(block =>
+      ['code', 'table'].includes(block?.type) || (block?.type === 'math' && block.display !== false)));
+    const hasTallMath = rawStrings.some(s => /\\(?:d?frac|int|sum)\b/.test(s));
+    const hasMatrix = rawStrings.some(s => /\\begin\{[pv]?matrix\}/.test(s));
+    const isEven = options.length % 2 === 0;
+    const useWide = hasHeavyBlock ||
+      hasTallMath ||
+      (hasMatrix && !(isEven && options.length >= 6)) ||
+      (isSplitLayout && maxLen > 18) ||
+      (!isEven && maxLen > 28) ||
+      (options.length <= 4 && maxLen > 28) ||
+      maxLen > 44;
+    if (useWide) fieldset.classList.add('mora-options-wide');
+  }
   const legend = createEl('legend', 'mq-sr-only', multiple ? 'Select all correct options' : 'Select one option');
   fieldset.appendChild(legend);
   const inputs = [];
@@ -1294,28 +1370,57 @@ function renderStimulus(question, root, context, options = {}) {
   if (!question.stimulusId) return;
   const stimulus = context?.stimuli?.[question.stimulusId] || context?.pack?.stimuli?.[question.stimulusId];
   const section = createEl('section', 'mq-stimulus');
-  const title = createEl('h3', 'mq-stimulus-title', stimulus?.title || `Stimulus: ${question.stimulusId}`);
-  section.appendChild(title);
+  const titleText = stimulus?.title || `Stimulus: ${question.stimulusId}`;
+  if (options.studyPlayer) {
+    const header = createEl('div', 'mq-stimulus-header');
+    const titleWrap = createEl('div', 'mq-stimulus-header-left');
+    const iconWrap = createEl('span', 'mq-stimulus-icon');
+    iconWrap.setAttribute('aria-hidden', 'true');
+    iconWrap.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
+    const title = createEl('h3', 'mq-stimulus-title', titleText);
+    titleWrap.append(iconWrap, title);
+    header.appendChild(titleWrap);
+    const code = options.metaBar?.subjectCode || context?.subjectCode || '';
+    if (code) header.appendChild(createEl('span', 'mq-stimulus-code', code));
+    section.appendChild(header);
+  } else {
+    const title = createEl('h3', 'mq-stimulus-title', titleText);
+    section.appendChild(title);
+  }
 
+  const bodyHost = options.studyPlayer ? createEl('div', 'mq-stimulus-body') : section;
   if (!stimulus) {
     const warning = createEl('div', 'mq-render-warning', `Missing stimulus: ${question.stimulusId}`);
-    section.appendChild(warning);
+    bodyHost.appendChild(warning);
   } else {
-    renderBlocks(stimulus.body || [], section, context, { role: 'stimulus', studyPlayer: Boolean(options.studyPlayer) });
+    renderBlocks(stimulus.body || [], bodyHost, context, { role: 'stimulus', studyPlayer: Boolean(options.studyPlayer) });
     if (Array.isArray(stimulus.images)) {
-      for (const assetId of stimulus.images) renderImageBlock({ type: 'image', assetId }, section, context, { studyPlayer: Boolean(options.studyPlayer) });
+      for (const assetId of stimulus.images) renderImageBlock({ type: 'image', assetId }, bodyHost, context, { studyPlayer: Boolean(options.studyPlayer) });
     }
   }
+  if (bodyHost !== section) section.appendChild(bodyHost);
   root.appendChild(section);
 }
 
 function renderSelfMark(question, parent, explanationPanel, state, options) {
-  const responseLabel=createEl('label','mq-input-label');
-  responseLabel.appendChild(createEl('span',null,'Your answer'));
-  const response=document.createElement('textarea');response.className='mq-written-response';
-  response.value=String(options.response??'');
-  if(options.onChange)response.addEventListener('input',options.onChange);
-  responseLabel.appendChild(response);parent.appendChild(responseLabel);
+  const responseLabel = createEl('label', options.studyPlayer ? 'mq-input-label mq-working-notes-label' : 'mq-input-label');
+  responseLabel.appendChild(createEl('span', null, options.studyPlayer ? 'Working / Answer Notes (Optional)' : 'Your answer'));
+  const response = document.createElement('textarea');
+  response.className = 'mq-written-response';
+  if (options.studyPlayer) {
+    response.rows = 3;
+    response.placeholder = 'Write your working steps, key formulas, or final numeric answers before revealing the marking scheme...';
+  }
+  response.value = String(options.response ?? '');
+  if (options.onChange) response.addEventListener('input', options.onChange);
+  responseLabel.appendChild(response);
+  if (options.studyPlayer) {
+    const card = createEl('div', 'mq-working-notes-card');
+    card.appendChild(responseLabel);
+    parent.appendChild(card);
+  } else {
+    parent.appendChild(responseLabel);
+  }
   const revealButton = (options.mode==='exam' || options.hideControls) ? null : createCheckButton(parent, 'Show model answer');
   const resultBox = createEl('div', 'mq-result-host');
   parent.appendChild(resultBox);
@@ -1377,8 +1482,8 @@ function renderAutoGraded(question, parent, context, explanationPanel, state, op
   const mode = getAnswerMode(question);
   let getAnswer;
 
-  if (mode === 'single') getAnswer = renderOptions(question, parent, context, false, options.response, options.onChange);
-  else if (mode === 'multiple') getAnswer = renderOptions(question, parent, context, true, options.response, options.onChange);
+  if (mode === 'single') getAnswer = renderOptions(question, parent, context, false, options.response, options.onChange, Boolean(options.isSplitLayout));
+  else if (mode === 'multiple') getAnswer = renderOptions(question, parent, context, true, options.response, options.onChange, Boolean(options.isSplitLayout));
   else if (mode === 'numeric' || mode === 'text') getAnswer = renderInputs(question, parent, mode, options.response, options);
   else if (mode === 'matching') getAnswer = renderMatching(question, parent, context, options.response, options.onChange, options.studyLayout);
   else {
@@ -1512,6 +1617,28 @@ export function renderQuestion(container, question, context = {}, options = {}) 
       layout.prepend(stimulusEl);
     }
   }
+  const isSplitLayout = Boolean(
+    options.studyLayout && (
+      layout.classList.contains('mora-question-with-stimulus') ||
+      layout.classList.contains('mora-question-with-figure') ||
+      layout.classList.contains('mora-question-with-code') ||
+      layout.classList.contains('mora-question-with-table')
+    )
+  );
+  if (isSplitLayout && options.studyPlayer && options.metaBar) {
+    const mb = options.metaBar;
+    const bar = createEl('div', 'mora-practice-q-meta mora-split-meta');
+    bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-qnum', mb.numberLabel || 'Q1'));
+    if (mb.isStructured) {
+      bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-structured', mb.marks ? `Structured · ${mb.marks}` : 'Structured'));
+    } else if (mb.marks) {
+      bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-marks', mb.marks));
+    }
+    if (mb.unitTag) bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-unit', mb.unitTag));
+    if (mb.yearTag) bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-year', mb.yearTag));
+    if (mb.isHard) bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-hard', 'Hard'));
+    main.prepend(bar);
+  }
   main.appendChild(body);
 
   const answerArea = createEl('section', 'mq-answer-area');
@@ -1524,7 +1651,7 @@ export function renderQuestion(container, question, context = {}, options = {}) 
   if (mode === 'self_mark' || mode === 'manual') {
     api = renderSelfMark(question, answerArea, explanationPanel, state, options);
   } else {
-    api = renderAutoGraded(question, answerArea, localContext, explanationPanel, state, options);
+    api = renderAutoGraded(question, answerArea, localContext, explanationPanel, state, { ...options, isSplitLayout });
   }
 
   container.replaceChildren(root);
