@@ -74,12 +74,12 @@ UNITS = {
     ],
 }
 
-SET_A_DRAFT_PAPERS = [
-    ("paper_materials_2025", "sem1_materials", "2025", "2025 (24 Batch)", "draft", 70),
-    ("paper_fluid_2025", "sem1_fluid", "2025", "2025 (24 Batch)", "draft", 70),
-    ("paper_math_2025", "sem1_math", "2025", "2025 (24 Batch)", "draft", 70),
-    ("paper_cs_2025", CS_PLACEMENT_ID, "2025", "2025 (24 Batch)", "draft", 10),
-    ("paper_electrical_model", "sem1_electrical", "Model", "Model Paper", "draft", 10),
+SET_A_PAPERS = [
+    ("paper_materials_2025", "sem1_materials", "2025", "2025 (24 Batch)", "published", 70),
+    ("paper_fluid_2025", "sem1_fluid", "2025", "2025 (24 Batch)", "published", 70),
+    ("paper_math_2025", "sem1_math", "2025", "2025 (24 Batch)", "published", 70),
+    ("paper_cs_2025", CS_PLACEMENT_ID, "2025", "2025 (24 Batch)", "published", 10),
+    ("paper_electrical_model", "sem1_electrical", "Model", "Model Paper", "published", 10),
 ]
 
 
@@ -120,7 +120,7 @@ def build_sql() -> str:
         f"WHERE placement_id = '{CS_PLACEMENT_ID}' AND unit_key = 11;"
     )
 
-    for p_id, placement_id, paper_key, label, status, sort_order in SET_A_DRAFT_PAPERS:
+    for p_id, placement_id, paper_key, label, status, sort_order in SET_A_PAPERS:
         lines.append(
             "INSERT INTO public.curriculum_papers (id, placement_id, paper_key, label, status, sort_order) "
             f"VALUES ('{sql_str(p_id)}', '{sql_str(placement_id)}', '{sql_str(paper_key)}', '{sql_str(label)}', '{sql_str(status)}', {sort_order}) "

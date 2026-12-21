@@ -1835,6 +1835,33 @@ If all units can be assigned from the source, return corrected complete JSON onl
     const container = el('section');
     container.className = 'studio-panel';
     container.append(el('h3', '6. Public Release'));
+    if (s.catalog && s.selection.entryId) {
+      const choices = window.MoraCurriculumContent.options(s.catalog, s.selection);
+      const folders = choices.placement ? publicationFolders(s, choices) : [];
+      const draftFolders = folders.filter(r => r.row.status === 'draft');
+      const hasArchived = folders.some(r => r.row.status === 'archived');
+      if (hasArchived) {
+        const notice = el('section');
+        notice.className = 'studio-inset-card';
+        notice.append(
+          el('h4', 'Destination folder is archived'),
+          el('p', 'An archived curriculum folder in this destination chain blocks public release. Choose an active destination in Setup.')
+        );
+        container.append(notice);
+      } else if (draftFolders.length > 0) {
+        const card = el('section');
+        card.className = 'studio-inset-card';
+        card.append(
+          el('h4', 'Publish destination folders first'),
+          el('p', `These curriculum folders are still draft: ${draftFolders.map(r => r.row.label || r.row.id).join(', ')}. Publish them here first, then click Publish publicly below.`),
+          btn(`Publish draft folders (${draftFolders.length})`, () => publishFolders(s, folders), {
+            primary: true,
+            disabled: working(s) || entryEditorDirty(s) || navigator.onLine === false
+          })
+        );
+        container.append(card);
+      }
+    }
     if (s.uploadHost) container.append(s.uploadHost);
     else {
       container.append(el('p', 'Upload and test a private draft in Tab 5, or find an existing private draft here. Publication requires a separate confirmed action.'));

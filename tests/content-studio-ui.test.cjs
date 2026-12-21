@@ -480,3 +480,19 @@ test('Tab 4 batch image import accepts .svg files and safely rasterizes them to 
  assert.deepEqual(raster.filled,[0,0,688,368],'SVG rasterization should paint a crisp white background');
  u.c.MoraContentStudio.close();
 });
+test('Tab 6 Public Release offers inline draft-folder publishing without leaving Content Studio',async()=>{
+ const u=ui();await settle(u.host,'Choose a unit');
+ u.catalog.papers.push({id:'paper_draft_2025',placement_id:'sem1_math',paper_key:'2025',label:'2025 (24 Batch)',status:'draft',sort_order:70});
+ u.click('Retry / refresh curriculum');await settle(u.host,'Choose a unit');
+ u.select('semesterId','sem1');u.select('moduleKey','math');u.select('bucket','pastPaper');u.select('entryId','paper_draft_2025');
+ u.click('6. Public Release');
+ assert.match(text(u.host),/Publish destination folders first/);
+ assert.match(text(u.host),/2025 \(24 Batch\)/);
+ const pubBtn=all(u.host).find(x=>x.tag==='button'&&/^Publish draft folders \(\d+\)$/.test(x.textContent));
+ assert.ok(pubBtn,'Publish draft folders button missing');
+ pubBtn.handlers.click[0]({preventDefault(){}});
+ await settle(u.host,'Curriculum folders published');
+ assert.equal(u.writes.some(w=>w.entity==='papers'&&w.action==='update'&&w.id==='paper_draft_2025'&&w.patch.status==='published'),true);
+ assert.doesNotMatch(text(u.host),/Publish destination folders first/);
+ u.c.MoraContentStudio.close();
+});
