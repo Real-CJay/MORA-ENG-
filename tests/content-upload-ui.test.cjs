@@ -150,7 +150,7 @@ test('verified private preview restores manifest topics before creating its no-s
       :new Blob([JSON.stringify(payload.uploadId==='manifest'?manifest:pack)])};
   context.window=context;vm.createContext(context);
   const code=source.slice(source.indexOf('  async function preview('),source.indexOf('  async function refreshPublication('))
-    .replace("await import('/js/question_renderer.js')",'{}');
+    .replace(/await import\('\/js\/question_renderer\.js(?:\?v=\d+)?'\)/,'{}');
   vm.runInContext(code,context);
   const state={owner:'admin_one'};await context.preview(state);
   assert.deepEqual(Array.from(captured.questions[0].unitKeys),[1,2]);

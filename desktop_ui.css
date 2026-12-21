@@ -4266,14 +4266,14 @@ body:has(#app [data-react-player$="-exam"]) .chat-panel {
 /* Practice & Exam Statement Box Parity (TSX Screenshot 3: purple Roman numeral col + crisp dark text) */
 #app .mora-statement-box {
   margin: 10px 0 12px !important;
-  padding: 10px 16px !important;
+  padding: 12px 16px !important;
   background: #F8F8F8 !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 16px !important;
   list-style: none !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 6px !important;
+  gap: 10px !important;
 }
 #app .mora-statement {
   display: flex !important;
@@ -4291,7 +4291,7 @@ body:has(#app [data-react-player$="-exam"]) .chat-panel {
 #app .mora-stmt-text {
   flex: 1 !important;
   min-width: 0 !important;
-  font: 400 14px/1.42 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
+  font: 400 14px/1.55 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
   color: #140404 !important;
 }
 #app .mora-given-data-box {

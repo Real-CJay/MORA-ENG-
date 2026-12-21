@@ -673,7 +673,7 @@ function renderStatementList(text, parent) {
     container.append(element);
     renderTextMathIfAvailable(element);
   };
-  if (first) addText(parent, lines.slice(0, first).join('\n'), 'p', 'mq-text-block');
+  if (first) addText(parent, lines.slice(0, first).join('\n'), 'p', 'mq-text-block mora-q-lead');
   const list = createEl('ul', 'mora-statement-box');
   for (const line of lines.slice(first, end)) {
     const trimmed = line.trim();
@@ -691,7 +691,7 @@ function renderStatementList(text, parent) {
     list.append(li);
   }
   parent.append(list);
-  if (end < lines.length) addText(parent, lines.slice(end).join('\n'), 'p', 'mq-text-block');
+  if (end < lines.length) addText(parent, lines.slice(end).join('\n'), 'p', 'mq-text-block mora-q-prompt');
   return true;
 }
 
