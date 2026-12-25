@@ -2457,11 +2457,11 @@ body[data-desktop-app=true] #routeLeaveQuizPrompt .mora-exit-actions .guest-prim
   }
   body.mora-session[data-desktop-app=true] #app .mora-unified-player .q-card[data-verdict="correct"],
   body.mora-session[data-desktop-app=true] #app .mora-unified-player .v2-player-content[data-verdict="correct"] {
-    border-color:#28cc75!important; box-shadow:0 0 0 3px rgba(40,204,117,0.12)!important;
+    border-color:transparent!important; box-shadow:none!important;
   }
   body.mora-session[data-desktop-app=true] #app .mora-unified-player .q-card[data-verdict="wrong"],
   body.mora-session[data-desktop-app=true] #app .mora-unified-player .v2-player-content[data-verdict="wrong"] {
-    border-color:#ffc800!important; box-shadow:0 0 0 3px rgba(255,200,0,0.18)!important;
+    border-color:transparent!important; box-shadow:none!important;
   }
   body.mora-session[data-desktop-app=true] #app .mora-unified-player .mora-card-topbar {
     justify-content:space-between!important; margin-bottom:14px!important;
@@ -4478,12 +4478,13 @@ body:has(#app [data-react-player$="-exam"]) .chat-panel {
 #app .mora-unified-player .mq-result.mq-result-correct { color: #008A5E !important; }
 #app .mora-unified-player .mq-result.mq-result-incorrect { color: #B45309 !important; }
 
-/* Practice Mode: clean TSX bottom action bar (no 3px inset shadow) */
+/* Practice Mode: full-width clean bottom action bar (no 3px inset shadow) */
 #app .mora-unified-player .v2-question-nav {
-  max-width: 1280px !important;
-  margin: 10px auto 0 !important;
-  padding: 10px 16px !important;
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 12px 24px !important;
+  background: #FFFFFF !important;
+  border-top: 1px solid #F0F0F2;
 }
 #app .mora-unified-player .v2-question-nav :is(.btn-check, .nav-btn.next) {
   background: #140404 !important;
@@ -4594,27 +4595,27 @@ body:has(#app [data-react-player$="-exam"]) .chat-panel {
   font-weight: 600 !important;
 }
 
-/* Practice Mode: calm white card with steady outer stage geometry */
+/* Practice Mode: frameless pure-white stage (no visible outer box border) */
 body.mora-session[data-desktop-app="true"] #app .mora-unified-player .q-card {
   max-width: 820px !important;
   width: 100% !important;
   margin: 0 auto !important;
-  background: #FFFFFF !important;
-  border: 1px solid #E4E4E7 !important;
-  border-radius: 22px !important;
-  padding: 24px 28px !important;
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03) !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 20px 24px !important;
+  box-shadow: none !important;
 }
 body.mora-session[data-desktop-app="true"] #app .mora-unified-player[data-react-player="v2"] .q-body.v2-player-content,
 #app .mora-unified-player[data-react-player="v2"] .v2-player-content {
-  max-width: 1220px !important;
+  max-width: 1260px !important;
   width: 100% !important;
   margin: 0 auto !important;
-  background: #FFFFFF !important;
-  border: 1.5px solid #E4E4E7 !important;
-  border-radius: 24px !important;
-  padding: 22px 28px !important;
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03) !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 18px 24px !important;
+  box-shadow: none !important;
 }
 body.mora-session[data-desktop-app="true"] #app .mora-unified-player #v2-question-host > .mq-question,
 #app .mora-unified-player #v2-question-host > .mq-question {
@@ -4632,19 +4633,20 @@ body.mora-session[data-desktop-app="true"] #app .mora-unified-player .q-card:has
 body.mora-session[data-desktop-app="true"] #app .mora-unified-player .q-card:has(>.mora-question-with-code),
 body.mora-session[data-desktop-app="true"] #app .mora-unified-player .q-card:has(>.mora-question-with-table),
 body.mora-session[data-desktop-app="true"] #app .mora-unified-player .q-card:has(>.mora-question-with-stimulus) {
-  max-width: 1180px !important;
+  max-width: 1220px !important;
   width: 100% !important;
   margin: 0 auto !important;
-  padding: 24px 28px !important;
-  border: 1px solid #E4E4E7 !important;
-  border-radius: 22px !important;
+  padding: 20px 24px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 @media (max-width: 639px) {
   body.mora-session[data-desktop-app="true"] #app .mora-unified-player .q-card,
   #app .mora-unified-player .q-card,
   #app .mora-unified-player[data-react-player="v2"] .v2-player-content {
-    padding: 18px 16px !important;
-    border-radius: 18px !important;
+    padding: 16px 14px !important;
+    border-radius: 0 !important;
   }
 }
 
@@ -5947,7 +5949,7 @@ body.mora-session #app,
     overflow: hidden !important;
     display: flex !important;
     flex-direction: column !important;
-    background: #FAFAFB !important;
+    background: #FFFFFF !important;
   }
   body.mora-session.mora-chat-rail-open[data-desktop-app="true"] #app:has(.mora-unified-player[data-react-player="v2"]),
   body.mora-session.mora-chat-rail-open[data-desktop-app="true"][data-desktop-feedback] #app:has(.mora-unified-player[data-react-player="v2"]) {
@@ -5959,7 +5961,10 @@ body.mora-session #app,
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: #FAFAFB;
+    background: #FFFFFF;
+  }
+  #app .mora-unified-player .mora-studio-subheader {
+    background: #FFFFFF;
   }
   body.mora-session[data-desktop-app="true"] #app .mora-unified-player[data-react-player="v2"] .q-header.mora-studio-header-wrap {
     flex: none;
