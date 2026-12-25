@@ -325,6 +325,7 @@ Live studio layout and presentation rules:
 - Visual diagram MCQ options (no hint subtext): when choices are diagrams, curves, graphs, or waveforms, each option's body must contain ONLY its image block (e.g., {{"label":"a","body":[{{"type":"image","assetId":"q13_opt_a"}}]}}). Never add descriptive prose subtext or shape hints unless literally printed on the source paper, and keep alt text neutral.
 - Numbered reference / theorem sheets: inside a stimulus listing 2+ numbered definitions or theorems, put one item per line using "1. Short Title :: Statement text with optional $$...$$ display math" so the live studio renders airy definition cards instead of a dense wall of text.
 - Side-by-side code comparison: when comparing 2-3 code/pseudocode snippets, place short label text blocks ("I", "II", "III") directly before each code block in question.body.
+- Written/proof model explanations: start each self_mark/manual explanation with a concise 1-2 sentence "Basic idea: ..." strategy summary before the worked solution, then use clean "Part ...:" or major numbered headings ("1. Title:") without over-splitting short proofs into numerous fragmented micro-stages.
 - Keep v1 packs free of playground blocks unless explicitly requested; use clean image blocks for all diagrams and figures.
 
 Source fidelity and uncertainty:

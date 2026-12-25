@@ -1583,6 +1583,26 @@ test('Step 1 live player rotating exam pagination, calm module pills, and render
       inlineCard.querySelector('.mora-sol-step-ask').click();
       assert.equal(askedSteps.length, 1, 'Step Ask Januda Ayya button must invoke onAskStep');
       assert.equal(askedSteps[0].stepNum, 1);
+
+      // 10. Basic Idea callout + multi-line numbered headings + bullet lists + Part (b)(i) pill
+      renderer.renderQuestion(host, {
+        id: 'syn-idea-and-multiline',
+        type: 'structured',
+        body: [{ type: 'text', value: 'Test synthetic series convergence.' }],
+        answer: { mode: 'self_mark', value: null },
+        explanation: [
+          { type: 'text', value: 'Basic idea: Check odd and even terms separately, then apply the root test.\n\nPart (b)(i) — Convergence Tests [08 Marks]:\n1. Ratio Test:\nThe ratio alternates between $1/8$ and $2$.\n2. Raabe’s Test:\n• For $n$ odd: $R_n = 7n$.\n• For $n$ even: $R_n = -n/2$.' },
+          { type: 'math', latex: 'u_n^{1/n} = \\frac{1}{2}' }
+        ]
+      }, {}, { studyLayout: true, studyPlayer: true, hideControls: true, inlineModelSolution: true });
+      const ideaEl = host.querySelector('.mora-inline-solution-card .mora-sol-idea');
+      assert.ok(ideaEl, 'Basic idea: prefix must render .mora-sol-idea callout');
+      assert.equal(ideaEl.querySelector('.mora-sol-idea-label')?.textContent, 'Basic Idea');
+      assert.equal(host.querySelector('.mora-sol-part-pill')?.textContent, '(b)(i)');
+      assert.deepEqual([...host.querySelectorAll('.mora-sol-step-title')].map(el => el.textContent), ['Ratio Test', 'Raabe’s Test']);
+      assert.equal(host.querySelectorAll('.mora-sol-step .mora-sol-bullet').length, 2, 'Bullet lines under a numbered heading must attach inside that step card');
+      assert.equal(host.querySelector('.mora-sol-bullet-label')?.textContent, 'For $n$ odd:');
+      assert.ok(host.querySelector('.mora-sol-step .mq-math-display'), 'Display math following a multi-line heading must attach inside that step card');
     } finally {
       globalThis.document = prevDoc;
       globalThis.window = prevWin;

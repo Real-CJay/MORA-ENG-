@@ -526,9 +526,12 @@ function buildMathRanges(str) {
   return pos => ranges.some(([a, b]) => pos >= a && pos <= b);
 }
 
-const SOL_SECTION_HEAD_SRC = '(?:Part\\s+[0-9A-Za-z()]+(?:\\s*[—–-]\\s*[^:\\n]{1,64})?|Case\\s+[0-9A-Za-z()]+(?:\\s*[—–-]\\s*[^:\\n]{1,64})?|Method\\s+\\d+(?:\\s*[—–-]\\s*[^:\\n]{1,64})?|Step\\s+\\d+\\s*[—–-]\\s*[^:\\n]{1,64}|Conclusion|Final\\s+Answer)';
+const SOL_SECTION_HEAD_SRC = '(?:Part\\s+[0-9A-Za-z()]+(?:\\s*[—–-]\\s*[^:\\n]{1,160})?|Case\\s+[0-9A-Za-z()]+(?:\\s*[—–-]\\s*[^:\\n]{1,160})?|Method\\s+\\d+(?:\\s*[—–-]\\s*[^:\\n]{1,160})?|Step\\s+\\d+\\s*[—–-]\\s*[^:\\n]{1,160}|Conclusion|Final\\s+Answer)';
 const SOL_SECTION_LEADING_RE = new RegExp(`^(${SOL_SECTION_HEAD_SRC})\\s*:\\s*([\\s\\S]*)$`, 'i');
 const SOL_SECTION_INLINE_RE = new RegExp(`(?:^|(?:[.!?]|\\.\\$)\\s+)(${SOL_SECTION_HEAD_SRC})\\s*:`, 'gi');
+const SOL_IDEA_LEADING_RE = /^(Basic\s+idea|Key\s+idea|Approach)\s*:\s*([\s\S]+)$/i;
+const SOL_HEADING_STEP_RE = /^(\d{1,2})\.\s+([^:\n]{2,120}):(?:\s+([\s\S]*))?$/;
+const SOL_BULLET_RE = /^[•\-]\s+([\s\S]+)$/;
 
 function splitSolutionChunks(prose) {
   const rawLines = prose.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
@@ -582,19 +585,45 @@ function renderStructuredExplanationText(rawText, parent, context) {
     for (let chunk of chunks) {
       if (!chunk) continue;
       const headInsideMath = buildMathRanges(chunk);
+
+      const ideaMatch = SOL_IDEA_LEADING_RE.exec(chunk);
+      if (ideaMatch && !headInsideMath(ideaMatch[1].length)) {
+        const ideaBox = createEl('div', 'mora-sol-idea');
+        const ideaHead = createEl('div', 'mora-sol-idea-head');
+        const ideaIcon = createEl('span', 'mora-sol-idea-icon');
+        ideaIcon.setAttribute('aria-hidden', 'true');
+        ideaIcon.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>';
+        const labelRaw = ideaMatch[1].trim().toLowerCase();
+        const labelText = labelRaw === 'key idea' ? 'Key Idea' : labelRaw === 'approach' ? 'Approach' : 'Basic Idea';
+        ideaHead.append(ideaIcon, createEl('span', 'mora-sol-idea-label', labelText));
+        const ideaText = createEl('p', 'mora-sol-idea-text mora-math-scope', ideaMatch[2].trim());
+        renderTextMathIfAvailable(ideaText);
+        ideaBox.append(ideaHead, ideaText);
+        parent.appendChild(ideaBox);
+        if (expState) {
+          expState.lastStepBody = null;
+          expState.activeHeadingStepBody = null;
+          expState.attachedMathOnStep = false;
+        }
+        rendered = true;
+        continue;
+      }
+
       const leadMatch = SOL_SECTION_LEADING_RE.exec(chunk);
       if (leadMatch) {
         const colonIdx = leadMatch[1].length;
         if (!headInsideMath(colonIdx)) {
           const headingText = leadMatch[1].trim();
           const idx = expState ? expState.sectionIndex++ : 0;
-          const explicitPart = /\(([a-z])\)/i.exec(headingText);
-          const partLabel = explicitPart ? `(${explicitPart[1].toLowerCase()})` : `(${String.fromCharCode(97 + (idx % 26))})`;
+          const explicitPart = /Part\s+((?:\([0-9a-z]+\))+)/i.exec(headingText);
+          const partLabel = explicitPart ? explicitPart[1].toLowerCase() : `(${String.fromCharCode(97 + (idx % 26))})`;
           const sec = createEl('div', 'mora-sol-section');
           const secLeft = createEl('div', 'mora-sol-section-left');
           const partPill = createEl('span', 'mora-sol-part-pill', partLabel);
           partPill.dataset.partIdx = String(idx);
-          secLeft.append(partPill, createEl('span', 'mora-sol-section-badge', headingText));
+          const badgeEl = createEl('span', 'mora-sol-section-badge mora-math-scope', headingText);
+          renderTextMathIfAvailable(badgeEl);
+          secLeft.append(partPill, badgeEl);
           const countEl = createEl('span', 'mora-sol-section-count');
           countEl.hidden = true;
           sec.append(secLeft, countEl);
@@ -602,6 +631,7 @@ function renderStructuredExplanationText(rawText, parent, context) {
           if (expState) {
             expState.lastStepNum = 0;
             expState.lastStepBody = null;
+            expState.activeHeadingStepBody = null;
             expState.attachedMathOnStep = false;
             expState.currentSectionCountEl = countEl;
             expState.currentSectionSteps = 0;
@@ -631,8 +661,60 @@ function renderStructuredExplanationText(rawText, parent, context) {
       }
 
       const prevNum = expState ? expState.lastStepNum : 0;
+      const expectedNext = prevNum >= 1 ? prevNum + 1 : 1;
+
+      const headingStepMatch = rawMarkers.length <= 1 ? SOL_HEADING_STEP_RE.exec(chunk) : null;
+      if (headingStepMatch) {
+        const hNum = Number(headingStepMatch[1]);
+        const hColonPos = chunk.indexOf(':', headingStepMatch[1].length + 2);
+        if ((hNum === expectedNext || hNum === 1) && hColonPos >= 0 && !insideMath(hColonPos)) {
+          const reuseWrap = parent.lastElementChild?.classList?.contains?.('mora-sol-steps');
+          const stepsWrap = reuseWrap ? parent.lastElementChild : createEl('div', 'mora-sol-steps');
+          const stepEl = createEl('div', 'mora-sol-step');
+          stepEl.appendChild(createEl('span', 'mora-sol-step-num', String(hNum)));
+          const stepBody = createEl('div', 'mora-sol-step-body mora-math-scope');
+          const titleEl = createEl('div', 'mora-sol-step-title mora-math-scope', headingStepMatch[2].trim());
+          renderTextMathIfAvailable(titleEl);
+          stepBody.appendChild(titleEl);
+          const restText = String(headingStepMatch[3] || '').trim();
+          if (restText) {
+            const textEl = createEl('p', 'mora-sol-step-text mora-math-scope', restText);
+            renderTextMathIfAvailable(textEl);
+            stepBody.appendChild(textEl);
+          }
+          stepEl.appendChild(stepBody);
+          if (typeof context?.onAskStep === 'function') {
+            const askBtn = createEl('button', 'mora-sol-step-ask');
+            askBtn.type = 'button';
+            askBtn.setAttribute('aria-label', `Ask Januda Ayya about step ${hNum}`);
+            askBtn.innerHTML = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg><span>Ask Januda Ayya</span>';
+            const sectionLabel = expState?.currentSectionLabel || '';
+            const excerpt = `${headingStepMatch[2].trim()}${restText ? ': ' + restText : ''}`.slice(0, 140);
+            askBtn.addEventListener('click', () => {
+              context.onAskStep({ stepNum: hNum, text: excerpt, section: sectionLabel });
+            });
+            stepEl.appendChild(askBtn);
+          }
+          stepsWrap.appendChild(stepEl);
+          if (!reuseWrap) parent.appendChild(stepsWrap);
+          if (expState) {
+            expState.lastStepNum = hNum;
+            expState.lastStepBody = stepBody;
+            expState.activeHeadingStepBody = stepBody;
+            expState.attachedMathOnStep = false;
+            expState.currentSectionSteps = (expState.currentSectionSteps || 0) + 1;
+            if (expState.currentSectionCountEl) {
+              expState.currentSectionCountEl.textContent = `${expState.currentSectionSteps} ${expState.currentSectionSteps === 1 ? 'step' : 'steps'}`;
+              expState.currentSectionCountEl.hidden = false;
+            }
+          }
+          rendered = true;
+          continue;
+        }
+      }
+
       const validMarkers = [];
-      let expected = prevNum >= 1 ? prevNum + 1 : 1;
+      let expected = expectedNext;
       for (const mk of rawMarkers) {
         if (validMarkers.length === 0) {
           if (mk.num === expected) {
@@ -669,7 +751,8 @@ function renderStructuredExplanationText(rawText, parent, context) {
           const stepBody = createEl('div', 'mora-sol-step-body mora-math-scope');
           const titleMatch = /^\*\*([^*\n]{2,56})\*\*\s*(?:[—–:-]\s*)([\s\S]+)$/.exec(bodyText);
           if (titleMatch) {
-            const titleEl = createEl('div', 'mora-sol-step-title', titleMatch[1].trim());
+            const titleEl = createEl('div', 'mora-sol-step-title mora-math-scope', titleMatch[1].trim());
+            renderTextMathIfAvailable(titleEl);
             const textEl = createEl('p', 'mora-sol-step-text mora-math-scope', titleMatch[2].trim());
             renderTextMathIfAvailable(textEl);
             stepBody.append(titleEl, textEl);
@@ -694,6 +777,7 @@ function renderStructuredExplanationText(rawText, parent, context) {
           stepsWrap.appendChild(stepEl);
           if (expState) {
             expState.lastStepBody = stepBody;
+            expState.activeHeadingStepBody = null;
             expState.attachedMathOnStep = false;
             expState.currentSectionSteps = (expState.currentSectionSteps || 0) + 1;
             if (expState.currentSectionCountEl) {
@@ -705,14 +789,46 @@ function renderStructuredExplanationText(rawText, parent, context) {
         if (!reuseWrap) parent.appendChild(stepsWrap);
         if (expState) expState.lastStepNum = validMarkers[validMarkers.length - 1].num;
         rendered = true;
-      } else if (expState?.lastStepBody && expState.attachedMathOnStep && /^(?:Hence|Therefore|Thus|Consequently|So)\b/i.test(chunk)) {
-        const conc = createEl('p', 'mora-sol-step-conclusion mora-math-scope', chunk);
-        renderTextMathIfAvailable(conc);
-        expState.lastStepBody.appendChild(conc);
-        expState.lastStepBody = null;
-        expState.attachedMathOnStep = false;
-        rendered = true;
       } else {
+        const bulletMatch = SOL_BULLET_RE.exec(chunk);
+        if (bulletMatch) {
+          const target = expState?.activeHeadingStepBody || parent;
+          const reuseUl = target.lastElementChild?.classList?.contains?.('mora-sol-bullets');
+          const ul = reuseUl ? target.lastElementChild : createEl('ul', 'mora-sol-bullets');
+          const li = createEl('li', 'mora-sol-bullet mora-math-scope');
+          const bulletBody = bulletMatch[1].trim();
+          const bMath = buildMathRanges(bulletBody);
+          const bLabelMatch = /^([^:\n]{2,52}):\s+([\s\S]+)$/.exec(bulletBody);
+          if (bLabelMatch && !bMath(bLabelMatch[1].length)) {
+            const strong = createEl('strong', 'mora-sol-bullet-label mora-math-scope', `${bLabelMatch[1].trim()}:`);
+            const span = createEl('span', 'mora-sol-bullet-body mora-math-scope', ` ${bLabelMatch[2].trim()}`);
+            li.append(strong, span);
+          } else {
+            li.textContent = bulletBody;
+          }
+          renderTextMathIfAvailable(li);
+          ul.appendChild(li);
+          if (!reuseUl) target.appendChild(ul);
+          rendered = true;
+          continue;
+        }
+        if (expState?.activeHeadingStepBody) {
+          const isConc = /^(?:Hence|Therefore|Thus|Consequently)\b/i.test(chunk);
+          const p = createEl('p', isConc ? 'mora-sol-step-conclusion mora-math-scope' : 'mora-sol-step-text mora-math-scope', chunk);
+          renderTextMathIfAvailable(p);
+          expState.activeHeadingStepBody.appendChild(p);
+          rendered = true;
+          continue;
+        }
+        if (expState?.lastStepBody && expState.attachedMathOnStep && /^(?:Hence|Therefore|Thus|Consequently|So)\b/i.test(chunk)) {
+          const conc = createEl('p', 'mora-sol-step-conclusion mora-math-scope', chunk);
+          renderTextMathIfAvailable(conc);
+          expState.lastStepBody.appendChild(conc);
+          expState.lastStepBody = null;
+          expState.attachedMathOnStep = false;
+          rendered = true;
+          continue;
+        }
         if (expState) {
           expState.lastStepBody = null;
           expState.attachedMathOnStep = false;
