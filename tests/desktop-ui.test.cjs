@@ -249,6 +249,25 @@ test('resetAndCloseJanudaForNextQuestion closes chat, trims history to greeting,
   assert.equal(closed,1);assert.equal(reset,1);
  }finally{dom.window.close()}
 });
+test('openJanudaWithExplanation preserves user pop-out preference while defaulting unset mode to docked',()=>{
+ const app=fs.readFileSync('quiz_app.js','utf8');
+ const fnStart=app.indexOf('window.openJanudaWithExplanation =');
+ const fnEnd=app.indexOf('function syncChatWalkthroughChrome(');
+ const snippet=app.slice(fnStart,fnEnd);
+ const dom=new JSDOM('<body><div id="chatWindow"></div><select id="chatIntent"><option value="chat">chat</option></select></body>');
+ try{
+  const w=dom.window;let opened=0;
+  const c={window:w,document:w.document,_activeWalkthrough:null,_activeHints:null,_hintAutoSelectedIntent:false,emitHintState(){},openJanudaChat(){opened++;}};
+  vm.createContext(c);vm.runInContext(snippet,c);
+  const win=w.document.getElementById('chatWindow');
+  w.openJanudaWithExplanation({displayNum:1});
+  assert.equal(win.dataset.chatPopout,'0','Unset mode must default to docked left-panned rail');
+  win.dataset.chatPopout='1';
+  w.openJanudaWithExplanation({displayNum:2});
+  assert.equal(win.dataset.chatPopout,'1','Explicit user pop-out choice must be preserved');
+  assert.equal(opened,2);
+ }finally{dom.window.close()}
+});
 test('modulePath respects explicit distinct sortOrder on papers while keeping papersByYear default',()=>{
  const f=fixture();
  try{

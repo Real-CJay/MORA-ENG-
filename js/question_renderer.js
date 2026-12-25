@@ -458,7 +458,13 @@ export function renderBlock(block, parent, context = {}, options = {}) {
     renderTextMathIfAvailable(paragraph);
     parent.appendChild(paragraph);
   } else if (type === 'math') {
-    renderMathBlock(block, parent);
+    const expState = options.role === 'explanation' ? context?._expState : null;
+    if (expState?.lastStepBody) {
+      renderMathBlock(block, expState.lastStepBody);
+      expState.attachedMathOnStep = true;
+    } else {
+      renderMathBlock(block, parent);
+    }
   } else if (type === 'image') {
     if (options?.suppressAssetId && block?.assetId === options.suppressAssetId) return;
     if (context?.suppressAssetId && block?.assetId === context.suppressAssetId) return;
@@ -565,7 +571,9 @@ function renderStructuredExplanationText(rawText, parent, context) {
     const s = seg.trim();
     if (!s) continue;
     if (s.startsWith('$$') && s.endsWith('$$') && s.length > 4) {
-      renderMathBlock({ type: 'math', latex: s.slice(2, -2).trim(), display: true }, parent);
+      const target = expState?.lastStepBody || parent;
+      renderMathBlock({ type: 'math', latex: s.slice(2, -2).trim(), display: true }, target);
+      if (expState?.lastStepBody) expState.attachedMathOnStep = true;
       rendered = true;
       continue;
     }
@@ -578,10 +586,27 @@ function renderStructuredExplanationText(rawText, parent, context) {
       if (leadMatch) {
         const colonIdx = leadMatch[1].length;
         if (!headInsideMath(colonIdx)) {
+          const headingText = leadMatch[1].trim();
+          const idx = expState ? expState.sectionIndex++ : 0;
+          const explicitPart = /\(([a-z])\)/i.exec(headingText);
+          const partLabel = explicitPart ? `(${explicitPart[1].toLowerCase()})` : `(${String.fromCharCode(97 + (idx % 26))})`;
           const sec = createEl('div', 'mora-sol-section');
-          sec.appendChild(createEl('span', 'mora-sol-section-badge', leadMatch[1].trim()));
+          const secLeft = createEl('div', 'mora-sol-section-left');
+          const partPill = createEl('span', 'mora-sol-part-pill', partLabel);
+          partPill.dataset.partIdx = String(idx);
+          secLeft.append(partPill, createEl('span', 'mora-sol-section-badge', headingText));
+          const countEl = createEl('span', 'mora-sol-section-count');
+          countEl.hidden = true;
+          sec.append(secLeft, countEl);
           parent.appendChild(sec);
-          if (expState) expState.lastStepNum = 0;
+          if (expState) {
+            expState.lastStepNum = 0;
+            expState.lastStepBody = null;
+            expState.attachedMathOnStep = false;
+            expState.currentSectionCountEl = countEl;
+            expState.currentSectionSteps = 0;
+            expState.currentSectionLabel = headingText;
+          }
           rendered = true;
           chunk = leadMatch[2].trim();
           if (!chunk) continue;
@@ -641,15 +666,57 @@ function renderStructuredExplanationText(rawText, parent, context) {
           const bodyText = chunk.slice(cur.bodyStart, endPos).trim();
           const stepEl = createEl('div', 'mora-sol-step');
           stepEl.appendChild(createEl('span', 'mora-sol-step-num', String(cur.num)));
-          const stepBody = createEl('div', 'mora-sol-step-body mora-math-scope', bodyText);
-          renderTextMathIfAvailable(stepBody);
+          const stepBody = createEl('div', 'mora-sol-step-body mora-math-scope');
+          const titleMatch = /^\*\*([^*\n]{2,56})\*\*\s*(?:[—–:-]\s*)([\s\S]+)$/.exec(bodyText);
+          if (titleMatch) {
+            const titleEl = createEl('div', 'mora-sol-step-title', titleMatch[1].trim());
+            const textEl = createEl('p', 'mora-sol-step-text mora-math-scope', titleMatch[2].trim());
+            renderTextMathIfAvailable(textEl);
+            stepBody.append(titleEl, textEl);
+          } else {
+            const textEl = createEl('p', 'mora-sol-step-text mora-math-scope', bodyText);
+            renderTextMathIfAvailable(textEl);
+            stepBody.appendChild(textEl);
+          }
           stepEl.appendChild(stepBody);
+          if (typeof context?.onAskStep === 'function') {
+            const askBtn = createEl('button', 'mora-sol-step-ask');
+            askBtn.type = 'button';
+            askBtn.setAttribute('aria-label', `Ask Januda Ayya about step ${cur.num}`);
+            askBtn.innerHTML = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg><span>Ask Januda Ayya</span>';
+            const stepNum = cur.num;
+            const sectionLabel = expState?.currentSectionLabel || '';
+            askBtn.addEventListener('click', () => {
+              context.onAskStep({ stepNum, text: bodyText.slice(0, 140), section: sectionLabel });
+            });
+            stepEl.appendChild(askBtn);
+          }
           stepsWrap.appendChild(stepEl);
+          if (expState) {
+            expState.lastStepBody = stepBody;
+            expState.attachedMathOnStep = false;
+            expState.currentSectionSteps = (expState.currentSectionSteps || 0) + 1;
+            if (expState.currentSectionCountEl) {
+              expState.currentSectionCountEl.textContent = `${expState.currentSectionSteps} ${expState.currentSectionSteps === 1 ? 'step' : 'steps'}`;
+              expState.currentSectionCountEl.hidden = false;
+            }
+          }
         }
         if (!reuseWrap) parent.appendChild(stepsWrap);
         if (expState) expState.lastStepNum = validMarkers[validMarkers.length - 1].num;
         rendered = true;
+      } else if (expState?.lastStepBody && expState.attachedMathOnStep && /^(?:Hence|Therefore|Thus|Consequently|So)\b/i.test(chunk)) {
+        const conc = createEl('p', 'mora-sol-step-conclusion mora-math-scope', chunk);
+        renderTextMathIfAvailable(conc);
+        expState.lastStepBody.appendChild(conc);
+        expState.lastStepBody = null;
+        expState.attachedMathOnStep = false;
+        rendered = true;
       } else {
+        if (expState) {
+          expState.lastStepBody = null;
+          expState.attachedMathOnStep = false;
+        }
         const p = createEl('p', 'mq-text-block mora-sol-prose mora-math-scope', chunk);
         renderTextMathIfAvailable(p);
         parent.appendChild(p);
@@ -1508,14 +1575,53 @@ function createCheckButton(parent, label = 'Check answer') {
   return button;
 }
 
-function renderExplanation(question, parent, context) {
-  const panel = createEl('section', 'mq-explanation');
+function renderExplanation(question, parent, context, options = {}) {
+  const isInline = Boolean(options.inlineModelSolution);
+  const panel = createEl('section', isInline ? 'mq-explanation mora-inline-solution-card' : 'mq-explanation');
   panel.hidden = true;
-  const title = createEl('h4', 'mq-explanation-title', 'Explanation');
   const body = createEl('div', 'mq-explanation-body');
-  const expContext = { ...context, _expState: { lastStepNum: 0 } };
+  const expContext = {
+    ...context,
+    onAskStep: options.onAskStep,
+    _expState: {
+      lastStepNum: 0,
+      lastStepBody: null,
+      attachedMathOnStep: false,
+      sectionIndex: 0,
+      currentSectionCountEl: null,
+      currentSectionSteps: 0,
+      currentSectionLabel: ''
+    }
+  };
   renderBlocks(question.explanation || [], body, expContext, { role: 'explanation' });
-  panel.append(title, body);
+  if (isInline) {
+    const head = createEl('header', 'mora-inline-sol-head');
+    const headLeft = createEl('div', 'mora-inline-sol-head-left');
+    const icon = createEl('span', 'mora-inline-sol-check');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
+    const title = createEl('h4', 'mq-explanation-title mora-inline-sol-title', 'Marking Scheme · Model Solution');
+    headLeft.append(icon, title);
+    if (options.metaBar?.marks) {
+      headLeft.appendChild(createEl('span', 'mora-inline-sol-marks', options.metaBar.marks));
+    }
+    const headActions = createEl('div', 'mora-inline-sol-head-actions');
+    if (typeof options.onAskJanuda === 'function') {
+      const askBtn = createEl('button', 'mora-inline-sol-ask-btn');
+      askBtn.type = 'button';
+      askBtn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg><span>Ask Januda Ayya</span>';
+      askBtn.addEventListener('click', () => options.onAskJanuda());
+      headActions.appendChild(askBtn);
+    }
+    const hideBtn = createEl('button', 'mora-inline-sol-hide-btn', 'Hide');
+    hideBtn.type = 'button';
+    headActions.appendChild(hideBtn);
+    head.append(headLeft, headActions);
+    panel.append(head, body);
+  } else {
+    const title = createEl('h4', 'mq-explanation-title', 'Explanation');
+    panel.append(title, body);
+  }
   parent.appendChild(panel);
   return panel;
 }
@@ -1639,7 +1745,33 @@ function renderSelfMark(question, parent, explanationPanel, state, options) {
   const resultBox = createEl('div', 'mq-result-host');
   parent.appendChild(resultBox);
   const labels = { correct: 'Correct', partial: 'Partially correct', incorrect: 'Incorrect' };
-  let revealed=false;
+  const isInline = Boolean(options.inlineModelSolution);
+  let revealed = false;
+  let toggleBtn = null;
+
+  function syncInlineToggle(visible) {
+    explanationPanel.hidden = !visible;
+    if (toggleBtn) {
+      toggleBtn.textContent = visible ? 'Hide model answer' : 'Show model answer';
+      toggleBtn.setAttribute('aria-expanded', String(visible));
+    }
+  }
+
+  if (isInline) {
+    explanationPanel.querySelector('.mora-inline-sol-hide-btn')?.addEventListener('click', () => {
+      syncInlineToggle(false);
+    });
+  }
+
+  function ensureInlineToggle(actions) {
+    if (!isInline || toggleBtn) return;
+    actions.classList.add('mora-self-mark-row');
+    toggleBtn = createEl('button', 'mora-sol-toggle-btn', 'Hide model answer');
+    toggleBtn.type = 'button';
+    toggleBtn.setAttribute('aria-expanded', 'true');
+    toggleBtn.addEventListener('click', () => syncInlineToggle(explanationPanel.hidden));
+    actions.appendChild(toggleBtn);
+  }
 
   function showAssessment(assessment) {
     state.answered = true;
@@ -1650,21 +1782,29 @@ function renderSelfMark(question, parent, explanationPanel, state, options) {
 
   function reveal() {
     if (state.answered || revealed) return;
-    revealed=true;
+    revealed = true;
     if (options.studyPlayer && question.answer.mode === 'manual') {
       state.answered = true;
       response.disabled = true;
       renderResult(resultBox, { isCorrect: null, message: 'Response recorded for review.' });
       return;
     }
-    explanationPanel.hidden = false;
+    syncInlineToggle(true);
     if (options.assessment) {
       showAssessment(options.assessment);
+      if (isInline) {
+        const actions = revealButton?.parentElement || createEl('div', 'mq-actions');
+        if (!actions.parentElement) parent.insertBefore(actions, resultBox);
+        actions.replaceChildren();
+        ensureInlineToggle(actions);
+      }
       return;
     }
-    const actions = revealButton?.parentElement || createEl('div','mq-actions');
-    if(!revealButton)parent.appendChild(actions);
+    const actions = revealButton?.parentElement || createEl('div', 'mq-actions');
+    if (!revealButton) parent.insertBefore(actions, resultBox);
     actions.replaceChildren();
+    const markGroup = isInline ? createEl('div', 'mora-self-mark-group') : actions;
+    if (isInline) actions.appendChild(markGroup);
     for (const [assessment, label] of Object.entries(labels)) {
       const button = createEl('button', 'mq-self-mark-button', label);
       button.type = 'button';
@@ -1672,22 +1812,26 @@ function renderSelfMark(question, parent, explanationPanel, state, options) {
         if (state.answered) return;
         options.onSelfMark?.(assessment);
         showAssessment(assessment);
-        for (const item of actions.querySelectorAll('button')) item.disabled = true;
+        for (const item of actions.querySelectorAll('.mq-self-mark-button')) item.disabled = true;
       });
-      actions.appendChild(button);
+      markGroup.appendChild(button);
     }
-    const updateAvailability=()=>{
-      if(state.answered)return;
-      for(const item of actions.querySelectorAll('button'))item.disabled=!response.value.trim();
+    if (isInline) ensureInlineToggle(actions);
+    const updateAvailability = () => {
+      if (state.answered) return;
+      for (const item of actions.querySelectorAll('.mq-self-mark-button')) item.disabled = !response.value.trim();
     };
-    response.addEventListener('input',updateAvailability);
+    response.addEventListener('input', updateAvailability);
     updateAvailability();
   }
-  revealButton?.addEventListener('click',reveal);
+  revealButton?.addEventListener('click', reveal);
 
   return {
     getAnswer: () => response.value,
-    checkAnswer: () => {reveal();return {answered:state.answered,isCorrect:null,value:response.value,selfMark:state.selfMark};}
+    checkAnswer: () => { reveal(); return { answered: state.answered, isCorrect: null, value: response.value, selfMark: state.selfMark }; },
+    showExplanation: () => syncInlineToggle(true),
+    hideExplanation: () => syncInlineToggle(false),
+    isExplanationVisible: () => !explanationPanel.hidden
   };
 }
 
@@ -1862,12 +2006,17 @@ export function renderQuestion(container, question, context = {}, options = {}) 
   const answerArea = createEl('section', 'mq-answer-area');
   main.appendChild(answerArea);
 
-  const explanationPanel = renderExplanation(question, root, localContext);
   const mode = getAnswerMode(question);
+  const inlineModelSolution = Boolean(options.inlineModelSolution && (mode === 'self_mark' || mode === 'manual'));
+  const explanationPanel = renderExplanation(question, inlineModelSolution ? answerArea : root, localContext, {
+    ...options,
+    inlineModelSolution
+  });
   let api;
 
   if (mode === 'self_mark' || mode === 'manual') {
-    api = renderSelfMark(question, answerArea, explanationPanel, state, options);
+    api = renderSelfMark(question, answerArea, explanationPanel, state, { ...options, inlineModelSolution });
+    if (inlineModelSolution) answerArea.appendChild(explanationPanel);
   } else {
     api = renderAutoGraded(question, answerArea, localContext, explanationPanel, state, { ...options, isSplitLayout });
   }
@@ -1887,7 +2036,15 @@ export function renderQuestion(container, question, context = {}, options = {}) 
       }
     },
     showExplanation() {
-      explanationPanel.hidden = false;
+      if (typeof api.showExplanation === 'function') api.showExplanation();
+      else explanationPanel.hidden = false;
+    },
+    hideExplanation() {
+      if (typeof api.hideExplanation === 'function') api.hideExplanation();
+      else explanationPanel.hidden = true;
+    },
+    isExplanationVisible() {
+      return typeof api.isExplanationVisible === 'function' ? api.isExplanationVisible() : !explanationPanel.hidden;
     }
   };
 }

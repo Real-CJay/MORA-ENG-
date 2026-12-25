@@ -1537,6 +1537,52 @@ test('Step 1 live player rotating exam pagination, calm module pills, and render
       helpHandle.close();
       assert.equal(helpHost.querySelector('.help-wrap')?.getAttribute('data-open'), 'false', 'handle.close() must close the slide-over drawer programmatically');
       helpHandle.dispose();
+
+      // 9. Option 2: Inline Marking Scheme card inside .mora-question-main, attached math, Show/Hide toggle, per-step Ask Januda
+      let inlineAskedJanuda = 0;
+      const askedSteps = [];
+      const inlineApi = renderer.renderQuestion(host, {
+        id: 'syn-inline-sol',
+        type: 'structured',
+        body: [{ type: 'text', value: 'Prove convergence of the synthetic Cauchy sequence.' }],
+        answer: { mode: 'self_mark', value: null },
+        explanation: [
+          { type: 'text', value: 'Part 1 — Proof: Let $\\{x_n\\}$ be Cauchy. 1. **Choose Cauchy bound** — Pick $N_1$. 2. Apply triangle inequality:' },
+          { type: 'math', latex: '|x_n - L| < \\varepsilon' },
+          { type: 'text', value: 'Hence $x_n \\to L$. Part 2 — Counterexample: Take $x_n = (-1)^n$.' }
+        ]
+      }, {}, {
+        studyLayout: true,
+        studyPlayer: true,
+        hideControls: true,
+        inlineModelSolution: true,
+        metaBar: { numberLabel: 'A1', isStructured: true, marks: '20 Marks' },
+        onAskJanuda: () => { inlineAskedJanuda++; },
+        onAskStep: info => askedSteps.push(info)
+      });
+      const inlineCard = host.querySelector('.mora-question-main .mora-inline-solution-card');
+      assert.ok(inlineCard, 'Inline Marking Scheme card must mount inside .mora-question-main');
+      assert.equal(inlineCard.hidden, true, 'Inline Marking Scheme card must start hidden before reveal');
+      assert.ok(inlineCard.querySelector('.mora-inline-sol-marks')?.textContent === '20 Marks', 'Marks pill must render in inline header');
+      assert.ok(inlineCard.querySelector('.mora-sol-step .mq-math-display'), 'Display math following a step must attach inside the step card');
+      assert.ok(inlineCard.querySelector('.mora-sol-step .mora-sol-step-conclusion')?.textContent.includes('Hence'), 'Trailing conclusion must attach inside the step card');
+      assert.deepEqual([...inlineCard.querySelectorAll('.mora-sol-part-pill')].map(el => el.textContent), ['(a)', '(b)']);
+      assert.equal(inlineCard.querySelector('.mora-sol-section-count')?.textContent, '2 steps');
+      inlineApi.checkAnswer();
+      assert.equal(inlineCard.hidden, false, 'checkAnswer() must reveal inline Marking Scheme card');
+      const toggleBtn = host.querySelector('.mora-sol-toggle-btn');
+      assert.ok(toggleBtn && !toggleBtn.disabled, 'Hide/Show model answer toggle must remain enabled even with empty working notes');
+      assert.equal(host.querySelector('.mq-self-mark-button')?.disabled, true, 'Self-mark buttons must remain disabled when working notes are empty');
+      inlineCard.querySelector('.mora-inline-sol-hide-btn').click();
+      assert.equal(inlineCard.hidden, true, 'Clicking Hide must collapse inline Marking Scheme card');
+      assert.equal(toggleBtn.textContent, 'Show model answer');
+      toggleBtn.click();
+      assert.equal(inlineCard.hidden, false, 'Clicking Show model answer must expand inline Marking Scheme card');
+      inlineCard.querySelector('.mora-inline-sol-ask-btn').click();
+      assert.equal(inlineAskedJanuda, 1, 'Header Ask Januda Ayya button must invoke onAskJanuda');
+      inlineCard.querySelector('.mora-sol-step-ask').click();
+      assert.equal(askedSteps.length, 1, 'Step Ask Januda Ayya button must invoke onAskStep');
+      assert.equal(askedSteps[0].stepNum, 1);
     } finally {
       globalThis.document = prevDoc;
       globalThis.window = prevWin;

@@ -76,6 +76,11 @@ git add -A
 
 Stage exact files only.
 
+Standing branch-per-stage rule: always create a new feature branch off `main`
+(e.g. `git checkout -b feat/<stage-slug>`) before starting any new
+implementation stage so `main` remains a clean revert point, unless the owner
+explicitly instructs committing directly on the current branch.
+
 Standing user authorization: before starting the next stage, commit the completed
 and verified current stage's approved changes, staging exact files only. Include
 approved supporting documentation/rule changes; exclude unrelated work and exports.
@@ -133,6 +138,13 @@ design reference to excuse an implementation mismatch.
 Compare native mobile renders for every UI batch, including desktop-only
 changes. Use the mobile review widths in `docs/design/QUALITY.md`.
 
+Already-implemented design protection (Tier 3): changing, removing, or replacing
+any already-implemented UI design, layout mode, or interaction control (such as
+Januda Ayya's docked left-panned rail view, floating pop-up mode, window
+chrome/snap controls, mascot perch, or previously approved screen layouts) is
+strictly Tier 3. Always stop and explicitly ask the owner *"Is this okay?"* with
+options before making any unilateral change.
+
 ## Save/Progress Guardrails
 
 Do not change progress key strategy, storage shape, Supabase logic, auth logic, or save/session behavior unless explicitly instructed.
@@ -148,7 +160,7 @@ Tier 2 — Adaptive:
 Small deviations that preserve intent. Allowed, but must be reported under `Deviations`.
 
 Tier 3 — Structural:
-Anything affecting architecture, stage scope, registry/data shape, routing, progress/save keys, production behavior, renderer scope, or future prompts. Stop and escalate.
+Anything affecting architecture, stage scope, registry/data shape, routing, progress/save keys, production behavior, renderer scope, future prompts, or changing/removing any already-implemented UI design, layout mode, or interaction control. Stop and escalate (explicitly asking *"Is this okay?"* with options before any unilateral change).
 
 If unsure, treat it as Tier 3.
 
