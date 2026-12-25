@@ -113,6 +113,14 @@ Do not make dev/test-only features production-visible unless explicitly instruct
 
 Do not change auth, database, save/progress, routing, renderer behavior, or production UI unless the current stage explicitly includes that scope.
 
+### Strict Plan-Adherence Rule
+
+When an explicit plan has been approved by the owner:
+
+- Small behind-the-scenes technical wiring directly required to make the approved plan work cleanly without regressions (such as guarding tests, syncing CSS variables/container queries, preventing unintended overflow, or bumping lockstep cache versions) is allowed.
+- Do **not** make any unplanned visible or behavioral changes outside the approved plan — specifically including adding, removing, or changing borders, backgrounds, shadows, or colors; changing typography; resizing panels, boxes, buttons, or margins beyond what was planned; or replacing, hiding, removing, or altering any existing modules, buttons, controls, layouts, or user workflows.
+- If any such change outside the approved plan appears necessary, stop immediately, explain why it is needed, and ask for explicit owner approval before touching it.
+
 ## Renderer Guardrails
 
 Do not expand renderer usage beyond the current stage's requested surface.

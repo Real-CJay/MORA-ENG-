@@ -1263,6 +1263,11 @@ export const QuestionPlayerView = function QuestionPlayerView({
           }
         />
 
+        <div
+          className="mora-practice-card"
+          data-verdict={effectiveAnswered ? (isCorrect ? 'correct' : 'wrong') : undefined}
+          data-shake={effectiveAnswered && !isCorrect && shakeNonce > 0 ? (shakeNonce % 2 === 1 ? 'a' : 'b') : undefined}
+        >
         <div className="v2-player-workspace" data-guide-open={String(effectiveAnswered && explanationOpen)}>
           <div className="q-body v2-player-content">
             <div
@@ -1470,6 +1475,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
             </>
           )}
         </footer>
+        </div>
       </section>
     );
   }
@@ -1561,6 +1567,11 @@ export const QuestionPlayerView = function QuestionPlayerView({
           }
         />
 
+        <div
+          className="mora-practice-card"
+          data-verdict={v2Verdict}
+          data-shake={v2Verdict === 'wrong' && shakeNonce > 0 ? (shakeNonce % 2 === 1 ? 'a' : 'b') : undefined}
+        >
         <div className="v2-player-workspace">
           <div
             className="q-body v2-player-content"
@@ -1630,6 +1641,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
             </button>
           )}
         </footer>
+        </div>
       </section>
     );
   }

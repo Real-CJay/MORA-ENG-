@@ -25,11 +25,22 @@ body #chatWindow.maximized { max-width:none; border-radius:0!important; }
 @media (min-width:1000px) {
   body #chatWindow.mora-chat-docked {
     position:fixed!important; top:68px!important; right:16px!important; bottom:16px!important; left:auto!important;
-    width:372px!important; height:auto!important; max-height:none!important; max-width:none!important;
+    width:360px!important; height:auto!important; max-height:none!important; max-width:none!important;
     border-radius:24px!important; border:1.5px solid rgba(0,0,0,0.08)!important;
     box-shadow:none!important; z-index:40;
   }
+  body.mora-session:has(.mora-unified-player) #chatWindow.mora-chat-docked {
+    top:117px!important;
+    right:max(24px, calc((100vw - 1440px) / 2 + 24px))!important;
+    bottom:14px!important;
+  }
+  body.mora-session:has(.mora-unified-player .mora-studio-pause-banner) #chatWindow.mora-chat-docked {
+    top:152px!important;
+  }
   body #chatWindow.mora-chat-docked :is(.chat-resize-nw,.chat-resize-n,.chat-resize-w) { display:none!important; }
+}
+@media (min-width:1200px) {
+  body #chatWindow.mora-chat-docked { width:390px!important; }
 }
 
 body .chat-window .chat-header {
