@@ -1,4 +1,5 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { MutableRefObject } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { HelpDisclosure } from './HelpDisclosure';
@@ -11,9 +12,17 @@ type Content = {
   visualRegion: HTMLElement;
   visual?: HTMLElement;
   onOpenExplanation?: () => void;
+  onAskJanuda?: () => void;
 };
 
-function LiveHelp({ checked, paused, revealModel, content, host }: State & { content: Content; host: HTMLElement }) {
+function LiveHelp({
+  checked,
+  paused,
+  revealModel,
+  content,
+  host,
+  closeRef
+}: State & { content: Content; host: HTMLElement; closeRef: MutableRefObject<(() => void) | null> }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -23,9 +32,24 @@ function LiveHelp({ checked, paused, revealModel, content, host }: State & { con
   const available = checked ? !!content.explanation : !!content.hints;
   const shown = open && available;
 
+  closeRef.current = () => setOpen(false);
+
   useLayoutEffect(() => {
     if (revealModel) setOpen(true);
   }, [revealModel]);
+
+  useEffect(() => {
+    if (!shown) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      toggle.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [shown]);
 
   useLayoutEffect(() => {
     if (content.hints) hintSlot.current?.append(content.hints);
@@ -97,6 +121,23 @@ function LiveHelp({ checked, paused, revealModel, content, host }: State & { con
             <div ref={hintSlot} className="mora-help-authored" hidden={checked} />
             <div ref={explanationSlot} className="mora-help-authored" hidden={!checked} />
           </div>
+          {checked && content.onAskJanuda ? (
+            <footer className="mora-sol-drawer-foot">
+              <button
+                type="button"
+                className="mora-sol-ask-januda-btn"
+                onClick={() => {
+                  setOpen(false);
+                  content.onAskJanuda?.();
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                <span>Ask Januda Ayya about this solution</span>
+              </button>
+            </footer>
+          ) : null}
         </HelpDisclosure>
       </div>
     </>
@@ -105,14 +146,18 @@ function LiveHelp({ checked, paused, revealModel, content, host }: State & { con
 
 function mount(host: HTMLElement, content: Content, state: State) {
   const root = createRoot(host, { identifierPrefix: 'v2-help-' });
-  const refresh = (next: State) => flushSync(() => root.render(<LiveHelp {...next} content={content} host={host} />));
+  const closeRef: MutableRefObject<(() => void) | null> = { current: null };
+  const refresh = (next: State) => flushSync(() => root.render(<LiveHelp {...next} content={content} host={host} closeRef={closeRef} />));
+  const close = () => {
+    if (closeRef.current) flushSync(() => closeRef.current?.());
+  };
   try {
     refresh(state);
   } catch (error) {
     root.unmount();
     throw error;
   }
-  return { refresh, dispose: () => root.unmount() };
+  return { refresh, close, dispose: () => root.unmount() };
 }
 
 Object.assign(window, { MoraReactQuestionHelp: Object.freeze({ mount }) });

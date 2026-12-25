@@ -448,6 +448,7 @@ export function renderBlock(block, parent, context = {}, options = {}) {
   const type = block.type;
   if (type === 'text') {
     const text = String(getBlockText(block));
+    if (!block.inline && options.role === 'explanation' && renderStructuredExplanationText(text, parent, context)) return;
     if (!block.inline && (options.role === 'stimulus' || options.studyPlayer) && renderDefinitionCards(text, parent, options)) return;
     if (!block.inline && (options.studyPlayer || options.studyLayout || options.role === 'stimulus') && renderGivenDataCard(text, parent)) return;
     if (options.studyLayout && !block.inline && renderStatementList(text, parent)) return;
@@ -473,6 +474,190 @@ export function renderBlock(block, parent, context = {}, options = {}) {
     warning.textContent = `Unsupported block type: ${String(type ?? 'unknown')}`;
     parent.appendChild(warning);
   }
+}
+
+function buildMathRanges(str) {
+  const ranges = [];
+  let i = 0;
+  while (i < str.length) {
+    if (str[i] === '\\' && i + 1 < str.length) {
+      if (str[i + 1] === '(') {
+        const end = str.indexOf('\\)', i + 2);
+        if (end !== -1) {
+          ranges.push([i, end + 1]);
+          i = end + 2;
+          continue;
+        }
+      } else if (str[i + 1] === '[') {
+        const end = str.indexOf('\\]', i + 2);
+        if (end !== -1) {
+          ranges.push([i, end + 1]);
+          i = end + 2;
+          continue;
+        }
+      }
+      i += 2;
+      continue;
+    }
+    if (str[i] === '$') {
+      const isDisplay = str[i + 1] === '$';
+      const delim = isDisplay ? '$$' : '$';
+      let j = i + delim.length;
+      while (j < str.length) {
+        if (str[j] === '\\' && j + 1 < str.length) { j += 2; continue; }
+        if (isDisplay ? (str[j] === '$' && str[j + 1] === '$') : (str[j] === '$')) {
+          ranges.push([i, j + delim.length - 1]);
+          i = j + delim.length;
+          j = -1;
+          break;
+        }
+        j++;
+      }
+      if (j === -1) continue;
+    }
+    i++;
+  }
+  return pos => ranges.some(([a, b]) => pos >= a && pos <= b);
+}
+
+const SOL_SECTION_HEAD_SRC = '(?:Part\\s+[0-9A-Za-z()]+(?:\\s*[—–-]\\s*[^:\\n]{1,64})?|Case\\s+[0-9A-Za-z()]+(?:\\s*[—–-]\\s*[^:\\n]{1,64})?|Method\\s+\\d+(?:\\s*[—–-]\\s*[^:\\n]{1,64})?|Step\\s+\\d+\\s*[—–-]\\s*[^:\\n]{1,64}|Conclusion|Final\\s+Answer)';
+const SOL_SECTION_LEADING_RE = new RegExp(`^(${SOL_SECTION_HEAD_SRC})\\s*:\\s*([\\s\\S]*)$`, 'i');
+const SOL_SECTION_INLINE_RE = new RegExp(`(?:^|(?:[.!?]|\\.\\$)\\s+)(${SOL_SECTION_HEAD_SRC})\\s*:`, 'gi');
+
+function splitSolutionChunks(prose) {
+  const rawLines = prose.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
+  const chunks = [];
+  for (const line of rawLines) {
+    const insideMath = buildMathRanges(line);
+    const splitPoints = [];
+    SOL_SECTION_INLINE_RE.lastIndex = 0;
+    let m;
+    while ((m = SOL_SECTION_INLINE_RE.exec(line)) !== null) {
+      const headStart = m.index + m[0].indexOf(m[1]);
+      if (headStart > 0 && !insideMath(headStart)) {
+        splitPoints.push(headStart);
+      }
+    }
+    if (!splitPoints.length) {
+      chunks.push(line);
+    } else {
+      let prev = 0;
+      for (const pt of splitPoints) {
+        const part = line.slice(prev, pt).trim();
+        if (part) chunks.push(part);
+        prev = pt;
+      }
+      const tail = line.slice(prev).trim();
+      if (tail) chunks.push(tail);
+    }
+  }
+  return chunks;
+}
+
+function renderStructuredExplanationText(rawText, parent, context) {
+  const trimmed = String(rawText || '').trim();
+  if (!trimmed) return false;
+  const expState = context?._expState || null;
+  let rendered = false;
+
+  const segments = trimmed.split(/(\$\$[\s\S]+?\$\$)/g);
+  for (const seg of segments) {
+    const s = seg.trim();
+    if (!s) continue;
+    if (s.startsWith('$$') && s.endsWith('$$') && s.length > 4) {
+      renderMathBlock({ type: 'math', latex: s.slice(2, -2).trim(), display: true }, parent);
+      rendered = true;
+      continue;
+    }
+
+    const chunks = splitSolutionChunks(s);
+    for (let chunk of chunks) {
+      if (!chunk) continue;
+      const headInsideMath = buildMathRanges(chunk);
+      const leadMatch = SOL_SECTION_LEADING_RE.exec(chunk);
+      if (leadMatch) {
+        const colonIdx = leadMatch[1].length;
+        if (!headInsideMath(colonIdx)) {
+          const sec = createEl('div', 'mora-sol-section');
+          sec.appendChild(createEl('span', 'mora-sol-section-badge', leadMatch[1].trim()));
+          parent.appendChild(sec);
+          if (expState) expState.lastStepNum = 0;
+          rendered = true;
+          chunk = leadMatch[2].trim();
+          if (!chunk) continue;
+        }
+      }
+
+      const insideMath = buildMathRanges(chunk);
+      const stepRe = /(?:^|(?:[.:;!?]|\.\$)\s+)(\d{1,2})\.\s+(?=\S)/g;
+      const rawMarkers = [];
+      let m;
+      while ((m = stepRe.exec(chunk)) !== null) {
+        const numStr = m[1];
+        const numOffset = m[0].lastIndexOf(numStr + '.');
+        const numPos = m.index + (numOffset >= 0 ? numOffset : 0);
+        if (!insideMath(numPos)) {
+          rawMarkers.push({
+            num: Number(numStr),
+            numPos,
+            bodyStart: m.index + m[0].length
+          });
+        }
+      }
+
+      const prevNum = expState ? expState.lastStepNum : 0;
+      const validMarkers = [];
+      let expected = prevNum >= 1 ? prevNum + 1 : 1;
+      for (const mk of rawMarkers) {
+        if (validMarkers.length === 0) {
+          if (mk.num === expected) {
+            validMarkers.push(mk);
+            expected = mk.num + 1;
+          } else if (mk.num === 1) {
+            validMarkers.push(mk);
+            expected = 2;
+          }
+        } else if (mk.num === expected) {
+          validMarkers.push(mk);
+          expected = mk.num + 1;
+        }
+      }
+
+      const acceptSteps = validMarkers.length >= 2 ||
+        (validMarkers.length === 1 && prevNum >= 1 && validMarkers[0].num === prevNum + 1);
+
+      if (acceptSteps) {
+        const prefix = chunk.slice(0, validMarkers[0].numPos).trim();
+        if (prefix) {
+          const p = createEl('p', 'mq-text-block mora-sol-prose mora-math-scope', prefix);
+          renderTextMathIfAvailable(p);
+          parent.appendChild(p);
+        }
+        const reuseWrap = !prefix && parent.lastElementChild?.classList?.contains?.('mora-sol-steps');
+        const stepsWrap = reuseWrap ? parent.lastElementChild : createEl('div', 'mora-sol-steps');
+        for (let k = 0; k < validMarkers.length; k++) {
+          const cur = validMarkers[k];
+          const endPos = k + 1 < validMarkers.length ? validMarkers[k + 1].numPos : chunk.length;
+          const bodyText = chunk.slice(cur.bodyStart, endPos).trim();
+          const stepEl = createEl('div', 'mora-sol-step');
+          stepEl.appendChild(createEl('span', 'mora-sol-step-num', String(cur.num)));
+          const stepBody = createEl('div', 'mora-sol-step-body mora-math-scope', bodyText);
+          renderTextMathIfAvailable(stepBody);
+          stepEl.appendChild(stepBody);
+          stepsWrap.appendChild(stepEl);
+        }
+        if (!reuseWrap) parent.appendChild(stepsWrap);
+        if (expState) expState.lastStepNum = validMarkers[validMarkers.length - 1].num;
+        rendered = true;
+      } else {
+        const p = createEl('p', 'mq-text-block mora-sol-prose mora-math-scope', chunk);
+        renderTextMathIfAvailable(p);
+        parent.appendChild(p);
+        rendered = true;
+      }
+    }
+  }
+  return rendered;
 }
 
 function renderDefinitionCards(text, parent, options = {}) {
@@ -1328,7 +1513,8 @@ function renderExplanation(question, parent, context) {
   panel.hidden = true;
   const title = createEl('h4', 'mq-explanation-title', 'Explanation');
   const body = createEl('div', 'mq-explanation-body');
-  renderBlocks(question.explanation || [], body, context, { role: 'explanation' });
+  const expContext = { ...context, _expState: { lastStepNum: 0 } };
+  renderBlocks(question.explanation || [], body, expContext, { role: 'explanation' });
   panel.append(title, body);
   parent.appendChild(panel);
   return panel;

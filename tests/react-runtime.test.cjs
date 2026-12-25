@@ -1483,6 +1483,60 @@ test('Step 1 live player rotating exam pagination, calm module pills, and render
       jumpOpts[2].click();
       await new Promise(resolve => setTimeout(resolve, 15));
       assert.deepEqual(jumpedTo, [2], 'Clicking Quick-Jump option must invoke onJumpQuestion with target index');
+
+      // 7. Option 3: Step-by-step explanation formatting (Part headers + inline/cross-block numbered steps)
+      renderer.renderQuestion(host, {
+        id: 'syn-step-exp',
+        type: 'structured',
+        body: [{ type: 'text', value: 'Prove convergence of the synthetic sequence.' }],
+        answer: { mode: 'self_mark', value: null },
+        explanation: [
+          { type: 'text', value: 'Part 1 — Proof: Let $\\{x_n\\}$ be Cauchy. Fix any $\\varepsilon > 0$. 1. Since $\\{x_n\\}$ is Cauchy, choose $N_1$. 2. Choose $K$ for the subsequence.' },
+          { type: 'math', latex: '|x_n - L| < \\varepsilon' },
+          { type: 'text', value: '3. Hence $x_n \\to L$. Part 2 — Counterexample: Take $x_n = (-1)^n$.' }
+        ]
+      }, {}, { studyLayout: true, studyPlayer: true, hideControls: true });
+      assert.deepEqual(
+        [...host.querySelectorAll('.mq-explanation .mora-sol-section-badge')].map(el => el.textContent),
+        ['Part 1 — Proof', 'Part 2 — Counterexample'],
+        'Multi-part proof explanation must render section header badges'
+      );
+      assert.deepEqual(
+        [...host.querySelectorAll('.mq-explanation .mora-sol-step-num')].map(el => el.textContent),
+        ['1', '2', '3'],
+        'Inline and cross-block numbered steps must render sequential step badges 1, 2, 3'
+      );
+      assert.ok(host.querySelector('.mq-explanation .mora-sol-prose')?.textContent.includes('Cauchy'), 'Setup prose before step 1 must render in .mora-sol-prose');
+
+      // 8. Option 3: LiveHelp drawer exposes Ask Januda Ayya CTA and close() handle
+      if (!window.MoraReactQuestionHelp) {
+        vm.runInContext(fs.readFileSync(path.join(bundleDir, 'question-help.min.js'), 'utf8'), dom.getInternalVMContext(), { filename: 'question-help.min.js' });
+      }
+      const helpHost = window.document.createElement('div');
+      const helpAction = window.document.createElement('div');
+      const helpVisual = window.document.createElement('div');
+      const helpExp = window.document.createElement('section');
+      helpExp.textContent = 'Synthetic worked solution.';
+      window.document.body.append(helpHost, helpAction, helpVisual);
+      let askedJanuda = 0;
+      const helpHandle = window.MoraReactQuestionHelp.mount(helpHost, {
+        hints: null,
+        explanation: helpExp,
+        action: helpAction,
+        visualRegion: helpVisual,
+        onAskJanuda: () => { askedJanuda++; }
+      }, { checked: true, paused: false, revealModel: true });
+      assert.equal(helpHost.querySelector('.help-wrap')?.getAttribute('data-open'), 'true', 'revealModel must open solution drawer');
+      const askBtn = helpHost.querySelector('.mora-sol-ask-januda-btn');
+      assert.ok(askBtn, 'Solution drawer must render Ask Januda Ayya CTA when onAskJanuda is provided');
+      askBtn.click();
+      await new Promise(resolve => setTimeout(resolve, 15));
+      assert.equal(askedJanuda, 1, 'Clicking Ask Januda Ayya must invoke onAskJanuda');
+      assert.equal(helpHost.querySelector('.help-wrap')?.getAttribute('data-open'), 'false', 'Clicking Ask Januda Ayya must close the slide-over drawer');
+      helpHandle.refresh({ checked: true, paused: false, revealModel: true });
+      helpHandle.close();
+      assert.equal(helpHost.querySelector('.help-wrap')?.getAttribute('data-open'), 'false', 'handle.close() must close the slide-over drawer programmatically');
+      helpHandle.dispose();
     } finally {
       globalThis.document = prevDoc;
       globalThis.window = prevWin;
