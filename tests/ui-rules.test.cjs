@@ -410,4 +410,34 @@ test('Permanent Rule: Smooth bidirectional Practice card transitions, popover z-
   assert.doesNotMatch(youSrc, /you-loading-shape[^\n]*rounded-3xl/, 'LiveYou skeleton cards must use square round-ended rounded-xl instead of bubbly rounded-3xl');
   assert.match(appSrc, /function commitStudyMenu\(app,\s*layout,\s*html,\s*animateView\s*=\s*false\)/, 'commitStudyMenu must respect animateView instead of unconditionally forcing double-fade');
   assert.match(appSrc, /sameLiveStudyPath/, 'commitStudyMenu must update an already-mounted StudyPath in place without unmounting/blinking');
+
+  // 10. Pre-merge safety guards: timer starts cleanly during .is-exiting overlay fade-out, Escape/Backspace respect Question Map & Review Flagged, and all lazy bundle ?v= queries match PRECACHE_ASSET_VERSION
+  const startTimerFn = appSrc.slice(appSrc.indexOf('function startTimer('), appSrc.indexOf('function runQuizClock('));
+  assert.match(startTimerFn, /!activeOverlay\.classList\?\.contains\?\.\('is-exiting'\)/, 'startTimer must not stay frozen while #moraCelebrationOverlay fades out with .is-exiting');
+  const hideAllFn = celebSrc.slice(celebSrc.indexOf('function hideAll('), celebSrc.indexOf('function showLoadingOverlay('));
+  assert.match(
+    hideAllFn,
+    /el\.classList\.add\('is-exiting'\);\s*if\s*\(typeof state !== 'undefined'\)\s*state\.clockReady\?\.\(\)/,
+    'hideAll({ fade: true }) must mark overlay .is-exiting before calling state.clockReady()'
+  );
+  assert.match(
+    hideAllFn,
+    /el\.remove\(\);\s*if\s*\(typeof state !== 'undefined'\)\s*state\.clockReady\?\.\(\)/,
+    'hideAll() must call state.clockReady() after el.remove()'
+  );
+  const kbdFn = appSrc.slice(appSrc.indexOf("document.addEventListener('keydown'"), appSrc.indexOf('function _maybeNudgeShortcuts('));
+  assert.match(kbdFn, /\.mora-qmap-popover/, 'Escape shortcut must ignore open .mora-qmap-popover so closing Question Map never triggers Leave Quiz');
+  assert.match(kbdFn, /getPracticeStepNeighbors/, 'Arrow/Backspace Practice navigation must respect Review Flagged filtering');
+
+  const swSrc = fs.readFileSync(path.join(ROOT, 'service-worker.js'), 'utf8');
+  const swVer = swSrc.match(/PRECACHE_ASSET_VERSION\s*=\s*'(\d+)'/)?.[1];
+  assert.ok(swVer, 'service-worker.js must define PRECACHE_ASSET_VERSION');
+  const homeSrc = fs.readFileSync(path.join(ROOT, 'js', 'app_desktop_home.js'), 'utf8');
+  const uploadSrc = fs.readFileSync(path.join(ROOT, 'js', 'app_content_upload.js'), 'utf8');
+  const rendererSrc = fs.readFileSync(path.join(ROOT, 'js', 'question_renderer.js'), 'utf8');
+  assert.ok(celebSrc.includes(`celebrations.min.js?v=${swVer}`), 'app_celebrations.js BUNDLE_URL must match PRECACHE_ASSET_VERSION');
+  assert.ok(youSrc.includes(`settings.min.js?v=${swVer}`), 'LiveYou.tsx settings.min.js URL must match PRECACHE_ASSET_VERSION');
+  assert.ok(homeSrc.includes(`landing.min.js?v=${swVer}`), 'app_desktop_home.js landing.min.js URL must match PRECACHE_ASSET_VERSION');
+  assert.ok(uploadSrc.includes(`question_renderer.js?v=${swVer}`), 'app_content_upload.js question_renderer.js URL must match PRECACHE_ASSET_VERSION');
+  assert.ok(rendererSrc.includes(`PLAYGROUND_ASSET_VERSION = '${swVer}'`), 'question_renderer.js PLAYGROUND_ASSET_VERSION must match PRECACHE_ASSET_VERSION');
 });

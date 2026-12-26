@@ -2082,6 +2082,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
     const answered = v2Override?.answered ?? !props.showCheck;
     const currentIndex = v2Override?.currentIndex ?? props.currentIndex;
     const total = v2Override?.total ?? props.displayTotal;
+    const displayNum = v2Override?.currentIndex !== undefined ? v2Override.currentIndex + 1 : props.displayNum;
     const v2MapItems = v2Override?.questionMapItems ?? props.questionMapItems ?? [];
     const flaggedOnlyMode = v2Override?.flaggedOnlyMode ?? Boolean(props.flaggedOnlyMode);
     const flaggedIndices = v2MapItems.filter(it => it.flagged).map(it => it.index);
@@ -2108,7 +2109,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
           mode: isExam ? 'exam' : 'practice',
           items: v2MapItems,
           currentIndex,
-          countText: `${props.displayNum} / ${total}`,
+          countText: `${displayNum} / ${total}`,
           flaggedOnlyMode: activeFlaggedOnly,
           flagsEnabled: props.flagsEnabled,
           disabled: paused,
@@ -2143,7 +2144,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
           accentColor={props.accentColor}
           surfaceColor={props.surfaceColor}
           pct={headerPct}
-          countText={`${props.displayNum} / ${total}`}
+          countText={`${displayNum} / ${total}`}
           timerText={props.timerText}
           paused={paused}
           isLowCountdown={props.isLowCountdown}

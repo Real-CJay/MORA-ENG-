@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const BUNDLE_URL = '/vendor/react-question/celebrations.min.js?v=284';
+  const BUNDLE_URL = '/vendor/react-question/celebrations.min.js?v=308';
   let loadPromise = null;
   let overlayEl = null;
   let overlayEpoch = 0;
@@ -75,17 +75,21 @@
     const el = overlayEl;
     overlayEl = null;
     delete document.body.dataset.celebrationOpen;
-    if (typeof state !== 'undefined') state.clockReady?.();
-    if (!el) return;
+    if (!el) {
+      if (typeof state !== 'undefined') state.clockReady?.();
+      return;
+    }
     const smoothFade = Boolean(opts && opts.fade && interactiveBrowser() && !reducedMotion());
     if (smoothFade && el.isConnected) {
       el.classList.add('is-exiting');
+      if (typeof state !== 'undefined') state.clockReady?.();
       let cleaned = false;
       const cleanup = () => {
         if (cleaned) return;
         cleaned = true;
         try { window.MoraCelebrations?.unmount?.(el); } catch (_) {}
         el.remove();
+        if (typeof state !== 'undefined') state.clockReady?.();
       };
       el.addEventListener('transitionend', cleanup, { once: true });
       setTimeout(cleanup, 260);
@@ -93,6 +97,7 @@
     }
     try { window.MoraCelebrations?.unmount?.(el); } catch (_) {}
     el.remove();
+    if (typeof state !== 'undefined') state.clockReady?.();
   }
 
   function showLoadingOverlay(options = {}) {
