@@ -387,4 +387,12 @@ test('Permanent Rule: Smooth bidirectional Practice card transitions, popover z-
   assert.match(catSrc, /mora-skel-stack/, 'app_enrollment_catalog.js must render rounded card skeletons while loading');
   assert.match(appSrc, /renderQuestionSkeletonHtml\(/, 'quiz_app.js must render rounded question skeletons instead of raw Loading text');
   assert.doesNotMatch(youSrc, /<p role="status">Loading settings…<\/p>/, 'LiveYou.tsx settings loader must render card skeletons with sr-only status');
+
+  // 9. Equation boxes match SS 2 warm neutral #F8F8F8 (never cool #f7f8fa), topic skeleton resets border-radius to 24px (no giant circle),
+  //    and commitStudyMenu reuses live StudyPath without forcing double-fade animations
+  assert.match(desktopCss, /body\.mora-session\[data-desktop-app=true\]\s+#app\s+\.mora-question-layout\s+\.mq-math-display\s*\{[^}]*background\s*:\s*#F8F8F8\s*!important/s, 'Desktop Practice equation boxes must use warm neutral #F8F8F8 matching statement boxes');
+  assert.doesNotMatch(desktopCss, /mq-math-display\s*\{[^}]*background\s*:\s*#f7f8fa/i, 'Display math boxes must never use cool slate #f7f8fa');
+  assert.match(desktopCss, /body\[data-study-menu=topic\][^}]*\.study-menu-title-placeholder\s*\{[^}]*border-radius\s*:\s*24px/s, 'Desktop topic skeleton card must reset border-radius to 24px so it never renders as a giant 999px oval');
+  assert.match(appSrc, /function commitStudyMenu\(app,\s*layout,\s*html,\s*animateView\s*=\s*false\)/, 'commitStudyMenu must respect animateView instead of unconditionally forcing double-fade');
+  assert.match(appSrc, /sameLiveStudyPath/, 'commitStudyMenu must update an already-mounted StudyPath in place without unmounting/blinking');
 });

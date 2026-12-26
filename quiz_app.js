@@ -2993,7 +2993,7 @@ function studyMenuAsset(key, load) {
   return studyMenuAssets.get(key);
 }
 
-function commitStudyMenu(app, layout, html) {
+function commitStudyMenu(app, layout, html, animateView = false) {
   const markup = document.createElement('template');
   markup.innerHTML = html;
   const artwork = [...markup.content.querySelectorAll('img:is(.mora-module-art,.mora-semester-art)')]
@@ -3021,8 +3021,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=304'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=304') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=305'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=305') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -3030,8 +3030,19 @@ function commitStudyMenu(app, layout, html) {
     assets.push(studyMenuAsset('Mora Inter', () => document.fonts.load('500 16px "Mora Inter"')));
   }
   const epoch = _renderEpoch, generation = authGeneration;
+  let showedLoading = false;
   const commit = () => {
     if (epoch !== _renderEpoch || generation !== authGeneration) return;
+    const nextPathKey = markup.content.querySelector('[data-module-path]')?.dataset?.modulePath;
+    const livePathKey = app.querySelector('[data-module-path]')?.dataset?.modulePath;
+    const sameLiveStudyPath = Boolean(
+      nextPathKey && livePathKey && nextPathKey === livePathKey &&
+      !showedLoading && window.MoraStudyUI?.isMounted?.(app, 'study-path')
+    );
+    if (sameLiveStudyPath) {
+      finishAppRender(app, false);
+      return;
+    }
     unmountModulesPages(app);
     window.MoraStudyUI?.unmount?.(app);
     for (const {img, asset} of artwork) {
@@ -3041,10 +3052,11 @@ function commitStudyMenu(app, layout, html) {
     }
     app.replaceChildren(markup.content);
     window.MoraReactModules?.mount(app);
-    finishAppRender(app, true);
+    finishAppRender(app, Boolean(animateView || showedLoading));
   };
   const pending = assets.filter(asset => asset.status === 'loading');
   if (!pending.length) return commit();
+  showedLoading = true;
   showStudyMenuLoading(app, layout);
   Promise.all(pending.map(asset => asset.ready)).then(commit);
 }
@@ -4265,8 +4277,8 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=304'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=304') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=305'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=305') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(err => {
       console.warn('[Mora] Failed to load results bundle:', err);
@@ -4280,8 +4292,8 @@ let _modulesPagesBundlePromise = null;
 function preloadModulesPagesBundle() {
   if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
   if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
-  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=304'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=304') : undefined)
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=305'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=305') : undefined)
     .then(() => window.MoraModulesPages || null)
     .catch(err => {
       console.warn('[Mora] Failed to load modules-pages bundle:', err);
@@ -4295,8 +4307,8 @@ let _onboardingTourBundlePromise = null;
 function preloadOnboardingTourBundle() {
   if (window.MoraOnboardingTour?.mount) return Promise.resolve(window.MoraOnboardingTour);
   if (_onboardingTourBundlePromise) return _onboardingTourBundlePromise;
-  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=304'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=304') : undefined)
+  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=305'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=305') : undefined)
     .then(() => window.MoraOnboardingTour || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-tour bundle:', err);
@@ -4310,8 +4322,8 @@ let _onboardingQuizBundlePromise = null;
 function preloadOnboardingQuizBundle() {
   if (window.MoraOnboardingQuiz?.mount) return Promise.resolve(window.MoraOnboardingQuiz);
   if (_onboardingQuizBundlePromise) return _onboardingQuizBundlePromise;
-  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=304'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=304') : undefined)
+  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=305'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=305') : undefined)
     .then(() => window.MoraOnboardingQuiz || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-quiz bundle:', err);
@@ -4660,19 +4672,20 @@ function buildModulesPagesProps(mode) {
   };
 }
 
-function mountModulesPages(app, mode, fallbackRender) {
+function mountModulesPages(app, mode, fallbackRender, animateView = false) {
   if (!app) return false;
   if (window.MoraModulesPages?.mount) {
     window.MoraStudyUI?.unmount?.(app);
     window.MoraResultsUI?.unmount?.(app);
     let host = app.querySelector('[data-mora-modules-pages-host]');
-    if (!host || app.childElementCount !== 1) {
+    const freshMount = !host || app.childElementCount !== 1;
+    if (freshMount) {
       host = document.createElement('div');
       host.setAttribute('data-mora-modules-pages-host', '');
       app.replaceChildren(host);
     }
     window.MoraModulesPages.mount(host, buildModulesPagesProps(mode));
-    finishAppRender(app, false);
+    finishAppRender(app, Boolean(freshMount && animateView));
     return true;
   }
   showStudyMenuLoading(app, 'modules');
@@ -4870,10 +4883,13 @@ function _doRenderApp() {
   const app = document.getElementById('app');
   const back = document.getElementById('nav-back');
   const wasSkeleton = Boolean(app?.firstElementChild?.matches?.('[data-study-loading],[data-home-loading]'));
-  const animateView = _lastRenderedScreen !== state.screen || wasSkeleton;
-  _lastRenderedScreen = state.screen;
+  const viewKey = state.screen === 'subjectHome'
+    ? `subjectHome:${state.currentSubject || ''}:${state.curriculumRoute?.placementId || ''}:${state.remoteCatalog?.view || 'home'}`
+    : state.screen;
+  const animateView = _lastRenderedScreen !== viewKey || wasSkeleton;
+  _lastRenderedScreen = viewKey;
   const studyLayout = window.MoraDesktopShell?.studyMenu?.(state.screen);
-  if (app) app.classList.remove('app-view-enter');
+  if (app && animateView) app.classList.remove('app-view-enter');
   if (state.screen === 'landing' || youScreen || state.screen === 'dashboard' || state.screen === 'enrollmentCatalog') {
     back.innerHTML = '';
   } else if (state.screen === 'curriculumModules') {
@@ -4932,7 +4948,7 @@ function _doRenderApp() {
           (['units','targetNormal','targetHard'].includes(remote.view) && remote.progressStatus === 'loading'))) {
       return showStudyMenuLoading(app, studyLayout);
     }
-    return commitStudyMenu(app, studyLayout, renderSubjectHome());
+    return commitStudyMenu(app, studyLayout, renderSubjectHome(), animateView);
   }
 
   if (studyLayout === 'modules') {
@@ -4951,21 +4967,22 @@ function _doRenderApp() {
     if (!alreadyMounted && (services.some(enrollmentReadPending) || (catalog?.loading && !['server','cache'].includes(catalog.source)))) {
       return showStudyMenuLoading(app, studyLayout);
     }
-    const commit = html => commitStudyMenu(app, studyLayout, html);
+    const shouldAnimate = typeof animateView !== 'undefined' && animateView;
+    const commit = html => commitStudyMenu(app, studyLayout, html, shouldAnimate);
     if (mine || state.screen === 'curriculumModules') {
       if (typeof isGuest === 'function' && isGuest()) {
         if (typeof mountModulesPages === 'function') {
-          return mountModulesPages(app, 'browse');
+          return mountModulesPages(app, 'browse', undefined, shouldAnimate);
         }
         return commit(renderEnrollmentCatalog());
       }
       if (typeof mountModulesPages === 'function') {
-        return mountModulesPages(app, 'modules');
+        return mountModulesPages(app, 'modules', undefined, shouldAnimate);
       }
       return renderAsyncPage(renderDashboard(), commit);
     }
     if (typeof mountModulesPages === 'function') {
-      return mountModulesPages(app, 'browse');
+      return mountModulesPages(app, 'browse', undefined, shouldAnimate);
     }
     return commit(renderEnrollmentCatalog());
   }
@@ -7355,7 +7372,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=304');
+    const renderer=await import('/js/question_renderer.js?v=305');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -10123,7 +10140,8 @@ async function loadRemoteCatalog(retryFailed = false) {
       const available=remoteMenuUnits().filter(u=>u.questionCount).map(u=>u.unitKey);
       state.remoteCatalog.selectedUnitIds=previousSetup.selectedUnitIds?.filter(id=>available.includes(id))||available;
     }
-    await loadRemotePracticeProgress();renderApp();
+    await loadRemotePracticeProgress();
+    if (state.screen !== 'subjectHome') renderApp();
   }catch(error){
     if(current()){
       const entries=[],failed=[];
@@ -10157,7 +10175,7 @@ async function loadRemoteCatalog(retryFailed = false) {
         state.remoteCatalog.selectedUnitIds=previousSetup.selectedUnitIds?.filter(id=>available.includes(id))||available;
       }
       if(entries.length)await loadRemotePracticeProgress();
-      renderApp();
+      if(!entries.length || state.screen !== 'subjectHome') renderApp();
     }
   }
 }
@@ -11016,8 +11034,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=304'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=304') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=305'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=305') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -11180,7 +11198,7 @@ function hydrateV2ExamPage() {
 
   const rendererPromise = v2QuestionRenderer
     ? Promise.resolve(v2QuestionRenderer)
-    : import('/js/question_renderer.js?v=304').then(module => (v2QuestionRenderer = module));
+    : import('/js/question_renderer.js?v=305').then(module => (v2QuestionRenderer = module));
 
   // Hydrate sticky shared-reference hosts (2+ consecutive questions sharing a stimulus or single figure)
   const sharedHosts = document.querySelectorAll('#app .mora-v2-shared-ref-host[data-v2-shared-group]');
@@ -11612,7 +11630,7 @@ function hydrateV2Question() {
   else loadingTimer = setTimeout(paintLoading, 160);
 
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=304').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=305').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(id => resolveAsyncV2Asset(questionEntry, id))
   ])
     .then(([renderer, ...pairs]) => {
@@ -11705,7 +11723,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=304'),
+    Promise.all([import('/js/question_renderer.js?v=305'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||
