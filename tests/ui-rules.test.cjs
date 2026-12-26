@@ -388,11 +388,14 @@ test('Permanent Rule: Smooth bidirectional Practice card transitions, popover z-
   assert.match(appSrc, /renderQuestionSkeletonHtml\(/, 'quiz_app.js must render rounded question skeletons instead of raw Loading text');
   assert.doesNotMatch(youSrc, /<p role="status">Loading settings…<\/p>/, 'LiveYou.tsx settings loader must render card skeletons with sr-only status');
 
-  // 9. Equation boxes match SS 2 warm neutral #F8F8F8 (never cool #f7f8fa), topic skeleton resets border-radius to 24px (no giant circle),
+  // 9. Equation boxes match SS 2 warm neutral #F8F8F8 (never cool #f7f8fa), skeleton cards use square round-ended 12px corners (no bubbly 24px/999px ovals),
   //    and commitStudyMenu reuses live StudyPath without forcing double-fade animations
   assert.match(desktopCss, /body\.mora-session\[data-desktop-app=true\]\s+#app\s+\.mora-question-layout\s+\.mq-math-display\s*\{[^}]*background\s*:\s*#F8F8F8\s*!important/s, 'Desktop Practice equation boxes must use warm neutral #F8F8F8 matching statement boxes');
   assert.doesNotMatch(desktopCss, /mq-math-display\s*\{[^}]*background\s*:\s*#f7f8fa/i, 'Display math boxes must never use cool slate #f7f8fa');
-  assert.match(desktopCss, /body\[data-study-menu=topic\][^}]*\.study-menu-title-placeholder\s*\{[^}]*border-radius\s*:\s*24px/s, 'Desktop topic skeleton card must reset border-radius to 24px so it never renders as a giant 999px oval');
+  assert.match(desktopCss, /\.study-menu-title-placeholder,\.study-menu-card-placeholder\s*\{[^}]*border-radius\s*:\s*12px/s, 'Study skeleton cards must use square round-ended 12px radius');
+  assert.match(desktopCss, /\.mora-skel-card\s*\{[^}]*border-radius\s*:\s*12px/s, '.mora-skel-card must use square round-ended 12px radius');
+  assert.match(desktopCss, /body\[data-study-menu=topic\][^}]*\.study-menu-title-placeholder\s*\{[^}]*border-radius\s*:\s*12px/s, 'Desktop topic skeleton card must use square round-ended 12px radius (never a 999px oval)');
+  assert.doesNotMatch(youSrc, /you-loading-shape[^\n]*rounded-3xl/, 'LiveYou skeleton cards must use square round-ended rounded-xl instead of bubbly rounded-3xl');
   assert.match(appSrc, /function commitStudyMenu\(app,\s*layout,\s*html,\s*animateView\s*=\s*false\)/, 'commitStudyMenu must respect animateView instead of unconditionally forcing double-fade');
   assert.match(appSrc, /sameLiveStudyPath/, 'commitStudyMenu must update an already-mounted StudyPath in place without unmounting/blinking');
 });

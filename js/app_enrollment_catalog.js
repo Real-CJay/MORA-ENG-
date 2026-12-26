@@ -231,7 +231,7 @@
     }).join('');
     const published = ['server','cache'].includes(data.status?.source);
     const curriculumNotice = data.status?.loading&&!published
-      ? '<div class="mora-skel-stack" aria-busy="true"><p class="study-menu-status" role="status">Loading published curriculum…</p><div class="mora-skel-card" aria-hidden="true"></div><div class="mora-skel-card is-sm" aria-hidden="true"></div></div>':
+      ? '<div class="mora-skel-stack" aria-busy="true"><p class="study-menu-status" role="status">Loading published curriculum…</p><div class="mora-skel-card" aria-hidden="true"></div><div class="mora-skel-card is-md" aria-hidden="true"></div><div class="mora-skel-card is-sm" aria-hidden="true"></div></div>':
       !published||data.status?.error?`<div class="mora-fallback"><span class="mora-status-icon" aria-hidden="true"></span>
         <span class="mora-status-copy" role="status">${cards?'Showing available offline curriculum.':'Published curriculum is unavailable.'}</span>
         <button type="button" data-catalog-curriculum-retry>Retry curriculum</button></div>`:'';

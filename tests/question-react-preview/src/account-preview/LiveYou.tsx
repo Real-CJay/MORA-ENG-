@@ -268,21 +268,22 @@ function LoadingYou() {
   return (
     <main className="mx-auto max-w-[1160px] px-4 pt-6 pb-10 sm:px-6 sm:pt-10 sm:pb-12">
       <p role="status" className="sr-only">Loading your study activity…</p>
-      <div aria-hidden="true" className="space-y-7">
+      <div aria-hidden="true" className="space-y-6">
         <div className="flex items-center gap-4">
-          <div className="you-loading-shape size-12 shrink-0 rounded-full" />
-          <div className="space-y-2 w-[min(12rem,60%)]">
-            <div className="you-loading-shape h-6 rounded-full" />
-            <div className="you-loading-shape h-3 w-3/5 rounded-full" />
+          <div className="you-loading-shape size-12 shrink-0 rounded-xl" />
+          <div className="space-y-2 w-[min(14rem,60%)]">
+            <div className="you-loading-shape h-6 rounded-lg" />
+            <div className="you-loading-shape h-3 w-3/5 rounded-md" />
           </div>
         </div>
         <div className="flex gap-3 border-b border-[#E5E5E5] pb-3 sm:gap-8">
-          <div className="you-loading-shape h-4 w-16 rounded-full" />
-          <div className="you-loading-shape h-4 w-24 rounded-full" />
-          <div className="you-loading-shape h-4 w-20 rounded-full" />
+          <div className="you-loading-shape h-4 w-16 rounded-md" />
+          <div className="you-loading-shape h-4 w-24 rounded-md" />
+          <div className="you-loading-shape h-4 w-20 rounded-md" />
         </div>
-        <div className="you-loading-shape h-44 rounded-3xl sm:h-52" />
-        <div className="you-loading-shape h-32 rounded-3xl" />
+        <div className="you-loading-shape h-52 rounded-xl sm:h-56" />
+        <div className="you-loading-shape h-40 rounded-xl sm:h-44" />
+        <div className="you-loading-shape h-36 rounded-xl sm:h-40" />
       </div>
     </main>
   );
@@ -292,7 +293,7 @@ function LoadingStudySection({ label }: { label: string }) {
   return (
     <div className="mt-3">
       <p role="status" className="sr-only">{label}</p>
-      <div aria-hidden="true" className="you-loading-shape h-16 rounded-2xl" />
+      <div aria-hidden="true" className="you-loading-shape h-20 rounded-xl" />
     </div>
   );
 }
@@ -358,8 +359,9 @@ function LazyMoraSettings(props: MoraSettingsProps) {
       ) : (
         <div className="space-y-4" aria-busy="true">
           <p role="status" className="sr-only">Loading settings…</p>
-          <div className="you-loading-shape h-28 rounded-3xl" aria-hidden="true" />
-          <div className="you-loading-shape h-24 rounded-3xl" aria-hidden="true" />
+          <div className="you-loading-shape h-40 rounded-xl" aria-hidden="true" />
+          <div className="you-loading-shape h-36 rounded-xl" aria-hidden="true" />
+          <div className="you-loading-shape h-32 rounded-xl" aria-hidden="true" />
         </div>
       )}
     </div>
@@ -899,7 +901,7 @@ export function LiveYou(props: LiveYouProps) {
                               ) : (
                                 <span className="inline-block align-middle">
                                   <span className="sr-only">Loading coverage…</span>
-                                  <span className="you-loading-shape inline-block h-3.5 w-20 rounded-full align-middle" aria-hidden="true" />
+                                  <span className="you-loading-shape inline-block h-3.5 w-20 rounded-md align-middle" aria-hidden="true" />
                                 </span>
                               )}
                             </span>
