@@ -330,11 +330,143 @@ function ImperativeTimerSlot({
   return <div ref={slotRef} className="mora-timer-slot" />;
 }
 
-function FlagIcon() {
+let _flagAudioCtx: AudioContext | null = null;
+
+function playFlagCue(cue: 'flag' | 'unflag') {
+  if (!isSoundEnabled() || typeof window === 'undefined') return;
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!_flagAudioCtx) _flagAudioCtx = new AudioCtx();
+    const ctx = _flagAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    if (cue === 'flag') {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(880, now);
+      filter.connect(ctx.destination);
+      [
+        { freq: 349.23, delay: 0, dur: 0.24, peak: 0.042 },
+        { freq: 440.0, delay: 0.085, dur: 0.32, peak: 0.036 }
+      ].forEach(({ freq, delay, dur, peak }) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const start = now + delay;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(peak, start + 0.035);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        osc.connect(gain);
+        gain.connect(filter);
+        osc.start(start);
+        osc.stop(start + dur + 0.03);
+      });
+    } else {
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(720, now);
+      filter.connect(ctx.destination);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(392.0, now);
+      osc.frequency.exponentialRampToValueAtTime(329.63, now + 0.14);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.028, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(filter);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }
+  } catch {}
+}
+
+function FlagIcon({ filled = false, waving = false }: { filled?: boolean; waving?: boolean }) {
   return (
-    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      aria-hidden="true"
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill={filled ? '#F59E0B' : 'none'}
+      stroke={filled ? '#B45309' : 'currentColor'}
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`mora-flag-svg${waving ? ' mora-flag-wave' : ''}`}
+    >
       <path d="M5 21V4m0 1c5-5 9 4 14 0v11c-5 4-9-5-14 0" />
     </svg>
+  );
+}
+
+function AnimatedFlagButton({
+  id,
+  className = '',
+  flagged,
+  disabled,
+  dataFlagQuestion,
+  ariaLabel,
+  title,
+  onToggle
+}: {
+  id?: string;
+  className?: string;
+  flagged: boolean;
+  disabled: boolean;
+  dataFlagQuestion?: number;
+  ariaLabel?: string;
+  title?: string;
+  onToggle: () => void;
+}) {
+  const [animating, setAnimating] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleClick = () => {
+    if (disabled) return;
+    const nextFlagged = !flagged;
+    playFlagCue(nextFlagged ? 'flag' : 'unflag');
+    onToggle();
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (nextFlagged) {
+      setAnimating(true);
+      timerRef.current = setTimeout(() => setAnimating(false), 580);
+    } else {
+      setAnimating(false);
+    }
+  };
+
+  return (
+    <button
+      id={id}
+      type="button"
+      className={`v2-flag-toggle mora-anim-flag-btn${flagged ? ' flagged' : ''}${animating ? ' mora-flag-pop' : ''}${className ? ` ${className}` : ''}`}
+      data-flag-question={dataFlagQuestion}
+      aria-label={ariaLabel || (flagged ? 'Remove flag' : 'Flag question for review')}
+      aria-pressed={flagged}
+      title={title || (flagged ? 'Remove flag' : 'Flag question for review')}
+      disabled={disabled}
+      onClick={handleClick}
+    >
+      {animating && (
+        <>
+          <span aria-hidden="true" className="mora-flag-ring" />
+          <span aria-hidden="true" className="mora-flag-spark-1" />
+          <span aria-hidden="true" className="mora-flag-spark-2" />
+        </>
+      )}
+      <FlagIcon filled={flagged} waving={animating} />
+      <span>{flagged ? 'Flagged' : 'Flag'}</span>
+    </button>
   );
 }
 
@@ -1547,20 +1679,15 @@ export const QuestionPlayerView = function QuestionPlayerView({
                     disabled={paused}
                     onJumpFlag={props.onJumpFlag}
                   />
-                  <button
+                  <AnimatedFlagButton
                     id="v2-flag-current"
-                    className="v2-flag-toggle"
-                    type="button"
-                    data-flag-question={currentIndex}
-                    aria-label="Flag question for review"
-                    aria-pressed={currentFlagged}
-                    title="Flag question for review"
+                    flagged={currentFlagged}
                     disabled={paused}
-                    onClick={() => props.onToggleFlag(currentIndex)}
-                  >
-                    <FlagIcon />
-                    <span>{currentFlagged ? 'Flagged' : 'Flag'}</span>
-                  </button>
+                    dataFlagQuestion={currentIndex}
+                    ariaLabel="Flag question for review"
+                    title={currentFlagged ? 'Remove flag' : 'Flag question for review'}
+                    onToggle={() => props.onToggleFlag(currentIndex)}
+                  />
                 </>
               )}
             </div>
@@ -1730,18 +1857,28 @@ function ExamModeView({
             {q.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
           </div>
           {props.flagsEnabled && (
-            <button
-              id={`eflag-${q.id}`}
-              type="button"
-              className={`v2-flag-toggle mora-exam-flag-btn${isFlagged ? ' flagged' : ''}`}
-              aria-pressed={isFlagged}
-              disabled={paused}
-              title={isFlagged ? 'Remove flag' : 'Flag for review'}
-              onClick={() => props.onToggleFlag(q.id)}
-            >
-              <FlagIcon />
-              <span>{isFlagged ? 'Flagged' : 'Flag'}</span>
-            </button>
+            props.isV2 ? (
+              <AnimatedFlagButton
+                id={`eflag-${q.id}`}
+                className="mora-exam-flag-btn"
+                flagged={isFlagged}
+                disabled={paused}
+                onToggle={() => props.onToggleFlag(q.id)}
+              />
+            ) : (
+              <button
+                id={`eflag-${q.id}`}
+                type="button"
+                className={`v2-flag-toggle mora-exam-flag-btn${isFlagged ? ' flagged' : ''}`}
+                aria-pressed={isFlagged}
+                disabled={paused}
+                title={isFlagged ? 'Remove flag' : 'Flag for review'}
+                onClick={() => props.onToggleFlag(q.id)}
+              >
+                <FlagIcon />
+                <span>{isFlagged ? 'Flagged' : 'Flag'}</span>
+              </button>
+            )
           )}
         </div>
 

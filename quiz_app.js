@@ -3018,8 +3018,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=299'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=299') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=300'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=300') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -3104,8 +3104,7 @@ function v2FlagOptionsData() {
   return state.questions.flatMap((question, index) => {
     if (!state.v2Attempt?.isFlagged?.(question.id)) return [];
     const current = active && index === state.current;
-    const locked = state.screen === 'quiz' && index > state.current && !state.answered;
-    return [{ index, label: `Question ${index + 1}${current ? ' (current)' : ''}`, disabled: current || locked }];
+    return [{ index, label: `Question ${index + 1}${current ? ' (current)' : ''}`, disabled: current }];
   });
 }
 
@@ -3931,8 +3930,8 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=299'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=299') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=300'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=300') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(err => {
       console.warn('[Mora] Failed to load results bundle:', err);
@@ -3946,8 +3945,8 @@ let _modulesPagesBundlePromise = null;
 function preloadModulesPagesBundle() {
   if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
   if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
-  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=299'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=299') : undefined)
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=300'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=300') : undefined)
     .then(() => window.MoraModulesPages || null)
     .catch(err => {
       console.warn('[Mora] Failed to load modules-pages bundle:', err);
@@ -3961,8 +3960,8 @@ let _onboardingTourBundlePromise = null;
 function preloadOnboardingTourBundle() {
   if (window.MoraOnboardingTour?.mount) return Promise.resolve(window.MoraOnboardingTour);
   if (_onboardingTourBundlePromise) return _onboardingTourBundlePromise;
-  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=299'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=299') : undefined)
+  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=300'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=300') : undefined)
     .then(() => window.MoraOnboardingTour || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-tour bundle:', err);
@@ -3976,8 +3975,8 @@ let _onboardingQuizBundlePromise = null;
 function preloadOnboardingQuizBundle() {
   if (window.MoraOnboardingQuiz?.mount) return Promise.resolve(window.MoraOnboardingQuiz);
   if (_onboardingQuizBundlePromise) return _onboardingQuizBundlePromise;
-  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=299'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=299') : undefined)
+  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=300'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=300') : undefined)
     .then(() => window.MoraOnboardingQuiz || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-quiz bundle:', err);
@@ -6976,7 +6975,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=299');
+    const renderer=await import('/js/question_renderer.js?v=300');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -8085,7 +8084,54 @@ function renderChatMessages() {
   }).join('');
   if (typeof syncChatWalkthroughChrome === 'function') syncChatWalkthroughChrome(body);
   if (typeof syncChatHintChrome === 'function') syncChatHintChrome(body);
-  
+  if (typeof orderJanudaQuestionCards === 'function') orderJanudaQuestionCards(body);
+
+  const scrollJanudaToLatest = (behavior = 'smooth') => {
+    if (!body) return;
+    if (chatState.isTyping) {
+      body.scrollTop = body.scrollHeight;
+      return;
+    }
+    const lastEvt = typeof _janudaLastEvent !== 'undefined' ? _janudaLastEvent : null;
+    if (lastEvt === 'hints') {
+      const hintEl = document.getElementById('chatHintWrap');
+      if (hintEl) {
+        hintEl.scrollIntoView({ block: 'end', behavior });
+        return;
+      }
+    }
+    if (lastEvt === 'walkthrough') {
+      const wtEl = document.getElementById('chatWalkthroughCard');
+      if (wtEl) {
+        if (wtEl.offsetHeight + 48 < body.clientHeight) {
+          body.scrollTo ? body.scrollTo({ top: body.scrollHeight, behavior }) : (body.scrollTop = body.scrollHeight);
+        } else {
+          wtEl.scrollIntoView({ block: 'start', behavior });
+        }
+        return;
+      }
+    }
+    const lastIdx = msgs.length - 1;
+    if (lastIdx > 0) {
+      const lastEl = document.getElementById('chat-msg-' + lastIdx);
+      if (lastEl && msgs[lastIdx]?.role === 'model') {
+        lastEl.scrollIntoView({ block: 'start', behavior });
+        return;
+      }
+      body.scrollTo ? body.scrollTo({ top: body.scrollHeight, behavior }) : (body.scrollTop = body.scrollHeight);
+      return;
+    }
+    const wtEl = document.getElementById('chatWalkthroughCard');
+    const hintEl = document.getElementById('chatHintWrap');
+    if (wtEl && (!hintEl || _janudaCardOrder.indexOf('walkthrough') >= _janudaCardOrder.indexOf('hints'))) {
+      wtEl.scrollIntoView({ block: 'start', behavior });
+    } else if (hintEl) {
+      hintEl.scrollIntoView({ block: 'end', behavior });
+    } else {
+      body.scrollTop = body.scrollHeight;
+    }
+  };
+
   if (chatState.isTyping) {
     body.innerHTML += `
       <div class="chat-msg model" style="padding: 12px 14px;">
@@ -8094,26 +8140,9 @@ function renderChatMessages() {
         </div>
       </div>
     `;
-    // While waiting for response, scroll to bottom to show typing indicator
     body.scrollTop = body.scrollHeight;
   } else {
-    // After AI responds, scroll so the start of the last model message is visible
-    const lastModelIdx = msgs.map(m => m.role).lastIndexOf('model');
-    const hasWalkthrough = Boolean(_activeWalkthrough && typeof isActiveQuizScreen === 'function' && isActiveQuizScreen());
-    const hasHintCard = Boolean(_activeHints?.open && typeof canUsePracticeHints === 'function' && canUsePracticeHints());
-    if (lastModelIdx <= 0 && (hasWalkthrough || hasHintCard)) {
-      body.scrollTop = 0;
-    } else if (lastModelIdx > 0) {
-      const lastModelEl = document.getElementById('chat-msg-' + lastModelIdx);
-      if (lastModelEl) {
-        // Small delay to let DOM paint before scrolling
-        requestAnimationFrame(() => {
-          lastModelEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        });
-      }
-    } else {
-      body.scrollTop = body.scrollHeight;
-    }
+    requestAnimationFrame(() => scrollJanudaToLatest('smooth'));
   }
   // Render LaTeX inside chat — retry robustly after DOM paint
   function applyKatex() {
@@ -8121,15 +8150,52 @@ function renderChatMessages() {
   }
   requestAnimationFrame(() => {
     applyKatex();
-    // Second pass after a short delay handles any deferred script timing
-    setTimeout(applyKatex, 300);
+    setTimeout(() => {
+      applyKatex();
+      if (!chatState.isTyping && typeof _janudaLastEvent !== 'undefined' && _janudaLastEvent) {
+        scrollJanudaToLatest('auto');
+      }
+    }, 180);
   });
 }
 
 let _activeWalkthrough = null;
+let _activeWalkthroughAtMsgIndex = null;
+let _activeHintsAtMsgIndex = null;
+let _janudaCardOrder = [];
+let _janudaLastEvent = null;
+
+function insertAfterMsgOrEnd(body, el, msgIdx) {
+  const wraps = body.querySelectorAll(':scope > .chat-msg-wrap');
+  const idx = Number.isInteger(msgIdx) ? Math.min(Math.max(0, msgIdx), wraps.length - 1) : wraps.length - 1;
+  const anchor = wraps[idx];
+  if (anchor) anchor.insertAdjacentElement('afterend', el);
+  else body.appendChild(el);
+}
+
+function orderJanudaQuestionCards(body) {
+  if (!body) return;
+  const hintEl = body.querySelector('#chatHintWrap');
+  const wtEl = body.querySelector('#chatWalkthroughCard');
+  if (!hintEl && !wtEl) return;
+  const cards = [];
+  if (hintEl) cards.push({ key: 'hints', el: hintEl, idx: _activeHintsAtMsgIndex ?? 0 });
+  if (wtEl) cards.push({ key: 'walkthrough', el: wtEl, idx: _activeWalkthroughAtMsgIndex ?? 0 });
+  cards.sort((a, b) => a.idx - b.idx || _janudaCardOrder.indexOf(a.key) - _janudaCardOrder.indexOf(b.key));
+  const lastInsertedByIdx = new Map();
+  for (const item of cards) {
+    const prevSame = lastInsertedByIdx.get(item.idx);
+    if (prevSame) prevSame.insertAdjacentElement('afterend', item.el);
+    else insertAfterMsgOrEnd(body, item.el, item.idx);
+    lastInsertedByIdx.set(item.idx, item.el);
+  }
+}
 
 function clearActiveWalkthrough() {
   _activeWalkthrough = null;
+  if (typeof _activeWalkthroughAtMsgIndex !== 'undefined') _activeWalkthroughAtMsgIndex = null;
+  if (typeof _janudaCardOrder !== 'undefined' && Array.isArray(_janudaCardOrder)) _janudaCardOrder = _janudaCardOrder.filter(k => k !== 'walkthrough');
+  if (typeof _janudaLastEvent !== 'undefined' && _janudaLastEvent === 'walkthrough') _janudaLastEvent = null;
   const sub = document.getElementById('chatSubtitle');
   if (sub) sub.textContent = 'Study tutor';
   const chips = document.getElementById('chatQuickChips');
@@ -8179,11 +8245,17 @@ function resetAndCloseJanudaForNextQuestion() {
 }
 
 window.openJanudaWithExplanation = function(info) {
+  const prevKey = _activeWalkthrough?.questionKey || null;
   _activeWalkthrough = info && typeof info === 'object' ? info : null;
-  if (_activeHints) {
-    _activeHints.open = false;
-    emitHintState();
+  if (_activeWalkthrough && typeof _activeWalkthroughAtMsgIndex !== 'undefined' &&
+      (_activeWalkthroughAtMsgIndex === null || prevKey !== _activeWalkthrough.questionKey)) {
+    const msgLen = typeof chatState !== 'undefined' && Array.isArray(chatState?.messages) ? chatState.messages.length : 1;
+    _activeWalkthroughAtMsgIndex = Math.max(0, msgLen - 1);
   }
+  if (_activeWalkthrough && typeof _janudaCardOrder !== 'undefined' && Array.isArray(_janudaCardOrder) && !_janudaCardOrder.includes('walkthrough')) {
+    _janudaCardOrder.push('walkthrough');
+  }
+  if (typeof _janudaLastEvent !== 'undefined') _janudaLastEvent = 'walkthrough';
   const intentEl = document.getElementById('chatIntent');
   if (intentEl && (_hintAutoSelectedIntent || intentEl.value === 'hint')) {
     intentEl.value = 'chat';
@@ -8376,6 +8448,9 @@ function emitHintState() {
 
 function clearActiveHints() {
   _activeHints = null;
+  if (typeof _activeHintsAtMsgIndex !== 'undefined') _activeHintsAtMsgIndex = null;
+  if (Array.isArray(_janudaCardOrder)) _janudaCardOrder = _janudaCardOrder.filter(k => k !== 'hints');
+  if (typeof _janudaLastEvent !== 'undefined' && _janudaLastEvent === 'hints') _janudaLastEvent = null;
   const input = document.getElementById('chatInput');
   if (input && input.placeholder === 'Ask for another clue...') {
     input.placeholder = 'Ask Januda Ayya anything…';
@@ -8417,6 +8492,7 @@ async function unlockNextJanudaHint() {
     _activeHints.revealed.push(item);
     _activeHints.error = '';
     _activeHints.needsSignIn = false;
+    _janudaLastEvent = 'hints';
     emitHintState();
     renderChatMessages();
     return;
@@ -8478,6 +8554,7 @@ async function unlockNextJanudaHint() {
     requestHints.revealed.push(item);
     _activeHints.loading = false;
     _activeHints.error = '';
+    _janudaLastEvent = 'hints';
     window.MoraChatMascot?.answered?.(mascotRequest);
     emitHintState();
     renderChatMessages();
@@ -8532,6 +8609,14 @@ function openJanudaWithHints() {
     _activeHints.open = true;
   }
 
+  if (_activeHintsAtMsgIndex === null) {
+    _activeHintsAtMsgIndex = Math.max(0, (chatState?.messages?.length || 1) - 1);
+  }
+  if (!_janudaCardOrder.includes('hints')) {
+    _janudaCardOrder.push('hints');
+  }
+  _janudaLastEvent = 'hints';
+
   const wasOpen = Boolean(chatState.isOpen);
   const win = document.getElementById('chatWindow');
   if (win && win.dataset && win.dataset.chatPopout !== '1') win.dataset.chatPopout = '0';
@@ -8546,10 +8631,12 @@ function openJanudaWithHints() {
 }
 
 function syncChatHintChrome(body) {
-  const active = Boolean(_activeHints && _activeHints.open && canUsePracticeHints());
+  const canUnlockMore = Boolean(typeof canUsePracticeHints === 'function' && canUsePracticeHints());
+  const hasRevealed = Boolean(_activeHints && Array.isArray(_activeHints.revealed) && _activeHints.revealed.length > 0);
+  const active = Boolean(_activeHints && _activeHints.open && (canUnlockMore || (state.screen === 'quiz' && hasRevealed)));
   const input = document.getElementById('chatInput');
   const intentEl = document.getElementById('chatIntent');
-  if (!active) {
+  if (!active || !canUnlockMore) {
     if (input && input.placeholder === 'Ask for another clue...') {
       input.placeholder = 'Ask Januda Ayya anything…';
     }
@@ -8557,12 +8644,13 @@ function syncChatHintChrome(body) {
       intentEl.value = 'chat';
     }
     _hintAutoSelectedIntent = false;
-    return;
-  }
-  if (input) input.placeholder = 'Ask for another clue...';
-  if (intentEl && intentEl.value !== 'hint') {
-    intentEl.value = 'hint';
-    _hintAutoSelectedIntent = true;
+    if (!active) return;
+  } else {
+    if (input) input.placeholder = 'Ask for another clue...';
+    if (intentEl && intentEl.value !== 'hint') {
+      intentEl.value = 'hint';
+      _hintAutoSelectedIntent = true;
+    }
   }
   if (!body) return;
 
@@ -8694,7 +8782,7 @@ function syncChatHintChrome(body) {
   }
   foot.appendChild(footNote);
 
-  if (!_activeHints.loading && hasMore && !_activeHints.needsSignIn) {
+  if (!_activeHints.loading && hasMore && !_activeHints.needsSignIn && canUnlockMore) {
     const nextBtn = document.createElement('button');
     nextBtn.type = 'button';
     nextBtn.className = 'chat-hint-next-btn';
@@ -8916,6 +9004,7 @@ async function runJanudaTurn(message) {
     }, owner);
     if (typeof text!=='string'||!text.trim()) throw Error('Januda Ayya couldn’t answer this time. Try again shortly.');
     if (!acceptReply()) { window.MoraChatMascot?.failed(mascotRequest); return; }
+    _janudaLastEvent = 'message';
     chatState.messages.push({role:'model',text,context:inputContext});
     window.MoraChatMascot?.answered(mascotRequest);
   } catch (error) {
@@ -8946,6 +9035,7 @@ async function sendChatMessage() {
   markJanudaUsed();
   input.value = '';
   const message = {role:'user',text,intent,context};
+  _janudaLastEvent = 'message';
   chatState.messages.push(message);
   await runJanudaTurn(message);
 }
@@ -10044,7 +10134,7 @@ function jumpToV2Flag(picker) {
     const row = document.getElementById('v2-review-question-' + index);
     row?.focus({preventScroll:true});
     row?.scrollIntoView({block:'start'});
-  } else if (navigateV2Question(index)) {
+  } else if (navigateV2Question(index, true)) {
     requestAnimationFrame(() => {
       if (state.v2Attempt === attempt && state.current === index && isActiveQuizScreen())
         document.getElementById('v2-flag-current')?.focus({preventScroll:true});
@@ -10316,8 +10406,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=299'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=299') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=300'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=300') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -10478,7 +10568,7 @@ function hydrateV2ExamPage() {
 
   const rendererPromise = v2QuestionRenderer
     ? Promise.resolve(v2QuestionRenderer)
-    : import('/js/question_renderer.js?v=299').then(module => (v2QuestionRenderer = module));
+    : import('/js/question_renderer.js?v=300').then(module => (v2QuestionRenderer = module));
 
   // Hydrate sticky shared-reference hosts (2+ consecutive questions sharing a stimulus or single figure)
   const sharedHosts = document.querySelectorAll('#app .mora-v2-shared-ref-host[data-v2-shared-group]');
@@ -10908,7 +10998,7 @@ function hydrateV2Question() {
   else loadingTimer = setTimeout(paintLoading, 160);
 
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=299').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=300').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(id => resolveAsyncV2Asset(questionEntry, id))
   ])
     .then(([renderer, ...pairs]) => {
@@ -11001,7 +11091,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=299'),
+    Promise.all([import('/js/question_renderer.js?v=300'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

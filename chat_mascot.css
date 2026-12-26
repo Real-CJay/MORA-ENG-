@@ -71,7 +71,18 @@ body .chat-window .chat-wc-btn:hover { background:#F5F5F5!important; color:#1404
 body .chat-window .chat-wc-btn[aria-pressed="true"] { background:#F5F0FF!important; color:#7C3AED!important; }
 body .chat-window .chat-wc-close:hover { background:#FFF1EE!important; color:#C43939!important; }
 
-body .chat-window .chat-body { padding:16px; min-height:0; gap:12px; background:#fff; scrollbar-width:thin; overscroll-behavior:contain; }
+body .chat-window .chat-body {
+  padding:16px 16px 92px; min-height:0; gap:12px; background:#fff;
+  overscroll-behavior:contain; overflow-x:hidden!important;
+}
+body .chat-window .chat-body::-webkit-scrollbar { width:6px; height:6px; }
+body .chat-window .chat-body::-webkit-scrollbar-button { display:none; width:0; height:0; }
+body .chat-window .chat-body::-webkit-scrollbar-track { background:transparent; }
+body .chat-window .chat-body::-webkit-scrollbar-thumb { background:rgba(15,23,42,0.16); border-radius:999px; }
+body .chat-window .chat-body::-webkit-scrollbar-thumb:hover { background:rgba(15,23,42,0.28); }
+@supports not selector(::-webkit-scrollbar) {
+  body .chat-window .chat-body { scrollbar-width:thin; scrollbar-color:rgba(15,23,42,0.18) transparent; }
+}
 body .chat-window .chat-msg {
   font:400 13.5px/1.62 'Mora Inter',Arial,sans-serif; padding:11px 14px; border-radius:18px; overflow-wrap:anywhere;
 }
@@ -85,22 +96,30 @@ body .chat-window .chat-copy-btn { color:rgba(0,0,0,0.45); font-size:11px; }
 
 .chat-walkthrough-card {
   background:#FAFBFC; border:1px solid #EAEDF1; border-radius:16px;
-  padding:14px 16px; display:grid; gap:10px; color:#140404;
+  padding:14px 16px; display:flex; flex-direction:column; gap:10px; color:#140404;
+  width:100%; min-width:0; max-width:100%; overflow:hidden; box-sizing:border-box;
 }
 .chat-walkthrough-head {
-  display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:8px; border-bottom:1px solid #ECEEF2; flex-wrap:wrap;
+  display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:8px; border-bottom:1px solid #ECEEF2; flex-wrap:wrap; min-width:0;
 }
 .chat-walkthrough-kicker {
   font:700 11px/16px 'Mora Inter',Arial,sans-serif; letter-spacing:0.05em; text-transform:uppercase; color:#374151;
 }
 .chat-walkthrough-badge {
   padding:2px 9px; border-radius:999px; background:#EAFAEE; border:1px solid #D4F5DD;
-  color:#009B2B; font:650 11.5px/16px 'Mora Inter',Arial,sans-serif;
+  color:#009B2B; font:650 11.5px/16px 'Mora Inter',Arial,sans-serif; flex:none;
 }
 .chat-walkthrough-badge.mora-walkthrough-model-badge {
   background:#ECEEF2; border-color:#DFE3E8; color:#4B5563;
 }
-.chat-walkthrough-body { font:400 13.5px/1.65 'Mora Inter',Arial,sans-serif; color:#140404; overflow-wrap:anywhere; }
+.chat-walkthrough-body {
+  font:400 13.5px/1.62 'Mora Inter',Arial,sans-serif; color:#140404;
+  overflow-wrap:anywhere; min-width:0; max-width:100%;
+}
+.chat-walkthrough-body :is(p, .mora-sol-prose, .mora-sol-step-text, .mora-sol-step-conclusion, .mora-sol-bullet, .mora-sol-idea-text) {
+  font:400 13.5px/1.62 'Mora Inter',Arial,sans-serif!important;
+  color:#140404!important;
+}
 .chat-walkthrough-body .mora-sol-step { padding:10px 12px; }
 .chat-walkthrough-body p { margin:0 0 8px; }
 .chat-walkthrough-body p:last-child { margin-bottom:0; }
@@ -115,8 +134,8 @@ body .chat-window .chat-copy-btn { color:rgba(0,0,0,0.45); font-size:11px; }
 }
 .chat-hint-kicker svg { width:14px; height:14px; flex:none; color:#d4920b; }
 .chat-hint-card {
-  background:#ffffff; border:1.5px solid #f0da90; border-radius:18px;
-  box-shadow:0 6px 20px rgba(183,121,31,0.08); overflow:hidden; color:#140404;
+  background:#ffffff; border:1px solid #f0da90; border-radius:16px;
+  box-shadow:none; overflow:hidden; color:#140404;
 }
 .chat-hint-head {
   display:flex; align-items:center; justify-content:space-between; gap:8px;
@@ -167,7 +186,7 @@ body .chat-window .chat-copy-btn { color:rgba(0,0,0,0.45); font-size:11px; }
   font:700 12.5px/18px 'Mora Inter',Arial,sans-serif; color:#9a6700; margin:0 0 3px;
 }
 .chat-hint-step-text {
-  font:400 13px/1.62 'Mora Inter',Arial,sans-serif; color:#2b2620; overflow-wrap:anywhere;
+  font:400 13.5px/1.62 'Mora Inter',Arial,sans-serif; color:#140404; overflow-wrap:anywhere;
 }
 .chat-hint-step-text p { margin:0 0 6px; }
 .chat-hint-step-text p:last-child { margin-bottom:0; }
@@ -217,7 +236,7 @@ body .chat-window .chat-copy-btn { color:rgba(0,0,0,0.45); font-size:11px; }
 }
 
 .chat-quick-chips {
-  display:flex; flex-wrap:wrap; gap:6px; padding:10px 14px 4px; background:#FAFAFA; border-top:1px solid rgba(0,0,0,0.06);
+  display:flex; flex-wrap:wrap; gap:6px; padding:8px 124px 6px 16px; background:#FFFFFF; border-top:1px solid rgba(0,0,0,0.06);
 }
 .chat-quick-chips[hidden] { display:none!important; }
 .chat-quick-chip {
@@ -265,11 +284,15 @@ body .chat-window button:focus-visible,body .chat-window input:focus-visible { o
   body[data-module-library=true] .chat-toggle.mora-mascot-launcher { bottom:calc(88px + env(safe-area-inset-bottom,0px))!important; }
   body .chat-window { width:calc(100vw - 24px); max-width:calc(100vw - 24px); right:12px; bottom:calc(94px + env(safe-area-inset-bottom,0px)); height:min(500px,calc(100dvh - 170px)); max-height:calc(100dvh - 170px); }
   body[data-module-library=true] .chat-window { bottom:calc(160px + env(safe-area-inset-bottom,0px)); height:min(500px,calc(100dvh - 240px)); max-height:calc(100dvh - 240px); }
-  body .chat-window .chat-body { padding:14px; }
+  body .chat-window .chat-body { padding:14px 14px 80px; }
   body .chat-window .chat-input-area { padding:10px 12px 6px; }
+  .chat-quick-chips { padding:8px 100px 6px 12px; }
 }
-.mora-chat-perch { min-height:112px; flex:none; position:relative; }
-@media(max-width:619px) { .mora-chat-perch { min-height:88px; } }
+.mora-chat-perch {
+  height:0!important; min-height:0!important; flex:none; position:relative;
+  overflow:visible!important; pointer-events:none!important;
+  margin:0!important; padding:0!important; border:0!important; background:transparent!important;
+}
 @media(prefers-reduced-motion:reduce) {
   body .chat-window { transition:none!important; }
   .chat-hint-loading-dots span { animation:none!important; opacity:0.75; }
