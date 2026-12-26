@@ -382,9 +382,16 @@ let _appTutorialPrevState = null;
 let _appTutorialGeneration = 0;
 let _timerPreviewOnly = false;
 
+let _janudaMsgSeq = 1;
+function nextJanudaMsgId() {
+  return 'jmsg-' + (_janudaMsgSeq++);
+}
+let _janudaScrollTargetId = null;
+let _janudaScrollPending = false;
+
 let chatState = {
   isOpen: false,
-  messages: [{ role: 'model', text: "Hello Machan. I'm Januda Ayya but you can call me Sudu. Stuck on a tricky question? Throw it at me. Explaining difficult topics is like cutting through butter for me."}],
+  messages: [{ id: 'jmsg-greeting', rev: 1, role: 'model', kind: 'text', text: "Hello Machan. I'm Januda Ayya but you can call me Sudu. Stuck on a tricky question? Throw it at me. Explaining difficult topics is like cutting through butter for me."}],
   isTyping: false
 };
 
@@ -3018,8 +3025,8 @@ function commitStudyMenu(app, layout, html) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=300'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=300') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=301'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=301') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -3930,8 +3937,8 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=300'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=300') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=301'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=301') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(err => {
       console.warn('[Mora] Failed to load results bundle:', err);
@@ -3945,8 +3952,8 @@ let _modulesPagesBundlePromise = null;
 function preloadModulesPagesBundle() {
   if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
   if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
-  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=300'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=300') : undefined)
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=301'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=301') : undefined)
     .then(() => window.MoraModulesPages || null)
     .catch(err => {
       console.warn('[Mora] Failed to load modules-pages bundle:', err);
@@ -3960,8 +3967,8 @@ let _onboardingTourBundlePromise = null;
 function preloadOnboardingTourBundle() {
   if (window.MoraOnboardingTour?.mount) return Promise.resolve(window.MoraOnboardingTour);
   if (_onboardingTourBundlePromise) return _onboardingTourBundlePromise;
-  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=300'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=300') : undefined)
+  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=301'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=301') : undefined)
     .then(() => window.MoraOnboardingTour || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-tour bundle:', err);
@@ -3975,8 +3982,8 @@ let _onboardingQuizBundlePromise = null;
 function preloadOnboardingQuizBundle() {
   if (window.MoraOnboardingQuiz?.mount) return Promise.resolve(window.MoraOnboardingQuiz);
   if (_onboardingQuizBundlePromise) return _onboardingQuizBundlePromise;
-  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=300'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=300') : undefined)
+  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=301'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=301') : undefined)
     .then(() => window.MoraOnboardingQuiz || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-quiz bundle:', err);
@@ -4396,6 +4403,7 @@ function renderApp() {
   if (typeof _appTutorialActive !== 'undefined' && _appTutorialActive &&
       _appTutorialPrevState?.owner !== appTutorialStorageKey()) finishAppTutorial(false, false);
   window.MoraCurriculum?.applyPending();
+  window.pwaSyncUpdateBanner?.();
   if (state.screen !== 'admin') window.MoraAdminTabs?.close();
   _renderEpoch++;
   if (['subjectHome', 'home', 'pastpaperHome', 'paperHome', 'targetHome', 'quiz', 'examQuiz'].includes(state.screen)) {
@@ -6719,8 +6727,7 @@ function renderSubjectHome() {
         : '') +
       (remoteError
         ? '<p class="mora-path-notice" role="status">Published questions could not load right now. <button type="button" data-remote-retry>Retry</button></p>'
-        : '') +
-      renderRemoteFlaggedAction();
+        : '');
     return window.MoraDesktopUI.modulePath({key,placement:state.curriculumRoute?.placementId,label:s.label,description:s.desc,
       ...studyPathPlatforms(),papers,
       notice:noticeHtml,
@@ -6748,7 +6755,7 @@ function renderRemoteSubjectHome() {
     });
     return window.MoraDesktopUI.modulePath({key:state.currentSubject,placement:route?.placementId,label:info.label,description:'',papers,
       ...studyPathPlatforms(catalog),
-      notice:remoteSourceNotice(catalog)+renderRemoteFlaggedAction()+(catalog?.status==='offline'?'<p class="mora-path-notice" role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
+      notice:remoteSourceNotice(catalog)+(catalog?.status==='offline'?'<p class="mora-path-notice" role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
         (catalog?.status==='error'?'<p class="mora-path-notice" role="status">Published questions could not load right now. <button type="button" data-remote-retry>Retry</button></p>':'')+
         (state.v2LoadError?'<p role="alert">'+escapeHTML(state.v2LoadError)+'</p>':'')+
         (!entries.length&&catalog?.status==='ready'?'<p class="mora-path-notice"><button type="button" data-remote-retry>Refresh published content</button></p>':''),
@@ -6975,7 +6982,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=300');
+    const renderer=await import('/js/question_renderer.js?v=301');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -8061,141 +8068,395 @@ function markdownToHTML(text) {
   return html;
 }
 
-function renderChatMessages() {
-  const body = document.getElementById('chatBody');
-  if (!body) return;
-  const msgs = chatState.messages;
-  body.innerHTML = msgs.map((m, i) => {
-    const isModel = m.role === 'model';
-    const msgHTML = markdownToHTML(m.text);
-    const copyBtn = isModel ? `
-      <button class="chat-copy-btn" onclick="copyChatMsg(this, ${i})" title="Copy message">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-        </svg>
-        Copy
-      </button>` : '';
-    const ctxAttr = `oncontextmenu="showChatContextMenu(event, ${i})"`;
-    return `<div class="chat-msg-wrap ${m.role === 'user' ? 'user-wrap' : ''}" ${ctxAttr}>
-      <div class="chat-msg ${m.role}" id="chat-msg-${i}">${msgHTML}</div>
-      ${copyBtn}
-    </div>`;
-  }).join('');
-  if (typeof syncChatWalkthroughChrome === 'function') syncChatWalkthroughChrome(body);
-  if (typeof syncChatHintChrome === 'function') syncChatHintChrome(body);
-  if (typeof orderJanudaQuestionCards === 'function') orderJanudaQuestionCards(body);
+function stripHtmlToPlainText(html) {
+  return String(html || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-  const scrollJanudaToLatest = (behavior = 'smooth') => {
-    if (!body) return;
-    if (chatState.isTyping) {
-      body.scrollTop = body.scrollHeight;
-      return;
+function janudaNodeHasMath(el) {
+  if (!el) return false;
+  const txt = el.textContent || '';
+  return /(\$|\\\(|\\\[)/.test(txt) || Boolean(el.querySelector?.('.mora-math-scope, .mq-math-display, .mq-math-inline'));
+}
+
+function buildJanudaHintMessageEl(m) {
+  const bulbSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>';
+  const wrap = document.createElement('div');
+  wrap.className = 'chat-msg-wrap chat-hint-wrap';
+  wrap.dataset.hintKey = m.hintKey || '';
+  wrap.dataset.hintStep = String(m.step || 1);
+  wrap.dataset.hintTotal = String(m.total || 1);
+
+  const kicker = document.createElement('div');
+  kicker.className = 'chat-hint-kicker';
+  kicker.innerHTML = `${bulbSvg}<span>Januda Ayya &middot; Hint</span>`;
+
+  const card = document.createElement('div');
+  card.className = 'chat-hint-card';
+  const stepNum = Math.max(1, Number(m.step) || 1);
+  const total = Math.max(stepNum, Number(m.total) || stepNum);
+  card.dataset.hintStep = String(stepNum);
+  card.dataset.hintTotal = String(total);
+
+  const head = document.createElement('div');
+  head.className = 'chat-hint-head';
+  const headLeft = document.createElement('div');
+  headLeft.className = 'chat-hint-head-left';
+
+  const iconBox = document.createElement('span');
+  iconBox.className = 'chat-hint-icon';
+  iconBox.innerHTML = bulbSvg;
+
+  const title = document.createElement('span');
+  title.className = 'chat-hint-title';
+  title.textContent = `Hint ${Math.min(stepNum, total)} of ${total}`;
+
+  const dots = document.createElement('span');
+  dots.className = 'chat-hint-dots';
+  dots.setAttribute('aria-hidden', 'true');
+  const activeIdx = Math.min(total, stepNum) - 1;
+  for (let d = 0; d < total; d++) {
+    const dot = document.createElement('span');
+    dot.className = 'chat-hint-dot' + (d === activeIdx ? ' is-current' : d < activeIdx ? ' is-done' : '');
+    dots.appendChild(dot);
+  }
+  headLeft.append(iconBox, title, dots);
+  head.append(headLeft);
+
+  const cardBody = document.createElement('div');
+  cardBody.className = 'chat-hint-body';
+
+  if (m.loading) {
+    const step = document.createElement('div');
+    step.className = 'chat-hint-step';
+    const num = document.createElement('span');
+    num.className = 'chat-hint-num';
+    num.textContent = String(stepNum);
+    const loading = document.createElement('div');
+    loading.className = 'chat-hint-loading';
+    loading.innerHTML = `<span>Thinking of hint ${stepNum} of ${total}</span><span class="chat-hint-loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>`;
+    step.append(num, loading);
+    cardBody.appendChild(step);
+  } else if (m.error) {
+    const errWrap = document.createElement('div');
+    errWrap.className = 'chat-hint-error';
+    const errText = document.createElement('span');
+    errText.textContent = m.error;
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = 'chat-hint-action-btn';
+    if (m.needsSignIn) {
+      actionBtn.textContent = 'Sign in';
+      actionBtn.onclick = () => {
+        if (typeof showAuthModal === 'function') showAuthModal('login');
+      };
+    } else {
+      actionBtn.textContent = 'Try again';
+      actionBtn.onclick = () => unlockNextJanudaHint();
     }
-    const lastEvt = typeof _janudaLastEvent !== 'undefined' ? _janudaLastEvent : null;
-    if (lastEvt === 'hints') {
-      const hintEl = document.getElementById('chatHintWrap');
-      if (hintEl) {
-        hintEl.scrollIntoView({ block: 'end', behavior });
-        return;
-      }
+    errWrap.append(errText, actionBtn);
+    cardBody.appendChild(errWrap);
+  } else {
+    const step = document.createElement('div');
+    step.className = 'chat-hint-step';
+    const num = document.createElement('span');
+    num.className = 'chat-hint-num';
+    num.textContent = String(stepNum);
+    const content = document.createElement('div');
+    content.className = 'chat-hint-step-content';
+    if (m.title) {
+      const hTitle = document.createElement('div');
+      hTitle.className = 'chat-hint-step-title';
+      hTitle.textContent = m.title;
+      content.appendChild(hTitle);
     }
-    if (lastEvt === 'walkthrough') {
-      const wtEl = document.getElementById('chatWalkthroughCard');
-      if (wtEl) {
-        if (wtEl.offsetHeight + 48 < body.clientHeight) {
-          body.scrollTo ? body.scrollTo({ top: body.scrollHeight, behavior }) : (body.scrollTop = body.scrollHeight);
-        } else {
-          wtEl.scrollIntoView({ block: 'start', behavior });
-        }
-        return;
-      }
+    const hText = document.createElement('div');
+    hText.className = 'chat-hint-step-text mora-math-scope';
+    const rendered = markdownToHTML(m.body || '');
+    hText.innerHTML = typeof DOMPurify !== 'undefined' && DOMPurify.sanitize ? DOMPurify.sanitize(rendered) : rendered;
+    content.appendChild(hText);
+    step.append(num, content);
+    cardBody.appendChild(step);
+  }
+
+  const foot = document.createElement('div');
+  foot.className = 'chat-hint-foot';
+  card.append(head, cardBody, foot);
+  wrap.append(kicker, card);
+  return wrap;
+}
+
+function buildJanudaExplanationMessageEl(m) {
+  const wrap = document.createElement('div');
+  wrap.className = 'chat-msg-wrap chat-walkthrough-wrap';
+
+  const card = document.createElement('div');
+  card.className = 'chat-walkthrough-card';
+  card.dataset.questionKey = m.questionKey || '';
+
+  const head = document.createElement('div');
+  head.className = 'chat-walkthrough-head';
+  const kicker = document.createElement('span');
+  kicker.className = 'chat-walkthrough-kicker';
+  kicker.textContent = 'Official Walkthrough';
+  head.appendChild(kicker);
+  if (m.correctLetter) {
+    const badge = document.createElement('span');
+    badge.className = 'chat-walkthrough-badge';
+    badge.textContent = `Correct: ${m.correctLetter}`;
+    head.appendChild(badge);
+  } else if (m.isStructured) {
+    const badge = document.createElement('span');
+    badge.className = 'chat-walkthrough-badge mora-walkthrough-model-badge';
+    badge.textContent = 'Model Solution';
+    head.appendChild(badge);
+  }
+
+  const content = document.createElement('div');
+  content.className = 'chat-walkthrough-body mora-math-scope';
+  const rawHtml = String(m.explanationHtml || '<p>Review the explanation steps above.</p>');
+  content.innerHTML = typeof DOMPurify !== 'undefined' && DOMPurify.sanitize ? DOMPurify.sanitize(rawHtml) : rawHtml;
+
+  card.append(head, content);
+  wrap.appendChild(card);
+  return wrap;
+}
+
+function buildJanudaTextMessageEl(m, idx) {
+  const isModel = m.role === 'model';
+  const wrap = document.createElement('div');
+  wrap.className = `chat-msg-wrap ${m.role === 'user' ? 'user-wrap' : ''}`;
+  wrap.oncontextmenu = e => showChatContextMenu(e, Number(wrap.dataset.msgIndex ?? idx));
+
+  const bubble = document.createElement('div');
+  bubble.className = `chat-msg ${m.role}`;
+  bubble.id = `chat-msg-${idx}`;
+  bubble.innerHTML = markdownToHTML(m.text);
+  wrap.appendChild(bubble);
+
+  if (isModel) {
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'chat-copy-btn';
+    copyBtn.type = 'button';
+    copyBtn.title = 'Copy message';
+    copyBtn.innerHTML = `
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+      </svg>
+      Copy`;
+    copyBtn.onclick = () => copyChatMsg(copyBtn, Number(wrap.dataset.msgIndex ?? idx));
+    wrap.appendChild(copyBtn);
+  }
+  return wrap;
+}
+
+function buildJanudaMessageElement(m, idx) {
+  let el;
+  if (m.kind === 'hint') el = buildJanudaHintMessageEl(m);
+  else if (m.kind === 'explanation') el = buildJanudaExplanationMessageEl(m);
+  else el = buildJanudaTextMessageEl(m, idx);
+  el.dataset.msgId = m.id;
+  el.dataset.msgRev = String(m.rev || 1);
+  el.dataset.msgKind = m.kind || 'text';
+  el.dataset.msgIndex = String(idx);
+  return el;
+}
+
+function syncJanudaHintFooters(body) {
+  if (!body) return;
+  const canUnlockMore = Boolean(typeof canUsePracticeHints === 'function' && canUsePracticeHints());
+  const hintWraps = [...body.querySelectorAll(':scope > [data-msg-kind="hint"]')];
+  const latestHintWrap = hintWraps.length ? hintWraps[hintWraps.length - 1] : null;
+  for (const wrap of hintWraps) {
+    const foot = wrap.querySelector('.chat-hint-foot');
+    if (!foot) continue;
+    const msg = chatState.messages.find(row => row.id === wrap.dataset.msgId);
+    if (!msg) continue;
+    const isLatest = wrap === latestHintWrap;
+    const stepNum = Math.max(1, Number(msg.step) || 1);
+    const total = Math.max(stepNum, Number(msg.total) || stepNum);
+    const hasMore = Boolean(_activeHints && _activeHints.questionKey === msg.hintKey && _activeHints.revealed.length < _activeHints.total);
+    if (!isLatest) {
+      foot.hidden = true;
+      foot.replaceChildren();
+      continue;
     }
-    const lastIdx = msgs.length - 1;
-    if (lastIdx > 0) {
-      const lastEl = document.getElementById('chat-msg-' + lastIdx);
-      if (lastEl && msgs[lastIdx]?.role === 'model') {
-        lastEl.scrollIntoView({ block: 'start', behavior });
-        return;
-      }
-      body.scrollTo ? body.scrollTo({ top: body.scrollHeight, behavior }) : (body.scrollTop = body.scrollHeight);
-      return;
+    foot.hidden = false;
+    foot.replaceChildren();
+    const footNote = document.createElement('span');
+    footNote.className = 'chat-hint-foot-note';
+    if (msg.loading) {
+      footNote.textContent = 'Preparing your clue…';
+    } else if (msg.error) {
+      footNote.textContent = msg.needsSignIn ? 'Sign in to unlock hints' : 'Tap Try again above';
+    } else if (hasMore && canUnlockMore) {
+      footNote.textContent = stepNum <= 1 ? 'Need another nudge?' : 'Still stuck? Unlock the next step.';
+    } else if (stepNum >= total && (_activeHints?.v2Attempt?.assisted?.() || msg.assisted)) {
+      footNote.textContent = 'All hints unlocked · Assisted attempt';
+    } else if (stepNum >= total) {
+      footNote.textContent = 'All hints unlocked — give it a try!';
+    } else {
+      footNote.textContent = `Hint ${stepNum} of ${total} unlocked`;
     }
-    const wtEl = document.getElementById('chatWalkthroughCard');
-    const hintEl = document.getElementById('chatHintWrap');
-    if (wtEl && (!hintEl || _janudaCardOrder.indexOf('walkthrough') >= _janudaCardOrder.indexOf('hints'))) {
-      wtEl.scrollIntoView({ block: 'start', behavior });
-    } else if (hintEl) {
-      hintEl.scrollIntoView({ block: 'end', behavior });
+    foot.appendChild(footNote);
+    if (!msg.loading && !msg.error && hasMore && !_activeHints?.loading && !msg.needsSignIn && canUnlockMore) {
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'chat-hint-next-btn';
+      nextBtn.setAttribute('data-januda-next-hint', '');
+      nextBtn.textContent = 'Next hint ›';
+      nextBtn.onclick = () => unlockNextJanudaHint();
+      foot.appendChild(nextBtn);
+    }
+  }
+}
+
+function scrollJanudaBody(body, behavior = 'smooth', targetId = null) {
+  if (!body) return;
+  const scrollToBottom = () => {
+    if (typeof body.scrollTo === 'function') {
+      body.scrollTo({ top: body.scrollHeight, behavior });
     } else {
       body.scrollTop = body.scrollHeight;
     }
   };
+  if (chatState.isTyping) {
+    scrollToBottom();
+    return;
+  }
+  const activeId = targetId || _janudaScrollTargetId;
+  if (activeId) {
+    const targetEl = [...body.children].find(node => node.dataset?.msgId === activeId);
+    if (targetEl) {
+      if (targetEl.dataset.msgKind === 'explanation' && targetEl.offsetHeight > Math.max(180, body.clientHeight - 140)) {
+        const topPos = Math.max(0, targetEl.offsetTop - 12);
+        if (typeof body.scrollTo === 'function') body.scrollTo({ top: topPos, behavior });
+        else body.scrollTop = topPos;
+        return;
+      }
+      scrollToBottom();
+      return;
+    }
+  }
+  scrollToBottom();
+}
+
+function renderChatMessages() {
+  const body = document.getElementById('chatBody');
+  if (!body) return;
+  const msgs = chatState.messages;
+  const validIds = new Set();
+  for (const m of msgs) {
+    if (!m.id) m.id = nextJanudaMsgId();
+    if (!m.rev) m.rev = 1;
+    validIds.add(m.id);
+  }
+
+  // Remove stale message nodes and transient typing bubble without disturbing unchanged messages.
+  const existingById = new Map();
+  for (const child of [...body.children]) {
+    const cid = child.dataset?.msgId;
+    if (!cid || !validIds.has(cid)) {
+      child.remove();
+    } else {
+      existingById.set(cid, child);
+    }
+  }
+
+  const newlyMounted = [];
+  let cursor = body.firstElementChild;
+  for (let i = 0; i < msgs.length; i++) {
+    const m = msgs[i];
+    const existing = existingById.get(m.id);
+    const sameRev = existing && Number(existing.dataset.msgRev) === m.rev;
+    if (sameRev) {
+      existing.dataset.msgIndex = String(i);
+      const bubble = existing.querySelector('.chat-msg');
+      if (bubble) bubble.id = `chat-msg-${i}`;
+      if (existing !== cursor) body.insertBefore(existing, cursor || null);
+      else cursor = cursor.nextElementSibling;
+      continue;
+    }
+    const freshEl = buildJanudaMessageElement(m, i);
+    const needsMath = janudaNodeHasMath(freshEl) && typeof window.MoraFormatting?.renderMath === 'function';
+    if (needsMath) freshEl.classList.add('chat-msg-math-pending');
+    if (existing) {
+      if (existing === cursor) cursor = cursor.nextElementSibling;
+      existing.replaceWith(freshEl);
+    } else {
+      body.insertBefore(freshEl, cursor || null);
+    }
+    newlyMounted.push({ el: freshEl, needsMath });
+  }
+
+  syncJanudaHintFooters(body);
+  if (typeof syncChatWalkthroughChrome === 'function') syncChatWalkthroughChrome(body);
+  if (typeof syncChatHintChrome === 'function') syncChatHintChrome(body);
 
   if (chatState.isTyping) {
-    body.innerHTML += `
+    const typingWrap = document.createElement('div');
+    typingWrap.className = 'chat-msg-wrap chat-typing-wrap';
+    typingWrap.id = 'chatTypingWrap';
+    typingWrap.innerHTML = `
       <div class="chat-msg model" style="padding: 12px 14px;">
         <div class="typing-indicator">
           <div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>
         </div>
-      </div>
-    `;
-    body.scrollTop = body.scrollHeight;
-  } else {
-    requestAnimationFrame(() => scrollJanudaToLatest('smooth'));
+      </div>`;
+    body.appendChild(typingWrap);
   }
-  // Render LaTeX inside chat — retry robustly after DOM paint
-  function applyKatex() {
-    window.MoraFormatting?.renderMath(body);
+
+  const shouldScroll = Boolean(chatState.isTyping || _janudaScrollPending || newlyMounted.length > 0);
+  const targetId = _janudaScrollTargetId;
+  _janudaScrollPending = false;
+
+  const settleScroll = behavior => {
+    if (!shouldScroll) return;
+    scrollJanudaBody(body, behavior, targetId);
+  };
+
+  if (newlyMounted.length > 0) {
+    const mathPromises = [];
+    for (const item of newlyMounted) {
+      if (!item.needsMath) continue;
+      const reveal = () => item.el.classList.remove('chat-msg-math-pending');
+      const fallbackTimer = setTimeout(reveal, 160);
+      const p = Promise.resolve(window.MoraFormatting.renderMath(item.el))
+        .catch(() => false)
+        .finally(() => {
+          clearTimeout(fallbackTimer);
+          reveal();
+        });
+      mathPromises.push(p);
+    }
+    if (mathPromises.length > 0) {
+      Promise.all(mathPromises).then(() => {
+        requestAnimationFrame(() => {
+          settleScroll('smooth');
+          _janudaScrollTargetId = null;
+        });
+      });
+    } else {
+      requestAnimationFrame(() => {
+        settleScroll('smooth');
+        _janudaScrollTargetId = null;
+      });
+    }
+  } else if (shouldScroll) {
+    requestAnimationFrame(() => {
+      settleScroll('smooth');
+      if (!chatState.isTyping) _janudaScrollTargetId = null;
+    });
   }
-  requestAnimationFrame(() => {
-    applyKatex();
-    setTimeout(() => {
-      applyKatex();
-      if (!chatState.isTyping && typeof _janudaLastEvent !== 'undefined' && _janudaLastEvent) {
-        scrollJanudaToLatest('auto');
-      }
-    }, 180);
-  });
 }
 
 let _activeWalkthrough = null;
-let _activeWalkthroughAtMsgIndex = null;
-let _activeHintsAtMsgIndex = null;
-let _janudaCardOrder = [];
-let _janudaLastEvent = null;
-
-function insertAfterMsgOrEnd(body, el, msgIdx) {
-  const wraps = body.querySelectorAll(':scope > .chat-msg-wrap');
-  const idx = Number.isInteger(msgIdx) ? Math.min(Math.max(0, msgIdx), wraps.length - 1) : wraps.length - 1;
-  const anchor = wraps[idx];
-  if (anchor) anchor.insertAdjacentElement('afterend', el);
-  else body.appendChild(el);
-}
-
-function orderJanudaQuestionCards(body) {
-  if (!body) return;
-  const hintEl = body.querySelector('#chatHintWrap');
-  const wtEl = body.querySelector('#chatWalkthroughCard');
-  if (!hintEl && !wtEl) return;
-  const cards = [];
-  if (hintEl) cards.push({ key: 'hints', el: hintEl, idx: _activeHintsAtMsgIndex ?? 0 });
-  if (wtEl) cards.push({ key: 'walkthrough', el: wtEl, idx: _activeWalkthroughAtMsgIndex ?? 0 });
-  cards.sort((a, b) => a.idx - b.idx || _janudaCardOrder.indexOf(a.key) - _janudaCardOrder.indexOf(b.key));
-  const lastInsertedByIdx = new Map();
-  for (const item of cards) {
-    const prevSame = lastInsertedByIdx.get(item.idx);
-    if (prevSame) prevSame.insertAdjacentElement('afterend', item.el);
-    else insertAfterMsgOrEnd(body, item.el, item.idx);
-    lastInsertedByIdx.set(item.idx, item.el);
-  }
-}
 
 function clearActiveWalkthrough() {
   _activeWalkthrough = null;
-  if (typeof _activeWalkthroughAtMsgIndex !== 'undefined') _activeWalkthroughAtMsgIndex = null;
-  if (typeof _janudaCardOrder !== 'undefined' && Array.isArray(_janudaCardOrder)) _janudaCardOrder = _janudaCardOrder.filter(k => k !== 'walkthrough');
-  if (typeof _janudaLastEvent !== 'undefined' && _janudaLastEvent === 'walkthrough') _janudaLastEvent = null;
   const sub = document.getElementById('chatSubtitle');
   if (sub) sub.textContent = 'Study tutor';
   const chips = document.getElementById('chatQuickChips');
@@ -8208,6 +8469,8 @@ function clearActiveWalkthrough() {
 function resetAndCloseJanudaForNextQuestion() {
   clearActiveWalkthrough();
   if (typeof clearActiveHints === 'function') clearActiveHints();
+  if (typeof _janudaScrollTargetId !== 'undefined') _janudaScrollTargetId = null;
+  if (typeof _janudaScrollPending !== 'undefined') _janudaScrollPending = false;
   if (typeof chatState !== 'undefined' && Array.isArray(chatState.messages)) {
     chatState.messages = chatState.messages.slice(0, 1);
     chatState.isTyping = false;
@@ -8245,17 +8508,41 @@ function resetAndCloseJanudaForNextQuestion() {
 }
 
 window.openJanudaWithExplanation = function(info) {
-  const prevKey = _activeWalkthrough?.questionKey || null;
   _activeWalkthrough = info && typeof info === 'object' ? info : null;
-  if (_activeWalkthrough && typeof _activeWalkthroughAtMsgIndex !== 'undefined' &&
-      (_activeWalkthroughAtMsgIndex === null || prevKey !== _activeWalkthrough.questionKey)) {
-    const msgLen = typeof chatState !== 'undefined' && Array.isArray(chatState?.messages) ? chatState.messages.length : 1;
-    _activeWalkthroughAtMsgIndex = Math.max(0, msgLen - 1);
+  if (_activeWalkthrough && typeof chatState !== 'undefined' && Array.isArray(chatState.messages)) {
+    const qKey = String(_activeWalkthrough.questionKey || '');
+    const rawHtml = String(_activeWalkthrough.explanationHtml || '<p>Review the explanation steps above.</p>');
+    const existing = chatState.messages.find(m => m.kind === 'explanation' && m.questionKey === qKey && qKey !== '');
+    if (existing) {
+      if (existing.explanationHtml !== rawHtml || existing.correctLetter !== (_activeWalkthrough.correctLetter || '')) {
+        existing.explanationHtml = rawHtml;
+        existing.correctLetter = _activeWalkthrough.correctLetter || '';
+        existing.isStructured = Boolean(_activeWalkthrough.isStructured);
+        existing.text = typeof stripHtmlToPlainText === 'function' ? stripHtmlToPlainText(rawHtml) : rawHtml;
+        existing.rev = (existing.rev || 1) + 1;
+      }
+      if (typeof _janudaScrollTargetId !== 'undefined') _janudaScrollTargetId = existing.id;
+      if (typeof _janudaScrollPending !== 'undefined') _janudaScrollPending = true;
+    } else {
+      const msgId = typeof nextJanudaMsgId === 'function' ? nextJanudaMsgId() : ('jmsg-exp-' + Date.now());
+      chatState.messages.push({
+        id: msgId,
+        rev: 1,
+        role: 'model',
+        kind: 'explanation',
+        questionKey: qKey,
+        unitLabel: _activeWalkthrough.unitLabel || '',
+        displayNum: _activeWalkthrough.displayNum || '',
+        isCorrect: Boolean(_activeWalkthrough.isCorrect),
+        isStructured: Boolean(_activeWalkthrough.isStructured),
+        correctLetter: _activeWalkthrough.correctLetter || '',
+        explanationHtml: rawHtml,
+        text: typeof stripHtmlToPlainText === 'function' ? stripHtmlToPlainText(rawHtml) : rawHtml
+      });
+      if (typeof _janudaScrollTargetId !== 'undefined') _janudaScrollTargetId = msgId;
+      if (typeof _janudaScrollPending !== 'undefined') _janudaScrollPending = true;
+    }
   }
-  if (_activeWalkthrough && typeof _janudaCardOrder !== 'undefined' && Array.isArray(_janudaCardOrder) && !_janudaCardOrder.includes('walkthrough')) {
-    _janudaCardOrder.push('walkthrough');
-  }
-  if (typeof _janudaLastEvent !== 'undefined') _janudaLastEvent = 'walkthrough';
   const intentEl = document.getElementById('chatIntent');
   if (intentEl && (_hintAutoSelectedIntent || intentEl.value === 'hint')) {
     intentEl.value = 'chat';
@@ -8266,7 +8553,7 @@ window.openJanudaWithExplanation = function(info) {
   openJanudaChat();
 };
 
-function syncChatWalkthroughChrome(body) {
+function syncChatWalkthroughChrome() {
   const sub = document.getElementById('chatSubtitle');
   const chips = document.getElementById('chatQuickChips');
   const active = Boolean(_activeWalkthrough && typeof isActiveQuizScreen === 'function' && isActiveQuizScreen());
@@ -8306,37 +8593,6 @@ function syncChatWalkthroughChrome(body) {
       return btn;
     }));
     chips.hidden = false;
-  }
-  if (body) {
-    const card = document.createElement('div');
-    card.className = 'chat-walkthrough-card';
-    card.id = 'chatWalkthroughCard';
-    const head = document.createElement('div');
-    head.className = 'chat-walkthrough-head';
-    const kicker = document.createElement('span');
-    kicker.className = 'chat-walkthrough-kicker';
-    kicker.textContent = 'Official Walkthrough';
-    head.appendChild(kicker);
-    if (_activeWalkthrough.correctLetter) {
-      const badge = document.createElement('span');
-      badge.className = 'chat-walkthrough-badge';
-      badge.textContent = `Correct: ${_activeWalkthrough.correctLetter}`;
-      head.appendChild(badge);
-    } else if (_activeWalkthrough.isStructured) {
-      const badge = document.createElement('span');
-      badge.className = 'chat-walkthrough-badge mora-walkthrough-model-badge';
-      badge.textContent = 'Model Solution';
-      head.appendChild(badge);
-    }
-    const content = document.createElement('div');
-    content.className = 'chat-walkthrough-body mora-math-scope';
-    const rawHtml = String(_activeWalkthrough.explanationHtml || '<p>Review the explanation steps above.</p>');
-    content.innerHTML = typeof DOMPurify !== 'undefined' && DOMPurify.sanitize ? DOMPurify.sanitize(rawHtml) : rawHtml;
-    window.MoraFormatting?.renderMath?.(content);
-    card.append(head, content);
-    const firstMsgWrap = body.querySelector('.chat-msg-wrap');
-    if (firstMsgWrap) firstMsgWrap.insertAdjacentElement('afterend', card);
-    else body.prepend(card);
   }
 }
 
@@ -8448,9 +8704,6 @@ function emitHintState() {
 
 function clearActiveHints() {
   _activeHints = null;
-  if (typeof _activeHintsAtMsgIndex !== 'undefined') _activeHintsAtMsgIndex = null;
-  if (Array.isArray(_janudaCardOrder)) _janudaCardOrder = _janudaCardOrder.filter(k => k !== 'hints');
-  if (typeof _janudaLastEvent !== 'undefined' && _janudaLastEvent === 'hints') _janudaLastEvent = null;
   const input = document.getElementById('chatInput');
   if (input && input.placeholder === 'Ask for another clue...') {
     input.placeholder = 'Ask Januda Ayya anything…';
@@ -8475,6 +8728,57 @@ function dismissJanudaHintCard() {
   renderChatMessages();
 }
 
+function upsertJanudaHintMessage(hintObj, payload) {
+  if (typeof chatState === 'undefined' || !Array.isArray(chatState.messages)) return null;
+  const hintKey = hintObj?.questionKey || '';
+  const step = Math.max(1, Number(payload.step) || 1);
+  const total = Math.max(step, Number(payload.total) || hintObj?.total || step);
+  const existing = chatState.messages.find(m => m.kind === 'hint' && m.hintKey === hintKey && m.step === step);
+  const plainText = payload.body
+    ? `Hint ${step} of ${total}: ${payload.title ? payload.title + ' — ' : ''}${payload.body}`
+    : (payload.error || `Hint ${step} of ${total}`);
+  if (existing) {
+    existing.total = total;
+    existing.title = payload.title || '';
+    existing.body = payload.body || '';
+    existing.loading = Boolean(payload.loading);
+    existing.error = payload.error || '';
+    existing.needsSignIn = Boolean(payload.needsSignIn);
+    existing.assisted = Boolean(payload.assisted);
+    existing.text = plainText;
+    existing.rev = (existing.rev || 1) + 1;
+    if (typeof _janudaScrollTargetId !== 'undefined') _janudaScrollTargetId = existing.id;
+    if (typeof _janudaScrollPending !== 'undefined') _janudaScrollPending = true;
+    return existing;
+  }
+  const msg = {
+    id: typeof nextJanudaMsgId === 'function' ? nextJanudaMsgId() : ('jmsg-hint-' + Date.now() + '-' + step),
+    rev: 1,
+    role: 'model',
+    kind: 'hint',
+    hintKey,
+    step,
+    total,
+    title: payload.title || '',
+    body: payload.body || '',
+    loading: Boolean(payload.loading),
+    error: payload.error || '',
+    needsSignIn: Boolean(payload.needsSignIn),
+    assisted: Boolean(payload.assisted),
+    text: plainText
+  };
+  chatState.messages.push(msg);
+  if (typeof _janudaScrollTargetId !== 'undefined') _janudaScrollTargetId = msg.id;
+  if (typeof _janudaScrollPending !== 'undefined') _janudaScrollPending = true;
+  return msg;
+}
+
+function removeJanudaHintMessage(hintKey, step) {
+  if (typeof chatState === 'undefined' || !Array.isArray(chatState.messages)) return;
+  const idx = chatState.messages.findIndex(m => m.kind === 'hint' && m.hintKey === hintKey && m.step === step && (m.loading || m.error));
+  if (idx !== -1) chatState.messages.splice(idx, 1);
+}
+
 async function unlockNextJanudaHint() {
   if (!_activeHints || _activeHints.loading || !canUsePracticeHints()) return;
   if (_activeHints.revealed.length >= _activeHints.total) return;
@@ -8492,7 +8796,16 @@ async function unlockNextJanudaHint() {
     _activeHints.revealed.push(item);
     _activeHints.error = '';
     _activeHints.needsSignIn = false;
-    _janudaLastEvent = 'hints';
+    if (typeof upsertJanudaHintMessage === 'function') {
+      upsertJanudaHintMessage(_activeHints, {
+        step: nextStep,
+        total: _activeHints.total,
+        title: item.title,
+        body: item.body,
+        loading: false,
+        assisted: Boolean(_activeHints.v2Attempt?.assisted?.())
+      });
+    }
     emitHintState();
     renderChatMessages();
     return;
@@ -8502,6 +8815,15 @@ async function unlockNextJanudaHint() {
   if (!owner) {
     _activeHints.needsSignIn = true;
     _activeHints.error = 'Sign in with your verified UoM account to unlock Januda Ayya hints.';
+    if (typeof upsertJanudaHintMessage === 'function') {
+      upsertJanudaHintMessage(_activeHints, {
+        step: nextStep,
+        total: _activeHints.total,
+        loading: false,
+        error: _activeHints.error,
+        needsSignIn: true
+      });
+    }
     emitHintState();
     renderChatMessages();
     return;
@@ -8510,6 +8832,13 @@ async function unlockNextJanudaHint() {
   _activeHints.loading = true;
   _activeHints.error = '';
   _activeHints.needsSignIn = false;
+  if (typeof upsertJanudaHintMessage === 'function') {
+    upsertJanudaHintMessage(_activeHints, {
+      step: nextStep,
+      total: _activeHints.total,
+      loading: true
+    });
+  }
   emitHintState();
   renderChatMessages();
 
@@ -8544,6 +8873,7 @@ async function unlockNextJanudaHint() {
       throw Error('Januda Ayya couldn’t generate a hint this time. Try again.');
     }
     if (!current()) {
+      if (typeof removeJanudaHintMessage === 'function') removeJanudaHintMessage(requestHints.questionKey, nextStep);
       window.MoraChatMascot?.failed?.(mascotRequest);
       return;
     }
@@ -8554,17 +8884,35 @@ async function unlockNextJanudaHint() {
     requestHints.revealed.push(item);
     _activeHints.loading = false;
     _activeHints.error = '';
-    _janudaLastEvent = 'hints';
+    if (typeof upsertJanudaHintMessage === 'function') {
+      upsertJanudaHintMessage(_activeHints, {
+        step: nextStep,
+        total: _activeHints.total,
+        title: item.title,
+        body: item.body,
+        loading: false,
+        assisted: Boolean(_activeHints.v2Attempt?.assisted?.())
+      });
+    }
     window.MoraChatMascot?.answered?.(mascotRequest);
     emitHintState();
     renderChatMessages();
   } catch (error) {
     if (!current()) {
+      if (typeof removeJanudaHintMessage === 'function') removeJanudaHintMessage(requestHints.questionKey, nextStep);
       window.MoraChatMascot?.failed?.(mascotRequest);
       return;
     }
     _activeHints.loading = false;
     _activeHints.error = error?.message || 'Januda Ayya could not load a hint right now.';
+    if (typeof upsertJanudaHintMessage === 'function') {
+      upsertJanudaHintMessage(_activeHints, {
+        step: nextStep,
+        total: _activeHints.total,
+        loading: false,
+        error: _activeHints.error
+      });
+    }
     window.MoraChatMascot?.failed?.(mascotRequest);
     emitHintState();
     renderChatMessages();
@@ -8572,6 +8920,7 @@ async function unlockNextJanudaHint() {
     if (requestHints.loading) {
       requestHints.loading = false;
       if (_activeHints === requestHints) {
+        if (typeof removeJanudaHintMessage === 'function') removeJanudaHintMessage(requestHints.questionKey, nextStep);
         emitHintState();
         renderChatMessages();
       }
@@ -8605,17 +8954,19 @@ function openJanudaWithHints() {
       v2Attempt: cfg.v2Attempt,
       v2QuestionId: cfg.v2QuestionId
     };
+    preRevealed.forEach((item, idx) => {
+      upsertJanudaHintMessage(_activeHints, {
+        step: idx + 1,
+        total: cfg.total,
+        title: item.title,
+        body: item.body,
+        loading: false,
+        assisted: Boolean(cfg.v2Attempt?.assisted?.())
+      });
+    });
   } else {
     _activeHints.open = true;
   }
-
-  if (_activeHintsAtMsgIndex === null) {
-    _activeHintsAtMsgIndex = Math.max(0, (chatState?.messages?.length || 1) - 1);
-  }
-  if (!_janudaCardOrder.includes('hints')) {
-    _janudaCardOrder.push('hints');
-  }
-  _janudaLastEvent = 'hints';
 
   const wasOpen = Boolean(chatState.isOpen);
   const win = document.getElementById('chatWindow');
@@ -8627,10 +8978,17 @@ function openJanudaWithHints() {
     unlockNextJanudaHint();
   } else if (wasOpen && _activeHints.revealed.length < _activeHints.total && !_activeHints.loading) {
     unlockNextJanudaHint();
+  } else if (typeof chatState !== 'undefined' && Array.isArray(chatState.messages)) {
+    const latestHint = [...chatState.messages].reverse().find(m => m.kind === 'hint' && m.hintKey === _activeHints.questionKey);
+    if (latestHint) {
+      _janudaScrollTargetId = latestHint.id;
+      _janudaScrollPending = true;
+      renderChatMessages();
+    }
   }
 }
 
-function syncChatHintChrome(body) {
+function syncChatHintChrome() {
   const canUnlockMore = Boolean(typeof canUsePracticeHints === 'function' && canUsePracticeHints());
   const hasRevealed = Boolean(_activeHints && Array.isArray(_activeHints.revealed) && _activeHints.revealed.length > 0);
   const active = Boolean(_activeHints && _activeHints.open && (canUnlockMore || (state.screen === 'quiz' && hasRevealed)));
@@ -8644,7 +9002,6 @@ function syncChatHintChrome(body) {
       intentEl.value = 'chat';
     }
     _hintAutoSelectedIntent = false;
-    if (!active) return;
   } else {
     if (input) input.placeholder = 'Ask for another clue...';
     if (intentEl && intentEl.value !== 'hint') {
@@ -8652,152 +9009,6 @@ function syncChatHintChrome(body) {
       _hintAutoSelectedIntent = true;
     }
   }
-  if (!body) return;
-
-  const bulbSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>';
-  const closeSvg = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
-
-  const wrap = document.createElement('div');
-  wrap.className = 'chat-hint-wrap';
-  wrap.id = 'chatHintWrap';
-
-  const kicker = document.createElement('div');
-  kicker.className = 'chat-hint-kicker';
-  kicker.innerHTML = `${bulbSvg}<span>Januda Ayya &middot; Hint</span>`;
-
-  const card = document.createElement('div');
-  card.className = 'chat-hint-card';
-  const shownCount = Math.max(1, _activeHints.revealed.length + (_activeHints.loading ? 1 : 0));
-  card.dataset.hintStep = String(_activeHints.revealed.length);
-  card.dataset.hintTotal = String(_activeHints.total);
-
-  // Header
-  const head = document.createElement('div');
-  head.className = 'chat-hint-head';
-  const headLeft = document.createElement('div');
-  headLeft.className = 'chat-hint-head-left';
-
-  const iconBox = document.createElement('span');
-  iconBox.className = 'chat-hint-icon';
-  iconBox.innerHTML = bulbSvg;
-
-  const title = document.createElement('span');
-  title.className = 'chat-hint-title';
-  title.textContent = `Hint ${Math.min(shownCount, _activeHints.total)} of ${_activeHints.total}`;
-
-  const dots = document.createElement('span');
-  dots.className = 'chat-hint-dots';
-  dots.setAttribute('aria-hidden', 'true');
-  const activeIdx = Math.min(_activeHints.total, shownCount) - 1;
-  for (let i = 0; i < _activeHints.total; i++) {
-    const dot = document.createElement('span');
-    dot.className = 'chat-hint-dot' + (i === activeIdx ? ' is-current' : i < activeIdx ? ' is-done' : '');
-    dots.appendChild(dot);
-  }
-  headLeft.append(iconBox, title, dots);
-
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'chat-hint-close';
-  closeBtn.setAttribute('aria-label', 'Close hint card');
-  closeBtn.innerHTML = closeSvg;
-  closeBtn.onclick = () => dismissJanudaHintCard();
-  head.append(headLeft, closeBtn);
-
-  // Body
-  const cardBody = document.createElement('div');
-  cardBody.className = 'chat-hint-body';
-
-  _activeHints.revealed.forEach((item, idx) => {
-    const step = document.createElement('div');
-    step.className = 'chat-hint-step';
-    const num = document.createElement('span');
-    num.className = 'chat-hint-num';
-    num.textContent = String(idx + 1);
-    const content = document.createElement('div');
-    content.className = 'chat-hint-step-content';
-    if (item.title) {
-      const hTitle = document.createElement('div');
-      hTitle.className = 'chat-hint-step-title';
-      hTitle.textContent = item.title;
-      content.appendChild(hTitle);
-    }
-    const hText = document.createElement('div');
-    hText.className = 'chat-hint-step-text mora-math-scope';
-    const rendered = markdownToHTML(item.body);
-    hText.innerHTML = typeof DOMPurify !== 'undefined' && DOMPurify.sanitize ? DOMPurify.sanitize(rendered) : rendered;
-    content.appendChild(hText);
-    step.append(num, content);
-    cardBody.appendChild(step);
-  });
-
-  if (_activeHints.loading) {
-    const step = document.createElement('div');
-    step.className = 'chat-hint-step';
-    const num = document.createElement('span');
-    num.className = 'chat-hint-num';
-    num.textContent = String(_activeHints.revealed.length + 1);
-    const loading = document.createElement('div');
-    loading.className = 'chat-hint-loading';
-    loading.innerHTML = `<span>Thinking of hint ${_activeHints.revealed.length + 1} of ${_activeHints.total}</span><span class="chat-hint-loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>`;
-    step.append(num, loading);
-    cardBody.appendChild(step);
-  }
-
-  if (_activeHints.error) {
-    const errWrap = document.createElement('div');
-    errWrap.className = 'chat-hint-error';
-    const errText = document.createElement('span');
-    errText.textContent = _activeHints.error;
-    const actionBtn = document.createElement('button');
-    actionBtn.type = 'button';
-    actionBtn.className = 'chat-hint-action-btn';
-    if (_activeHints.needsSignIn) {
-      actionBtn.textContent = 'Sign in';
-      actionBtn.onclick = () => {
-        if (typeof showAuthModal === 'function') showAuthModal('login');
-      };
-    } else {
-      actionBtn.textContent = 'Try again';
-      actionBtn.onclick = () => unlockNextJanudaHint();
-    }
-    errWrap.append(errText, actionBtn);
-    cardBody.appendChild(errWrap);
-  }
-
-  // Footer
-  const foot = document.createElement('div');
-  foot.className = 'chat-hint-foot';
-  const footNote = document.createElement('span');
-  footNote.className = 'chat-hint-foot-note';
-  const hasMore = _activeHints.revealed.length < _activeHints.total;
-  if (_activeHints.loading) {
-    footNote.textContent = 'Preparing your clue…';
-  } else if (hasMore) {
-    footNote.textContent = _activeHints.revealed.length <= 1 ? 'Need another nudge?' : 'Still stuck? Unlock the next step.';
-  } else if (_activeHints.v2Attempt?.assisted?.()) {
-    footNote.textContent = 'All hints unlocked · Assisted attempt';
-  } else {
-    footNote.textContent = 'All hints unlocked — give it a try!';
-  }
-  foot.appendChild(footNote);
-
-  if (!_activeHints.loading && hasMore && !_activeHints.needsSignIn && canUnlockMore) {
-    const nextBtn = document.createElement('button');
-    nextBtn.type = 'button';
-    nextBtn.className = 'chat-hint-next-btn';
-    nextBtn.setAttribute('data-januda-next-hint', '');
-    nextBtn.textContent = 'Next hint ›';
-    nextBtn.onclick = () => unlockNextJanudaHint();
-    foot.appendChild(nextBtn);
-  }
-
-  card.append(head, cardBody, foot);
-  wrap.append(kicker, card);
-
-  const firstMsgWrap = body.querySelector('.chat-msg-wrap');
-  if (firstMsgWrap) firstMsgWrap.insertAdjacentElement('afterend', wrap);
-  else body.prepend(wrap);
 }
 
 window.openJanudaWithHints = openJanudaWithHints;
@@ -8972,9 +9183,9 @@ async function runJanudaTurn(message) {
   const generation = janudaGeneration, owner = getUserId();
   const inputContext = message.context;
   const scope = JSON.stringify(inputContext);
-  const chatHistory = chatState.messages.slice(1,-1).filter(row=>!row.failed&&
+  const chatHistory = chatState.messages.slice(1,-1).filter(row=>!row.failed&&(!row.kind||row.kind==='text')&&
     JSON.stringify(row.context)===scope).slice(-4).map(row=>({
-    role:row.role==='model'?'assistant':'user',text:row.text.slice(0,800)
+    role:row.role==='model'?'assistant':'user',text:String(row.text||'').slice(0,800)
   }));
   const revealedHints = Array.isArray(_activeHints?.revealed) ? _activeHints.revealed : [];
   let history = chatHistory;
@@ -9004,12 +9215,17 @@ async function runJanudaTurn(message) {
     }, owner);
     if (typeof text!=='string'||!text.trim()) throw Error('Januda Ayya couldn’t answer this time. Try again shortly.');
     if (!acceptReply()) { window.MoraChatMascot?.failed(mascotRequest); return; }
-    _janudaLastEvent = 'message';
-    chatState.messages.push({role:'model',text,context:inputContext});
+    const replyMsg = {id:nextJanudaMsgId(),rev:1,role:'model',kind:'text',text,context:inputContext};
+    chatState.messages.push(replyMsg);
+    _janudaScrollTargetId = replyMsg.id;
+    _janudaScrollPending = true;
     window.MoraChatMascot?.answered(mascotRequest);
   } catch (error) {
     if (!acceptReply()) { window.MoraChatMascot?.failed(mascotRequest); return; }
-    chatState.messages.push({role:'model',text:error.message||'Januda Ayya is unavailable.',context:inputContext,failed:true});
+    const errMsg = {id:nextJanudaMsgId(),rev:1,role:'model',kind:'text',text:error.message||'Januda Ayya is unavailable.',context:inputContext,failed:true};
+    chatState.messages.push(errMsg);
+    _janudaScrollTargetId = errMsg.id;
+    _janudaScrollPending = true;
     window.MoraChatMascot?.failed(mascotRequest);
   } finally {
     if (stillCurrent()) {
@@ -9034,8 +9250,9 @@ async function sendChatMessage() {
   if (!text || chatState.isTyping) return;
   markJanudaUsed();
   input.value = '';
-  const message = {role:'user',text,intent,context};
-  _janudaLastEvent = 'message';
+  const message = {id:nextJanudaMsgId(),rev:1,role:'user',kind:'text',text,intent,context};
+  _janudaScrollTargetId = message.id;
+  _janudaScrollPending = true;
   chatState.messages.push(message);
   await runJanudaTurn(message);
 }
@@ -10406,8 +10623,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=300'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=300') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=301'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=301') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -10568,7 +10785,7 @@ function hydrateV2ExamPage() {
 
   const rendererPromise = v2QuestionRenderer
     ? Promise.resolve(v2QuestionRenderer)
-    : import('/js/question_renderer.js?v=300').then(module => (v2QuestionRenderer = module));
+    : import('/js/question_renderer.js?v=301').then(module => (v2QuestionRenderer = module));
 
   // Hydrate sticky shared-reference hosts (2+ consecutive questions sharing a stimulus or single figure)
   const sharedHosts = document.querySelectorAll('#app .mora-v2-shared-ref-host[data-v2-shared-group]');
@@ -10998,7 +11215,7 @@ function hydrateV2Question() {
   else loadingTimer = setTimeout(paintLoading, 160);
 
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=300').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=301').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(id => resolveAsyncV2Asset(questionEntry, id))
   ])
     .then(([renderer, ...pairs]) => {
@@ -11091,7 +11308,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=300'),
+    Promise.all([import('/js/question_renderer.js?v=301'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

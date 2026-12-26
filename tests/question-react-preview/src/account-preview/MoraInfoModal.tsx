@@ -187,22 +187,30 @@ export const MoraInfoModal: React.FC<MoraInfoModalProps> = ({
         .mora-ah-tab-panel {
           animation: moraAhTabFade 0.22s ease-out both;
         }
-        .mora-ah-scroll {
-          scrollbar-width: thin;
-          scrollbar-color: rgba(20, 4, 4, 0.16) transparent;
-        }
         .mora-ah-scroll::-webkit-scrollbar {
           width: 6px;
+          height: 6px;
+        }
+        .mora-ah-scroll::-webkit-scrollbar-button {
+          display: none;
+          width: 0;
+          height: 0;
         }
         .mora-ah-scroll::-webkit-scrollbar-track {
           background: transparent;
         }
         .mora-ah-scroll::-webkit-scrollbar-thumb {
-          background-color: rgba(20, 4, 4, 0.16);
+          background-color: rgba(15, 23, 42, 0.16);
           border-radius: 9999px;
         }
         .mora-ah-scroll::-webkit-scrollbar-thumb:hover {
-          background-color: rgba(20, 4, 4, 0.28);
+          background-color: rgba(15, 23, 42, 0.28);
+        }
+        @supports not selector(::-webkit-scrollbar) {
+          .mora-ah-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(15, 23, 42, 0.18) transparent;
+          }
         }
       `
         }}

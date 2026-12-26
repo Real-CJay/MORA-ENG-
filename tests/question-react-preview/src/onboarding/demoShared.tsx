@@ -648,15 +648,21 @@ export const DEMO_KEYFRAMES_CSS = `
   .mora-xp-pop { animation: moraXpPop 0.48s cubic-bezier(0.16, 1, 0.3, 1) both; }
   .mora-dash-flow { animation: moraDashFlow 1.4s linear infinite; }
   .mora-prompt-in { animation: moraPromptIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
-  .mora-thin-scroll {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(20, 4, 4, 0.16) transparent;
-  }
-  .mora-thin-scroll::-webkit-scrollbar { width: 6px; }
+  .mora-thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+  .mora-thin-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
   .mora-thin-scroll::-webkit-scrollbar-track { background: transparent; }
   .mora-thin-scroll::-webkit-scrollbar-thumb {
-    background-color: rgba(20, 4, 4, 0.16);
+    background-color: rgba(15, 23, 42, 0.16);
     border-radius: 9999px;
+  }
+  .mora-thin-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(15, 23, 42, 0.28);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    .mora-thin-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(15, 23, 42, 0.18) transparent;
+    }
   }
 `;
 

@@ -44,6 +44,12 @@ revision is v168 / shell v176 (`a7f9d4d`). The v159 / shell v167 release from
   must use the Mora custom themed floating popover (`MoraSelect` in React surfaces or
   the global progressive dropdown enhancer in classic HTML/JS surfaces), flipping
   upward automatically when near the bottom of the viewport.
+- **Global slim light scrollbars rule:** dark or arrowed native Windows scrollbars are
+  forbidden across Mora. Every scrollable surface in Light DOM (`*::-webkit-scrollbar`)
+  and every live Shadow DOM React surface must render a `6px` arrowless light-grey pill
+  thumb (`rgba(15, 23, 42, 0.16)`, `0.28` on hover) on a transparent track with
+  `::-webkit-scrollbar-button { display: none }`. Firefox fallback (`scrollbar-width: thin`)
+  is allowed only inside `@supports not selector(::-webkit-scrollbar)`.
 - **Owner UI Directives (2026-12):**
   - **Unified Back button:** Every back button across the app must match the circular icon-only back arrow inside modules (`44×44` borderless circle, `#454545` → `#191919`, `22×22` SVG `M20 12H4m7-7-7 7 7 7`, `stroke-width: 2.9`) with zero visible adjacent subtext.
   - **No decorative page subtexts:** Remove descriptive page subtexts on all student-facing pages (subtexts remain permitted only where needed in Admin). Do not add unrequested buttons or widgets.

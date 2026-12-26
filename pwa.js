@@ -24,6 +24,14 @@
     }
   }
 
+  function isActiveExam() {
+    try {
+      return typeof state !== 'undefined' && state.screen === 'examQuiz';
+    } catch(e) {
+      return false;
+    }
+  }
+
   function show(el, display = 'flex') {
     if (el) el.style.display = display;
   }
@@ -139,12 +147,24 @@
     if (typeof showAuthToast === 'function') showAuthToast('You can install later from the nav button', 'info');
   };
 
+  function syncUpdateBannerVisibility() {
+    const banner = document.getElementById('updateBanner');
+    if (!banner) return;
+    if (!waitingWorker || isActiveExam()) {
+      hide(banner);
+      return;
+    }
+    show(banner);
+  }
+  window.pwaSyncUpdateBanner = syncUpdateBannerVisibility;
+
   function showUpdateBanner(worker) {
     waitingWorker = worker;
-    if (isActiveQuiz()) {
+    if (isActiveExam()) {
+      hide(document.getElementById('updateBanner'));
       if (updateBannerDelayTimer) return;
       updateBannerDelayTimer = setInterval(() => {
-        if (!isActiveQuiz()) {
+        if (!isActiveExam()) {
           clearInterval(updateBannerDelayTimer);
           updateBannerDelayTimer = null;
           showUpdateBanner(waitingWorker || worker);
@@ -159,15 +179,37 @@
     show(document.getElementById('updateBanner'));
   }
 
-  window.pwaApplyUpdate = function() {
-    if (!waitingWorker || isActiveQuiz() || refreshingForUpdate) return;
+  window.pwaApplyUpdate = async function() {
+    if (isActiveExam() || refreshingForUpdate) return;
+    let target = waitingWorker;
+    if (!target && 'serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistration === 'function') {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        target = reg?.waiting || null;
+        if (target) waitingWorker = target;
+      } catch (_) {}
+    }
     refreshingForUpdate = true;
-    waitingWorker.postMessage({ type: 'SKIP_WAITING' });
     const banner = document.getElementById('updateBanner');
     if (banner) {
       banner.dataset.tone = 'loading';
-      banner.querySelector('strong').textContent = 'Updating Mora…';
-      banner.querySelector('button').disabled = true;
+      const strong = banner.querySelector('strong');
+      if (strong) strong.textContent = 'Updating Mora…';
+      const btn = banner.querySelector('button');
+      if (btn) btn.disabled = true;
+    }
+    if (target) {
+      try {
+        target.postMessage({ type: 'SKIP_WAITING' });
+      } catch (_) {
+        window.location.reload();
+        return;
+      }
+      setTimeout(() => {
+        if (refreshingForUpdate && !isActiveExam()) window.location.reload();
+      }, 2500);
+    } else {
+      window.location.reload();
     }
   };
 
@@ -188,7 +230,7 @@
       });
     });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (refreshingForUpdate && !isActiveQuiz()) window.location.reload();
+      if (refreshingForUpdate && !isActiveExam()) window.location.reload();
     });
   }
 

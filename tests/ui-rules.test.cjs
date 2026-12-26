@@ -1,0 +1,314 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { JSDOM } = require('jsdom');
+
+const ROOT = path.resolve(__dirname, '..');
+
+function walkFiles(dir, exts, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === '.git') continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkFiles(full, exts, out);
+    else if (exts.includes(path.extname(entry.name))) out.push(full);
+  }
+  return out;
+}
+
+/**
+ * Strips `@supports not selector(::-webkit-scrollbar) { ... }` blocks (with nested braces)
+ * so we can assert zero bare `scrollbar-width: thin` declarations remain outside them.
+ */
+function stripFirefoxScrollbarFallbackBlocks(css) {
+  let result = '';
+  let i = 0;
+  const marker = /@supports\s+not\s+selector\(\s*::-webkit-scrollbar\s*\)\s*\{/g;
+  while (i < css.length) {
+    marker.lastIndex = i;
+    const match = marker.exec(css);
+    if (!match) {
+      result += css.slice(i);
+      break;
+    }
+    result += css.slice(i, match.index);
+    let depth = 1;
+    let j = match.index + match[0].length;
+    while (j < css.length && depth > 0) {
+      if (css[j] === '{') depth++;
+      else if (css[j] === '}') depth--;
+      j++;
+    }
+    i = j;
+  }
+  return result;
+}
+
+test('Permanent Rule: zero bare scrollbar-width: thin outside @supports not selector(::-webkit-scrollbar)', () => {
+  const rootCss = fs.readdirSync(ROOT)
+    .filter(f => f.endsWith('.css'))
+    .map(f => path.join(ROOT, f));
+  const reactSrc = walkFiles(path.join(ROOT, 'tests', 'question-react-preview', 'src'), ['.css', '.tsx', '.ts']);
+  const violations = [];
+
+  for (const file of [...rootCss, ...reactSrc]) {
+    const raw = fs.readFileSync(file, 'utf8');
+    const stripped = stripFirefoxScrollbarFallbackBlocks(raw);
+    if (/scrollbar-width\s*:\s*thin\b/i.test(stripped)) {
+      violations.push(path.relative(ROOT, file));
+    }
+  }
+  assert.deepEqual(
+    violations,
+    [],
+    'Bare scrollbar-width: thin disables ::-webkit-scrollbar in Chromium >= 121 on Windows. Wrap inside @supports not selector(::-webkit-scrollbar): ' + violations.join(', ')
+  );
+});
+
+test('Permanent Rule: Light DOM and all live Shadow DOM stylesheets define global slim arrowless scrollbars', () => {
+  const targets = [
+    'desktop_ui.css',
+    'tests/question-react-preview/src/account-preview/live-account.css',
+    'tests/question-react-preview/src/modules-pages/modules-pages.css',
+    'tests/question-react-preview/src/study-ui/results-redesign.css',
+    'tests/question-react-preview/src/celebrations/celebrations.css',
+    'tests/question-react-preview/src/landing/landing.css',
+    'tests/question-react-preview/src/onboarding/onboarding-quiz.css',
+    'tests/question-react-preview/src/onboarding/onboarding-tour.css'
+  ];
+  for (const rel of targets) {
+    const css = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.match(css, /\*::-webkit-scrollbar\s*\{[^}]*width\s*:\s*6px/i, `${rel} must define global 6px *::-webkit-scrollbar`);
+    assert.match(css, /\*::-webkit-scrollbar-button\s*\{[^}]*display\s*:\s*none/i, `${rel} must hide scrollbar arrows`);
+    assert.match(css, /\*::-webkit-scrollbar-thumb\s*\{[^}]*border-radius\s*:\s*999px/i, `${rel} must style slim pill thumb`);
+  }
+});
+
+test('Permanent Rule: live Shadow DOM React components use MoraSelect instead of raw <select>', () => {
+  const liveShadowComponents = [
+    'tests/question-react-preview/src/account-preview/LiveYou.tsx',
+    'tests/question-react-preview/src/account-preview/MoraSettings.tsx',
+    'tests/question-react-preview/src/account-preview/SignInPreview.tsx',
+    'tests/question-react-preview/src/account-preview/MoraInfoModal.tsx',
+    'tests/question-react-preview/src/account-preview/YouLeaderboards.tsx',
+    'tests/question-react-preview/src/modules-pages/MoraModulesPages.tsx',
+    'tests/question-react-preview/src/landing/MoraLandingPage.tsx',
+    'tests/question-react-preview/src/celebrations/MoraCelebrationViews.tsx'
+  ];
+  for (const rel of liveShadowComponents) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.doesNotMatch(src, /<select[\s>]/, `${rel} must not use raw OS <select>; use MoraSelect instead`);
+  }
+});
+
+test('Permanent Rule: Januda Ayya chat cards never collapse, clear mascot height, and update incrementally without wiping existing DOM', async () => {
+  const chatCss = fs.readFileSync(path.join(ROOT, 'chat_mascot.css'), 'utf8');
+  assert.match(chatCss, /\.chat-walkthrough-card\s*\{[^}]*flex-shrink\s*:\s*0/s, '.chat-walkthrough-card must have flex-shrink: 0');
+  assert.match(chatCss, /\.chat-hint-wrap\s*\{[^}]*flex-shrink\s*:\s*0/s, '.chat-hint-wrap must have flex-shrink: 0');
+  const bodyPadMatch = chatCss.match(/body\s+\.chat-window\s+\.chat-body\s*\{[^}]*padding\s*:\s*16px\s+16px\s+(\d+)px/s);
+  assert.ok(bodyPadMatch && Number(bodyPadMatch[1]) >= 120, '#chatBody desktop bottom padding must be >= 120px to clear the 112px mascot');
+
+  const appSrc = fs.readFileSync(path.join(ROOT, 'quiz_app.js'), 'utf8');
+  const renderFnStart = appSrc.indexOf('function renderChatMessages()');
+  const renderFnEnd = appSrc.indexOf('let _activeWalkthrough = null;');
+  const renderSnippet = appSrc.slice(renderFnStart, renderFnEnd);
+  assert.doesNotMatch(renderSnippet, /body\.innerHTML\s*=/, 'renderChatMessages must use keyed DOM updates, never body.innerHTML wipe');
+
+  // Execute unified chat stream in JSDOM to verify strict node identity preservation across Hint 1 -> Hint 2 -> Explanation
+  const helpersStart = appSrc.indexOf('function stripHtmlToPlainText(');
+  const helpersEnd = appSrc.indexOf('window.openJanudaWithHints = openJanudaWithHints;');
+  const snippet = appSrc.slice(helpersStart, helpersEnd);
+
+  const dom = new JSDOM(`<!doctype html><body>
+    <div id="chatWindow" class="open" style="display:flex">
+      <span id="chatSubtitle">Study tutor</span>
+      <div id="chatBody"></div>
+      <div id="chatQuickChips" hidden></div>
+      <input id="chatInput" value="" placeholder="Ask Januda Ayya anything…">
+      <select id="chatIntent"><option value="chat">chat</option><option value="hint">hint</option></select>
+    </div>
+  </body>`);
+  try {
+    const w = dom.window;
+    let seq = 1;
+    const renderedTargets = [];
+    w.MoraFormatting = {
+      renderMath(target) {
+        renderedTargets.push(target);
+        return Promise.resolve(true);
+      }
+    };
+    const chatState = {
+      isOpen: true,
+      isTyping: false,
+      messages: [{ id: 'jmsg-greeting', rev: 1, role: 'model', kind: 'text', text: 'Hello Machan.' }]
+    };
+    const state = {
+      screen: 'quiz',
+      answered: false,
+      timerPaused: false,
+      current: 0,
+      questions: [{ id: 'q1', hints: ['**First nudge**\nStart with $x$.', '**Second step**\nApply $|x| \\ge 0$.'] }]
+    };
+    const ctx = {
+      window: w,
+      document: w.document,
+      CSS: { escape: s => s },
+      requestAnimationFrame: fn => fn(),
+      setTimeout,
+      clearTimeout,
+      DOMPurify: { sanitize: s => s },
+      chatState,
+      state,
+      nextJanudaMsgId: () => 'jmsg-' + (seq++),
+      _janudaScrollTargetId: null,
+      _janudaScrollPending: false,
+      janudaGeneration: 1,
+      isActiveQuizScreen: () => true,
+      markdownToHTML: t => `<p>${t}</p>`,
+      openJanudaChat() { ctx.renderChatMessages(); },
+      showChatContextMenu() {},
+      copyChatMsg() {},
+      sendChatMessage() {},
+      setJanudaBusy() {}
+    };
+    vm.createContext(ctx);
+    vm.runInContext(snippet, ctx);
+
+    ctx.renderChatMessages();
+    const body = w.document.getElementById('chatBody');
+    const greetingNode = body.querySelector('[data-msg-id="jmsg-greeting"]');
+    assert.ok(greetingNode, 'Greeting message must mount');
+
+    // Unlock Hint 1
+    ctx.openJanudaWithHints();
+    assert.equal(chatState.messages.length, 2, 'Hint 1 must be a native message in chatState.messages');
+    assert.equal(chatState.messages[1].kind, 'hint');
+    const hint1Node = body.querySelector('[data-msg-kind="hint"]');
+    assert.ok(hint1Node, 'Hint 1 DOM node must mount');
+    assert.strictEqual(body.querySelector('[data-msg-id="jmsg-greeting"]'), greetingNode, 'Greeting DOM node must remain identical');
+
+    // Unlock Hint 2
+    await ctx.unlockNextJanudaHint();
+    assert.equal(chatState.messages.length, 3, 'Hint 2 must append as its own native message');
+    const hintNodes = body.querySelectorAll('[data-msg-kind="hint"]');
+    assert.equal(hintNodes.length, 2);
+    assert.strictEqual(hintNodes[0], hint1Node, 'Hint 1 DOM node MUST NOT be rebuilt when Hint 2 arrives');
+    assert.equal(hintNodes[0].querySelector('.chat-hint-foot').hidden, true, 'Older hint footer hides Next hint cleanly');
+    assert.equal(hintNodes[1].querySelector('.chat-hint-foot').hidden, false, 'Latest hint footer remains visible');
+
+    // Open Official Walkthrough explanation
+    w.openJanudaWithExplanation({
+      questionKey: 'q1',
+      displayNum: 1,
+      unitLabel: 'Real Analysis',
+      correctLetter: 'A',
+      explanationHtml: '<p>Step 1: $f(z) = y$.</p>'
+    });
+    assert.equal(chatState.messages.length, 4, 'Explanation must append as a native message in chatState.messages');
+    assert.equal(chatState.messages[3].kind, 'explanation');
+    assert.strictEqual(body.querySelectorAll('[data-msg-kind="hint"]')[0], hint1Node, 'Hint 1 DOM node still untouched after Explanation');
+    assert.strictEqual(body.querySelectorAll('[data-msg-kind="hint"]')[1], hintNodes[1], 'Hint 2 DOM node still untouched after Explanation');
+
+    // Re-opening same explanation deduplicates instead of duplicating
+    w.openJanudaWithExplanation({
+      questionKey: 'q1',
+      displayNum: 1,
+      unitLabel: 'Real Analysis',
+      correctLetter: 'A',
+      explanationHtml: '<p>Step 1: $f(z) = y$.</p>'
+    });
+    assert.equal(chatState.messages.length, 4, 'Repeated explanation open for same question must deduplicate');
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('Permanent Rule: PWA Update now works during Practice/Home and stays hidden/blocked during timed examQuiz', async () => {
+  const pwaSrc = fs.readFileSync(path.join(ROOT, 'pwa.js'), 'utf8');
+  const dom = new JSDOM('<!doctype html><body><div id="updateBanner" style="display:none;"><strong>New version available</strong><button type="button">Update now</button></div></body>', { url: 'http://localhost:4173/' });
+  try {
+    const w = dom.window;
+    let posted = [];
+    let reloads = 0;
+    let controllerChangeCb = null;
+    const waitingWorker = { postMessage: msg => posted.push(msg) };
+    const registration = {
+      waiting: waitingWorker,
+      installing: null,
+      addEventListener() {}
+    };
+    const nav = {
+      onLine: true,
+      userAgent: 'Test',
+      platform: 'Win32',
+      maxTouchPoints: 0,
+      serviceWorker: {
+        controller: {},
+        register: async () => registration,
+        getRegistration: async () => registration,
+        addEventListener(type, cb) { if (type === 'controllerchange') controllerChangeCb = cb; }
+      }
+    };
+    const loc = { protocol: 'http:', hostname: 'localhost', search: '', reload() { reloads++; } };
+    const winProxy = new Proxy(w, {
+      get(target, prop) {
+        if (prop === 'location') return loc;
+        if (prop === 'matchMedia') return () => ({ matches: false });
+        const val = target[prop];
+        return typeof val === 'function' ? val.bind(target) : val;
+      },
+      set(target, prop, value) {
+        target[prop] = value;
+        return true;
+      }
+    });
+    const state = { screen: 'quiz' };
+    const ctx = {
+      window: winProxy,
+      document: w.document,
+      navigator: nav,
+      location: loc,
+      localStorage: w.localStorage,
+      state,
+      setTimeout,
+      clearTimeout,
+      setInterval,
+      clearInterval,
+      console: { warn() {} }
+    };
+    vm.createContext(ctx);
+    vm.runInContext(pwaSrc, ctx);
+    await new Promise(r => setTimeout(r, 20));
+
+    const banner = w.document.getElementById('updateBanner');
+    assert.equal(banner.style.display, 'flex', 'Update banner shows on Practice quiz');
+
+    // Entering timed examQuiz hides banner and blocks reload
+    state.screen = 'examQuiz';
+    w.pwaSyncUpdateBanner();
+    assert.equal(banner.style.display, 'none', 'Update banner must hide during timed examQuiz');
+    await w.pwaApplyUpdate();
+    assert.equal(posted.length, 0, 'pwaApplyUpdate must not reload during timed examQuiz');
+
+    // Returning to Practice quiz shows banner and clicking Update now triggers SKIP_WAITING + reload
+    state.screen = 'quiz';
+    w.pwaSyncUpdateBanner();
+    assert.equal(banner.style.display, 'flex', 'Update banner re-shows outside timed examQuiz');
+    await w.pwaApplyUpdate();
+    assert.deepEqual(posted.map(m => m.type), ['SKIP_WAITING'], 'Clicking Update now on Practice quiz must post SKIP_WAITING');
+    controllerChangeCb();
+    assert.equal(reloads, 1, 'controllerchange must reload after explicit Update now click on Practice quiz');
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('Permanent Rule: Module Study Path does not inject Practice Flagged pill under Topic Mastery / Exam Archives', () => {
+  const appSrc = fs.readFileSync(path.join(ROOT, 'quiz_app.js'), 'utf8');
+  const s1 = appSrc.slice(appSrc.indexOf('function renderSubjectHome('), appSrc.indexOf('function renderRemoteSubjectHome('));
+  const s2 = appSrc.slice(appSrc.indexOf('function renderRemoteSubjectHome('), appSrc.indexOf('function remoteMenuPresentation('));
+  assert.doesNotMatch(s1, /renderRemoteFlaggedAction\(/, 'renderSubjectHome Study Path must not render Practice Flagged under the tabs');
+  assert.doesNotMatch(s2, /renderRemoteFlaggedAction\(/, 'renderRemoteSubjectHome Study Path must not render Practice Flagged under the tabs');
+});

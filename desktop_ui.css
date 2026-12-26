@@ -6115,7 +6115,6 @@ body.mora-session #app,
 }
 #app .mora-unified-exam .mora-exam-shared-ref {
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 /* Sub-Header Quick-Jump Question Picker Popover (No OS <select>) */
@@ -6168,7 +6167,6 @@ body.mora-session #app,
   max-width: min(320px, calc(100vw - 24px));
   max-height: min(320px, 60dvh);
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 #app .mora-unified-player .mora-qjump-option {
   display: flex;
@@ -6595,75 +6593,31 @@ body.mora-session #app,
   padding: 10px 12px !important;
 }
 
-/* ── Slim Light Pill Scrollbars (Screenshot 3 style, arrowless) ── */
-:is(
-  #app .mora-unified-player .v2-player-content,
-  #app .mora-unified-player .mq-stimulus > .mq-stimulus-body,
-  #app .mora-unified-player .mq-math-display,
-  #app .mora-unified-player .mq-code-pre,
-  #app .mora-unified-player .mq-table-scroll,
-  .chat-walkthrough-body .mq-math-display,
-  #app .mora-unified-player .mora-flag-popover
-)::-webkit-scrollbar {
+/* ── Global Slim Light Pill Scrollbars (arrowless, all Light-DOM surfaces) ── */
+*::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-:is(
-  #app .mora-unified-player .v2-player-content,
-  #app .mora-unified-player .mq-stimulus > .mq-stimulus-body,
-  #app .mora-unified-player .mq-math-display,
-  #app .mora-unified-player .mq-code-pre,
-  #app .mora-unified-player .mq-table-scroll,
-  .chat-walkthrough-body .mq-math-display,
-  #app .mora-unified-player .mora-flag-popover
-)::-webkit-scrollbar-button {
+*::-webkit-scrollbar-button {
   display: none;
   width: 0;
   height: 0;
 }
-:is(
-  #app .mora-unified-player .v2-player-content,
-  #app .mora-unified-player .mq-stimulus > .mq-stimulus-body,
-  #app .mora-unified-player .mq-math-display,
-  #app .mora-unified-player .mq-code-pre,
-  #app .mora-unified-player .mq-table-scroll,
-  .chat-walkthrough-body .mq-math-display,
-  #app .mora-unified-player .mora-flag-popover
-)::-webkit-scrollbar-track {
+*::-webkit-scrollbar-track {
   background: transparent;
 }
-:is(
-  #app .mora-unified-player .v2-player-content,
-  #app .mora-unified-player .mq-stimulus > .mq-stimulus-body,
-  #app .mora-unified-player .mq-math-display,
-  #app .mora-unified-player .mq-code-pre,
-  #app .mora-unified-player .mq-table-scroll,
-  .chat-walkthrough-body .mq-math-display,
-  #app .mora-unified-player .mora-flag-popover
-)::-webkit-scrollbar-thumb {
+*::-webkit-scrollbar-thumb {
   background: rgba(15, 23, 42, 0.16);
   border-radius: 999px;
 }
-:is(
-  #app .mora-unified-player .v2-player-content,
-  #app .mora-unified-player .mq-stimulus > .mq-stimulus-body,
-  #app .mora-unified-player .mq-math-display,
-  #app .mora-unified-player .mq-code-pre,
-  #app .mora-unified-player .mq-table-scroll,
-  .chat-walkthrough-body .mq-math-display,
-  #app .mora-unified-player .mora-flag-popover
-)::-webkit-scrollbar-thumb:hover {
+*::-webkit-scrollbar-thumb:hover {
   background: rgba(15, 23, 42, 0.28);
 }
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
 @supports not selector(::-webkit-scrollbar) {
-  :is(
-    #app .mora-unified-player .v2-player-content,
-    #app .mora-unified-player .mq-stimulus > .mq-stimulus-body,
-    #app .mora-unified-player .mq-math-display,
-    #app .mora-unified-player .mq-code-pre,
-    #app .mora-unified-player .mq-table-scroll,
-    .chat-walkthrough-body .mq-math-display
-  ) {
+  :where(*) {
     scrollbar-width: thin;
     scrollbar-color: rgba(15, 23, 42, 0.18) transparent;
   }

@@ -72,8 +72,26 @@ body .chat-window .chat-wc-btn[aria-pressed="true"] { background:#F5F0FF!importa
 body .chat-window .chat-wc-close:hover { background:#FFF1EE!important; color:#C43939!important; }
 
 body .chat-window .chat-body {
-  padding:16px 16px 92px; min-height:0; gap:12px; background:#fff;
+  padding:16px 16px 124px; min-height:0; gap:12px; background:#fff;
   overscroll-behavior:contain; overflow-x:hidden!important;
+}
+body .chat-window .chat-body > .chat-msg-wrap,
+body .chat-window .chat-body > .chat-hint-wrap,
+body .chat-window .chat-body > .chat-walkthrough-wrap,
+body .chat-window .chat-body > .chat-typing-wrap {
+  flex-shrink:0;
+  transition:opacity 110ms ease;
+}
+body .chat-window .chat-body > .chat-msg-wrap.chat-hint-wrap,
+body .chat-window .chat-body > .chat-msg-wrap.chat-walkthrough-wrap {
+  align-self:stretch;
+  width:100%;
+  max-width:100%!important;
+  padding-bottom:0!important;
+  margin-bottom:0!important;
+}
+body .chat-window .chat-body > .chat-msg-math-pending {
+  opacity:0;
 }
 body .chat-window .chat-body::-webkit-scrollbar { width:6px; height:6px; }
 body .chat-window .chat-body::-webkit-scrollbar-button { display:none; width:0; height:0; }
@@ -94,10 +112,13 @@ body .chat-window .chat-msg.user {
 }
 body .chat-window .chat-copy-btn { color:rgba(0,0,0,0.45); font-size:11px; }
 
+.chat-walkthrough-wrap {
+  width:100%; max-width:100%; flex-shrink:0;
+}
 .chat-walkthrough-card {
   background:#FAFBFC; border:1px solid #EAEDF1; border-radius:16px;
   padding:14px 16px; display:flex; flex-direction:column; gap:10px; color:#140404;
-  width:100%; min-width:0; max-width:100%; overflow:hidden; box-sizing:border-box;
+  width:100%; min-width:0; max-width:100%; flex-shrink:0; overflow:hidden; box-sizing:border-box;
 }
 .chat-walkthrough-head {
   display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:8px; border-bottom:1px solid #ECEEF2; flex-wrap:wrap; min-width:0;
@@ -126,7 +147,7 @@ body .chat-window .chat-copy-btn { color:rgba(0,0,0,0.45); font-size:11px; }
 
 /* Warm-gold progressive Hint card inside Januda Ayya */
 .chat-hint-wrap {
-  display:grid; gap:7px; margin:2px 0;
+  display:grid; gap:7px; margin:2px 0; flex-shrink:0; width:100%; max-width:100%;
 }
 .chat-hint-kicker {
   display:inline-flex; align-items:center; gap:6px; padding-left:2px;
@@ -211,6 +232,7 @@ body .chat-window .chat-copy-btn { color:rgba(0,0,0,0.45); font-size:11px; }
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
   font:500 12.5px/18px 'Mora Inter',Arial,sans-serif; color:#8a4f08;
 }
+.chat-hint-foot[hidden] { display:none!important; }
 .chat-hint-foot {
   display:flex; align-items:center; justify-content:space-between; gap:10px;
   padding:9px 13px; background:#fffdf6; border-top:1px solid #f5ebc8;
@@ -284,7 +306,7 @@ body .chat-window button:focus-visible,body .chat-window input:focus-visible { o
   body[data-module-library=true] .chat-toggle.mora-mascot-launcher { bottom:calc(88px + env(safe-area-inset-bottom,0px))!important; }
   body .chat-window { width:calc(100vw - 24px); max-width:calc(100vw - 24px); right:12px; bottom:calc(94px + env(safe-area-inset-bottom,0px)); height:min(500px,calc(100dvh - 170px)); max-height:calc(100dvh - 170px); }
   body[data-module-library=true] .chat-window { bottom:calc(160px + env(safe-area-inset-bottom,0px)); height:min(500px,calc(100dvh - 240px)); max-height:calc(100dvh - 240px); }
-  body .chat-window .chat-body { padding:14px 14px 80px; }
+  body .chat-window .chat-body { padding:14px 14px 96px; }
   body .chat-window .chat-input-area { padding:10px 12px 6px; }
   .chat-quick-chips { padding:8px 100px 6px 12px; }
 }
