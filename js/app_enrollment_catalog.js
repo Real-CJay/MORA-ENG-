@@ -90,7 +90,9 @@
       values.map(value=>`<button type="button" ${attribute}="${escape(value.id)}" aria-pressed="${value.id===selected}">${escape(value.label)}</button>`).join('')+'</div>';
     const departmentChoices=data.departments.length
       ? choices(data.departments,data.departmentId,'data-enrollment-department','Choose a department')
-      : `<p role="status">${data.status?.loading?'Loading published departments…':'No published department catalog is available yet.'}</p>`;
+      : (data.status?.loading
+          ? '<div class="mora-skel-stack" aria-busy="true"><p class="study-menu-status" role="status">Loading published departments…</p><div class="mora-skel-card is-sm" aria-hidden="true"></div></div>'
+          : '<p role="status">No published department catalog is available yet.</p>');
     const groups=data.departmentId
       ? `<div class="lp-section"><h2 class="lp-section-title">${escape(data.departments.find(d=>d.id===data.departmentId)?.label)}</h2>
           ${choices(data.semesters,data.semesterId,'data-enrollment-semester','All semesters')}
@@ -228,7 +230,8 @@
         toggle:`data-enrollment-semester="${escape(semester.id)}" aria-pressed="${open}"`,actions:open?join:'',body:open?content:''});
     }).join('');
     const published = ['server','cache'].includes(data.status?.source);
-    const curriculumNotice = data.status?.loading&&!published?'<p role="status">Loading published curriculum…</p>':
+    const curriculumNotice = data.status?.loading&&!published
+      ? '<div class="mora-skel-stack" aria-busy="true"><p class="study-menu-status" role="status">Loading published curriculum…</p><div class="mora-skel-card" aria-hidden="true"></div><div class="mora-skel-card is-sm" aria-hidden="true"></div></div>':
       !published||data.status?.error?`<div class="mora-fallback"><span class="mora-status-icon" aria-hidden="true"></span>
         <span class="mora-status-copy" role="status">${cards?'Showing available offline curriculum.':'Published curriculum is unavailable.'}</span>
         <button type="button" data-catalog-curriculum-retry>Retry curriculum</button></div>`:'';

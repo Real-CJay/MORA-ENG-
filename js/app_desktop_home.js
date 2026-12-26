@@ -6,7 +6,10 @@
   }[c]));
   const number = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)).toLocaleString() : '—';
   const placeholder = document.querySelector('#app > [data-home-loading]')?.outerHTML ||
-    '<section class="study-home study-home-skeleton" data-home-loading aria-busy="true"><p role="status">Loading Home…</p></section>';
+    '<section class="study-home study-home-skeleton" data-home-loading aria-busy="true">' +
+    '<p class="study-home-loading-status" role="status">Loading Home…</p>' +
+    '<div class="study-home-skeleton-greeting" aria-hidden="true"></div>' +
+    '<div class="study-home-grid" aria-hidden="true"><div></div><div></div></div></section>';
   const mounted = new WeakMap();
   const exploreArt = '<svg viewBox="0 0 96 96" fill="none" aria-hidden="true"><rect x="6" y="6" width="84" height="84" rx="24" fill="#eef2ff"/><path d="M33 32l5-10 32 9a7 7 0 0 1 5 9l-7 25" stroke="#7b90ee" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="21" y="36" width="44" height="39" rx="7" fill="white" stroke="#3b5bff" stroke-width="5"/><path d="m33 55 7 7 13-14" stroke="#3b5bff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   let ownerKey;
@@ -414,7 +417,7 @@
     if (guestLandingPromise) return guestLandingPromise;
     guestLandingPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/landing.min.js?v=303';
+      script.src = '/vendor/react-question/landing.min.js?v=304';
       script.async = true;
       script.onload = () => {
         if (window.MoraLanding?.mount) resolve(window.MoraLanding);

@@ -53,7 +53,10 @@
   }
 
   function ensureOverlay() {
-    if (overlayEl && overlayEl.isConnected) return overlayEl;
+    if (overlayEl && overlayEl.isConnected) {
+      overlayEl.classList.remove('is-exiting');
+      return overlayEl;
+    }
     const el = document.createElement('div');
     el.id = 'moraCelebrationOverlay';
     el.className = 'mora-celebration-overlay';
@@ -66,16 +69,30 @@
     return el;
   }
 
-  function hideAll() {
+  function hideAll(opts = {}) {
     ++overlayEpoch;
     clearAutoHide();
-    if (overlayEl) {
-      try { window.MoraCelebrations?.unmount?.(overlayEl); } catch (_) {}
-      overlayEl.remove();
-      overlayEl = null;
-    }
+    const el = overlayEl;
+    overlayEl = null;
     delete document.body.dataset.celebrationOpen;
     if (typeof state !== 'undefined') state.clockReady?.();
+    if (!el) return;
+    const smoothFade = Boolean(opts && opts.fade && interactiveBrowser() && !reducedMotion());
+    if (smoothFade && el.isConnected) {
+      el.classList.add('is-exiting');
+      let cleaned = false;
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        try { window.MoraCelebrations?.unmount?.(el); } catch (_) {}
+        el.remove();
+      };
+      el.addEventListener('transitionend', cleanup, { once: true });
+      setTimeout(cleanup, 260);
+      return;
+    }
+    try { window.MoraCelebrations?.unmount?.(el); } catch (_) {}
+    el.remove();
   }
 
   function showLoadingOverlay(options = {}) {
@@ -92,7 +109,7 @@
       if (finished || epoch !== overlayEpoch) return;
       finished = true;
       clearAutoHide();
-      if (epoch === overlayEpoch) hideAll();
+      if (epoch === overlayEpoch) hideAll({ fade: true });
       if (typeof options.onComplete === 'function') options.onComplete();
     };
 
@@ -196,18 +213,18 @@
     const wrapped = {
       ...props,
       onFinishToReview: () => {
-        hideAll();
+        hideAll({ fade: true });
         if (typeof props.onFinishToReview === 'function') props.onFinishToReview();
       },
       onBackToModule: props.onBackToModule
         ? () => {
-            hideAll();
+            hideAll({ fade: true });
             props.onBackToModule();
           }
         : undefined,
       onReplayQuiz: props.onReplayQuiz
         ? () => {
-            hideAll();
+            hideAll({ fade: true });
             props.onReplayQuiz();
           }
         : undefined
@@ -231,7 +248,7 @@
       api.mountBadgeReveal(host, {
         ...props,
         onClose: () => {
-          hideAll();
+          hideAll({ fade: true });
           if (typeof props.onClose === 'function') props.onClose();
         }
       });

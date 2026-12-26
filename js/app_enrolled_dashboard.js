@@ -68,15 +68,18 @@
     const retry = '<button type="button" class="btn-home" data-dashboard-enrollment-retry>Retry</button>';
     const frame = body => `<div class="modules-page enrolled-dashboard"><div class="modules-intro modules-title-row"><h1>My Modules</h1>
       ${browse}</div>${body}</div>`;
+    const skeletonCards = msg => `<div class="mora-skel-stack" aria-busy="true"><p class="study-menu-status" role="status">${escape(msg)}</p><div class="mora-skel-card" aria-hidden="true"></div><div class="mora-skel-card is-sm" aria-hidden="true"></div></div>`;
     if (enrollment?.status === 'guest') return frame('<div class="lp-empty"><h2>Sign in to view your modules</h2><p>You can browse and practice free quizzes as a guest.</p><div class="lp-action-row"><button type="button" class="btn-home" data-dashboard-sign-in>Sign in</button></div></div>');
-    if (!enrollment || ['idle','loading'].includes(enrollment.status)) return frame('<p role="status">Loading your enrolled modules…</p>');
+    if (!enrollment || ['idle','loading'].includes(enrollment.status)) return frame(skeletonCards('Loading your enrolled modules…'));
     if (enrollment.status !== 'ready') return frame(`<div class="mora-recovery-card"><span class="mora-status-icon" aria-hidden="true"></span><h2>Could not load your modules</h2><p role="status">${escape(enrollment.error || 'Please retry when you are online.')}</p><div class="lp-action-row">${retry}</div></div>`);
     if(semesterEnrollment){
-      if(semesterEnrollment.status!=='ready')return frame(`<p role="status">${escape(semesterEnrollment.error||'Loading your semesters…')} <button type="button" data-semester-retry>Retry</button></p>`);
+      if(semesterEnrollment.status!=='ready')return frame(semesterEnrollment.error
+        ? `<p role="status">${escape(semesterEnrollment.error)} <button type="button" data-semester-retry>Retry</button></p>`
+        : skeletonCards('Loading your semesters…'));
       const catalogStatus=source.getStatus?.();
       const curriculumActions='<div class="lp-action-row"><button type="button" class="btn-home" data-dashboard-curriculum-retry>Retry curriculum</button></div>';
       if(!['server','cache'].includes(catalogStatus?.source))return frame(catalogStatus?.loading
-        ? '<p role="status">Loading published curriculum…</p>'
+        ? skeletonCards('Loading published curriculum…')
         : '<p role="status">Published curriculum is unavailable.</p>'+curriculumActions);
       const groups=source.getSemesters().filter(s=>s.active!==false&&semesterEnrollment.ids.includes(s.id));
       if(!groups.length)return frame(semesterEnrollment.ids.length

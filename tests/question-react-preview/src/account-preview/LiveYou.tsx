@@ -356,7 +356,11 @@ function LazyMoraSettings(props: MoraSettingsProps) {
           </button>
         </div>
       ) : (
-        <p role="status">Loading settings…</p>
+        <div className="space-y-4" aria-busy="true">
+          <p role="status" className="sr-only">Loading settings…</p>
+          <div className="you-loading-shape h-28 rounded-3xl" aria-hidden="true" />
+          <div className="you-loading-shape h-24 rounded-3xl" aria-hidden="true" />
+        </div>
       )}
     </div>
   );
@@ -893,7 +897,10 @@ export function LiveYou(props: LiveYouProps) {
                                   <span className="font-medium text-[rgba(20,4,4,0.45)]">/{total} covered</span>
                                 </>
                               ) : (
-                                <span className="font-medium text-[rgba(20,4,4,0.45)]">Loading…</span>
+                                <span className="inline-block align-middle">
+                                  <span className="sr-only">Loading coverage…</span>
+                                  <span className="you-loading-shape inline-block h-3.5 w-20 rounded-full align-middle" aria-hidden="true" />
+                                </span>
                               )}
                             </span>
                             {cov ? (

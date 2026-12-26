@@ -631,10 +631,107 @@ body #app:has(>[data-study-loading]) { max-width:none; margin:0; padding:0; }
   font:400 16px/24px 'Mora Inter',Arial,sans-serif;
 }
 .study-menu-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+@keyframes moraSkeletonPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.52; }
+}
 :root { --mora-loading-fill:#f0f0f1; }
-.study-menu-title-placeholder,.study-menu-card-placeholder { background:var(--mora-loading-fill); border-radius:20px; }
-.study-menu-title-placeholder { width:min(240px,65%); height:40px; margin-bottom:80px; }
-.study-menu-card-placeholder { min-height:124px; margin-bottom:24px; }
+.study-menu-title-placeholder,.study-menu-card-placeholder {
+  background:var(--mora-loading-fill);
+  border-radius:24px;
+  animation:moraSkeletonPulse 1.6s ease-in-out infinite;
+}
+.study-menu-title-placeholder { width:min(240px,65%); height:36px; border-radius:999px; margin-bottom:44px; }
+.study-menu-card-placeholder { min-height:176px; margin-bottom:24px; }
+.study-menu-card-placeholder + .study-menu-card-placeholder { min-height:132px; }
+
+/* Global Card-Skeleton Loading Blocks (SS 1 Rounded Soft Card System) */
+.mora-skel-stack {
+  display:flex;
+  flex-direction:column;
+  gap:20px;
+  width:100%;
+  padding:8px 0 24px;
+}
+.mora-skel-card {
+  width:100%;
+  min-height:176px;
+  border-radius:24px;
+  background:var(--mora-loading-fill, #f0f0f1);
+  animation:moraSkeletonPulse 1.6s ease-in-out infinite;
+}
+.mora-skel-card.is-sm {
+  min-height:128px;
+}
+.mora-skel-q {
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  width:100%;
+  padding:6px 0 12px;
+}
+.mora-skel-q-badges {
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.mora-skel-q-badges > span {
+  display:inline-block;
+  height:24px;
+  width:52px;
+  border-radius:999px;
+  background:var(--mora-loading-fill, #f0f0f1);
+  animation:moraSkeletonPulse 1.6s ease-in-out infinite;
+}
+.mora-skel-q-badges > span:nth-child(2) { width:118px; }
+.mora-skel-q-badges > span:nth-child(3) { width:84px; }
+.mora-skel-q-stem {
+  height:22px;
+  width:88%;
+  border-radius:12px;
+  background:var(--mora-loading-fill, #f0f0f1);
+  animation:moraSkeletonPulse 1.6s ease-in-out infinite;
+}
+.mora-skel-q-stem.is-short {
+  width:54%;
+  margin-bottom:6px;
+}
+.mora-skel-q-opts {
+  display:grid;
+  grid-template-columns:repeat(2, minmax(0, 1fr));
+  gap:10px;
+}
+@media (max-width: 639px) {
+  .mora-skel-q-opts {
+    grid-template-columns:1fr;
+  }
+}
+.mora-skel-q-opts > div {
+  height:52px;
+  border-radius:14px;
+  background:var(--mora-loading-fill, #f0f0f1);
+  animation:moraSkeletonPulse 1.6s ease-in-out infinite;
+}
+.study-home-skeleton-greeting,
+.study-home-skeleton .study-home-grid > div,
+.study-home-skeleton-semester,
+.home-topics-skeleton {
+  animation:moraSkeletonPulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-menu-title-placeholder,
+  .study-menu-card-placeholder,
+  .mora-skel-card,
+  .mora-skel-q-badges > span,
+  .mora-skel-q-stem,
+  .mora-skel-q-opts > div,
+  .study-home-skeleton-greeting,
+  .study-home-skeleton .study-home-grid > div,
+  .study-home-skeleton-semester,
+  .home-topics-skeleton {
+    animation:none!important;
+  }
+}
 :is([data-study-loading=modules],[data-module-library=true] .study-menu-load-error) { padding-top:40px; }
 [data-study-loading=modules] .study-menu-title-placeholder { margin-bottom:32px; }
 :is(html[data-study-startup=topic] body,body[data-study-menu=topic],body[data-study-entry-loading]) .study-menu-loading { max-width:900px; }
@@ -3969,6 +4066,19 @@ body[data-guest-landing="true"] #app {
   z-index: 950;
   background: #ffffff;
   overflow: hidden;
+  opacity: 1;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: moraBackdropIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mora-celebration-overlay.is-exiting {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mora-celebration-overlay {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 body[data-celebration-open="true"] {
   overflow: hidden !important;
@@ -4856,8 +4966,8 @@ html body #app .mora-unified-exam .mora-player-tag-hard {
   box-shadow: none !important;
   transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
-:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player .opt-btn:hover:not(:disabled),
-:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option:hover:not(:has(input:disabled)) {
+:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player .opt-btn:hover:not(:disabled):not(.demo-selected):not(.correct):not(.wrong),
+:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option:hover:not(:has(input:disabled)):not(:has(input:checked)):not([data-verdict]) {
   border-color: #A1A1AA !important;
   background: #FAFAFB !important;
 }
@@ -4869,10 +4979,13 @@ html body #app .mora-unified-exam .mora-player-tag-hard {
   border: 1px solid #E4E4E7 !important;
   background: #FAFAFB !important;
   color: #52525B !important;
+  box-shadow: none !important;
   font: 600 12.5px/1 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
 }
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player .opt-btn.demo-selected,
-:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option:has(input:checked):not([data-verdict]) {
+:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player .opt-btn.demo-selected:hover:not(:disabled),
+:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option:has(input:checked):not([data-verdict]),
+:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option:has(input:checked):not([data-verdict]):hover {
   background: var(--mora-select-bg, #F5F0FF) !important;
   border-color: var(--mora-select-accent, #7C3AED) !important;
   box-shadow: inset 0 0 0 1px var(--mora-select-accent, #7C3AED) !important;
@@ -4882,6 +4995,7 @@ html body #app .mora-unified-exam .mora-player-tag-hard {
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option:has(input:checked):not([data-verdict]) .mq-option-marker {
   background: var(--mora-select-accent, #7C3AED) !important;
   border-color: var(--mora-select-accent, #7C3AED) !important;
+  box-shadow: none !important;
   color: #FFFFFF !important;
 }
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player .opt-btn.correct,
@@ -4890,12 +5004,15 @@ html body #app .mora-unified-exam .mora-player-tag-hard {
   border-color: #22C55E !important;
   box-shadow: inset 0 0 0 1px #22C55E !important;
   color: #14532D !important;
+  transition: none !important;
 }
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player .opt-btn.correct .opt-letter,
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option[data-verdict="correct"] .mq-option-marker {
   background: #16A34A !important;
   border-color: #16A34A !important;
+  box-shadow: none !important;
   color: #FFFFFF !important;
+  transition: none !important;
 }
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player .opt-btn.wrong,
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option[data-verdict="incorrect"] {
@@ -4903,12 +5020,15 @@ html body #app .mora-unified-exam .mora-player-tag-hard {
   border-color: #F59E0B !important;
   box-shadow: inset 0 0 0 1px #F59E0B !important;
   color: #78350F !important;
+  transition: none !important;
 }
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player .opt-btn.wrong .opt-letter,
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option[data-verdict="incorrect"] .mq-option-marker {
   background: #F59E0B !important;
   border-color: #F59E0B !important;
+  box-shadow: none !important;
   color: #FFFFFF !important;
+  transition: none !important;
 }
 html body #app .mora-unified-exam .exam-opt,
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-option {
@@ -4918,9 +5038,10 @@ html body #app .mora-unified-exam .exam-opt,
   color: #27272A !important;
   font: 400 14px/1.44 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
   box-shadow: none !important;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
-html body #app .mora-unified-exam .exam-opt:hover:not(:disabled),
-:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-option:hover {
+html body #app .mora-unified-exam .exam-opt:hover:not(:disabled):not(.exam-selected),
+:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-option:hover:not(:has(> input:checked)) {
   border-color: #A1A1AA !important;
   background: #FAFAFB !important;
 }
@@ -4929,9 +5050,12 @@ html body #app .mora-unified-exam .exam-opt-letter,
   border: 1px solid #E4E4E7 !important;
   background: #FAFAFB !important;
   color: #52525B !important;
+  box-shadow: none !important;
 }
 html body #app .mora-unified-exam .exam-opt.exam-selected,
-:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-option:has(> input:checked) {
+html body #app .mora-unified-exam .exam-opt.exam-selected:hover:not(:disabled),
+:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-option:has(> input:checked),
+:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-option:has(> input:checked):hover {
   background: var(--mora-select-bg, #F5F0FF) !important;
   border-color: var(--mora-select-accent, #7C3AED) !important;
   box-shadow: inset 0 0 0 1px var(--mora-select-accent, #7C3AED) !important;
@@ -4948,6 +5072,7 @@ html body #app .mora-unified-exam .exam-opt-letter.sel,
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-option:has(> input:checked) .mq-option-marker {
   background: var(--mora-select-accent, #7C3AED) !important;
   border-color: var(--mora-select-accent, #7C3AED) !important;
+  box-shadow: none !important;
   color: #FFFFFF !important;
 }
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-option-body,
@@ -7515,6 +7640,14 @@ body.mora-session #app,
   }
 }
 
+.guest-auth-overlay {
+  animation: moraBackdropIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.guest-auth-overlay > div,
+.guest-auth-overlay > .guest-auth-card {
+  animation: moraModalPop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   #app .mora-unified-player .mora-practice-card,
   #app .mora-unified-player .mora-inline-solution-card,
@@ -7522,6 +7655,9 @@ body.mora-session #app,
   .mora-qmap-popover,
   .mora-qmap-bar-seg,
   .mora-qmap-tile,
+  .guest-auth-overlay,
+  .guest-auth-overlay > div,
+  .guest-auth-overlay > .guest-auth-card,
   body.mora-session[data-desktop-app="true"] #app {
     transition: none !important;
     animation: none !important;

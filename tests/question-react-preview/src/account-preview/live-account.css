@@ -68,8 +68,17 @@ body {
   border-color: rgba(116, 145, 255, 0.18);
 }
 
+@keyframes youSkeletonPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.52; }
+}
+
 .you-loading-shape {
   background: var(--mora-loading-fill, #f0f0f1);
+  animation: youSkeletonPulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .you-loading-shape { animation: none; }
 }
 
 .you-status { display:flex; align-items:center; gap:10px; margin-top:12px; padding:9px 12px; min-height:48px; border:1px solid #e5e5e5; border-radius:20px; background:#f8f8f8; font-size:13px; line-height:1.45; }

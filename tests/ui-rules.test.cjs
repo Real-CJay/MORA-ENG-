@@ -353,11 +353,38 @@ test('Permanent Rule: Smooth bidirectional Practice card transitions, popover z-
 
   // 4. Question header uses black minimalist Q# pill, selected options use module-button CSS variables, exam active tab is white
   assert.match(desktopCss, /\.mora-player-tag-qnum,\s*html\s+body\s+#app\s+\.mora-unified-exam\s+\.exam-q-num\s*\{[^}]*background\s*:\s*#140404/s, 'Question Q# pill must use solid black #140404 minimalist style');
-  assert.match(desktopCss, /mq-option:has\(input:checked\):not\(\[data-verdict\]\)\s*\{[^}]*var\(--mora-select-bg/s, 'Practice selected options must use --mora-select-bg module button color');
-  assert.match(desktopCss, /mq-option:has\(>\s*input:checked\)\s*\{[^}]*var\(--mora-select-bg/s, 'Exam selected options must use --mora-select-bg module button color');
+  assert.match(desktopCss, /mq-option:has\(input:checked\):not\(\[data-verdict\]\)[^{]*\{[^}]*var\(--mora-select-bg/s, 'Practice selected options must use --mora-select-bg module button color');
+  assert.match(desktopCss, /mq-option:has\(>\s*input:checked\)[^{]*\{[^}]*var\(--mora-select-bg/s, 'Exam selected options must use --mora-select-bg module button color');
   assert.match(desktopCss, /\.mora-exam-page-tab\[data-active="true"\]\s*\{[^}]*background\s*:\s*#FFFFFF/s, 'Active Exam mode page tab must be white #FFFFFF');
 
   // 5. Mode picker modal does not render the unwanted .mora-mode-modal-pill badge
   const modeModalFn = appSrc.slice(appSrc.indexOf('function showModePickerModal('), appSrc.indexOf('function _closeModePickerModal('));
   assert.doesNotMatch(modeModalFn, /mora-mode-modal-pill/, 'showModePickerModal must not render the unwanted .mora-mode-modal-pill badge');
+
+  // 6. Global smooth screen transitions & loading overlay fade-out (never animation:none outside prefers-reduced-motion)
+  const shellCssNoReduced = shellCss.replace(/@media\s*\(prefers-reduced-motion\s*:\s*reduce\)\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g, '');
+  assert.doesNotMatch(shellCssNoReduced, /#app\.app-view-enter\s*\{\s*animation\s*:\s*none\b/, 'desktop_shell.css must not disable #app.app-view-enter screen transitions');
+  assert.match(shellCss, /body:not\(\.mora-session\)\s+#app\.app-view-enter\s*\{\s*animation\s*:\s*moraScreenEnter/, 'desktop_shell.css must animate non-session screen transitions smoothly');
+  assert.match(shellCss, /body\.mora-session\s+#app\.app-view-enter\s*\{\s*animation\s*:\s*moraScreenFade/, 'desktop_shell.css must animate session screen transitions smoothly');
+  assert.match(desktopCss, /\.mora-celebration-overlay\.is-exiting\s*\{[^}]*opacity\s*:\s*0/s, '.mora-celebration-overlay must fade out smoothly via .is-exiting');
+  const celebSrc = fs.readFileSync(path.join(ROOT, 'js', 'app_celebrations.js'), 'utf8');
+  assert.match(celebSrc, /is-exiting/, 'app_celebrations.js must fade overlays out via .is-exiting before removing');
+
+  // 7. Simultaneous Check verdict reveal, hover never turns selected options white, and legacy letter boxes have zero glossy bevel
+  assert.match(desktopCss, /\.opt-btn:hover:not\(:disabled\):not\(\.demo-selected\):not\(\.correct\):not\(\.wrong\)/, 'Legacy Practice hover must exclude selected/graded options');
+  assert.match(desktopCss, /\.exam-opt:hover:not\(:disabled\):not\(\.exam-selected\)/, 'Legacy Exam hover must exclude selected options');
+  assert.match(desktopCss, /\.mq-option:hover:not\(:has\(>\s*input:checked\)\)/, 'V2 Exam hover must exclude selected options');
+  assert.match(desktopCss, /\.opt-btn\s+\.opt-letter,\s*:is\([^)]+\)\s+#app\s+\.mora-unified-player\s+#v2-question-host\s+\.mq-option-marker\s*\{[^}]*box-shadow\s*:\s*none\s*!important/s, 'Legacy .opt-letter and V2 .mq-option-marker must both clear box-shadow');
+  assert.match(desktopCss, /\.exam-opt-letter,\s*:is\([^)]+\)\s+#app\s+\.mora-unified-exam\s+\.mora-v2-exam-host\s+\.mq-option-marker\s*\{[^}]*box-shadow\s*:\s*none\s*!important/s, 'Legacy .exam-opt-letter and V2 exam marker must both clear box-shadow');
+  assert.match(desktopCss, /\.mq-option\[data-verdict="correct"\]\s*\{[^}]*transition\s*:\s*none\s*!important/s, 'Check verdict correct option must paint atomically without staggered transition lag');
+  assert.match(desktopCss, /\.mq-option\[data-verdict="incorrect"\]\s*\{[^}]*transition\s*:\s*none\s*!important/s, 'Check verdict incorrect option must paint atomically without staggered transition lag');
+
+  // 8. Global Card-Skeleton Loading (zero visible raw text Loading... placeholders in enrolled dashboard, catalog, question hosts, and LiveYou settings)
+  const dashSrc = fs.readFileSync(path.join(ROOT, 'js', 'app_enrolled_dashboard.js'), 'utf8');
+  const catSrc = fs.readFileSync(path.join(ROOT, 'js', 'app_enrollment_catalog.js'), 'utf8');
+  const youSrc = fs.readFileSync(path.join(ROOT, 'tests', 'question-react-preview', 'src', 'account-preview', 'LiveYou.tsx'), 'utf8');
+  assert.match(dashSrc, /mora-skel-stack/, 'app_enrolled_dashboard.js must render rounded card skeletons while loading');
+  assert.match(catSrc, /mora-skel-stack/, 'app_enrollment_catalog.js must render rounded card skeletons while loading');
+  assert.match(appSrc, /renderQuestionSkeletonHtml\(/, 'quiz_app.js must render rounded question skeletons instead of raw Loading text');
+  assert.doesNotMatch(youSrc, /<p role="status">Loading settings…<\/p>/, 'LiveYou.tsx settings loader must render card skeletons with sr-only status');
 });
