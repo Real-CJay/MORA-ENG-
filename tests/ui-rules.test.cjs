@@ -440,4 +440,22 @@ test('Permanent Rule: Smooth bidirectional Practice card transitions, popover z-
   assert.ok(homeSrc.includes(`landing.min.js?v=${swVer}`), 'app_desktop_home.js landing.min.js URL must match PRECACHE_ASSET_VERSION');
   assert.ok(uploadSrc.includes(`question_renderer.js?v=${swVer}`), 'app_content_upload.js question_renderer.js URL must match PRECACHE_ASSET_VERSION');
   assert.ok(rendererSrc.includes(`PLAYGROUND_ASSET_VERSION = '${swVer}'`), 'question_renderer.js PLAYGROUND_ASSET_VERSION must match PRECACHE_ASSET_VERSION');
+
+  // 11. Zero legacy-over-V2 bleed: unified responsive V2 modals, clean focus rings, and V2 Results Review parity
+  const quizStyleCss = fs.readFileSync(path.join(ROOT, 'quiz_style.css'), 'utf8');
+  assert.doesNotMatch(desktopCss, /button:focus-visible[^{]*\{[^}]*#4e60f7/i, 'desktop_ui.css must not use legacy #4e60f7 blue focus outline on buttons');
+  assert.doesNotMatch(shellCss, /#desktopSessionNav\s+button:focus-visible[^}]*#4e60f7/i, 'desktop_shell.css must not use legacy #4e60f7 blue focus outline on session buttons');
+  assert.doesNotMatch(desktopCss, /\.mq-option:has\(:focus-visible\)\s*\{[^}]*#7340c5/i, 'V2 .mq-option focus ring must use module accent rather than hardcoded purple #7340c5');
+  assert.doesNotMatch(quizStyleCss, /\.mq-option:focus-within\s*\{\s*outline\s*:\s*2px/i, 'quiz_style.css must not apply :focus-within blue ring on mouse-clicked V2 options');
+  assert.match(desktopCss, /\[data-mora-suppress-ring="1"\]:focus-visible\s*\{\s*outline\s*:\s*none\s*!important/i, 'Pointer-triggered initial modal/menu focus must suppress focus-visible ring');
+  assert.match(desktopCss, /\.guest-auth-overlay\s+\.mora-exit-modal\s*\{/, 'Unified .mora-exit-modal rules must apply to all V2 dialogs on both desktop and mobile (not only #routeLeaveQuizPrompt)');
+  assert.doesNotMatch(desktopCss, /\.mora-exit-actions\s+\.primary\s*\{[^}]*box-shadow\s*:\s*0\s+3px\s+0/i, 'Unified V2 modal primary CTA must be flat without a colliding 3px lip shadow');
+  assert.doesNotMatch(desktopCss, /#app\s+:is\(\.mq-question-body,\.mq-stimulus\)>\.mq-math-display\s*\{[^}]*background\s*:\s*#fff/i, 'Dead flat-white .mq-math-display override must be removed so V2 Results Review uses #F8F8F8 boxes');
+  assert.match(desktopCss, /#app\s+\.v2-review-question\s+\[data-mora-block-render\]\s+\.mq-option\s*>\s*input\s*\{[^}]*opacity\s*:\s*0/s, 'V2 Results Review must hide raw browser radio/checkbox inputs');
+  const submitExamFn = appSrc.slice(appSrc.indexOf('function submitExamConfirm('), appSrc.indexOf('function snapshotPreQuizCelebrationBaseline('));
+  assert.match(submitExamFn, /mora-exit-modal/, '#examSubmitDlg must use unified .mora-exit-modal styling');
+  assert.doesNotMatch(submitExamFn, /#8090c8|class="auth-close"/, '#examSubmitDlg must not retain legacy #8090c8 or .auth-close markup');
+  const shortcutsFn = appSrc.slice(appSrc.indexOf('function showShortcutsPanel('), appSrc.indexOf('window.showShortcutsPanel ='));
+  assert.match(shortcutsFn, /mora-shortcuts-modal/, '#shortcutsPanel must use unified .mora-shortcuts-modal styling');
+  assert.doesNotMatch(shortcutsFn, /class="auth-close"/, '#shortcutsPanel must not retain legacy .auth-close markup');
 });

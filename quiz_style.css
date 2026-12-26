@@ -6267,7 +6267,8 @@ html[data-theme="light"] [data-mora-block-render] .mq-stimulus .mq-math-display 
 [data-mora-block-render] .mq-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 [data-mora-block-render] .mq-option { display:grid; grid-template-columns:auto 32px minmax(0,1fr); align-items:start; gap:10px; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--surface2); cursor:pointer; min-width:0; }
 [data-mora-block-render] .mq-option:has(input:checked) { border-color:var(--accent-light); background:color-mix(in srgb, var(--surface2) 88%, var(--accent-light) 12%); }
-[data-mora-block-render] .mq-option:focus-within { outline:2px solid var(--accent-light); outline-offset:2px; }
+[data-mora-block-render] .mq-option:focus-within { outline:none; }
+[data-mora-block-render] .mq-option:has(:focus-visible) { outline:2px solid var(--mora-select-accent, #140404); outline-offset:2px; }
 [data-mora-block-render] .mq-option input { margin:8px 0 0; }
 [data-mora-block-render] .mq-option-marker { display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--surface); color:var(--text); font-weight:700; }
 [data-mora-block-render] .mq-option-body { min-width:0; overflow-wrap:anywhere; }

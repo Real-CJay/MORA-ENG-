@@ -1156,33 +1156,36 @@ function next() {
 
 // ── Keyboard Shortcuts ────────────────────────────────────────────────────────
 const SHORTCUTS = [
-  { keys: ['1','2','3',' …'],  desc: 'Select answer option (matches option count)' },
-  { keys: ['Enter'],           desc: 'Submit / next question' },
-  { keys: ['Backspace'],       desc: 'Go back one question (if unanswered)' },
+  { keys: ['1','2','3',' …'],  desc: 'Select answer option' },
+  { keys: ['←','→'],           desc: 'Previous / next question' },
+  { keys: ['Enter'],           desc: 'Check / next question' },
+  { keys: ['Backspace'],       desc: 'Go back one question' },
   { keys: ['Space'],           desc: 'Pause / resume timer' },
   { keys: ['F'],               desc: 'Flag / unflag current question' },
   { keys: ['Alt+H'],           desc: 'Go to home screen' },
-  { keys: ['Esc'],             desc: 'Quit quiz / close overlay' },
+  { keys: ['Esc'],             desc: 'Close overlay / quit quiz' },
   { keys: ['?'],               desc: 'Show this shortcuts panel' },
 ];
 
 function showShortcutsPanel() {
   document.getElementById('shortcutsPanel')?.remove();
+  const closeSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
   document.body.insertAdjacentHTML('beforeend', `
-    <div id="shortcutsPanel" class="guest-auth-overlay" onclick="if(event.target===this)document.getElementById('shortcutsPanel')?.remove()">
-      <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:20px;padding:1.6rem 1.5rem;max-width:360px;width:calc(100% - 2rem);position:relative;">
-        <button class="auth-close" onclick="document.getElementById('shortcutsPanel')?.remove()">×</button>
-        <div style="font-size:0.68rem;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:var(--accent-light);margin-bottom:1rem;">⌨ Keyboard Shortcuts</div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
+    <div id="shortcutsPanel" class="guest-auth-overlay" role="dialog" aria-modal="true" aria-labelledby="moraShortcutsTitle" onclick="if(event.target===this)document.getElementById('shortcutsPanel')?.remove()">
+      <div class="guest-auth-card mora-exit-modal mora-shortcuts-modal" onclick="event.stopPropagation()">
+        <button type="button" class="mora-modal-close" aria-label="Close" onclick="document.getElementById('shortcutsPanel')?.remove()">${closeSvg}</button>
+        <div class="mora-modal-kicker">Keyboard Shortcuts</div>
+        <h2 id="moraShortcutsTitle">Quick Controls</h2>
+        <div class="mora-shortcuts-list">
           ${SHORTCUTS.map(s => `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-              <span style="font-size:0.82rem;color:var(--text-muted);">${s.desc}</span>
-              <span style="display:flex;gap:4px;flex-shrink:0;">${s.keys.map(k =>
-                `<kbd style="background:var(--surface2);border:1px solid var(--border);border-radius:5px;font-family:'DM Mono',monospace;font-size:0.72rem;padding:2px 7px;color:var(--text);">${k}</kbd>`
-              ).join('<span style="color:var(--text-muted);font-size:0.7rem;align-self:center;">or</span>')}</span>
+            <div class="mora-shortcut-row">
+              <span class="mora-shortcut-desc">${s.desc}</span>
+              <span class="mora-shortcut-keys">${s.keys.map(k =>
+                `<kbd class="mora-kbd">${k}</kbd>`
+              ).join('<span class="mora-shortcut-sep">/</span>')}</span>
             </div>`).join('')}
         </div>
-        <p style="font-size:0.72rem;color:var(--text-muted);margin-top:1rem;text-align:center;">Shortcuts only active during a quiz</p>
+        <p class="mora-shortcuts-foot">Shortcuts are active during quizzes</p>
       </div>
     </div>
   `);
@@ -1192,6 +1195,25 @@ window.showShortcutsPanel = showShortcutsPanel;
 // Wire up global keyboard handler for quiz
 (function initQuizKeyboard() {
   const SHORTCUT_NUDGE_KEY = 'mora_shortcut_nudge_seen';
+  let lastInputWasKeyboard = false;
+  document.addEventListener('keydown', (e) => {
+    if (['Tab', 'Escape', 'Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      lastInputWasKeyboard = true;
+    }
+  }, true);
+  document.addEventListener('pointerdown', () => { lastInputWasKeyboard = false; }, true);
+  if (typeof window !== 'undefined') {
+    window._moraFocusModalControl = function (el) {
+      if (!el || typeof el.focus !== 'function') return;
+      if (!lastInputWasKeyboard && el.dataset) {
+        el.dataset.moraSuppressRing = '1';
+        const clear = () => { delete el.dataset.moraSuppressRing; };
+        el.addEventListener('blur', clear, { once: true });
+        el.addEventListener('keydown', (ev) => { if (ev.key === 'Tab') clear(); }, { once: true });
+      }
+      el.focus();
+    };
+  }
   document.addEventListener('keydown', (e) => {
     if (document.getElementById('appTutorialOverlay') || document.getElementById('profileTutorialOverlay') ||
         document.getElementById('janudaIntroModal') || document.getElementById('imgViewer')?.classList?.contains('is-open')) return;
@@ -1375,28 +1397,20 @@ function _maybeNudgeShortcuts() {
   const rangeLabel = maxOpt <= 1 ? '1' : `1–${maxOpt}`;
 
   function _kbd(t) {
-    return `<kbd style="background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-family:'DM Mono',monospace;font-size:0.72rem;color:var(--text);">${t}</kbd>`;
+    return `<kbd class="mora-kbd">${t}</kbd>`;
   }
 
   const toast = document.createElement('div');
-  toast.style.cssText = [
-    'position:fixed;bottom:5.5rem;left:50%;transform:translateX(-50%);',
-    'background:var(--surface2);border:1px solid var(--border);border-radius:12px;',
-    'padding:10px 18px;font-size:0.8rem;color:var(--text-muted);',
-    'z-index:9000;box-shadow:0 4px 24px rgba(0,0,0,0.35);',
-    'display:flex;align-items:center;gap:10px;white-space:nowrap;',
-    'animation:fadeInUp 0.35s ease;'
-  ].join('');
+  toast.id = 'moraShortcutToast';
+  toast.className = 'mora-shortcut-toast';
 
   toast.innerHTML = [
-    `⌨ ${_kbd(rangeLabel)} to answer`,
+    `${_kbd(rangeLabel)} to answer`,
     `${_kbd('Enter')} to submit / next`,
     `more at ${_kbd('?')}`,
-  ].join('<span style="color:var(--border-hover);margin:0 2px;">·</span>');
+  ].join('<span class="mora-shortcut-dot">·</span>');
 
   // Make it clickable to open the panel
-  toast.style.cursor = 'pointer';
-  toast.style.pointerEvents = 'auto';
   toast.title = 'Click to see all shortcuts';
   toast.addEventListener('click', () => { toast.remove(); showShortcutsPanel(); });
 
@@ -1870,26 +1884,28 @@ function submitExamConfirm() {
   const partial = progress?.totalPartial || 0;
   const blank = missing - partial;
   document.getElementById('examSubmitDlg')?.remove();
+  const closeSvg = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
   document.body.insertAdjacentHTML('beforeend', `
-    <div id="examSubmitDlg" class="guest-auth-overlay" role="dialog" aria-modal="true" aria-label="Submit exam" onclick="if(event.target===this)closeExamSubmitDialog()">
-      <div style="background:var(--surface);border:1.5px solid var(--border);border-radius:20px;padding:1.8rem 1.5rem;max-width:380px;width:calc(100% - 2rem);position:relative;">
-        <button class="auth-close" onclick="closeExamSubmitDialog()">×</button>
-        <div style="font-size:0.68rem;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#8090c8;margin-bottom:0.7rem;">Submit Exam</div>
-        <h2 style="font-size:1.05rem;margin-bottom:0.5rem;">
-          ${missing > 0 ? missing + ' question' + (missing > 1 ? 's' : '') + ' unanswered' : '✓ All questions answered'}
+    <div id="examSubmitDlg" class="guest-auth-overlay" role="dialog" aria-modal="true" aria-labelledby="moraExamSubmitTitle" onclick="if(event.target===this)closeExamSubmitDialog()">
+      <div class="guest-auth-card mora-exit-modal mora-exam-submit-modal" onclick="event.stopPropagation()">
+        <button type="button" class="mora-modal-close" aria-label="Close" onclick="closeExamSubmitDialog()">${closeSvg}</button>
+        <div class="mora-modal-kicker">Submit Exam</div>
+        <h2 id="moraExamSubmitTitle">
+          ${missing > 0 ? missing + ' question' + (missing > 1 ? 's' : '') + ' unanswered' : 'All questions answered'}
         </h2>
-        <p style="font-size:0.86rem;color:var(--text-muted);line-height:1.6;margin-bottom:1.2rem;">
-          ${blank ? blank + ' blank. ' : ''}${partial ? partial + ' incomplete. ' : ''}
-      Once submitted your answers are locked and the review is shown.
+        <p>
+          ${blank ? blank + ' blank. ' : ''}${partial ? partial + ' incomplete. ' : ''}Once submitted your answers are locked and the review is shown.
         </p>
-        <div class="guest-auth-actions">
+        <div class="guest-auth-actions mora-exit-actions">
           <button class="primary" onclick="document.getElementById('examSubmitDlg')?.remove();submitExamPaper()">Submit Paper</button>
-          <button class="guest-primary" onclick="closeExamSubmitDialog()">Keep going</button>
+          <button class="guest-primary mora-modal-secondary" onclick="closeExamSubmitDialog()">Keep going</button>
         </div>
       </div>
     </div>
   `);
-  document.getElementById('examSubmitDlg')?.querySelector?.('.guest-primary')?.focus?.();
+  const keepGoingBtn = document.getElementById('examSubmitDlg')?.querySelector?.('.guest-primary');
+  if (typeof window._moraFocusModalControl === 'function') window._moraFocusModalControl(keepGoingBtn);
+  else keepGoingBtn?.focus?.();
 }
 window.submitExamConfirm = submitExamConfirm;
 
@@ -2783,7 +2799,9 @@ function confirmPracticeSubmitWithSkipped(unansweredCount, firstSkippedIdx, onCo
       </div>
     </div>
   `);
-  document.getElementById('practiceSubmitSkippedPrompt')?.querySelector('button')?.focus();
+  const skipPrimaryBtn = document.getElementById('practiceSubmitSkippedPrompt')?.querySelector('button');
+  if (typeof window._moraFocusModalControl === 'function') window._moraFocusModalControl(skipPrimaryBtn);
+  else skipPrimaryBtn?.focus?.();
 }
 
 function requestFinishPracticeAttempt(examFlag = false) {
@@ -2833,7 +2851,9 @@ function confirmLeaveActiveQuiz() {
       </div>
     </div>
   `);
-  document.getElementById('routeLeaveQuizPrompt')?.querySelector?.('button')?.focus?.();
+  const leavePrimaryBtn = document.getElementById('routeLeaveQuizPrompt')?.querySelector?.('button');
+  if (typeof window._moraFocusModalControl === 'function') window._moraFocusModalControl(leavePrimaryBtn);
+  else leavePrimaryBtn?.focus?.();
 }
 
 function confirmRouteLeaveQuiz() {
@@ -3034,8 +3054,8 @@ function commitStudyMenu(app, layout, html, animateView = false) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=308'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=308') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=309'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=309') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -4290,8 +4310,8 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=308'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=308') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=309'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=309') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(err => {
       console.warn('[Mora] Failed to load results bundle:', err);
@@ -4305,8 +4325,8 @@ let _modulesPagesBundlePromise = null;
 function preloadModulesPagesBundle() {
   if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
   if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
-  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=308'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=308') : undefined)
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=309'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=309') : undefined)
     .then(() => window.MoraModulesPages || null)
     .catch(err => {
       console.warn('[Mora] Failed to load modules-pages bundle:', err);
@@ -4320,8 +4340,8 @@ let _onboardingTourBundlePromise = null;
 function preloadOnboardingTourBundle() {
   if (window.MoraOnboardingTour?.mount) return Promise.resolve(window.MoraOnboardingTour);
   if (_onboardingTourBundlePromise) return _onboardingTourBundlePromise;
-  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=308'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=308') : undefined)
+  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=309'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=309') : undefined)
     .then(() => window.MoraOnboardingTour || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-tour bundle:', err);
@@ -4335,8 +4355,8 @@ let _onboardingQuizBundlePromise = null;
 function preloadOnboardingQuizBundle() {
   if (window.MoraOnboardingQuiz?.mount) return Promise.resolve(window.MoraOnboardingQuiz);
   if (_onboardingQuizBundlePromise) return _onboardingQuizBundlePromise;
-  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=308'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=308') : undefined)
+  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=309'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=309') : undefined)
     .then(() => window.MoraOnboardingQuiz || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-quiz bundle:', err);
@@ -7385,7 +7405,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=308');
+    const renderer=await import('/js/question_renderer.js?v=309');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -11058,8 +11078,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=308'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=308') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=309'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=309') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -11222,7 +11242,7 @@ function hydrateV2ExamPage() {
 
   const rendererPromise = v2QuestionRenderer
     ? Promise.resolve(v2QuestionRenderer)
-    : import('/js/question_renderer.js?v=308').then(module => (v2QuestionRenderer = module));
+    : import('/js/question_renderer.js?v=309').then(module => (v2QuestionRenderer = module));
 
   // Hydrate sticky shared-reference hosts (2+ consecutive questions sharing a stimulus or single figure)
   const sharedHosts = document.querySelectorAll('#app .mora-v2-shared-ref-host[data-v2-shared-group]');
@@ -11654,7 +11674,7 @@ function hydrateV2Question() {
   else loadingTimer = setTimeout(paintLoading, 160);
 
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=308').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=309').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(id => resolveAsyncV2Asset(questionEntry, id))
   ])
     .then(([renderer, ...pairs]) => {
@@ -11747,7 +11767,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=308'),
+    Promise.all([import('/js/question_renderer.js?v=309'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

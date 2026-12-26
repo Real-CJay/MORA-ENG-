@@ -37,7 +37,9 @@
       if (!panel.hidden) return close(true);
       panel.hidden = false;
       toggle.setAttribute('aria-expanded', 'true');
-      panel.querySelector('button').focus();
+      const firstItem = panel.querySelector('button');
+      if (typeof window._moraFocusModalControl === 'function') window._moraFocusModalControl(firstItem);
+      else firstItem?.focus();
     });
     panel.addEventListener('click', event => {
       if (event.target.closest('[data-menu-settings]')) {
