@@ -108,6 +108,7 @@ test('Permanent Rule: Januda Ayya chat cards never collapse, clear mascot height
   assert.match(chatCss, /\.chat-hint-wrap\s*\{[^}]*flex-shrink\s*:\s*0/s, '.chat-hint-wrap must have flex-shrink: 0');
   const bodyPadMatch = chatCss.match(/body\s+\.chat-window\s+\.chat-body\s*\{[^}]*padding\s*:\s*16px\s+16px\s+(\d+)px/s);
   assert.ok(bodyPadMatch && Number(bodyPadMatch[1]) >= 120, '#chatBody desktop bottom padding must be >= 120px to clear the 112px mascot');
+  assert.match(chatCss, /body\s+\.chat-window\s+\.chat-body\s*\{[^}]*position\s*:\s*relative/s, '#chatBody must have position: relative so targetEl.offsetTop measures inside #chatBody without .chat-header overshoot');
 
   const appSrc = fs.readFileSync(path.join(ROOT, 'quiz_app.js'), 'utf8');
   const renderFnStart = appSrc.indexOf('function renderChatMessages()');
@@ -220,6 +221,17 @@ test('Permanent Rule: Januda Ayya chat cards never collapse, clear mascot height
       explanationHtml: '<p>Step 1: $f(z) = y$.</p>'
     });
     assert.equal(chatState.messages.length, 4, 'Repeated explanation open for same question must deduplicate');
+
+    // Auto-scroll for explanation aligns top of card inside #chatBody (never overshooting by .chat-header height)
+    const expNode = body.querySelector('[data-msg-kind="explanation"]');
+    let scrolledTo = null;
+    body.scrollTo = opts => { scrolledTo = opts; };
+    Object.defineProperty(body, 'offsetTop', { value: 68, configurable: true });
+    Object.defineProperty(expNode, 'offsetParent', { value: body, configurable: true });
+    Object.defineProperty(expNode, 'offsetTop', { value: 120, configurable: true });
+    body.style.paddingTop = '16px';
+    ctx.scrollJanudaBody(body, 'smooth', expNode.dataset.msgId);
+    assert.equal(scrolledTo?.top, 104, 'Explanation scroll must align card top to #chatBody paddingTop (120 - 16 = 104)');
   } finally {
     dom.window.close();
   }

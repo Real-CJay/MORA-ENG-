@@ -81,6 +81,7 @@ body .chat-window .chat-wc-btn[aria-pressed="true"] { background:#F5F0FF!importa
 body .chat-window .chat-wc-close:hover { background:#FFF1EE!important; color:#C43939!important; }
 
 body .chat-window .chat-body {
+  position:relative;
   padding:16px 16px 124px; min-height:0; gap:12px; background:#fff;
   overscroll-behavior:contain; overflow-x:hidden!important;
 }
