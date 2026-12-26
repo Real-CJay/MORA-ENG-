@@ -168,6 +168,7 @@
       if(meter){
         meter.setAttribute('aria-valuemax',String(data.total||1));
         meter.setAttribute('aria-valuenow',String(data.index||0));
+        meter.dataset.flaggedOnly=data.flaggedOnly?'true':'false';
       }
       existingFill.style.width=pct;
       existingCount.textContent=countText;
@@ -178,7 +179,7 @@
     const exit=document.createElement('button');exit.type='button';exit.textContent='×';exit.setAttribute('aria-label','Exit session');exit.className='demo-session-exit';exit.onclick=()=>context?.readSession?.()?.exit?.();
     const controls=document.createElement('div');controls.className='demo-session-navigation';
     const arrow=(direction,label)=>{const button=document.createElement('button');button.type='button';button.className='demo-session-arrow';button.innerHTML=direction==='previous'?'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>':'<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';button.setAttribute('aria-label',label);button.disabled=!!data[direction+'Disabled'];button.onclick=()=>{const current=context?.readSession?.();if(current&&!current[direction+'Disabled']){if(direction==='previous')window.MoraSoundEffects?.playNavPrev?.();else window.MoraSoundEffects?.playNavNext?.();current[direction]?.();}};return button};
-    const meter=document.createElement('div');meter.className='demo-session-meter';meter.setAttribute('role','progressbar');meter.setAttribute('aria-label','Session progress');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax',String(data.total||1));meter.setAttribute('aria-valuenow',String(data.index||0));
+    const meter=document.createElement('div');meter.className='demo-session-meter';meter.setAttribute('role','progressbar');meter.setAttribute('aria-label','Session progress');meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax',String(data.total||1));meter.setAttribute('aria-valuenow',String(data.index||0));meter.dataset.flaggedOnly=data.flaggedOnly?'true':'false';
     const fill=document.createElement('i');fill.style.width=pct;meter.append(fill);
     controls.append(arrow('previous',data.prevLabel||'Previous question'),meter,arrow('next',data.nextLabel||'Next question'));
     const info=document.createElement('div');info.className='demo-session-info';
@@ -193,9 +194,11 @@
       try { window.dispatchEvent(new CustomEvent('mora-sound-changed', { detail: { enabled: next } })); } catch {}
     };
     const countSpan=document.createElement('span');countSpan.className='demo-session-count';countSpan.textContent=countText;
-    info.append(soundBtn,countSpan);
+    const mapSlot=document.createElement('div');mapSlot.id='desktopSessionMapSlot';mapSlot.className='demo-session-map-slot';
+    info.append(soundBtn,countSpan,mapSlot);
     if(preservedTimer)info.prepend(preservedTimer);
     root.replaceChildren(exit,controls,info);
+    try { window.dispatchEvent(new CustomEvent('mora-session-nav-ready')); } catch {}
   }
   function mountSessionControls(){
     if(!window.matchMedia?.('(min-width: 1000px)').matches)return;

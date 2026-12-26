@@ -28,8 +28,9 @@ body .chat-window {
   box-shadow:0 16px 44px rgba(20,4,4,0.12)!important; backdrop-filter:none!important;
   font:400 13.5px/21px 'Mora Inter',Arial,sans-serif; width:440px; height:580px; bottom:24px; right:24px;
   max-width:calc(100vw - 32px); max-height:calc(100dvh - 96px); transform-origin:bottom right; transition:none!important;
-  overflow:hidden;
+  overflow:hidden; z-index:150;
 }
+body:has(#chatWindow.open:not(.mora-chat-docked)) .chat-toggle.mora-mascot-launcher { z-index:155; }
 body #chatWindow { background:#fff!important; background-image:none!important; }
 body #chatWindow.maximized { max-width:none; border-radius:0!important; z-index:2000!important; }
 

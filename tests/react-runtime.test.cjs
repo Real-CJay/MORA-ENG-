@@ -17,7 +17,7 @@ test('shared React runtime deduplicates React across live bundles', () => {
   }));
   assert.ok(sizes['modules.min.js'] < 25000, `modules.min.js unexpectedly large (${sizes['modules.min.js']} bytes)`);
   assert.ok(sizes['question-help.min.js'] < 25000, `question-help.min.js unexpectedly large (${sizes['question-help.min.js']} bytes)`);
-  assert.ok(sizes['study-ui.min.js'] < 85000, `study-ui.min.js unexpectedly large (${sizes['study-ui.min.js']} bytes)`);
+  assert.ok(sizes['study-ui.min.js'] < 98000, `study-ui.min.js unexpectedly large (${sizes['study-ui.min.js']} bytes)`);
   assert.ok(sizes['playgrounds.min.js'] < 35000, `playgrounds.min.js unexpectedly large (${sizes['playgrounds.min.js']} bytes)`);
   const total = Object.values(sizes).reduce((sum, n) => sum + n, 0);
   assert.ok(total < 530000, `combined React bundle size ${total} bytes exceeds 530 KB deduplication budget`);
@@ -520,16 +520,24 @@ test('account, modules, and question-help bundles execute cleanly against shared
       timerText: '0:00', isLowCountdown: false, paused: false, flagsEnabled: true, currentIndex: 0,
       currentFlagged: false,
       flagOptions: [{ index: 1, label: 'Question 2', disabled: false }],
+      questionMapItems: [
+        { index: 0, id: 'q1', badge: 'Q1', preview: 'First question', answered: false, graded: false, correct: false, wrong: false, flagged: false },
+        { index: 1, id: 'q2', badge: 'Q2', preview: 'Second question', answered: false, graded: false, correct: false, wrong: false, flagged: true }
+      ],
       showPrev: false, showNext: false, showFinish: false,
       showCheck: true, checkLabel: 'Check',
       onTogglePause() {}, onToggleFlag() {}, onJumpFlag: idx => jumpedFlags.push(idx),
+      onJumpQuestion: idx => jumpedFlags.push(idx),
       onPrev() {}, onNext() {}, onCheck() {}, onFinish() {}
     });
     assert.ok(app.querySelector('#v2-question-host') && app.querySelector('#btnCheck'));
-    assert.equal(app.querySelector('select#v2-flag-jump'), null, 'Native <select> replaced by custom flag popover');
-    app.querySelector('#v2-flag-jump').click();
+    assert.equal(app.querySelector('select#v2-flag-jump'), null, 'Native <select> replaced by Question Map popover');
+    assert.ok(app.querySelector('.mora-practice-q-meta #v2-flag-current'), 'Flag button renders on the question badge row');
+    app.querySelector('.mora-qmap-split-flag').click();
     await new Promise(resolve => setTimeout(resolve, 15));
-    app.querySelector('.mora-flag-option').click();
+    const flaggedJumpBtn = dom.window.document.querySelector('.mora-qmap-popover .mora-qmap-flagged-jump');
+    assert.ok(flaggedJumpBtn, 'Clicking split flag button opens Question Map on Flagged tab');
+    flaggedJumpBtn.click();
     await new Promise(resolve => setTimeout(resolve, 15));
     assert.deepEqual(jumpedFlags, [1]);
     assert.equal(window.MoraStudyUI.refreshV2Nav({ answered: true, paused: false, currentIndex: 0, total: 2, isExam: false, verdict: 'wrong' }), true);
@@ -1452,8 +1460,9 @@ test('Step 1 live player rotating exam pagination, calm module pills, and render
       }, {}, { studyLayout: true, studyPlayer: true, hideControls: true });
       assert.equal(manualApi.canCheck(), false, 'manual response mode must still require non-empty input before Submit response');
 
-      // 6. Sub-header Quick-Jump Question Picker popover (custom listbox, zero raw <select>)
+      // 6. Top-bar Question Map Popover (replaces sub-header quick-jump & flagged dropdowns; zero raw <select>)
       const jumpedTo = [];
+      let flaggedOnlyCalls = [];
       window.MoraStudyUI.mountQuestionPlayer(app, {
         kind: 'v2', sessionKey: 'v2-qjump', subjectCode: 'MA1014', subjectLabel: 'Mathematics',
         sessionTitle: '24 Batch · July 2025',
@@ -1461,28 +1470,42 @@ test('Step 1 live player rotating exam pagination, calm module pills, and render
         isExam: false, displayNum: 1, displayTotal: 3, pct: 0,
         timerText: '0:05', isLowCountdown: false, paused: false, flagsEnabled: true,
         currentIndex: 0, currentFlagged: false, flagOptions: [],
-        jumpOptions: [
-          { index: 0, label: 'A1 · Real Analysis · Sequences', done: true },
-          { index: 1, label: 'A2 · Real Analysis · Limits & Continuity', done: false },
-          { index: 2, label: 'Q7 · Improper Integrals', done: false }
+        questionMapItems: [
+          { index: 0, id: 'a1', badge: 'A1', preview: 'Real Analysis sequence convergence', answered: true, graded: true, correct: true, wrong: false, flagged: false },
+          { index: 1, id: 'a2', badge: 'A2', preview: 'Limits and continuity proof', answered: true, graded: true, correct: false, wrong: true, flagged: true },
+          { index: 2, id: 'q7', badge: 'Q7', preview: 'Improper integral evaluation', answered: false, graded: false, correct: false, wrong: false, flagged: false }
         ],
         showPrev: false, showNext: false, showFinish: false, showCheck: true, checkLabel: 'Show model answer',
         onTogglePause() {}, onToggleFlag() {}, onJumpFlag() {},
         onJumpQuestion: idx => jumpedTo.push(idx),
+        onToggleFlaggedOnly: next => flaggedOnlyCalls.push(next),
         onPrev() {}, onNext() {}, onCheck() {}, onFinish() {}
       });
       await new Promise(resolve => setTimeout(resolve, 15));
-      assert.equal(app.querySelectorAll('select').length, 0, 'Quick-Jump picker must never render a raw OS <select>');
-      const qjumpBtn = app.querySelector('.mora-qjump-btn');
-      assert.ok(qjumpBtn, 'Quick-Jump trigger pill must render in sub-header when 2+ questions exist');
-      assert.ok(qjumpBtn.textContent.includes('✓ A1'), 'Completed active question should display ✓ badge in Quick-Jump pill');
-      qjumpBtn.click();
+      assert.equal(app.querySelectorAll('select').length, 0, 'Question Map must never render a raw OS <select>');
+      assert.equal(app.querySelector('.mora-qjump-btn'), null, 'Legacy sub-header quick-jump dropdown must be removed');
+      assert.ok(app.querySelector('#pauseTimerBtn svg.mora-pause-icon'), 'Pause button must include pause icon SVG');
+      const mapCountBtn = app.querySelector('.mora-qmap-split-count');
+      assert.ok(mapCountBtn, 'Split Question Map trigger pill must render when >= 1 question is flagged');
+      mapCountBtn.click();
       await new Promise(resolve => setTimeout(resolve, 15));
-      const jumpOpts = [...app.querySelectorAll('.mora-qjump-popover [role="option"]')];
-      assert.equal(jumpOpts.length, 3, 'Quick-Jump popover must list all 3 session questions');
-      jumpOpts[2].click();
+      const mapTiles = [...dom.window.document.querySelectorAll('.mora-qmap-popover .mora-qmap-tile')];
+      assert.equal(mapTiles.length, 3, 'Question Map popover must list all 3 session questions');
+      assert.ok(mapTiles[0].classList.contains('is-correct'), 'Tile 1 must reflect Practice correct state');
+      assert.ok(mapTiles[1].classList.contains('is-wrong'), 'Tile 2 must reflect Practice wrong state');
+      assert.ok(mapTiles[1].querySelector('.mora-qmap-tile-dot'), 'Flagged tile 2 must show amber flag dot');
+      mapTiles[2].click();
       await new Promise(resolve => setTimeout(resolve, 15));
-      assert.deepEqual(jumpedTo, [2], 'Clicking Quick-Jump option must invoke onJumpQuestion with target index');
+      assert.deepEqual(jumpedTo, [2], 'Clicking Question Map tile must invoke onJumpQuestion with target index');
+
+      // Re-open on Flagged tab and verify zero status subtext + Review Flagged action
+      app.querySelector('.mora-qmap-split-flag').click();
+      await new Promise(resolve => setTimeout(resolve, 15));
+      const flaggedRowText = dom.window.document.querySelector('.mora-qmap-popover .mora-qmap-flagged-row')?.textContent || '';
+      assert.doesNotMatch(flaggedRowText, /\b(Unanswered|Answered|Correct|Incorrect|Viewing)\b/, 'Flagged tab rows must omit status subtext');
+      dom.window.document.querySelector('.mora-qmap-popover .mora-qmap-action-btn').click();
+      await new Promise(resolve => setTimeout(resolve, 15));
+      assert.deepEqual(flaggedOnlyCalls, [true], 'Review Flagged button must activate Flagged-only mode');
 
       // 7. Option 3: Step-by-step explanation formatting (Part headers + inline/cross-block numbered steps)
       renderer.renderQuestion(host, {

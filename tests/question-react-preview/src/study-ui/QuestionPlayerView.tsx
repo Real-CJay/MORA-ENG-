@@ -1,5 +1,6 @@
 import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { HelpDisclosure } from '../HelpDisclosure';
 import {
   isSoundEnabled,
@@ -76,6 +77,41 @@ const CALM_MODULE_PALETTES: Record<string, CalmModulePalette> = {
   math: { tintBg: '#FEF2F0', tintBorder: '#F5CBC3', tintText: '#9A3412', deepSolid: '#8E3A2B' },
   electrical: { tintBg: '#F0F9FF', tintBorder: '#BFE2FA', tintText: '#075985', deepSolid: '#17577A' }
 };
+
+interface ModuleSelectionPalette {
+  bg: string;
+  accent: string;
+}
+
+const MODULE_SELECTION_PALETTES: Record<string, ModuleSelectionPalette> = {
+  materials: { bg: '#EAFAEE', accent: '#008A5E' },
+  fluid: { bg: '#DBEAFE', accent: '#2563EB' },
+  mechanics: { bg: '#FFFCF4', accent: '#B78900' },
+  math: { bg: '#FFF1F4', accent: '#D81B60' },
+  cs: { bg: '#F5F0FF', accent: '#7C3AED' },
+  electrical: { bg: '#F0F9FF', accent: '#0284C7' }
+};
+
+function resolveModuleSelectionPalette(
+  subjectCode?: string,
+  subjectLabel?: string
+): ModuleSelectionPalette {
+  const code = (subjectCode || '').toLowerCase();
+  if (/\bcs\d/i.test(code)) return MODULE_SELECTION_PALETTES.cs;
+  if (/\bmt\d/i.test(code)) return MODULE_SELECTION_PALETTES.materials;
+  if (/\bce\d/i.test(code)) return MODULE_SELECTION_PALETTES.fluid;
+  if (/\bme\d/i.test(code)) return MODULE_SELECTION_PALETTES.mechanics;
+  if (/\bma\d/i.test(code)) return MODULE_SELECTION_PALETTES.math;
+  if (/\bee\d/i.test(code)) return MODULE_SELECTION_PALETTES.electrical;
+  const probe = `${code} ${subjectLabel || ''}`.toLowerCase();
+  if (/computer|program|data struct/i.test(probe)) return MODULE_SELECTION_PALETTES.cs;
+  if (/material/i.test(probe)) return MODULE_SELECTION_PALETTES.materials;
+  if (/fluid/i.test(probe)) return MODULE_SELECTION_PALETTES.fluid;
+  if (/mechanic|statics|dynamics|thermo/i.test(probe)) return MODULE_SELECTION_PALETTES.mechanics;
+  if (/math|calc|prob|stat/i.test(probe)) return MODULE_SELECTION_PALETTES.math;
+  if (/electric|circuit|signal/i.test(probe)) return MODULE_SELECTION_PALETTES.electrical;
+  return MODULE_SELECTION_PALETTES.cs;
+}
 
 function resolveCalmModulePalette(
   subjectCode?: string,
@@ -278,6 +314,16 @@ function ImperativeTimerSlot({
   const onTogglePauseRef = useRef(onTogglePause);
   onTogglePauseRef.current = onTogglePause;
 
+  const applyPauseButtonState = (btn: HTMLButtonElement | null, isPaused: boolean) => {
+    if (!btn) return;
+    const iconSvg = isPaused
+      ? '<svg class="mora-pause-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
+      : '<svg class="mora-pause-icon" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+    btn.innerHTML = `${iconSvg}<span>${isPaused ? 'Resume' : 'Pause'}</span>`;
+    btn.title = isPaused ? 'Resume timer' : 'Pause timer';
+    btn.setAttribute('aria-pressed', isPaused ? 'true' : 'false');
+  };
+
   useLayoutEffect(() => {
     const slot = slotRef.current;
     if (!slot) return;
@@ -289,11 +335,14 @@ function ImperativeTimerSlot({
     span.className = 'q-timer';
     span.id = 'quiz-timer';
     span.textContent = timerText;
+    span.style.opacity = paused ? '0.45' : '';
+    span.classList.toggle('is-low-countdown', isLowCountdown);
 
     const btn = document.createElement('button');
     btn.id = 'pauseTimerBtn';
     btn.className = 'v2-pause-btn';
     btn.type = 'button';
+    applyPauseButtonState(btn, paused);
     btn.addEventListener('click', () => {
       onTogglePauseRef.current();
       document.getElementById('pauseTimerBtn')?.focus();
@@ -314,16 +363,15 @@ function ImperativeTimerSlot({
   }, [resetKey, variant]);
 
   useLayoutEffect(() => {
-    const timerEl = document.getElementById('quiz-timer') || timerRef.current;
-    const pauseBtn = document.getElementById('pauseTimerBtn') as HTMLButtonElement | null || pauseBtnRef.current;
-    if (timerEl) {
+    const docTimer = document.getElementById('quiz-timer');
+    const docPauseBtn = document.getElementById('pauseTimerBtn') as HTMLButtonElement | null;
+    for (const timerEl of new Set([docTimer, timerRef.current])) {
+      if (!timerEl) continue;
       timerEl.style.opacity = paused ? '0.45' : '';
       timerEl.classList.toggle('is-low-countdown', isLowCountdown);
     }
-    if (pauseBtn) {
-      pauseBtn.textContent = paused ? 'Resume' : 'Pause';
-      pauseBtn.title = paused ? 'Resume timer' : 'Pause timer';
-      pauseBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+    for (const pauseBtn of new Set([docPauseBtn, pauseBtnRef.current])) {
+      applyPauseButtonState(pauseBtn, paused);
     }
   }, [paused, isLowCountdown, resetKey]);
 
@@ -530,6 +578,539 @@ function CompactSoundButton() {
   );
 }
 
+function LayoutGridIcon() {
+  return (
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mora-qmap-grid-icon">
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="14" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+    </svg>
+  );
+}
+
+function SmallCloseIcon({ strokeWidth = 2.2 }: { strokeWidth?: number }) {
+  return (
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
+export interface QuestionMapItem {
+  index: number;
+  id: string;
+  badge: string;
+  preview: string;
+  answered: boolean;
+  graded: boolean;
+  correct: boolean;
+  wrong: boolean;
+  flagged: boolean;
+}
+
+export interface QuestionMapConfig {
+  mode: 'practice' | 'exam';
+  items: QuestionMapItem[];
+  currentIndex: number;
+  countText: string;
+  flaggedOnlyMode: boolean;
+  flagsEnabled: boolean;
+  disabled: boolean;
+  onJump: (index: number, closePopover: boolean) => void;
+  onToggleFlagByIndex: (index: number) => void;
+  onToggleFlaggedOnly: (next: boolean) => void;
+}
+
+function QuestionMapControl({ config }: { config: QuestionMapConfig }) {
+  const {
+    mode,
+    items,
+    currentIndex,
+    countText,
+    flaggedOnlyMode,
+    flagsEnabled,
+    disabled,
+    onJump,
+    onToggleFlagByIndex,
+    onToggleFlaggedOnly
+  } = config;
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<'all' | 'flagged'>('all');
+  const [popoverPos, setPopoverPos] = useState<{ top: number; right: number } | null>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  const flaggedItems = items.filter(it => it.flagged);
+  const flaggedCount = flagsEnabled ? flaggedItems.length : 0;
+  const isFlaggedOnlyActive = Boolean(flaggedOnlyMode && flaggedCount > 0);
+
+  const activeFlaggedPos = (() => {
+    if (!flaggedItems.length) return 0;
+    const exact = flaggedItems.findIndex(it => it.index === currentIndex);
+    if (exact >= 0) return exact;
+    const nextIdx = flaggedItems.findIndex(it => it.index > currentIndex);
+    return nextIdx >= 0 ? nextIdx : flaggedItems.length - 1;
+  })();
+
+  const flaggedAnsweredCount = flaggedItems.filter(it => it.answered).length;
+  const flaggedPillCountText = mode === 'exam'
+    ? `${flaggedAnsweredCount} / ${flaggedCount}`
+    : `${activeFlaggedPos + 1} / ${flaggedCount}`;
+
+  useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+
+  const updatePosition = () => {
+    const el = triggerRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    const popWidth = Math.min(404, window.innerWidth - 24);
+    const maxRight = Math.max(12, window.innerWidth - popWidth - 12);
+    const right = Math.min(maxRight, Math.max(12, window.innerWidth - rect.right));
+    const top = Math.min(window.innerHeight - 120, Math.max(48, rect.bottom + 10));
+    setPopoverPos({ top, right });
+  };
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updatePosition();
+    const onResizeOrScroll = () => updatePosition();
+    window.addEventListener('resize', onResizeOrScroll);
+    window.addEventListener('scroll', onResizeOrScroll, true);
+    return () => {
+      window.removeEventListener('resize', onResizeOrScroll);
+      window.removeEventListener('scroll', onResizeOrScroll, true);
+    };
+  }, [open, flaggedCount, isFlaggedOnlyActive]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (
+        triggerRef.current &&
+        target &&
+        !triggerRef.current.contains(target) &&
+        (!popoverRef.current || !popoverRef.current.contains(target))
+      ) {
+        setOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  let correctCount = 0;
+  let wrongCount = 0;
+  let pendingCount = 0;
+  let answeredCount = 0;
+  for (const item of items) {
+    if (item.answered) {
+      answeredCount += 1;
+      if (item.graded && item.correct) correctCount += 1;
+      else if (item.graded && item.wrong) wrongCount += 1;
+      else pendingCount += 1;
+    }
+  }
+  const totalSafe = Math.max(1, items.length);
+  const completionPct = Math.round((answeredCount / totalSafe) * 100);
+  const correctBarPct = (correctCount / totalSafe) * 100;
+  const wrongBarPct = (wrongCount / totalSafe) * 100;
+  const pendingBarPct = (pendingCount / totalSafe) * 100;
+
+  const stepFlagged = (dir: -1 | 1) => {
+    if (!flaggedItems.length || disabled) return;
+    const curPos = flaggedItems.findIndex(it => it.index === currentIndex);
+    let nextPos: number;
+    if (curPos === -1) {
+      nextPos = dir > 0 ? 0 : flaggedItems.length - 1;
+    } else {
+      nextPos = (curPos + dir + flaggedItems.length) % flaggedItems.length;
+    }
+    const target = flaggedItems[nextPos];
+    if (target) {
+      if (dir > 0) playNavNextSound();
+      else playNavPrevSound();
+      onJump(target.index, false);
+    }
+  };
+
+  const popoverNode = open && !disabled && typeof document !== 'undefined'
+    ? createPortal(
+      <div
+        ref={popoverRef}
+        className="mora-qmap-popover"
+        role="dialog"
+        aria-label="Question Map"
+        style={popoverPos ? { top: `${popoverPos.top}px`, right: `${popoverPos.right}px` } : undefined}
+      >
+        <div className="mora-qmap-head">
+          <div className="mora-qmap-head-row">
+            <div className="mora-qmap-title-group">
+              <span className="mora-qmap-title">Question Map</span>
+              <span className="mora-qmap-pct">{completionPct}%</span>
+            </div>
+            <button
+              type="button"
+              className="mora-qmap-close"
+              aria-label="Close question map"
+              onClick={() => setOpen(false)}
+            >
+              <SmallCloseIcon />
+            </button>
+          </div>
+          <div className="mora-qmap-bar" aria-hidden="true">
+            {correctBarPct > 0 && <div className="mora-qmap-bar-seg is-correct" style={{ width: `${correctBarPct}%` }} />}
+            {wrongBarPct > 0 && <div className="mora-qmap-bar-seg is-wrong" style={{ width: `${wrongBarPct}%` }} />}
+            {pendingBarPct > 0 && <div className="mora-qmap-bar-seg is-pending" style={{ width: `${pendingBarPct}%` }} />}
+          </div>
+        </div>
+
+        <div className="mora-qmap-tabs-wrap">
+          <div className="mora-qmap-tabs" role="tablist" aria-label="Question map filter">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'all'}
+              className={`mora-qmap-tab${tab === 'all' ? ' is-active' : ''}`}
+              onClick={() => setTab('all')}
+            >
+              <span>All</span>
+              <span className="mora-qmap-tab-count">{items.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'flagged'}
+              className={`mora-qmap-tab${tab === 'flagged' ? ' is-active' : ''}${flaggedCount > 0 ? ' has-flags' : ''}`}
+              onClick={() => setTab('flagged')}
+            >
+              {flaggedCount > 0 && <span className="mora-qmap-amber-dot" aria-hidden="true" />}
+              <span>Flagged</span>
+              <span className="mora-qmap-tab-count">{flaggedCount}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="mora-qmap-body">
+          {tab === 'flagged' ? (
+            flaggedCount === 0 ? (
+              <div className="mora-qmap-empty">
+                <div className="mora-qmap-empty-icon">
+                  <FlagIcon />
+                </div>
+                <div className="mora-qmap-empty-title">No flagged questions</div>
+              </div>
+            ) : (
+              <div className="mora-qmap-flagged-section">
+                <div className="mora-qmap-stepper">
+                  <button type="button" className="mora-qmap-step-btn" onClick={() => stepFlagged(-1)}>
+                    ← Prev
+                  </button>
+                  <button type="button" className="mora-qmap-step-btn" onClick={() => stepFlagged(1)}>
+                    Next →
+                  </button>
+                </div>
+                <div className="mora-qmap-flagged-list">
+                  {flaggedItems.map(entry => {
+                    const isCurrent = entry.index === currentIndex;
+                    const badgeTone = entry.graded && entry.correct
+                      ? 'is-correct'
+                      : entry.graded && entry.wrong
+                        ? 'is-wrong'
+                        : entry.answered
+                          ? 'is-pending'
+                          : 'is-flagged';
+                    return (
+                      <div key={entry.id} className={`mora-qmap-flagged-row${isCurrent ? ' is-current' : ''}`}>
+                        <button
+                          type="button"
+                          className="mora-qmap-flagged-jump"
+                          onClick={() => {
+                            if (entry.index > currentIndex) playNavNextSound();
+                            else if (entry.index < currentIndex) playNavPrevSound();
+                            onJump(entry.index, false);
+                          }}
+                        >
+                          <span className={`mora-qmap-flagged-badge ${badgeTone}`}>{entry.badge}</span>
+                          <span className="mora-qmap-flagged-preview">{entry.preview}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="mora-qmap-flagged-remove"
+                          title={`Remove flag from ${entry.badge}`}
+                          aria-label={`Remove flag from ${entry.badge}`}
+                          onClick={() => {
+                            playFlagCue('unflag');
+                            onToggleFlagByIndex(entry.index);
+                          }}
+                        >
+                          <SmallCloseIcon />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )
+          ) : (
+            <div className="mora-qmap-grid">
+              {items.map(item => {
+                const isCurrent = item.index === currentIndex;
+                let stateCls = 'is-unanswered';
+                if (item.graded && item.correct) stateCls = 'is-correct';
+                else if (item.graded && item.wrong) stateCls = 'is-wrong';
+                else if (item.answered) stateCls = 'is-pending';
+                else if (item.flagged) stateCls = 'is-flagged';
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`mora-qmap-tile ${stateCls}${isCurrent ? ' is-current' : ''}`}
+                    aria-current={isCurrent ? 'true' : undefined}
+                    onClick={() => {
+                      setOpen(false);
+                      if (item.index !== currentIndex) {
+                        if (item.index > currentIndex) playNavNextSound();
+                        else playNavPrevSound();
+                      }
+                      onJump(item.index, true);
+                    }}
+                  >
+                    <span>{item.index + 1}</span>
+                    {item.flagged && <span className="mora-qmap-tile-dot" aria-label="Flagged" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {(tab !== 'flagged' || flaggedCount > 0) && (
+          <div className={`mora-qmap-foot${tab === 'flagged' ? ' is-end' : ''}`}>
+            {tab !== 'flagged' && (
+              mode === 'exam' ? (
+                <div className="mora-qmap-legend">
+                  <span className="mora-qmap-legend-item">
+                    <span className="mora-qmap-swatch is-pending" />
+                    Answered
+                  </span>
+                  <span className="mora-qmap-legend-item">
+                    <span className="mora-qmap-swatch is-flagged" />
+                    Flagged
+                  </span>
+                </div>
+              ) : (
+                <div className="mora-qmap-legend">
+                  <span className="mora-qmap-legend-item">
+                    <span className="mora-qmap-swatch is-correct" />
+                    Correct
+                  </span>
+                  <span className="mora-qmap-legend-item">
+                    <span className="mora-qmap-swatch is-wrong" />
+                    Wrong
+                  </span>
+                  <span className="mora-qmap-legend-item">
+                    <span className="mora-qmap-swatch is-flagged" />
+                    Flagged
+                  </span>
+                </div>
+              )
+            )}
+            {flaggedCount > 0 && (
+              <button
+                type="button"
+                className={`mora-qmap-action-btn${isFlaggedOnlyActive ? ' is-show-all' : ' is-review-flagged'}`}
+                onClick={() => {
+                  playTapSound();
+                  setOpen(false);
+                  onToggleFlaggedOnly(!isFlaggedOnlyActive);
+                }}
+              >
+                {isFlaggedOnlyActive ? `Show all ${items.length}` : `Review Flagged (${flaggedCount})`}
+              </button>
+            )}
+          </div>
+        )}
+      </div>,
+      document.body
+    )
+    : null;
+
+  return (
+    <div ref={triggerRef} className="mora-qmap-trigger-wrap">
+      {isFlaggedOnlyActive ? (
+        <div className={`mora-qmap-flagged-pill${open ? ' is-open' : ''}`}>
+          <button
+            type="button"
+            className="mora-qmap-flagged-pill-main"
+            aria-expanded={open}
+            aria-haspopup="dialog"
+            disabled={disabled}
+            title="Open Question Map"
+            onClick={() => {
+              if (!open) setTab('all');
+              setOpen(o => !o);
+            }}
+          >
+            <span className="mora-qmap-amber-dot" aria-hidden="true" />
+            <span>{flaggedPillCountText}</span>
+          </button>
+          <span className="mora-qmap-flagged-pill-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className="mora-qmap-flagged-pill-exit"
+            disabled={disabled}
+            title="Exit flagged review"
+            aria-label="Exit flagged review"
+            onClick={() => {
+              playTapSound();
+              setOpen(false);
+              onToggleFlaggedOnly(false);
+            }}
+          >
+            <SmallCloseIcon strokeWidth={2.5} />
+          </button>
+        </div>
+      ) : flaggedCount > 0 ? (
+        <div className={`mora-qmap-split-pill${open ? ' is-open' : ''}`}>
+          <button
+            type="button"
+            className={`mora-qmap-split-count${open && tab !== 'flagged' ? ' is-active' : ''}`}
+            aria-expanded={open && tab !== 'flagged'}
+            aria-haspopup="dialog"
+            disabled={disabled}
+            title="Open Question Map"
+            onClick={() => {
+              if (open && tab !== 'flagged') setOpen(false);
+              else {
+                setTab('all');
+                setOpen(true);
+              }
+            }}
+          >
+            <LayoutGridIcon />
+            <span>{countText}</span>
+          </button>
+          <span className="mora-qmap-split-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className={`mora-qmap-split-flag${open && tab === 'flagged' ? ' is-active' : ''}`}
+            aria-expanded={open && tab === 'flagged'}
+            aria-haspopup="dialog"
+            disabled={disabled}
+            title="Jump to Flagged Questions"
+            onClick={() => {
+              if (open && tab === 'flagged') setOpen(false);
+              else {
+                setTab('flagged');
+                setOpen(true);
+              }
+            }}
+          >
+            <FlagIcon filled />
+            <span>{flaggedCount}</span>
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className={`mora-qmap-single-pill${open ? ' is-open' : ''}`}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          disabled={disabled}
+          title="Open Question Map"
+          onClick={() => {
+            if (!open) setTab('all');
+            setOpen(o => !o);
+          }}
+        >
+          <LayoutGridIcon />
+          <span>{countText}</span>
+        </button>
+      )}
+      {popoverNode}
+    </div>
+  );
+}
+
+function useV2HostFlagSlot(depKey: string): HTMLElement | null {
+  const [slot, setSlot] = useState<HTMLElement | null>(() => {
+    if (typeof document === 'undefined') return null;
+    const node = document.getElementById('v2-host-flag-slot');
+    return node && node.isConnected ? node : null;
+  });
+
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const syncSlot = () => {
+      const node = document.getElementById('v2-host-flag-slot');
+      setSlot(prev => {
+        const next = node && node.isConnected ? node : null;
+        return prev === next ? prev : next;
+      });
+    };
+    syncSlot();
+    const rafId = window.requestAnimationFrame(syncSlot);
+    window.addEventListener('mora-v2-host-mounted', syncSlot);
+    const hostEl = document.getElementById('v2-question-host');
+    const obs = hostEl && typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(syncSlot)
+      : null;
+    obs?.observe(hostEl!, { childList: true, subtree: true });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('mora-v2-host-mounted', syncSlot);
+      obs?.disconnect();
+    };
+  }, [depKey]);
+
+  return slot;
+}
+
+function useDesktopSessionMapSlot(): HTMLElement | null {
+  const [slot, setSlot] = useState<HTMLElement | null>(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+    if (window.matchMedia && !window.matchMedia('(min-width: 1000px)').matches) return null;
+    return document.getElementById('desktopSessionMapSlot');
+  });
+
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const mq = window.matchMedia ? window.matchMedia('(min-width: 1000px)') : null;
+    const syncSlot = () => {
+      if (mq && !mq.matches) {
+        setSlot(null);
+        return;
+      }
+      const node = document.getElementById('desktopSessionMapSlot');
+      setSlot(node && node.isConnected ? node : null);
+    };
+    syncSlot();
+    const rafId = window.requestAnimationFrame(syncSlot);
+    mq?.addEventListener?.('change', syncSlot);
+    window.addEventListener('mora-session-nav-ready', syncSlot);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      mq?.removeEventListener?.('change', syncSlot);
+      window.removeEventListener('mora-session-nav-ready', syncSlot);
+    };
+  }, []);
+
+  return slot;
+}
+
 function StudioHeaderBar({
   subjectCode,
   subjectLabel,
@@ -551,6 +1132,7 @@ function StudioHeaderBar({
   onPrev,
   onNext,
   onTogglePause,
+  questionMap,
   rightSlot
 }: {
   subjectCode?: string;
@@ -573,14 +1155,18 @@ function StudioHeaderBar({
   onPrev?: () => void;
   onNext?: () => void;
   onTogglePause: () => void;
+  questionMap?: QuestionMapConfig;
   rightSlot?: React.ReactNode;
 }) {
   const badgeText = subjectCode && subjectLabel
     ? `${subjectCode} · ${subjectLabel}`
     : (subjectLabel || subjectCode || 'Study Session');
   const calmPalette = resolveCalmModulePalette(subjectCode, subjectLabel, accentColor, surfaceColor);
+  const desktopMapSlot = useDesktopSessionMapSlot();
+  const isFlaggedOnlyActive = Boolean(questionMap?.flaggedOnlyMode && questionMap.items.some(it => it.flagged));
   return (
     <div className="q-header mora-studio-header-wrap">
+      {questionMap && desktopMapSlot ? createPortal(<QuestionMapControl config={questionMap} />, desktopMapSlot) : null}
       <div className="mora-mobile-studio-bar">
         <div className="mora-mobile-studio-left">
           {onExit && (
@@ -608,7 +1194,7 @@ function StudioHeaderBar({
                 </svg>
               </button>
             )}
-            <div className="q-progress-bar mora-studio-meter">
+            <div className="q-progress-bar mora-studio-meter" data-flagged-only={isFlaggedOnlyActive ? 'true' : 'false'}>
               <div className="q-progress-fill" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
             </div>
             {onNext && (
@@ -636,7 +1222,11 @@ function StudioHeaderBar({
             variant={timerVariant}
           />
           <CompactSoundButton />
-          <span className="q-count mora-studio-count-pill">{countText}</span>
+          {questionMap && !desktopMapSlot ? (
+            <QuestionMapControl config={questionMap} />
+          ) : (
+            <span className="q-count mora-studio-count-pill">{countText}</span>
+          )}
         </div>
       </div>
 
@@ -736,178 +1326,6 @@ function SoundMenuButton() {
   );
 }
 
-function QuestionJumpPopover({
-  options,
-  currentIndex,
-  disabled,
-  onJumpQuestion
-}: {
-  options: V2JumpOptionItem[];
-  currentIndex: number;
-  disabled: boolean;
-  onJumpQuestion: (index: number) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const activeOptionRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (options.length <= 1 || disabled) setOpen(false);
-  }, [options.length, disabled]);
-
-  useEffect(() => {
-    if (!open) return;
-    activeOptionRef.current?.scrollIntoView?.({ block: 'nearest' });
-    const onPointer = (event: Event) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  if (options.length <= 1) return null;
-  const activeItem = options.find(opt => opt.index === currentIndex) || options[0];
-
-  return (
-    <div ref={wrapRef} className="mora-flag-wrap mora-qjump-wrap">
-      <button
-        type="button"
-        className="mora-qjump-btn"
-        aria-label="Jump to question"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => setOpen(v => !v)}
-      >
-        <span className="mora-qjump-label">
-          {activeItem.done ? '✓ ' : ''}
-          {activeItem.label}
-        </span>
-        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-      {open && !disabled && (
-        <div className="mora-flag-popover mora-qjump-popover" role="listbox" aria-label="Jump to question">
-          {options.map(opt => {
-            const isCurrent = opt.index === currentIndex;
-            return (
-              <button
-                key={opt.index}
-                ref={isCurrent ? activeOptionRef : undefined}
-                type="button"
-                role="option"
-                aria-selected={isCurrent}
-                data-active={isCurrent ? 'true' : 'false'}
-                data-done={opt.done ? 'true' : 'false'}
-                className="mora-flag-option mora-qjump-option"
-                onClick={() => {
-                  setOpen(false);
-                  if (opt.index !== currentIndex) {
-                    if (opt.index > currentIndex) playNavNextSound();
-                    else playNavPrevSound();
-                    onJumpQuestion(opt.index);
-                  }
-                }}
-              >
-                <span className="mora-qjump-opt-text">
-                  {opt.done ? '✓ ' : ''}
-                  {opt.label}
-                </span>
-                {isCurrent && <span className="mora-qjump-opt-check" aria-hidden="true">•</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function FlagJumpPopover({
-  options,
-  disabled,
-  onJumpFlag
-}: {
-  options: V2FlagOptionItem[];
-  disabled: boolean;
-  onJumpFlag: (index: number) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (options.length === 0 || disabled) setOpen(false);
-  }, [options.length, disabled]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: Event) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={wrapRef} className="mora-flag-wrap" hidden={options.length === 0}>
-      <button
-        id="v2-flag-jump"
-        type="button"
-        className="v2-flag-jump mora-flag-jump-btn"
-        aria-label="Go to flagged question"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => setOpen(v => !v)}
-      >
-        <span>Flagged ({options.length})</span>
-        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-      {open && !disabled && (
-        <div className="mora-flag-popover" role="listbox" aria-label="Flagged questions">
-          {options.map(opt => (
-            <button
-              key={opt.index}
-              type="button"
-              role="option"
-              aria-selected="false"
-              className="mora-flag-option"
-              disabled={opt.disabled}
-              onClick={() => {
-                setOpen(false);
-                onJumpFlag(opt.index);
-              }}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export interface LegacyPracticeOption {
   letter: string;
   html: string;
@@ -924,6 +1342,7 @@ export interface LegacyPracticePlayerProps {
   surfaceColor?: string;
   displayNum: number;
   displayTotal: number;
+  currentIndex?: number;
   resumeOffset: number;
   pct: number;
   canPrev?: boolean;
@@ -935,6 +1354,8 @@ export interface LegacyPracticePlayerProps {
   paused: boolean;
   flagsEnabled: boolean;
   flagged: boolean;
+  flaggedOnlyMode?: boolean;
+  questionMapItems?: QuestionMapItem[];
   questionId: string;
   isTargetMode: boolean;
   modeLabel: string;
@@ -964,6 +1385,9 @@ export interface LegacyPracticePlayerProps {
   onHeaderNext?: () => void;
   onTogglePause: () => void;
   onToggleFlag: (questionId: string) => void;
+  onToggleFlagByIndex?: (index: number) => void;
+  onJumpQuestion?: (index: number) => void;
+  onToggleFlaggedOnly?: (next: boolean) => void;
   onEnlargeFigure: (src: string, alt: string, questionHtml: string) => void;
   onOpenHint?: () => void;
   onCommitAnswer: (index: number) => void;
@@ -1005,10 +1429,12 @@ export interface V2PlayerProps {
   isLowCountdown: boolean;
   paused: boolean;
   flagsEnabled: boolean;
+  flaggedOnlyMode?: boolean;
   currentIndex: number;
   currentFlagged: boolean;
   flagOptions: V2FlagOptionItem[];
   jumpOptions?: V2JumpOptionItem[];
+  questionMapItems?: QuestionMapItem[];
   showPrev: boolean;
   showNext: boolean;
   showFinish: boolean;
@@ -1018,8 +1444,10 @@ export interface V2PlayerProps {
   onExit?: () => void;
   onTogglePause: () => void;
   onToggleFlag: (index: number) => void;
+  onToggleFlagByIndex?: (index: number) => void;
   onJumpFlag: (index: number) => void;
   onJumpQuestion?: (index: number) => void;
+  onToggleFlaggedOnly?: (next: boolean) => void;
   onPrev: () => void;
   onNext: () => void;
   onHeaderNext?: () => void;
@@ -1089,6 +1517,8 @@ export interface LegacyExamPlayerProps {
   pageEnd: number;
   pagesMeta?: LegacyExamPageMeta[];
   flagsEnabled: boolean;
+  flaggedOnlyMode?: boolean;
+  questionMapItems?: QuestionMapItem[];
   questions: LegacyExamQuestionItem[];
   onExit?: () => void;
   onTogglePause: () => void;
@@ -1096,6 +1526,10 @@ export interface LegacyExamPlayerProps {
   onGoToPage: (delta: number, scrollToQuestionId?: string) => void;
   onSelectAnswer: (qId: string, optIdx: number) => void;
   onToggleFlag: (qId: string) => void;
+  onToggleFlagByIndex?: (index: number) => void;
+  onJumpQuestion?: (index: number) => void;
+  onToggleFlaggedOnly?: (next: boolean) => void;
+  onExitFlaggedToPage?: (targetPageIndex: number) => void;
   onEnlargeFigure: (src: string, alt: string, questionHtml: string) => void;
 }
 
@@ -1103,6 +1537,7 @@ export interface ExamMetaPatch {
   totalAnswered: number;
   pagesMeta: LegacyExamPageMeta[];
   flaggedMap?: Record<string, boolean>;
+  questionMapItems?: QuestionMapItem[];
 }
 
 export type QuestionPlayerProps = LegacyPracticePlayerProps | V2PlayerProps | LegacyExamPlayerProps;
@@ -1121,6 +1556,11 @@ export interface QuestionPlayerHandle {
     currentFlagged?: boolean;
     flagOptions?: V2FlagOptionItem[];
     jumpOptions?: V2JumpOptionItem[];
+    questionMapItems?: QuestionMapItem[];
+    flaggedOnlyMode?: boolean;
+    showPrev?: boolean;
+    showNext?: boolean;
+    showFinish?: boolean;
     verdict?: 'correct' | 'wrong' | null;
   }): boolean;
 }
@@ -1149,6 +1589,11 @@ export const QuestionPlayerView = function QuestionPlayerView({
     currentFlagged?: boolean;
     flagOptions?: V2FlagOptionItem[];
     jumpOptions?: V2JumpOptionItem[];
+    questionMapItems?: QuestionMapItem[];
+    flaggedOnlyMode?: boolean;
+    showPrev?: boolean;
+    showNext?: boolean;
+    showFinish?: boolean;
     verdict?: 'correct' | 'wrong' | null;
   } | null>(null);
 
@@ -1179,6 +1624,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
   const v2CheckKey = props.kind === 'v2' ? `${props.sessionKey}:${v2Override?.currentIndex ?? props.currentIndex}` : '';
   const hintDefaultTotal = props.kind === 'legacy-practice' || props.kind === 'v2' ? (props.hintTotal ?? 3) : 0;
   const hintState = useHintButtonState(props.kind === 'legacy-practice' ? legacyKey : v2CheckKey, hintDefaultTotal);
+  const v2HostFlagSlot = useV2HostFlagSlot(v2CheckKey);
 
   const prevLegacyStateRef = useRef<{ key: string; answered: boolean }>({
     key: legacyKey,
@@ -1341,7 +1787,27 @@ export const QuestionPlayerView = function QuestionPlayerView({
 
     const continueLabel = props.nextLabel === 'Next →' ? 'Continue →' : props.nextLabel;
     const calmPalette = resolveCalmModulePalette(props.subjectCode, props.subjectLabel, props.accentColor, props.surfaceColor);
+    const selectPalette = resolveModuleSelectionPalette(props.subjectCode, props.subjectLabel);
     const practiceUnitLabel = props.isTargetMode ? props.modeLabel : props.unitTag;
+    const legacyCurrentIndex = props.currentIndex ?? Math.max(0, props.displayNum - 1 - (props.resumeOffset || 0));
+    const legacyMapItems = props.questionMapItems || [];
+    const legacyQuestionMap: QuestionMapConfig | undefined = legacyMapItems.length > 0 && props.onJumpQuestion
+      ? {
+          mode: 'practice',
+          items: legacyMapItems,
+          currentIndex: legacyCurrentIndex,
+          countText: `${props.displayNum} / ${props.displayTotal}`,
+          flaggedOnlyMode: Boolean(props.flaggedOnlyMode),
+          flagsEnabled: props.flagsEnabled,
+          disabled: paused,
+          onJump: idx => props.onJumpQuestion?.(idx),
+          onToggleFlagByIndex: idx => {
+            if (props.onToggleFlagByIndex) props.onToggleFlagByIndex(idx);
+            else if (idx === legacyCurrentIndex) props.onToggleFlag(props.questionId);
+          },
+          onToggleFlaggedOnly: next => props.onToggleFlaggedOnly?.(next)
+        }
+      : undefined;
 
     return (
       <section
@@ -1353,7 +1819,9 @@ export const QuestionPlayerView = function QuestionPlayerView({
           '--mora-mod-tint-bg': calmPalette.tintBg,
           '--mora-mod-tint-border': calmPalette.tintBorder,
           '--mora-mod-tint-text': calmPalette.tintText,
-          '--mora-mod-deep': calmPalette.deepSolid
+          '--mora-mod-deep': calmPalette.deepSolid,
+          '--mora-select-bg': selectPalette.bg,
+          '--mora-select-accent': selectPalette.accent
         } as React.CSSProperties}
       >
         <StudioHeaderBar
@@ -1376,23 +1844,7 @@ export const QuestionPlayerView = function QuestionPlayerView({
           onPrev={props.onPrev}
           onNext={props.onHeaderNext || props.onNext}
           onTogglePause={props.onTogglePause}
-          rightSlot={
-            <div className="v2-flag-actions">
-              {props.flagsEnabled && (
-                <button
-                  type="button"
-                  className={`v2-flag-toggle${props.flagged ? ' flagged' : ''}`}
-                  aria-label={props.flagged ? 'Remove flag' : 'Flag question for review'}
-                  aria-pressed={props.flagged}
-                  disabled={paused}
-                  onClick={() => props.onToggleFlag(props.questionId)}
-                >
-                  <FlagIcon />
-                  <span>{props.flagged ? 'Flagged' : 'Flag'}</span>
-                </button>
-              )}
-            </div>
-          }
+          questionMap={legacyQuestionMap}
         />
 
         <div
@@ -1418,18 +1870,30 @@ export const QuestionPlayerView = function QuestionPlayerView({
                 )}
                 <div className="mora-question-main">
                   <div className="mora-practice-q-meta">
-                    <span className="mora-player-tag mora-player-tag-qnum">Q{props.displayNum}</span>
-                    {practiceUnitLabel && (
-                      <span className={`mora-player-tag mora-player-tag-unit${props.unitClass ? ` ${props.unitClass}` : ''}`}>
-                        {practiceUnitLabel}
-                      </span>
-                    )}
-                    {props.yearTag && <span className="mora-player-tag mora-player-tag-year">{props.yearTag}</span>}
-                    {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
-                    {props.prevAnswer && (
-                      <MemoSpanHtml
-                        className={`mora-player-tag mora-player-tag-prev ${props.prevAnswer.correct ? 'is-correct' : 'is-wrong'}`}
-                        html={props.prevAnswer.html}
+                    <div className="mora-practice-q-badges">
+                      <span className="mora-player-tag mora-player-tag-qnum">Q{props.displayNum}</span>
+                      {practiceUnitLabel && (
+                        <span className={`mora-player-tag mora-player-tag-unit${props.unitClass ? ` ${props.unitClass}` : ''}`}>
+                          {practiceUnitLabel}
+                        </span>
+                      )}
+                      {props.yearTag && <span className="mora-player-tag mora-player-tag-year">{props.yearTag}</span>}
+                      {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
+                      {props.prevAnswer && (
+                        <MemoSpanHtml
+                          className={`mora-player-tag mora-player-tag-prev ${props.prevAnswer.correct ? 'is-correct' : 'is-wrong'}`}
+                          html={props.prevAnswer.html}
+                        />
+                      )}
+                    </div>
+                    {props.flagsEnabled && (
+                      <AnimatedFlagButton
+                        id={`flag-${props.questionId}`}
+                        flagged={props.flagged}
+                        disabled={paused}
+                        ariaLabel={props.flagged ? 'Remove flag' : 'Flag question for review'}
+                        title={props.flagged ? 'Remove flag' : 'Flag question for review'}
+                        onToggle={() => props.onToggleFlag(props.questionId)}
                       />
                     )}
                   </div>
@@ -1618,16 +2082,44 @@ export const QuestionPlayerView = function QuestionPlayerView({
     const answered = v2Override?.answered ?? !props.showCheck;
     const currentIndex = v2Override?.currentIndex ?? props.currentIndex;
     const total = v2Override?.total ?? props.displayTotal;
-    const showPrev = props.showPrev || currentIndex > 0;
-    const isLast = currentIndex >= total - 1;
+    const v2MapItems = v2Override?.questionMapItems ?? props.questionMapItems ?? [];
+    const flaggedOnlyMode = v2Override?.flaggedOnlyMode ?? Boolean(props.flaggedOnlyMode);
+    const flaggedIndices = v2MapItems.filter(it => it.flagged).map(it => it.index);
+    const activeFlaggedOnly = Boolean(flaggedOnlyMode && flaggedIndices.length > 0);
+    const hasPrevFlagged = activeFlaggedOnly && flaggedIndices.some(i => i < currentIndex);
+    const hasNextFlagged = activeFlaggedOnly && flaggedIndices.some(i => i > currentIndex);
+    const showPrev = activeFlaggedOnly ? hasPrevFlagged : (v2Override?.showPrev ?? (props.showPrev || currentIndex > 0));
+    const isLast = activeFlaggedOnly ? !hasNextFlagged : currentIndex >= total - 1;
     const showNext = isExam ? !isLast : answered && !isLast;
     const showFinish = isExam ? isLast || paused : answered && isLast;
     const showCheck = !isExam && !answered;
-    const flagOptions = v2Override?.flagOptions ?? props.flagOptions;
-    const jumpOptions = v2Override?.jumpOptions ?? props.jumpOptions ?? [];
     const currentFlagged = v2Override?.currentFlagged ?? props.currentFlagged;
     const v2Verdict = !isExam && answered ? v2Override?.verdict ?? undefined : undefined;
     const calmPalette = resolveCalmModulePalette(props.subjectCode, props.subjectLabel, props.accentColor, props.surfaceColor);
+    const selectPalette = resolveModuleSelectionPalette(props.subjectCode, props.subjectLabel);
+    const activeFlaggedPos = activeFlaggedOnly
+      ? Math.max(0, flaggedIndices.indexOf(currentIndex))
+      : 0;
+    const headerPct = activeFlaggedOnly
+      ? Math.round(((activeFlaggedPos + 1) / Math.max(1, flaggedIndices.length)) * 100)
+      : props.pct;
+    const v2QuestionMap: QuestionMapConfig | undefined = v2MapItems.length > 0 && props.onJumpQuestion
+      ? {
+          mode: isExam ? 'exam' : 'practice',
+          items: v2MapItems,
+          currentIndex,
+          countText: `${props.displayNum} / ${total}`,
+          flaggedOnlyMode: activeFlaggedOnly,
+          flagsEnabled: props.flagsEnabled,
+          disabled: paused,
+          onJump: idx => props.onJumpQuestion?.(idx),
+          onToggleFlagByIndex: idx => {
+            if (props.onToggleFlagByIndex) props.onToggleFlagByIndex(idx);
+            else props.onToggleFlag(idx);
+          },
+          onToggleFlaggedOnly: next => props.onToggleFlaggedOnly?.(next)
+        }
+      : undefined;
 
     return (
       <section
@@ -1639,7 +2131,9 @@ export const QuestionPlayerView = function QuestionPlayerView({
           '--mora-mod-tint-bg': calmPalette.tintBg,
           '--mora-mod-tint-border': calmPalette.tintBorder,
           '--mora-mod-tint-text': calmPalette.tintText,
-          '--mora-mod-deep': calmPalette.deepSolid
+          '--mora-mod-deep': calmPalette.deepSolid,
+          '--mora-select-bg': selectPalette.bg,
+          '--mora-select-accent': selectPalette.accent
         } as React.CSSProperties}
       >
         <StudioHeaderBar
@@ -1648,50 +2142,21 @@ export const QuestionPlayerView = function QuestionPlayerView({
           sessionTitle={props.sessionTitle}
           accentColor={props.accentColor}
           surfaceColor={props.surfaceColor}
-          pct={props.pct}
+          pct={headerPct}
           countText={`${props.displayNum} / ${total}`}
           timerText={props.timerText}
           paused={paused}
           isLowCountdown={props.isLowCountdown}
           timerResetKey={props.sessionKey}
           canPrev={showPrev}
-          canNext={currentIndex < total - 1}
+          canNext={!isLast}
           prevLabel="Previous question"
           nextLabel="Next question"
           onExit={props.onExit}
           onPrev={props.onPrev}
           onNext={props.onHeaderNext || props.onNext}
           onTogglePause={props.onTogglePause}
-          rightSlot={
-            <div className="v2-flag-actions">
-              {!isExam && props.onJumpQuestion && jumpOptions.length > 1 && (
-                <QuestionJumpPopover
-                  options={jumpOptions}
-                  currentIndex={currentIndex}
-                  disabled={paused}
-                  onJumpQuestion={props.onJumpQuestion}
-                />
-              )}
-              {props.flagsEnabled && (
-                <>
-                  <FlagJumpPopover
-                    options={flagOptions}
-                    disabled={paused}
-                    onJumpFlag={props.onJumpFlag}
-                  />
-                  <AnimatedFlagButton
-                    id="v2-flag-current"
-                    flagged={currentFlagged}
-                    disabled={paused}
-                    dataFlagQuestion={currentIndex}
-                    ariaLabel="Flag question for review"
-                    title={currentFlagged ? 'Remove flag' : 'Flag question for review'}
-                    onToggle={() => props.onToggleFlag(currentIndex)}
-                  />
-                </>
-              )}
-            </div>
-          }
+          questionMap={v2QuestionMap}
         />
 
         <div
@@ -1706,18 +2171,45 @@ export const QuestionPlayerView = function QuestionPlayerView({
             data-shake={v2Verdict === 'wrong' && shakeNonce > 0 ? (shakeNonce % 2 === 1 ? 'a' : 'b') : undefined}
           >
             <div className="mora-practice-q-meta">
-              <span className="mora-player-tag mora-player-tag-qnum">{props.numberLabel || `Q${props.displayNum}`}</span>
-              {props.isStructured ? (
-                <span className="mora-player-tag mora-player-tag-structured">
-                  Structured{props.marks ? ` · ${props.marks}` : ''}
-                </span>
-              ) : props.marks ? (
-                <span className="mora-player-tag mora-player-tag-marks">{props.marks}</span>
-              ) : null}
-              {props.unitTag && <span className="mora-player-tag mora-player-tag-unit">{props.unitTag}</span>}
-              {props.yearTag && <span className="mora-player-tag mora-player-tag-year">{props.yearTag}</span>}
-              {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
+              <div className="mora-practice-q-badges">
+                <span className="mora-player-tag mora-player-tag-qnum">{props.numberLabel || `Q${props.displayNum}`}</span>
+                {props.isStructured ? (
+                  <span className="mora-player-tag mora-player-tag-structured">
+                    Structured{props.marks ? ` · ${props.marks}` : ''}
+                  </span>
+                ) : props.marks ? (
+                  <span className="mora-player-tag mora-player-tag-marks">{props.marks}</span>
+                ) : null}
+                {props.unitTag && <span className="mora-player-tag mora-player-tag-unit">{props.unitTag}</span>}
+                {props.yearTag && <span className="mora-player-tag mora-player-tag-year">{props.yearTag}</span>}
+                {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
+              </div>
+              {props.flagsEnabled && !v2HostFlagSlot && (
+                <AnimatedFlagButton
+                  id="v2-flag-current"
+                  flagged={currentFlagged}
+                  disabled={paused}
+                  dataFlagQuestion={currentIndex}
+                  ariaLabel="Flag question for review"
+                  title={currentFlagged ? 'Remove flag' : 'Flag question for review'}
+                  onToggle={() => props.onToggleFlag(currentIndex)}
+                />
+              )}
             </div>
+            {props.flagsEnabled && v2HostFlagSlot
+              ? createPortal(
+                  <AnimatedFlagButton
+                    id="v2-flag-current"
+                    flagged={currentFlagged}
+                    disabled={paused}
+                    dataFlagQuestion={currentIndex}
+                    ariaLabel="Flag question for review"
+                    title={currentFlagged ? 'Remove flag' : 'Flag question for review'}
+                    onToggle={() => props.onToggleFlag(currentIndex)}
+                  />,
+                  v2HostFlagSlot
+                )
+              : null}
             <div id="v2-question-host" data-mora-block-render="" />
             <aside id="v2-question-visual" className="v2-question-visual" aria-label="Question visual" hidden />
           </div>
@@ -1791,8 +2283,36 @@ function ExamModeView({
   const accentColor = props.accentColor || '#3B5BFF';
   const surfaceColor = props.surfaceColor || '#EEF2FF';
   const calmPalette = resolveCalmModulePalette(props.subjectCode, props.subjectLabel, accentColor, surfaceColor);
+  const selectPalette = resolveModuleSelectionPalette(props.subjectCode, props.subjectLabel);
   const totalAnswered = metaOverride ? metaOverride.totalAnswered : props.totalAnswered;
-  const examPct = props.totalQuestions > 0 ? Math.round((totalAnswered / props.totalQuestions) * 100) : 0;
+  const examMapItems = metaOverride?.questionMapItems ?? props.questionMapItems ?? [];
+  const isFlaggedOnlyActive = Boolean(props.flaggedOnlyMode && examMapItems.some(it => it.flagged));
+  const flaggedExamItems = isFlaggedOnlyActive ? examMapItems.filter(it => it.flagged) : [];
+  const examPct = isFlaggedOnlyActive
+    ? (flaggedExamItems.length > 0
+      ? Math.round((flaggedExamItems.filter(it => it.answered).length / flaggedExamItems.length) * 100)
+      : 0)
+    : (props.totalQuestions > 0 ? Math.round((totalAnswered / props.totalQuestions) * 100) : 0);
+  const examQuestionMap: QuestionMapConfig | undefined = examMapItems.length > 0 && props.onJumpQuestion
+    ? {
+        mode: 'exam',
+        items: examMapItems,
+        currentIndex: -1,
+        countText: `${totalAnswered}/${props.totalQuestions}`,
+        flaggedOnlyMode: isFlaggedOnlyActive,
+        flagsEnabled: props.flagsEnabled,
+        disabled: paused,
+        onJump: idx => props.onJumpQuestion?.(idx),
+        onToggleFlagByIndex: idx => {
+          if (props.onToggleFlagByIndex) props.onToggleFlagByIndex(idx);
+          else {
+            const target = examMapItems[idx];
+            if (target) props.onToggleFlag(target.id);
+          }
+        },
+        onToggleFlaggedOnly: next => props.onToggleFlaggedOnly?.(next)
+      }
+    : undefined;
 
   const basePagesMeta: LegacyExamPageMeta[] = props.pagesMeta && props.pagesMeta.length > 0
     ? props.pagesMeta
@@ -1857,28 +2377,13 @@ function ExamModeView({
             {q.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
           </div>
           {props.flagsEnabled && (
-            props.isV2 ? (
-              <AnimatedFlagButton
-                id={`eflag-${q.id}`}
-                className="mora-exam-flag-btn"
-                flagged={isFlagged}
-                disabled={paused}
-                onToggle={() => props.onToggleFlag(q.id)}
-              />
-            ) : (
-              <button
-                id={`eflag-${q.id}`}
-                type="button"
-                className={`v2-flag-toggle mora-exam-flag-btn${isFlagged ? ' flagged' : ''}`}
-                aria-pressed={isFlagged}
-                disabled={paused}
-                title={isFlagged ? 'Remove flag' : 'Flag for review'}
-                onClick={() => props.onToggleFlag(q.id)}
-              >
-                <FlagIcon />
-                <span>{isFlagged ? 'Flagged' : 'Flag'}</span>
-              </button>
-            )
+            <AnimatedFlagButton
+              id={`eflag-${q.id}`}
+              className="mora-exam-flag-btn"
+              flagged={isFlagged}
+              disabled={paused}
+              onToggle={() => props.onToggleFlag(q.id)}
+            />
           )}
         </div>
 
@@ -1952,7 +2457,9 @@ function ExamModeView({
         '--mora-mod-tint-bg': calmPalette.tintBg,
         '--mora-mod-tint-border': calmPalette.tintBorder,
         '--mora-mod-tint-text': calmPalette.tintText,
-        '--mora-mod-deep': calmPalette.deepSolid
+        '--mora-mod-deep': calmPalette.deepSolid,
+        '--mora-select-bg': selectPalette.bg,
+        '--mora-select-accent': selectPalette.accent
       } as React.CSSProperties}
     >
       <StudioHeaderBar
@@ -1968,14 +2475,15 @@ function ExamModeView({
         isLowCountdown={props.isLowCountdown}
         timerResetKey={props.isV2 ? 'v2-exam' : 'legacy-exam'}
         timerVariant="exam"
-        canPrev={!isFirst}
-        canNext={!isLast}
+        canPrev={!isFlaggedOnlyActive && !isFirst}
+        canNext={!isFlaggedOnlyActive && !isLast}
         prevLabel="Previous page"
         nextLabel="Next page"
         onExit={props.onExit}
         onPrev={() => props.onGoToPage(-1)}
         onNext={() => props.onGoToPage(1)}
         onTogglePause={props.onTogglePause}
+        questionMap={examQuestionMap}
         rightSlot={
           <div className="mora-exam-subbar-controls">
             <span className="exam-progress mq-sr-only" aria-live="polite">
@@ -1988,7 +2496,7 @@ function ExamModeView({
                     type="button"
                     className="mora-exam-page-arrow"
                     aria-label="Previous exam page"
-                    disabled={paused || isFirst}
+                    disabled={paused || isFlaggedOnlyActive || isFirst}
                     onClick={() => {
                       playNavPrevSound();
                       props.onGoToPage(-1);
@@ -2010,8 +2518,14 @@ function ExamModeView({
                     }
                     const pg = pagesMeta[tok.index];
                     if (!pg) return null;
-                    const active = pg.pageIndex === props.pageIndex;
+                    const active = !isFlaggedOnlyActive && pg.pageIndex === props.pageIndex;
                     const label = pg.startNum === pg.endNum ? `${pg.startNum}` : `${pg.startNum}–${pg.endNum}`;
+                    const pgFlaggedCount = pg.items.reduce((acc, it) => {
+                      const flagged = metaOverride?.flaggedMap && Object.prototype.hasOwnProperty.call(metaOverride.flaggedMap, it.id)
+                        ? Boolean(metaOverride.flaggedMap[it.id])
+                        : Boolean(it.flagged);
+                      return acc + (flagged ? 1 : 0);
+                    }, 0);
                     return (
                       <button
                         key={pg.pageIndex}
@@ -2019,8 +2533,18 @@ function ExamModeView({
                         className="mora-exam-page-tab"
                         data-active={active ? 'true' : 'false'}
                         aria-current={active ? 'page' : undefined}
+                        title={pgFlaggedCount > 0 ? `${pgFlaggedCount} flagged in ${label}` : `Questions ${label}`}
                         disabled={paused}
                         onClick={() => {
+                          if (isFlaggedOnlyActive) {
+                            playTapSound();
+                            if (props.onExitFlaggedToPage) props.onExitFlaggedToPage(pg.pageIndex);
+                            else {
+                              props.onToggleFlaggedOnly?.(false);
+                              if (pg.pageIndex !== props.pageIndex) props.onGoToPage(pg.pageIndex - props.pageIndex);
+                            }
+                            return;
+                          }
                           if (!active) {
                             if (pg.pageIndex > props.pageIndex) playNavNextSound();
                             else playNavPrevSound();
@@ -2028,7 +2552,10 @@ function ExamModeView({
                           }
                         }}
                       >
-                        {label}
+                        <span>{label}</span>
+                        {pgFlaggedCount > 0 && (
+                          <span className="mora-exam-tab-flag-dot" aria-label={`${pgFlaggedCount} flagged`} />
+                        )}
                       </button>
                     );
                   })}
@@ -2038,7 +2565,7 @@ function ExamModeView({
                     type="button"
                     className="mora-exam-page-arrow"
                     aria-label="Next exam page"
-                    disabled={paused || isLast}
+                    disabled={paused || isFlaggedOnlyActive || isLast}
                     onClick={() => {
                       playNavNextSound();
                       props.onGoToPage(1);
@@ -2110,20 +2637,44 @@ function ExamModeView({
           })}
 
           <div className="exam-page-nav">
-            <button type="button" className="exam-nav-btn" disabled={paused || isFirst} onClick={() => props.onGoToPage(-1)}>
-              ← Previous Page
-            </button>
-            <span className="mora-exam-page-ratio">
-              Page {props.pageIndex + 1} of {props.totalPages}
-            </span>
-            {isLast ? (
-              <button type="button" className="exam-nav-btn exam-nav-submit" onClick={props.onSubmitConfirm}>
-                Submit Paper ✓
-              </button>
+            {isFlaggedOnlyActive ? (
+              <>
+                <button
+                  type="button"
+                  className="exam-nav-btn"
+                  disabled={paused}
+                  onClick={() => {
+                    playTapSound();
+                    props.onToggleFlaggedOnly?.(false);
+                  }}
+                >
+                  ← Back to All {props.totalQuestions} Questions
+                </button>
+                <span className="mora-exam-page-ratio">
+                  {flaggedExamItems.length} Flagged
+                </span>
+                <button type="button" className="exam-nav-btn exam-nav-submit" onClick={props.onSubmitConfirm}>
+                  Submit Paper ✓
+                </button>
+              </>
             ) : (
-              <button type="button" className="exam-nav-btn exam-nav-next" disabled={paused} onClick={() => props.onGoToPage(1)}>
-                Next ({nextRangeLabel}) →
-              </button>
+              <>
+                <button type="button" className="exam-nav-btn" disabled={paused || isFirst} onClick={() => props.onGoToPage(-1)}>
+                  ← Previous Page
+                </button>
+                <span className="mora-exam-page-ratio">
+                  Page {props.pageIndex + 1} of {props.totalPages}
+                </span>
+                {isLast ? (
+                  <button type="button" className="exam-nav-btn exam-nav-submit" onClick={props.onSubmitConfirm}>
+                    Submit Paper ✓
+                  </button>
+                ) : (
+                  <button type="button" className="exam-nav-btn exam-nav-next" disabled={paused} onClick={() => props.onGoToPage(1)}>
+                    Next ({nextRangeLabel}) →
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>

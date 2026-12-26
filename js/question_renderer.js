@@ -2106,15 +2106,20 @@ export function renderQuestion(container, question, context = {}, options = {}) 
   if (options.studyPlayer && options.metaBar) {
     const mb = options.metaBar;
     const bar = createEl('div', isSplitLayout ? 'mora-practice-q-meta mora-host-meta mora-split-meta' : 'mora-practice-q-meta mora-host-meta');
-    bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-qnum', mb.numberLabel || 'Q1'));
+    const badges = createEl('div', 'mora-practice-q-badges');
+    badges.appendChild(createEl('span', 'mora-player-tag mora-player-tag-qnum', mb.numberLabel || 'Q1'));
     if (mb.isStructured) {
-      bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-structured', mb.marks ? `Structured · ${mb.marks}` : 'Structured'));
+      badges.appendChild(createEl('span', 'mora-player-tag mora-player-tag-structured', mb.marks ? `Structured · ${mb.marks}` : 'Structured'));
     } else if (mb.marks) {
-      bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-marks', mb.marks));
+      badges.appendChild(createEl('span', 'mora-player-tag mora-player-tag-marks', mb.marks));
     }
-    if (mb.unitTag) bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-unit', mb.unitTag));
-    if (mb.yearTag) bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-year', mb.yearTag));
-    if (mb.isHard) bar.appendChild(createEl('span', 'mora-player-tag mora-player-tag-hard', 'Hard'));
+    if (mb.unitTag) badges.appendChild(createEl('span', 'mora-player-tag mora-player-tag-unit', mb.unitTag));
+    if (mb.yearTag) badges.appendChild(createEl('span', 'mora-player-tag mora-player-tag-year', mb.yearTag));
+    if (mb.isHard) badges.appendChild(createEl('span', 'mora-player-tag mora-player-tag-hard', 'Hard'));
+    bar.appendChild(badges);
+    const flagSlot = createEl('div', 'mora-host-flag-slot');
+    flagSlot.id = 'v2-host-flag-slot';
+    bar.appendChild(flagSlot);
     main.prepend(bar);
   }
   main.appendChild(body);
