@@ -312,3 +312,38 @@ test('Permanent Rule: Module Study Path does not inject Practice Flagged pill un
   assert.doesNotMatch(s1, /renderRemoteFlaggedAction\(/, 'renderSubjectHome Study Path must not render Practice Flagged under the tabs');
   assert.doesNotMatch(s2, /renderRemoteFlaggedAction\(/, 'renderRemoteSubjectHome Study Path must not render Practice Flagged under the tabs');
 });
+
+test('Permanent Rule: Smooth bidirectional Practice card transitions, popover z-index over Januda, and clean mode picker modal', () => {
+  const desktopCss = fs.readFileSync(path.join(ROOT, 'desktop_ui.css'), 'utf8');
+  const shellCss = fs.readFileSync(path.join(ROOT, 'desktop_shell.css'), 'utf8');
+  const chatCss = fs.readFileSync(path.join(ROOT, 'chat_mascot.css'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT, 'quiz_app.js'), 'utf8');
+
+  // 1. Practice card uses explicit numeric calc() margins in closed state (no auto/none transition snap)
+  const cardMatch = desktopCss.match(/body\.mora-session\[data-desktop-app="true"\]\s+#app\s+\.mora-unified-player\s+\.mora-practice-card\s*\{([^}]+)\}/);
+  assert.ok(cardMatch, '.mora-practice-card desktop rule must exist');
+  assert.match(cardMatch[1], /margin-left\s*:\s*max\(/, '.mora-practice-card must use explicit numeric margin-left so open/close transitions interpolate smoothly');
+  assert.match(cardMatch[1], /margin-right\s*:\s*max\(/, '.mora-practice-card must use explicit numeric margin-right so open/close transitions interpolate smoothly');
+  assert.match(cardMatch[1], /transition\s*:[^;]*margin-left[^;]*margin-right/, '.mora-practice-card must transition margin-left and margin-right');
+
+  // 2. Popover & header z-index layers cleanly above docked (40) & floating (100) Januda and mascot (120),
+  //    and #app:has(.mora-unified-player) uses position: static so it does not trap popovers in a fixed stacking context.
+  const appPlayerBlock = desktopCss.match(/body\.mora-session\[data-desktop-app="true"\]\[data-desktop-feedback\]\s+#app:has\(\.mora-unified-player\)\s*\{([^}]+)\}/);
+  assert.ok(appPlayerBlock && /position\s*:\s*static\s*!important/.test(appPlayerBlock[1]), '#app:has(.mora-unified-player) must use position: static !important so header popovers layer cleanly above Januda');
+  const subHeaderZ = desktopCss.match(/\.mora-studio-header-wrap\s*\{[^}]*z-index\s*:\s*(\d+)/s);
+  const navZ = shellCss.match(/#desktopSessionNav:not\(\[hidden\]\)\s*\{[^}]*z-index\s*:\s*(\d+)/s);
+  const dockedZ = chatCss.match(/#chatWindow\.mora-chat-docked\s*\{[^}]*z-index\s*:\s*(\d+)/s);
+  const maxChatZ = chatCss.match(/#chatWindow\.maximized\s*\{[^}]*z-index\s*:\s*(\d+)/s);
+  assert.ok(subHeaderZ && Number(subHeaderZ[1]) > 120, '.mora-studio-header-wrap z-index must exceed mascot (120) and floating Januda (100)');
+  assert.ok(navZ && Number(navZ[1]) > 120, '#desktopSessionNav z-index must exceed mascot (120) and floating Januda (100)');
+  assert.ok(dockedZ && Number(dockedZ[1]) < Number(subHeaderZ[1]), 'Docked Januda must stay below header popovers');
+  assert.ok(maxChatZ && Number(maxChatZ[1]) >= 2000, 'Maximized fullscreen Januda must stay above page chrome');
+
+  // 3. Custom select menu and inline solution card animate smoothly
+  assert.match(desktopCss, /\.mora-select-menu\s*\{[^}]*animation\s*:\s*moraPopoverIn/s, '.mora-select-menu must animate in with moraPopoverIn');
+  assert.match(desktopCss, /\.mora-inline-solution-card\s*\{[^}]*animation\s*:\s*moraCardRevealIn/s, '.mora-inline-solution-card must animate in smoothly');
+
+  // 4. Mode picker modal does not render the unwanted .mora-mode-modal-pill badge
+  const modeModalFn = appSrc.slice(appSrc.indexOf('function showModePickerModal('), appSrc.indexOf('function _closeModePickerModal('));
+  assert.doesNotMatch(modeModalFn, /mora-mode-modal-pill/, 'showModePickerModal must not render the unwanted .mora-mode-modal-pill badge');
+});

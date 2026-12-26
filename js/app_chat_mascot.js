@@ -50,7 +50,11 @@
  function pop(enter){
   const current=getComputedStyle(win),from={opacity:current.opacity,transform:current.transform==='none'?'scale(1)':current.transform},interrupted=win.getAnimations().length>0;win.getAnimations().forEach(a=>a.cancel());
   if(media.matches)return Promise.resolve();
-  const run=win.animate(enter?[interrupted?from:{opacity:0,transform:'translateY(24px) scale(.94)'},{opacity:1,transform:'translateY(-2px) scale(1.005)',offset:.8},{opacity:1,transform:'none'}]:[from,{opacity:0,transform:'translateY(20px) scale(.95)'}],{duration:enter?320:240,easing:'cubic-bezier(.22,.8,.3,1)',fill:'forwards'});
+  const docked=win.classList.contains('mora-chat-docked');
+  const frames=docked
+   ?(enter?[interrupted?from:{opacity:0,transform:'translateX(32px)'},{opacity:1,transform:'none'}]:[from,{opacity:0,transform:'translateX(32px)'}])
+   :(enter?[interrupted?from:{opacity:0,transform:'translateY(24px) scale(.94)'},{opacity:1,transform:'translateY(-2px) scale(1.005)',offset:.8},{opacity:1,transform:'none'}]:[from,{opacity:0,transform:'translateY(20px) scale(.95)'}]);
+  const run=win.animate(frames,{duration:enter?300:240,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
   return run.finished.catch(()=>{}).then(()=>{run.cancel();});
  }
  async function currentRequest(id){await actor.ready;if(id!==token||!open)return;

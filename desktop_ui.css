@@ -2036,7 +2036,7 @@ body.mora-session #app .mora-unified-player .v2-player-content > .mora-v2-topbar
   background:#f8fafc; border-color:#140404; color:#140404;
 }
 #app .mora-unified-player .mora-sound-popover {
-  position:absolute; top:calc(100% + 8px); right:0; z-index:80!important; width:224px;
+  position:absolute; top:calc(100% + 8px); right:0; z-index:200!important; width:224px;
   padding:12px 16px; border:1px solid rgba(0,0,0,0.08); border-radius:16px; background:#fff!important;
   box-shadow:0 14px 36px rgba(0,0,0,0.14); display:grid; gap:10px;
   animation:moraPopoverIn 160ms cubic-bezier(0.22,1,0.36,1) both;
@@ -2064,7 +2064,7 @@ body.mora-session #app .mora-unified-player .v2-player-content > .mora-v2-topbar
   font:500 12px/16px 'Mora Inter',Arial,sans-serif!important; cursor:pointer;
 }
 #app .mora-unified-player .mora-flag-popover {
-  position:absolute; top:calc(100% + 8px); right:0; z-index:80!important; min-width:190px; max-height:240px; overflow:auto;
+  position:absolute; top:calc(100% + 8px); right:0; z-index:200!important; min-width:190px; max-height:240px; overflow:auto;
   padding:6px; border:1px solid #e5e5e5; border-radius:14px; background:#fff!important;
   box-shadow:0 12px 30px rgba(0,0,0,0.12); display:grid; gap:2px;
   animation:moraPopoverIn 160ms cubic-bezier(0.22,1,0.36,1) both;
@@ -2501,20 +2501,23 @@ body[data-desktop-app=true] #routeLeaveQuizPrompt .mora-exit-actions .guest-prim
     border-radius:999px!important; background:#fff!important; color:#140404!important; text-decoration:none!important;
     font:600 11.5px/16px 'Mora Inter',Arial,sans-serif!important;
   }
+  body.mora-session[data-desktop-app=true] #app {
+    transition:right 300ms cubic-bezier(0.22,1,0.36,1);
+  }
   body.mora-session[data-desktop-app=true] #app .mora-unified-player .v2-question-nav {
     position:fixed; bottom:0; left:0; right:0; max-width:none; margin:0;
     min-height:78px; padding:14px 28px; border-top:1px solid #f0f0f2; border-radius:0; z-index:15;
-    transition:right 220ms cubic-bezier(0.22,1,0.36,1);
+    transition:right 300ms cubic-bezier(0.22,1,0.36,1);
   }
   body.mora-session[data-desktop-app=true] #app .mora-unified-player .mora-player-feedback {
     position:absolute; left:28px;
   }
   body.mora-session.mora-chat-rail-open[data-desktop-app=true] #app {
-    right:400px!important;
-    transition:right 220ms cubic-bezier(0.22,1,0.36,1);
+    right:calc(var(--mora-rail-w, 360px) + 24px)!important;
+    transition:right 300ms cubic-bezier(0.22,1,0.36,1);
   }
   body.mora-session.mora-chat-rail-open[data-desktop-app=true] #app .mora-unified-player .v2-question-nav {
-    right:400px!important;
+    right:calc(var(--mora-rail-w, 360px) + 24px)!important;
   }
 }
 @media (max-width:999px) {
@@ -2546,7 +2549,7 @@ body[data-desktop-app=true] #routeLeaveQuizPrompt .mora-exit-actions .guest-prim
 :is(html,body.mora-session[data-desktop-app="true"]) #app .mora-studio-header-wrap {
   display:block!important; width:100%!important; max-width:none!important;
   margin:0!important; padding:0!important; justify-content:normal!important;
-  flex:none; z-index:40; background:#FFFFFF;
+  position:relative; flex:none; z-index:135; background:#FFFFFF;
 }
 body.mora-session[data-desktop-app="true"] #app .mora-unified-player .mora-studio-header-wrap {
   margin-bottom:18px!important;
@@ -3137,16 +3140,18 @@ html body #app .mora-unified-exam .exam-nav-submit:hover {
   body[data-desktop-app=true][data-desktop-screen="results"] #app,
   body[data-desktop-app=true][data-desktop-screen="allDone"] #app {
     max-width:1040px;
+    margin-right:max(0px, calc((100vw - 1040px) / 2));
     padding:18px 28px 40px;
+    transition:margin-right 300ms cubic-bezier(0.22,1,0.36,1), max-width 300ms cubic-bezier(0.22,1,0.36,1);
   }
   body.mora-chat-rail-open[data-desktop-app=true][data-desktop-screen="results"] #app,
   body.mora-chat-rail-open[data-desktop-app=true][data-desktop-screen="allDone"] #app {
-    max-width:min(1040px, calc(100vw - 416px)) !important;
+    max-width:min(1040px, calc(100vw - var(--mora-rail-w, 360px) - 44px)) !important;
     margin-left:auto !important;
-    margin-right:404px !important;
+    margin-right:calc(var(--mora-rail-w, 360px) + 28px) !important;
     padding-left:24px !important;
     padding-right:24px !important;
-    transition:margin-right 220ms cubic-bezier(0.22,1,0.36,1), max-width 220ms cubic-bezier(0.22,1,0.36,1);
+    transition:margin-right 300ms cubic-bezier(0.22,1,0.36,1), max-width 300ms cubic-bezier(0.22,1,0.36,1);
   }
 }
 #app .mora-results-shell {
@@ -3832,6 +3837,7 @@ body .mora-select > button.mora-select-trigger:disabled {
   box-shadow:0 14px 36px rgba(20,4,4,0.14), 0 2px 8px rgba(20,4,4,0.06);
   font-family:'Mora Inter',Arial,sans-serif;
   overscroll-behavior:contain;
+  animation:moraPopoverIn 160ms cubic-bezier(0.22,1,0.36,1) both;
 }
 .mora-select-group {
   padding:7px 10px 4px;
@@ -5941,11 +5947,32 @@ body.mora-session #app,
    V2 Practice Viewport-Locked Stage, Independent Left-Panel Scroll,
    Sub-Header Quick-Jump Picker, and Zero-FOUC Question Swap Settle (v=294)
    ========================================================================== */
+:root {
+  --mora-rail-w: 360px;
+  --mora-rail-gap: 20px;
+}
+@media (min-width: 1200px) {
+  :root {
+    --mora-rail-w: 420px;
+  }
+}
+@media (min-width: 1400px) {
+  :root {
+    --mora-rail-w: 460px;
+  }
+}
 @media (min-width: 1000px) {
   body.mora-session[data-desktop-app="true"] #app:has(.mora-unified-player),
   body.mora-session[data-desktop-app="true"][data-desktop-feedback] #app:has(.mora-unified-player) {
-    inset: 56px 0 0 !important;
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: calc(100dvh - 56px) !important;
+    min-height: 0 !important;
+    margin: 0 !important;
     padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
     overflow: hidden !important;
     display: flex !important;
     flex-direction: column !important;
@@ -5963,13 +5990,6 @@ body.mora-session #app,
     overflow: hidden;
     background: #FFFFFF;
     --mora-rail-edge: max(24px, calc((100vw - 1440px) / 2 + 24px));
-    --mora-rail-w: 360px;
-    --mora-rail-gap: 20px;
-  }
-  @media (min-width: 1200px) {
-    body.mora-session[data-desktop-app="true"] #app > .mora-unified-player {
-      --mora-rail-w: 390px;
-    }
   }
   #app .mora-unified-player .mora-studio-subheader {
     background: #FFFFFF !important;
@@ -5982,9 +6002,12 @@ body.mora-session #app,
     flex: 1 1 auto;
     min-height: 0;
     min-width: 0;
-    width: calc(100% - 48px);
-    max-width: 1320px;
-    margin: 14px auto;
+    width: auto;
+    max-width: none;
+    margin-top: 14px;
+    margin-bottom: 14px;
+    margin-left: max(24px, calc((100vw - 1320px) / 2));
+    margin-right: max(24px, calc((100vw - 1320px) / 2));
     background: #FFFFFF;
     border: 1.5px solid rgba(0, 0, 0, 0.08);
     border-radius: 24px;
@@ -5992,11 +6015,9 @@ body.mora-session #app,
     flex-direction: column;
     justify-content: space-between;
     overflow: hidden;
-    transition: margin-right 280ms cubic-bezier(0.22, 1, 0.36, 1), margin-left 280ms cubic-bezier(0.22, 1, 0.36, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 260ms ease;
+    transition: margin-left 300ms cubic-bezier(0.22, 1, 0.36, 1), margin-right 300ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 260ms ease;
   }
   body.mora-session.mora-chat-rail-open[data-desktop-app="true"] #app .mora-unified-player .mora-practice-card {
-    width: auto;
-    max-width: none;
     margin-left: var(--mora-rail-edge);
     margin-right: calc(var(--mora-rail-edge) + var(--mora-rail-w) + var(--mora-rail-gap));
   }
@@ -6048,7 +6069,7 @@ body.mora-session #app,
   body.mora-session[data-desktop-app="true"] #app .mora-unified-player .mora-player-feedback {
     left: 0 !important;
   }
-  @container mora-v2-stage (max-width: 859px) {
+  @container mora-v2-stage (max-width: 839px) {
     #app .mora-unified-player :is(
       .mora-question-with-stimulus,
       .mora-question-with-figure,
@@ -6250,6 +6271,10 @@ body.mora-session #app,
   border-color: #CBD5E1;
   color: #111827;
 }
+@keyframes moraCardRevealIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
 #app .mora-unified-player .mora-inline-solution-card {
   margin: 18px 0 0 !important;
   padding: 16px 20px !important;
@@ -6257,6 +6282,7 @@ body.mora-session #app,
   border: 1px solid #EAEDF1 !important;
   border-radius: 16px !important;
   color: #374151 !important;
+  animation: moraCardRevealIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 #app .mora-unified-player .mora-inline-sol-head {
   display: flex;
@@ -6791,7 +6817,10 @@ body.mora-session #app,
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #app .mora-unified-player .mora-practice-card {
+  #app .mora-unified-player .mora-practice-card,
+  #app .mora-unified-player .mora-inline-solution-card,
+  .mora-select-menu,
+  body.mora-session[data-desktop-app="true"] #app {
     transition: none !important;
     animation: none !important;
   }

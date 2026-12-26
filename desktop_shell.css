@@ -166,7 +166,7 @@ html[data-study-startup] :is(#nav-back,#authPill) { visibility:hidden; }
  .nav-bar .auth-signin-btn{background:#fff!important;color:#555!important;border-color:#e5e5e5!important;box-shadow:none!important}
  #app.app-view-enter{animation:none}#app .reveal-item{opacity:1;transform:none;transition:none}
  .mora-session .nav-bar{display:none!important}
- #desktopSessionNav:not([hidden]){display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;height:56px;padding:0 max(24px, calc((100vw - 1440px) / 2 + 24px));background:rgba(255,255,255,0.96);backdrop-filter:blur(10px);border-bottom:1px solid rgba(0,0,0,0.06);z-index:100;color:#140404;font-family:'Mora Inter',ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+ #desktopSessionNav:not([hidden]){display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;height:56px;padding:0 max(24px, calc((100vw - 1440px) / 2 + 24px));background:rgba(255,255,255,0.96);backdrop-filter:blur(10px);border-bottom:1px solid rgba(0,0,0,0.06);z-index:140;color:#140404;font-family:'Mora Inter',ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
  .demo-session-exit{display:grid;place-items:center;width:36px;height:36px;background:#fff;border:1px solid rgba(0,0,0,0.1);border-radius:999px;color:#140404;font:400 20px/1 'Mora Inter',ui-sans-serif,system-ui,sans-serif;padding:0;cursor:pointer;transition:border-color 140ms ease,background-color 140ms ease,color 140ms ease}
  .demo-session-exit:hover{border-color:#140404;background:#fafafa;color:#140404}
  .demo-session-navigation{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:min(468px,46vw)}
