@@ -325,7 +325,7 @@ function renderTableBlock(block, parent) {
   renderTextMathIfAvailable(table);
 }
 
-const PLAYGROUND_ASSET_VERSION = '309';
+const PLAYGROUND_ASSET_VERSION = '310';
 let playgroundsBundlePromise = null;
 function loadClassicScript(src) {
   return new Promise((resolve, reject) => {

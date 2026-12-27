@@ -179,7 +179,7 @@
   // ── Edge Function Helpers ───────────────────────────────────────────
   function assertCurrent(s) { if (!current(s) || s.controller?.signal.aborted) throw new DOMException('Action cancelled', 'AbortError'); }
   async function hash(fileOrBlob) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await fileOrBlob.arrayBuffer())), x => x.toString(16).padStart(2, '0')).join(''); }
-  const working = s => s.busy || s.restoring || (s.uploadHost && window.MoraContentUploadAdmin.isBusy());
+  const working = s => s.busy || s.restoring || (s.uploadHost && window.MoraContentUploadAdmin.isBusy()) || (s.mode === 'batch' && window.MoraContentBatchImport?.isBusy?.());
   function invalidateUpload(s) {
     if(s.uploadHost)window.MoraContentUploadAdmin.close();
     s.uploadHost=null;s.uploadPackage=null;s.uploadOpened=false;
@@ -1977,8 +1977,49 @@ If all units can be assigned from the source, return corrected complete JSON onl
     section.id = 'mora-content-studio';
     const intro = el('header');
     intro.className = 'studio-intro';
-    intro.append(el('h2','Content Studio'),el('p','Prepare a paper for private testing and release.'));
+    const introTop = el('div');
+    introTop.className = 'studio-intro-row';
+    const introCopy = el('div');
+    introCopy.append(el('h2','Content Studio'),el('p',s.mode==='batch'
+      ? 'Batch import validated V2 paper folders by subject or year.'
+      : 'Prepare a paper for private testing and release.'));
+    introTop.append(introCopy);
+    if (window.MoraContentBatchImport) {
+      const modeSwitch = el('div');
+      modeSwitch.className = 'studio-mode-switch';
+      modeSwitch.setAttribute('role', 'tablist');
+      modeSwitch.setAttribute('aria-label', 'Content Studio mode');
+      for (const [modeId, modeLabel] of [['single', 'Single Paper'], ['batch', 'Batch Import']]) {
+        const mb = el('button', modeLabel);
+        mb.type = 'button';
+        mb.setAttribute('role', 'tab');
+        mb.setAttribute('aria-selected', String(s.mode === modeId));
+        mb.className = 'studio-mode-tab' + (s.mode === modeId ? ' is-active' : '');
+        mb.disabled = working(s);
+        mb.addEventListener('click', () => {
+          if (s.mode === modeId || working(s)) return;
+          if (s.mode === 'batch') window.MoraContentBatchImport.close();
+          s.mode = modeId;
+          draw(s);
+        });
+        modeSwitch.append(mb);
+      }
+      introTop.append(modeSwitch);
+    }
+    intro.append(introTop);
     section.append(intro);
+    if (s.mode === 'batch' && window.MoraContentBatchImport) {
+      const batchHost = el('div');
+      batchHost.className = 'studio-batch-host';
+      section.append(batchHost);
+      s.host.append(section);
+      window.MoraContentBatchImport.open({
+        host: batchHost,
+        catalog: s.catalog,
+        onCatalogUpdated: next => { s.catalog = next; updateSetup(s); }
+      });
+      return;
+    }
     const layout = el('div');
     layout.className = 'studio-layout';
     const stage = el('div');
@@ -2036,6 +2077,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
 
   function close() {
     window.removeEventListener('beforeunload', beforeUnload);
+    window.MoraContentBatchImport?.close?.();
     if (active) {
       clearTimeout(active.workspaceTimer);saveWorkspace(active);
       active.controller?.abort();invalidateUpload(active);releaseResources(active);
@@ -2046,6 +2088,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
 
   function canLeave() {
     if (!active) return true;
+    if (active.mode === 'batch' && window.MoraContentBatchImport?.canLeave?.() === false) return false;
     if (working(active)) return window.confirm('A task is still running. Leave anyway?');
     if(entryEditorDirty(active)&&!window.confirm('Discard unsaved unit or paper edits?'))return false;
     const hasWork = hasWorkspaceWork(active);
@@ -2069,6 +2112,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
 
       active = {
         host, owner: getUserId(), generation: generation(),
+        mode: 'single',
         busy: false, message: '', tab: 'setup',
         pdfDoc: null, pdfName: '', pdfNumPages: 0, currentPage: 0,
         crops: [],
