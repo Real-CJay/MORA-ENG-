@@ -168,7 +168,7 @@
     const topicNumber=topic?(Number.isInteger(unitNumber)&&unitNumber>0?unitNumber:topics.indexOf(topic)+1):null;
     const semesters=module.semesterLabels?.length?module.semesterLabels.join(', '):'Semester unavailable';
     const context=[semesters,mixed?'Mixed practice':topicNumber?'Topic '+topicNumber:''].filter(Boolean).map(escape).join(' <b aria-hidden="true">·</b> ');
-    const preview=window.MoraHomeModel?.windowTopics(topics,topic?.key)||topics.slice(0,4);
+    const preview=topics;
     const rows=preview.map(t=>'<button type="button" data-home-topic="'+escape(t.key)+'" aria-pressed="'+(chosen===t.key)+'">'+topicPlatform(chosen===t.key)+'<span class="home-topic-label">'+escape(t.label)+'</span><i aria-label="'+(t.completed?'All questions attempted':'Available')+'">'+(t.completed?'✓':'')+'</i></button>').join('')+
       (topics.length?'<button type="button" data-home-topic="mixed" aria-pressed="'+mixed+'">'+topicPlatform(mixed)+'<span class="home-topic-label">Mixed practice</span><i aria-hidden="true"></i></button>':'');
     const displayCoverage = c || (!loading && !offline && !failed && !module.historyUnavailable && Number.isFinite(module.questionCount)
@@ -266,7 +266,7 @@
       const mixed = chosen === 'mixed';
       const unitNumber = Number(topic?.unitKey);
       const topicNumber = topic ? (Number.isInteger(unitNumber) && unitNumber > 0 ? unitNumber : topics.indexOf(topic) + 1) : null;
-      const preview = window.MoraHomeModel?.windowTopics(topics, topic?.key) || topics.slice(0, 4);
+      const preview = topics;
       const c = m.coverage;
       return {
         key: m.key,
@@ -329,7 +329,6 @@
       onSelectTopic: (modKey, tKey) => {
         if (modKey) {
           topicChoices.set(modKey, tKey);
-          topicScroll.delete(modKey);
           refreshPanel();
         }
       },
@@ -417,7 +416,7 @@
     if (guestLandingPromise) return guestLandingPromise;
     guestLandingPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/landing.min.js?v=315';
+      script.src = '/vendor/react-question/landing.min.js?v=316';
       script.async = true;
       script.onload = () => {
         if (window.MoraLanding?.mount) resolve(window.MoraLanding);

@@ -192,7 +192,7 @@ function Activity({ sessions, openHistory }: { sessions: Attempt[]; openHistory:
   const maximum = Math.max(1, ...bars.map(bar => bar.total));
 
   return (
-    <section className="you-overview-card" aria-label="Learning activity">
+    <section className="you-overview-card you-snap-section" aria-label="Learning activity">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className={panelTitle}>Learning activity</h2>
@@ -305,7 +305,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=315';
+    script.src = '/vendor/react-question/settings.min.js?v=316';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -379,6 +379,46 @@ function YouModuleIcon({ id, label, color }: { id: string; label: string; color:
   return <BookOpen size={20} style={{ color }} aria-hidden="true" />;
 }
 
+function AnimatedNumber({ value, ready }: { value: number; ready: boolean }) {
+  const [display, setDisplay] = useState(0);
+  const prevRef = useRef(0);
+
+  useEffect(() => {
+    if (!ready) {
+      prevRef.current = 0;
+      setDisplay(0);
+      return;
+    }
+    const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || prevRef.current === value) {
+      prevRef.current = value;
+      setDisplay(value);
+      return;
+    }
+    const from = prevRef.current;
+    const delta = value - from;
+    const duration = 560;
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const next = Math.round(from + delta * eased);
+      setDisplay(next);
+      if (t < 1) frame = requestAnimationFrame(step);
+      else {
+        prevRef.current = value;
+        setDisplay(value);
+      }
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value, ready]);
+
+  return <>{display}</>;
+}
+
 export function LiveYou(props: LiveYouProps) {
   const [selectedTab, setTab] = useState<'Overview' | 'Modules & Papers' | 'Leaderboards'>('Overview');
   const tab = props.screen === 'achievements' || props.screen === 'leaderboards'
@@ -395,6 +435,8 @@ export function LiveYou(props: LiveYouProps) {
   const [detailRequest, setDetailRequest] = useState(0);
   const [knownCoverage, setKnownCoverage] = useState<Record<string, Coverage | null>>({});
   const [moduleDetails, setModuleDetails] = useState<Record<string, Detail>>({});
+  const [coverageReady, setCoverageReady] = useState(false);
+  const [barsRevealed, setBarsRevealed] = useState(false);
   const [masteryFilter, setMasteryFilter] = useState<'active' | 'all'>('active');
   const [batchDialog, setBatchDialog] = useState(false);
   const [batchInput, setBatchInput] = useState('');
@@ -406,6 +448,10 @@ export function LiveYou(props: LiveYouProps) {
     let current = true;
     setFailure(false);
     setSmart(null);
+    setKnownCoverage({});
+    setModuleDetails({});
+    setCoverageReady(false);
+    setBarsRevealed(false);
     props.load(request > 0).then(snapshot => {
       if (!current) return;
       setData(snapshot);
@@ -418,18 +464,53 @@ export function LiveYou(props: LiveYouProps) {
   }, [props.owner, request]);
 
   useEffect(() => {
-    if (!data?.modules?.length) return;
-    let active = true;
-    for (const row of data.modules) {
-      if (Object.hasOwn(knownCoverage, row.id)) continue;
-      props.loadModule(row.id).then(value => {
-        if (!active) return;
-        setKnownCoverage(previous => ({ ...previous, [row.id]: value.coverage }));
-        setModuleDetails(previous => ({ ...previous, [row.id]: value }));
-      }).catch(() => {});
+    const modules = data?.modules;
+    if (!modules?.length) {
+      setCoverageReady(true);
+      return;
     }
+    let active = true;
+    setCoverageReady(false);
+    Promise.allSettled(
+      modules.map(row => props.loadModule(row.id).then(value => ({ id: row.id, value })))
+    ).then(results => {
+      if (!active) return;
+      const nextCoverage: Record<string, Coverage | null> = {};
+      const nextDetails: Record<string, Detail> = {};
+      for (const res of results) {
+        if (res.status === 'fulfilled') {
+          nextCoverage[res.value.id] = res.value.value.coverage;
+          nextDetails[res.value.id] = res.value.value;
+        }
+      }
+      setKnownCoverage(previous => ({ ...previous, ...nextCoverage }));
+      setModuleDetails(previous => ({ ...previous, ...nextDetails }));
+      setCoverageReady(true);
+    });
     return () => { active = false; };
   }, [data?.modules]);
+
+  useEffect(() => {
+    if (tab !== 'Modules & Papers' || !coverageReady) {
+      setBarsRevealed(false);
+      return;
+    }
+    const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setBarsRevealed(true);
+      return;
+    }
+    let f1 = 0;
+    let f2 = 0;
+    f1 = requestAnimationFrame(() => {
+      f2 = requestAnimationFrame(() => setBarsRevealed(true));
+    });
+    return () => {
+      cancelAnimationFrame(f1);
+      cancelAnimationFrame(f2);
+    };
+  }, [tab, coverageReady, masteryFilter]);
 
   useEffect(() => {
     if (!module) return;
@@ -622,7 +703,7 @@ export function LiveYou(props: LiveYouProps) {
   }
 
   const milestones = (
-    <section className="you-overview-card" aria-label="Milestones">
+    <section className="you-overview-card you-snap-section" aria-label="Milestones">
       <h2 className={panelTitle}>Milestones</h2>
       <p className={secondary}>{data.milestones.filter(item => item.unlocked).length}/{data.milestones.length} unlocked</p>
       <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -651,7 +732,7 @@ export function LiveYou(props: LiveYouProps) {
 
   return (
     <main className="mx-auto max-w-[1160px] px-4 pt-6 pb-10 sm:px-6 sm:pt-10 sm:pb-12">
-      <header className="flex flex-wrap items-center justify-between gap-4 mb-7">
+      <header className="you-snap-section flex flex-wrap items-center justify-between gap-4 mb-7">
         <div className="flex items-center gap-4 min-w-0">
           <span className="size-12 shrink-0 rounded-full text-white grid place-items-center overflow-hidden"
             style={{ background: data.profile.avatar_bg || '#140404', color: data.profile.avatar_color || '#fff' }}>
@@ -685,7 +766,7 @@ export function LiveYou(props: LiveYouProps) {
       ) : tab === 'Overview' && (
         <div className="you-overview space-y-6 sm:space-y-8">
           {props.screen === 'analytics' && (flags.length > 0 || !data.flags) && (
-            <section className="you-overview-card">
+            <section className="you-overview-card you-snap-section">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase text-[#926D00]"><Flag size={14} /> Review next</p>
@@ -699,7 +780,7 @@ export function LiveYou(props: LiveYouProps) {
           )}
           {!hasReview && activity}
           <section
-            className="you-overview-card you-smart-practice-card overflow-hidden space-y-4"
+            className="you-overview-card you-smart-practice-card you-snap-section overflow-hidden space-y-4"
             aria-label="Most Attention Needed"
             style={{
               background:
@@ -786,18 +867,27 @@ export function LiveYou(props: LiveYouProps) {
         return (
           <div className="space-y-8">
             {/* Compact Summary Strip */}
-            <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <section className="you-snap-section grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="rounded-[20px] bg-white border border-[rgba(0,0,0,0.08)] px-5 py-4 flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-[#EAFAEE] text-[#008A5E] flex items-center justify-center flex-shrink-0">
                   <CheckCircle2 size={20} strokeWidth={2.2} aria-hidden="true" />
                 </div>
                 <div>
                   <div className="text-[22px] font-extrabold tracking-[-0.5px] leading-none text-[#140404] tabular-nums">
-                    {coveredTotal}
-                    <span className="text-sm font-semibold text-[rgba(20,4,4,0.38)]"> / {questionsTotal || '—'}</span>
+                    {coverageReady ? (
+                      <>
+                        <AnimatedNumber value={coveredTotal} ready={barsRevealed} />
+                        <span className="text-sm font-semibold text-[rgba(20,4,4,0.38)]"> / {questionsTotal || '—'}</span>
+                      </>
+                    ) : (
+                      <span className="inline-block align-middle">
+                        <span className="sr-only">Loading coverage summary…</span>
+                        <span className="you-loading-shape inline-block h-5 w-24 rounded-md align-middle" aria-hidden="true" />
+                      </span>
+                    )}
                   </div>
                   <div className="mt-1 text-[11px] font-bold uppercase tracking-[0.07em] text-[rgba(20,4,4,0.45)]">
-                    Questions Covered ({coveragePctTotal}%)
+                    Questions Covered {coverageReady ? <>({<AnimatedNumber value={coveragePctTotal} ready={barsRevealed} />}%)</> : ''}
                   </div>
                 </div>
               </div>
@@ -832,7 +922,7 @@ export function LiveYou(props: LiveYouProps) {
             </section>
 
             {/* Module Mastery */}
-            <section className="space-y-4">
+            <section className="you-snap-section space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-[20px] font-bold tracking-[-0.4px] text-[#140404]">Module mastery</h2>
                 {/* Attempted on LEFT (default), All on RIGHT */}
@@ -893,11 +983,13 @@ export function LiveYou(props: LiveYouProps) {
                         <div className="flex-1 md:max-w-[340px] space-y-2">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-bold text-[#140404] tabular-nums">
-                              {cov ? (
+                              {coverageReady && cov ? (
                                 <>
-                                  {covered}
+                                  <AnimatedNumber value={covered} ready={barsRevealed} />
                                   <span className="font-medium text-[rgba(20,4,4,0.45)]">/{total} covered</span>
                                 </>
+                              ) : coverageReady ? (
+                                <span className="font-medium text-[rgba(20,4,4,0.45)]">Unavailable</span>
                               ) : (
                                 <span className="inline-block align-middle">
                                   <span className="sr-only">Loading coverage…</span>
@@ -905,15 +997,17 @@ export function LiveYou(props: LiveYouProps) {
                                 </span>
                               )}
                             </span>
-                            {cov ? (
-                              <span className="font-semibold text-[rgba(20,4,4,0.5)] tabular-nums">{covPct}%</span>
+                            {coverageReady && cov ? (
+                              <span className="font-semibold text-[rgba(20,4,4,0.5)] tabular-nums">
+                                <AnimatedNumber value={covPct} ready={barsRevealed} />%
+                              </span>
                             ) : null}
                           </div>
                           <div className="h-2 w-full rounded-full bg-[#F1F2F4] overflow-hidden">
                             <div
-                              className="h-full rounded-full transition-all duration-500"
+                              className="you-coverage-bar-fill h-full rounded-full"
                               style={{
-                                width: `${cov ? Math.max(covered > 0 ? 3 : 0, covPct) : 0}%`,
+                                width: `${coverageReady && barsRevealed && cov ? Math.max(covered > 0 ? 3 : 0, covPct) : 0}%`,
                                 backgroundColor: row.color
                               }}
                             />
@@ -942,7 +1036,7 @@ export function LiveYou(props: LiveYouProps) {
             </section>
 
             {/* Past Paper Archive */}
-            <section className="space-y-4" aria-label="Past paper archive">
+            <section className="you-snap-section space-y-4" aria-label="Past paper archive">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-[20px] font-bold tracking-[-0.4px] text-[#140404]">Past paper archive</h2>
                 <span className="px-3 py-1 rounded-[54px] border border-[rgba(0,0,0,0.1)] text-xs font-semibold text-[rgba(20,4,4,0.58)] tabular-nums">
@@ -1007,13 +1101,15 @@ export function LiveYou(props: LiveYouProps) {
       {tab === 'Leaderboards' && (
         <div className="space-y-6 sm:space-y-8">
           {props.screen === 'achievements' && milestones}
-          <YouLeaderboards
-            batch={data.batch}
-            batchAvailable={data.batchAvailable}
-            loadLeaderboard={props.loadLeaderboard}
-            onChooseBatch={() => setBatchDialog(true)}
-            onOpenSettings={() => props.navigate('profile')}
-          />
+          <div className="you-snap-section">
+            <YouLeaderboards
+              batch={data.batch}
+              batchAvailable={data.batchAvailable}
+              loadLeaderboard={props.loadLeaderboard}
+              onChooseBatch={() => setBatchDialog(true)}
+              onOpenSettings={() => props.navigate('profile')}
+            />
+          </div>
           {props.screen !== 'achievements' && milestones}
         </div>
       )}

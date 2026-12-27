@@ -31,13 +31,15 @@
   }
   async function popIn(button){
    if(!button||disposed||!page.contains(button))return;
+   if(running&&selected===button){host.hidden=false;geometry(selected);return;}
+   move?.cancel();running=false;
    selected=button;target=button;host.hidden=false;geometry(selected);
    if(media.matches){body.style.transform='';actor.hold(false);return;}
-   if(running)return;
    running=true;actor.hold(true);const serial=++version;
    await animate([{transform:'translateY(118%) scale(.8,1.08)'},{transform:'translateY(-7px) scale(1.04,.96)',offset:.72},{transform:'none'}],{duration:280,easing:'cubic-bezier(.2,.85,.3,1)',fill:'forwards'});
    if(disposed||serial!==version)return;
    move?.cancel();body.style.transform='';running=false;actor.hold(false);
+   geometry(selected);
    if(target&&target!==selected)travel();
   }
   function onSelection(event){
@@ -51,7 +53,11 @@
   function syncInitial(){
    const initial=page.querySelector('[data-path-pane]:not([hidden]) [data-path-node][aria-pressed="true"]');
    if(!initial)return;
-   if(selected&&selected.dataset.pathKey===initial.dataset.pathKey&&page.contains(selected)){host.hidden=false;geometry(selected);return;}
+   if(selected&&selected.dataset.pathKey===initial.dataset.pathKey&&selected.closest('[data-path-pane]')?.dataset.pathPane===initial.closest('[data-path-pane]')?.dataset.pathPane&&page.contains(selected)){
+    host.hidden=false;geometry(selected);
+    requestAnimationFrame(()=>{if(!disposed&&selected&&page.contains(selected))geometry(selected);});
+    return;
+   }
    popIn(initial);
    requestAnimationFrame(()=>{if(!disposed&&selected&&page.contains(selected))geometry(selected);});
   }
@@ -67,6 +73,7 @@
   const onMedia=()=>{if(media.matches&&running){++version;move?.cancel();selected=target;running=false;geometry(selected);actor.hold(false);}};media.addEventListener('change',onMedia);
   activity();
   syncInitial();
+  document.fonts?.ready?.then(()=>{if(!disposed&&selected&&page.contains(selected))geometry(selected);});
   const diagnostics={snapshot:()=>({...actor.snapshot(),...stats,selected:selected?.dataset.pathKey,target:target?.dataset.pathKey,moving:running})};page.moraMascot=diagnostics;
   // A genuine error in the existing page can trigger the error reaction. Other expressions stay event-driven.
   if(page.querySelector('[role=alert]'))actor.request('wrong-answer');
@@ -76,7 +83,18 @@
   release=()=>{disposed=true;++version;clearTimeout(timer);move?.cancel();actor.destroy();resize.disconnect();media.removeEventListener('change',onMedia);
    if(frame!==undefined)cancelAnimationFrame(frame);page.removeEventListener('mora-path-selection',onSelection);page.removeEventListener('pointerdown',activity);page.removeEventListener('keydown',activity);window.removeEventListener('resize',schedule);host.remove();};
   activeMount={identity,remount(next){
+   if(next===page){
+    if(host.parentNode!==page)page.append(host);
+    page.moraMascot=diagnostics;
+    const initial=page.querySelector('[data-path-pane]:not([hidden]) [data-path-node][aria-pressed="true"]');
+    if(initial){
+     if(running&&selected===initial){host.hidden=false;geometry(selected);return;}
+     syncInitial();
+    }
+    return;
+   }
    page.removeEventListener('mora-path-selection',onSelection);page.removeEventListener('pointerdown',activity);page.removeEventListener('keydown',activity);resize.unobserve(page);
+   ++version;move?.cancel();body.style.transform='';running=false;actor.hold(false);
    page=next;page.append(host);page.moraMascot=diagnostics;
    page.addEventListener('mora-path-selection',onSelection);page.addEventListener('pointerdown',activity);page.addEventListener('keydown',activity);resize.observe(page);
    selected=null;target=null;syncInitial();

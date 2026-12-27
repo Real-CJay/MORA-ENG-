@@ -267,7 +267,7 @@
     error='';let timer;
     try{
       const response=await Promise.race([config.rpc('curriculum_snapshot',{p_admin:false}),
-        new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('CATALOG_TIMEOUT')),5000);})]);
+        new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('CATALOG_TIMEOUT')),20000);})]);
       if(!current())return getStatus();
       if(response.error)throw Error('CATALOG_UNAVAILABLE');
       const next=validateSnapshot(response.data);

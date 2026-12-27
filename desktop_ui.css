@@ -782,7 +782,7 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-module-path { --path-rim:color-mix(in srgb,var(--path-accent) 40%,white); --path-tint:color-mix(in srgb,var(--path-accent) 11%,white); --path-pin:104px; --path-study-pin:var(--path-pin); --path-dock-bottom:calc(18px + env(safe-area-inset-bottom,0px)); padding:0 8px 32px; color:#191919; }
 .mora-module-path [hidden] { display:none!important; }
 .mora-module-path :is(button,summary):focus-visible { outline:2px solid #3b5bff; outline-offset:3px; }
-.mora-path-summary { position:sticky; top:var(--path-pin); min-width:0; }
+.mora-path-summary { position:sticky; top:var(--path-pin); min-width:0; will-change:transform; contain:layout style; }
 .mora-path-back { position:absolute; top:0; left:10px; z-index:6; display:inline-flex; width:44px; height:44px; align-items:center; justify-content:center; margin:0; padding:0; border:0; border-radius:50%; background:transparent; color:#454545; cursor:pointer; -webkit-tap-highlight-color:transparent; transform:translateY(-44px); transition:transform 180ms ease-out,color 180ms; }
 .mora-path-back svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.9; stroke-linecap:round; stroke-linejoin:round; transition:stroke-width 180ms; }
 .mora-module-path[data-path-scrolled] .mora-path-back { width:48px; height:48px; transform:translateY(2px); color:#252627; }
@@ -799,7 +799,7 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-info dd { display:flex; align-items:center; gap:5px; margin:0; color:#191919; font-size:14px; font-weight:650; }
 .mora-path-info dd svg { width:16px; height:16px; fill:none; stroke:var(--path-deep); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .mora-path-study { min-width:0; }
-.mora-path-toolbar { position:sticky; top:var(--path-study-pin); z-index:5; }
+.mora-path-toolbar { position:sticky; top:var(--path-study-pin); z-index:5; will-change:transform; contain:layout style; }
 .mora-path-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:5px; border:2px solid var(--path-rim); border-radius:18px; background:#fff; box-shadow:0 4px 0 var(--path-rim); }
 .mora-path-modes button { min-height:46px; padding:6px; border:1px solid transparent; border-radius:11px; background:#fff; font:650 15px/20px 'Mora Inter',Arial,sans-serif; color:#666; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .mora-path-modes button[aria-pressed=true] { background:var(--path-tint); color:var(--path-deep); }
@@ -811,7 +811,7 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-track li[data-path-bend='3'] { --bend:35%; }
 .mora-path-connector { position:absolute; inset:0; z-index:-1; width:100%; height:100%; pointer-events:none; }
 .mora-path-connector path { fill:none; stroke:var(--path-rim); stroke-width:2; stroke-dasharray:3 8; stroke-linecap:round; }
-.mora-path-node { display:grid; width:fit-content; max-width:100%; min-height:176px; grid-template-columns:142px minmax(0,230px); gap:20px; align-items:center; padding:24px 8px 4px 0; border:0; border-radius:18px; background:transparent; color:#191919; font:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; appearance:none; }
+.mora-path-node { display:grid; width:fit-content; max-width:100%; min-height:176px; grid-template-columns:142px minmax(0,230px); gap:20px; align-items:center; padding:24px 8px 4px 0; border:0; border-radius:18px; background:transparent; color:#191919; font:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; appearance:none; contain:layout style; }
 .mora-path-node:is(:hover,:active,:focus,:focus-visible,[aria-pressed=true]) { background:transparent!important; box-shadow:none!important; }
 .mora-path-node strong { display:block; font-size:17px; line-height:24px; overflow-wrap:anywhere; transition:color 200ms ease; }
 .mora-path-node small { display:block; color:#666; line-height:19px; transition:color 200ms ease; }
@@ -820,12 +820,16 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-node[aria-pressed=false] small:not(.mora-path-completed) { color:#888c94; }
 .mora-path-node:is(:focus-visible,[aria-pressed=true],[data-path-hover]) strong { color:var(--path-deep); }
 .mora-path-node[aria-pressed=true] small:not(.mora-path-completed) { color:#555; }
-.mora-path-platform { display:block; width:142px; height:100px; overflow:visible; transition:opacity 220ms ease; }
-.mora-path-node[aria-pressed=false] .mora-path-platform { opacity:.60; filter:saturate(.52) brightness(1.08); }
-.mora-path-node[aria-pressed=false]:has(.mora-path-completed) .mora-path-platform { opacity:.76; filter:saturate(.72) brightness(1.04); }
-.mora-path-node[aria-pressed=false]:is([data-path-hover],:focus-visible) .mora-path-platform { opacity:.88; filter:saturate(.85) brightness(1.02); }
-.mora-path-node[aria-pressed=true] .mora-path-platform { opacity:1; filter:saturate(1.08); }
-.mora-path-glow-halo,.mora-path-glow-ring { transform-box:fill-box; transform-origin:center; transform:scale(.9); opacity:0; pointer-events:none; transition:opacity 240ms ease, transform 260ms cubic-bezier(.22,.8,.3,1); }
+.mora-path-platform { display:block; width:142px; height:100px; overflow:visible; transition:opacity 200ms ease; }
+.mora-path-node[aria-pressed=false] .mora-path-platform { opacity:.56; }
+.mora-path-node[aria-pressed=false] .mora-path-face { fill:color-mix(in srgb,var(--path-accent) 62%,#cbd5e1); }
+.mora-path-node[aria-pressed=false] .mora-path-edge { fill:color-mix(in srgb,var(--path-deep) 56%,#94a3b8); }
+.mora-path-node[aria-pressed=false]:has(.mora-path-completed) .mora-path-platform { opacity:.76; }
+.mora-path-node[aria-pressed=false]:has(.mora-path-completed) .mora-path-face { fill:color-mix(in srgb,var(--path-accent) 78%,#cbd5e1); }
+.mora-path-node[aria-pressed=false]:is([data-path-hover],:focus-visible) .mora-path-platform { opacity:.88; }
+.mora-path-node[aria-pressed=false]:is([data-path-hover],:focus-visible) .mora-path-face { fill:color-mix(in srgb,var(--path-accent) 88%,#cbd5e1); }
+.mora-path-node[aria-pressed=true] .mora-path-platform { opacity:1; }
+.mora-path-glow-halo,.mora-path-glow-ring { transform-box:fill-box; transform-origin:center; transform:scale(.9); opacity:0; pointer-events:none; will-change:transform,opacity; transition:opacity 240ms ease, transform 260ms cubic-bezier(.22,.8,.3,1); }
 .mora-path-glow-halo { fill:color-mix(in srgb,var(--path-accent) 18%,transparent); stroke:color-mix(in srgb,var(--path-accent) 40%,transparent); stroke-width:3; }
 .mora-path-glow-ring { fill:none; stroke:var(--path-accent); stroke-width:3.2; }
 @keyframes moraPathRingPulse {
@@ -842,7 +846,7 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-custom .mora-path-node:is([aria-pressed=true],:focus-visible,[data-path-hover]) .mora-path-body { transform:translateY(-6px) scale(1.08); }
 @media (hover:hover) and (pointer:fine) {
   .mora-path-node:not([data-react-platform]):hover strong { color:var(--path-deep); }
-  .mora-path-node[aria-pressed=false]:not([data-react-platform]):hover .mora-path-platform { opacity:.88; filter:saturate(.85) brightness(1.02); }
+  .mora-path-node[aria-pressed=false]:not([data-react-platform]):hover .mora-path-platform { opacity:.88; }
   .mora-path-node:not([data-react-platform]):hover .mora-path-body { transform:translateY(-6px) scale(1.06); }
   .mora-path-node:not([data-react-platform]):hover .mora-path-shadow { transform:scale(1.08,.92); opacity:.68; }
   .mora-path-custom .mora-path-node:not([data-react-platform]):hover .mora-path-body { transform:translateY(-6px) scale(1.08); }
@@ -855,8 +859,8 @@ body[data-study-menu=topic] #app:has(.mora-module-path) { width:min(1264px,100%)
 .mora-path-shine { fill:none; stroke:#fff; stroke-width:2.5; stroke-dasharray:33 5; }
 .mora-path-icon { fill:none; stroke:var(--path-deep); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 [aria-pressed=true] .mora-path-center { fill:#fff; }
-.mora-path-dock { position:sticky; bottom:var(--path-dock-bottom); z-index:2; display:grid; gap:12px; padding:18px; margin-top:20px; border-radius:28px; background:#fff; box-shadow:0 8px 28px #1e2d4b17,0 18px 48px color-mix(in srgb,var(--path-accent) 16%,transparent); text-align:center; }
-.mora-path-dock-slot { position:sticky; bottom:var(--path-dock-bottom); z-index:2; height:0; }
+.mora-path-dock { position:sticky; bottom:var(--path-dock-bottom); z-index:2; display:grid; gap:12px; padding:18px; margin-top:20px; border-radius:28px; background:#fff; box-shadow:0 8px 24px #1e2d4b14,0 2px 8px color-mix(in srgb,var(--path-accent) 12%,transparent); text-align:center; will-change:transform; contain:layout style; }
+.mora-path-dock-slot { position:sticky; bottom:var(--path-dock-bottom); z-index:2; height:0; will-change:transform; }
 .mora-path-dock-slot .mora-path-dock { position:absolute; inset:auto 0 0; margin:0; }
 [data-path-pane=mastery]:has(.mora-path-dock-slot) .mora-path-track { padding-bottom:172px; }
 .mora-path-dock h3 { margin:0; font-size:20px; line-height:25px; overflow-wrap:anywhere; }
@@ -1222,6 +1226,19 @@ button.modules-tile-entry { cursor:pointer; }
 .modules-outline svg { width:24px; height:24px; }
 .modules-outline--yellow { color:#a16207; background:#fefce8; }
 .modules-outline--purple { color:#9333ea; background:#faf5ff; }
+/* Lightweight compositor-native CSS section snapping on You and Modules pages (zero JS overhead). */
+html:has(body[data-desktop-screen="analytics"]),
+html:has(body[data-desktop-screen="weakAreas"]),
+html:has(body[data-desktop-screen="stats"]),
+html:has(body[data-desktop-screen="achievements"]),
+html:has(body[data-desktop-screen="leaderboards"]),
+html:has(body[data-desktop-screen="dashboard"]),
+html:has(body[data-desktop-screen="enrollmentCatalog"]) {
+  scroll-snap-type: y proximity;
+  scroll-padding-top: 84px;
+}
+.modules-group { scroll-snap-align: start; scroll-margin-top: 84px; }
+
 .modules-outline--orange { color:#f97316; background:#fff7ed; }
 .modules-outline--sky { color:#0284c7; background:#f0f9ff; }
 .modules-outline--blue { color:#3b82f6; background:#eff6ff; }

@@ -39,6 +39,11 @@
   scrollbar-width: none;
 }
 
+.modules-snap-section {
+  scroll-snap-align: start;
+  scroll-margin-top: 84px;
+}
+
 @keyframes moraCardAdded {
   0% {
     transform: scale(1);

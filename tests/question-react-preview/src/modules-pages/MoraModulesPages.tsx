@@ -402,7 +402,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
           ) : (
             <div className="space-y-9">
               {myGroups.map((group, groupIdx) => (
-                <section key={group.id} className="space-y-4">
+                <section key={group.id} className="modules-snap-section space-y-4">
                   <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-[rgba(0,0,0,0.06)]">
                     <div className="flex items-center gap-2.5">
                       <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-[54px] bg-[#140404] text-white">

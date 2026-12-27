@@ -470,19 +470,28 @@ export function StudyPathView(props: StudyPathViewProps) {
     const nav = document.querySelector('.nav-bar');
     let scrollFrame: number | undefined;
     let pinScrollY = Number.POSITIVE_INFINITY;
+    let wasScrolled = page.hasAttribute('data-path-scrolled');
+
+    const syncScrolled = () => {
+      const nextScrolled = window.scrollY >= pinScrollY;
+      if (nextScrolled !== wasScrolled) {
+        wasScrolled = nextScrolled;
+        page.toggleAttribute('data-path-scrolled', nextScrolled);
+      }
+    };
 
     const updatePins = () => {
       const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0)) + (window.innerWidth > 660 ? 44 : 8);
       page.style.setProperty('--path-pin', `${top}px`);
       pinScrollY = layout.getBoundingClientRect().top + window.scrollY - top;
-      page.toggleAttribute('data-path-scrolled', window.scrollY >= pinScrollY);
+      syncScrolled();
     };
 
     const onScroll = () => {
       if (scrollFrame !== undefined) return;
       scrollFrame = window.requestAnimationFrame(() => {
         scrollFrame = undefined;
-        page.toggleAttribute('data-path-scrolled', window.scrollY >= pinScrollY);
+        syncScrolled();
         if (scrollAnimRef.current !== null || performance.now() < programmaticScrollUntilRef.current) {
           if (dockScrollYRef.current !== undefined) dockScrollYRef.current = window.scrollY;
           return;
@@ -531,7 +540,13 @@ export function StudyPathView(props: StudyPathViewProps) {
     if (nextMode === mode) return;
     tabScrollRef.current[mode] = window.scrollY;
     const saved = tabScrollRef.current[nextMode];
-    pendingTabScrollRef.current = typeof saved === 'number' ? saved : 0;
+    const firstVisitToTarget = typeof saved !== 'number';
+    pendingTabScrollRef.current = firstVisitToTarget ? 0 : saved;
+    if (firstVisitToTarget) {
+      // Align mascot and Start paper dock with the top visible item when gliding to top on first switch.
+      if (nextMode === 'archives' && archiveItems[0]?.key) setSelectedArchives(archiveItems[0].key);
+      else if (nextMode === 'mastery' && masteryItems[0]?.key) setSelectedMastery(masteryItems[0].key);
+    }
     dockScrollYRef.current = undefined;
     setMasteryDockOpen(false);
     setMode(nextMode);

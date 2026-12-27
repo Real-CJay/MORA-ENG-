@@ -338,18 +338,22 @@
    node.addEventListener('pointerleave',()=>{delete node.dataset.pathHover;});
    node.addEventListener('pointercancel',()=>{delete node.dataset.pathHover;});
   }
-  let pinScrollY=Infinity;
+  let pinScrollY=Infinity, wasScrolled=page.hasAttribute('data-path-scrolled');
+  function syncScrolled(){
+   const nextScrolled=window.scrollY>=pinScrollY;
+   if(nextScrolled!==wasScrolled){wasScrolled=nextScrolled;page.toggleAttribute('data-path-scrolled',nextScrolled);}
+  }
   function updatePins(){
    const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0))+(window.innerWidth>660?44:8);
    page.style.setProperty('--path-pin',`${top}px`);
    pinScrollY=layout.getBoundingClientRect().top+window.scrollY-top;
-   page.toggleAttribute('data-path-scrolled',window.scrollY>=pinScrollY);
+   syncScrolled();
   }
   const onScroll = () => {
    if(scrollFrame!==undefined)return;
    scrollFrame=window.requestAnimationFrame(()=>{
     scrollFrame=undefined;
-    page.toggleAttribute('data-path-scrolled',window.scrollY>=pinScrollY);
+    syncScrolled();
     if(scrollAnimFrame!==null||Date.now()<programmaticScrollUntil){
      if(dockScrollY!==undefined)dockScrollY=window.scrollY;
      return;
@@ -464,7 +468,8 @@
    for(const button of modes)button.setAttribute('aria-pressed',String(button.dataset.pathMode===mode));
    {
     const nodes=[...pane.querySelectorAll('[data-path-node]')];
-    select(nodes.find(button=>button.dataset.pathKey===memory[mode])||nodes[0],false,mode==='mastery');
+    const firstVisitSwitch = switching && !Object.hasOwn(tabScroll,mode);
+    select((!firstVisitSwitch && nodes.find(button=>button.dataset.pathKey===memory[mode]))||nodes[0],false,mode==='mastery');
    }
    updatePins();
    draw();

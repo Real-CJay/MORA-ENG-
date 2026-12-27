@@ -299,18 +299,20 @@ export function HomeView(props: HomeViewProps) {
 
   const previewRef = useRef<HTMLDivElement>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
+  const topicRowHeightRef = useRef<number>(0);
+  const topicWidthRef = useRef<number>(0);
+  const lastTopicModuleRef = useRef<string>('');
+  const lastTopicChoiceRef = useRef<string>('');
 
   const selectedModule = modules.find(m => m.key === selectedKey) ?? null;
   const selectedIndex = selectedModule ? modules.indexOf(selectedModule) : -1;
 
-  // Manage paired-snap topic viewport sizing, fades, and adjacent-pair wheel coalescing
+  // Manage paired-snap topic viewport sizing, fades, and smooth scrolling through all module topics
   useLayoutEffect(() => {
     const viewport = previewRef.current;
     if (!viewport || !selectedModule) return;
 
     const buttons = [...viewport.querySelectorAll<HTMLButtonElement>('[data-home-topic]')];
-    let rowHeight = 0;
-    let width = 0;
     let disposed = false;
     let wheelTarget: number | null = null;
     let wheelDirection = 0;
@@ -318,7 +320,8 @@ export function HomeView(props: HomeViewProps) {
     let observer: ResizeObserver | undefined;
 
     const lastPair = () => Math.max(0, buttons.length - 2);
-    const firstIndex = () => Math.max(0, Math.min(lastPair(), Math.round(viewport.scrollTop / (rowHeight || 1))));
+    const getRowHeight = () => topicRowHeightRef.current || parseFloat(window.getComputedStyle(viewport).getPropertyValue('--home-topic-base')) || 88;
+    const firstIndex = () => Math.max(0, Math.min(lastPair(), Math.round(viewport.scrollTop / getRowHeight())));
 
     const paint = () => {
       if (disposed) return;
@@ -339,12 +342,16 @@ export function HomeView(props: HomeViewProps) {
       const insets = padding ? parseFloat(padding.paddingTop) + parseFloat(padding.paddingBottom) : 16;
       const height = Math.max(base, ...buttons.map(btn => (btn.querySelector('.home-topic-label')?.scrollHeight || 0) + insets));
       const nextWidth = viewport.clientWidth;
-      if (height !== rowHeight || nextWidth !== width) {
+      const moduleChanged = lastTopicModuleRef.current !== selectedModule.key;
+      const sizeChanged = height !== topicRowHeightRef.current || nextWidth !== topicWidthRef.current;
+      if (moduleChanged || sizeChanged) {
         finishWheel();
         const remembered = initialTopicScrollKey || selectedModule.chosenTopicKey;
         const idx = Math.max(0, Math.min(lastPair(), buttons.findIndex(b => b.dataset.homeTopic === remembered)));
-        rowHeight = height;
-        width = nextWidth;
+        topicRowHeightRef.current = height;
+        topicWidthRef.current = nextWidth;
+        lastTopicModuleRef.current = selectedModule.key;
+        lastTopicChoiceRef.current = selectedModule.chosenTopicKey;
         viewport.style.setProperty('--home-topic-row', `${height}px`);
         viewport.scrollTop = idx * height;
       }
@@ -356,7 +363,7 @@ export function HomeView(props: HomeViewProps) {
         const key = buttons[firstIndex()]?.dataset.homeTopic;
         if (key) onTopicScrollChange?.(selectedModule.key, key);
       }
-      if (wheelTarget !== null && Math.abs(viewport.scrollTop - wheelTarget * rowHeight) < 1) {
+      if (wheelTarget !== null && Math.abs(viewport.scrollTop - wheelTarget * getRowHeight()) < 1.5) {
         finishWheel();
       }
       paint();
@@ -367,19 +374,21 @@ export function HomeView(props: HomeViewProps) {
       event.preventDefault();
       const direction = Math.sign(event.deltaY);
       if (wheelTarget !== null && direction === wheelDirection) return;
+      const rowH = getRowHeight();
       const nextIdx = direction > 0
-        ? Math.floor((viewport.scrollTop + 0.5) / (rowHeight || 88)) + 1
-        : Math.ceil((viewport.scrollTop - 0.5) / (rowHeight || 88)) - 1;
+        ? Math.floor((viewport.scrollTop + 0.5) / rowH) + 1
+        : Math.ceil((viewport.scrollTop - 0.5) / rowH) - 1;
       const target = Math.max(0, Math.min(lastPair(), nextIdx));
-      if (Math.abs(viewport.scrollTop - target * (rowHeight || 88)) < 1) return;
+      if (Math.abs(viewport.scrollTop - target * rowH) < 1) return;
       wheelTarget = target;
       wheelDirection = direction;
       window.clearTimeout(wheelTimer);
+      const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       viewport.scrollTo({
-        top: target * (rowHeight || 88),
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+        top: target * rowH,
+        behavior: reduced ? 'instant' : 'smooth'
       });
-      wheelTimer = window.setTimeout(finishWheel, 500);
+      wheelTimer = window.setTimeout(finishWheel, 240);
     };
 
     layout();
@@ -401,7 +410,26 @@ export function HomeView(props: HomeViewProps) {
       viewport.removeEventListener('scrollend', finishWheel);
       finishWheel();
     };
-  }, [selectedModule?.key, selectedModule?.previewTopics.length, selectedModule?.chosenTopicKey, initialTopicScrollKey]);
+  }, [selectedModule?.key, selectedModule?.previewTopics.length]);
+
+  // Smoothly scroll the clicked/selected topic into the top slot instead of swapping DOM rows.
+  useEffect(() => {
+    const viewport = previewRef.current;
+    if (!viewport || !selectedModule) return;
+    if (lastTopicModuleRef.current !== selectedModule.key) return;
+    if (lastTopicChoiceRef.current === selectedModule.chosenTopicKey) return;
+    lastTopicChoiceRef.current = selectedModule.chosenTopicKey;
+    const buttons = [...viewport.querySelectorAll<HTMLButtonElement>('[data-home-topic]')];
+    if (buttons.length < 3) return;
+    const idx = buttons.findIndex(b => b.dataset.homeTopic === selectedModule.chosenTopicKey);
+    if (idx < 0) return;
+    const lastPair = Math.max(0, buttons.length - 2);
+    const rowH = topicRowHeightRef.current || parseFloat(window.getComputedStyle(viewport).getPropertyValue('--home-topic-base')) || 88;
+    const targetTop = Math.max(0, Math.min(lastPair, idx)) * rowH;
+    if (Math.abs(viewport.scrollTop - targetTop) < 1) return;
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    viewport.scrollTo({ top: targetTop, behavior: reduced ? 'instant' : 'smooth' });
+  }, [selectedModule?.key, selectedModule?.chosenTopicKey]);
 
   // Ensure hovered state never lingers across module switches
   useEffect(() => {

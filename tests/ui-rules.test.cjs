@@ -503,7 +503,7 @@ test('Regression Guard: Module reload V2 hydration, Study Path smooth tab scroll
   // 2. Study Path per-visit tab scroll memory + accelerate/decelerate (easeInOutCubic) smooth scroll
   assert.match(studyPathSrc, /tabScrollRef\s*=\s*useRef/, 'StudyPathView.tsx must remember scroll position per tab during a module visit');
   assert.match(studyPathSrc, /easeInOutCubic/, 'StudyPathView.tsx must use accelerate-then-decelerate easeInOutCubic scrolling on tab switches');
-  assert.match(studyPathSrc, /pendingTabScrollRef\.current\s*=\s*typeof saved === 'number' \? saved : 0/, 'First tab switch in a module visit must smoothly scroll to top (0)');
+  assert.match(studyPathSrc, /pendingTabScrollRef\.current\s*=\s*firstVisitToTarget \? 0 : saved/, 'First tab switch in a module visit must smoothly scroll to top (0)');
   assert.match(desktopUiSrc, /const tabScroll\s*=\s*Object\.create\(null\)/, 'app_desktop_ui.js fallback must also track per-visit tab scroll offsets');
   assert.match(desktopUiSrc, /easeInOutCubic/, 'app_desktop_ui.js fallback must use easeInOutCubic on tab switches');
 
@@ -519,4 +519,17 @@ test('Regression Guard: Module reload V2 hydration, Study Path smooth tab scroll
   assert.doesNotMatch(youSrc, /!inventory\.subject\s*&&\s*published\.has\(id\)/, 'app_you.js must not block Practice button on V2 core modules that still have empty SUBJECTS metadata');
   assert.match(youSrc, /canPractice:\s*!!inventory\?\.location\s*&&\s*existsInBank/, 'app_you.js must enable Practice for every live published V2 flag');
   assert.match(youSrc, /if\s*\(inventory\?\.complete\s*&&\s*!existsInBank\)/, 'app_you.js must auto-purge retired legacy flags when module inventory is complete');
+
+  // 5. Study Path mascot reload safety, GPU-free platform styling, You synced bars + CSS proximity snap, and Home full smooth topic scroll + transparent hover
+  const pathMascotSrc = fs.readFileSync(path.join(ROOT, 'js', 'app_path_mascot.js'), 'utf8');
+  const liveYouSrc = fs.readFileSync(path.join(ROOT, 'tests', 'question-react-preview', 'src', 'account-preview', 'LiveYou.tsx'), 'utf8');
+  const homeViewSrc = fs.readFileSync(path.join(ROOT, 'tests', 'question-react-preview', 'src', 'study-ui', 'HomeView.tsx'), 'utf8');
+  const homeCarouselCss = fs.readFileSync(path.join(ROOT, 'home_carousel.css'), 'utf8');
+  assert.match(pathMascotSrc, /if\(next===page\)\{/, 'app_path_mascot.js remount must preserve live mascot when re-rendering same Study Path DOM node');
+  assert.doesNotMatch(desktopCss, /\.mora-path-node[^\n]*\.mora-path-platform\s*\{[^}]*filter:\s*saturate/i, 'Study Path platforms must not apply per-node CSS filter:saturate() that causes scroll stutter');
+  assert.match(desktopCss, /scroll-snap-type:\s*y\s+proximity/, 'You and Modules pages must use lightweight compositor-native CSS scroll-snap-type: y proximity');
+  assert.match(liveYouSrc, /Promise\.allSettled\(/, 'LiveYou.tsx must batch module coverage loads so stats & bars fill smoothly together');
+  assert.match(liveYouSrc, /you-coverage-bar-fill/, 'LiveYou.tsx coverage bars must use smooth cubic-bezier width transitions');
+  assert.match(homeViewSrc, /lastTopicChoiceRef/, 'HomeView.tsx must smoothly scroll to clicked topics without resetting rowHeight or swapping rows');
+  assert.match(homeCarouselCss, /\.home-topic-preview>button:is\(\[data-home-hover\],:focus-visible\)\{background:transparent;/, 'Home topic hover must stay transparent without a cut-off grey box');
 });
