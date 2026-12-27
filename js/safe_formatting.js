@@ -136,9 +136,19 @@
  const pending=new WeakMap();
  const ignoredTags=new Set(['SCRIPT','NOSCRIPT','STYLE','TEXTAREA','PRE','CODE','OPTION']);
  const ignoredClasses=['katex','katex-error','mora-math-scope','mora-math-output','mq-math-display','mq-math-inline'];
+ const displayInlineCmd=/\\(?:d?frac|cfrac|lim(?:sup|inf)?|sum|prod|coprod|i{1,3}nt|oint|binom|dbinom|bigcup|bigcap)\b/;
+ const explicitMathStyle=/^\s*\\(?:displaystyle|textstyle|scriptstyle|scriptscriptstyle)\b/;
+ function isDisplayInlineNode(node){
+  for(let el=node;el&&el.nodeType===1;el=el.parentNode){
+   if(el.getAttribute?.('data-mora-displaystyle-inline')==='1')return true;
+  }
+  return false;
+ }
  function collectMath(target){
   const records=[],expressions=[];let size=0,visited=0;
-  function walk(parent){
+  const maxSrc=root.MoraMathProtocol?.limits?.source||8192;
+  const targetDisplayInline=isDisplayInlineNode(target);
+  function walk(parent,displayInline){
    for(let node=parent.firstChild;node;){
     if(++visited>10000)throw Error('LIMIT');
     if(node.nodeType===3){
@@ -147,17 +157,26 @@
      size+=text.length;if(size>131072)throw Error('LIMIT');
      const parts=root.MoraMathProtocol.split(text);
      if(parts.some(p=>p.latex!==undefined)){
-      for(const part of parts)if(part.latex!==undefined){part.index=expressions.length;expressions.push({latex:part.latex,displayMode:part.displayMode});}
+      for(const part of parts)if(part.latex!==undefined){
+       let latex=part.latex;
+       if(displayInline&&!part.displayMode&&!explicitMathStyle.test(latex)&&displayInlineCmd.test(latex)&&latex.length+14<=maxSrc){
+        latex='\\displaystyle '+latex;
+        part.displayInline=true;
+       }
+       part.index=expressions.length;expressions.push({latex,displayMode:part.displayMode});
+      }
       if(expressions.length>64)throw Error('LIMIT');records.push({nodes,text,parent,parts});
      }
     }else{
      const next=node.nextSibling;
-     if(node.nodeType===1&&!ignoredTags.has(node.tagName)&&!ignoredClasses.some(c=>node.classList.contains(c))&&!node.hasAttribute('data-mora-math-warning'))walk(node);
+     if(node.nodeType===1&&!ignoredTags.has(node.tagName)&&!ignoredClasses.some(c=>node.classList.contains(c))&&!node.hasAttribute('data-mora-math-warning')){
+      walk(node,displayInline||node.getAttribute?.('data-mora-displaystyle-inline')==='1');
+     }
      node=next;
     }
    }
   }
-  walk(target);return {records,expressions};
+  walk(target,targetDisplayInline);return {records,expressions};
  }
  function recordsCurrent(records){return records.every(({nodes,text,parent})=>nodes.every((n,i)=>n.parentNode===parent&&(!i||nodes[i-1].nextSibling===n))&&nodes.map(n=>n.textContent).join('')===text);}
  function renderOne(target){
@@ -181,7 +200,12 @@
     const fragment=target.ownerDocument.createDocumentFragment();
     for(const part of record.parts){
      if(part.latex===undefined)fragment.appendChild(target.ownerDocument.createTextNode(part.text));
-     else{const span=target.ownerDocument.createElement('span');span.innerHTML=result.output[part.index];fragment.appendChild(span);}
+     else{
+      const span=target.ownerDocument.createElement('span');
+      if(part.displayInline)span.className='mora-math-di';
+      span.innerHTML=result.output[part.index];
+      fragment.appendChild(span);
+     }
     }
     record.parent.insertBefore(fragment,record.nodes[0]);for(const node of record.nodes)node.remove();
    }

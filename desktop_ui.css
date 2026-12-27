@@ -4719,8 +4719,32 @@ body:has(#app [data-react-player$="-exam"]) .chat-panel {
 #app .mora-stmt-text {
   flex: 1 !important;
   min-width: 0 !important;
-  font: 400 14px/1.55 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
+  font: 400 14.5px/1.62 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
   color: #140404 !important;
+}
+#app .mora-stmt-text.mora-stmt-rich {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+#app .mora-stmt-line {
+  margin: 0 !important;
+}
+#app .mora-statement-box .mora-stmt-text:has(.mora-math-di),
+#app .mora-statement-box .mora-stmt-line:has(.mora-math-di) {
+  line-height: 2.1 !important;
+}
+#app .mora-statement-box .mora-math-di {
+  display: inline-block;
+  vertical-align: baseline;
+  padding: 3px 0;
+}
+:is(html, body.mora-session[data-desktop-app="true"]) #app :is(.mora-unified-player, .mora-unified-exam, .studio-v2-question, .v2-review-question) .mora-statement-box .mq-math-display {
+  margin: 6px 0 2px !important;
+  padding: 9px 14px !important;
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0, 0, 0, 0.07) !important;
+  border-radius: 12px !important;
 }
 #app .mora-given-data-box {
   margin: 10px 0 12px !important;
@@ -4730,11 +4754,11 @@ body:has(#app [data-react-player$="-exam"]) .chat-panel {
   border: 1px solid #E4E4E7 !important;
 }
 #app .mora-given-data-title {
-  font: 500 10.5px/1.3 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
+  font: 600 11px/1.3 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
   text-transform: uppercase !important;
   letter-spacing: 0.06em !important;
   color: #71717A !important;
-  margin: 0 0 6px !important;
+  margin: 0 0 7px !important;
 }
 #app .mora-given-data-chips {
   display: flex !important;
@@ -4742,20 +4766,37 @@ body:has(#app [data-react-player$="-exam"]) .chat-panel {
   gap: 6px !important;
 }
 #app .mora-given-data-chip {
-  display: inline-flex !important;
-  align-items: center !important;
+  display: inline-block !important;
+  vertical-align: middle !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
   max-width: 100% !important;
   overflow-x: auto !important;
-  padding: 4px 10px !important;
+  padding: 5px 11px !important;
   border-radius: 8px !important;
   background: #FAFAFB !important;
   border: 1px solid #E4E4E7 !important;
-  font: 400 12.5px/1.4 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
+  font: 400 14px/1.5 'Mora Inter', ui-sans-serif, system-ui, sans-serif !important;
   color: #27272A !important;
   font-variant-numeric: tabular-nums !important;
 }
 #app .mora-given-data-chip .katex {
-  font-size: 0.98em !important;
+  font-size: 1.08em !important;
+}
+/* Global KaTeX optical match & crisp subscript/superscript legibility */
+#app :is(.mora-unified-player, .mora-unified-exam, .studio-v2-question, .v2-review-question) .katex {
+  font-size: 1.14em !important;
+}
+#app :is(.mora-unified-player, .mora-unified-exam, .studio-v2-question, .v2-review-question) .mora-given-data-chip .katex {
+  font-size: 1.08em !important;
+}
+#app .katex .msupsub .katex-sizing.reset-size6.size3,
+#app .katex .msupsub .fontsize-ensurer.reset-size6.size3 {
+  font-size: 0.78em !important;
+}
+#app .katex .msupsub .katex-sizing.reset-size6.size1,
+#app .katex .msupsub .fontsize-ensurer.reset-size6.size1 {
+  font-size: 0.62em !important;
 }
 /* Compact muted lead paragraph before statement box so prompt + statements + all 5 options fit cleanly on screen */
 #app .mora-unified-player #v2-question-host .mq-question-body > .mq-text-block:has(+ .mora-statement-box) {
@@ -4790,7 +4831,7 @@ body:has(#app [data-react-player$="-exam"]) .chat-panel {
   align-items: center;
   justify-content: center;
 }
-:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-image-block > img.mq-image {
+:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host :is(.mora-question-layout > .mq-image-block, .mora-figure-stack > .mq-image-block, .mq-question-body .mq-image-block, .mq-stimulus .mq-image-block) > img.mq-image {
   display: block !important;
   width: auto !important;
   max-width: 100% !important;
@@ -5387,7 +5428,21 @@ html body #app .mora-unified-exam .exam-opt-letter.sel,
   color: inherit !important;
 }
 
-/* Visual Diagram MCQ Option Cards (2-col grid, crisp white diagram frame, zero subtext bloat) */
+:is(html, body.mora-session[data-desktop-app="true"]) #app :is(.mora-unified-player, .mora-unified-exam) .mq-option:has(.mora-math-di) {
+  padding-top: 11px !important;
+  padding-bottom: 11px !important;
+}
+:is(html, body.mora-session[data-desktop-app="true"]) #app :is(.mora-unified-player, .mora-unified-exam) .mq-option:has(.mora-math-di) :is(.mq-option-body, .mq-text-block) {
+  line-height: 2.1 !important;
+}
+#app .mora-math-di .katex {
+  line-height: 2.15 !important;
+}
+#app :is(.mora-unified-player, .mora-unified-exam) .mq-option-body {
+  overflow-x: auto;
+}
+
+/* Visual Diagram MCQ Option Cards (2-col grid, compact crisp diagram frame, zero subtext bloat) */
 #app .mora-unified-player .mq-options.mora-options-visual,
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-options.mora-options-visual {
   display: grid !important;
@@ -5405,15 +5460,16 @@ html body #app .mora-unified-exam .exam-opt-letter.sel,
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   }
 }
+:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option.mq-option-visual,
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player .mq-option.mq-option-visual,
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-option.mq-option-visual {
   position: relative !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch !important;
-  gap: 8px !important;
-  padding: 12px !important;
-  min-height: 140px !important;
+  gap: 4px !important;
+  padding: 8px 10px !important;
+  min-height: 108px !important;
 }
 #app .mq-option.mq-option-visual .mq-option-marker {
   align-self: flex-start !important;
@@ -5424,12 +5480,14 @@ html body #app .mora-unified-exam .exam-opt-letter.sel,
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 6px !important;
+  gap: 4px !important;
+  overflow-x: visible;
 }
+:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option.mq-option-visual .mq-image-block,
 :is(html, body.mora-session[data-desktop-app="true"]) #app :is(.mora-unified-player, .mora-unified-exam) .mq-option.mq-option-visual .mq-image-block {
   width: 100% !important;
   margin: 0 !important;
-  padding: 4px !important;
+  padding: 2px !important;
   border: 0 !important;
   border-radius: 8px !important;
   background: transparent !important;
@@ -5437,11 +5495,12 @@ html body #app .mora-unified-exam .exam-opt-letter.sel,
   align-items: center !important;
   justify-content: center !important;
 }
+:is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option.mq-option-visual .mq-image-block > img.mq-image,
 :is(html, body.mora-session[data-desktop-app="true"]) #app :is(.mora-unified-player, .mora-unified-exam) .mq-option.mq-option-visual .mq-image-block > img.mq-image {
   display: block !important;
   width: auto !important;
   max-width: 100% !important;
-  max-height: 148px !important;
+  max-height: 108px !important;
   height: auto !important;
   margin: 0 auto !important;
   padding: 0 !important;
@@ -5451,10 +5510,16 @@ html body #app .mora-unified-exam .exam-opt-letter.sel,
   object-fit: contain !important;
   cursor: pointer !important;
 }
+@media (max-width: 639px) {
+  :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player #v2-question-host .mq-option.mq-option-visual .mq-image-block > img.mq-image,
+  :is(html, body.mora-session[data-desktop-app="true"]) #app :is(.mora-unified-player, .mora-unified-exam) .mq-option.mq-option-visual .mq-image-block > img.mq-image {
+    max-height: 120px !important;
+  }
+}
 #app .mq-option.mq-option-visual .mq-opt-zoom-btn {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 8px;
+  right: 8px;
   z-index: 2;
   width: 26px;
   height: 26px;

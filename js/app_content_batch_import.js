@@ -794,21 +794,119 @@
       if (s.filterStatus === 'published' && !item.liveInfo) return false;
       if (s.filterStatus === 'ready' && item.errors.length > 0) return false;
       if (s.filterStatus === 'issues' && item.errors.length === 0) return false;
+      if (s.filterStatus === 'meta-update' && computeMetaAction(item, s.catalog).kind !== 'update') return false;
       return true;
     });
+  }
+
+  function outdatedMetadataItems(items, catalog) {
+    return (Array.isArray(items) ? items : []).filter(item =>
+      item.errors.length === 0 && computeMetaAction(item, catalog).kind === 'update'
+    );
+  }
+
+  async function syncSingleSlotMetadata(s, item) {
+    item.runState = 'running';
+    item.runMessage = 'Updating paper label & order…';
+    draw(s);
+    const label = String(item.label || '').trim();
+    const sortOrder = Number(item.sortOrder);
+    if (!label || [...label].length > 120) throw new Error('Paper label must be 1–120 characters.');
+    if (!Number.isInteger(sortOrder) || Math.abs(sortOrder) > 2147483647) throw new Error('Sort order must be an integer.');
+    const existing = findExistingPaper(s.catalog, item.placementId, item.paperKey);
+    if (!existing) throw new Error(`Paper slot "${item.paperKey}" does not exist yet.`);
+    if (existing.status === 'archived') throw new Error(`Paper slot "${item.paperKey}" is archived in Curriculum.`);
+    if (existing.label !== label || existing.sort_order !== sortOrder) {
+      await bounded(window.MoraCurriculum.write('papers', 'update', existing.id, {
+        label,
+        sort_order: sortOrder
+      }, s.catalog.revision));
+      await refreshCatalog(s);
+    }
+    item.runState = 'synced';
+    item.runMessage = `Metadata synced ("${label}", #${sortOrder}).`;
+    draw(s);
+  }
+
+  async function runMetadataSyncOnly(s, itemsToSync) {
+    if (s.running || !itemsToSync.length || !current(s)) return;
+    if (navigator.onLine === false) {
+      s.message = 'Offline. Reconnect before syncing metadata.';
+      draw(s);
+      return;
+    }
+    const previewLines = itemsToSync.slice(0, 6).map(it => {
+      const act = computeMetaAction(it, s.catalog);
+      const fromText = act.row ? `"${act.row.label}" (#${act.row.sort_order})` : 'existing';
+      return `• ${it.moduleLabel} (${it.paperKey}): ${fromText} → "${String(it.label || '').trim()}" (#${it.sortOrder})`;
+    });
+    if (itemsToSync.length > 6) previewLines.push(`…and ${itemsToSync.length - 6} more`);
+    const prompt = `Sync display label & sort order for ${itemsToSync.length} existing paper slot${itemsToSync.length > 1 ? 's' : ''} (without re-uploading packs)?\n\n${previewLines.join('\n')}`;
+    if (!window.confirm(prompt)) return;
+
+    s.running = true;
+    s.stopRequested = false;
+    s.controller = new AbortController();
+    s.progress = { done: 0, total: itemsToSync.length, ok: 0, failed: 0, mode: 'meta' };
+    s.message = `Syncing paper labels & order 0 / ${itemsToSync.length}…`;
+    draw(s);
+
+    try {
+      await refreshCatalog(s);
+      for (const item of itemsToSync) {
+        if (!current(s)) return;
+        if (s.stopRequested) {
+          s.message = `Stopped metadata sync after ${s.progress.done} of ${s.progress.total} (${s.progress.ok} updated, ${s.progress.failed} failed).`;
+          break;
+        }
+        try {
+          await syncSingleSlotMetadata(s, item);
+          s.progress.ok++;
+        } catch (error) {
+          if (!current(s)) return;
+          if (error?.name === 'AbortError') break;
+          item.runState = 'error';
+          item.runMessage = error?.message || 'Metadata update failed.';
+          s.progress.failed++;
+        }
+        s.progress.done++;
+        if (!s.stopRequested) {
+          s.message = `Syncing paper labels & order ${s.progress.done} / ${s.progress.total} (${s.progress.ok} updated${s.progress.failed ? `, ${s.progress.failed} failed` : ''})…`;
+        }
+        draw(s);
+      }
+      if (!s.stopRequested && current(s)) {
+        s.message = `Metadata synced: ${s.progress.ok} of ${s.progress.total} existing paper slot${s.progress.total === 1 ? '' : 's'} updated${s.progress.failed ? `, ${s.progress.failed} failed` : ''}.`;
+      }
+    } catch (error) {
+      if (current(s) && error?.name !== 'AbortError') {
+        s.message = error?.message || 'Metadata sync stopped due to an error.';
+      }
+    } finally {
+      if (current(s)) {
+        s.running = false;
+        s.stopRequested = false;
+        s.controller = null;
+        draw(s);
+      }
+    }
   }
 
   function selectedReadyItems(s) {
     return s.items.filter(item => item.selected && item.errors.length === 0);
   }
 
-  async function runQueue(s, itemsToRun, publishLive) {
+  async function runQueue(s, itemsToRun, publishLive, { extraMetaItems = [] } = {}) {
     if (s.running || !itemsToRun.length || !current(s)) return;
     if (navigator.onLine === false) {
       s.message = 'Offline. Reconnect before uploading.';
       draw(s);
       return;
     }
+    const runSet = new Set(itemsToRun);
+    const metaOnlyExtras = s.syncExistingMeta
+      ? outdatedMetadataItems(extraMetaItems, s.catalog).filter(it => !runSet.has(it))
+      : [];
     const createCount = itemsToRun.filter(it => computeMetaAction(it, s.catalog).kind === 'create').length;
     const updateCount = s.syncExistingMeta
       ? itemsToRun.filter(it => computeMetaAction(it, s.catalog).kind === 'update').length
@@ -817,7 +915,8 @@
     const totalImg = itemsToRun.reduce((sum, it) => sum + it.imageCount, 0);
     const metaNote = [
       createCount ? `${createCount} new paper slot${createCount > 1 ? 's' : ''} created` : '',
-      updateCount ? `${updateCount} paper label/order update${updateCount > 1 ? 's' : ''}` : ''
+      updateCount ? `${updateCount} paper label/order update${updateCount > 1 ? 's' : ''}` : '',
+      metaOnlyExtras.length ? `${metaOnlyExtras.length} already-live slot${metaOnlyExtras.length > 1 ? 's' : ''} label/order synced` : ''
     ].filter(Boolean).join(', ');
     const prompt = publishLive
       ? `Upload and PUBLISH ${itemsToRun.length} paper${itemsToRun.length > 1 ? 's' : ''} (${totalQ} questions, ${totalImg} PNGs${metaNote ? '; ' + metaNote : ''}) publicly?\n\nPublished papers become immediately visible to students.`
@@ -827,7 +926,7 @@
     s.running = true;
     s.stopRequested = false;
     s.controller = new AbortController();
-    s.progress = { done: 0, total: itemsToRun.length, ok: 0, failed: 0, mode: publishLive ? 'publish' : 'draft' };
+    s.progress = { done: 0, total: itemsToRun.length, ok: 0, failed: 0, mode: publishLive ? 'publish' : 'draft', metaSynced: 0, metaFailed: 0 };
     s.message = `${publishLive ? 'Uploading & publishing' : 'Uploading drafts'} 0 / ${itemsToRun.length}…`;
     draw(s);
 
@@ -861,8 +960,30 @@
         }
         draw(s);
       }
+      if (!s.stopRequested && metaOnlyExtras.length && current(s)) {
+        for (const extra of metaOnlyExtras) {
+          if (!current(s) || s.stopRequested) break;
+          try {
+            await syncSingleSlotMetadata(s, extra);
+            s.progress.metaSynced++;
+          } catch (error) {
+            if (!current(s)) return;
+            if (error?.name === 'AbortError') break;
+            extra.runState = 'error';
+            extra.runMessage = error?.message || 'Metadata update failed.';
+            s.progress.metaFailed++;
+          }
+          draw(s);
+        }
+      }
       if (!s.stopRequested && current(s)) {
-        s.message = `Batch finished: ${s.progress.ok} of ${s.progress.total} ${publishLive ? 'published' : 'uploaded as private drafts'}${s.progress.failed ? `, ${s.progress.failed} failed (use Retry on failed rows)` : ''}.`;
+        const metaSummary = s.progress.metaSynced
+          ? `; ${s.progress.metaSynced} existing label/order synced`
+          : '';
+        const metaFailSummary = s.progress.metaFailed
+          ? `, ${s.progress.metaFailed} metadata sync failed`
+          : '';
+        s.message = `Batch finished: ${s.progress.ok} of ${s.progress.total} ${publishLive ? 'published' : 'uploaded as private drafts'}${s.progress.failed ? `, ${s.progress.failed} failed (use Retry on failed rows)` : ''}${metaSummary}${metaFailSummary}.`;
       }
     } catch (error) {
       if (current(s) && error?.name !== 'AbortError') {
@@ -907,14 +1028,18 @@
         || (a.sortOrder - b.sortOrder)
         || a.paperKey.localeCompare(b.paperKey, undefined, { numeric: true })
       );
+      if (items.length === 1 && items[0].errors.length === 0) {
+        items[0].selected = true;
+      }
       s.items = items;
       s.filterModule = 'all';
       s.filterYear = 'all';
       s.filterStatus = 'all';
       const readyCount = items.filter(it => it.errors.length === 0).length;
       const liveCount = items.filter(it => Boolean(it.liveInfo)).length;
-      const preselected = items.filter(it => it.selected).length;
-      s.message = `Scanned ${items.length} paper${items.length !== 1 ? 's' : ''} (${readyCount} ready, ${liveCount} already live, ${preselected} unpublished pre-selected). Filter by subject or year below.`;
+      const preselected = items.filter(it => it.selected && !it.liveInfo).length;
+      const outdatedCount = outdatedMetadataItems(items, s.catalog).length;
+      s.message = `Scanned ${items.length} paper${items.length !== 1 ? 's' : ''} (${readyCount} ready, ${liveCount} already live, ${preselected} unpublished pre-selected${outdatedCount ? `, ${outdatedCount} need label/order sync` : ''}). Filter by subject or year below.`;
     } catch (error) {
       if (current(s)) s.message = error?.message || 'Failed to scan selected folder.';
     } finally {
@@ -1070,6 +1195,7 @@
       opt('All papers', 'all'),
       opt('Not published yet', 'unpublished'),
       opt('Already published live', 'published'),
+      opt('Needs metadata update', 'meta-update'),
       opt('Ready only', 'ready'),
       opt('Has issues', 'issues')
     );
@@ -1112,17 +1238,28 @@
       );
     } else {
       const hasFilter = (s.filterModule && s.filterModule !== 'all') || (s.filterYear && s.filterYear !== 'all') || s.filterStatus !== 'all';
+      const scopeItems = hasFilter ? visible : s.items;
       const targetList = visibleSelected.length && hasFilter
         ? visibleSelected
         : selected;
       const scopeHint = hasFilter && visibleSelected.length !== selected.length
         ? ` in view`
         : '';
+      const metaSyncTargets = outdatedMetadataItems(scopeItems, s.catalog);
+      if (metaSyncTargets.length > 0) {
+        runBtns.append(
+          btn(`Sync Labels & Order (${metaSyncTargets.length}${hasFilter ? ' in view' : ''})`, () => runMetadataSyncOnly(s, metaSyncTargets), {
+            primary: true,
+            disabled: navigator.onLine === false,
+            title: 'Update display labels and sort orders on existing Curriculum slots without re-uploading packs'
+          })
+        );
+      }
       runBtns.append(
-        btn(`Upload Private Drafts (${targetList.length}${scopeHint})`, () => runQueue(s, targetList, false), {
+        btn(`Upload Private Drafts (${targetList.length}${scopeHint})`, () => runQueue(s, targetList, false, { extraMetaItems: scopeItems }), {
           disabled: !targetList.length || navigator.onLine === false
         }),
-        btn(`Upload & Publish Live (${targetList.length}${scopeHint})`, () => runQueue(s, targetList, true), {
+        btn(`Upload & Publish Live (${targetList.length}${scopeHint})`, () => runQueue(s, targetList, true, { extraMetaItems: scopeItems }), {
           emerald: true,
           disabled: !targetList.length || navigator.onLine === false
         })
@@ -1234,6 +1371,9 @@
         const metaAct = computeMetaAction(item, s.catalog);
         const metaBadge = el('span', metaAct.label, `studio-batch-pill is-meta-${metaAct.kind}`);
         tdMeta.append(metaBadge);
+        if (metaAct.kind === 'update' && metaAct.row) {
+          tdMeta.append(el('div', `live: "${metaAct.row.label}" (#${metaAct.row.sort_order})`, 'studio-batch-sub'));
+        }
         if (!item.hasMetaFile) {
           tdMeta.append(el('div', 'inferred from pack', 'studio-batch-sub'));
         }
@@ -1245,6 +1385,9 @@
           tdStatus.append(el('div', item.errors.join(' '), 'studio-batch-err-text'));
         } else if (item.runState === 'running') {
           tdStatus.append(el('span', 'Running', 'studio-batch-pill is-running'));
+          tdStatus.append(el('div', item.runMessage, 'studio-batch-sub'));
+        } else if (item.runState === 'synced') {
+          tdStatus.append(el('span', 'Metadata synced', 'studio-batch-pill is-live'));
           tdStatus.append(el('div', item.runMessage, 'studio-batch-sub'));
         } else if (item.runState === 'published') {
           tdStatus.append(el('span', `Published rev ${item.publishedRevision}`, 'studio-batch-pill is-live'));
@@ -1337,7 +1480,8 @@
       defaultSortOrder,
       defaultPaperLabel,
       buildManifestAndCompanions,
-      computeMetaAction
+      computeMetaAction,
+      outdatedMetadataItems
     })
   });
 

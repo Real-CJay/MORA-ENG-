@@ -445,3 +445,57 @@ test('Upload & Publish Live creates new slot with PNG, syncs existing slot metad
 
   h.c.MoraContentStudio.close();
 });
+
+test('Sync Labels & Order updates outdated live slots without re-uploading packs, single-folder auto-selects live paper, and batch run auto-syncs unchecked outdated live slots', async () => {
+  const h = createHarness({
+    liveEntriesByPlacement: {
+      sem1_math: [{ entryId: 'paper_math_2024', bucket: 'pastPaper', revision: 1, versionId: '00000000-0000-4000-8000-000000000001' }]
+    }
+  });
+  h.c.MoraContentStudio.open({ host: h.host });
+  await settle(h.host, 'Choose a unit');
+  h.click('Batch Import');
+  await settle(h.host, 'Batch Import V2 Packages');
+
+  // 1. Single-paper folder with already-live paper must auto-select and expose Sync Labels & Order (1)
+  await h.feedFolder([
+    makeFile('pkgs/math_2024/pack.json', makeSyntheticPack({ subject: 'math', year: '2024 Batch A', idPrefix: 'batch_meta_only' })),
+    makeFile('pkgs/math_2024/meta.json', { moduleKey: 'math', semesterId: 'sem1', bucket: 'pastPaper', paperKey: '2024 Batch A', label: '2024 (23 Batch)', sortOrder: 20 })
+  ]);
+  await settle(h.host, 'Scanned 1 paper');
+  assert.match(textOf(h.host), /live: "Synthetic 2024 paper" \(#0\)/);
+  assert.ok(all(h.host).some(x => x.tag === 'button' && x.textContent === 'Upload & Publish Live (1)'), 'Single-paper folder must pre-select even when already live');
+  assert.ok(all(h.host).some(x => x.tag === 'button' && x.textContent === 'Sync Labels & Order (1)'), 'Outdated live slot must expose Sync Labels & Order (1)');
+
+  // Status filter: Needs metadata update keeps the row visible
+  h.selectByName('batchFilterStatus', 'meta-update');
+  assert.equal(all(h.host).filter(x => x.tag === 'tr').slice(1).length, 1);
+  h.selectByName('batchFilterStatus', 'all');
+
+  // Click Sync Labels & Order (1) -> updates label & sort_order with ZERO upload/publish calls
+  h.click('Sync Labels & Order (1)');
+  await settle(h.host, 'Metadata synced: 1 of 1 existing paper slot updated.');
+  assert.equal(h.calls.length, 0, 'Metadata-only sync must not invoke content-upload begin/publish');
+  const syncedRow = h.catalog.papers.find(p => p.id === 'paper_math_2024');
+  assert.equal(syncedRow.label, '2024 (23 Batch)');
+  assert.equal(syncedRow.sort_order, 20);
+
+  // 2. Multi-paper scan where already-live paper is unchecked but outdated -> Upload & Publish Live on unpublished paper also syncs unchecked outdated live slot
+  await h.feedFolder([
+    makeFile('pkgs/math_2024/pack.json', makeSyntheticPack({ subject: 'math', year: '2024 Batch A', idPrefix: 'batch_m24_auto' })),
+    makeFile('pkgs/math_2024/meta.json', { moduleKey: 'math', semesterId: 'sem1', bucket: 'pastPaper', paperKey: '2024 Batch A', label: '2024 (23 Batch Renamed)', sortOrder: 25 }),
+    makeFile('pkgs/fluid_2023_new/pack.json', makeSyntheticPack({ subject: 'fluid', year: '2023', idPrefix: 'batch_f23_auto' })),
+    makeFile('pkgs/fluid_2023_new/meta.json', { moduleKey: 'fluid', semesterId: 'sem1', bucket: 'pastPaper', paperKey: '2023', label: '2023 (22 Batch)', sortOrder: 30 })
+  ]);
+  await settle(h.host, 'Scanned 2 papers');
+  // Only unpublished fluid_2025_new is pre-selected; math_2024 is unchecked
+  h.click('Upload & Publish Live (1)');
+  await settle(h.host, '1 existing label/order synced');
+
+  const autoSyncedRow = h.catalog.papers.find(p => p.id === 'paper_math_2024');
+  assert.equal(autoSyncedRow.label, '2024 (23 Batch Renamed)');
+  assert.equal(autoSyncedRow.sort_order, 25);
+  assert.equal(h.calls.filter(x => x.action === 'publish').length, 1, 'Only the newly uploaded paper should publish; existing live slot gets metadata-only sync');
+
+  h.c.MoraContentStudio.close();
+});

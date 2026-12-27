@@ -1014,10 +1014,10 @@
 
 /* KaTeX rendering improvements */
     /* KaTeX rendering improvements */
-    .katex { font-size: 1.08em !important; }
+    .katex { font-size: 1.14em !important; }
     .q-text .katex-display { margin: 0.4em 0; overflow-x: auto; }
-    .q-stmt-block .katex { font-size: 1.06em !important; }
-    .opt-btn .katex { font-size: 1.0em !important; }
+    .q-stmt-block .katex { font-size: 1.14em !important; }
+    .opt-btn .katex { font-size: 1.14em !important; }
     .q-text, .opt-btn > span:last-child { overflow-wrap: break-word; word-break: break-word; }
 
 /* ═══════════════════════════════════════════════════════════════

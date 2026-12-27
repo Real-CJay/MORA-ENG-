@@ -1626,6 +1626,49 @@ test('Step 1 live player rotating exam pagination, calm module pills, and render
       assert.equal(host.querySelectorAll('.mora-sol-step .mora-sol-bullet').length, 2, 'Bullet lines under a numbered heading must attach inside that step card');
       assert.equal(host.querySelector('.mora-sol-bullet-label')?.textContent, 'For $n$ odd:');
       assert.ok(host.querySelector('.mora-sol-step .mq-math-display'), 'Display math following a multi-line heading must attach inside that step card');
+
+      // 11. Interleaved multi-block (i)-(v) statements + inline a)/b)/c) sub-parts + Option B displaystyle markers
+      renderer.renderQuestion(host, {
+        id: 'syn-multi-stmt-math',
+        type: 'mcq',
+        body: [
+          { type: 'text', value: 'Which of the following are true?\n(i) Synthetic property one.\n(ii) Synthetic property two.\n(iii) Function $f$ is integrable, where,' },
+          { type: 'math', latex: 'f(x) = \\begin{cases} n & x = 1/n \\\\ 0 & \\text{else} \\end{cases}' },
+          { type: 'text', value: '(iv) Suppose $f_n \\to f$ monotonically. Then' },
+          { type: 'math', latex: '\\lim_{n\\to\\infty}\\int_a^b f_n(x)\\,dx = \\int_a^b f(x)\\,dx' },
+          { type: 'text', value: '(v) Suppose $\\{f_n\\}$ converges pointwise on $[a,b]$. If $|f_n| \\le M$ for all $n$ and all $x \\in [a,b]$ with an extra long sentence that exceeds one hundred sixty five characters, then' },
+          { type: 'math', latex: '\\lim_{n\\to\\infty}\\int_a^b f_n = \\int_a^b f' }
+        ],
+        options: [
+          { id: 'a', label: 'A', body: [{ type: 'text', value: '$\\lim_{z\\to 0}\\frac{1}{z^3}$' }] },
+          { id: 'b', label: 'B', body: [{ type: 'text', value: 'None.' }] }
+        ],
+        answer: { mode: 'single', value: 'a' }
+      }, {}, { studyLayout: true, studyPlayer: true, hideControls: true });
+
+      assert.equal(host.querySelectorAll('.mora-statement-box').length, 1, 'Interleaved (i)-(v) blocks must merge into one unified .mora-statement-box');
+      assert.equal(host.querySelectorAll('.mora-statement-box .mora-statement').length, 5, 'Unified statement box must contain all 5 items (i)-(v)');
+      assert.equal(host.querySelectorAll('.mora-statement-box .mq-math-display').length, 3, 'All 3 interleaved display equations must attach inside their parent statements');
+      assert.equal(host.querySelectorAll('.mq-question-body > .mora-q-prompt').length, 0, 'Statement (v) must never be split into a stray bold .mora-q-prompt');
+      assert.equal(host.querySelector('.mora-statement-box [data-mora-displaystyle-inline="1"]') !== null, true, 'Option B: statement text must opt into data-mora-displaystyle-inline');
+      assert.equal(host.querySelector('.mq-option-body[data-mora-displaystyle-inline="1"]') !== null, true, 'Option B: MCQ option body must opt into data-mora-displaystyle-inline');
+
+      renderer.renderQuestion(host, {
+        id: 'syn-inline-alpha-subparts',
+        type: 'mcq',
+        body: [
+          { type: 'text', value: 'Let' },
+          { type: 'math', latex: "x^2 y'' - 3xy' + 3y = 2x^4 \\sin(x)" },
+          { type: 'text', value: 'Given $x^3$ solves the homogeneous equation. a) Find the second solution b) Find the Wronskian c) Find the general solution Answers to the above questions respectively' }
+        ],
+        options: [{ id: 'a', label: 'A', body: [{ type: 'text', value: '$\\frac{1}{x}$' }] }],
+        answer: { mode: 'single', value: 'a' }
+      }, {}, { studyLayout: true, studyPlayer: true, hideControls: true });
+
+      assert.equal(host.querySelectorAll('.mora-statement-box .mora-statement').length, 3, 'Inline a)/b)/c) sub-parts must render 3 structured rows');
+      assert.deepEqual([...host.querySelectorAll('.mora-statement-box .mora-stmt-num')].map(el => el.textContent), ['a)', 'b)', 'c)']);
+      assert.ok(host.querySelector('.mora-q-lead')?.textContent.includes('solves the homogeneous equation'), 'Intro before a) must render in .mora-q-lead');
+      assert.equal(host.querySelector('.mora-q-prompt')?.textContent, 'Answers to the above questions respectively', 'Trailing closing prompt must split cleanly below c)');
     } finally {
       globalThis.document = prevDoc;
       globalThis.window = prevWin;

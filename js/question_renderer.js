@@ -325,7 +325,7 @@ function renderTableBlock(block, parent) {
   renderTextMathIfAvailable(table);
 }
 
-const PLAYGROUND_ASSET_VERSION = '312';
+const PLAYGROUND_ASSET_VERSION = '313';
 let playgroundsBundlePromise = null;
 function loadClassicScript(src) {
   return new Promise((resolve, reject) => {
@@ -439,9 +439,10 @@ export function renderBlock(block, parent, context = {}, options = {}) {
   if (block === null || block === undefined) return;
   if (typeof block === 'string' || typeof block === 'number') {
     const paragraph = createEl('p', 'mq-text-block mora-math-scope');
+    if (options.role === 'option') paragraph.setAttribute('data-mora-displaystyle-inline', '1');
     paragraph.textContent = String(block);
-    renderTextMathIfAvailable(paragraph);
     parent.appendChild(paragraph);
+    renderTextMathIfAvailable(paragraph);
     return;
   }
 
@@ -454,9 +455,10 @@ export function renderBlock(block, parent, context = {}, options = {}) {
     if (options.studyLayout && !block.inline && renderStatementList(text, parent)) return;
     if (options.studyLayout && options.studyPlayer && options.role === 'body' && !block.inline && renderLeadAndPrompt(text, parent)) return;
     const paragraph = createEl(block.inline ? 'span' : 'p', 'mq-text-block mora-math-scope');
+    if (options.role === 'option') paragraph.setAttribute('data-mora-displaystyle-inline', '1');
     paragraph.textContent = text;
-    renderTextMathIfAvailable(paragraph);
     parent.appendChild(paragraph);
+    renderTextMathIfAvailable(paragraph);
   } else if (type === 'math') {
     const expState = options.role === 'explanation' ? context?._expState : null;
     if (expState?.lastStepBody) {
@@ -955,23 +957,13 @@ function renderGivenDataCard(text, parent) {
 }
 
 const ROMAN_ORDER = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+const ALPHA_ORDER = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
 function splitInlineRomanStatements(line) {
   if (!line || /\$\$|\\\[/.test(line)) return null;
   const matches = [];
-  let inMath = false;
   const tokenRe = /(?:^|\s)((?:\((?:i{1,3}|iv|v|vi{0,3}|ix|x)\)|(?:i{1,3}|iv|v|vi{0,3}|ix|x)[.)]))\s+(?=\S)/gi;
-  // Build a mask of math-span positions so we never split inside $...$
-  const mathRanges = [];
-  let start = -1;
-  for (let i = 0; i < line.length; i++) {
-    if (line[i] === '\\' && i + 1 < line.length) { i++; continue; }
-    if (line[i] === '$') {
-      if (!inMath) { inMath = true; start = i; }
-      else { inMath = false; mathRanges.push([start, i]); start = -1; }
-    }
-  }
-  const insideMath = pos => mathRanges.some(([a, b]) => pos >= a && pos <= b);
+  const insideMath = buildMathRanges(line);
   let m;
   while ((m = tokenRe.exec(line)) !== null) {
     const markerPos = m.index + (m[0].length - m[0].trimStart().length);
@@ -998,11 +990,106 @@ function splitInlineRomanStatements(line) {
   return out;
 }
 
+function splitInlineAlphaSubparts(line) {
+  if (!line || /\$\$|\\\[/.test(line)) return null;
+  const matches = [];
+  const tokenRe = /(?:^|\s)(\([a-h]\)|[a-h]\))\s+(?=\S)/g;
+  const insideMath = buildMathRanges(line);
+  let m;
+  while ((m = tokenRe.exec(line)) !== null) {
+    const markerPos = m.index + (m[0].length - m[0].trimStart().length);
+    if (insideMath(markerPos)) continue;
+    const letter = m[1].replace(/[()]/g, '');
+    const paren = m[1].startsWith('(');
+    const expected = ALPHA_ORDER[matches.length];
+    if (letter === expected && (matches.length === 0 || matches[0].paren === paren)) {
+      matches.push({ pos: markerPos, paren });
+    } else if (matches.length === 0 && letter === 'a') {
+      matches.push({ pos: markerPos, paren });
+    }
+  }
+  if (matches.length < 2) return null;
+  const out = [];
+  const lead = line.slice(0, matches[0].pos).trim();
+  if (lead) out.push(lead);
+  for (let k = 0; k < matches.length; k++) {
+    const segStart = matches[k].pos;
+    const segEnd = k + 1 < matches.length ? matches[k + 1].pos : line.length;
+    const seg = line.slice(segStart, segEnd).trim();
+    if (seg) out.push(seg);
+  }
+  return out;
+}
+
+const CLOSING_PROMPT_RE = /\s+((?:Answers?\s+to\s+the\s+above\b|Which\s+of\s+the\s+(?:above|following)\b|Select\s+the\s+(?:correct|true|false|best)\b|Choose\s+the\s+(?:correct|true|false|best)\b|The\s+correct\s+answers?\s+(?:are|is|respectively)\b|Find\s+the\s+correct\s+option\b)[\s\S]*)$/i;
+
+function splitTrailingClosingPrompt(bodyText) {
+  const str = String(bodyText || '').trim();
+  if (!str) return null;
+  const m = CLOSING_PROMPT_RE.exec(str);
+  if (!m) return null;
+  const promptStart = m.index + m[0].indexOf(m[1]);
+  const insideMath = buildMathRanges(str);
+  if (promptStart < 6 || insideMath(promptStart)) return null;
+  const head = str.slice(0, m.index).trim();
+  const tail = m[1].trim();
+  if (!head || !tail) return null;
+  return { head, tail };
+}
+
+const STMT_MARKER_PARSE_RE = /^(\((?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*|[a-h])\)|(?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)[.)]|[a-h]\))\s+([\s\S]+)$/;
+
+function parseStatementLine(line) {
+  const trimmed = String(line || '').trim();
+  const m = STMT_MARKER_PARSE_RE.exec(trimmed);
+  if (!m) return null;
+  const marker = m[1];
+  const body = m[2].trim();
+  const wrapped = marker.startsWith('(');
+  const suffix = wrapped ? '()' : marker.slice(-1);
+  const core = marker.replace(/[().]/g, '');
+  if (/^\d+$/.test(core)) {
+    return { marker, body, family: 'num', order: Number(core) - 1, style: `num:${suffix}` };
+  }
+  const lower = core.toLowerCase();
+  const romanIdx = ROMAN_ORDER.indexOf(lower);
+  const isUpper = core === core.toUpperCase() && core !== lower;
+  if (romanIdx >= 0 && (core !== 'i' || wrapped || suffix === '.' || suffix === ')')) {
+    return { marker, body, family: 'roman', order: romanIdx, style: `roman:${isUpper ? 'U' : 'L'}:${suffix}` };
+  }
+  const alphaIdx = ALPHA_ORDER.indexOf(core);
+  if (alphaIdx >= 0 && (wrapped || suffix === ')')) {
+    return { marker, body, family: 'alpha', order: alphaIdx, style: `alpha:${suffix}` };
+  }
+  return null;
+}
+
+function expandStatementTextLines(text) {
+  const rawLines = String(text || '').trim().split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (!rawLines.length || /\$\$|\\\[/.test(text)) return rawLines;
+  const expanded = [];
+  for (const line of rawLines) {
+    const romanSplit = splitInlineRomanStatements(line);
+    if (romanSplit) {
+      expanded.push(...romanSplit);
+      continue;
+    }
+    const alphaSplit = splitInlineAlphaSubparts(line);
+    if (alphaSplit) {
+      expanded.push(...alphaSplit);
+      continue;
+    }
+    expanded.push(line);
+  }
+  return expanded;
+}
+
 const PROMPT_STARTER_RE = /^(?:Which|What|Find|Calculate|Determine|Evaluate|Identify|Select|Choose|State|Prove|Show|Derive|Obtain|Write|Explain|Sketch|Draw|Compare|List|Give|Name|Express|Check|Compute|Also|Hence|Deduce|Verify|Justify|Discuss|Investigate|Estimate|Solve|Simplify|Integrate|Differentiate|Expand|Factor|Test)\b/i;
 
 function splitSentenceLeadPrompt(text) {
   const trimmed = String(text || '').trim();
   if (!trimmed || /\$\$|\\\[/.test(trimmed)) return null;
+  if (parseStatementLine(trimmed)) return null;
   const mathRanges = [];
   let inMath = false;
   let start = -1;
@@ -1036,7 +1123,9 @@ function splitSentenceLeadPrompt(text) {
 }
 
 function renderLeadAndPrompt(text, parent) {
-  const lines = String(text || '').trim().split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const trimmed = String(text || '').trim();
+  if (parseStatementLine(trimmed)) return false;
+  const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   if (lines.length >= 2) {
     const last = lines[lines.length - 1];
     if (last.length > 280) return false;
@@ -1044,9 +1133,9 @@ function renderLeadAndPrompt(text, parent) {
     if (!looksLikePrompt) return false;
     const lead = createEl('p', 'mq-text-block mora-q-lead mora-math-scope', lines.slice(0, -1).join('\n'));
     const prompt = createEl('p', 'mq-text-block mora-q-prompt mora-math-scope', last);
+    parent.append(lead, prompt);
     renderTextMathIfAvailable(lead);
     renderTextMathIfAvailable(prompt);
-    parent.append(lead, prompt);
     return true;
   }
   if (lines.length === 1) {
@@ -1054,65 +1143,213 @@ function renderLeadAndPrompt(text, parent) {
     if (split) {
       const lead = createEl('p', 'mq-text-block mora-q-lead mora-math-scope', split.lead);
       const prompt = createEl('p', 'mq-text-block mora-q-prompt mora-math-scope', split.prompt);
+      parent.append(lead, prompt);
       renderTextMathIfAvailable(lead);
       renderTextMathIfAvailable(prompt);
-      parent.append(lead, prompt);
       return true;
     }
   }
   return false;
 }
 
-function renderStatementList(text, parent) {
-  let lines = text.trim().split(/\r?\n/).filter(line => line.trim());
-  const markers = /^(?:\((?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)\)|(?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)[.)])\s+\S/;
-  let first = lines.findIndex(line => markers.test(line.trim()));
-  if ((first < 0 || lines.slice(first).filter(line => markers.test(line.trim())).length < 2) && !text.match(/\$\$|\\\[/)) {
-    const expanded = [];
-    let didSplit = false;
-    for (const line of lines) {
-      const split = splitInlineRomanStatements(line.trim());
-      if (split) {
-        expanded.push(...split);
-        didSplit = true;
-      } else {
-        expanded.push(line);
-      }
-    }
-    if (didSplit) {
-      lines = expanded;
-      first = lines.findIndex(line => markers.test(line.trim()));
-    }
-  }
-  if (first < 0 || (text.match(/\$\$|\\\[/) && lines.length > 1)) return false;
-  let end = first;
-  while (end < lines.length && markers.test(lines[end].trim())) end++;
-  if (end - first < 2 || lines.slice(end).some(line => markers.test(line.trim()))) return false;
+function renderStatementItems(leadLines, items, trailingLines, parent, context = {}, options = {}) {
   const addText = (container, value, tag, className) => {
     const element = createEl(tag, className, value);
     container.append(element);
     renderTextMathIfAvailable(element);
   };
-  if (first) addText(parent, lines.slice(0, first).join('\n'), 'p', 'mq-text-block mora-q-lead');
+  if (leadLines.length) addText(parent, leadLines.join('\n'), 'p', 'mq-text-block mora-q-lead mora-math-scope');
   const list = createEl('ul', 'mora-statement-box');
-  for (const line of lines.slice(first, end)) {
-    const trimmed = line.trim();
+  for (const item of items) {
     const li = createEl('li', 'mora-statement');
-    const m = /^(\((?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)\)|(?:I|II|III|IV|V|VI|VII|VIII|IX|X|i|ii|iii|iv|v|vi|vii|viii|ix|x|[1-9]\d*)[.)])\s+(.*)$/.exec(trimmed);
-    if (m) {
-      const num = createEl('span', 'mora-stmt-num', m[1]);
-      const body = createEl('span', 'mora-stmt-text', m[2]);
+    const num = createEl('span', 'mora-stmt-num', item.marker);
+    if (Array.isArray(item.extraBlocks) && item.extraBlocks.length > 0) {
+      const bodyWrap = createEl('div', 'mora-stmt-text mora-stmt-rich');
+      if (item.body) {
+        const lineEl = createEl('p', 'mora-stmt-line mora-math-scope', item.body);
+        lineEl.setAttribute('data-mora-displaystyle-inline', '1');
+        bodyWrap.append(lineEl);
+        renderTextMathIfAvailable(lineEl);
+      }
+      for (const eb of item.extraBlocks) {
+        if (eb?.type === 'text') {
+          const cont = createEl('p', 'mora-stmt-line mora-math-scope', String(getBlockText(eb)));
+          cont.setAttribute('data-mora-displaystyle-inline', '1');
+          bodyWrap.append(cont);
+          renderTextMathIfAvailable(cont);
+        } else {
+          renderBlock(eb, bodyWrap, context, { ...options, role: 'statement-extra' });
+        }
+      }
+      li.append(num, bodyWrap);
+    } else {
+      const body = createEl('span', 'mora-stmt-text mora-math-scope', item.body);
+      body.setAttribute('data-mora-displaystyle-inline', '1');
       li.append(num, body);
       renderTextMathIfAvailable(body);
-    } else {
-      li.textContent = trimmed;
-      renderTextMathIfAvailable(li);
     }
     list.append(li);
   }
   parent.append(list);
-  if (end < lines.length) addText(parent, lines.slice(end).join('\n'), 'p', 'mq-text-block mora-q-prompt');
+  if (trailingLines.length) addText(parent, trailingLines.join('\n'), 'p', 'mq-text-block mora-q-prompt mora-math-scope');
+}
+
+function renderStatementList(text, parent, context = {}, options = {}) {
+  const raw = String(text || '').trim();
+  if (!raw) return false;
+  const lines = expandStatementTextLines(raw);
+  if (/\$\$|\\\[/.test(raw) && lines.length > 1) return false;
+  const first = lines.findIndex(line => Boolean(parseStatementLine(line)));
+  if (first < 0) return false;
+  const firstParsed = parseStatementLine(lines[first]);
+  const items = [];
+  let end = first;
+  while (end < lines.length) {
+    const parsed = parseStatementLine(lines[end]);
+    if (!parsed) break;
+    if (items.length > 0 && parsed.family !== firstParsed.family) break;
+    items.push({ marker: parsed.marker, body: parsed.body, extraBlocks: [] });
+    end++;
+  }
+  if (items.length < 2 || lines.slice(end).some(line => Boolean(parseStatementLine(line)))) return false;
+
+  const trailing = lines.slice(end);
+  if (!trailing.length && items.length) {
+    const lastSplit = splitTrailingClosingPrompt(items[items.length - 1].body);
+    if (lastSplit) {
+      items[items.length - 1].body = lastSplit.head;
+      trailing.push(lastSplit.tail);
+    }
+  }
+  renderStatementItems(lines.slice(0, first), items, trailing, parent, context, options);
   return true;
+}
+
+const MATH_INTRO_TAIL_RE = /(?:[,:=]|\b(?:where|then|is|are|as|by|follows|following|that|satisfies|defined|given))\s*$/i;
+
+function collectStatementSequence(blocks, startIdx) {
+  const firstBlock = blocks[startIdx];
+  if (!firstBlock || firstBlock.type !== 'text' || firstBlock.inline) return null;
+  const firstRaw = String(getBlockText(firstBlock)).trim();
+  if (!firstRaw || /^Given(?:\s+data)?\s*:/i.test(firstRaw)) return null;
+  const firstLines = expandStatementTextLines(firstRaw);
+  const firstMarkerIdx = firstLines.findIndex(line => Boolean(parseStatementLine(line)));
+  if (firstMarkerIdx < 0) return null;
+
+  const leadLines = firstLines.slice(0, firstMarkerIdx);
+  const firstParsed = parseStatementLine(firstLines[firstMarkerIdx]);
+  if (firstParsed.order !== 0) return null;
+
+  const items = [];
+  let family = firstParsed.family;
+  let style = firstParsed.style;
+  let expectedOrder = 0;
+
+  let idx = firstMarkerIdx;
+  while (idx < firstLines.length) {
+    const parsed = parseStatementLine(firstLines[idx]);
+    if (parsed && parsed.family === family && parsed.order === expectedOrder) {
+      items.push({ marker: parsed.marker, body: parsed.body, extraBlocks: [] });
+      expectedOrder++;
+      idx++;
+    } else if (items.length > 0 && !parsed) {
+      // Stop on trailing non-marker line unless another block continues the list
+      break;
+    } else {
+      break;
+    }
+  }
+  if (!items.length) return null;
+  // If the first text block itself already had trailing lines after statements, don't merge further blocks
+  if (idx < firstLines.length) return null;
+
+  // Check if subsequent blocks continue the statement sequence (interleaved math + next sequential statement markers)
+  let cursor = startIdx + 1;
+  let hasNextMarkerAhead = false;
+  const findNextMarkerFrom = from => {
+    for (let j = from; j < blocks.length; j++) {
+      const b = blocks[j];
+      if (!b || b.type === 'math') continue;
+      if (b.type === 'text' && !b.inline) {
+        const ls = expandStatementTextLines(getBlockText(b));
+        if (!ls.length) continue;
+        const p = parseStatementLine(ls[0]);
+        if (p && p.family === family && p.order === expectedOrder && p.style === style) return true;
+        return false;
+      }
+      return false;
+    }
+    return false;
+  };
+
+  while (cursor < blocks.length) {
+    const blk = blocks[cursor];
+    if (!blk) break;
+    if (blk.type === 'math') {
+      const lastItem = items[items.length - 1];
+      const nextFollows = findNextMarkerFrom(cursor + 1);
+      const tailText = lastItem.extraBlocks.length
+        ? (lastItem.extraBlocks[lastItem.extraBlocks.length - 1]?.type === 'text'
+            ? String(getBlockText(lastItem.extraBlocks[lastItem.extraBlocks.length - 1]))
+            : '')
+        : lastItem.body;
+      const introducesMath = MATH_INTRO_TAIL_RE.test(tailText);
+      if (nextFollows || (hasNextMarkerAhead && introducesMath) || (items.length >= 2 && introducesMath)) {
+        lastItem.extraBlocks.push(blk);
+        cursor++;
+        continue;
+      }
+      break;
+    }
+    if (blk.type === 'text' && !blk.inline) {
+      const txt = String(getBlockText(blk)).trim();
+      if (!txt || /^Given(?:\s+data)?\s*:/i.test(txt)) break;
+      const lines = expandStatementTextLines(txt);
+      if (!lines.length) { cursor++; continue; }
+      const p0 = parseStatementLine(lines[0]);
+      if (p0 && p0.family === family && p0.order === expectedOrder && p0.style === style) {
+        hasNextMarkerAhead = true;
+        let k = 0;
+        let trailingInBlock = [];
+        while (k < lines.length) {
+          const pk = parseStatementLine(lines[k]);
+          if (pk && pk.family === family && pk.order === expectedOrder && pk.style === style) {
+            items.push({ marker: pk.marker, body: pk.body, extraBlocks: [] });
+            expectedOrder++;
+            k++;
+          } else {
+            trailingInBlock = lines.slice(k);
+            break;
+          }
+        }
+        if (trailingInBlock.length) {
+          const curItem = items[items.length - 1];
+          const moreAfter = findNextMarkerFrom(cursor + 1);
+          const isClosing = !moreAfter && (PROMPT_STARTER_RE.test(trailingInBlock[0]) || /\?$/.test(trailingInBlock[trailingInBlock.length - 1]));
+          if (isClosing) {
+            return { leadLines, items, trailingLines: trailingInBlock, nextIndex: cursor + 1 };
+          }
+          curItem.extraBlocks.push({ type: 'text', value: trailingInBlock.join('\n') });
+        }
+        cursor++;
+        continue;
+      }
+      break;
+    }
+    break;
+  }
+
+  if (cursor <= startIdx + 1 || items.length < 2) return null;
+  const trailingLines = [];
+  const lastItem = items[items.length - 1];
+  if (!lastItem.extraBlocks.length) {
+    const lastSplit = splitTrailingClosingPrompt(lastItem.body);
+    if (lastSplit) {
+      lastItem.body = lastSplit.head;
+      trailingLines.push(lastSplit.tail);
+    }
+  }
+  return { leadLines, items, trailingLines, nextIndex: cursor };
 }
 
 const CODE_COMPARE_LABEL_RE = /^(?:(?:algorithm|code|program|pseudocode|pseudo-code|method|segment|version|snippet|solution|implementation|approach|student)\s+)?([IVX]{1,4}|[A-D]|[1-4])\s*[:.)\-]?$/i;
@@ -1362,6 +1599,12 @@ export function renderBlocks(blocks, parent, context = {}, options = {}) {
         i = cursor;
         continue;
       }
+      const stmtSeq = collectStatementSequence(blocks, i);
+      if (stmtSeq) {
+        renderStatementItems(stmtSeq.leadLines, stmtSeq.items, stmtSeq.trailingLines, parent, context, options);
+        i = stmtSeq.nextIndex;
+        continue;
+      }
       let blockToRender = blocks[i];
       if (i === 0 && options.studyPlayer && blockToRender?.type === 'text') {
         const rawVal = String(getBlockText(blockToRender));
@@ -1450,6 +1693,7 @@ function renderOptions(question, parent, context, multiple, initial, notify, isS
 
     const marker = createEl('span', 'mq-option-marker', labelValue.toUpperCase());
     const body = createEl('span', 'mq-option-body');
+    body.setAttribute('data-mora-displaystyle-inline', '1');
     renderBlocks(contentBlocks, body, context, { role: 'option', studyPlayer: Boolean(context?.studyPlayer) });
     row.append(input, marker, body);
     if (isVisualOption) {
