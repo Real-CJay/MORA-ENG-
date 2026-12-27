@@ -61,6 +61,27 @@ const handler = createHandler({
     }
     return data;
   },
+  async deleteEntry(actor, phase, entity, id, revision, force) {
+    const key = env('SUPABASE_SERVICE_ROLE_KEY');
+    const { response, data } = await jsonFetch('/rest/v1/rpc/content_entry_delete', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        p_actor: actor,
+        p_phase: phase,
+        p_entity: entity,
+        p_id: id,
+        p_revision: revision,
+        p_force: force
+      })
+    });
+    if (!response.ok) {
+      const allowed = ['UPLOAD_ADMIN_REQUIRED', 'DELETE_INVALID_INPUT', 'CATALOG_CONFLICT', 'CATALOG_NOT_FOUND', 'ENTRY_HAS_HISTORY'];
+      const code = allowed.includes(data?.message) ? data.message : 'UPLOAD_MANAGEMENT_UNAVAILABLE';
+      throw new UploadError(code, code === 'UPLOAD_ADMIN_REQUIRED' ? 403 : code === 'UPLOAD_MANAGEMENT_UNAVAILABLE' ? 503 : 409);
+    }
+    return data;
+  },
   async freeze(actor, draftId) {
     const key = env('SUPABASE_SERVICE_ROLE_KEY');
     const { response, data } = await jsonFetch('/rest/v1/rpc/content_upload_freeze', {

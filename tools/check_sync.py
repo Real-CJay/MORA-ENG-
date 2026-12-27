@@ -35,7 +35,7 @@ TESTS = {
     'smart': ['node', '--test', 'tests/smart.test.cjs', 'tests/smart-database.test.cjs'],
     'curriculum-content-metadata': ['node', '--test', 'tests/curriculum-content-metadata.test.cjs'],
     'curriculum-content-ui': ['node', '--test', 'tests/curriculum-content-ui.test.cjs'],
-    'content-uploads': ['node', '--test', 'tests/content-upload.test.cjs', 'tests/content-draft-management.test.cjs'],
+    'content-uploads': ['node', '--test', 'tests/content-upload.test.cjs', 'tests/content-draft-management.test.cjs', 'tests/content-entry-delete.test.cjs'],
     'content-validation': ['node', '--test', '--test-concurrency=1', 'tests/content-validation.test.cjs', 'tests/content-upload-ui.test.cjs', 'tests/content-upload-publication.test.cjs', 'tests/published-question-identities.test.cjs', 'tests/v2-publication-flow.test.cjs'],
     'content-studio': ['node', '--test', 'tests/content-studio-schema.test.cjs', 'tests/content-studio-scope.test.cjs', 'tests/content-studio-ui.test.cjs', 'tests/content-batch-import.test.cjs', 'tests/studio-workspace.test.cjs'],
     'content-package': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_content_upload_package.py'],

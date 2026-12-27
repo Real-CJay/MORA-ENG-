@@ -75,7 +75,7 @@ export function configuredUploadOrigins(primary, preview, local) {
   return [...new Set(origins)];
 }
 
-export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, listDrafts, lifecycle, publicationStatus, scopeStatus, publish, storage, inventory, validateImage, allowV2Publication = false, registerGrading = null }) {
+export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, listDrafts, lifecycle, deleteEntry, publicationStatus, scopeStatus, publish, storage, inventory, validateImage, allowV2Publication = false, registerGrading = null }) {
   return async request => {
     const origin = request.headers.get('origin');
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' };
@@ -105,7 +105,7 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
       }
       const input = controlJSON(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBytes(request.body, 262144)));
       if (Object.keys(input).sort().join(',') !== 'action,payload' || !input.payload || typeof input.payload !== 'object') throw new UploadError('INVALID_INPUT');
-      if (!['begin', 'reserve', 'status', 'complete', 'validate', 'preview', 'listDrafts', 'hideDraft', 'restoreDraft', 'deleteDraft', 'publishStatus', 'publish'].includes(input.action)) throw new UploadError('INVALID_ACTION');
+      if (!['begin', 'reserve', 'status', 'complete', 'validate', 'preview', 'listDrafts', 'hideDraft', 'restoreDraft', 'deleteDraft', 'deleteEntry', 'publishStatus', 'publish'].includes(input.action)) throw new UploadError('INVALID_ACTION');
       const rpc = async (action, payload) => {
         const result = await privileged(manage, actor, action, payload);
         if (result?.error) throw new UploadError(result.error, result.error === 'UPLOAD_RATE_LIMIT' ? 429 : 409);
@@ -150,6 +150,28 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
               checkedStorage.remove({objectKey:`drafts/${removal.draftId}/${slot.uploadId}`})));
             result = await privileged(lifecycle, actor,'finishDelete',removal.draftId);
           }
+        }
+      } else if (input.action === 'deleteEntry') {
+        if (Object.keys(input.payload).sort().join(',') !== 'entity,force,id,revision'
+          || !['papers', 'units'].includes(input.payload.entity)
+          || typeof input.payload.id !== 'string' || !/^[a-z][a-z0-9_-]{0,63}$/.test(input.payload.id)
+          || !Number.isSafeInteger(input.payload.revision) || input.payload.revision < 1
+          || typeof input.payload.force !== 'boolean') {
+          throw new UploadError('INVALID_INPUT');
+        }
+        if (!deleteEntry) throw new UploadError('UPLOAD_MANAGEMENT_UNAVAILABLE', 503);
+        const { entity, id, revision, force } = input.payload;
+        const prep = await privileged(deleteEntry, actor, 'prepare', entity, id, revision, force);
+        if (prep.blocked) {
+          result = prep;
+        } else {
+          const uploads = Array.isArray(prep.uploads) ? prep.uploads : [];
+          for (let i = 0; i < uploads.length; i += 4) {
+            await Promise.all(uploads.slice(i, i + 4).map(slot =>
+              checkedStorage.remove({ objectKey: `drafts/${slot.draftId}/${slot.uploadId}` })
+            ));
+          }
+          result = await privileged(deleteEntry, actor, 'finish', entity, id, revision, force);
         }
       } else if (input.action === 'listDrafts') {
         if (Object.keys(input.payload).length !== 0) throw new UploadError('INVALID_INPUT');

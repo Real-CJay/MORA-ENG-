@@ -129,6 +129,94 @@
     if(!window.confirm(status==='archived'?'Archive this record? Public descendants disappear; progress is preserved. Archived records are read-only.':status==='published'?'Publish this record? All required parents and shared identities must be published. Modules without content remain unavailable.':'Return to draft? Public descendants will be hidden; progress is preserved.'))return;
     await persist(s,{status},status==='archived'?'archive':'update');
   }
+  async function permanentDelete(s){
+    const d=s.draft,ds=d?.deleteState;
+    if(!current(s)||!d||d.create||!contentEntity(d.entity)||!ds?.open||s.pending||s.loading||s.needsReload||navigator.onLine===false)return;
+    if(dirty(s)){message(s,'Save or discard metadata edits before deleting permanently.');return;}
+    if(String(ds.text||'').trim()!=='DELETE'){message(s,'Type DELETE to confirm permanent deletion.');return;}
+    if(ds.history&&!ds.force){message(s,'Check the force-delete box if you want to remove saved student attempts too.');return;}
+    if(typeof SUPABASE_URL!=='string'||typeof SUPABASE_ANON!=='string'||typeof _sb==='undefined'){
+      message(s,'Upload service is unavailable in this environment.');return;
+    }
+    const label=d.row?.label||d.id, kindName=entityNames[d.entity]||'entry';
+    s.pending=true;s.message='Deleting '+kindName+' and R2 files…';draw(s);
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),30000);
+    try{
+      const {data:sessionData,error:sessionError}=await _sb.auth.getSession();
+      if(!current(s))return;
+      if(sessionError||!sessionData?.session?.access_token||sessionData.session.user?.id!==s.owner){
+        s.pending=false;s.message='Sign in again before deleting.';draw(s);return;
+      }
+      const response=await fetch(SUPABASE_URL+'/functions/v1/content-upload',{
+        method:'POST',
+        signal:controller.signal,
+        headers:{
+          Authorization:'Bearer '+sessionData.session.access_token,
+          apikey:SUPABASE_ANON,
+          'Content-Type':'application/json'
+        },
+        body:JSON.stringify({
+          action:'deleteEntry',
+          payload:{entity:d.entity,id:d.id,revision:s.catalog.revision,force:Boolean(ds.force)}
+        })
+      });
+      if(!current(s))return;
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok){
+        const code=body.error||'UPLOAD_MANAGEMENT_UNAVAILABLE';
+        s.pending=false;
+        if(code==='CATALOG_CONFLICT'){
+          s.needsReload=true;
+          s.message='Another edit changed the catalog. Reload and review before deleting.';
+        }else if(code==='ADMIN_MFA_REQUIRED'||code==='UPLOAD_ADMIN_REQUIRED'){
+          s.message='Admin MFA verification required. Re-verify in Admin → Security.';
+        }else if(code==='CATALOG_NOT_FOUND'){
+          s.draft=null;
+          await load(s);
+          if(current(s)){s.message='This '+kindName+' was already deleted.';draw(s);}
+          return;
+        }else if(code==='UPLOAD_MANAGEMENT_UNAVAILABLE'||code==='INVALID_ACTION'){
+          s.message='Permanent delete is not yet enabled on the hosted backend. Apply the new migration and redeploy content-upload first.';
+        }else{
+          s.message='Permanent delete failed ('+code+'). No partial database delete was committed; retry after checking your connection.';
+        }
+        draw(s);return;
+      }
+      if(body.blocked&&body.reason==='ENTRY_HAS_HISTORY'){
+        s.pending=false;
+        ds.history={
+          answerCount:Number(body.answerCount)||0,
+          sessionCount:Number(body.sessionCount)||0,
+          draftCount:Number(body.draftCount)||0,
+          uploadCount:Number(body.uploadCount)||0
+        };
+        ds.force=false;
+        s.message='Deletion paused: saved student attempts exist for this '+kindName+'. Review the warning below to force delete or cancel.';
+        draw(s);return;
+      }
+      s.pending=false;
+      s.draft=null;
+      s.uncertain=false;s.needsReload=false;
+      window.MoraCurriculum?.refresh?.().catch(()=>{});
+      await load(s);
+      if(!current(s))return;
+      const parts=[];
+      if(body.removedDrafts)parts.push(body.removedDrafts+' draft'+(body.removedDrafts===1?'':'s'));
+      if(body.removedUploads)parts.push(body.removedUploads+' R2 file'+(body.removedUploads===1?'':'s'));
+      if(body.removedAnswers)parts.push(body.removedAnswers+' saved answer'+(body.removedAnswers===1?'':'s'));
+      if(body.removedSessions)parts.push(body.removedSessions+' session'+(body.removedSessions===1?'':'s'));
+      s.message='Permanently deleted "'+label+'"'+(parts.length?' ('+parts.join(', ')+')':'')+'. Its key is now free for clean re-import.';
+      draw(s);
+    }catch(e){
+      if(!current(s))return;
+      s.pending=false;s.needsReload=true;
+      s.message=e?.name==='AbortError'
+        ?'Permanent delete timed out. Reload the catalog to verify current state before retrying.'
+        :'Permanent delete could not complete. Reload the catalog to verify state before retrying.';
+      draw(s);
+    }finally{clearTimeout(timer);}
+  }
   function draw(s){
     if(!current(s))return;
     s.host.replaceChildren();
@@ -231,6 +319,60 @@
         const actions=node('div');actions.className='ca-actions';actions.append(submit,button('Close form',()=>{if(canLeave())draw(s);}));form.append(actions);
         if(!d.create&&!d.blocked){const publishing=node('section');publishing.className='ca-publication';publishing.append(node('h4','Visibility & archive'),node('p',d.entity==='placements'?'Publish or hide this appearance. Archiving preserves the module and history.':'Publishing requires published parents. Archiving hides descendants and preserves history.'));
           const controls=node('div');controls.className='ca-actions';for(const target of ['draft','published','archived'].filter(status=>status!==d.row.status&&(!d.parentArchived||status==='archived'))){const b=button(target==='published'?'Publish':target==='archived'?'Archive':'Return to draft',()=>setStatus(s,target));if(target==='archived')b.className='ca-danger';b.disabled=s.pending||s.loading||s.needsReload||navigator.onLine===false;controls.append(b);}publishing.append(controls);form.append(publishing);}
+        if(!d.create&&contentEntity(d.entity)){
+          const danger=node('section');danger.className='ca-publication ca-permanent-delete';
+          danger.append(
+            node('h4','Permanent deletion'),
+            node('p','Permanently deletes this '+(d.entity==='papers'?'past paper':'unit')+', its uploaded drafts, published versions, question ID claims, and Cloudflare R2 files. Frees its key for clean re-import.')
+          );
+          const ds=d.deleteState;
+          if(!ds?.open){
+            const openDel=button('Delete permanently',()=>{
+              if(s.pending||s.loading||s.needsReload)return;
+              d.deleteState={open:true,text:'',force:false,history:null};
+              draw(s);
+              s.host.querySelector('.ca-delete-confirm-input')?.focus?.({preventScroll:true});
+            });
+            openDel.className='ca-danger';
+            openDel.disabled=s.pending||s.loading||s.needsReload||navigator.onLine===false;
+            const actionsWrap=node('div');actionsWrap.className='ca-actions';actionsWrap.append(openDel);
+            danger.append(actionsWrap);
+          }else{
+            const box=node('div');box.className='ca-delete-box';
+            const keyVal=d.entity==='papers'?d.row?.paper_key:d.row?.unit_key;
+            box.append(node('p','Target: '+(d.row?.label||d.id)+(keyVal!==undefined?' (key: '+keyVal+')':'')+'. This cannot be undone.'));
+            const confirmBtn=button(s.pending?'Deleting…':'Confirm permanent delete',()=>permanentDelete(s));
+            confirmBtn.className='ca-danger ca-danger-solid';
+            const syncConfirmDisabled=()=>{
+              const typed=String(ds.text||'').trim()==='DELETE';
+              const historyOk=!ds.history||Boolean(ds.force);
+              confirmBtn.disabled=!typed||!historyOk||s.pending||s.loading||s.needsReload||navigator.onLine===false;
+            };
+            if(ds.history){
+              const warn=node('div');warn.className='ca-delete-history-warn';
+              warn.append(node('p','Saved student history found: '+ds.history.answerCount+' answer'+(ds.history.answerCount===1?'':'s')+' across '+ds.history.sessionCount+' session'+(ds.history.sessionCount===1?'':'s')+'.'));
+              const forceLabel=node('label');forceLabel.className='ca-delete-force';
+              const forceChk=node('input');forceChk.type='checkbox';forceChk.checked=Boolean(ds.force);forceChk.disabled=s.pending;
+              forceChk.addEventListener('change',()=>{ds.force=forceChk.checked;syncConfirmDisabled();});
+              forceLabel.append(forceChk,node('span','Force delete including these saved student attempts'));
+              warn.append(forceLabel);
+              box.append(warn);
+            }
+            const inputLabel=node('label','Type DELETE to confirm');
+            const input=node('input');input.type='text';input.className='ca-delete-confirm-input';
+            input.placeholder='DELETE';input.autocomplete='off';input.value=ds.text||'';input.disabled=s.pending;
+            input.addEventListener('input',()=>{ds.text=input.value;syncConfirmDisabled();});
+            inputLabel.append(input);
+            box.append(inputLabel);
+            syncConfirmDisabled();
+            const cancelBtn=button('Cancel',()=>{if(s.pending)return;d.deleteState=null;draw(s);});
+            cancelBtn.disabled=s.pending;
+            const delActions=node('div');delActions.className='ca-actions';delActions.append(confirmBtn,cancelBtn);
+            box.append(delActions);
+            danger.append(box);
+          }
+          form.append(danger);
+        }
         form.addEventListener('submit',e=>{e.preventDefault();save(s);});layout.append(form);
       }else{
         const empty=node('aside');empty.className='ca-editor ca-empty';empty.append(node('h3','Select an item to begin'),node('p','Expand a semester to see its modules. Choose Manage appearance to control where a module is shown, or Edit shared module to change its name everywhere.'));layout.append(empty);
