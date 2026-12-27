@@ -153,12 +153,12 @@ test('parent render passes keep one failure notice per V2 text/table block and l
 test('opt-in data-mora-displaystyle-inline upgrades inline fractions and limits without altering plain targets or worker limits',async()=>{
  const {w,f,dom}=environment();try{
   const host=w.document.createElement('div');w.document.body.append(host);
-  host.innerHTML='<div id="opt" class="mora-math-scope" data-mora-displaystyle-inline="1">$\\lim_{z\\to 0}\\frac{1}{z^3}$ and $x^2$ and $\\textstyle\\frac{a}{b}$</div>'+
+  host.innerHTML='<div id="opt" class="mora-math-scope" data-mora-displaystyle-inline="1">$\\lim_{z\\to 0}\\frac{1}{z^3}$ and $\\lim_{z\\to\\infty}\\bar{z}$ and $x^2$ and $\\textstyle\\frac{a}{b}$</div>'+
    '<div id="plain" class="mora-math-scope">$\\lim_{z\\to 0}\\frac{1}{z^3}$</div>';
   assert.equal(await f.renderMath(host),true);
   const opt=host.querySelector('#opt'),plain=host.querySelector('#plain');
-  assert.equal(opt.querySelectorAll('.mora-math-di').length,1,'Only tall inline math without explicit \\textstyle should get .mora-math-di');
-  assert.ok(opt.querySelector('.mora-math-di .op-limits'),'Upgraded inline limit must render with display-style stacked limits (.op-limits)');
+  assert.equal(opt.querySelectorAll('.mora-math-di').length,2,'Both \\lim_\\frac and standalone \\lim_{z\\to\\infty} without \\textstyle must get .mora-math-di');
+  assert.equal(opt.querySelectorAll('.mora-math-di .op-limits').length,2,'Both upgraded inline limits must render with display-style stacked limits (.op-limits)');
   assert.equal(plain.querySelector('.mora-math-di'),null,'Generic scopes without data-mora-displaystyle-inline must stay in default textstyle');
   assert.equal(plain.querySelector('.op-limits'),null,'Generic scope inline limit must not stack limits');
  }finally{dom.window.close();}

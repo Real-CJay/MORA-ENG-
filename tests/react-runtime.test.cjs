@@ -1667,8 +1667,56 @@ test('Step 1 live player rotating exam pagination, calm module pills, and render
 
       assert.equal(host.querySelectorAll('.mora-statement-box .mora-statement').length, 3, 'Inline a)/b)/c) sub-parts must render 3 structured rows');
       assert.deepEqual([...host.querySelectorAll('.mora-statement-box .mora-stmt-num')].map(el => el.textContent), ['a)', 'b)', 'c)']);
-      assert.ok(host.querySelector('.mora-q-lead')?.textContent.includes('solves the homogeneous equation'), 'Intro before a) must render in .mora-q-lead');
+      const alphaLeads = [...host.querySelectorAll('.mora-q-lead')].map(el => el.textContent);
+      assert.ok(alphaLeads.some(t => t.includes('Let')), 'Leading "Let" above equation must render calm grey in .mora-q-lead');
+      assert.ok(alphaLeads.some(t => t.includes('solves the homogeneous equation')), 'Intro before a) must render in .mora-q-lead');
       assert.equal(host.querySelector('.mora-q-prompt')?.textContent, 'Answers to the above questions respectively', 'Trailing closing prompt must split cleanly below c)');
+
+      // 12. Multi-block Grey-context (.mora-q-lead) vs Black-prompt (.mora-q-prompt) hierarchy & smart 1-col vs 2-col math option classification
+      renderer.renderQuestion(host, {
+        id: 'syn-multiblock-hierarchy',
+        type: 'mcq',
+        body: [
+          { type: 'text', value: 'Given the differential equation' },
+          { type: 'math', latex: "(x^2 - 1)y'' - 2xy' + 2y = x^2 - 1," },
+          { type: 'text', value: 'with complementary solution' },
+          { type: 'math', latex: 'y_c = c_1 x + c_2(1 + x^2).' },
+          { type: 'text', value: 'Using variation of parameters, the particular solution $y_p$ is:' },
+          { type: 'text', value: '(Assume $|x| < 1$.)' }
+        ],
+        options: [
+          { id: 'a', label: 'A', body: [{ type: 'text', value: '$y_p = -x^2 + x\\ln\\left|\\frac{1+x}{1-x}\\right| + \\frac{1}{2}(1+x^2)\\ln(1-x^2)$' }] },
+          { id: 'b', label: 'B', body: [{ type: 'text', value: '$y_p = x^2 + \\ln(1-x^2)$' }] }
+        ],
+        answer: { mode: 'single', value: 'a' }
+      }, {}, { studyLayout: true, studyPlayer: true, hideControls: true });
+
+      const bodyTexts = [...host.querySelectorAll('.mq-question-body > .mq-text-block')];
+      assert.equal(bodyTexts.length, 4);
+      assert.ok(bodyTexts[0].classList.contains('mora-q-lead'), 'Setup text 1 must be calm grey .mora-q-lead');
+      assert.ok(bodyTexts[1].classList.contains('mora-q-lead'), 'Setup text 2 must be calm grey .mora-q-lead');
+      assert.ok(bodyTexts[2].classList.contains('mora-q-prompt'), 'Actual question prompt must be bold black .mora-q-prompt');
+      assert.ok(bodyTexts[3].classList.contains('mora-q-lead'), 'Trailing parenthetical note must stay calm grey .mora-q-lead');
+      assert.ok(host.querySelector('.mq-options').classList.contains('mora-options-wide'), 'Long multi-fraction math options must use 1-column .mora-options-wide');
+
+      // Short single-fraction / limit options stay in compact 2-column grid (NOT .mora-options-wide)
+      renderer.renderQuestion(host, {
+        id: 'syn-short-math-2col',
+        type: 'mcq',
+        body: [{ type: 'text', value: 'Which limit exists?' }],
+        options: [
+          { id: 'a', label: 'A', body: [{ type: 'text', value: '$h(z) = \\frac{2z}{z^3+z^2-3z}$' }] },
+          { id: 'b', label: 'B', body: [{ type: 'text', value: '$k(z) = \\frac{\\bar{z}}{z}$' }] },
+          { id: 'c', label: 'C', body: [{ type: 'text', value: '$\\lim_{z\\to 0}\\frac{z+\\bar{z}}{z-\\bar{z}}$' }] },
+          { id: 'd', label: 'D', body: [{ type: 'text', value: '$\\lim_{z\\to 0}\\frac{1}{z^3}$' }] },
+          { id: 'e', label: 'E', body: [{ type: 'text', value: '$\\lim_{z\\to\\infty}(z^3-z+1)$' }] },
+          { id: 'f', label: 'F', body: [{ type: 'text', value: 'None.' }] }
+        ],
+        answer: { mode: 'single', value: 'f' }
+      }, {}, { studyLayout: true, studyPlayer: true, hideControls: true });
+
+      assert.equal(host.querySelector('.mq-question-body > .mq-text-block').classList.contains('mora-q-lead'), false, 'Single-line question stem must stay bold black');
+      assert.equal(host.querySelector('.mq-options').classList.contains('mora-options-wide'), false, 'Short 6-option single-fraction/limit sets must remain in clean 2-column grid');
     } finally {
       globalThis.document = prevDoc;
       globalThis.window = prevWin;

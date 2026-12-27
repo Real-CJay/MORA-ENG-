@@ -325,7 +325,7 @@ function renderTableBlock(block, parent) {
   renderTextMathIfAvailable(table);
 }
 
-const PLAYGROUND_ASSET_VERSION = '313';
+const PLAYGROUND_ASSET_VERSION = '314';
 let playgroundsBundlePromise = null;
 function loadClassicScript(src) {
   return new Promise((resolve, reject) => {
@@ -1620,9 +1620,63 @@ export function renderBlocks(blocks, parent, context = {}, options = {}) {
       renderBlock(blockToRender, parent, context, options);
       i += 1;
     }
+    if (options.studyPlayer) {
+      applyBodyTextHierarchy(parent);
+    }
     return;
   }
   for (const block of blocks) renderBlock(block, parent, context, options);
+}
+
+const TRAILING_NOTE_RE = /^(?:\([^)\n]{2,140}\)\.?|Note\s*:|Hint\s*:|Take\s+[^?\n]{2,80}\.?|Assume\s+[^?\n]{2,80}\.?)\s*$/i;
+
+function applyBodyTextHierarchy(parent) {
+  if (!parent || !parent.children) return;
+  const children = [...parent.children];
+  const textBlocks = children.filter(el => el.classList?.contains?.('mq-text-block'));
+  if (!textBlocks.length) return;
+
+  const hasStructuredTail = children.some(el =>
+    el.classList?.contains?.('mora-statement-box') || el.classList?.contains?.('mora-subparts-list')
+  );
+  const lastStructIdx = hasStructuredTail
+    ? children.reduce((acc, el, idx) =>
+        (el.classList?.contains?.('mora-statement-box') || el.classList?.contains?.('mora-subparts-list')) ? idx : acc, -1)
+    : -1;
+
+  const trailingTextsAfterStruct = lastStructIdx >= 0
+    ? children.slice(lastStructIdx + 1).filter(el => el.classList?.contains?.('mq-text-block'))
+    : [];
+
+  if (hasStructuredTail && trailingTextsAfterStruct.length === 0) {
+    // All prose precedes the statement/subpart box -> keep setup prose calm grey
+    for (const tb of textBlocks) {
+      if (!tb.classList.contains('mora-q-prompt')) {
+        tb.classList.add('mora-q-lead');
+      }
+    }
+    return;
+  }
+
+  if (textBlocks.length < 2) return;
+
+  // Multi-block stem: earlier setup/context lines are calm grey (.mora-q-lead);
+  // only the final actual question prompt is bold black (.mora-q-prompt).
+  let promptIdx = textBlocks.length - 1;
+  while (promptIdx > 0 && TRAILING_NOTE_RE.test(String(textBlocks[promptIdx].textContent || '').trim())) {
+    promptIdx -= 1;
+  }
+
+  for (let k = 0; k < textBlocks.length; k++) {
+    const tb = textBlocks[k];
+    if (k === promptIdx) {
+      tb.classList.remove('mora-q-lead');
+      tb.classList.add('mora-q-prompt');
+    } else {
+      tb.classList.remove('mora-q-prompt');
+      tb.classList.add('mora-q-lead');
+    }
+  }
 }
 
 function optionLabel(option, index) {
@@ -1650,6 +1704,18 @@ function stripLatexForLength(raw) {
     .trim();
 }
 
+function hasWideMathOption(rawStrings) {
+  return rawStrings.some(s => {
+    const str = String(s || '');
+    const fracCount = (str.match(/\\(?:d|c)?frac(?![A-Za-z])/g) || []).length;
+    const strippedLen = stripLatexForLength(str).length;
+    if (fracCount >= 2) return true;
+    if (fracCount === 1 && strippedLen > 26) return true;
+    if (/\\(?:i{1,3}nt|oint|sum|prod)(?![A-Za-z])/.test(str) && strippedLen > 24) return true;
+    return false;
+  });
+}
+
 function renderOptions(question, parent, context, multiple, initial, notify, isSplitLayout = false) {
   const options = Array.isArray(question.options) ? question.options : [];
   const groupName = `mq-${question.id || Math.random().toString(36).slice(2)}`;
@@ -1661,16 +1727,16 @@ function renderOptions(question, parent, context, multiple, initial, notify, isS
     const maxLen = Math.max(0, ...rawStrings.map(s => stripLatexForLength(s).length));
     const hasHeavyBlock = options.some(option => optionBlocks(option).some(block =>
       ['code', 'table'].includes(block?.type) || (block?.type === 'math' && block.display !== false)));
-    const hasTallMath = rawStrings.some(s => /\\(?:d?frac|int|sum)\b/.test(s));
+    const hasWideMath = hasWideMathOption(rawStrings);
     const hasMatrix = rawStrings.some(s => /\\begin\{[pv]?matrix\}/.test(s));
     const isEven = options.length % 2 === 0;
     const useWide = hasHeavyBlock ||
-      hasTallMath ||
+      hasWideMath ||
       (hasMatrix && !(isEven && options.length >= 6)) ||
       (isSplitLayout && maxLen > 18) ||
       (!isEven && maxLen > 28) ||
       (options.length <= 4 && maxLen > 28) ||
-      maxLen > 44;
+      maxLen > 42;
     if (useWide) fieldset.classList.add('mora-options-wide');
   }
   const legend = createEl('legend', 'mq-sr-only', multiple ? 'Select all correct options' : 'Select one option');

@@ -136,8 +136,8 @@
  const pending=new WeakMap();
  const ignoredTags=new Set(['SCRIPT','NOSCRIPT','STYLE','TEXTAREA','PRE','CODE','OPTION']);
  const ignoredClasses=['katex','katex-error','mora-math-scope','mora-math-output','mq-math-display','mq-math-inline'];
- const displayInlineCmd=/\\(?:d?frac|cfrac|lim(?:sup|inf)?|sum|prod|coprod|i{1,3}nt|oint|binom|dbinom|bigcup|bigcap)\b/;
- const explicitMathStyle=/^\s*\\(?:displaystyle|textstyle|scriptstyle|scriptscriptstyle)\b/;
+ const displayInlineCmd=/\\(?:d?frac|cfrac|lim(?:sup|inf)?|sum|prod|coprod|i{1,3}nt|oint|binom|dbinom|bigcup|bigcap)(?![A-Za-z])/;
+ const explicitMathStyle=/^\s*\\(?:displaystyle|textstyle|scriptstyle|scriptscriptstyle)(?![A-Za-z])/;
  function isDisplayInlineNode(node){
   for(let el=node;el&&el.nodeType===1;el=el.parentNode){
    if(el.getAttribute?.('data-mora-displaystyle-inline')==='1')return true;

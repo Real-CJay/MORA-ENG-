@@ -459,3 +459,27 @@ test('Permanent Rule: Smooth bidirectional Practice card transitions, popover z-
   assert.match(shortcutsFn, /mora-shortcuts-modal/, '#shortcutsPanel must use unified .mora-shortcuts-modal styling');
   assert.doesNotMatch(shortcutsFn, /class="auth-close"/, '#shortcutsPanel must not retain legacy .auth-close markup');
 });
+
+test('Permanent Rule: Math readability, zero phantom option/chip scrollbars, wide-option specificity, and Grey-lead vs Black-prompt hierarchy', () => {
+  const desktopCss = fs.readFileSync(path.join(ROOT, 'desktop_ui.css'), 'utf8');
+  const quizStyleCss = fs.readFileSync(path.join(ROOT, 'quiz_style.css'), 'utf8');
+  const rendererSrc = fs.readFileSync(path.join(ROOT, 'js', 'question_renderer.js'), 'utf8');
+
+  // 1. Never set overflow-x: auto on .mq-option-body or .mora-given-data-chip (Chromium forces overflow-y: auto micro-scrollbars around KaTeX)
+  assert.doesNotMatch(desktopCss, /\.mq-option-body\s*\{[^}]*overflow-x\s*:\s*auto/i, '.mq-option-body must not set overflow-x: auto (spawns phantom vertical scrollbars around KaTeX)');
+  assert.doesNotMatch(desktopCss, /\.mora-given-data-chip\s*\{[^}]*overflow-x\s*:\s*auto/i, '.mora-given-data-chip must not set overflow-x: auto');
+  assert.doesNotMatch(quizStyleCss, /\.mq-option-body\s*\{[^}]*overflow-x\s*:\s*auto/i, 'quiz_style.css .mq-option-body must not set overflow-x: auto');
+  assert.doesNotMatch(desktopCss, /\.mora-given-data-chip\s*\{[^}]*display\s*:\s*inline-flex/i, '.mora-given-data-chip must not use inline-flex (strips spaces around inline KaTeX)');
+
+  // 2. .mora-options-wide must never lose specificity to 2-column .mq-options rules
+  assert.doesNotMatch(desktopCss, /body\.mora-session\[data-desktop-app=true\]\s+#app\s+\.mq-options\s*\{/, 'Desktop 2-col .mq-options rule must include :not(.mora-options-wide)');
+  assert.match(desktopCss, /\.mq-options\.mora-options-wide[^{]*\{[^}]*grid-template-columns\s*:\s*minmax\(0,\s*1fr\)\s*!important/i, '.mq-options.mora-options-wide must force 1-column full width');
+
+  // 3. Wrapped \displaystyle KaTeX segments must have vertical margin-block gap so stacked fractions never touch
+  const baseGapMatch = desktopCss.match(/\.mora-math-di\s+\.katex-base\s*\{[^}]*margin-block\s*:\s*(\d+)px/i);
+  assert.ok(baseGapMatch && Number(baseGapMatch[1]) >= 4, '.mora-math-di .katex-base must set margin-block >= 4px so wrapped display fractions stay cleanly separated');
+
+  // 4. Multi-block stems must invoke applyBodyTextHierarchy so setup lines render calm grey (.mora-q-lead) and only the final prompt is bold black (.mora-q-prompt)
+  assert.match(rendererSrc, /function applyBodyTextHierarchy\(/, 'question_renderer.js must enforce multi-block Grey-lead vs Black-prompt hierarchy');
+  assert.match(rendererSrc, /function hasWideMathOption\(/, 'question_renderer.js must classify long/multi-fraction math options into .mora-options-wide');
+});

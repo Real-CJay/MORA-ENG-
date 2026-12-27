@@ -120,7 +120,7 @@
  body.mora-session[data-desktop-app=true] #app .q-card::before,body.mora-session[data-desktop-app=true] #app .q-card::after{display:none!important}
  body.mora-session[data-desktop-app=true] #app .explanation{background:#fff!important;box-shadow:none!important;border:1px solid #eee!important;color:#555!important}
  body.mora-session[data-desktop-app=true] #app .next-btn{background:#414141!important;box-shadow:none!important;border-radius:24px!important;color:#fff!important}
- body.mora-session[data-desktop-app=true] #app .mq-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ body.mora-session[data-desktop-app=true] #app .mq-options:not(.mora-options-wide){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
  body.mora-session[data-desktop-app=true] #app .q-nav .btn-check{width:220px}
  .demo-page-back{display:block;margin-bottom:24px}
  .demo-enlarge-figure{display:block;margin:0 12px 9px auto;padding:0;background:#fff;border:0;color:#777;font-size:14px;text-decoration:underline;cursor:pointer}
@@ -1990,6 +1990,7 @@ button.modules-tile-entry { cursor:pointer; }
   margin:12px 0;
   padding:12px 16px;
   overflow-x:auto;
+  overflow-y:hidden;
   border:1px solid rgba(0, 0, 0, 0.08);
   border-radius:16px;
   background:#F8F8F8;
@@ -2009,12 +2010,16 @@ button.modules-tile-entry { cursor:pointer; }
 .mora-question-layout .demo-enlarge-figure { display:block; margin:0 12px 10px auto; min-height:44px; padding:0 12px; border:1px solid #e5e7eb; border-radius:999px; background:#fff; color:#354152; cursor:pointer; }
 .mora-question-layout :is(.opt-btn,.mq-option) { min-height:56px; align-items:center; border-radius:12px; border-bottom-width:3px; }
 .mora-question-layout .mq-option-body { min-width:0; overflow-wrap:anywhere; }
-.mora-question-layout .mq-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.mora-question-layout .mq-options { grid-template-columns:minmax(0,1fr); }
+@media (min-width:640px) {
+  .mora-question-layout .mq-options:not(.mora-options-wide) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
 .mora-option-verdict { grid-column:3; font-size:12px; font-weight:700; }
 #app .mora-question-layout .mq-option[data-verdict=correct] { background:#edf9f0; border-color:#72b78a; color:#13743f; }
 #app .mora-question-layout .mq-option[data-verdict=incorrect] { background:#fff7e1; border-color:#d3a648; color:#79510c; }
 .mora-question-layout :is(.options,.mq-options):has(:is(.mq-code-block,.mq-math-display,.mq-table-scroll,.katex-display)) { grid-template-columns:minmax(0,1fr); }
-#app .mora-question-layout .mq-options.mora-options-wide { grid-template-columns:minmax(0,1fr); }
+#app .mora-question-layout .mq-options.mora-options-wide,
+body.mora-session[data-desktop-app=true] #app .mora-question-layout .mq-options.mora-options-wide { grid-template-columns:minmax(0,1fr) !important; }
 @media (min-width:1000px) {
   body.mora-session[data-desktop-app=true] #app :is(.q-card,.mq-question):has(>.mora-question-with-figure) { max-width:1040px; }
   .mora-question-with-figure { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); align-items:start; gap:24px; }
@@ -2084,7 +2089,7 @@ button.modules-tile-entry { cursor:pointer; }
 #app .studio-v2-question :is(.mq-stimulus,.mq-explanation,.mq-math-display) {
   border:1px solid rgba(0, 0, 0, 0.08); border-radius:16px; background:#F8F8F8; color:#1F2328;
 }
-#app .studio-v2-question .mq-option-body { overflow-x:auto; }
+#app .studio-v2-question .mq-option-body { overflow:visible; }
 #app .studio-v2-question .studio-preview-actions { align-items:start; margin:12px 0; }
 #app .studio-v2-question .studio-preview-actions [hidden] { display:none; }
 #app #mora-curriculum-admin .studio-preview-actions > .btn-check,
@@ -3473,7 +3478,11 @@ html body #app .mora-unified-exam .exam-nav-submit:hover {
 :is(html,body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-table-scroll {
   margin:14px 0!important; padding:14px 18px!important; border-radius:14px!important;
   background:#F8F8F8!important; border:1px solid rgba(0,0,0,0.08)!important;
-  color:#140404!important; overflow-x:auto;
+  color:#140404!important;
+}
+:is(html,body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host :is(.mq-math-display, .mq-code-block, .mq-table-scroll) {
+  overflow-x:auto;
+  overflow-y:hidden;
 }
 :is(html,body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-options {
   display:grid!important; grid-template-columns:1fr!important; gap:10px!important;
@@ -4771,7 +4780,7 @@ body:has(#app [data-react-player$="-exam"]) .chat-panel {
   white-space: normal !important;
   overflow-wrap: anywhere !important;
   max-width: 100% !important;
-  overflow-x: auto !important;
+  overflow: visible !important;
   padding: 5px 11px !important;
   border-radius: 8px !important;
   background: #FAFAFB !important;
@@ -5265,12 +5274,13 @@ html body #app .mora-unified-exam .mora-player-tag-hard {
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-player .q-text .katex-display,
 #app .studio-v2-question .mq-math-display,
 #app .studio-v2-question .q-text .katex-display {
-  margin: 12px 0 4px !important;
+  margin: 10px 0 12px !important;
   padding: 12px 16px !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 16px !important;
   background: #F8F8F8 !important;
   color: #1F2328 !important;
+  overflow-y: hidden !important;
 }
 #app .mora-unified-exam .exam-q-meta {
   margin: -20px -20px 16px !important;
@@ -5284,11 +5294,12 @@ html body #app .mora-unified-exam .mora-player-tag-hard {
 #app .mora-unified-exam .mora-player-body .mq-math-display,
 #app .mora-unified-exam .mora-player-body .katex-display,
 :is(html, body.mora-session[data-desktop-app="true"]) #app .mora-unified-exam .mora-v2-exam-host .mq-math-display {
-  margin: 12px 0 4px !important;
+  margin: 10px 0 12px !important;
   padding: 12px 16px !important;
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 16px !important;
   background: #F8F8F8 !important;
+  overflow-y: hidden !important;
 }
 
 /* Calm Options + Unclipped Inset Ring Selection Borders (Practice & Exam) */
@@ -5433,13 +5444,19 @@ html body #app .mora-unified-exam .exam-opt-letter.sel,
   padding-bottom: 11px !important;
 }
 :is(html, body.mora-session[data-desktop-app="true"]) #app :is(.mora-unified-player, .mora-unified-exam) .mq-option:has(.mora-math-di) :is(.mq-option-body, .mq-text-block) {
-  line-height: 2.1 !important;
+  line-height: 2.25 !important;
 }
-#app .mora-math-di .katex {
-  line-height: 2.15 !important;
+:is(#app, [data-mora-block-render]) .mora-math-di .katex {
+  line-height: 2.35 !important;
+}
+:is(#app, [data-mora-block-render]) .mora-math-di .katex-base {
+  margin-block: 5px;
+}
+:is(#app, [data-mora-block-render]) .mora-statement-box .mora-math-di .katex-base {
+  margin-block: 4px;
 }
 #app :is(.mora-unified-player, .mora-unified-exam) .mq-option-body {
-  overflow-x: auto;
+  overflow: visible;
 }
 
 /* Visual Diagram MCQ Option Cards (2-col grid, compact crisp diagram frame, zero subtext bloat) */
@@ -5671,6 +5688,7 @@ html body #app .mora-unified-exam .exam-opt-letter.sel,
   border: 1px solid rgba(0, 0, 0, 0.08) !important;
   border-radius: 12px !important;
   overflow-x: auto;
+  overflow-y: hidden;
 }
 #app .mora-unified-player .mq-table-scroll,
 #app .mora-unified-exam .mq-table-scroll {
@@ -7149,6 +7167,7 @@ body.mora-session #app,
   color: #18181B !important;
   font-size: 16px !important;
   overflow-x: auto !important;
+  overflow-y: hidden !important;
 }
 .chat-walkthrough-body .mq-math-display {
   font-size: 13.5px !important;
