@@ -2619,6 +2619,56 @@ function applyRoute(path, routeState) {
   let nextCategoryEntry = routeState?.categoryEntry || '';
   let enterDirectoryFromRoute = false;
   let nextCurriculumRoute = null;
+  const catalogPending = window.MoraCurriculum?.getStatus?.()?.source === 'bundled';
+  const resolveModuleRouteFallback = (key, preferredRoute) => {
+    if (!key) return null;
+    if (preferredRoute?.placementId && preferredRoute.moduleKey === key) {
+      const info = window.MoraCurriculum?.getModuleInfo?.(key, preferredRoute.placementId);
+      if (catalogPending || info?.placementId === preferredRoute.placementId) {
+        return {
+          semesterId: preferredRoute.semesterId || SUBJECTS[key]?.semesterId || 'sem1',
+          departmentId: preferredRoute.departmentId || '',
+          streamId: preferredRoute.streamId || '',
+          moduleKey: key,
+          dataKey: key,
+          placementId: preferredRoute.placementId
+        };
+      }
+    }
+    if (preferredRoute?.semesterId && typeof resolveModuleSelection === 'function') {
+      const resolved = resolveModuleSelection({
+        semesterId: preferredRoute.semesterId,
+        departmentId: preferredRoute.departmentId || null,
+        streamId: preferredRoute.streamId || null,
+        moduleKey: key
+      });
+      if (resolved?.placementId) {
+        return {
+          semesterId: preferredRoute.semesterId,
+          departmentId: preferredRoute.departmentId || '',
+          streamId: preferredRoute.streamId || '',
+          moduleKey: key,
+          dataKey: resolved.dataKey,
+          placementId: resolved.placementId
+        };
+      }
+    }
+    const found = window.MoraCurriculum?.findPlacementForModule?.(key);
+    if (found?.placementId) return found;
+    const semId = SUBJECTS[key]?.semesterId || 'sem1';
+    const placed = window.MoraCurriculum?.getPlacement?.(semId, null, null, key);
+    if (placed?.placementId) {
+      return {
+        semesterId: semId,
+        departmentId: '',
+        streamId: '',
+        moduleKey: key,
+        dataKey: key,
+        placementId: placed.placementId
+      };
+    }
+    return null;
+  };
 
   if (parts[0] === 'semester') {
     const curriculumRoute = resolveCurriculumRoute(parts);
@@ -2634,36 +2684,48 @@ function applyRoute(path, routeState) {
         dataKey: curriculumRoute.dataKey,
         placementId: curriculumRoute.placementId
       };
+    } else if (catalogPending && parts.length >= 3 && parts.length <= 5) {
+      subjectKey = parts[parts.length - 1];
+      if (SUBJECTS[subjectKey]) setupRouteDefaults(subjectKey);
+      nextScreen = 'subjectHome';
+      nextCurriculumRoute = {
+        semesterId: parts[1] || '',
+        departmentId: parts.length >= 4 ? (parts[2] || '') : '',
+        streamId: parts.length === 5 ? (parts[3] || '') : '',
+        moduleKey: subjectKey,
+        dataKey: subjectKey,
+        placementId: null
+      };
     } else {
       console.warn('[Mora Quiz] Refused curriculum route:', curriculumRoute?.error || path);
       state.curriculumError = curriculumRoute?.error || 'This module is unavailable.';
     }
-  } else if (parts[0] === 'subjects' && parts[1] && SUBJECTS[parts[1]]) {
+  } else if (parts[0] === 'subjects' && parts[1] && (SUBJECTS[parts[1]] ||
+      window.MoraCurriculum?.findPlacementForModule?.(parts[1]) || catalogPending)) {
     subjectKey = parts[1];
-    setupRouteDefaults(subjectKey);
+    if (SUBJECTS[subjectKey]) setupRouteDefaults(subjectKey);
     nextScreen = 'subjectHome';
     if (typeof hasBundledSubjectQuestions === 'function' && !hasBundledSubjectQuestions(subjectKey)) {
-      const semId = SUBJECTS[subjectKey].semesterId || 'sem1';
-      const placed = window.MoraCurriculum?.getPlacement?.(semId, null, null, subjectKey);
-      if (placed?.placementId) {
-        nextCurriculumRoute = {
-          semesterId: semId,
-          departmentId: '',
-          streamId: '',
-          moduleKey: subjectKey,
-          dataKey: subjectKey,
-          placementId: placed.placementId
-        };
+      const resolved = resolveModuleRouteFallback(subjectKey, routeState?.curriculumRoute);
+      if (resolved?.placementId) {
+        nextCurriculumRoute = resolved;
       }
     }
     if (parts[2] === 'past-papers' && parts[3] === 'full') nextAppMode = 'fullpaper';
     else if (parts[2] === 'target') nextAppMode = 'target';
     else if (parts[2] === 'past-papers' && parts[3] === 'units') nextAppMode = 'pastpaper';
   } else if (parts[0] === 'quiz' && parts[1] && (SUBJECTS[parts[1]] ||
-      (parts[1] === state.currentSubject && state.curriculumRoute?.placementId && state.curriculumRoute.moduleKey === parts[1]))) {
+      (parts[1] === state.currentSubject && state.curriculumRoute?.placementId && state.curriculumRoute.moduleKey === parts[1]) ||
+      routeState?.curriculumRoute?.moduleKey === parts[1] ||
+      window.MoraCurriculum?.findPlacementForModule?.(parts[1]) ||
+      catalogPending)) {
     subjectKey = parts[1];
-    if (subjectKey === state.currentSubject && state.curriculumRoute?.moduleKey === subjectKey)
+    if (SUBJECTS[subjectKey]) setupRouteDefaults(subjectKey);
+    if (subjectKey === state.currentSubject && state.curriculumRoute?.moduleKey === subjectKey && state.curriculumRoute?.placementId) {
       nextCurriculumRoute = state.curriculumRoute;
+    } else if (typeof hasBundledSubjectQuestions !== 'function' || !hasBundledSubjectQuestions(subjectKey)) {
+      nextCurriculumRoute = resolveModuleRouteFallback(subjectKey, routeState?.curriculumRoute);
+    }
     if (parts[2] === 'results') nextScreen = state.questions.length ? 'results' : 'subjectHome';
     else if (parts[2] === 'all-done') nextScreen = 'allDone';
     else {
@@ -2704,6 +2766,7 @@ function applyRoute(path, routeState) {
   }
 
   if (['subjectHome','home','paperHome','pastpaperHome','targetHome','quiz','examQuiz'].includes(nextScreen)
+      && !catalogPending
       && window.MoraCurriculum?.isModuleAvailable(subjectKey) === false && !nextCurriculumRoute?.placementId && !isSyntheticDevSubject(subjectKey)) {
     nextScreen = 'landing'; nextCurriculumRoute = null;
     state.curriculumError = 'This module is archived or its content is unavailable.';
@@ -3075,8 +3138,8 @@ function commitStudyMenu(app, layout, html, animateView = false) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=314'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=314') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=315'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=315') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -4331,8 +4394,8 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=314'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=314') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=315'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=315') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(err => {
       console.warn('[Mora] Failed to load results bundle:', err);
@@ -4346,8 +4409,8 @@ let _modulesPagesBundlePromise = null;
 function preloadModulesPagesBundle() {
   if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
   if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
-  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=314'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=314') : undefined)
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=315'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=315') : undefined)
     .then(() => window.MoraModulesPages || null)
     .catch(err => {
       console.warn('[Mora] Failed to load modules-pages bundle:', err);
@@ -4361,8 +4424,8 @@ let _onboardingTourBundlePromise = null;
 function preloadOnboardingTourBundle() {
   if (window.MoraOnboardingTour?.mount) return Promise.resolve(window.MoraOnboardingTour);
   if (_onboardingTourBundlePromise) return _onboardingTourBundlePromise;
-  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=314'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=314') : undefined)
+  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=315'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=315') : undefined)
     .then(() => window.MoraOnboardingTour || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-tour bundle:', err);
@@ -4376,8 +4439,8 @@ let _onboardingQuizBundlePromise = null;
 function preloadOnboardingQuizBundle() {
   if (window.MoraOnboardingQuiz?.mount) return Promise.resolve(window.MoraOnboardingQuiz);
   if (_onboardingQuizBundlePromise) return _onboardingQuizBundlePromise;
-  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=314'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=314') : undefined)
+  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=315'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=315') : undefined)
     .then(() => window.MoraOnboardingQuiz || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-quiz bundle:', err);
@@ -4995,6 +5058,25 @@ function _doRenderApp() {
     if (state.screen === 'categorySubjects') {
       state.screen = 'dashboard';
       return renderApp();
+    }
+    if (state.screen === 'subjectHome' && !hasBundledSubjectQuestions(state.currentSubject) && !isSyntheticDevSubject(state.currentSubject)) {
+      const hydrated = hydrateSubjectHomePlacement({ triggerCatalog: true, syncUrl: true });
+      if (hydrated === 'pending' || hydrated === 'hydrated' || hydrated === 'loading') {
+        return showStudyMenuLoading(app, studyLayout);
+      }
+      if (hydrated === 'error') {
+        return commitStudyMenu(
+          app,
+          studyLayout,
+          renderPageRecovery(
+            SUBJECTS[state.currentSubject]?.label || 'Could not load module',
+            'Published content could not load right now. Check your connection and try again.',
+            'window.MoraCurriculum?.refresh?.()',
+            'Retry'
+          ),
+          animateView
+        );
+      }
     }
     const remote = state.remoteCatalog;
     if (state.screen === 'subjectHome' && state.curriculumRoute?.placementId &&
@@ -7327,6 +7409,14 @@ function renderRemoteFlaggedAction() {
 
 async function startRemoteFlagged(id) {
   if(state.screen!=='subjectHome')return;
+  if(typeof dbLoadFlags==='function' && typeof getFlaggedIds==='function'){
+    const cached=getFlaggedIds(state.currentSubject);
+    if(!cached.size || (id && !cached.has(id))){
+      const generation=authGeneration,navigation=_navigationEpoch;
+      await dbLoadFlags(state.currentSubject).catch(()=>{});
+      if(generation!==authGeneration||navigation!==_navigationEpoch||state.screen!=='subjectHome')return;
+    }
+  }
   if(globalThis.navigator?.onLine===false&&state.remoteCatalog?.status==='ready'){
     const generation=authGeneration,navigation=_navigationEpoch;
     await loadRemoteCatalog();
@@ -7450,7 +7540,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=314');
+    const renderer=await import('/js/question_renderer.js?v=315');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -10055,6 +10145,97 @@ function exposeAppGlobals() {
 
 exposeAppGlobals();
 
+function resolveSubjectHomePlacement(subjectKey, preferredRoute = null) {
+  if (!subjectKey) return null;
+  const status = window.MoraCurriculum?.getStatus?.();
+  if (status?.source === 'bundled') return null;
+  if (preferredRoute?.placementId && preferredRoute.moduleKey === subjectKey) {
+    const info = window.MoraCurriculum?.getModuleInfo?.(subjectKey, preferredRoute.placementId);
+    if (info?.placementId === preferredRoute.placementId) {
+      return {
+        semesterId: preferredRoute.semesterId || SUBJECTS[subjectKey]?.semesterId || 'sem1',
+        departmentId: preferredRoute.departmentId || '',
+        streamId: preferredRoute.streamId || '',
+        moduleKey: subjectKey,
+        dataKey: subjectKey,
+        placementId: preferredRoute.placementId
+      };
+    }
+  }
+  if (preferredRoute?.semesterId && typeof resolveModuleSelection === 'function') {
+    const resolved = resolveModuleSelection({
+      semesterId: preferredRoute.semesterId,
+      departmentId: preferredRoute.departmentId || null,
+      streamId: preferredRoute.streamId || null,
+      moduleKey: subjectKey
+    });
+    if (resolved?.placementId) {
+      return {
+        semesterId: preferredRoute.semesterId,
+        departmentId: preferredRoute.departmentId || '',
+        streamId: preferredRoute.streamId || '',
+        moduleKey: subjectKey,
+        dataKey: resolved.dataKey,
+        placementId: resolved.placementId
+      };
+    }
+  }
+  const found = window.MoraCurriculum?.findPlacementForModule?.(subjectKey);
+  if (found?.placementId) return found;
+  const semId = SUBJECTS[subjectKey]?.semesterId || 'sem1';
+  const placed = window.MoraCurriculum?.getPlacement?.(semId, null, null, subjectKey);
+  if (placed?.placementId) {
+    return {
+      semesterId: semId,
+      departmentId: '',
+      streamId: '',
+      moduleKey: subjectKey,
+      dataKey: subjectKey,
+      placementId: placed.placementId
+    };
+  }
+  return null;
+}
+
+let _subjectHomeCurriculumRefreshEpoch = -1;
+function hydrateSubjectHomePlacement({ triggerCatalog = true, syncUrl = true } = {}) {
+  if (state.screen !== 'subjectHome' || !state.currentSubject) return 'noop';
+  if (hasBundledSubjectQuestions(state.currentSubject) || isSyntheticDevSubject(state.currentSubject)) return 'noop';
+  if (!state.curriculumRoute?.placementId) {
+    const resolved = resolveSubjectHomePlacement(state.currentSubject, state.curriculumRoute);
+    if (resolved?.placementId) {
+      _subjectHomeCurriculumRefreshEpoch = -1;
+      state.curriculumRoute = resolved;
+      state.curriculumSemester = resolved.semesterId;
+      state.curriculumDepartment = resolved.departmentId || '';
+      state.curriculumStream = resolved.streamId || '';
+      if (syncUrl) syncRouteFromState(true);
+      // Advance _navigationEpoch before starting loadRemoteCatalog() so its current() guard matches.
+      renderApp();
+      if (triggerCatalog && state.remoteCatalog?.placementId !== resolved.placementId) {
+        loadRemoteCatalog();
+      }
+      return 'hydrated';
+    }
+    const status = window.MoraCurriculum?.getStatus?.();
+    if (status?.source === 'bundled') {
+      if (status.error && !status.loading) return 'error';
+      if ((!status.loading || _subjectHomeCurriculumRefreshEpoch !== _navigationEpoch) &&
+          typeof window.MoraCurriculum?.refresh === 'function') {
+        _subjectHomeCurriculumRefreshEpoch = _navigationEpoch;
+        window.MoraCurriculum.refresh().catch(() => {});
+      }
+      return 'pending';
+    }
+    return 'unavailable';
+  }
+  if (triggerCatalog && state.remoteCatalog?.placementId !== state.curriculumRoute.placementId) {
+    loadRemoteCatalog();
+    return 'loading';
+  }
+  return 'ready';
+}
+
 // Auth initialises first, then renders the app/router.
 bootAuth().catch(() => {
   showAuthUnavailable();
@@ -10065,7 +10246,15 @@ bootAuth().catch(() => {
     project:SUPABASE_URL, rpc:(name,args)=>_sb.rpc(name,args),
     accountGeneration:()=>authGeneration, navigationGeneration:()=>_navigationEpoch,
     isBusy:()=>isActiveQuizScreen(),
-    onChange:()=>{if(_routerReady && ['landing','curriculumModules','enrollmentCatalog','dashboard'].includes(state.screen))renderApp();}
+    onChange:()=>{
+      if(!_routerReady)return;
+      if(state.screen==='subjectHome'){
+        hydrateSubjectHomePlacement({triggerCatalog:true,syncUrl:true});
+        renderApp();
+        return;
+      }
+      if(['landing','curriculumModules','enrollmentCatalog','dashboard'].includes(state.screen))renderApp();
+    }
   });
   window.MoraEnrollments?.configure({
     client:_sb,userId:getUserId,accountGeneration:()=>authGeneration,
@@ -11123,8 +11312,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=314'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=314') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=315'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=315') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -11287,7 +11476,7 @@ function hydrateV2ExamPage() {
 
   const rendererPromise = v2QuestionRenderer
     ? Promise.resolve(v2QuestionRenderer)
-    : import('/js/question_renderer.js?v=314').then(module => (v2QuestionRenderer = module));
+    : import('/js/question_renderer.js?v=315').then(module => (v2QuestionRenderer = module));
 
   // Hydrate sticky shared-reference hosts (2+ consecutive questions sharing a stimulus or single figure)
   const sharedHosts = document.querySelectorAll('#app .mora-v2-shared-ref-host[data-v2-shared-group]');
@@ -11719,7 +11908,7 @@ function hydrateV2Question() {
   else loadingTimer = setTimeout(paintLoading, 160);
 
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=314').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=315').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(id => resolveAsyncV2Asset(questionEntry, id))
   ])
     .then(([renderer, ...pairs]) => {
@@ -11812,7 +12001,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=314'),
+    Promise.all([import('/js/question_renderer.js?v=315'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

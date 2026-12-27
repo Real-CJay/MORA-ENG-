@@ -227,6 +227,23 @@
       if(!catalog)return null;
       return getModules(semesterId,departmentId,streamId).find(m=>m.key===key)||null;
     }
+    function findPlacementForModule(key){
+      if(!catalog||!key)return null;
+      const preferredSem=subjectRegistry()[key]?.semesterId||null;
+      const matches=catalog.placements.filter(p=>p.module_id===key);
+      if(!matches.length)return null;
+      const chosen=matches.find(p=>p.semester_id===preferredSem&&!p.department_id&&!p.stream_id)
+        || matches.find(p=>!p.department_id&&!p.stream_id)
+        || matches[0];
+      return {
+        semesterId:chosen.semester_id,
+        departmentId:chosen.department_id||'',
+        streamId:chosen.stream_id||'',
+        moduleKey:key,
+        dataKey:key,
+        placementId:chosen.id
+      };
+    }
   function cacheKey(){return 'mora_curriculum_v1:'+config.project;}
   function changed(){config?.onChange?.();}
   function applySnapshot(next,nextSource){
@@ -300,7 +317,7 @@
       return {semester,modules:[...ids].map(id=>moduleView(catalog.modules.find(m=>m.id===id)))};
     }).filter(group=>group.modules.length);
   }
-  window.MoraCurriculum={initialize,refresh,invalidate,applyPending,getStatus,adminSnapshot,write,isModuleAvailable,validateSnapshot,departmentModules,getModuleInfo,getModuleEntries,getPlacement};
+  window.MoraCurriculum={initialize,refresh,invalidate,applyPending,getStatus,adminSnapshot,write,isModuleAvailable,validateSnapshot,departmentModules,getModuleInfo,getModuleEntries,getPlacement,findPlacementForModule};
   window.addEventListener?.('online',()=>refresh());
   window.addEventListener?.('mora-auth-ready',()=>{invalidate();if(config)refresh();});
   runCurriculumRegistryAssertions();

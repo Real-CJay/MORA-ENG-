@@ -305,7 +305,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=314';
+    script.src = '/vendor/react-question/settings.min.js?v=315';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -644,7 +644,7 @@ export function LiveYou(props: LiveYouProps) {
           props.clearFlag(flag.subject, flag.id);
           setData(previous => previous && { ...previous, flags: previous.flags?.filter(row => row.id !== flag.id || row.subject !== flag.subject) ?? [] });
         }}>Clear flag</button>
-        {flag.canPractice && <button type="button" className="py-2 font-medium hover:underline" onClick={() => props.practiceFlags(flag.subject, flag.id)}>Practice →</button>}
+        {flag.canPractice && <button type="button" className="py-2 font-medium hover:underline cursor-pointer" onClick={() => { setAllFlags(false); props.practiceFlags(flag.subject, flag.id); }}>Practice →</button>}
       </div>
     </article>
   );
@@ -1037,7 +1037,7 @@ export function LiveYou(props: LiveYouProps) {
               />
             </div>
             {flagModule && visibleFlags.some(flag => flag.canPractice) && (
-              <button type="button" className={primary} onClick={() => props.practiceFlags(flagModule)}>Practice flagged in this module</button>
+              <button type="button" className={primary} onClick={() => { setAllFlags(false); props.practiceFlags(flagModule); }}>Practice flagged in this module</button>
             )}
             {visibleFlags.length ? visibleFlags.map(renderFlag) : <p className={secondary}>No flagged questions here.</p>}
           </div>

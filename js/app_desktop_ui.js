@@ -81,7 +81,7 @@
   math:'mathematics', maths:'mathematics', mathematics:'mathematics',
   cs:'computer-science', computing:'computer-science', 'computer-science':'computer-science', computerscience:'computer-science',
   fluid:'fluid-mechanics', 'fluid-mechanics':'fluid-mechanics', 'fluid-dynamics':'fluid-mechanics',
-  electrical:'electrical', 'electrical-engineering':'electrical',
+  electrical:'electrical', 'electrical-engineering':'electrical', 'electrical-fundamentals':'electrical',
   materials:'material-science', 'material-science':'material-science', 'materials-science':'material-science',
   mechanics:'mechanics', 'statics-and-dynamics':'mechanics'
  }));
@@ -130,7 +130,7 @@
  }
  const pathColors = {
   'computer-science':['#8b5cf6','#6330bf'], mathematics:['#db2777','#a51a57'], mechanics:['#d97706','#9a4800'],
-  'fluid-mechanics':['#2563eb','#1d4ab9'], 'material-science':['#059669','#036547'], electrical:['#ea580c','#a43c0d']
+  'fluid-mechanics':['#2563eb','#1d4ab9'], 'material-science':['#059669','#036547'], electrical:['#0284c7','#0369a1']
  };
  // Presentation colors resolve through the same aliases as the module artwork.
  const homeThemes = {
@@ -139,7 +139,7 @@
   mechanics:['#D97706','#B45309','#FFFBEB','#FDE68A','#F59E0B','#B45309'],
   'fluid-mechanics':['#2563EB','#1D4ED8','#EFF6FF','#BFDBFE','#3B82F6','#2563EB'],
   'material-science':['#059669','#047857','#ECFDF5','#A7F3D0','#10B981','#008461'],
-  electrical:['#EA580C','#C2410C','#FFF7ED','#FED7AA','#F97316','#C2410C']
+  electrical:['#0284C7','#0369A1','#F0F9FF','#BAE6FD','#0EA5E9','#0369A1']
  };
  function moduleTheme(key,label){return homeThemes[moduleSlug(key,label)]||['#3B5BFF','#253ECC','#EEF2FF','#C7D2FE','#3B5BFF','#3B5BFF'];}
  const moduleCodes = {
@@ -292,7 +292,7 @@
    try{window.scrollTo({top:y,left:window.scrollX,behavior:'instant'});}
    catch{window.scrollTo(window.scrollX,y);}
   }
-  function animatePathScrollTo(targetY, immediate){
+  function animatePathScrollTo(targetY, immediate, easing = 'out'){
    const maxScroll=Math.max(0,(document.documentElement?.scrollHeight||0)-window.innerHeight);
    const clamped=Math.max(0,Math.min(maxScroll,targetY));
    const startY=window.scrollY;
@@ -305,13 +305,17 @@
     if(dockScrollY!==undefined)dockScrollY=window.scrollY;
     return;
    }
-   const duration=Math.min(620,Math.max(340,240+Math.abs(distance)*0.45));
+   const duration=easing==='inOut'
+    ? Math.min(820,Math.max(420,320+Math.abs(distance)*0.42))
+    : Math.min(620,Math.max(340,240+Math.abs(distance)*0.45));
    const startTime=typeof performance!=='undefined'?performance.now():Date.now();
    const easeOutCubic=t=>1-Math.pow(1-t,3);
+   const easeInOutCubic=t=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+   const curve=easing==='inOut'?easeInOutCubic:easeOutCubic;
    const step=now=>{
     const elapsed=now-startTime;
     const progress=Math.min(1,elapsed/duration);
-    const nextY=startY+distance*easeOutCubic(progress);
+    const nextY=startY+distance*curve(progress);
     programmaticScrollUntil=Date.now()+180;
     jumpScrollTo(nextY);
     if(dockScrollY!==undefined)dockScrollY=window.scrollY;
@@ -370,6 +374,7 @@
   };
   const memory = pathChoices.get(page.dataset.modulePath) || {};
   pathChoices.set(page.dataset.modulePath,memory);
+  const tabScroll = Object.create(null);
   let pane;
   function closeDock(){
    dockScrollY=undefined;
@@ -434,8 +439,14 @@
    page.dispatchEvent(new window.CustomEvent('mora-path-selection',{detail:{button}}));
    if(!silent&&typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(()=>centerNode(button,true));
   }
-  function switchMode(mode){
-   const old=pane, box=old?.getBoundingClientRect(), frame=page.getBoundingClientRect();
+  function switchMode(mode, isInitial = false){
+   const old=pane, oldMode=old?.dataset.pathPane, box=old?.getBoundingClientRect(), frame=page.getBoundingClientRect();
+   const switching = !isInitial && Boolean(old && oldMode && oldMode !== mode);
+   let targetScrollY = 0;
+   if(switching){
+    tabScroll[oldMode]=window.scrollY;
+    targetScrollY=Object.hasOwn(tabScroll,mode)?tabScroll[mode]:0;
+   }
    page.querySelectorAll('[data-path-ghost]').forEach(el=>el.remove());
    const ghost=old&&old.cloneNode(true);
    closeDock();
@@ -457,11 +468,16 @@
    }
    updatePins();
    draw();
+   if(switching){
+    const runScroll=()=>animatePathScrollTo(targetScrollY,reduced(),'inOut');
+    if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(runScroll);
+    else runScroll();
+   }
   }
   for(const jump of page.querySelectorAll('[data-path-jump]')){
    jump.addEventListener('click',()=>switchMode(jump.dataset.pathJump||'archives'));
   }
-  switchMode(memory.mode||(panes[0].querySelector('[data-path-node]')||!panes[1].querySelector('[data-path-node]')?'mastery':'archives'));
+  switchMode(memory.mode||(panes[0].querySelector('[data-path-node]')||!panes[1].querySelector('[data-path-node]')?'mastery':'archives'),true);
   if(typeof ResizeObserver==='function'){
    pathResize=new ResizeObserver(()=>{updatePins();draw();});
    pathResize.observe(page);

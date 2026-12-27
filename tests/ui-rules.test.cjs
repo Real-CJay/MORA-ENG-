@@ -483,3 +483,40 @@ test('Permanent Rule: Math readability, zero phantom option/chip scrollbars, wid
   assert.match(rendererSrc, /function applyBodyTextHierarchy\(/, 'question_renderer.js must enforce multi-block Grey-lead vs Black-prompt hierarchy');
   assert.match(rendererSrc, /function hasWideMathOption\(/, 'question_renderer.js must classify long/multi-fraction math options into .mora-options-wide');
 });
+
+test('Regression Guard: Module reload V2 hydration, Study Path smooth tab scroll memory, Electrical light-blue palette, and You tab V2 flags', () => {
+  const appSrc = fs.readFileSync(path.join(ROOT, 'quiz_app.js'), 'utf8');
+  const regSrc = fs.readFileSync(path.join(ROOT, 'js', 'curriculum_registry.js'), 'utf8');
+  const desktopUiSrc = fs.readFileSync(path.join(ROOT, 'js', 'app_desktop_ui.js'), 'utf8');
+  const homeModelSrc = fs.readFileSync(path.join(ROOT, 'js', 'app_home_model.js'), 'utf8');
+  const catalogSrc = fs.readFileSync(path.join(ROOT, 'js', 'app_enrollment_catalog.js'), 'utf8');
+  const desktopCss = fs.readFileSync(path.join(ROOT, 'desktop_ui.css'), 'utf8');
+  const studyPathSrc = fs.readFileSync(path.join(ROOT, 'tests', 'question-react-preview', 'src', 'study-ui', 'StudyPathView.tsx'), 'utf8');
+  const youSrc = fs.readFileSync(path.join(ROOT, 'js', 'app_you.js'), 'utf8');
+
+  // 1. Module reload V2 hydration across /semester, /subjects, /quiz routes and MoraCurriculum onChange
+  assert.match(regSrc, /function findPlacementForModule\(/, 'curriculum_registry.js must expose findPlacementForModule');
+  assert.match(appSrc, /function hydrateSubjectHomePlacement\(/, 'quiz_app.js must define hydrateSubjectHomePlacement for V2 module reloads');
+  assert.match(appSrc, /if\(state\.screen==='subjectHome'\)\{[\s\S]*?hydrateSubjectHomePlacement\(/, 'MoraCurriculum onChange must hydrate subjectHome when snapshot arrives');
+  assert.match(appSrc, /resolveModuleRouteFallback\(subjectKey,\s*routeState\?\.curriculumRoute\)/, 'applyRoute must restore placementId on /subjects and /quiz reloads');
+
+  // 2. Study Path per-visit tab scroll memory + accelerate/decelerate (easeInOutCubic) smooth scroll
+  assert.match(studyPathSrc, /tabScrollRef\s*=\s*useRef/, 'StudyPathView.tsx must remember scroll position per tab during a module visit');
+  assert.match(studyPathSrc, /easeInOutCubic/, 'StudyPathView.tsx must use accelerate-then-decelerate easeInOutCubic scrolling on tab switches');
+  assert.match(studyPathSrc, /pendingTabScrollRef\.current\s*=\s*typeof saved === 'number' \? saved : 0/, 'First tab switch in a module visit must smoothly scroll to top (0)');
+  assert.match(desktopUiSrc, /const tabScroll\s*=\s*Object\.create\(null\)/, 'app_desktop_ui.js fallback must also track per-visit tab scroll offsets');
+  assert.match(desktopUiSrc, /easeInOutCubic/, 'app_desktop_ui.js fallback must use easeInOutCubic on tab switches');
+
+  // 3. Electrical Fundamentals unified light sky-blue palette (zero conflicting orange accents)
+  assert.match(desktopUiSrc, /electrical:\['#0284c7','#0369a1'\]/, 'pathColors.electrical must use light sky blue #0284c7');
+  assert.match(desktopUiSrc, /electrical:\['#0284C7','#0369A1','#F0F9FF'/, 'homeThemes.electrical must use light sky blue #0284C7 / #F0F9FF');
+  assert.match(homeModelSrc, /electrical:\['#0284C7','#0369A1','#F0F9FF'\]/, 'app_home_model.js palettes.electrical must use light sky blue');
+  assert.match(catalogSrc, /electrical:\s*\['sky',/, 'app_enrollment_catalog.js electrical outline icon must use sky tone');
+  assert.match(desktopCss, /\.modules-outline--sky\s*\{[^}]*#0284c7/i, 'desktop_ui.css must define .modules-outline--sky');
+
+  // 4. You tab V2 flagged questions: readable preview (block.value ?? block.text), working Practice action, and retired legacy flag purge
+  assert.match(youSrc, /block\.value\s*\?\?\s*block\.text/, 'app_you.js must read V2 block.value for flagged question previews');
+  assert.doesNotMatch(youSrc, /!inventory\.subject\s*&&\s*published\.has\(id\)/, 'app_you.js must not block Practice button on V2 core modules that still have empty SUBJECTS metadata');
+  assert.match(youSrc, /canPractice:\s*!!inventory\?\.location\s*&&\s*existsInBank/, 'app_you.js must enable Practice for every live published V2 flag');
+  assert.match(youSrc, /if\s*\(inventory\?\.complete\s*&&\s*!existsInBank\)/, 'app_you.js must auto-purge retired legacy flags when module inventory is complete');
+});

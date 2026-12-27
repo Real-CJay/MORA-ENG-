@@ -25,18 +25,36 @@
   }
   const moduleLocation = key => moduleLocations(key)[0];
 
+  function extractV2PreviewText(question, fallbackLabel) {
+    const blocks = Array.isArray(question?.body) ? question.body : [];
+    const textBlocks = blocks
+      .filter(block => block && block.type === 'text')
+      .map(block => String(block.value ?? block.text ?? '').trim())
+      .filter(Boolean);
+    const nonGiven = textBlocks.filter(text => !/^given\s*:/i.test(text));
+    const chosen = (nonGiven.length ? nonGiven : textBlocks).join(' ').trim();
+    if (chosen) return chosen;
+    const mathBlock = blocks.find(block => block && block.type === 'math' && String(block.value ?? block.latex ?? '').trim());
+    if (mathBlock) return String(mathBlock.value ?? mathBlock.latex ?? '').trim();
+    return fallbackLabel ? `${fallbackLabel} question` : '';
+  }
+
   async function loadScope(key, current) {
     const locations = moduleLocations(key), location = locations[0];
     if (!location) return { subject: null, entries: [], texts: new Map(), complete: false };
     const authored = window.MoraCurriculum?.getModuleEntries(key, location.placementId);
-    let subject = SUBJECTS[key];
+    const hasBundled = typeof hasBundledSubjectQuestions === 'function'
+      ? hasBundledSubjectQuestions(key)
+      : Boolean(SUBJECTS[key] && !SUBJECTS[key]._remoteContent);
+    let subject = hasBundled ? SUBJECTS[key] : null;
     if (subject && !subject._remoteContent) {
       try { await ensureSubjectData(key); }
       catch (_) { subject = null; }
       current();
     }
     const entries = [], texts = new Map();
-    const bundled = subject && !subject._remoteContent && (subject._questionsLoaded || window.MoraSubjectData?.isSubjectLoaded(key)) ? subject : null;
+    const bundled = subject && !subject._remoteContent && (subject._questionsLoaded || window.MoraSubjectData?.isSubjectLoaded(key)) &&
+      (typeof hasBundledSubjectQuestions !== 'function' || hasBundledSubjectQuestions(key)) ? subject : null;
     const complete = locations.length === 1 && (!!authored || !!bundled);
     const localBlocked = window.location?.protocol === 'http:' && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') &&
       typeof SUPABASE_URL === 'string' && /^https:\/\//.test(SUPABASE_URL) && /[?&]remoteContent=0(?:&|$)/.test(window.location.search || '');
@@ -66,7 +84,7 @@
           current();
           Object.assign(row, window.MoraPublishedMenu.summarize(pack));
           for (const question of pack.questions) {
-            if (!texts.has(question.id)) texts.set(question.id, question.body?.find(block => block.type === 'text')?.text || '');
+            if (!texts.has(question.id)) texts.set(question.id, extractV2PreviewText(question, row.label));
           }
         } finally { pack.release(); }
       }
@@ -181,7 +199,15 @@
         _sb.from('user_flags').select('subject,question_id').eq('user_id', owner).limit(1000));
       current();
       if (error || !Array.isArray(data) || data.length >= 1000) return null;
-      const keys = [...new Set([...data.map(row => row.subject), ...Object.keys(SUBJECTS)])];
+      const localKeys = [];
+      try {
+        const prefix = `mora_flags_v2_${owner}:`;
+        for (let i = 0; i < localStorage.length; i++) {
+          const storageKey = localStorage.key(i);
+          if (storageKey && storageKey.startsWith(prefix)) localKeys.push(storageKey.slice(prefix.length));
+        }
+      } catch (_) {}
+      const keys = [...new Set([...data.map(row => row.subject), ...localKeys, ...Object.keys(SUBJECTS)])];
       const confirmed = [];
       // Existing flag sync merges both pending removals and additions before reading.
       for (const key of keys) {
@@ -199,11 +225,19 @@
         try { inventory = await scope(key); } catch (_) { current(); }
         const bundled = legacyQuestions(inventory?.subject);
         const published = new Set(inventory?.entries.flatMap(row => row.questionIndex.map(q => q.id)));
-        for (const id of ids) confirmed.push({
-          subject: key, id, module: lpSubjectLabel(key),
-          title: questionPreview(bundled.get(id)?.text || inventory?.texts.get(id), id),
-          canPractice: !!inventory?.location && (bundled.has(id) || (!inventory.subject && published.has(id)))
-        });
+        for (const id of ids) {
+          const existsInBank = bundled.has(id) || published.has(id);
+          if (inventory?.complete && !existsInBank) {
+            // Purge retired legacy or permanently deleted question flags automatically.
+            if (isFlagged(key, id)) toggleFlag(key, id);
+            continue;
+          }
+          confirmed.push({
+            subject: key, id, module: lpSubjectLabel(key),
+            title: questionPreview(bundled.get(id)?.text || inventory?.texts.get(id), id),
+            canPractice: !!inventory?.location && existsInBank
+          });
+        }
       }
       return confirmed;
     }

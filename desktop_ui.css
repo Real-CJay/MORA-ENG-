@@ -1223,6 +1223,7 @@ button.modules-tile-entry { cursor:pointer; }
 .modules-outline--yellow { color:#a16207; background:#fefce8; }
 .modules-outline--purple { color:#9333ea; background:#faf5ff; }
 .modules-outline--orange { color:#f97316; background:#fff7ed; }
+.modules-outline--sky { color:#0284c7; background:#f0f9ff; }
 .modules-outline--blue { color:#3b82f6; background:#eff6ff; }
 .modules-outline--emerald { color:#059669; background:#ecfdf5; }
 .modules-outline--pink { color:#db2777; background:#fdf2f8; }

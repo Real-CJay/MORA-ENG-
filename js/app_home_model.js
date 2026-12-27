@@ -4,7 +4,7 @@
   const palettes = {
     materials:['#059669','#047857','#E8F7F1'], math:['#DB2777','#BE185D','#FDF0F6'],
     mechanics:['#D97706','#92400E','#FFF7E8'], fluid:['#2563EB','#1D4ED8','#EFF5FF'],
-    electrical:['#EA580C','#C2410C','#FFF2EA'], cs:['#8B5CF6','#6D28D9','#F4EFFF']
+    electrical:['#0284C7','#0369A1','#F0F9FF'], cs:['#8B5CF6','#6D28D9','#F4EFFF']
   };
   function palette(key,label){
     const normalize=value=>String(value||'').toLowerCase().replace(/[^a-z]/g,'');

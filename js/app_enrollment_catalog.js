@@ -130,7 +130,7 @@
   const outlineIcons = {
     mechanics: ['yellow', '<path d="M9 18h6M10 22h4M8.1 14.2a6 6 0 1 1 7.8 0c-.6.5-.9 1.1-.9 1.8H9c0-.7-.3-1.3-.9-1.8Z"/>'],
     cs: ['purple', '<path d="m8 6-6 6 6 6m8-12 6 6-6 6"/>'],
-    electrical: ['orange', '<path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/>'],
+    electrical: ['sky', '<path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/>'],
     fluid: ['blue', '<path d="M2 8c3 0 3-2 5-2s2 2 5 2 3-2 5-2 2 2 5 2M2 13c3 0 3-2 5-2s2 2 5 2 3-2 5-2 2 2 5 2M2 18c3 0 3-2 5-2s2 2 5 2 3-2 5-2 2 2 5 2"/>'],
     materials: ['emerald', '<path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10 9-5M3 7l9 5v10"/>'],
     math: ['pink', '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 17h1c1 0 1.5-.6 1.7-1.6l1.6-6.8C12.5 7.6 13 7 14 7h2M8 11h7"/>']

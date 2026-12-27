@@ -302,10 +302,19 @@ export function StudyPathView(props: StudyPathViewProps) {
   const restoringFocusRef = useRef(false);
   const pointerSelectingRef = useRef(false);
   const scrollAnimRef = useRef<number | null>(null);
+  const tabScrollRef = useRef<Partial<Record<'mastery' | 'archives', number>>>({});
+  const prevPlacementRef = useRef<string>(placementKey);
+  const pendingTabScrollRef = useRef<number | null>(null);
   const nodeRefs = useRef<{ mastery: Map<string, HTMLButtonElement>; archives: Map<string, HTMLButtonElement> }>({
     mastery: new Map(),
     archives: new Map()
   });
+
+  if (prevPlacementRef.current !== placementKey) {
+    prevPlacementRef.current = placementKey;
+    tabScrollRef.current = {};
+    pendingTabScrollRef.current = null;
+  }
 
   const cancelScrollAnimation = useCallback(() => {
     if (scrollAnimRef.current !== null && typeof window.cancelAnimationFrame === 'function') {
@@ -315,7 +324,7 @@ export function StudyPathView(props: StudyPathViewProps) {
   }, []);
 
   const animateScrollTo = useCallback(
-    (targetY: number, immediate: boolean) => {
+    (targetY: number, immediate: boolean, easing: 'out' | 'inOut' = 'out') => {
       const jump = (y: number) => {
         try {
           window.scrollTo({ top: y, left: window.scrollX, behavior: 'instant' as ScrollBehavior });
@@ -335,12 +344,16 @@ export function StudyPathView(props: StudyPathViewProps) {
         if (dockScrollYRef.current !== undefined) dockScrollYRef.current = window.scrollY;
         return;
       }
-      const duration = Math.min(620, Math.max(340, 240 + Math.abs(distance) * 0.45));
+      const duration = easing === 'inOut'
+        ? Math.min(820, Math.max(420, 320 + Math.abs(distance) * 0.42))
+        : Math.min(620, Math.max(340, 240 + Math.abs(distance) * 0.45));
       const startTime = performance.now();
       const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+      const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const curve = easing === 'inOut' ? easeInOutCubic : easeOutCubic;
       const step = (now: number) => {
         const progress = Math.min(1, (now - startTime) / duration);
-        const nextY = startY + distance * easeOutCubic(progress);
+        const nextY = startY + distance * curve(progress);
         programmaticScrollUntilRef.current = performance.now() + 180;
         jump(nextY);
         if (dockScrollYRef.current !== undefined) dockScrollYRef.current = window.scrollY;
@@ -499,8 +512,26 @@ export function StudyPathView(props: StudyPathViewProps) {
     };
   }, [closeMasteryDock]);
 
+  useEffect(() => {
+    if (pendingTabScrollRef.current === null) return;
+    const targetY = pendingTabScrollRef.current;
+    pendingTabScrollRef.current = null;
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof window.requestAnimationFrame !== 'function') {
+      animateScrollTo(targetY, reduced, 'inOut');
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      animateScrollTo(targetY, reduced, 'inOut');
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [mode, animateScrollTo]);
+
   function switchMode(nextMode: 'mastery' | 'archives') {
     if (nextMode === mode) return;
+    tabScrollRef.current[mode] = window.scrollY;
+    const saved = tabScrollRef.current[nextMode];
+    pendingTabScrollRef.current = typeof saved === 'number' ? saved : 0;
     dockScrollYRef.current = undefined;
     setMasteryDockOpen(false);
     setMode(nextMode);
