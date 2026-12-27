@@ -9,7 +9,8 @@
   const subject=typeof SUBJECTS!=='undefined'&&Object.hasOwn(SUBJECTS,key)?SUBJECTS[key]:null;
   const learning=await dbLoadLearningSnapshot().catch(()=>null);
   if(!current())return null;
-  if(subject)partial({...MoraHomeModel.detail({key,subject,learning,publishedComplete:false,historyComplete:false}),inventoryLoaded:true});
+  const hasLegacy=Boolean(subject&&['pastUnit','pastPaper','allTarget','targetNormal','targetHard'].some(b=>Array.isArray(subject[b])&&subject[b].length>0));
+  if(hasLegacy)partial({...MoraHomeModel.detail({key,subject,learning,publishedComplete:false,historyComplete:false}),inventoryLoaded:true});
   const entries=[], units=[], papers=[], seen=new Set();let publishedComplete=true;
   for(const location of module.locations.filter(l=>l.available)){
    const placement=window.MoraCurriculum.getPlacement(location.semesterId,location.departmentId||null,location.streamId||null,key);

@@ -193,7 +193,7 @@
       const ordered=v2?window.MoraContentSchema.orderPack(received):received;
       const pack=manifest.questionUnits===undefined?ordered:
         {...ordered,questions:window.MoraContentSchema.applyUnitMetadata(ordered.questions,manifest.questionUnits,true)};
-      const renderer=v2?await import('/js/question_renderer.js?v=310'):null;
+      const renderer=v2?await import('/js/question_renderer.js?v=311'):null;
       assertCurrent(s); s.preview={manifest,pack,questions:pack.questions,renderer,images:{},packIndex,questionIndex:0,byName,mode:'practice',responseApi:null};
       if(v2)resetPreviewAttempt(s.preview,s.owner);
       await previewImage(s);

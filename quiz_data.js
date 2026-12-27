@@ -1,10 +1,10 @@
-// quiz_data.js - lightweight subject registry, counts, and constants
-// Question banks are lazy loaded from subject_data/*.js.
+// quiz_data.js - lightweight subject metadata registry and constants.
+// Legacy bundled subject_data/*.js banks have been retired; all live modules load V2 content via content-delivery.
 
 const SUBJECT_COUNTS = {
   "materials": {
     "pastUnit": {
-      "count": 251,
+      "count": 0,
       "placeholder": []
     },
     "pastPaper": {
@@ -12,15 +12,15 @@ const SUBJECT_COUNTS = {
       "placeholder": []
     },
     "targetHard": {
-      "count": 40,
+      "count": 0,
       "placeholder": []
     },
     "targetNormal": {
-      "count": 170,
+      "count": 0,
       "placeholder": []
     },
     "allTarget": {
-      "count": 210,
+      "count": 0,
       "placeholder": []
     }
   },
@@ -30,7 +30,7 @@ const SUBJECT_COUNTS = {
       "placeholder": []
     },
     "pastPaper": {
-      "count": 78,
+      "count": 0,
       "placeholder": []
     },
     "targetHard": {
@@ -52,7 +52,7 @@ const SUBJECT_COUNTS = {
       "placeholder": []
     },
     "pastPaper": {
-      "count": 150,
+      "count": 0,
       "placeholder": []
     },
     "targetHard": {
@@ -74,7 +74,7 @@ const SUBJECT_COUNTS = {
       "placeholder": []
     },
     "pastPaper": {
-      "count": 151,
+      "count": 0,
       "placeholder": []
     },
     "targetHard": {

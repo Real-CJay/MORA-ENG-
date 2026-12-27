@@ -53,8 +53,9 @@
     const rows=learning?.homePerformance?.rows||[];
     for(const row of rows)if(row.subject===key&&Number(row.correct_count)+Number(row.incorrect_count)>0)attempted.add('legacy:'+row.question_id);
     for(const row of learning?.recentAnswers||[])if(row.subject===key)recent.push({id:'legacy:'+row.question_id,at:Date.parse(row.answered_at)||0});
-    for(const [unit,label] of Object.entries(subject?.units||{}))groups.set('legacy:'+unit,{key:'legacy:'+unit,unitKey:Number(unit),label,kind:'legacy',ids:new Set()});
-    for(const bucket of ['pastUnit','pastPaper','allTarget','targetNormal','targetHard'])for(const q of subject?.[bucket]||[]){
+    const hasLegacy=Boolean(subject&&['pastUnit','pastPaper','allTarget','targetNormal','targetHard'].some(b=>Array.isArray(subject[b])&&subject[b].length>0));
+    if(hasLegacy)for(const [unit,label] of Object.entries(subject?.units||{}))groups.set('legacy:'+unit,{key:'legacy:'+unit,unitKey:Number(unit),label,kind:'legacy',ids:new Set()});
+    if(hasLegacy)for(const bucket of ['pastUnit','pastPaper','allTarget','targetNormal','targetHard'])for(const q of subject?.[bucket]||[]){
       if(typeof q.id!=='string'||!q.id)continue;
       const id='legacy:'+q.id;inventory.set(id,true);
       if(bucket!=='pastPaper')for(const unit of q.unitKeys||[q.unit])groups.get('legacy:'+unit)?.ids.add(id);
@@ -63,7 +64,7 @@
     const progress=window.MoraPublishedMenu?.progress(entries,answers)||{};
     for(const q of indexed){const id='published:'+q.versionId+':'+q.id;inventory.set(id,true);if(progress[q.id]?.completed)attempted.add(id);}
     for(const row of answers)recent.push({id:'published:'+row.content_version_id+':'+row.question_id,at:Date.parse(row.answered_at)||0});
-    for(const unit of !subject?(window.MoraPublishedMenu?.unitGroups(entries,authored,['pastUnit','pastPaper','targetNormal','targetHard'])||[]):[]){
+    for(const unit of !hasLegacy?(window.MoraPublishedMenu?.unitGroups(entries,authored,['pastUnit','pastPaper','targetNormal','targetHard'])||[]):[]){
       const id='published:'+unit.unitKey;
       groups.set(id,{key:id,unitKey:unit.unitKey,label:unit.label,kind:'published',ids:new Set(indexed.filter(q=>(q.unitKeys||[q.unit]).includes(unit.unitKey)).map(q=>'published:'+q.versionId+':'+q.id))});
     }

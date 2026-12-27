@@ -95,7 +95,10 @@ def bundled_inventory(root):
     # Content is processed locally; output contains IDs/hashes only, never prose.
     from export_legacy_subjects import extract_subject_chunk
     root = Path(root); ids = {}
-    for source in sorted((root/'subject_data').glob('*.js')):
+    subject_dir = root / 'subject_data'
+    if not subject_dir.is_dir():
+        return dict(version=1,ids=ids)
+    for source in sorted(subject_dir.glob('*.js')):
         module, chunk = extract_subject_chunk(source)
         for bucket in BUCKETS:
             for q in chunk.get(bucket, []):
@@ -110,6 +113,25 @@ def bundled_inventory(root):
                 if entry not in ids.setdefault(qid,[]): ids[qid].append(entry)
     return dict(version=1,ids=ids)
 
+def validate_frozen_inventory(data):
+    if not isinstance(data, dict) or data.get('version') != 1:
+        return False
+    ids = data.get('ids')
+    if not isinstance(ids, dict) or not ids:
+        return False
+    for qid, entries in ids.items():
+        if not isinstance(qid, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,120}', qid):
+            return False
+        if not isinstance(entries, list) or not entries:
+            return False
+        for entry in entries:
+            if not isinstance(entry, dict) or not isinstance(entry.get('moduleKey'), str) or not entry['moduleKey']:
+                return False
+            sh = entry.get('scoredHash')
+            if sh is not None and (not isinstance(sh, str) or not re.fullmatch(r'[a-f0-9]{64}', sh)):
+                return False
+    return True
+
 if __name__ == '__main__':
     import argparse
     parser=argparse.ArgumentParser(description='Generate/check content-safe bundled ID inventory')
@@ -117,6 +139,16 @@ if __name__ == '__main__':
     parser.add_argument('--check',action='store_true')
     args=parser.parse_args(); root=Path(__file__).resolve().parents[1]
     output=root/'supabase/functions/content-upload/bundled-ids.json'
+    has_bundled = (root/'subject_data').is_dir() and any((root/'subject_data').glob('*.js'))
+    if not has_bundled:
+        # Legacy bundled banks are retired; keep bundled-ids.json frozen as historical collision guard.
+        if not output.exists():
+            raise SystemExit('BUNDLED_INVENTORY_MISSING')
+        frozen = json.loads(output.read_text('utf-8'))
+        if not validate_frozen_inventory(frozen):
+            raise SystemExit('BUNDLED_INVENTORY_INVALID')
+        print('Frozen retired bundled identity guard OK; IDs:', len(frozen['ids']))
+        raise SystemExit(0)
     result=bundled_inventory(root)
     if args.check:
         if not output.exists() or json.loads(output.read_text('utf-8')) != result: raise SystemExit('BUNDLED_INVENTORY_STALE')
