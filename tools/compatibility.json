@@ -1,6 +1,6 @@
 {
   "manifestVersion": 1,
-  "baselineCommit": "01a4867",
+  "baselineCommit": "a367471",
   "schemaVersion": 2,
   "questionTypes": ["mcq", "multi_select", "numeric", "short_answer", "structured", "written", "code_output", "matching", "image_based"],
   "answerModes": ["single", "multiple", "numeric", "text", "matching", "self_mark", "manual"],
