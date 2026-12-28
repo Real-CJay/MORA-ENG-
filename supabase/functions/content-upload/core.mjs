@@ -75,7 +75,7 @@ export function configuredUploadOrigins(primary, preview, local) {
   return [...new Set(origins)];
 }
 
-export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, listDrafts, lifecycle, deleteEntry, publicationStatus, scopeStatus, publish, storage, inventory, validateImage, allowV2Publication = false, registerGrading = null }) {
+export function createHandler({ origins, authenticate, manage, freeze, setDiagnostics, listDrafts, lifecycle, deleteEntry, cleanupEntry, publicationStatus, scopeStatus, publish, storage, inventory, validateImage, allowV2Publication = false, registerGrading = null }) {
   return async request => {
     const origin = request.headers.get('origin');
     const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' };
@@ -103,7 +103,21 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
           await ensureAccess(); const value = await storage[name](...args); await ensureAccess(); return value;
         };
       }
-      const input = controlJSON(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBytes(request.body, 262144)));
+      // Acknowledge only successful deletes. Replayed deletes treat R2 404 as success.
+    const drainCleanup = async () => {
+      if (!cleanupEntry) return false;
+      let slots = await privileged(cleanupEntry, actor, []);
+      for (let batch = 0; slots.length && batch < 12; batch++) {
+        const settled = await Promise.allSettled(slots.map(slot =>
+          checkedStorage.remove({objectKey:'drafts/' + slot.draftId + '/' + slot.uploadId})));
+        const removed = slots.filter((_,i)=>settled[i].status === 'fulfilled').map(slot=>slot.uploadId);
+        if (!removed.length) return true;
+        slots = await privileged(cleanupEntry, actor, removed);
+        if (settled.some(x=>x.status === 'rejected')) return true;
+      }
+      return slots.length > 0;
+    };
+    const input = controlJSON(new TextDecoder('utf-8', { fatal: true }).decode(await boundedBytes(request.body, 262144)));
       if (Object.keys(input).sort().join(',') !== 'action,payload' || !input.payload || typeof input.payload !== 'object') throw new UploadError('INVALID_INPUT');
       if (!['begin', 'reserve', 'status', 'complete', 'validate', 'preview', 'listDrafts', 'hideDraft', 'restoreDraft', 'deleteDraft', 'deleteEntry', 'publishStatus', 'publish'].includes(input.action)) throw new UploadError('INVALID_ACTION');
       const rpc = async (action, payload) => {
@@ -161,21 +175,13 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
         }
         if (!deleteEntry) throw new UploadError('UPLOAD_MANAGEMENT_UNAVAILABLE', 503);
         const { entity, id, revision, force } = input.payload;
-        const prep = await privileged(deleteEntry, actor, 'prepare', entity, id, revision, force);
-        if (prep.blocked) {
-          result = prep;
-        } else {
-          const uploads = Array.isArray(prep.uploads) ? prep.uploads : [];
-          for (let i = 0; i < uploads.length; i += 4) {
-            await Promise.all(uploads.slice(i, i + 4).map(slot =>
-              checkedStorage.remove({ objectKey: `drafts/${slot.draftId}/${slot.uploadId}` })
-            ));
-          }
-          result = await privileged(deleteEntry, actor, 'finish', entity, id, revision, force);
-        }
-      } else if (input.action === 'listDrafts') {
+        if (!cleanupEntry) throw new UploadError('UPLOAD_MANAGEMENT_UNAVAILABLE', 503);
+      result = await privileged(deleteEntry, actor, entity, id, revision, force);
+      if (result.deleted) result.cleanupPending = await drainCleanup().catch(()=>true);
+    } else if (input.action === 'listDrafts') {
         if (Object.keys(input.payload).length !== 0) throw new UploadError('INVALID_INPUT');
         result = await privileged(listDrafts, actor);
+      if (cleanupEntry) await drainCleanup().catch(()=>true);
       } else if (input.action === 'publishStatus') {
         if (Object.hasOwn(input.payload,'placementId')) {
           if (Object.keys(input.payload).sort().join(',') !== 'bucket,entryId,moduleKey,placementId' || Object.values(input.payload).some(v=>typeof v!=='string')) throw new UploadError('INVALID_INPUT');
@@ -185,7 +191,9 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
           result = await privileged(publicationStatus, actor, input.payload.moduleKey);
         }
       } else if (input.action === 'publish') {
-        if (Object.keys(input.payload).sort().join(',') !== 'draftId,expectedRevision,operationId'
+        const batch = Object.hasOwn(input.payload, 'catalogRevision');
+        if (Object.keys(input.payload).sort().join(',') !== (batch ? 'catalogRevision,draftId,expectedRevision,operationId' : 'draftId,expectedRevision,operationId')
+          || (batch && (!Number.isSafeInteger(input.payload.catalogRevision) || input.payload.catalogRevision < 1))
           || typeof input.payload.draftId !== 'string' || typeof input.payload.operationId !== 'string'
           || !Number.isSafeInteger(input.payload.expectedRevision) || input.payload.expectedRevision < 0) throw new UploadError('INVALID_INPUT');
         const draft = await rpc('status', { draftId: input.payload.draftId });
@@ -199,7 +207,7 @@ export function createHandler({ origins, authenticate, manage, freeze, setDiagno
         if (checked.state !== 'validated') throw new UploadError('PUBLICATION_NOT_VALIDATED',409);
         if (!checked.diagnostics.publicationEligible) throw new UploadError('PUBLICATION_PREVIEW_ONLY',409);
         if (checked.diagnostics.contentFormat === 'v2' && !allowV2Publication) throw new UploadError('V2_PUBLICATION_DISABLED',409);
-        result = await privileged(publish, actor, input.payload.operationId, input.payload.draftId, input.payload.expectedRevision);
+        result = await privileged(publish, actor, input.payload.operationId, input.payload.draftId, input.payload.expectedRevision, input.payload.catalogRevision);
         if(registerGrading){
           // Publication has committed. A grading failure must not claim it was
           // rolled back. Retrying the same publication also retries key setup.

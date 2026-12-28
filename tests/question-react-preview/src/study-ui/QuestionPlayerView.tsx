@@ -654,6 +654,17 @@ function QuestionMapControl({ config }: { config: QuestionMapConfig }) {
     return nextIdx >= 0 ? nextIdx : flaggedItems.length - 1;
   })();
 
+  useLayoutEffect(() => {
+    if (!open) return;
+    const opener = triggerRef.current?.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    const panel = popoverRef.current;
+    panel?.querySelector<HTMLButtonElement>('.mora-qmap-close')?.focus({preventScroll:true});
+    return () => {
+      if (panel?.contains(document.activeElement) || document.activeElement === document.body)
+        opener?.focus({preventScroll:true});
+    };
+  }, [open]);
+
   const flaggedAnsweredCount = flaggedItems.filter(it => it.answered).length;
   const flaggedPillCountText = mode === 'exam'
     ? `${flaggedAnsweredCount} / ${flaggedCount}`
@@ -777,11 +788,20 @@ function QuestionMapControl({ config }: { config: QuestionMapConfig }) {
         </div>
 
         <div className="mora-qmap-tabs-wrap">
-          <div className="mora-qmap-tabs" role="tablist" aria-label="Question map filter">
+          <div className="mora-qmap-tabs" role="tablist" aria-label="Question map filter"
+              onKeyDown={event => {
+                if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                const next = event.key === 'Home' ? 'all' : event.key === 'End' ? 'flagged' :
+                  tab === 'all' ? 'flagged' : 'all';
+                setTab(next);
+                event.currentTarget.querySelectorAll<HTMLButtonElement>('button')[next === 'all' ? 0 : 1]?.focus();
+              }}>
             <button
               type="button"
               role="tab"
-              aria-selected={tab === 'all'}
+              aria-selected={tab === 'all'} tabIndex={tab === 'all' ? 0 : -1}
               className={`mora-qmap-tab${tab === 'all' ? ' is-active' : ''}`}
               onClick={() => setTab('all')}
             >
@@ -791,7 +811,7 @@ function QuestionMapControl({ config }: { config: QuestionMapConfig }) {
             <button
               type="button"
               role="tab"
-              aria-selected={tab === 'flagged'}
+              aria-selected={tab === 'flagged'} tabIndex={tab === 'flagged' ? 0 : -1}
               className={`mora-qmap-tab${tab === 'flagged' ? ' is-active' : ''}${flaggedCount > 0 ? ' has-flags' : ''}`}
               onClick={() => setTab('flagged')}
             >
@@ -2476,8 +2496,8 @@ function ExamModeView({
         isLowCountdown={props.isLowCountdown}
         timerResetKey={props.isV2 ? 'v2-exam' : 'legacy-exam'}
         timerVariant="exam"
-        canPrev={!isFlaggedOnlyActive && !isFirst}
-        canNext={!isFlaggedOnlyActive && !isLast}
+        canPrev={(!isFlaggedOnlyActive || props.isV2) && !isFirst}
+        canNext={(!isFlaggedOnlyActive || props.isV2) && !isLast}
         prevLabel="Previous page"
         nextLabel="Next page"
         onExit={props.onExit}
@@ -2497,7 +2517,7 @@ function ExamModeView({
                     type="button"
                     className="mora-exam-page-arrow"
                     aria-label="Previous exam page"
-                    disabled={paused || isFlaggedOnlyActive || isFirst}
+                    disabled={paused || (isFlaggedOnlyActive && !props.isV2) || isFirst}
                     onClick={() => {
                       playNavPrevSound();
                       props.onGoToPage(-1);
@@ -2566,7 +2586,7 @@ function ExamModeView({
                     type="button"
                     className="mora-exam-page-arrow"
                     aria-label="Next exam page"
-                    disabled={paused || isFlaggedOnlyActive || isLast}
+                    disabled={paused || (isFlaggedOnlyActive && !props.isV2) || isLast}
                     onClick={() => {
                       playNavNextSound();
                       props.onGoToPage(1);

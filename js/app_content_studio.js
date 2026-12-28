@@ -2088,7 +2088,7 @@ If all units can be assigned from the source, return corrected complete JSON onl
 
   function canLeave() {
     if (!active) return true;
-    if (active.mode === 'batch' && window.MoraContentBatchImport?.canLeave?.() === false) return false;
+    if (active.mode === 'batch' && window.MoraContentBatchImport?.isBusy?.()) return window.MoraContentBatchImport.canLeave();
     if (working(active)) return window.confirm('A task is still running. Leave anyway?');
     if(entryEditorDirty(active)&&!window.confirm('Discard unsaved unit or paper edits?'))return false;
     const hasWork = hasWorkspaceWork(active);

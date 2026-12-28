@@ -39,8 +39,8 @@
     return fallbackLabel ? `${fallbackLabel} question` : '';
   }
 
-  async function loadScope(key, current) {
-    const locations = moduleLocations(key), location = locations[0];
+  async function loadScope(key, current, location = moduleLocation(key)) {
+    const locations = moduleLocations(key);
     if (!location) return { subject: null, entries: [], texts: new Map(), complete: false };
     const authored = window.MoraCurriculum?.getModuleEntries(key, location.placementId);
     const hasBundled = typeof hasBundledSubjectQuestions === 'function'
@@ -184,7 +184,7 @@
     const current = () => {
       if (owner !== getUserId() || generation !== authGeneration || !host.isConnected) throw Error('Study view changed');
     };
-    const scopes = new Map();
+    const scopes = new Map(), flagLocations = new Map();
     const scope = key => {
       if (!scopes.has(key)) {
         scopes.set(key, loadScope(key, current).catch(error => { scopes.delete(key); throw error; }));
@@ -209,6 +209,7 @@
       } catch (_) {}
       const keys = [...new Set([...data.map(row => row.subject), ...localKeys, ...Object.keys(SUBJECTS)])];
       const confirmed = [];
+      if (withPreview) flagLocations.clear();
       // Existing flag sync merges both pending removals and additions before reading.
       for (const key of keys) {
         const saved = data.filter(row => row.subject === key);
@@ -224,18 +225,28 @@
         let inventory;
         try { inventory = await scope(key); } catch (_) { current(); }
         const bundled = legacyQuestions(inventory?.subject);
-        const published = new Set(inventory?.entries.flatMap(row => row.questionIndex.map(q => q.id)));
-        for (const id of ids) {
-          const existsInBank = bundled.has(id) || published.has(id);
-          if (inventory?.complete && !existsInBank) {
-            // Purge retired legacy or permanently deleted question flags automatically.
-            if (isFlagged(key, id)) toggleFlag(key, id);
-            continue;
+        // Absence from a delivery snapshot is never proof of retirement.
+        const matches = new Map();
+        const collect = source => {
+          if (!source?.location) return;
+          for (const entry of source.entries) for (const question of entry.questionIndex) {
+            if (!matches.has(question.id)) matches.set(question.id, source);
           }
+        };
+        collect(inventory);
+        for (const location of moduleLocations(key).slice(1)) {
+          if (ids.every(id => bundled.has(id) || matches.has(id))) break;
+          try { collect(await loadScope(key, current, location)); } catch (_) { current(); }
+        }
+        const destinations = new Map();
+        flagLocations.set(key, destinations);
+        for (const id of ids) {
+          const source = matches.get(id) || (bundled.has(id) ? inventory : null);
+          if (source?.location) destinations.set(id, source.location);
           confirmed.push({
             subject: key, id, module: lpSubjectLabel(key),
-            title: questionPreview(bundled.get(id)?.text || inventory?.texts.get(id), id),
-            canPractice: !!inventory?.location && existsInBank
+            title: questionPreview(bundled.get(id)?.text || source?.texts.get(id), id),
+            canPractice: destinations.has(id)
           });
         }
       }
@@ -387,7 +398,7 @@
       const countsMatch = (!inventory.subject || legacyRows === legacyTotal?.count) &&
         (!published || (Number.isInteger(publishedTotal?.count) && history.answers?.length === publishedTotal.count));
       const historyComplete = countsMatch &&
-        !learning.homePerformance.pendingModules.includes(key) && Array.isArray(history.answers) && history.answers.length < 5000;
+        !learning.homePerformance.pendingModules.includes(key) && Array.isArray(history.answers) && (history.complete === true || history.answers.length < 5000);
       return window.MoraHomeModel.detail({ key, ...inventory, learning, answers:history.answers || [],
         publishedComplete:inventory.complete, historyComplete });
     }
@@ -400,7 +411,7 @@
         const subject = inventory.subject, legacy = [...legacyQuestions(subject).values()];
         const history = inventory.entries.length ? await dbLoadV2History(key) : { answers: [] };
         current();
-        if (history.answers.length >= 5000 || !learning.homePerformance.complete) throw Error('History incomplete');
+        if ((!history.complete && history.answers.length >= 5000) || !learning.homePerformance.complete) throw Error('History incomplete');
         const legacyProgress = Object.fromEntries(learning.homePerformance.rows.filter(row => row.subject === key).map(row =>
           [row.question_id, { completed:row.correct_count + row.incorrect_count > 0, automatic:true, correct:row.correct_count > 0 }]));
         const publishedProgress = window.MoraPublishedMenu.progress(inventory.entries, history.answers);
@@ -490,7 +501,12 @@
     const props = { owner, screen, ready:authReady, load, loadSmart, loadModule, loadLeaderboard, setBatch:batch=>{current();return saveIntake(batch);},
       batchPromptDismissed:batchDismissed(owner),dismissBatchPrompt:()=>batchDismissed(owner,true),
       clearFlag:(key,id)=>{current();if(isFlagged(key,id))toggleFlag(key,id);},
-      practiceFlags:(key,id)=>{current();startYouPractice(moduleLocation(key),{flagged:true,id});},
+      practiceFlags:(key,id)=>{
+        current();
+        const destinations = flagLocations.get(key);
+        const location = id ? destinations?.get(id) : destinations?.values().next().value;
+        if (location) startYouPractice(location,{flagged:true,id});
+      },
       practiceTopic:(key,unit)=>{current();startYouPractice(moduleLocation(key),{smart:true,unitKey:unit});},
       openPaper, showResponses, takeReview:()=>{const id=pendingReview;pendingReview=null;return id;},
       updateProfile:async patch=>{

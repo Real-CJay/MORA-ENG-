@@ -305,7 +305,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=316';
+    script.src = '/vendor/react-question/settings.min.js?v=317';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -483,8 +483,8 @@ export function LiveYou(props: LiveYouProps) {
           nextDetails[res.value.id] = res.value.value;
         }
       }
-      setKnownCoverage(previous => ({ ...previous, ...nextCoverage }));
-      setModuleDetails(previous => ({ ...previous, ...nextDetails }));
+      setKnownCoverage(nextCoverage);
+      setModuleDetails(nextDetails);
       setCoverageReady(true);
     });
     return () => { active = false; };
@@ -855,7 +855,8 @@ export function LiveYou(props: LiveYouProps) {
       {tab === 'Modules & Papers' && (() => {
         const attemptedModules = data.modules.filter(m => m.quizzes > 0);
         const visibleModules = masteryFilter === 'active' ? attemptedModules : data.modules;
-        const coveredTotal = data.modules.reduce((acc, m) => acc + (knownCoverage[m.id]?.attempted || 0), 0);
+        const completeCoverage = data.modules.every(m => knownCoverage[m.id] != null);
+                  const coveredTotal = data.modules.reduce((acc, m) => acc + (knownCoverage[m.id]?.attempted || 0), 0);
         const questionsTotal = data.modules.reduce((acc, m) => acc + (knownCoverage[m.id]?.total || 0), 0);
         const coveragePctTotal = questionsTotal > 0 ? Math.round((coveredTotal / questionsTotal) * 100) : 0;
         const scoredMods = data.modules.filter(m => m.accuracy !== null);
@@ -887,7 +888,7 @@ export function LiveYou(props: LiveYouProps) {
                     )}
                   </div>
                   <div className="mt-1 text-[11px] font-bold uppercase tracking-[0.07em] text-[rgba(20,4,4,0.45)]">
-                    Questions Covered {coverageReady ? <>({<AnimatedNumber value={coveragePctTotal} ready={barsRevealed} />}%)</> : ''}
+                    Questions Covered {coverageReady && !completeCoverage ? '(partial data)' : coverageReady && questionsTotal > 0 ? <>({<AnimatedNumber value={coveragePctTotal} ready={barsRevealed} />}%)</> : ''}
                   </div>
                 </div>
               </div>

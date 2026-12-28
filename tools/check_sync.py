@@ -53,6 +53,7 @@ TESTS = {
     'chat-controls': ['node', '--test', 'tests/chat-controls.test.cjs'],
     'prompt': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_claude_prompt_generator.py'],
     'samples': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_sample_bank.py'],
+    'legacy-export': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_export_legacy_to_v2.py'],
     'imports': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_quiz_manager.py'],
     'cs': ['python', '-B', '-m', 'unittest', 'discover', '-s', 'tools/tests', '-p', 'test_cs_block_prompt_generator.py'],
     'registry': ['python', '-B', 'tools/registry_check.py'],
@@ -64,7 +65,7 @@ TESTS = {
     'v2-responses': ['node', '--test', 'tests/v2-responses.test.cjs', 'tests/question-runtime.test.cjs'],
     'v2-attempt': ['node', '--test', 'tests/v2-attempt.test.cjs'],
     'v2-progress': ['node', '--test', '--test-concurrency=1', 'tests/v2-progress-database.test.cjs', 'tests/v2-attempt-links-database.test.cjs', 'tests/v2-progress-client.test.cjs', 'tests/v2-attempt-review-client.test.cjs', 'tests/v2-history-integration.test.cjs', 'tests/v2-history-review.test.cjs', 'tests/v2-history-retry.test.cjs', 'tests/database.test.cjs', 'tests/outbox.test.cjs'],
-    'runtime': ['node', '--test', 'tests/runtime.test.cjs', 'tests/security.test.cjs'],
+    'runtime': ['node', '--test', 'tests/runtime.test.cjs', 'tests/security.test.cjs', 'tests/v317-regression.test.cjs'],
     'content-delivery': ['node', '--test', 'tests/content-delivery.test.cjs'],
     'uom-auth': ['node', '--test', 'tests/uom-auth.test.cjs'],
 }

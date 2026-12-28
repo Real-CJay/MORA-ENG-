@@ -134,6 +134,15 @@
     const capturedOwner=owner,capturedEpoch=epoch;
     const operation={operationId:metadata.operationId,type:'smart_attempt',occurredAt:metadata.occurredAt,
       payload:{moduleKey,answers:clone(answers)}};
+    if(owner&&metadata.batch){
+      metadata.batch.operations.push({...operation,userId:owner});
+      metadata.batch.after.push(()=>{
+        sync();if(owner!==capturedOwner||epoch!==capturedEpoch)return;
+        requests.set(moduleKey,(requests.get(moduleKey)||0)+1);
+        states.delete(moduleKey);
+      });
+      return;
+    }
     if(owner)await config.outbox().enqueue({...operation,userId:owner});
     else{const rows=guestOperations(),prior=rows.find(op=>op.operationId===operation.operationId);
       if(prior&&JSON.stringify(prior)!==JSON.stringify(operation))throw Error('Conflicting Smart receipt');

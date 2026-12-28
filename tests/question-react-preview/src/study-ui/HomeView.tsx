@@ -346,7 +346,9 @@ export function HomeView(props: HomeViewProps) {
       const sizeChanged = height !== topicRowHeightRef.current || nextWidth !== topicWidthRef.current;
       if (moduleChanged || sizeChanged) {
         finishWheel();
-        const remembered = initialTopicScrollKey || selectedModule.chosenTopicKey;
+        const remembered = moduleChanged
+          ? initialTopicScrollKey || selectedModule.chosenTopicKey
+          : buttons[firstIndex()]?.dataset.homeTopic || lastTopicChoiceRef.current;
         const idx = Math.max(0, Math.min(lastPair(), buttons.findIndex(b => b.dataset.homeTopic === remembered)));
         topicRowHeightRef.current = height;
         topicWidthRef.current = nextWidth;
@@ -371,15 +373,18 @@ export function HomeView(props: HomeViewProps) {
 
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.metaKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY) || buttons.length < 3) return;
-      event.preventDefault();
       const direction = Math.sign(event.deltaY);
-      if (wheelTarget !== null && direction === wheelDirection) return;
+      if (wheelTarget !== null && direction === wheelDirection) {
+        event.preventDefault();
+        return;
+      }
       const rowH = getRowHeight();
       const nextIdx = direction > 0
         ? Math.floor((viewport.scrollTop + 0.5) / rowH) + 1
         : Math.ceil((viewport.scrollTop - 0.5) / rowH) - 1;
       const target = Math.max(0, Math.min(lastPair(), nextIdx));
       if (Math.abs(viewport.scrollTop - target * rowH) < 1) return;
+      event.preventDefault();
       wheelTarget = target;
       wheelDirection = direction;
       window.clearTimeout(wheelTimer);

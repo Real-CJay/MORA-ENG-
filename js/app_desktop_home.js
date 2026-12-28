@@ -79,12 +79,12 @@
     function wheel(event){
       if(event.ctrlKey||event.metaKey||!event.deltaY||Math.abs(event.deltaX)>Math.abs(event.deltaY)||buttons.length<3)return;
       // Keep a wheel burst within the adjacent native snap; touch stays browser-owned.
-      event.preventDefault();const direction=Math.sign(event.deltaY);
-      if(wheelTarget!==null&&direction===wheelDirection)return;
+      const direction=Math.sign(event.deltaY);
+      if(wheelTarget!==null&&direction===wheelDirection){event.preventDefault();return;}
       const index=direction>0?Math.floor((viewport.scrollTop+.5)/rowHeight)+1:Math.ceil((viewport.scrollTop-.5)/rowHeight)-1;
       const target=Math.max(0,Math.min(lastPair(),index));
       if(Math.abs(viewport.scrollTop-target*rowHeight)<1)return;
-      wheelTarget=target;wheelDirection=direction;window.clearTimeout(wheelTimer);
+      event.preventDefault();wheelTarget=target;wheelDirection=direction;window.clearTimeout(wheelTimer);
       viewport.scrollTo({top:target*rowHeight,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
       wheelTimer=window.setTimeout(finishWheel,500);
     }
@@ -416,7 +416,7 @@
     if (guestLandingPromise) return guestLandingPromise;
     guestLandingPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/landing.min.js?v=316';
+      script.src = '/vendor/react-question/landing.min.js?v=317';
       script.async = true;
       script.onload = () => {
         if (window.MoraLanding?.mount) resolve(window.MoraLanding);

@@ -1059,6 +1059,29 @@ test('SQL migration: get_competitive_leaderboard ranks Batch League and Semester
   assert.deepEqual(paperBoard.entries.map(e => e.displayName), ['Senior B24', 'Student Two']);
   assert.equal(paperBoard.viewer, null);
   assert.equal(paperBoard.viewerQuestions, 0);
+
+    await db.exec(`reset role;
+      alter table public.quiz_sessions add column if not exists progress_operation_id uuid default gen_random_uuid();
+      create table public.regraded_attempts (user_id uuid, session_id uuid, kind text,
+        module_key text, automatic_correct integer, automatic_total integer, unique(user_id,session_id));`);
+    await db.exec(read('supabase/migrations/20261227192000_verified_competitive_leaderboards.sql'));
+    const ranked = async () => {
+      await db.exec('set role authenticated');
+      return (await db.query("select public.get_competitive_leaderboard('batch','overall') as res")).rows[0].res;
+    };
+    assert.equal((await ranked()).totalRanked, 0, 'unverified device results stay pending');
+    await db.exec(`reset role;
+      insert into public.regraded_attempts
+        select user_id,operation_id,'v2',module_key,6,10 from public.v2_quiz_sessions where client_automatic_total=10;
+      insert into public.regraded_attempts
+        select user_id,progress_operation_id,'legacy',subject,9,10 from public.quiz_sessions;
+      insert into public.regraded_attempts
+        select user_id,operation_id,'v2','different',10,10 from public.v2_quiz_sessions where client_automatic_total=0;`);
+    const synced = await ranked();
+    assert.equal(synced.totalRanked, 2);
+    assert.equal(synced.viewer.questionsAnswered, 20);
+    assert.equal(synced.viewer.accuracy, 75);
+    assert.deepEqual(await ranked(), synced);
 });
 
 test('SQL migration: submit_student_report enforces verification, cooldown, and admin-only report listing', async t => {

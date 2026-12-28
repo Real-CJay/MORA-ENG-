@@ -478,7 +478,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
                               <div
                                 className="h-full rounded-full transition-all duration-300"
                                 style={{
-                                  width: `${Math.max(6, pct)}%`,
+                                  width: `${Math.max(0, pct)}%`,
                                   backgroundColor: vis.accent
                                 }}
                               />

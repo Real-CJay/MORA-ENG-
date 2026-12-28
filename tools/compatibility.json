@@ -290,7 +290,7 @@
     },
     "content-uploads": {
       "revision": 14,
-      "paths": ["supabase/migrations/*_content_upload_reservations.sql", "supabase/migrations/*_content_validation.sql", "supabase/migrations/*_content_validation_repair.sql", "supabase/migrations/*_content_publication.sql", "supabase/migrations/*_private_v2_draft_identity.sql", "supabase/migrations/*_published_question_identity_registry.sql", "supabase/migrations/*_v2_publication_capability.sql", "supabase/migrations/*_v2_code_mcq_publication_capability.sql", "supabase/migrations/*_v2_image_mcq_publication_capability.sql", "supabase/migrations/*_v2_stimulus_mcq_publication_capability.sql", "supabase/migrations/*_v2_math_table_mcq_publication_capability.sql", "supabase/migrations/*_v2_multi_select_publication_capability.sql", "supabase/migrations/*_v2_numeric_exact_publication_capability.sql", "supabase/migrations/*_v2_expanded_publication_capability.sql", "supabase/migrations/*_curriculum_entry_permanent_delete.sql", "supabase/functions/content-upload/*", "supabase/config.toml", "tests/content-upload*.cjs", "tests/content-entry-delete.test.cjs", "tests/content-validation.test.cjs", "tests/published-question-identities.test.cjs", "tests/v2-publication-flow.test.cjs", "tests/image-fixtures.mjs", "tests/package.json", "tests/package-lock.json", "docs/stage-12-3-uploads.md", "docs/stage-12-3-content-contract.md", "js/app_content_upload.js", "tools/quiz_manager.py", "tools/content_upload_package.py", "tools/tests/test_content_upload_package.py", "subject_data/*.js", "IMAGES/*", "content/question-packs/*", "js/app_admin_tabs.js", "tests/serve.cjs"],
+      "paths": ["supabase/migrations/*_entry_cleanup_queue.sql", "supabase/migrations/*_batch_publication.sql", "supabase/migrations/*_content_upload_reservations.sql", "supabase/migrations/*_content_validation.sql", "supabase/migrations/*_content_validation_repair.sql", "supabase/migrations/*_content_publication.sql", "supabase/migrations/*_private_v2_draft_identity.sql", "supabase/migrations/*_published_question_identity_registry.sql", "supabase/migrations/*_v2_publication_capability.sql", "supabase/migrations/*_v2_code_mcq_publication_capability.sql", "supabase/migrations/*_v2_image_mcq_publication_capability.sql", "supabase/migrations/*_v2_stimulus_mcq_publication_capability.sql", "supabase/migrations/*_v2_math_table_mcq_publication_capability.sql", "supabase/migrations/*_v2_multi_select_publication_capability.sql", "supabase/migrations/*_v2_numeric_exact_publication_capability.sql", "supabase/migrations/*_v2_expanded_publication_capability.sql", "supabase/migrations/*_curriculum_entry_permanent_delete.sql", "supabase/functions/content-upload/*", "supabase/config.toml", "tests/content-upload*.cjs", "tests/content-entry-delete.test.cjs", "tests/content-validation.test.cjs", "tests/published-question-identities.test.cjs", "tests/v2-publication-flow.test.cjs", "tests/image-fixtures.mjs", "tests/package.json", "tests/package-lock.json", "docs/stage-12-3-uploads.md", "docs/stage-12-3-content-contract.md", "js/app_content_upload.js", "tools/quiz_manager.py", "tools/content_upload_package.py", "tools/tests/test_content_upload_package.py", "subject_data/*.js", "IMAGES/*", "content/question-packs/*", "js/app_admin_tabs.js", "tests/serve.cjs"],
       "tests": ["content-uploads", "content-validation", "content-package", "bundled-inventory"],
       "manual": "Use --content-upload synthetic Studio harness: upload, retry after lost acknowledgement, code-choice preview, invalid content refusal and role changes. Test publication/rollback with scoped synthetic database tests. The user confirmed a private upload from the Vercel preview; public V2 remains off. Run the Deno image suite separately and verify aggregate Edge CPU/memory before broad publication."
     },
@@ -337,8 +337,8 @@
     },
     "live-import": {
       "revision": 1,
-      "paths": ["tools/quiz_manager.py", "tools/validate_content_safe.py", "tools/tests/test_quiz_manager.py", "tools/tests/test_sample_bank.py", "tools/validate_questions.py", "tools/question_schema.md", "examples/synthetic/*", "docs/stage-12-3-content-contract.md"],
-      "tests": ["imports", "samples"],
+      "paths": ["tools/export_legacy_to_v2.py", "tools/tests/test_export_legacy_to_v2.py", "tools/quiz_manager.py", "tools/validate_content_safe.py", "tools/tests/test_quiz_manager.py", "tools/tests/test_sample_bank.py", "tools/validate_questions.py", "tools/question_schema.md", "examples/synthetic/*", "docs/stage-12-3-content-contract.md"],
+      "tests": ["imports", "samples", "legacy-export"],
       "manual": "Schema/preview support never grants live import support. No real-content inspection is authorized by this check. Stage 12.3.a is a pending specification: existing tests verify baseline compatibility, not unimplemented upload/publication operations."
     },
     "curriculum": {
@@ -361,12 +361,12 @@
     },
     "runtime-regression": {
       "revision": 1,
-      "paths": ["quiz_app.js", "auth.js", "js/app_helpers.js", "js/app_quiz_utils.js", "tests/runtime.test.cjs", "tests/security.test.cjs"],
+      "paths": ["js/app_directory_data.js", "tests/v317-regression.test.cjs", "quiz_app.js", "auth.js", "js/app_helpers.js", "js/app_quiz_utils.js", "tests/runtime.test.cjs", "tests/security.test.cjs"],
       "tests": ["runtime"]
     },
     "release-readiness": {
       "revision": 1,
-      "paths": ["docs/release-readiness-checklist.md", "docs/release-history-through-2026-10-29.md"],
+      "paths": ["docs/v316-audit-decisions.md", "docs/release-readiness-checklist.md", "docs/release-history-through-2026-10-29.md"],
       "tests": ["sync"],
       "manual": "Review each gate against the exact candidate and current hosted state. The checklist documents evidence and open acceptance; a sync pass does not certify Stage 13 or Stage 14 completion."
     },
@@ -424,6 +424,7 @@
         "supabase/migrations/*_uom_google_first_verification.sql",
         "supabase/migrations/*_uom_allowlist_aliases.sql",
         "supabase/migrations/*_auth_eligibility_and_recovery.sql",
+        "supabase/migrations/*_electrical_blue_and_purge_legacy_flags.sql",
         "supabase/migrations/*_competitive_leaderboards.sql",
         "supabase/migrations/*_student_reports.sql",
         "vendor/supabase-js@2.115.0/*",

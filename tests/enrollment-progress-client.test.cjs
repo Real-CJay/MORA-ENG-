@@ -24,6 +24,10 @@ async function environment({indexedDB=new IDBFactory(),storage=new Map(),enrollm
   c._sb={from(table){
     const filters={};
     const query={select(){return this;},eq(key,value){filters[key]=value;return this;},order(){return this;},limit(){return this;},
+      range(start,end){
+        const rows=c.historyRows||[];
+        return Promise.resolve(offline?{error:{code:'OFFLINE'}}:{data:rows.slice(start,end+1),count:rows.length});
+      },
       then(resolve,reject){const data=table==='user_module_enrollments'
         ? [...(enrollments.get(filters.user_id)||[])].map(module_id=>({module_id})) : [];
         return Promise.resolve(offline?{error:{code:'OFFLINE'}}:{data}).then(resolve,reject);},
@@ -147,4 +151,12 @@ test('snapshot retains a real IndexedDB receipt replayed after its cloud request
  release({data:[]});const snapshot=await reading;
  assert.equal(snapshot.totals.totalQuizzes,1);assert.equal(snapshot.totals.totalQuestions,2);
  assert.equal(snapshot.totals.totalCorrect,1);assert.equal(snapshot.totals.totalStudyTime,11);
+});
+
+test('V2 history reads all answer pages and refuses a moving page boundary', async()=>{
+  const {c}=await environment();
+  c.historyRows=Array.from({length:1001},(_,i)=>({content_version_id:'synthetic',question_id:String(i),answered_at:'2026-01-01'}));
+  assert.equal((await c.dbLoadV2History('math')).answers.length,1001);
+  c.historyRows[500]=c.historyRows[499];
+  await assert.rejects(c.dbLoadV2History('math'),/History changed/);
 });

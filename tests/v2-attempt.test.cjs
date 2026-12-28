@@ -229,3 +229,32 @@ test('a self-mark made during the first write is drained without a second sessio
   assert.deepEqual(marks,[null,'partial']);
   assert.equal(sessions.length,1);
 });
+
+test('signed-in offline attempt retries one complete batch, including the same server grading request',async()=>{
+  let serial=0,notifications=0;
+  const batches=[];
+  const save=type=>async(...args)=>{
+    const {batch,operationId,sessionId}=args.at(-1);
+    if(type==='session')assert.equal(args[2],'fullpaper');
+    if(type==='grade')assert.equal(args[1],'fullpaper');
+    batch.operations.push({type,operationId,sessionId});
+    batch.after.push(()=>notifications++);
+    return operationId;
+  };
+  const attempt=create({moduleKey:'synthetic',contentVersionId:'version_one',ownerId:'user_a',
+    questions,mode:'practice',fullPaper:true,operationId:()=>String(++serial),saveAnswer:save('answer'),saveSession:save('session'),
+    saveRegrade:save('grade'),saveSmart:save('smart'),enqueueBatch:async ops=>{
+      batches.push(ops);if(batches.length===1)throw Error('disk full');
+    }});
+  attempt.setAnswer('one','b');
+  attempt.complete();
+  await assert.rejects(attempt.persist(),/disk full/);
+  assert.equal(notifications,0);
+  await Promise.all([attempt.persist(),attempt.persist()]);
+  await attempt.persist();
+  assert.equal(batches.length,2);
+  assert.deepEqual(batches[0],batches[1]);
+  assert.deepEqual(batches[1].map(x=>x.type),['answer','answer','session','grade','smart']);
+  assert.equal(batches[1][2].operationId,batches[1][3].sessionId);
+  assert.equal(notifications,5);
+});

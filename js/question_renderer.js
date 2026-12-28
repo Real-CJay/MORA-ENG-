@@ -325,7 +325,7 @@ function renderTableBlock(block, parent) {
   renderTextMathIfAvailable(table);
 }
 
-const PLAYGROUND_ASSET_VERSION = '316';
+const PLAYGROUND_ASSET_VERSION = '317';
 let playgroundsBundlePromise = null;
 function loadClassicScript(src) {
   return new Promise((resolve, reject) => {
@@ -1628,7 +1628,7 @@ export function renderBlocks(blocks, parent, context = {}, options = {}) {
   for (const block of blocks) renderBlock(block, parent, context, options);
 }
 
-const TRAILING_NOTE_RE = /^(?:\([^)\n]{2,140}\)\.?|Note\s*:|Hint\s*:|Take\s+[^?\n]{2,80}\.?|Assume\s+[^?\n]{2,80}\.?)\s*$/i;
+const TRAILING_NOTE_RE = /^(?:\([^)\n]{2,140}\)\.?|(?:Note|Hint)\s*:[^\n]*|Take\s+[^?\n]{2,80}\.?|Assume\s+[^?\n]{2,80}\.?)\s*$/i;
 
 function applyBodyTextHierarchy(parent) {
   if (!parent || !parent.children) return;

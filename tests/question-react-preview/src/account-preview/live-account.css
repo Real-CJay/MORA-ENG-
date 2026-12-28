@@ -60,7 +60,7 @@ body {
 
 .you-snap-section {
   scroll-snap-align: start;
-  scroll-margin-top: 84px;
+  scroll-margin-top: 0;
 }
 
 .you-coverage-bar-fill {

@@ -63,10 +63,12 @@ test('reload/reselection restores receipt without making duplicate drafts',async
 });
 test('cancel retains busy guard until old request ends; stale account response never continues',async()=>{
   const a=ui();let release;a.context.hold=new Promise(r=>release=r);await a.submit();
-  for(let i=0;i<100&&!a.calls.length;i++)await new Promise(setImmediate);
+  for(let until=Date.now()+5000;!a.calls.length&&Date.now()<until;)await new Promise(resolve=>setTimeout(resolve,5));
+  assert.ok(a.calls.length);
   a.click('Cancel request');assert.ok(!all(a.host).some(x=>x.textContent==='Retry same draft'));
   release();await settled(a.host,'Retry same draft');assert.equal(a.calls.length,1);
-  const b=ui();let finish;b.context.hold=new Promise(r=>finish=r);await b.submit();for(let i=0;i<100&&!b.calls.length;i++)await new Promise(setImmediate);
+  const b=ui();let finish;b.context.hold=new Promise(r=>finish=r);await b.submit();for(let until=Date.now()+5000;!b.calls.length&&Date.now()<until;)await new Promise(resolve=>setTimeout(resolve,5));
+  assert.ok(b.calls.length);
   b.context.owner=f.student;b.context.admin=false;b.context.authGeneration++;b.context.handlers['mora-auth-ready']();finish();
   for(let i=0;i<20;i++)await new Promise(setImmediate);assert.equal(b.calls.length,1);assert.equal(b.host.children.length,0);
 });

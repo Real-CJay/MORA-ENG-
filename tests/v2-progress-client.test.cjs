@@ -68,7 +68,7 @@ test('signed-in saves include bounded attempt links and pinned sources',async()=
 test('account-scoped history overlays pending answers but rejects late account responses',async()=>{
   let owner='A',release;
   let reply=new Promise(resolve=>{release=resolve;});
-  const query={select(){return this;},eq(){return this;},order(){return this;},limit(){return reply;}};
+  const query={select(){return this;},eq(){return this;},order(){return this;},range(){return this.limit();},limit(){return reply;}};
   const ctx={setTimeout,clearTimeout,TextEncoder,crypto:{randomUUID},authGeneration:0,getUserId:()=>owner,
     _sb:{from:()=>query},dbRun:async(_,build)=>build(),
     window:{MoraProgressOutbox:{pending:async()=>[]}}};
@@ -124,7 +124,7 @@ function practiceReadHarness(){
  const timers=new Map();let id=0;const pending=[],rows={v2_answer_history:[],v2_quiz_sessions:[]};
  const c={TextEncoder,authGeneration:1,getUserId:()=> 'A',window:{MoraProgressOutbox:{pending:async()=>pending.slice()}},
   setTimeout(fn,ms){assert.equal(ms,10000);timers.set(++id,fn);return id;},clearTimeout(key){timers.delete(key);},
-  dbRun:async(_name,fn)=>fn(),_sb:{from:table=>({select(){return this;},eq(){return this;},order(){return this;},limit(){return Promise.resolve({data:rows[table]});}})}};
+  dbRun:async(_name,fn)=>fn(),_sb:{from:table=>({select(){return this;},eq(){return this;},order(){return this;},range(){return this.limit();},limit(){return Promise.resolve({data:rows[table]});}})}};
  vm.createContext(c);vm.runInContext(saving,c);
  return {c,pending,rows,expire(){for(const [key,fn] of [...timers]){timers.delete(key);fn();}},get timerCount(){return timers.size;}};
 }
@@ -153,4 +153,29 @@ test('practice history retains replayed pending answers and sessions, deduplicat
   release({data:cloudHasReceipt?[{content_version_id:'one',question_id:'synthetic-q',answered_at:time,response:answer.payload.response}]:[]});
   const result=await loading;assert.equal(result.answers.length,1);assert.equal(result.sessions.length,1);assert.equal(f.timerCount,0);
  }
+});
+
+test('only a confirmed mismatched full paper gets a corrected offline grading retry',async()=>{
+  const source= require('node:fs').readFileSync(require('node:path').join(__dirname,'../auth.js'),'utf8');
+  const sent=[],filters=[];
+  const operation={operationId:'original',type:'regrade_attempt',userId:'owner',
+    payload:{kind:'v2',mode:'exam',moduleKey:'math',sessionId:'s1'}};
+  let appMode='practice';
+  const query={select(){return this;},eq(key,value){filters.push([key,value]);return this;},
+    maybeSingle:async()=>({data:{app_mode:appMode}})};
+  const c={getUserId:()=> 'owner',_learningSnapshotRequest:0,_learningSnapshotCache:null,
+    _sb:{from:()=>query,functions:{invoke:async(name,{body})=>{
+      sent.push(body.operation);
+      return body.operation.payload.mode==='fullpaper'?{data:{operationId:'original',status:'server_regraded'}}:
+        {error:{context:Response.json({error:'GRADING_SESSION_MISMATCH'},{status:409})}};
+    }}}};
+  vm.runInNewContext(source.slice(source.indexOf('async function dbSendProgressOperation'),source.indexOf('async function queueProgress')),c);
+  await assert.rejects(c.dbSendProgressOperation(operation));
+  assert.equal(sent.length,1);
+  appMode='fullpaper';
+  await c.dbSendProgressOperation(operation);
+  assert.deepEqual(filters.slice(-3),[['user_id','owner'],['module_key','math'],['operation_id','s1']]);
+  assert.equal(sent[2].operationId,'original');
+  assert.equal(sent[2].payload.mode,'fullpaper');
+  assert.equal(operation.payload.mode,'exam');
 });

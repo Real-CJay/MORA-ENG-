@@ -227,7 +227,12 @@
       if(!catalog)return null;
       return getModules(semesterId,departmentId,streamId).find(m=>m.key===key)||null;
     }
-    function findPlacementForModule(key){
+    function publicLocations(){
+    if(!catalog)return [];
+    return catalog.placements.map(p=>({key:p.module_id,placementId:p.id,
+      semesterId:p.semester_id,departmentId:p.department_id||'',streamId:p.stream_id||'',available:true}));
+  }
+  function findPlacementForModule(key){
       if(!catalog||!key)return null;
       const preferredSem=subjectRegistry()[key]?.semesterId||null;
       const matches=catalog.placements.filter(p=>p.module_id===key);
@@ -288,6 +293,7 @@
   async function initialize(options){
     config=options;invalidate();
     try{const cached=localStorage.getItem(cacheKey());if(cached)applySnapshot(validateSnapshot(JSON.parse(cached)),'cache');}catch(_){}
+    if(catalog&&options.deferCachedRefresh)return getStatus();
     return refresh();
   }
   async function adminSnapshot(){
@@ -317,7 +323,7 @@
       return {semester,modules:[...ids].map(id=>moduleView(catalog.modules.find(m=>m.id===id)))};
     }).filter(group=>group.modules.length);
   }
-  window.MoraCurriculum={initialize,refresh,invalidate,applyPending,getStatus,adminSnapshot,write,isModuleAvailable,validateSnapshot,departmentModules,getModuleInfo,getModuleEntries,getPlacement,findPlacementForModule};
+  window.MoraCurriculum={initialize,refresh,invalidate,applyPending,getStatus,adminSnapshot,write,isModuleAvailable,validateSnapshot,departmentModules,getModuleInfo,getModuleEntries,getPlacement,findPlacementForModule,publicLocations};
   window.addEventListener?.('online',()=>refresh());
   window.addEventListener?.('mora-auth-ready',()=>{invalidate();if(config)refresh();});
   runCurriculumRegistryAssertions();

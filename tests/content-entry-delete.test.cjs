@@ -154,38 +154,29 @@ test('deleteEntry blocks when saved V2 student history exists unless force=true 
   }
 });
 
-test('revoked administrator during R2 batch cleanup cannot finish deleteEntry', async () => {
-  const { createHandler, UploadError } = await import('../supabase/functions/content-upload/core.mjs');
-  let revoked = false, removed = 0, finished = 0;
-  const handler = createHandler({
-    origins: [],
-    authenticate: async () => {
-      if (revoked) throw new UploadError('ADMIN_MFA_REQUIRED', 403);
-      return 'admin-id';
-    },
-    storage: {
-      remove: async () => {
-        removed++;
-        revoked = true;
-      }
-    },
-    deleteEntry: async (_actor, phase) => {
-      if (phase === 'finish') finished++;
-      return {
-        blocked: false,
-        uploads: Array.from({ length: 8 }, () => ({ draftId: randomUUID(), uploadId: randomUUID() }))
-      };
-    }
-  });
-  const req = new Request('https://synthetic.invalid/upload', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer tok', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'deleteEntry', payload: { entity: 'papers', id: 'paper_one', revision: 1, force: false } })
-  });
-  const res = await handler(req);
-  assert.equal(res.status, 403);
-  assert.ok(removed <= 4);
-  assert.equal(finished, 0);
+test('interrupted storage cleanup leaves a durable retry after the publication has gone', async () => {
+  const { imageHeader } = await import('../supabase/functions/content-upload/image-header.mjs');
+  const f = await fixture({ scoped:true, allowV2Publication:true, validateImage:imageHeader });
+  try {
+    await publishSyntheticPaper(f);
+    const revision = Number((await f.db.query('select revision from public.curriculum_revision')).rows[0].revision);
+    const remove = f.storage.remove;
+    let failed = false;
+    f.storage.remove = async slot => {
+      const live = await f.db.query("select 1 from public.curriculum_papers where id='paper_math_2024'");
+      assert.equal(live.rows.length,0);
+      if (!failed) { failed=true; throw Error('interrupted'); }
+      return remove(slot);
+    };
+    const response = await f.call('deleteEntry',{entity:'papers',id:'paper_math_2024',revision,force:false});
+    assert.equal((await response.json()).cleanupPending,true);
+    assert.equal(f.objects.size,1);
+    assert.equal((await f.cleanupEntry(f.admin,[])).length,1);
+    await assert.rejects(f.cleanupEntry(f.student,[]),/UPLOAD_ADMIN_REQUIRED/);
+    await f.call('listDrafts',{});
+    assert.equal(f.objects.size,0);
+    assert.deepEqual(await f.cleanupEntry(f.admin,[]),[]);
+  } finally { await f.db.close(); }
 });
 
 test('Curriculum Admin UI permanent delete requires typing DELETE, handles ENTRY_HAS_HISTORY force flow, and supports archived papers', async () => {
@@ -282,4 +273,22 @@ test('Curriculum Admin UI permanent delete requires typing DELETE, handles ENTRY
 
   ctx.window.MoraCurriculumAdmin.close();
   dom.window.close();
+});
+
+test('access expiring after a storage delete leaves the slot unacknowledged for retry',async()=>{
+  const {createHandler,UploadError}=await import('../supabase/functions/content-upload/core.mjs');
+  const actor=randomUUID(),slot={draftId:randomUUID(),uploadId:randomUUID()};
+  let expired=false,committed=false,acks=0;
+  const handler=createHandler({origins:[],
+    authenticate:async()=>{if(expired)throw new UploadError('SIGN_IN_REQUIRED',401);return actor;},
+    deleteEntry:async()=>{committed=true;return {deleted:true};},
+    cleanupEntry:async(_,ids)=>{acks+=ids.length;return [slot];},
+    storage:{remove:async()=>{assert.ok(committed);expired=true;}}
+  });
+  const response=await handler(new Request('http://synthetic.test/upload',{method:'POST',
+    headers:{authorization:'Bearer synthetic','content-type':'application/json'},
+    body:JSON.stringify({action:'deleteEntry',payload:{entity:'papers',id:'paper_math_2024',revision:1,force:false}})}));
+  assert.equal(response.status,401);
+  assert.equal(expired,true);
+  assert.equal(acks,0);
 });

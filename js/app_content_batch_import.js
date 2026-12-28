@@ -255,41 +255,40 @@
   async function fetchLivePublishedMap(catalog) {
     const published = new Map();
     if (!catalog?.placements?.length || typeof fetch !== 'function' || typeof SUPABASE_URL !== 'string') {
-      return published;
+      throw Error('Publication inventory unavailable. Retry scan.');
     }
-    const activePlacements = catalog.placements.filter(p => p.status !== 'archived');
+    // Public delivery intentionally returns 404 when a parent is a draft.
+    // Query scoped publication status for existing papers under such parents.
+    const activePlacements = catalog.placements.filter(p => p.status !== 'archived' &&
+      !destinationFolders(catalog,{placementId:p.id}).some(f=>f.row.status==='draft'));
     await Promise.all(activePlacements.map(async p => {
       try {
         const url = new URL(SUPABASE_URL + '/functions/v1/content-delivery');
         url.searchParams.set('action', 'list');
         url.searchParams.set('placementId', p.id);
         url.searchParams.set('bucket', 'pastPaper');
-        const res = await fetch(url.toString());
-        if (!res.ok) return;
-        const json = await res.json().catch(() => null);
-        const rows = Array.isArray(json) ? json : (json?.entries || json?.items || []);
-        for (const row of rows) {
-          if (row?.entryId) {
-            published.set(`${p.id}:${row.entryId}`, {
-              revision: row.revision || 1,
-              versionId: row.versionId || ''
-            });
-          }
+        const res = await bounded(fetch(url.toString()));
+        if (!res.ok) throw Error();
+        const json = await bounded(res.json());
+        if (json?.placementId !== p.id || !Array.isArray(json.entries)) throw Error();
+        for (const row of json.entries) {
+          if (!row?.entryId || row.bucket !== 'pastPaper' || !row.versionId ||
+              !Number.isSafeInteger(row.revision) || row.revision < 1) throw Error();
+          published.set(p.id + ':' + row.entryId, { revision:row.revision, versionId:row.versionId });
         }
-      } catch (_) {}
+      } catch (_) {
+        published.set(p.id + ':?', true);
+      }
     }));
     return published;
   }
 
-  function resolvePlacement(catalog, moduleKey, semesterId) {
+  function resolvePlacement(catalog, moduleKey, semesterId, placementId) {
     if (!catalog || !moduleKey) return null;
     const placements = (catalog.placements || []).filter(p => p.status !== 'archived' && p.module_id === moduleKey);
-    if (!placements.length) return null;
-    if (semesterId) {
-      const exact = placements.find(p => p.semester_id === semesterId);
-      if (exact) return exact;
-    }
-    return placements[0];
+    const matches = placements.filter(p => (!semesterId || p.semester_id === semesterId) &&
+      (!placementId || p.id === placementId));
+    return matches.length === 1 ? matches[0] : null;
   }
 
   function findExistingPaper(catalog, placementId, paperKey) {
@@ -362,10 +361,11 @@
       errors.push(`meta.json paperKey (${meta.paperKey}) differs from question year (${years[0]}).`);
     }
 
-    const placement = resolvePlacement(catalog, moduleKey, semesterId);
+    const placement = resolvePlacement(catalog, moduleKey, semesterId, meta?.placementId);
+    if (placement && liveMap.has(placement.id + ':?')) errors.push('Publication status unavailable. Rescan before upload.');
     const modRow = (catalog?.modules || []).find(m => m.id === moduleKey);
     if (!placement || !modRow || modRow.status === 'archived') {
-      errors.push(`Active curriculum placement not found for module "${moduleKey || 'unknown'}".`);
+      errors.push(`Unique active curriculum placement not found (check semesterId and placementId) for module "${moduleKey || 'unknown'}".`);
     }
 
     const registeredUnits = placement
@@ -447,6 +447,7 @@
       imageCount: requiredAssets.length,
       pack,
       resolvedAssets,
+      scannedEntryId: existingPaper?.id || null,
       liveInfo,
       errors,
       selected: errors.length === 0 && !liveInfo,
@@ -549,9 +550,14 @@
     return { manifestTemplate: manifest, companions };
   }
 
-  async function refreshCatalog(s) {
+  async function refreshCatalog(s, expectedRevision) {
     const snap = await bounded(window.MoraCurriculum.adminSnapshot());
     if (!current(s)) throw new DOMException('Batch cancelled', 'AbortError');
+    if(expectedRevision!=null && snap.revision!==expectedRevision){
+      const conflict=Error('Curriculum changed. Rescan before continuing.');
+      conflict.fatal=true;
+      throw conflict;
+    }
     s.catalog = window.MoraCurriculumContent.validate(snap, true);
     s.onCatalogUpdated?.(s.catalog);
     return s.catalog;
@@ -568,14 +574,14 @@
       item.runMessage = 'Creating paper slot…';
       draw(s);
       const newId = 'paper_' + crypto.randomUUID();
-      await bounded(window.MoraCurriculum.write('papers', 'create', newId, {
+      const writtenRevision=await bounded(window.MoraCurriculum.write('papers', 'create', newId, {
         placement_id: item.placementId,
         paper_key: item.paperKey,
         label,
         sort_order: sortOrder,
         status: 'draft'
       }, s.catalog.revision));
-      await refreshCatalog(s);
+      await refreshCatalog(s,writtenRevision);
       existing = findExistingPaper(s.catalog, item.placementId, item.paperKey);
       if (!existing) throw new Error('Paper slot was created but could not be confirmed in catalog.');
       return existing;
@@ -588,11 +594,11 @@
     if (s.syncExistingMeta && (existing.label !== label || existing.sort_order !== sortOrder)) {
       item.runMessage = 'Updating paper metadata…';
       draw(s);
-      await bounded(window.MoraCurriculum.write('papers', 'update', existing.id, {
+      const writtenRevision=await bounded(window.MoraCurriculum.write('papers', 'update', existing.id, {
         label,
         sort_order: sortOrder
       }, s.catalog.revision));
-      await refreshCatalog(s);
+      await refreshCatalog(s,writtenRevision);
       existing = findExistingPaper(s.catalog, item.placementId, item.paperKey) || existing;
     }
     return existing;
@@ -615,7 +621,7 @@
     if (mod?.department_identity_id) add('department_identities', mod.department_identity_id);
     add('modules', p.module_id);
     add('placements', p.id);
-    const usedUnits = new Set(item.pack.questions.flatMap(q => window.MoraContentSchema.unitKeys(q)));
+    const usedUnits = new Set((item.pack?.questions || []).flatMap(q => window.MoraContentSchema.unitKeys(q)));
     for (const u of (catalog.units || []).filter(r => r.placement_id === p.id && usedUnits.has(r.unit_key))) {
       add('units', u.id);
     }
@@ -623,19 +629,16 @@
     return rows;
   }
 
-  async function ensurePublishedFolders(s, item, entryId) {
-    const folders = destinationFolders(s.catalog, item, entryId);
-    if (folders.some(f => f.row.status === 'archived')) {
-      throw new Error('An archived curriculum folder blocks public release.');
-    }
-    const drafts = folders.filter(f => f.row.status === 'draft');
-    for (const f of drafts) {
-      item.runMessage = `Publishing folder ${f.row.label || f.row.id}…`;
-      draw(s);
-      await bounded(window.MoraCurriculum.write(f.entity, 'update', f.row.id, { status: 'published' }, s.catalog.revision));
-      await refreshCatalog(s);
-      const confirmed = (s.catalog[f.entity] || []).find(r => r.id === f.row.id);
-      if (confirmed?.status !== 'published') throw new Error(`Could not confirm published folder ${f.row.id}.`);
+  async function checkScannedPublication(s, item, row) {
+    if ((row?.id || null) !== item.scannedEntryId) throw Error('Paper destination changed. Rescan before publishing.');
+    if (!row) return;
+    const status = await rpc(s, 'publishStatus', {
+      moduleKey:item.moduleKey, placementId:item.placementId, entryId:row.id, bucket:item.bucket
+    });
+    if (status.revision !== (item.liveInfo?.revision || 0) ||
+        (status.activeDraftId || null) !== (item.liveInfo?.versionId || null)) {
+      if (item.draftId && status.activeDraftId === item.draftId) return;
+      throw Error('Publication changed since scan. Review and rescan before publishing.');
     }
   }
 
@@ -644,7 +647,9 @@
     item.runMessage = 'Checking curriculum metadata…';
     draw(s);
 
+    if (publishLive) await checkScannedPublication(s, item, findExistingPaper(s.catalog, item.placementId, item.paperKey));
     const paperRow = await ensurePaperMetadata(s, item);
+    item.scannedEntryId = paperRow.id;
     item.runMessage = 'Building manifest & hashing files…';
     draw(s);
 
@@ -746,43 +751,46 @@
       throw new Error(`Not publish-eligible: ${reasons.join('; ') || 'validation blocked publication'}.`);
     }
 
-    await ensurePublishedFolders(s, item, paperRow.id);
-
-    item.runMessage = 'Checking publication revision…';
-    draw(s);
-    const pubStatus = await rpc(s, 'publishStatus', dest);
-    if (!receipt.publication || receipt.publication.draftId !== draftId) {
+    // Promotion and publication commit together in the database.
+    await checkScannedPublication(s, item, paperRow);
+    if (!receipt.publication || receipt.publication.draftId !== draftId ||
+        (item.liveInfo?.versionId!==draftId && receipt.publication.expectedRevision!==(item.liveInfo?.revision||0))) {
       receipt.publication = {
         operationId: crypto.randomUUID(),
         draftId,
-        expectedRevision: pubStatus.revision
+        expectedRevision: item.liveInfo?.revision || 0
       };
       sessionStorage.setItem(receiptKey, JSON.stringify(receipt));
     }
 
     item.runMessage = 'Publishing publicly…';
     draw(s);
+    const publishRequest={...receipt.publication,catalogRevision:s.catalog.revision};
     let pubResult;
     try {
-      pubResult = await rpc(s, 'publish', {
-        draftId: receipt.publication.draftId,
-        operationId: receipt.publication.operationId,
-        expectedRevision: receipt.publication.expectedRevision
-      });
+      pubResult=await rpc(s,'publish',publishRequest);
     } catch (err) {
-      if (err.code === 'CONTENT_PUBLICATION_CONFLICT') {
-        receipt.publication = null;
-        sessionStorage.setItem(receiptKey, JSON.stringify(receipt));
-      }
-      throw err;
+      if (!current(s) || err.fatal || err.name==='AbortError') throw err;
+      // A lost response may follow a successful commit. Only replay the exact receipt
+      // if this draft is now the active version at the expected next revision.
+      const head=await rpc(s,'publishStatus',dest).catch(()=>null);
+      if(head?.activeDraftId!==draftId || head.revision!==publishRequest.expectedRevision+1)throw err;
+      pubResult=await rpc(s,'publish',publishRequest);
     }
 
     item.publishedRevision = pubResult.revision;
     item.liveInfo = { revision: pubResult.revision, versionId: draftId };
+    let refreshFailed=false;
+    if (pubResult.catalogRevision !== s.catalog.revision) {
+      try { await refreshCatalog(s,pubResult.catalogRevision); }
+      catch (_) { refreshFailed=true; s.stopRequested=true; }
+    }
     item.gradingPending = pubResult.gradingStatus === 'pending';
     item.runState = 'published';
     item.selected = false;
     item.runMessage = `Published rev ${pubResult.revision}${item.gradingPending ? ' (grading setup pending)' : ''}.`;
+    item.refreshFailed=refreshFailed;
+    if(refreshFailed)s.message='Published, but the catalog could not be refreshed. Rescan before continuing.';
     draw(s);
   }
 
@@ -817,11 +825,11 @@
     if (!existing) throw new Error(`Paper slot "${item.paperKey}" does not exist yet.`);
     if (existing.status === 'archived') throw new Error(`Paper slot "${item.paperKey}" is archived in Curriculum.`);
     if (existing.label !== label || existing.sort_order !== sortOrder) {
-      await bounded(window.MoraCurriculum.write('papers', 'update', existing.id, {
+      const writtenRevision=await bounded(window.MoraCurriculum.write('papers', 'update', existing.id, {
         label,
         sort_order: sortOrder
       }, s.catalog.revision));
-      await refreshCatalog(s);
+      await refreshCatalog(s,writtenRevision);
     }
     item.runState = 'synced';
     item.runMessage = `Metadata synced ("${label}", #${sortOrder}).`;
@@ -852,7 +860,7 @@
     draw(s);
 
     try {
-      await refreshCatalog(s);
+      await refreshCatalog(s,s.catalog.revision);
       for (const item of itemsToSync) {
         if (!current(s)) return;
         if (s.stopRequested) {
@@ -897,7 +905,7 @@
   }
 
   async function runQueue(s, itemsToRun, publishLive, { extraMetaItems = [] } = {}) {
-    if (s.running || !itemsToRun.length || !current(s)) return;
+    if (s.running || s.scanning || !itemsToRun.length || !current(s)) return;
     if (navigator.onLine === false) {
       s.message = 'Offline. Reconnect before uploading.';
       draw(s);
@@ -918,10 +926,17 @@
       updateCount ? `${updateCount} paper label/order update${updateCount > 1 ? 's' : ''}` : '',
       metaOnlyExtras.length ? `${metaOnlyExtras.length} already-live slot${metaOnlyExtras.length > 1 ? 's' : ''} label/order synced` : ''
     ].filter(Boolean).join(', ');
+    const targets = itemsToRun.map(it => [it.semesterId, it.placementId, it.paperKey].join(' / '));
+    const folders = new Set();
+    if (publishLive) for (const it of itemsToRun) {
+      for (const f of destinationFolders(s.catalog, it, it.scannedEntryId)) {
+        if (f.row.status === 'draft') folders.add(f.entity + ' / ' + (f.row.label || f.row.id));
+      }
+    }
     const prompt = publishLive
       ? `Upload and PUBLISH ${itemsToRun.length} paper${itemsToRun.length > 1 ? 's' : ''} (${totalQ} questions, ${totalImg} PNGs${metaNote ? '; ' + metaNote : ''}) publicly?\n\nPublished papers become immediately visible to students.`
       : `Upload ${itemsToRun.length} paper${itemsToRun.length > 1 ? 's' : ''} (${totalQ} questions, ${totalImg} PNGs${metaNote ? '; ' + metaNote : ''}) as PRIVATE drafts?\n\nDrafts stay hidden from students until published.`;
-    if (!window.confirm(prompt)) return;
+    if (!window.confirm(prompt + '\n\n' + targets.join('\n') + (folders.size ? '\n\nAlso publish these draft folders\n' + [...folders].join('\n') : ''))) return;
 
     s.running = true;
     s.stopRequested = false;
@@ -931,7 +946,7 @@
     draw(s);
 
     try {
-      await refreshCatalog(s);
+      await refreshCatalog(s,s.catalog.revision);
       for (const item of itemsToRun) {
         if (!current(s)) return;
         if (s.stopRequested) {
@@ -1000,7 +1015,7 @@
   }
 
   async function handleFolderFiles(s, fileList) {
-    if (s.running || !current(s)) return;
+    if (s.running || s.scanning || !current(s)) return;
     if (!s.catalog) {
       s.message = 'Wait for the curriculum catalog to finish loading before scanning folders.';
       draw(s);
@@ -1012,22 +1027,52 @@
       draw(s);
       return;
     }
+    s.items=[];
     s.scanning = true;
     s.message = `Scanning ${groups.length} package folder${groups.length > 1 ? 's' : ''} and checking live status…`;
     draw(s);
     try {
+      await refreshCatalog(s);
       const liveMap = await fetchLivePublishedMap(s.catalog);
       if (!current(s)) return;
       const items = [];
       for (const group of groups) {
         if (!current(s)) return;
-        items.push(await inspectCandidate(group, s.catalog, liveMap));
+        const item = await inspectCandidate(group, s.catalog, liveMap);
+        if(!current(s))return;
+        if(!item.errors.length && item.scannedEntryId && !item.liveInfo &&
+            destinationFolders(s.catalog,{placementId:item.placementId},item.scannedEntryId).some(f=>f.row.status==='draft')){
+          try{
+            const status=await rpc(s,'publishStatus',{moduleKey:item.moduleKey,placementId:item.placementId,
+              entryId:item.scannedEntryId,bucket:item.bucket});
+            if(!Number.isSafeInteger(status.revision)||status.revision<0)throw Error('Invalid publication status');
+            if(status.revision || status.activeDraftId){
+              item.liveInfo={revision:status.revision,versionId:status.activeDraftId||null};
+              item.publishedRevision=status.revision;
+              item.selected=false;
+            }
+          }catch(_){
+            item.errors.push('Publication status unavailable. Rescan before upload.');
+            item.selected=false;
+          }
+        }
+        items.push(item);
       }
       items.sort((a, b) =>
         a.moduleLabel.localeCompare(b.moduleLabel)
         || (a.sortOrder - b.sortOrder)
         || a.paperKey.localeCompare(b.paperKey, undefined, { numeric: true })
       );
+      const seen = new Map();
+      for (const item of items) {
+        const destination = JSON.stringify([item.placementId, item.paperKey]);
+        const previous = seen.get(destination);
+        if (previous) for (const duplicate of [previous, item]) {
+          duplicate.errors.push('Duplicate paper destination in this batch.');
+          duplicate.selected = false;
+        }
+        seen.set(destination, item);
+      }
       if (items.length === 1 && items[0].errors.length === 0) {
         items[0].selected = true;
       }
@@ -1239,9 +1284,7 @@
     } else {
       const hasFilter = (s.filterModule && s.filterModule !== 'all') || (s.filterYear && s.filterYear !== 'all') || s.filterStatus !== 'all';
       const scopeItems = hasFilter ? visible : s.items;
-      const targetList = visibleSelected.length && hasFilter
-        ? visibleSelected
-        : selected;
+      const targetList = hasFilter ? visibleSelected : selected;
       const scopeHint = hasFilter && visibleSelected.length !== selected.length
         ? ` in view`
         : '';
@@ -1391,6 +1434,7 @@
           tdStatus.append(el('div', item.runMessage, 'studio-batch-sub'));
         } else if (item.runState === 'published') {
           tdStatus.append(el('span', `Published rev ${item.publishedRevision}`, 'studio-batch-pill is-live'));
+          if (item.refreshFailed) tdStatus.append(el('div','Catalog refresh failed. Rescan before continuing.','studio-batch-err-text'));
           if (item.gradingPending) tdStatus.append(el('div', 'Grading setup pending', 'studio-batch-sub'));
         } else if (item.runState === 'draft') {
           tdStatus.append(el('span', 'Draft uploaded', 'studio-batch-pill is-draft'));

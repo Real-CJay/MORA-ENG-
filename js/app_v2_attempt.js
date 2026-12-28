@@ -34,6 +34,7 @@
       byId.set(question.id,question);
     }
     if(pinnedVersions&&Object.keys(pinnedVersions).length!==items.length)throw Error('INVALID_V2_ATTEMPT');
+    const savedMode=options.fullPaper===true?'fullpaper':mode;
     const versionFor=questionId=>pinnedVersions?.[questionId]||contentVersionId;
     let startedAt=now();
     if(!Number.isFinite(startedAt))throw Error('INVALID_V2_ATTEMPT');
@@ -151,38 +152,57 @@
       if(inFlight)return inFlight;
       inFlight=(async()=>{
         do {
+          const batch=ownerId&&options.enqueueBatch?{operations:[],after:[]}:null;
+          const saved=[];
+          const acknowledge=fn=>{if(batch)saved.push(fn);else fn();};
           for(const question of items){
             const record=records.get(question.id);
             if(record.saved)continue;
             const savedId=record.operationId;
             const acknowledged=await saveAnswer(moduleKey,copy(record.response),record.assessment,
-              {operationId:savedId,occurredAt:record.occurredAt,userId:ownerId,
+              {batch,operationId:savedId,occurredAt:record.occurredAt,userId:ownerId,
                 sessionId:sessionOperationId,position:record.position});
             if(acknowledged!==savedId)throw Error('V2_SAVE_NOT_QUEUED');
-            if(record.operationId===savedId)record.saved=true;
+            acknowledge(()=>{if(record.operationId===savedId)record.saved=true;});
           }
           if(!sessionSaved){
-            const acknowledged=await saveSession(moduleKey,contentVersionId,options.fullPaper===true?'fullpaper':mode,result.summary,result.timeTaken,
-              {operationId:sessionOperationId,occurredAt:new Date(completedAt).toISOString(),userId:ownerId,
+            const acknowledged=await saveSession(moduleKey,contentVersionId,savedMode,result.summary,result.timeTaken,
+              {batch,operationId:sessionOperationId,occurredAt:new Date(completedAt).toISOString(),userId:ownerId,
                 sources:copy(pinnedSources),assisted:result.assisted});
             if(acknowledged!==sessionOperationId)throw Error('V2_SAVE_NOT_QUEUED');
-            sessionSaved=true;
+            acknowledge(()=>{sessionSaved=true;});
           }
           if(saveRegrade&&!regradeSaved){
-            const acknowledged=await saveRegrade(moduleKey,mode,result.answers,result.timeTaken,
-              {operationId:regradeOperationId,sessionId:sessionOperationId,
-                occurredAt:new Date(completedAt).toISOString(),userId:ownerId});
-            if(ownerId&&acknowledged!==regradeOperationId)throw Error('V2_SAVE_NOT_QUEUED');
-            regradeSaved=true;
+            try{
+              const acknowledged=await saveRegrade(moduleKey,savedMode,result.answers,result.timeTaken,
+                {batch,operationId:regradeOperationId,sessionId:sessionOperationId,
+                  occurredAt:new Date(completedAt).toISOString(),userId:ownerId});
+              if(ownerId&&acknowledged!==regradeOperationId)throw Error('V2_SAVE_NOT_QUEUED');
+            }catch(error){
+              // Valid individual responses can together exceed the single grading request limit.
+              if(!batch||error?.code!=='GRADING_TOO_LARGE')throw error;
+              batch.after.push(()=>{
+                if(root.getUserId?.()===ownerId)root.showAuthToast?.(
+                  'Personal progress queued. This attempt is too large for server grading and will stay out of rankings.','warning');
+              });
+            }
+            acknowledge(()=>{regradeSaved=true;});
           }
           if(saveSmart&&!smartSaved){
             const answers=items.flatMap(q=>{
               const record=records.get(q.id),mark=root.MoraV2Responses.mark(q,record.response,versionFor(q.id),record.assessment);
               return mark.automatic&&mark.completed?[{questionId:q.id,versionId:versionFor(q.id),correct:mark.correct}]:[];
             });
-            await saveSmart(moduleKey,answers,{operationId:smartOperationId,occurredAt:new Date(completedAt).toISOString(),userId:ownerId});
-            smartSaved=true;
+            await saveSmart(moduleKey,answers,{batch,operationId:smartOperationId,occurredAt:new Date(completedAt).toISOString(),userId:ownerId});
+            acknowledge(()=>{smartSaved=true;});
           }
+          if(batch&&batch.operations.length){
+            await options.enqueueBatch(batch.operations);
+            saved.forEach(fn=>fn());
+            batch.invalidate?.();
+            batch.after.forEach(fn=>fn());
+            root.dispatchEvent?.(new Event('mora-progress-queued'));
+          }else if(saved.length)throw Error('V2_SAVE_NOT_QUEUED');
           // A review mark may have changed while any of the receipts was pending.
         } while([...records.values()].some(record=>!record.saved));
       })().finally(()=>{inFlight=null;});

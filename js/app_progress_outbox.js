@@ -49,6 +49,36 @@
     queuedDuringFlush = true;
     return operation.operationId;
   }
+  // Commit the whole attempt before notifying readers or starting replay.
+  async function enqueueBatch(operations) {
+    const owner = operations[0]?.userId;
+    if (!owner || operations.some(op => op.userId !== owner || !op.operationId))
+      throw Error('Progress owner and receipts are required');
+    const unique = new Map();
+    for (const op of operations) {
+      const prior = unique.get(op.operationId);
+      if (prior && JSON.stringify(prior) !== JSON.stringify(op)) throw Error('Conflicting progress receipt');
+      unique.set(op.operationId, op);
+    }
+    const db = await open();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('operations', 'readwrite');
+      const store = tx.objectStore('operations');
+      let failure;
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(failure || tx.error || Error('Progress storage aborted'));
+      for (const op of unique.values()) {
+        const request = store.get(op.operationId);
+        request.onsuccess = () => {
+          try {
+            if (!request.result) store.add(op);
+            else if (JSON.stringify(request.result) !== JSON.stringify(op)) throw Error('Conflicting progress receipt');
+          } catch (error) { failure = error; tx.abort(); }
+        };
+      }
+    });
+    queuedDuringFlush = true;
+  }
   function pending(userId) {
     return transaction('operations', 'readonly', store => store.index('userId').getAll(userId));
   }
@@ -149,5 +179,5 @@
       else window.alert(message);
     }
   };
-  window.MoraProgressOutbox = { enqueue, pending, flush, preserveLegacy, exportRecovery, getOrCreateImport, configure };
+  window.MoraProgressOutbox = { enqueue, enqueueBatch, pending, flush, preserveLegacy, exportRecovery, getOrCreateImport, configure };
 })();

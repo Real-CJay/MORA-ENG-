@@ -237,7 +237,7 @@ test('Permanent Rule: Januda Ayya chat cards never collapse, clear mascot height
   }
 });
 
-test('Permanent Rule: PWA Update now works during Practice/Home and stays hidden/blocked during timed examQuiz', async () => {
+test('Permanent Rule: PWA Update now waits for Practice, Exam and pending saves', async () => {
   const pwaSrc = fs.readFileSync(path.join(ROOT, 'pwa.js'), 'utf8');
   const dom = new JSDOM('<!doctype html><body><div id="updateBanner" style="display:none;"><strong>New version available</strong><button type="button">Update now</button></div></body>', { url: 'http://localhost:4173/' });
   try {
@@ -295,23 +295,22 @@ test('Permanent Rule: PWA Update now works during Practice/Home and stays hidden
     await new Promise(r => setTimeout(r, 20));
 
     const banner = w.document.getElementById('updateBanner');
-    assert.equal(banner.style.display, 'flex', 'Update banner shows on Practice quiz');
-
-    // Entering timed examQuiz hides banner and blocks reload
-    state.screen = 'examQuiz';
+    for (const [screen,save] of [['quiz',''],['examQuiz',''],['quizLoading',''],['results','pending'],['results','failed']]) {
+      state.screen=screen;
+      state.v2SaveStatus=save;
+      w.pwaSyncUpdateBanner();
+      assert.equal(banner.style.display,'none');
+      await w.pwaApplyUpdate();
+      assert.equal(posted.length,0);
+    }
+    state.screen='landing';
+    state.v2SaveStatus='queued';
     w.pwaSyncUpdateBanner();
-    assert.equal(banner.style.display, 'none', 'Update banner must hide during timed examQuiz');
+    assert.equal(banner.style.display,'flex');
     await w.pwaApplyUpdate();
-    assert.equal(posted.length, 0, 'pwaApplyUpdate must not reload during timed examQuiz');
-
-    // Returning to Practice quiz shows banner and clicking Update now triggers SKIP_WAITING + reload
-    state.screen = 'quiz';
-    w.pwaSyncUpdateBanner();
-    assert.equal(banner.style.display, 'flex', 'Update banner re-shows outside timed examQuiz');
-    await w.pwaApplyUpdate();
-    assert.deepEqual(posted.map(m => m.type), ['SKIP_WAITING'], 'Clicking Update now on Practice quiz must post SKIP_WAITING');
+    assert.deepEqual(posted.map(m => m.type), ['SKIP_WAITING'], 'Clicking Update now on Home must post SKIP_WAITING');
     controllerChangeCb();
-    assert.equal(reloads, 1, 'controllerchange must reload after explicit Update now click on Practice quiz');
+    assert.equal(reloads, 1, 'controllerchange must reload after explicit Update now click on Home');
   } finally {
     dom.window.close();
   }
@@ -517,8 +516,8 @@ test('Regression Guard: Module reload V2 hydration, Study Path smooth tab scroll
   // 4. You tab V2 flagged questions: readable preview (block.value ?? block.text), working Practice action, and retired legacy flag purge
   assert.match(youSrc, /block\.value\s*\?\?\s*block\.text/, 'app_you.js must read V2 block.value for flagged question previews');
   assert.doesNotMatch(youSrc, /!inventory\.subject\s*&&\s*published\.has\(id\)/, 'app_you.js must not block Practice button on V2 core modules that still have empty SUBJECTS metadata');
-  assert.match(youSrc, /canPractice:\s*!!inventory\?\.location\s*&&\s*existsInBank/, 'app_you.js must enable Practice for every live published V2 flag');
-  assert.match(youSrc, /if\s*\(inventory\?\.complete\s*&&\s*!existsInBank\)/, 'app_you.js must auto-purge retired legacy flags when module inventory is complete');
+  assert.match(youSrc, /canPractice:\s*destinations\.has\(id\)/, 'app_you.js must enable Practice for every live published V2 flag');
+  assert.doesNotMatch(youSrc.slice(youSrc.indexOf('async function readFlags('), youSrc.indexOf('function readSettingsAccount(')), /toggleFlag\(/, 'Loading You must never remove unresolved flags');
 
   // 5. Study Path mascot reload safety, GPU-free platform styling, You synced bars + CSS proximity snap, and Home full smooth topic scroll + transparent hover
   const pathMascotSrc = fs.readFileSync(path.join(ROOT, 'js', 'app_path_mascot.js'), 'utf8');

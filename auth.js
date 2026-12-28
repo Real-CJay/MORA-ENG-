@@ -661,7 +661,21 @@ async function dbSendProgressOperation(operation) {
     if(typeof window!=='undefined'&&window.location?.protocol==='http:'&&(window.location.hostname==='127.0.0.1'||window.location.hostname==='localhost')&&typeof SUPABASE_URL==='string'&&/^https:\/\//.test(SUPABASE_URL)&&!/[?&]remoteContent=1(?:&|$)/.test(window.location.search||'')){
       throw Error('Offline regrading is unavailable on localhost');
     }
-    const {data,error}=await _sb.functions.invoke('offline-grade',{body:{operation}});
+    let {data,error}=await _sb.functions.invoke('offline-grade',{body:{operation}});
+    // Older clients sent the player mode for full papers. Retry only a rejected
+    // request whose owner, module and saved session confirm the discrepancy.
+    const p=operation.payload;
+    if(error?.context?.status===409 && p?.kind==='v2' && ['practice','exam'].includes(p.mode)){
+      const reason=await error.context.clone().json().catch(()=>null);
+      if(reason?.error==='GRADING_SESSION_MISMATCH' && getUserId()===operation.userId){
+        const saved=await _sb.from('v2_quiz_sessions').select('app_mode')
+          .eq('user_id',operation.userId).eq('module_key',p.moduleKey).eq('operation_id',p.sessionId).maybeSingle();
+        if(!saved.error && saved.data?.app_mode==='fullpaper' && getUserId()===operation.userId){
+          const corrected={...operation,payload:{...p,mode:'fullpaper'}};
+          ({data,error}=await _sb.functions.invoke('offline-grade',{body:{operation:corrected}}));
+        }
+      }
+    }
     if(error)throw error;
     if(data?.operationId!==operation.operationId||data.status!=='server_regraded')throw Error('Regrading was not acknowledged');
     if(getUserId()===operation.userId){_learningSnapshotRequest++;_learningSnapshotCache=null;}
@@ -682,6 +696,11 @@ async function queueProgress(type, payload, metadata = {}) {
     userId, occurredAt: metadata.occurredAt || new Date().toISOString(),
     type, payload
   };
+  if (metadata.batch) {
+    metadata.batch.operations.push(operation);
+    metadata.batch.invalidate = () => { _learningSnapshotRequest++; _learningSnapshotCache = null; };
+    return operation.operationId;
+  }
   await window.MoraProgressOutbox.enqueue(operation);
   // An earlier read must not restore progress captured before this save.
   _learningSnapshotRequest++;
@@ -788,7 +807,9 @@ async function dbSaveV2Session(moduleKey,contentVersionId,appMode,summary,timeTa
   const owner=Object.prototype.hasOwnProperty.call(metadata,'userId') ? metadata.userId : getUserId();
   if(owner){
     const receipt=await queueProgress('v2_session',payload,{...metadata,userId:owner});
-    if(owner===getUserId())window.dispatchEvent?.(new Event('mora-quiz-completed'));
+    const notify=()=>{if(owner===getUserId())window.dispatchEvent?.(new Event('mora-quiz-completed'));};
+    if(metadata.batch)metadata.batch.after.push(notify);
+    else notify();
     return receipt;
   }
   const operation={operationId:metadata.operationId||crypto.randomUUID(),type:'v2_session',
@@ -822,8 +843,27 @@ async function dbLoadV2History(moduleKey) {
   try{return await Promise.race([(async()=>{
     const pending=await window.MoraProgressOutbox.pending(owner);current();
     const [answersResult,sessionsResult]=await Promise.all([
-      dbRun('V2 answers',()=>_sb.from('v2_answer_history').select('module_key,content_version_id,question_id,answer_mode,response,self_assessment,answered_at')
-        .eq('user_id',owner).eq('module_key',moduleKey).order('answered_at',{ascending:false}).limit(5000)),
+      (async()=>{
+        const data=[];
+        let expected=null;
+        for(;;){
+          current();
+          const page=await dbRun('V2 answers',()=>{
+            const query=_sb.from('v2_answer_history').select('module_key,content_version_id,question_id,answer_mode,response,self_assessment,answered_at',{count:'exact'})
+              .eq('user_id',owner).eq('module_key',moduleKey).order('answered_at',{ascending:false});
+            return query.order('content_version_id').order('question_id').range(data.length,data.length+499);
+          });
+          current();
+          if(page.error)return page;
+          if(!Array.isArray(page.data))throw Error('Missing answer history');
+          expected??=page.count;
+          if(page.count!==expected)throw Error('History changed during loading. Retry.');
+          data.push(...page.data);
+          if(data.length===expected || (expected==null&&page.data.length<500))break;
+          if(!page.data.length || (expected!=null&&data.length>expected))throw Error('Incomplete answer history');
+        }
+        return {data};
+      })(),
       dbRun('V2 sessions',()=>_sb.from('v2_quiz_sessions').select('operation_id,module_key,content_version_id,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at')
         .eq('user_id',owner).eq('module_key',moduleKey).order('completed_at',{ascending:false}).limit(100))
     ]);
@@ -833,6 +873,7 @@ async function dbLoadV2History(moduleKey) {
       throw answersResult.error||sessionsResult.error;
     current();
     const answers=new Map((answersResult.data||[]).map(row=>[[row.content_version_id,row.question_id].join('|'),row]));
+    if(answers.size!==(answersResult.data||[]).length)throw Error('History changed during loading. Retry.');
     const sessions=[...(sessionsResult.data||[])];
     for(const operation of pending){
       if(operation.payload.moduleKey!==moduleKey)continue;
@@ -847,7 +888,7 @@ async function dbLoadV2History(moduleKey) {
       }
     }
     current();
-    return {answers:[...answers.values()].sort((a,b)=>Date.parse(b.answered_at)-Date.parse(a.answered_at)),
+    return {complete:true,answers:[...answers.values()].sort((a,b)=>Date.parse(b.answered_at)-Date.parse(a.answered_at)),
       sessions:sessions.sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at))};
   })(),new Promise((_,reject)=>{
     timer=setTimeout(()=>{active=false;reject(Error('Practice history timed out. Retry when you are online.'));},10000);

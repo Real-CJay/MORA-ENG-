@@ -179,7 +179,7 @@
         }else if(code==='UPLOAD_MANAGEMENT_UNAVAILABLE'||code==='INVALID_ACTION'){
           s.message='Permanent delete is not yet enabled on the hosted backend. Apply the new migration and redeploy content-upload first.';
         }else{
-          s.message='Permanent delete failed ('+code+'). No partial database delete was committed; retry after checking your connection.';
+          s.message='Permanent delete failed ('+code+'). Reload the catalog to verify the result before retrying.';
         }
         draw(s);return;
       }
@@ -203,10 +203,11 @@
       if(!current(s))return;
       const parts=[];
       if(body.removedDrafts)parts.push(body.removedDrafts+' draft'+(body.removedDrafts===1?'':'s'));
-      if(body.removedUploads)parts.push(body.removedUploads+' R2 file'+(body.removedUploads===1?'':'s'));
+      if(body.removedUploads&&!body.cleanupPending)parts.push(body.removedUploads+' R2 file'+(body.removedUploads===1?'':'s'));
       if(body.removedAnswers)parts.push(body.removedAnswers+' saved answer'+(body.removedAnswers===1?'':'s'));
       if(body.removedSessions)parts.push(body.removedSessions+' session'+(body.removedSessions===1?'':'s'));
       s.message='Permanently deleted "'+label+'"'+(parts.length?' ('+parts.join(', ')+')':'')+'. Its key is now free for clean re-import.';
+      if(body.cleanupPending)s.message+=' File cleanup is queued. Reopen the draft list to retry.';
       draw(s);
     }catch(e){
       if(!current(s))return;

@@ -12,7 +12,13 @@
     const operation={operationId:metadata.operationId,userId:metadata.userId,type:'regrade_attempt',
       occurredAt:metadata.occurredAt,payload:{moduleKey,kind,mode,sessionId:metadata.sessionId,
         answers:clone(answers),timeTaken}};
-    if(new TextEncoder().encode(JSON.stringify(operation)).byteLength>4194304)throw Error('Regrading submission is too large');
+    // The Edge limit applies to the complete request, including the envelope.
+    if(new TextEncoder().encode(JSON.stringify({operation})).byteLength>4194304){
+      const error=Error('Regrading submission is too large');
+      error.code='GRADING_TOO_LARGE';
+      throw error;
+    }
+    if(metadata.batch){metadata.batch.operations.push(operation);return operation.operationId;}
     await config.outbox().enqueue(operation);
     root.dispatchEvent(new Event('mora-progress-queued'));
     return operation.operationId;

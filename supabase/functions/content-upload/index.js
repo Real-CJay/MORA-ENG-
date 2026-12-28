@@ -61,14 +61,23 @@ const handler = createHandler({
     }
     return data;
   },
-  async deleteEntry(actor, phase, entity, id, revision, force) {
+  async cleanupEntry(actor, removed) {
     const key = env('SUPABASE_SERVICE_ROLE_KEY');
-    const { response, data } = await jsonFetch('/rest/v1/rpc/content_entry_delete', {
+    const { response, data } = await jsonFetch('/rest/v1/rpc/content_entry_cleanup', {
+      method:'POST',headers:{Authorization:'Bearer '+key,apikey:key,'Content-Type':'application/json'},
+      body:JSON.stringify({p_actor:actor,p_removed:removed})
+    });
+    if (!response.ok || !Array.isArray(data)) throw new UploadError('UPLOAD_MANAGEMENT_UNAVAILABLE',503);
+    return data;
+  },
+  async deleteEntry(actor, entity, id, revision, force) {
+    const key = env('SUPABASE_SERVICE_ROLE_KEY');
+    const { response, data } = await jsonFetch('/rest/v1/rpc/content_entry_delete_queued', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         p_actor: actor,
-        p_phase: phase,
+
         p_entity: entity,
         p_id: id,
         p_revision: revision,
@@ -130,14 +139,14 @@ const handler = createHandler({
     if (!response.ok) throw new UploadError('PUBLICATION_STATUS_UNAVAILABLE',409);
     return data;
   },
-  async publish(actor, operationId, draftId, expectedRevision) {
+  async publish(actor, operationId, draftId, expectedRevision, catalogRevision) {
     const key = env('SUPABASE_SERVICE_ROLE_KEY');
-    const { response, data } = await jsonFetch('/rest/v1/rpc/content_publish', {
+    const { response, data } = await jsonFetch(catalogRevision ? '/rest/v1/rpc/content_batch_publish' : '/rest/v1/rpc/content_publish', {
       method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_actor: actor, p_operation_id: operationId, p_draft_id: draftId, p_expected_revision: expectedRevision })
+      body: JSON.stringify({ p_actor: actor, p_operation_id: operationId, p_draft_id: draftId, p_expected_revision: expectedRevision, p_catalog_revision: catalogRevision })
     });
     if (!response.ok) {
-      const allowed = ['UPLOAD_SCOPE_REQUIRED','UPLOAD_DESTINATION_MISMATCH','UPLOAD_DESTINATION_UNAVAILABLE','PUBLICATION_PREVIEW_ONLY','UPLOAD_ADMIN_REQUIRED', 'UPLOAD_NOT_FOUND', 'UPLOAD_MODULE_UNAVAILABLE', 'UPLOAD_OPERATION_CONFLICT', 'UPLOAD_INCOMPLETE', 'PUBLICATION_INVALID_INPUT', 'PUBLICATION_NOT_VALIDATED', 'CONTENT_PUBLICATION_CONFLICT'];
+      const allowed = ['CATALOG_CONFLICT','UPLOAD_SCOPE_REQUIRED','UPLOAD_DESTINATION_MISMATCH','UPLOAD_DESTINATION_UNAVAILABLE','PUBLICATION_PREVIEW_ONLY','UPLOAD_ADMIN_REQUIRED', 'UPLOAD_NOT_FOUND', 'UPLOAD_MODULE_UNAVAILABLE', 'UPLOAD_OPERATION_CONFLICT', 'UPLOAD_INCOMPLETE', 'PUBLICATION_INVALID_INPUT', 'PUBLICATION_NOT_VALIDATED', 'CONTENT_PUBLICATION_CONFLICT'];
       throw new UploadError(allowed.includes(data?.message) ? data.message : 'PUBLICATION_UNAVAILABLE', data?.message === 'UPLOAD_ADMIN_REQUIRED' ? 403 : 409);
     }
     return data;

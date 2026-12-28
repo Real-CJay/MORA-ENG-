@@ -61,7 +61,7 @@
   const history=entries.length?await dbLoadV2History(key).catch(()=>({answers:[],incomplete:true})):{answers:[]};
   if(!current())return null;
   return {...MoraHomeModel.detail({key,subject,learning,entries,answers:history.answers,authored:{units,papers},publishedComplete,
-   historyComplete:learning?.homePerformance?.complete===true&&!learning.homePerformance?.pendingModules?.includes(key)&&!history.incomplete&&history.answers.length<5000}),
+   historyComplete:learning?.homePerformance?.complete===true&&!learning.homePerformance?.pendingModules?.includes(key)&&!history.incomplete&&(history.complete===true||history.answers.length<5000)}),
    detailReady:true,inventoryLoaded:true,historyUnavailable:!learning||!!history.incomplete||!publishedComplete};
  }
  async function load(module,current=()=>true,partial=()=>{}){

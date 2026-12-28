@@ -217,7 +217,16 @@ function createHarness({ liveEntriesByPlacement = {} } = {}) {
 
     const input = JSON.parse(options.body);
     calls.push(input);
+    if (input.action === 'publish') {
+      await f.db.query('update public.curriculum_revision set revision=$1 where singleton',[catalog.revision]);
+    }
     let response = await f.handler(new Request(urlStr, options));
+    if (input.action === 'publish' && response.ok) {
+      const result = await response.clone().json();
+      catalog.revision = result.catalogRevision;
+      const paper = catalog.papers.find(p => p.id === result.entryId);
+      if (paper) paper.status = (await f.db.query('select status from public.curriculum_papers where id=$1',[paper.id])).rows[0].status;
+    }
     if (input.action === 'reserve' && response.ok) {
       const data = await response.json();
       c.slot = data.uploadId;
@@ -337,6 +346,11 @@ test('Content Studio switches cleanly between Single Paper and Batch Import and 
   assert.equal(fluidRows.length, 1);
   assert.match(textOf(fluidRows[0]), /fluid_2025/);
 
+  h.selectByName('batchFilterModule','math');
+  h.selectByName('batchFilterYear','2024 Batch A');
+  const blocked=all(h.host).find(el=>el.tag==='button' && el.textContent.startsWith('Upload & Publish Live'));
+  assert.equal(blocked.disabled,true,'a filter with no selected rows must never publish hidden rows');
+
   // Year filter across subjects: Model -> 1 row
   h.selectByName('batchFilterModule', '');
   h.selectByName('batchFilterYear', 'Model');
@@ -389,11 +403,7 @@ test('subject-specific Private Draft upload creates draft paper slot and validat
 });
 
 test('Upload & Publish Live creates new slot with PNG, syncs existing slot metadata, promotes draft slot, and recovers via Retry Publish after lost ack', async () => {
-  const h = createHarness({
-    liveEntriesByPlacement: {
-      sem1_math: [{ entryId: 'paper_math_2024', bucket: 'pastPaper', revision: 1, versionId: '00000000-0000-4000-8000-000000000001' }]
-    }
-  });
+  const h = createHarness();
   h.c.MoraContentStudio.open({ host: h.host });
   await settle(h.host, 'Choose a unit');
   h.click('Batch Import');
@@ -498,4 +508,63 @@ test('Sync Labels & Order updates outdated live slots without re-uploading packs
   assert.equal(h.calls.filter(x => x.action === 'publish').length, 1, 'Only the newly uploaded paper should publish; existing live slot gets metadata-only sync');
 
   h.c.MoraContentStudio.close();
+});
+
+test('a failed live publication scan prevents both upload and publication',async()=>{
+  const h=createHarness();
+  h.c.MoraContentStudio.open({host:h.host});
+  await settle(h.host,'Choose a unit');
+  h.click('Batch Import');
+  await settle(h.host,'Batch Import V2 Packages');
+  const fetch=h.c.fetch;
+  h.c.fetch=(url,opts)=>String(url).includes('content-delivery')?Promise.reject(Error('Offline')):fetch(url,opts);
+  await h.feedFolder([makeFile('pkgs/math/pack.json',makeSyntheticPack({subject:'math',year:'Model',idPrefix:'unavailable'}))]);
+  await settle(h.host,'Scanned 1 paper');
+  assert.match(textOf(h.host),/Publication status unavailable/);
+  assert.equal(h.writes.length,0);
+  for(const button of all(h.host).filter(x=>x.tag==='button'&&x.textContent.startsWith('Upload ')))
+    assert.equal(button.disabled,true);
+  h.c.MoraContentStudio.close();
+});
+
+test('a draft parent uses scoped lookup and a lost publish acknowledgement reuses the committed receipt', async()=>{
+  const h=createHarness();
+  const placement=h.catalog.placements.find(p=>p.id==='sem1_fluid');
+  placement.status='draft';
+  h.c.MoraContentStudio.open({host:h.host});
+  await settle(h.host,'Choose a unit');
+  h.click('Batch Import');
+  await settle(h.host,'Batch Import V2 Packages');
+  const fetch=h.c.fetch;
+  h.c.fetch=(url,opts)=>String(url).includes('content-delivery')&&String(url).includes('sem1_fluid')
+    ? Promise.resolve(Response.json({}, {status:404})) : fetch(url,opts);
+  await h.feedFolder([makeFile('pkgs/fluid/pack.json',makeSyntheticPack({subject:'fluid',year:'2023 Synthetic Retry',idPrefix:'retry_ack'}))]);
+  await settle(h.host,'Scanned 1 paper');
+  h.c.lose='publish';
+  h.click('Upload & Publish Live (1)');
+  await settle(h.host,'Batch finished: 1 of 1 published');
+  const sent=h.calls.filter(c=>c.action==='publish');
+  assert.equal(sent.length,2);
+  assert.deepEqual(sent[0].payload,sent[1].payload);
+  assert.ok(h.confirms.some(text=>text.includes('Also publish these draft folders')));
+  h.c.MoraContentStudio.close();
+});
+
+test('changed curriculum and changed live revision are both rejected before upload',async()=>{
+  for(const kind of ['catalog','live']){
+    const h=createHarness({liveEntriesByPlacement:{sem1_math:[{entryId:'paper_math_2024',bucket:'pastPaper',
+      revision:9,versionId:'00000000-0000-4000-8000-000000000009'}]}});
+    h.c.MoraContentStudio.open({host:h.host});
+    await settle(h.host,'Choose a unit');
+    h.click('Batch Import');
+    await settle(h.host,'Batch Import V2 Packages');
+    await h.feedFolder([makeFile('pkgs/math/pack.json',makeSyntheticPack({subject:'math',year:'2024 Batch A',idPrefix:'stale'}))]);
+    await settle(h.host,'Scanned 1 paper');
+    if(kind==='catalog')h.catalog.revision++;
+    h.click('Upload & Publish Live (1)');
+    await settle(h.host,kind==='catalog'?'Curriculum changed':'Publication changed since scan');
+    assert.equal(h.writes.length,0);
+    assert.equal(h.calls.some(c=>c.action==='publish'||c.action==='begin'),false);
+    h.c.MoraContentStudio.close();
+  }
 });

@@ -24,12 +24,9 @@
     }
   }
 
-  function isActiveExam() {
-    try {
-      return typeof state !== 'undefined' && state.screen === 'examQuiz';
-    } catch(e) {
-      return false;
-    }
+  function updateBlocked() {
+    return isActiveQuiz() || (typeof state !== 'undefined' &&
+      ['pending','failed'].includes(state.v2SaveStatus));
   }
 
   function show(el, display = 'flex') {
@@ -57,7 +54,12 @@
   let syncRetryTimer = null;
   let syncRetryDelay = 5000;
   let pendingNoticeShown = false;
-  async function syncPending() {
+  let syncFlight;
+  function syncPending() {
+    if (!syncFlight) syncFlight = runPendingSync().finally(() => { syncFlight = null; });
+    return syncFlight;
+  }
+  async function runPendingSync() {
     if (!window.MoraProgressOutbox) return;
     clearTimeout(syncRetryTimer);
     try {
@@ -150,7 +152,7 @@
   function syncUpdateBannerVisibility() {
     const banner = document.getElementById('updateBanner');
     if (!banner) return;
-    if (!waitingWorker || isActiveExam()) {
+    if (!waitingWorker || updateBlocked()) {
       hide(banner);
       return;
     }
@@ -160,11 +162,11 @@
 
   function showUpdateBanner(worker) {
     waitingWorker = worker;
-    if (isActiveExam()) {
+    if (updateBlocked()) {
       hide(document.getElementById('updateBanner'));
       if (updateBannerDelayTimer) return;
       updateBannerDelayTimer = setInterval(() => {
-        if (!isActiveExam()) {
+        if (!updateBlocked()) {
           clearInterval(updateBannerDelayTimer);
           updateBannerDelayTimer = null;
           showUpdateBanner(waitingWorker || worker);
@@ -179,8 +181,23 @@
     show(document.getElementById('updateBanner'));
   }
 
+  function finishUpdate() {
+    if (!refreshingForUpdate) return;
+    refreshingForUpdate = false;
+    if (!updateBlocked()) { window.location.reload(); return; }
+    const banner = document.getElementById('updateBanner');
+    if (banner) {
+      delete banner.dataset.tone;
+      const label = banner.querySelector('strong');
+      if (label) label.textContent = 'Update available';
+      const button = banner.querySelector('button');
+      if (button) button.disabled = false;
+    }
+    syncUpdateBannerVisibility();
+  }
+
   window.pwaApplyUpdate = async function() {
-    if (isActiveExam() || refreshingForUpdate) return;
+    if (updateBlocked() || refreshingForUpdate) return;
     let target = waitingWorker;
     if (!target && 'serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistration === 'function') {
       try {
@@ -189,6 +206,7 @@
         if (target) waitingWorker = target;
       } catch (_) {}
     }
+    if (updateBlocked() || refreshingForUpdate) return;
     refreshingForUpdate = true;
     const banner = document.getElementById('updateBanner');
     if (banner) {
@@ -206,7 +224,7 @@
         return;
       }
       setTimeout(() => {
-        if (refreshingForUpdate && !isActiveExam()) window.location.reload();
+        finishUpdate();
       }, 2500);
     } else {
       window.location.reload();
@@ -230,7 +248,7 @@
       });
     });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (refreshingForUpdate && !isActiveExam()) window.location.reload();
+      finishUpdate();
     });
   }
 

@@ -1237,7 +1237,13 @@ html:has(body[data-desktop-screen="enrollmentCatalog"]) {
   scroll-snap-type: y proximity;
   scroll-padding-top: 84px;
 }
-.modules-group { scroll-snap-align: start; scroll-margin-top: 84px; }
+.modules-group { scroll-snap-align: start; scroll-margin-top: 0; }
+html:has(body[data-desktop-screen]):has(dialog[open], [role="dialog"]:not([hidden]), .modal-overlay.open) {
+  scroll-snap-type: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(body[data-desktop-screen]) { scroll-snap-type: none; }
+}
 
 .modules-outline--orange { color:#f97316; background:#fff7ed; }
 .modules-outline--sky { color:#0284c7; background:#f0f9ff; }

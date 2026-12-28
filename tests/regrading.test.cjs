@@ -107,6 +107,101 @@ test('real migrations + real grader reject fabricated scores, privilege bypasses
  }finally{await db.close();}
 });
 
+test('offline V2 paper survives reconnect and a delayed grade, then ranks once using server answers',async()=>{
+ const {createHandler}=await import('../supabase/functions/offline-grade/core.mjs');
+ const db=await database(),call=sql(db),pub=randomUUID();
+ try{
+  await db.exec(`create table public.student_intakes(user_id uuid,batch smallint);
+    insert into public.student_intakes values ('${user}',25);
+    create table public.curriculum_placements(id text primary key,semester_id text,module_id text,status text);
+    insert into public.curriculum_placements values ('place','sem1','demo','published');
+    create function mora_private.uom_verification_status() returns jsonb language sql as $$select '{"verified":true}'::jsonb$$;`);
+  for(const file of ['20260926081440_v2_attempt_answer_links','20261122042537_v2_assisted_attempts',
+    '20261217143530_v2_mastery_nonblank','20261212150000_competitive_leaderboards','20261227192000_verified_competitive_leaderboards'])
+   await db.exec(read('supabase/migrations/'+file+'.sql'));
+  const board=(scope='batch',metric='overall')=>asRole(db,'authenticated',()=>
+   call('get_competitive_leaderboard',[scope,metric,scope==='semester'?'sem1':null,25]));
+  const questions=Array.from({length:10},(_,i)=>({...question,id:'offline_'+i}));
+  await asRole(db,'service_role',()=>call('register_grading_questions',['demo',
+   JSON.stringify(questions.map(question=>({versionId:pub,question})))]));
+  await db.query('insert into mora_private.content_published_versions values($1,$2)',[pub,'demo']);
+  const grade=createHandler({origins:['http://localhost'],authenticate:async()=>user,limit:async()=>{},
+   resolve:(m,refs)=>asRole(db,'service_role',()=>call('resolve_grading_questions',[m,JSON.stringify(refs)])),
+   save:(actor,op,summary)=>asRole(db,'service_role',()=>call('save_regraded_attempt',[actor,JSON.stringify(op),JSON.stringify(summary)]))});
+  let available=false;
+  const c={indexedDB:new (require('fake-indexeddb').IDBFactory)(),navigator:{onLine:false},TextEncoder,structuredClone,
+   Event,dispatchEvent(){},crypto:require('node:crypto').webcrypto,setTimeout,clearTimeout,getUserId:()=>user,
+   _learningSnapshotCache:null,_learningSnapshotRequest:0,
+   _sb:{rpc:async(name,{operation})=>({data:await asRole(db,'authenticated',()=>call(name,[JSON.stringify(operation)]))}),
+    functions:{invoke:async(name,{body})=>{
+     assert.equal(name,'offline-grade');
+     if(!available)return {error:Error('temporarily unavailable')};
+     const response=await grade(new Request('http://localhost/grade',{method:'POST',
+      headers:{Authorization:'Bearer synthetic',Origin:'http://localhost','Content-Type':'application/json'},body:JSON.stringify(body)}));
+     return {data:await response.json()};
+    }}}};
+  c.window=c;vm.createContext(c);
+  for(const file of ['js/question_runtime.js','js/app_v2_responses.js','js/app_progress_outbox.js','js/app_v2_attempt.js','js/app_regrading.js'])
+   vm.runInContext(read(file),c);
+  const auth=read('auth.js');
+  vm.runInContext(auth.slice(auth.indexOf('async function dbSendProgressOperation('),auth.indexOf('function v2AnswerRow(')),c);
+  const box=c.MoraProgressOutbox;
+  box.configure(c.dbSendProgressOperation,c.getUserId);
+  c.MoraRegrading.configure({outbox:()=>box,userId:c.getUserId});
+  const attempt=c.MoraV2Attempt.create({moduleKey:'demo',contentVersionId:pub,ownerId:user,questions,mode:'exam',fullPaper:true,
+   saveAnswer:c.dbSaveV2Answer,saveRegrade:c.MoraRegrading.published,enqueueBatch:box.enqueueBatch,
+   // Deliberately disagree with the actual answers to distinguish device and server scores.
+   saveSession:(key,ver,mode,summary,...rest)=>c.dbSaveV2Session(key,ver,mode,{...summary,automaticCorrect:10},...rest)});
+  questions.forEach((q,i)=>attempt.setAnswer(q.id,i<7?'A':'B'));
+  assert.equal(attempt.complete().summary.automaticCorrect,7);
+  await attempt.persist();
+  assert.equal(await box.flush(),false);
+  assert.equal((await box.pending(user)).length,12);
+  assert.equal((await board()).totalRanked,0);
+  c.navigator.onLine=true;
+  assert.equal(await box.flush(),false);
+  const pending=await box.pending(user);
+  assert.equal(pending.length,1);
+  assert.equal(pending[0].type,'regrade_attempt');
+  assert.equal(pending[0].payload.mode,'fullpaper');
+  assert.equal((await db.query('select client_automatic_correct from public.v2_quiz_sessions')).rows[0].client_automatic_correct,10);
+  assert.equal((await board()).viewerQuestions,0);
+  available=true;
+  assert.equal(await box.flush(),true);
+  assert.equal((await board()).viewer.accuracy,70);
+  assert.equal((await board('semester','paper')).viewer.questionsAnswered,10);
+  await box.enqueue(pending[0]);
+  assert.equal(await box.flush(),true);
+  assert.equal((await board()).viewer.quizzesCompleted,1);
+ }finally{await db.close();}
+});
+
+test('a paper beyond the grading body limit still commits personal progress before warning',async()=>{
+ const warnings=[],queued=[];
+ const c={TextEncoder,structuredClone,crypto:require('node:crypto').webcrypto,getUserId:()=>user,
+  showAuthToast:message=>warnings.push(message)};
+ c.window=c;vm.createContext(c);
+ for(const file of ['js/question_runtime.js','js/app_v2_responses.js','js/app_v2_attempt.js','js/app_regrading.js'])
+  vm.runInContext(read(file),c);
+ c.MoraRegrading.configure({userId:c.getUserId});
+ const auth=read('auth.js');
+ vm.runInContext(auth.slice(auth.indexOf('async function queueProgress('),auth.indexOf('function v2AnswerRow(')),c);
+ const questions=Array.from({length:420},(_,i)=>({id:'written_'+i,body:[],answer:{mode:'self_mark',value:null}}));
+ const attempt=c.MoraV2Attempt.create({moduleKey:'demo',contentVersionId:randomUUID(),ownerId:user,questions,
+  saveAnswer:c.dbSaveV2Answer,saveSession:c.dbSaveV2Session,saveRegrade:c.MoraRegrading.published,
+  enqueueBatch:async operations=>{assert.equal(warnings.length,0);queued.push(...operations);}});
+ c._learningSnapshotRequest=0;
+ questions.forEach(q=>attempt.setAnswer(q.id,'x'.repeat(10000)));
+ attempt.complete();
+ await attempt.persist();
+ await attempt.persist();
+ assert.equal(queued.filter(op=>op.type==='v2_answer').length,420);
+ assert.equal(queued.length,421);
+ assert.equal(queued.at(-1).type,'v2_session');
+ assert.equal(warnings.length,1);
+ assert.match(warnings[0],/too large for server grading/);
+});
+
 test('all synthetic automatic modes agree with shared grading; manual work remains separate',async()=>{
  await import('../supabase/functions/offline-grade/core.mjs');
  const questions=JSON.parse(read('examples/synthetic/preview.json')).questions;

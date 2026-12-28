@@ -97,3 +97,14 @@ test('a failed subject keeps its order without blocking other subjects or export
   assert.equal((await box.pending('A')).length,2);
   assert.equal((await box.pending('B')).length,1);
 });
+
+test('an interrupted attempt never leaves partial receipts and retry is idempotent',async()=>{
+  const box=harness();
+  await box.enqueue(op('existing'));
+  await assert.rejects(box.enqueueBatch([op('one'),op('two'),{...op('existing'),payload:{}}]),/Conflicting/);
+  await assert.rejects(box.enqueueBatch([op('one'),op('two','B')]),/owner/);
+  assert.deepEqual((await box.pending('A')).map(x=>x.operationId),['existing']);
+  await box.enqueueBatch([op('one'),op('two')]);
+  await box.enqueueBatch([op('one'),op('two')]);
+  assert.equal((await box.pending('A')).length,3);
+});
