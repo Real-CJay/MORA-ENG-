@@ -1283,9 +1283,10 @@ async function dbLoadDifficultyOverrides(moduleKey) {
   if (_difficultyOverridesInFlight.has(key)) return _difficultyOverridesInFlight.get(key);
   const promise = (async () => {
     try {
-      const { data, error } = await dbRun('load difficulty overrides', () =>
-        _sb.from('question_difficulty_overrides').select('question_id,is_hard').eq('module_key', key)
-      );
+      const { data, error } = await _sb
+        .from('question_difficulty_overrides')
+        .select('question_id,is_hard')
+        .eq('module_key', key);
       if (error || !Array.isArray(data)) return getDifficultyOverrides(key);
       const next = new Map();
       for (const row of data) {

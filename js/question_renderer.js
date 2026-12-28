@@ -289,12 +289,36 @@ export function renderCodeBlock(block, options = {}, context = null) {
   return wrapper;
 }
 
-function renderTableBlock(block, parent) {
+function createExpandRefButton(label, onClick) {
+  const btn = createEl('button', 'mq-expand-btn');
+  btn.type = 'button';
+  btn.setAttribute('aria-label', label);
+  btn.title = label;
+  btn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+  btn.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    onClick();
+  });
+  return btn;
+}
+
+function renderTableBlock(block, parent, options = {}) {
   const rows = Array.isArray(block?.rows) ? block.rows : [];
   const scroll = createEl('div', 'mq-table-scroll');
   const table = createEl('table', 'mq-table mora-math-scope');
   const useHeader = Boolean(block?.header) && rows.length > 0;
   const bodyRows = useHeader ? rows.slice(1) : rows;
+
+  if (options?.studyPlayer && options?.role !== 'stimulus') {
+    const bar = createEl('div', 'mq-table-bar');
+    bar.appendChild(createExpandRefButton('Expand table', () => {
+      if (typeof window !== 'undefined' && typeof window.openReferenceViewer === 'function') {
+        window.openReferenceViewer(scroll, 'Table');
+      }
+    }));
+    scroll.appendChild(bar);
+  }
 
   if (useHeader) {
     const thead = document.createElement('thead');
@@ -325,7 +349,7 @@ function renderTableBlock(block, parent) {
   renderTextMathIfAvailable(table);
 }
 
-const PLAYGROUND_ASSET_VERSION = '318';
+const PLAYGROUND_ASSET_VERSION = '319';
 let playgroundsBundlePromise = null;
 function loadClassicScript(src) {
   return new Promise((resolve, reject) => {
@@ -474,7 +498,7 @@ export function renderBlock(block, parent, context = {}, options = {}) {
   } else if (type === 'code') {
     parent.appendChild(renderCodeBlock(block, options, context));
   } else if (type === 'table') {
-    renderTableBlock(block, parent);
+    renderTableBlock(block, parent, options);
   } else if (type === 'playground') {
     renderPlaygroundBlock(block, parent, context, options);
   } else {
@@ -2118,8 +2142,15 @@ function renderStimulus(question, root, context, options = {}) {
     const title = createEl('h3', 'mq-stimulus-title', titleText);
     titleWrap.append(iconWrap, title);
     header.appendChild(titleWrap);
+    const rightWrap = createEl('div', 'mq-stimulus-header-right');
     const code = options.metaBar?.subjectCode || context?.subjectCode || '';
-    if (code) header.appendChild(createEl('span', 'mq-stimulus-code', code));
+    if (code) rightWrap.appendChild(createEl('span', 'mq-stimulus-code', code));
+    rightWrap.appendChild(createExpandRefButton('Expand reference', () => {
+      if (typeof window !== 'undefined' && typeof window.openReferenceViewer === 'function') {
+        window.openReferenceViewer(section, titleText);
+      }
+    }));
+    header.appendChild(rightWrap);
     section.appendChild(header);
   } else {
     const title = createEl('h3', 'mq-stimulus-title', titleText);

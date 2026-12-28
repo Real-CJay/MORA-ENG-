@@ -89,7 +89,10 @@ test('published module path uses verified counts, authored year and existing ent
   assert.equal(new Set(Array.from(path.papers,paper=>paper.key)).size,2);
   assert(path.papers.some(paper=>String(paper.year).includes('2025')));
   assert.match(path.papers[0].actions,/data-remote-entry="[^" ]+" data-remote-bucket="pastPaper"/);
-  assert.match(path.archiveActions,/data-remote-view="papers"/);
+  assert.equal(path.archiveActions,'');
+  h.ctx.window.MoraPublishedCache={};
+  assert.equal(h.ctx.renderRemoteSubjectHome(),'synthetic path');
+  assert.match(path.papers[0].actions,/data-remote-download="[^" ]+" data-remote-bucket="pastPaper"/);
 });
 test('mixed published practice and exams keep each selected question on its verified source version',async()=>{
   for(const [mode,offline] of [['practice',false],['exam',true]]){

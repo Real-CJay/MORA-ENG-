@@ -256,3 +256,45 @@ test('StudyPathView mounts standalone Mod 1 card, morphing Exam Archives split, 
     dom.window.close();
   }
 });
+
+test('v319 polish: Home 5-slot topic window, dynamic Mixed Practice header, 100-question cap, table expand button, and dock Save offline', () => {
+  // 1. Home 5-slot window: 1 before recent, recent, 2 after recent + Mixed practice = 5 slots
+  const dom = new JSDOM('<div id="app"></div>');
+  try {
+    dom.window.matchMedia = () => ({ matches: true, addEventListener() {} });
+    dom.window.requestAnimationFrame = fn => dom.window.setTimeout(fn, 0);
+    dom.window.cancelAnimationFrame = id => dom.window.clearTimeout(id);
+    const ctx = { window: dom.window, document: dom.window.document, Promise };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/app_home_model.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/app_desktop_home.js'), 'utf8'), ctx);
+    const topics = Array.from({ length: 8 }, (_, i) => ({ key: 'u' + (i + 1), unitKey: i + 1, label: 'Topic ' + (i + 1), completed: i < 3 }));
+    const data = {
+      ownerKey: 's1', signedIn: true, name: 'Synthetic', answered: 20, accuracy: 80, streak: 2,
+      semesterStatus: 'ready', semesterCount: 1, sessions: [],
+      modules: [{ key: 'materials', label: 'Materials Science', semesterLabels: ['Semester 1'], inventoryLoaded: true, detailReady: true, topics, featuredKey: 'u4', coverage: { attempted: 10, total: 80, percent: 13 } }]
+    };
+    const app = dom.window.document.getElementById('app');
+    ctx.window.MoraDesktopHome.mount(app, ctx.window.MoraDesktopHome.render(data));
+    const keys = Array.from(app.querySelectorAll('[data-home-topic]'), el => el.dataset.homeTopic);
+    assert.deepEqual(keys, ['u3', 'u4', 'u5', 'u6', 'mixed'], 'Home must show 5 slots: [1 before, recent, 2 after, mixed]');
+  } finally {
+    dom.window.close();
+  }
+
+  // 2. Mixed Practice modal cleanup + 100-question cap + Exam Archives dock offline button + dynamic Mixed header
+  const appSrc = fs.readFileSync(path.join(ROOT, 'quiz_app.js'), 'utf8');
+  assert.match(appSrc, /const MIXED_MAX_QUESTIONS=100;/);
+  assert.doesNotMatch(appSrc, /All paper actions and downloads/, 'Floating All paper actions pill must be removed');
+  assert.match(appSrc, /function renderPaperDockActions\(/);
+  assert.match(appSrc, /function resolveV2SessionTitle\(/);
+  assert.match(appSrc, /window\.openReferenceViewer\s*=/);
+  const setupSlice = appSrc.slice(appSrc.indexOf('function openStudyPathSetup()'), appSrc.indexOf('document.addEventListener(\'click\',event=>{', appSrc.indexOf('function openStudyPathSetup()')));
+  assert.doesNotMatch(setupSlice, /mora-setup-pill\b/, 'Module pill must be removed from Mixed Practice modal header');
+  assert.doesNotMatch(setupSlice, /data-setup-sub/, 'Available-count subtext must be removed from Mixed Practice modal header');
+
+  // 3. Renderer adds Expand button to stimuli and standalone tables
+  const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/question_renderer.js'), 'utf8');
+  assert.match(rendererSrc, /createExpandRefButton\('Expand reference'/);
+  assert.match(rendererSrc, /createExpandRefButton\('Expand table'/);
+});

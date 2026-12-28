@@ -23,6 +23,12 @@
   const bolt='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z" fill="currentColor"/></svg>';
   const icon=m=>window.MoraEnrollmentCatalog?.moduleIcon(m.key,m.label)||exploreArt;
   const merged=m=>({...m,...details.get(m.key)});
+  function previewWindow(topics,featuredKey){
+    if(!Array.isArray(topics)||topics.length<=4)return topics||[];
+    const idx=Math.max(0,topics.findIndex(t=>t.key===featuredKey));
+    const start=Math.max(0,Math.min(topics.length-4,idx-1));
+    return topics.slice(start,start+4);
+  }
   function prepareAssets(){
     if(assetsState!=='idle')return;
     if(!document.fonts||!window.Image){assetsState='ready';return;}
@@ -162,13 +168,14 @@
     const [color,ink,tint,border='#C7D2FE',bar=color,button=ink]=window.MoraDesktopUI?.moduleTheme(module.key,module.label)||module.palette||['#3B5BFF','#253ECC','#EEF2FF'];
     const c=module.coverage, loading=loads.get(module.key)==='loading', failed=loads.get(module.key)==='error';
     const offline=window.navigator?.onLine===false;
-    const topics=module.topics||[], chosen=topicChoices.get(module.key)||module.featuredKey||topics[0]?.key;
+    const topics=module.topics||[], preview=previewWindow(topics,module.featuredKey);
+    const rawChosen=topicChoices.get(module.key)||module.featuredKey||preview[0]?.key||topics[0]?.key;
+    const chosen=(rawChosen==='mixed'||preview.some(t=>t.key===rawChosen))?rawChosen:(module.featuredKey||preview[0]?.key||topics[0]?.key);
     const topic=topics.find(t=>t.key===chosen), mixed=chosen==='mixed';
     const unitNumber=Number(topic?.unitKey);
     const topicNumber=topic?(Number.isInteger(unitNumber)&&unitNumber>0?unitNumber:topics.indexOf(topic)+1):null;
     const semesters=module.semesterLabels?.length?module.semesterLabels.join(', '):'Semester unavailable';
     const context=[semesters,mixed?'Mixed practice':topicNumber?'Topic '+topicNumber:''].filter(Boolean).map(escape).join(' <b aria-hidden="true">·</b> ');
-    const preview=topics;
     const rows=preview.map(t=>'<button type="button" data-home-topic="'+escape(t.key)+'" aria-pressed="'+(chosen===t.key)+'">'+topicPlatform(chosen===t.key)+'<span class="home-topic-label">'+escape(t.label)+'</span><i aria-label="'+(t.completed?'All questions attempted':'Available')+'">'+(t.completed?'✓':'')+'</i></button>').join('')+
       (topics.length?'<button type="button" data-home-topic="mixed" aria-pressed="'+mixed+'">'+topicPlatform(mixed)+'<span class="home-topic-label">Mixed practice</span><i aria-hidden="true"></i></button>':'');
     const displayCoverage = c || (!loading && !offline && !failed && !module.historyUnavailable && Number.isFinite(module.questionCount)
@@ -261,12 +268,15 @@
       const [color, ink, tint, border = '#C7D2FE', bar = color, button = ink] =
         ui?.moduleTheme(m.key, m.label) || m.palette || ['#3B5BFF', '#253ECC', '#EEF2FF'];
       const topics = m.topics || [];
-      const chosen = topicChoices.get(m.key) || m.featuredKey || topics[0]?.key || '';
+      const preview = previewWindow(topics, m.featuredKey);
+      const rawChosen = topicChoices.get(m.key) || m.featuredKey || preview[0]?.key || topics[0]?.key || '';
+      const chosen = (rawChosen === 'mixed' || preview.some(t => t.key === rawChosen))
+        ? rawChosen
+        : (m.featuredKey || preview[0]?.key || topics[0]?.key || '');
       const topic = topics.find(t => t.key === chosen);
       const mixed = chosen === 'mixed';
       const unitNumber = Number(topic?.unitKey);
       const topicNumber = topic ? (Number.isInteger(unitNumber) && unitNumber > 0 ? unitNumber : topics.indexOf(topic) + 1) : null;
-      const preview = topics;
       const c = m.coverage;
       return {
         key: m.key,
@@ -416,7 +426,7 @@
     if (guestLandingPromise) return guestLandingPromise;
     guestLandingPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/landing.min.js?v=318';
+      script.src = '/vendor/react-question/landing.min.js?v=319';
       script.async = true;
       script.onload = () => {
         if (window.MoraLanding?.mount) resolve(window.MoraLanding);
