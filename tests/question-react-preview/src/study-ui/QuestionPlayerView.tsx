@@ -451,6 +451,42 @@ function FlagIcon({ filled = false, waving = false }: { filled?: boolean; waving
   );
 }
 
+function AdminHardButton({
+  questionId,
+  isHard,
+  pending,
+  disabled,
+  onToggle
+}: {
+  questionId: string;
+  isHard: boolean;
+  pending?: boolean;
+  disabled?: boolean;
+  onToggle?: (qId: string) => void;
+}) {
+  if (!questionId || !onToggle) return null;
+  return (
+    <button
+      type="button"
+      className={`mora-admin-hard-btn${isHard ? ' is-hard' : ''}`}
+      data-admin-hard-toggle={questionId}
+      aria-pressed={isHard}
+      disabled={Boolean(disabled || pending)}
+      title={isHard ? 'Admin: remove Hard tag (set to Normal)' : 'Admin: mark question as Hard'}
+      onClick={() => onToggle(questionId)}
+    >
+      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        {isHard ? (
+          <path d="M3.5 8.5 6.5 11.5 12.5 4.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+        ) : (
+          <path d="M8.5 2 3.5 9h4l-.5 5 5.5-7h-4L8.5 2Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+        )}
+      </svg>
+      <span>{pending ? 'Saving…' : isHard ? 'Hard' : 'Mark Hard'}</span>
+    </button>
+  );
+}
+
 function AnimatedFlagButton({
   id,
   className = '',
@@ -1383,6 +1419,9 @@ export interface LegacyPracticePlayerProps {
   unitClass: string;
   yearTag: string;
   isHard: boolean;
+  adminCanTagHard?: boolean;
+  adminHardPending?: boolean;
+  onToggleAdminHard?: (questionId: string) => void;
   prevAnswer: { correct: boolean; html: string } | null;
   hasFigure: boolean;
   hasBlockBody: boolean;
@@ -1440,7 +1479,11 @@ export interface V2PlayerProps {
   marks?: string;
   unitTag?: string;
   yearTag?: string;
+  questionId?: string;
   isHard?: boolean;
+  adminCanTagHard?: boolean;
+  adminHardPending?: boolean;
+  onToggleAdminHard?: (questionId: string) => void;
   isExam: boolean;
   displayNum: number;
   displayTotal: number;
@@ -1539,6 +1582,9 @@ export interface LegacyExamPlayerProps {
   flagsEnabled: boolean;
   flaggedOnlyMode?: boolean;
   questionMapItems?: QuestionMapItem[];
+  adminCanTagHard?: boolean;
+  adminHardPendingIds?: string[];
+  onToggleAdminHard?: (questionId: string) => void;
   questions: LegacyExamQuestionItem[];
   onExit?: () => void;
   onTogglePause: () => void;
@@ -1557,6 +1603,8 @@ export interface ExamMetaPatch {
   totalAnswered: number;
   pagesMeta: LegacyExamPageMeta[];
   flaggedMap?: Record<string, boolean>;
+  hardMap?: Record<string, boolean>;
+  adminHardPendingIds?: string[];
   questionMapItems?: QuestionMapItem[];
 }
 
@@ -1582,6 +1630,8 @@ export interface QuestionPlayerHandle {
     showNext?: boolean;
     showFinish?: boolean;
     verdict?: 'correct' | 'wrong' | null;
+    isHard?: boolean;
+    adminHardPending?: boolean;
   }): boolean;
 }
 
@@ -1615,6 +1665,8 @@ export const QuestionPlayerView = function QuestionPlayerView({
     showNext?: boolean;
     showFinish?: boolean;
     verdict?: 'correct' | 'wrong' | null;
+    isHard?: boolean;
+    adminHardPending?: boolean;
   } | null>(null);
 
   const guideHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -1645,6 +1697,22 @@ export const QuestionPlayerView = function QuestionPlayerView({
   const hintDefaultTotal = props.kind === 'legacy-practice' || props.kind === 'v2' ? (props.hintTotal ?? 3) : 0;
   const hintState = useHintButtonState(props.kind === 'legacy-practice' ? legacyKey : v2CheckKey, hintDefaultTotal);
   const v2HostFlagSlot = useV2HostFlagSlot(v2CheckKey);
+  const v2EffectiveHard = props.kind === 'v2' ? (v2Override?.isHard ?? Boolean(props.isHard)) : false;
+
+  useEffect(() => {
+    if (!v2HostFlagSlot) return;
+    const badges = v2HostFlagSlot.parentElement?.querySelector('.mora-practice-q-badges');
+    if (!badges) return;
+    const existing = badges.querySelector('.mora-player-tag-hard');
+    if (v2EffectiveHard && !existing) {
+      const span = document.createElement('span');
+      span.className = 'mora-player-tag mora-player-tag-hard';
+      span.textContent = 'Hard';
+      badges.appendChild(span);
+    } else if (!v2EffectiveHard && existing) {
+      existing.remove();
+    }
+  }, [v2HostFlagSlot, v2EffectiveHard]);
 
   const prevLegacyStateRef = useRef<{ key: string; answered: boolean }>({
     key: legacyKey,
@@ -1906,16 +1974,27 @@ export const QuestionPlayerView = function QuestionPlayerView({
                         />
                       )}
                     </div>
-                    {props.flagsEnabled && (
-                      <AnimatedFlagButton
-                        id={`flag-${props.questionId}`}
-                        flagged={props.flagged}
-                        disabled={paused}
-                        ariaLabel={props.flagged ? 'Remove flag' : 'Flag question for review'}
-                        title={props.flagged ? 'Remove flag' : 'Flag question for review'}
-                        onToggle={() => props.onToggleFlag(props.questionId)}
-                      />
-                    )}
+                    <div className="mora-player-actions-right">
+                      {props.adminCanTagHard && (
+                        <AdminHardButton
+                          questionId={props.questionId}
+                          isHard={props.isHard}
+                          pending={props.adminHardPending}
+                          disabled={paused}
+                          onToggle={props.onToggleAdminHard}
+                        />
+                      )}
+                      {props.flagsEnabled && (
+                        <AnimatedFlagButton
+                          id={`flag-${props.questionId}`}
+                          flagged={props.flagged}
+                          disabled={paused}
+                          ariaLabel={props.flagged ? 'Remove flag' : 'Flag question for review'}
+                          title={props.flagged ? 'Remove flag' : 'Flag question for review'}
+                          onToggle={() => props.onToggleFlag(props.questionId)}
+                        />
+                      )}
+                    </div>
                   </div>
                   <MemoHtml
                     key={`body-${props.questionKey}`}
@@ -2115,6 +2194,8 @@ export const QuestionPlayerView = function QuestionPlayerView({
     const showFinish = isExam ? isLast || paused : answered && isLast;
     const showCheck = !isExam && !answered;
     const currentFlagged = v2Override?.currentFlagged ?? props.currentFlagged;
+    const currentIsHard = v2Override?.isHard ?? Boolean(props.isHard);
+    const currentAdminHardPending = v2Override?.adminHardPending ?? Boolean(props.adminHardPending);
     const v2Verdict = !isExam && answered ? v2Override?.verdict ?? undefined : undefined;
     const calmPalette = resolveCalmModulePalette(props.subjectCode, props.subjectLabel, props.accentColor, props.surfaceColor);
     const selectPalette = resolveModuleSelectionPalette(props.subjectCode, props.subjectLabel);
@@ -2203,22 +2284,19 @@ export const QuestionPlayerView = function QuestionPlayerView({
                 ) : null}
                 {props.unitTag && <span className="mora-player-tag mora-player-tag-unit">{props.unitTag}</span>}
                 {props.yearTag && <span className="mora-player-tag mora-player-tag-year">{props.yearTag}</span>}
-                {props.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
+                {currentIsHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
               </div>
-              {props.flagsEnabled && !v2HostFlagSlot && (
-                <AnimatedFlagButton
-                  id="v2-flag-current"
-                  flagged={currentFlagged}
-                  disabled={paused}
-                  dataFlagQuestion={currentIndex}
-                  ariaLabel="Flag question for review"
-                  title={currentFlagged ? 'Remove flag' : 'Flag question for review'}
-                  onToggle={() => props.onToggleFlag(currentIndex)}
-                />
-              )}
-            </div>
-            {props.flagsEnabled && v2HostFlagSlot
-              ? createPortal(
+              <div className="mora-player-actions-right">
+                {props.adminCanTagHard && props.questionId && !v2HostFlagSlot && (
+                  <AdminHardButton
+                    questionId={props.questionId}
+                    isHard={currentIsHard}
+                    pending={currentAdminHardPending}
+                    disabled={paused}
+                    onToggle={props.onToggleAdminHard}
+                  />
+                )}
+                {props.flagsEnabled && !v2HostFlagSlot && (
                   <AnimatedFlagButton
                     id="v2-flag-current"
                     flagged={currentFlagged}
@@ -2227,7 +2305,34 @@ export const QuestionPlayerView = function QuestionPlayerView({
                     ariaLabel="Flag question for review"
                     title={currentFlagged ? 'Remove flag' : 'Flag question for review'}
                     onToggle={() => props.onToggleFlag(currentIndex)}
-                  />,
+                  />
+                )}
+              </div>
+            </div>
+            {v2HostFlagSlot && ((props.adminCanTagHard && props.questionId) || props.flagsEnabled)
+              ? createPortal(
+                  <div className="mora-player-actions-right">
+                    {props.adminCanTagHard && props.questionId && (
+                      <AdminHardButton
+                        questionId={props.questionId}
+                        isHard={currentIsHard}
+                        pending={currentAdminHardPending}
+                        disabled={paused}
+                        onToggle={props.onToggleAdminHard}
+                      />
+                    )}
+                    {props.flagsEnabled && (
+                      <AnimatedFlagButton
+                        id="v2-flag-current"
+                        flagged={currentFlagged}
+                        disabled={paused}
+                        dataFlagQuestion={currentIndex}
+                        ariaLabel="Flag question for review"
+                        title={currentFlagged ? 'Remove flag' : 'Flag question for review'}
+                        onToggle={() => props.onToggleFlag(currentIndex)}
+                      />
+                    )}
+                  </div>,
                   v2HostFlagSlot
                 )
               : null}
@@ -2395,17 +2500,34 @@ function ExamModeView({
             ) : null}
             {q.unitTag && <span className={`mora-player-tag mora-player-tag-unit${q.unitClass ? ` ${q.unitClass}` : ''}`}>{q.unitTag}</span>}
             {q.year && <span className="mora-player-tag mora-player-tag-year">{q.year}</span>}
-            {q.isHard && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
+            {(metaOverride?.hardMap && Object.prototype.hasOwnProperty.call(metaOverride.hardMap, q.id)
+              ? Boolean(metaOverride.hardMap[q.id])
+              : q.isHard) && <span className="mora-player-tag mora-player-tag-hard">Hard</span>}
           </div>
-          {props.flagsEnabled && (
-            <AnimatedFlagButton
-              id={`eflag-${q.id}`}
-              className="mora-exam-flag-btn"
-              flagged={isFlagged}
-              disabled={paused}
-              onToggle={() => props.onToggleFlag(q.id)}
-            />
-          )}
+          <div className="mora-player-actions-right">
+            {props.adminCanTagHard && (
+              <AdminHardButton
+                questionId={q.id}
+                isHard={
+                  metaOverride?.hardMap && Object.prototype.hasOwnProperty.call(metaOverride.hardMap, q.id)
+                    ? Boolean(metaOverride.hardMap[q.id])
+                    : q.isHard
+                }
+                pending={(metaOverride?.adminHardPendingIds ?? props.adminHardPendingIds ?? []).includes(q.id)}
+                disabled={paused}
+                onToggle={props.onToggleAdminHard}
+              />
+            )}
+            {props.flagsEnabled && (
+              <AnimatedFlagButton
+                id={`eflag-${q.id}`}
+                className="mora-exam-flag-btn"
+                flagged={isFlagged}
+                disabled={paused}
+                onToggle={() => props.onToggleFlag(q.id)}
+              />
+            )}
+          </div>
         </div>
 
         {props.isV2 ? (

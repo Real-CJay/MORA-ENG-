@@ -361,7 +361,7 @@
     },
     "runtime-regression": {
       "revision": 1,
-      "paths": ["js/app_directory_data.js", "tests/v317-regression.test.cjs", "quiz_app.js", "auth.js", "js/app_helpers.js", "js/app_quiz_utils.js", "tests/runtime.test.cjs", "tests/security.test.cjs"],
+      "paths": ["js/app_directory_data.js", "tests/v317-regression.test.cjs", "tests/mixed-practice-and-difficulty.test.cjs", "quiz_app.js", "auth.js", "js/app_helpers.js", "js/app_quiz_utils.js", "tests/runtime.test.cjs", "tests/security.test.cjs"],
       "tests": ["runtime"]
     },
     "release-readiness": {
@@ -427,6 +427,7 @@
         "supabase/migrations/*_electrical_blue_and_purge_legacy_flags.sql",
         "supabase/migrations/*_competitive_leaderboards.sql",
         "supabase/migrations/*_student_reports.sql",
+        "supabase/migrations/*_question_difficulty_overrides.sql",
         "vendor/supabase-js@2.115.0/*",
         "supabase/functions/send-email/*",
         "supabase/functions/verify-uom/*",

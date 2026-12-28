@@ -80,11 +80,16 @@ test('module path preserves batch identity, switches modes and restores selectio
   app.querySelector('[data-path-mode=mastery]').click();
   const mastery=app.querySelector('[data-path-pane=mastery]');
   assert.equal(mastery.querySelector('.mora-path-dock').hidden,true);
-  assert.equal(mastery.querySelectorAll('.mora-path-node').length,2);
-  mastery.querySelector('.mora-path-custom button').click();
-  assert.equal(mastery.querySelector('.mora-path-dock').hidden,false);
-  assert.equal(mastery.querySelector('.mora-path-dock h3').textContent,'Mixed practice');
-  assert.equal(f.c.document.activeElement.textContent,'Set up quiz');
+  assert.equal(mastery.querySelectorAll('.mora-path-node').length,1,'Topic Mastery omits legacy bottom mixed platform');
+  assert.equal(mastery.querySelector('.mora-path-custom'),null,'No legacy .mora-path-custom platform at bottom');
+  const mixedCard=app.querySelector('.mora-mixed-card[data-study-path-start="setup"]');
+  assert.ok(mixedCard,'Standalone Mod 1 Mixed Practice card renders below module info card');
+  assert.match(mixedCard.textContent,/Mixed Practice/);
+  app.querySelector('[data-path-mode=archives]').click();
+  assert.equal(app.querySelector('.mora-path-modes--morph').classList.contains('is-archives'),true);
+  app.querySelector('[data-archive-sub=target]').click();
+  assert.equal(app.querySelector('[data-path-pane=targetArchives]').hidden,false);
+  assert.equal(app.querySelector('[data-path-pane=archives]').hidden,true);
  }finally{f.dom.window.close()}
 });
 test('study path combines existing unit assignments and filters sources without extracting bundled papers',()=>{

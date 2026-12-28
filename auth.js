@@ -1227,6 +1227,116 @@ async function dbSaveAppSetting(key, value) {
 }
 window.dbSaveAppSetting = dbSaveAppSetting;
 
+// ── Question Difficulty Overrides (Admin live Hard/Normal tagging) ───────────
+const _difficultyOverridesCache = Object.create(null);
+const _difficultyOverridesInFlight = new Map();
+const DIFFICULTY_CACHE_PREFIX = 'mora_difficulty_overrides_v1_';
+
+function _readLocalDifficultyOverrides(moduleKey) {
+  const map = new Map();
+  if (!moduleKey) return map;
+  try {
+    const raw = localStorage.getItem(DIFFICULTY_CACHE_PREFIX + moduleKey);
+    if (!raw) return map;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      for (const [qId, val] of Object.entries(parsed)) {
+        if (typeof val === 'boolean') map.set(qId, val);
+      }
+    }
+  } catch (_) {}
+  return map;
+}
+
+function _writeLocalDifficultyOverrides(moduleKey, map) {
+  if (!moduleKey || !(map instanceof Map)) return;
+  try {
+    const obj = Object.create(null);
+    for (const [qId, val] of map.entries()) obj[qId] = Boolean(val);
+    localStorage.setItem(DIFFICULTY_CACHE_PREFIX + moduleKey, JSON.stringify(obj));
+  } catch (_) {}
+}
+
+function getDifficultyOverrides(moduleKey) {
+  if (!moduleKey) return new Map();
+  if (!Object.hasOwn(_difficultyOverridesCache, moduleKey)) {
+    _difficultyOverridesCache[moduleKey] = _readLocalDifficultyOverrides(moduleKey);
+  }
+  return _difficultyOverridesCache[moduleKey];
+}
+
+function isQuestionHardEffective(moduleKey, question, fallbackBucket = '') {
+  const qId = question?.id;
+  if (moduleKey && qId) {
+    const overrides = getDifficultyOverrides(moduleKey);
+    if (overrides.has(qId)) return Boolean(overrides.get(qId));
+  }
+  return Boolean(question?.hard === true || question?.difficulty === 'hard' || fallbackBucket === 'targetHard');
+}
+
+async function dbLoadDifficultyOverrides(moduleKey) {
+  const key = String(moduleKey || '').trim();
+  if (!key) return new Map();
+  const cached = getDifficultyOverrides(key);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return cached;
+  if (typeof _sb === 'undefined' || !_sb) return cached;
+  if (_difficultyOverridesInFlight.has(key)) return _difficultyOverridesInFlight.get(key);
+  const promise = (async () => {
+    try {
+      const { data, error } = await dbRun('load difficulty overrides', () =>
+        _sb.from('question_difficulty_overrides').select('question_id,is_hard').eq('module_key', key)
+      );
+      if (error || !Array.isArray(data)) return getDifficultyOverrides(key);
+      const next = new Map();
+      for (const row of data) {
+        if (row && typeof row.question_id === 'string' && typeof row.is_hard === 'boolean') {
+          next.set(row.question_id, row.is_hard);
+        }
+      }
+      _difficultyOverridesCache[key] = next;
+      _writeLocalDifficultyOverrides(key, next);
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('mora-difficulty-changed', { detail: { moduleKey: key } }));
+      }
+      return next;
+    } catch (_) {
+      return getDifficultyOverrides(key);
+    } finally {
+      _difficultyOverridesInFlight.delete(key);
+    }
+  })();
+  _difficultyOverridesInFlight.set(key, promise);
+  return promise;
+}
+
+async function dbSetQuestionDifficulty(moduleKey, questionId, isHard) {
+  const key = String(moduleKey || '').trim();
+  const qId = String(questionId || '').trim();
+  const nextHard = Boolean(isHard);
+  if (!key || !qId) throw new Error('INVALID_DIFFICULTY_TARGET');
+  if (typeof isAdmin !== 'function' || !isAdmin()) throw new Error('ADMIN_REQUIRED');
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('OFFLINE_DIFFICULTY_UPDATE');
+  if (typeof _sb === 'undefined' || !_sb) throw new Error('SUPABASE_UNAVAILABLE');
+  const { data, error } = await _sb.rpc('set_question_difficulty', {
+    p_module_key: key,
+    p_question_id: qId,
+    p_is_hard: nextHard
+  });
+  if (error) throw error;
+  const map = getDifficultyOverrides(key);
+  map.set(qId, nextHard);
+  _writeLocalDifficultyOverrides(key, map);
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('mora-difficulty-changed', { detail: { moduleKey: key, questionId: qId, isHard: nextHard } }));
+  }
+  return data || { moduleKey: key, questionId: qId, isHard: nextHard };
+}
+
+window.getDifficultyOverrides = getDifficultyOverrides;
+window.isQuestionHardEffective = isQuestionHardEffective;
+window.dbLoadDifficultyOverrides = dbLoadDifficultyOverrides;
+window.dbSetQuestionDifficulty = dbSetQuestionDifficulty;
+
 // ── Admin DB functions ────────────────────────────────────────────────────────
 
 async function dbAdminOverview() {

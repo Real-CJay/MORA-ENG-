@@ -3155,8 +3155,8 @@ function commitStudyMenu(app, layout, html, animateView = false) {
         script.addEventListener('error', done, { once: true });
         document.head.append(script);
       });
-      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=317'))
-        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=317') : undefined)
+      return (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=318'))
+        .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/modules.min.js?v=318') : undefined)
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
@@ -3577,6 +3577,72 @@ function jumpToQuestionFromMap(index) {
   else goToLegacyQuestion(index);
 }
 
+const _adminHardPending = new Set();
+
+function isEffectiveQuestionHard(q, entry = null) {
+  if (!q) return false;
+  const fallbackBucket = entry?.scope?.bucket || entry?.bucket || '';
+  if (typeof window !== 'undefined' && typeof window.isQuestionHardEffective === 'function') {
+    return window.isQuestionHardEffective(state.currentSubject, q, fallbackBucket);
+  }
+  return Boolean(q.hard === true || q.difficulty === 'hard' || fallbackBucket === 'targetHard');
+}
+
+async function toggleAdminQuestionHard(questionId) {
+  const qId = String(questionId || '').trim();
+  const moduleKey = state.currentSubject;
+  if (!qId || !moduleKey || typeof isAdmin !== 'function' || !isAdmin()) return;
+  if (_adminHardPending.has(qId)) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (typeof showAuthToast === 'function') showAuthToast('Connect to the internet to update question difficulty.', 'warning');
+    return;
+  }
+  const q = (state.questions || []).find(item => item?.id === qId) || null;
+  const qEntry = q ? (state.v2Entry?.entryFor?.(q) || state.v2Entry) : null;
+  const currentHard = isEffectiveQuestionHard(q || { id: qId }, qEntry);
+  const nextHard = !currentHard;
+  const syncHardUI = () => {
+    const host = document.getElementById('app');
+    const mounted = window.MoraStudyUI?.isMounted?.(host, 'question-player');
+    if (state.v2Attempt && mounted) {
+      if (state.screen === 'examQuiz') {
+        window.MoraStudyUI?.syncExamMeta?.(v2ExamProgressSnapshot());
+      } else {
+        const activeQ = state.questions?.[state.current];
+        const activeEntry = activeQ ? (state.v2Entry?.entryFor?.(activeQ) || state.v2Entry) : null;
+        if (activeQ?.id === qId) {
+          window.MoraStudyUI?.refreshV2Nav?.({
+            isHard: isEffectiveQuestionHard(activeQ, activeEntry),
+            adminHardPending: _adminHardPending.has(qId)
+          });
+        }
+      }
+    } else if (['quiz', 'examQuiz'].includes(state.screen)) {
+      renderApp();
+    }
+  };
+  _adminHardPending.add(qId);
+  syncHardUI();
+  try {
+    if (typeof window.dbSetQuestionDifficulty !== 'function') throw new Error('DIFFICULTY_RPC_UNAVAILABLE');
+    await window.dbSetQuestionDifficulty(moduleKey, qId, nextHard);
+    if (typeof showAuthToast === 'function') {
+      showAuthToast(nextHard ? 'Marked question as Hard' : 'Set question to Normal', 'info');
+    }
+  } catch (err) {
+    const code = String(err?.message || err?.code || '');
+    const msg = code.includes('ADMIN_MFA_REQUIRED')
+      ? 'Complete admin MFA verification before changing difficulty.'
+      : code.includes('ADMIN_REQUIRED')
+        ? 'Admin sign-in is required to change question difficulty.'
+        : 'Could not update difficulty right now. Check connection and try again.';
+    if (typeof showAuthToast === 'function') showAuthToast(msg, 'warning');
+  } finally {
+    _adminHardPending.delete(qId);
+    syncHardUI();
+  }
+}
+
 function buildLegacyQuizProps() {
   const q = state.questions[state.current];
   const modeMeta = getQuizModeMeta();
@@ -3633,7 +3699,10 @@ function buildLegacyQuizProps() {
     unitTag: unitTag(q.unit),
     unitClass: q.unit ? unitClass(q.unit) : '',
     yearTag: q.year || 'Past Paper',
-    isHard: !!q.hard,
+    isHard: isEffectiveQuestionHard(q),
+    adminCanTagHard: typeof isAdmin === 'function' && isAdmin() && !state.devBlockFixture,
+    adminHardPending: _adminHardPending.has(q.id),
+    onToggleAdminHard: toggleAdminQuestionHard,
     prevAnswer: prevRow && !state.answered ? {
       correct: !!prevRow.correct,
       html: `${prevRow.correct ? '&#10003;' : '&#10007;'} prev: ${renderLegacyHTML(cleanDisplayText(q.opts[savedAnswerIndex(q, prevRow)] ?? 'unavailable (legacy answer)'))}`
@@ -3750,7 +3819,11 @@ function buildV2QuizProps() {
     marks: v2Meta.marks,
     unitTag: String(resolvedUnit || ''),
     yearTag: String(resolvedYear || ''),
-    isHard: !!(q?.hard || q?.difficulty === 'hard'),
+    questionId: String(q?.id || ''),
+    isHard: isEffectiveQuestionHard(q, qEntry),
+    adminCanTagHard: typeof isAdmin === 'function' && isAdmin() && Boolean(q?.id),
+    adminHardPending: Boolean(q?.id && _adminHardPending.has(q.id)),
+    onToggleAdminHard: toggleAdminQuestionHard,
     isExam,
     displayNum: state.current + 1,
     displayTotal: state.questions.length,
@@ -4185,6 +4258,7 @@ function v2ExamProgressSnapshot() {
   const statuses = new Map();
   let runningStart = 0;
   const flaggedMap = {};
+  const hardMap = {};
   const pagesMeta = pages.map((pg, idx) => {
     const startNum = runningStart + 1;
     const items = pg.map((q, qi) => {
@@ -4195,6 +4269,8 @@ function v2ExamProgressSnapshot() {
       const flagged = attempt ? Boolean(attempt.isFlagged(q.id)) : false;
       if (answered) totalAnswered += 1;
       flaggedMap[q.id] = flagged;
+      const qEntry = state.v2Entry?.entryFor?.(q) || state.v2Entry;
+      hardMap[q.id] = typeof isEffectiveQuestionHard === 'function' ? isEffectiveQuestionHard(q, qEntry) : Boolean(q?.hard === true);
       return { id: q.id, globalNum: runningStart + qi + 1, answered, flagged };
     });
     runningStart += pg.length;
@@ -4205,6 +4281,8 @@ function v2ExamProgressSnapshot() {
     totalPartial,
     pagesMeta,
     flaggedMap,
+    hardMap,
+    adminHardPendingIds: typeof _adminHardPending !== 'undefined' ? [..._adminHardPending] : [],
     ...(typeof buildQuestionMapItems === 'function' ? { questionMapItems: buildQuestionMapItems(statuses) } : {})
   };
 }
@@ -4364,7 +4442,7 @@ function buildV2ExamProps() {
         unitTag: String(resolvedUnit || ''),
         unitClass: '',
         year: String(resolvedYear || ''),
-        isHard: !!(q.hard || q.difficulty === 'hard'),
+        isHard: isEffectiveQuestionHard(q, qEntry),
         flagged: attempt ? Boolean(attempt.isFlagged(q.id)) : false,
         selectedOpt: -1,
         hasFigure: false,
@@ -4388,6 +4466,9 @@ function buildV2ExamProps() {
     onSelectAnswer: () => {},
     onToggleFlag: toggleV2ExamFlag,
     onToggleFlagByIndex: idx => toggleQuestionFlagByIndex(idx),
+    adminCanTagHard: typeof isAdmin === 'function' && isAdmin(),
+    adminHardPendingIds: [..._adminHardPending],
+    onToggleAdminHard: toggleAdminQuestionHard,
     onJumpQuestion: idx => jumpToQuestionFromMap(idx),
     onToggleFlaggedOnly: nextMode => setQuizFlaggedOnlyMode(nextMode),
     onExitFlaggedToPage: targetPage => exitExamFlaggedToPage(targetPage),
@@ -4425,8 +4506,8 @@ let _resultsBundlePromise = null;
 function preloadResultsBundle() {
   if (window.MoraResultsUI?.mountResults) return Promise.resolve(window.MoraResultsUI);
   if (_resultsBundlePromise) return _resultsBundlePromise;
-  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=317'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=317') : undefined)
+  _resultsBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=318'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/results.min.js?v=318') : undefined)
     .then(() => window.MoraResultsUI || null)
     .catch(err => {
       console.warn('[Mora] Failed to load results bundle:', err);
@@ -4440,8 +4521,8 @@ let _modulesPagesBundlePromise = null;
 function preloadModulesPagesBundle() {
   if (window.MoraModulesPages?.mount) return Promise.resolve(window.MoraModulesPages);
   if (_modulesPagesBundlePromise) return _modulesPagesBundlePromise;
-  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=317'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=317') : undefined)
+  _modulesPagesBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=318'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/modules-pages.min.js?v=318') : undefined)
     .then(() => window.MoraModulesPages || null)
     .catch(err => {
       console.warn('[Mora] Failed to load modules-pages bundle:', err);
@@ -4455,8 +4536,8 @@ let _onboardingTourBundlePromise = null;
 function preloadOnboardingTourBundle() {
   if (window.MoraOnboardingTour?.mount) return Promise.resolve(window.MoraOnboardingTour);
   if (_onboardingTourBundlePromise) return _onboardingTourBundlePromise;
-  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=317'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=317') : undefined)
+  _onboardingTourBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=318'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-tour.min.js?v=318') : undefined)
     .then(() => window.MoraOnboardingTour || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-tour bundle:', err);
@@ -4470,8 +4551,8 @@ let _onboardingQuizBundlePromise = null;
 function preloadOnboardingQuizBundle() {
   if (window.MoraOnboardingQuiz?.mount) return Promise.resolve(window.MoraOnboardingQuiz);
   if (_onboardingQuizBundlePromise) return _onboardingQuizBundlePromise;
-  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=317'))
-    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=317') : undefined)
+  _onboardingQuizBundlePromise = (window.MoraReactRuntime ? Promise.resolve() : loadExternalScript('/vendor/react-question/react-runtime.min.js?v=318'))
+    .then(() => window.MoraReactRuntime ? loadExternalScript('/vendor/react-question/onboarding-quiz.min.js?v=318') : undefined)
     .then(() => window.MoraOnboardingQuiz || null)
     .catch(err => {
       console.warn('[Mora] Failed to load onboarding-quiz bundle:', err);
@@ -6354,7 +6435,7 @@ function openMoraInfoModal(tab = 'about') {
   window.MoraAccount.mountInfoModal(host, {
     initialTab: tab === 'help' ? 'help' : 'about',
     signedIn,
-    appVersion: 'v317',
+    appVersion: 'v318',
     contextLabel,
     canInstall,
     onClose: closeMoraInfoModal,
@@ -6377,7 +6458,7 @@ function openMoraInfoModal(tab = 'about') {
         p_message: message,
         p_route_path: typeof location !== 'undefined' ? (location.pathname || '/') : '/',
         p_module_key: state.currentSubject || '',
-        p_app_version: 'v317'
+        p_app_version: 'v318'
       });
       if (error) throw Error(error.message || 'Could not send report. Please try again.');
       if (data?.ok === false) {
@@ -6462,7 +6543,7 @@ function beginPendingQuizStart(startMode, examMode) {
       if(pending.catalog){
         state.appMode=examMode?'exam':'practice';
         startV2Quiz(false,pending.rows,false,pending.unitKeys,{mode:state.appMode,count:pending.count,pathSource:pending.source,
-          selectionMode:pending.smart?'smart':'standard'});
+          difficulty:pending.difficulty||'all',selectionMode:pending.smart?'smart':'standard'});
       }else if(examMode)startExamQuiz(pending);
       else if(pending.smart) void startBundledStudySmart(pending);
       else startQuiz(false,pending);
@@ -7127,25 +7208,44 @@ function uniquePathQuestions(questions) {
   return [...unique.values()];
 }
 
-function studyPathTopics(source, catalog) {
+function studyPathDifficultyOverrides() {
+  if (typeof window !== 'undefined' && typeof window.getDifficultyOverrides === 'function' && typeof state !== 'undefined' && state?.currentSubject) {
+    return window.getDifficultyOverrides(state.currentSubject);
+  }
+  return null;
+}
+
+function studyPathMatchesDifficulty(question, difficulty='all', overrides=null) {
+  if (!difficulty || difficulty === 'all') return true;
+  if (overrides && typeof overrides.has === 'function' && overrides.has(question?.id)) {
+    const hard = Boolean(overrides.get(question.id));
+    return difficulty === 'hard' ? hard : !hard;
+  }
+  const hard = Boolean(question?.hard === true || question?.difficulty === 'hard');
+  return difficulty === 'hard' ? hard : !hard;
+}
+
+function studyPathTopics(source, catalog, difficulty='all', overrides=undefined) {
   const buckets=studyPathSources[source];
-  if(catalog)return window.MoraPublishedMenu.unitGroups(catalog.entries,catalog.authored,buckets);
+  const resolvedOverrides = overrides === undefined ? studyPathDifficultyOverrides() : overrides;
+  if(catalog)return window.MoraPublishedMenu.unitGroups(catalog.entries,catalog.authored,buckets,difficulty,resolvedOverrides);
   const subject=subj();
   // Bundled full papers keep their archive entry. Only existing practice membership enters this path.
-  const pool=buckets.filter(bucket=>bucket!=='pastPaper').flatMap(bucket=>subject[bucket]||[]);
+  const pool=buckets.filter(bucket=>bucket!=='pastPaper').flatMap(bucket=>(subject[bucket]||[]).map(q=>bucket==='targetHard'&&!q.hard?{...q,hard:true}:q));
   return Object.entries(subject.units).map(([id,label])=>{
     const unitKey=Number(id);
-    const questions=uniquePathQuestions(pool.filter(q=>(q.unitKeys||[q.unit]).includes(unitKey)));
+    const questions=uniquePathQuestions(pool.filter(q=>(q.unitKeys||[q.unit]).includes(unitKey)&&studyPathMatchesDifficulty(q,difficulty,resolvedOverrides)));
     return {unitKey,label,questions,questionCount:questions.length};
   });
 }
 
-function studyPathSelection(topics, unitKeys, catalog) {
+function studyPathSelection(topics, unitKeys, catalog, difficulty='all', overrides=undefined) {
   const selected=topics.filter(topic=>unitKeys.includes(topic.unitKey)&&topic.questionCount);
+  const resolvedOverrides = overrides === undefined ? studyPathDifficultyOverrides() : overrides;
   if(catalog){
     const sources=new Set(selected.flatMap(topic=>topic.sources));
     const rows=catalog.entries.filter(row=>sources.has(row));
-    return {rows,questionCount:window.MoraPublishedMenu.index(rows,unitKeys).length};
+    return {rows,questionCount:window.MoraPublishedMenu.index(rows,unitKeys,difficulty,resolvedOverrides).length};
   }
   const questions=uniquePathQuestions(selected.flatMap(topic=>topic.questions));
   return {questions,questionCount:questions.length};
@@ -7163,18 +7263,26 @@ function currentPathSetup(context) {
     context.catalog===(isRemoteModule()?state.remoteCatalog:null);
 }
 
-function requestStudyPathQuiz(context, source, topics, unitKeys, count, exam=false) {
+function requestStudyPathQuiz(context, source, topics, unitKeys, count, exam=false, options=null) {
   if(!currentPathSetup(context)||exam&&!pathExamAllowed())return false;
-  const selection=studyPathSelection(topics,unitKeys,context.catalog);
+  const difficulty = ['all','normal','hard'].includes(options?.difficulty) ? options.difficulty : 'all';
+  const selection=studyPathSelection(topics,unitKeys,context.catalog,difficulty);
   if(!Number.isSafeInteger(count)||count<1||count>Math.min(selection.questionCount,5000))return false;
   if(selection.rows?.length>(window.MoraPublishedContent?.maxSources||100)){
     alert('This selection uses too many published sources. Choose fewer topics.');
     return false;
   }
   document.querySelector('.mora-study-setup')?.close();
-  _pathQuizStart={...context,...selection,source,unitKeys,count,exam};
+  _pathQuizStart={...context,...selection,source,difficulty,unitKeys,count,exam};
   _remoteQuizStart=null;
   _pendingExamMode=exam;
+  if(options?.skipTimerModal){
+    const timerAllowed=(window._appSettings||{}).timer_enabled!==false;
+    const mins=Number(options?.timerMins)||0;
+    state.countdownLimit=(timerAllowed&&mins>0&&mins<=180)?Math.round(mins)*60:0;
+    beginPendingQuizStart('studyPath',exam);
+    return true;
+  }
   showTimerModal('studyPath');
   return true;
 }
@@ -7185,70 +7293,390 @@ function openStudyPathSetup() {
   if(isRemoteModule()&&!['ready','offline'].includes(catalog?.status))return;
   const context={catalog,subject:state.currentSubject,placement:state.curriculumRoute?.placementId,
     owner:getUserId(),generation:authGeneration,navigation:_navigationEpoch};
-  const topicsBySource=new Map(Object.keys(studyPathSources).map(source=>[source,studyPathTopics(source,catalog)]));
-  const topics=topicsBySource.get('mixed').filter(topic=>topic.questionCount);
-  if(!topics.length)return;
+  const baseTopics=studyPathTopics('mixed',catalog,'all').filter(topic=>topic.questionCount);
+  if(!baseTopics.length)return;
+
+  const info=window.MoraCurriculum?.getModuleInfo?.(state.currentSubject,state.curriculumRoute?.placementId) ||
+    (typeof subj==='function'?subj():null) || {label:'Module'};
+  const moduleLabel=info?.label||state.currentSubject||'Module';
+  const moduleCode=info?.code||'';
+  const themeColors=window.MoraDesktopUI?.moduleTheme?.(state.currentSubject,moduleLabel)||['#3B5BFF','#253ECC'];
+  const accentColor=themeColors[0]||'#3B5BFF';
+  const deepColor=themeColors[1]||'#253ECC';
+  const timerEnabled=(window._appSettings||{}).timer_enabled!==false;
+  const examAllowed=pathExamAllowed();
+
   document.querySelector('.mora-study-setup')?.remove();
   const dialog=document.createElement('dialog');
   dialog.className='mora-study-setup';
   dialog.setAttribute('aria-labelledby','study-path-setup-title');
-  const sources=[['practice','Practice questions'],['target','Target questions'],['mixed','Mixed']];
-  dialog.innerHTML=`<form>
-    <div class="mora-study-setup-head"><h2 id="study-path-setup-title">Mixed practice</h2><button type="button" data-setup-close aria-label="Close">×</button></div>
-    <fieldset><legend>Question source</legend><div class="mora-study-setup-sources">${sources.map(([source,label])=>
-      `<label><input type="radio" name="source" value="${source}" ${source==='mixed'?'checked':''}
-        ${topicsBySource.get(source).some(topic=>topic.questionCount)?'':'disabled'}> ${label}</label>`).join('')}</div></fieldset>
-    <fieldset><legend>Topics</legend><div class="mora-study-setup-topics">${topics.map(topic=>
-      `<label><input type="checkbox" name="topic" value="${topic.unitKey}" checked><span>${escapeHTML(topic.label)}</span><small data-topic-count></small></label>`).join('')}</div></fieldset>
-    <label class="mora-study-setup-count">Questions <input type="number" name="count" min="1" value="20" required></label>
-    <p role="status" data-setup-count></p>
-    ${catalog?.status==='ready'?'<button type="button" class="mora-study-save" data-setup-save>Save sources offline</button>':''}
-    <div class="mora-study-setup-actions"><button type="submit" value="practice">Practice</button>
-      ${pathExamAllowed()?'<button type="submit" value="exam">Exam</button>':''}</div>
+  dialog.style.setProperty('--mp-accent',accentColor);
+  dialog.style.setProperty('--mp-deep',deepColor);
+
+  const checkSvg='<svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.2 6.2 4.8 8.8 9.8 3.2" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const closeSvg='<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
+  const dlSvg='<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v7.5m0 0-3-3m3 3 3-3M2.5 12.5h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const clockSvg='<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.8V8l2.2 1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  const sparkSvg='<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8 9.6 6.4 14.2 8 9.6 9.6 8 14.2 6.4 9.6 1.8 8 6.4 6.4 8 1.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  const arrowSvg='<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8h9m-3.5-3.5L12.5 8 9 11.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  const sourceList=[['practice','Practice'],['target','Target'],['mixed','Mixed']];
+  const difficultyList=[['all','All',''],['normal','Normal','#16A34A'],['hard','Hard','#DC2626']];
+  const presetCounts=[10,20,30,50];
+  const timerPresets=[[0,'No timer'],[15,'15m'],[30,'30m'],[60,'60m']];
+
+  dialog.innerHTML=`<form method="dialog" novalidate>
+    <div class="mora-study-setup-head">
+      <div>
+        <div class="mora-setup-pill"><span class="mora-setup-pill-dot" aria-hidden="true"></span><span>${escapeHTML(moduleLabel)}${moduleCode?' &middot; '+escapeHTML(moduleCode):''}</span></div>
+        <h2 id="study-path-setup-title">Mixed Practice</h2>
+        <p class="mora-setup-sub" data-setup-sub></p>
+      </div>
+      <button type="button" class="mora-setup-close" data-setup-close aria-label="Close Mixed Practice settings">${closeSvg}</button>
+    </div>
+
+    <div class="mora-study-setup-body">
+      <div class="mora-setup-group">
+        <span class="mora-setup-label">Source</span>
+        <div class="mora-setup-seg" role="group" aria-label="Question source">
+          <span class="mora-setup-seg-pill" data-setup-seg-pill aria-hidden="true"></span>
+          ${sourceList.map(([id,label])=>`<button type="button" class="mora-setup-seg-btn" data-setup-source="${id}" aria-pressed="${id==='mixed'}">${label}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="mora-setup-group">
+        <span class="mora-setup-label">Difficulty</span>
+        <div class="mora-setup-diff-grid" role="group" aria-label="Difficulty filter">
+          ${difficultyList.map(([id,label,dot])=>`<button type="button" class="mora-setup-diff-btn" data-setup-diff="${id}" aria-pressed="${id==='all'}">${dot?`<span class="mora-setup-diff-dot" style="background:${dot}" aria-hidden="true"></span>`:''}<span>${label}</span></button>`).join('')}
+        </div>
+      </div>
+
+      <div class="mora-setup-group">
+        <div class="mora-setup-group-head">
+          <div class="mora-setup-label-row">
+            <span class="mora-setup-label">Topics</span>
+            <span class="mora-setup-badge" data-setup-topic-badge></span>
+          </div>
+          <button type="button" class="mora-setup-link-btn" data-setup-toggle-all>Clear all</button>
+        </div>
+        <div class="mora-study-setup-topics" role="group" aria-label="Topics">
+          ${baseTopics.map(topic=>`<button type="button" class="mora-setup-topic-tile" data-setup-topic="${topic.unitKey}" aria-pressed="true">
+            <span class="mora-setup-topic-left"><span class="mora-setup-topic-box" aria-hidden="true">${checkSvg}</span><span class="mora-setup-topic-name">${escapeHTML(topic.label)}</span></span>
+            <span class="mora-setup-topic-count" data-topic-count>0</span>
+          </button>`).join('')}
+        </div>
+      </div>
+
+      <div class="mora-setup-box">
+        <div class="mora-setup-box-row">
+          <div class="mora-setup-label-row">
+            <span class="mora-setup-label">Questions</span>
+            <span class="mora-setup-est" data-setup-est></span>
+          </div>
+          <div class="mora-setup-stepper">
+            <button type="button" class="mora-setup-step-btn" data-setup-step="-5" aria-label="Decrease question count">&minus;</button>
+            <span class="mora-setup-count-val" data-setup-count-val>20</span>
+            <button type="button" class="mora-setup-step-btn" data-setup-step="5" aria-label="Increase question count">+</button>
+          </div>
+        </div>
+        <div class="mora-setup-pills" data-setup-count-presets>
+          ${presetCounts.map(n=>`<button type="button" class="mora-setup-preset" data-setup-preset="${n}" aria-pressed="false">${n}</button>`).join('')}
+          <button type="button" class="mora-setup-preset" data-setup-preset="all" aria-pressed="false">All</button>
+        </div>
+      </div>
+
+      ${timerEnabled?`<div class="mora-setup-box">
+        <div class="mora-setup-box-row">
+          <span class="mora-setup-label">Timer <span class="mora-setup-est">(optional)</span></span>
+        </div>
+        <div class="mora-setup-pills" role="group" aria-label="Time limit">
+          ${timerPresets.map(([mins,label])=>`<button type="button" class="mora-setup-preset" data-setup-timer="${mins}" aria-pressed="${mins===0}">${label}</button>`).join('')}
+          <label class="mora-setup-timer-custom" data-setup-timer-custom-wrap>
+            <input type="number" min="1" max="180" placeholder="Custom" aria-label="Custom minutes" data-setup-timer-custom>
+            <span>min</span>
+          </label>
+        </div>
+      </div>`:''}
+
+      <p class="mora-setup-status" role="status" data-setup-count hidden></p>
+    </div>
+
+    <div class="mora-study-setup-foot">
+      ${catalog?.status==='ready'?`<button type="button" class="mora-study-save" data-setup-save>${dlSvg}<span>Save offline</span></button>`:'<span></span>'}
+      <div class="mora-study-setup-actions">
+        ${examAllowed?`<button type="button" class="mora-setup-cta-exam" data-setup-launch="exam">${clockSvg}<span>Exam</span></button>`:''}
+        <button type="button" class="mora-setup-cta-practice" data-setup-launch="practice">${sparkSvg}<span>Practice</span>${arrowSvg}</button>
+      </div>
+    </div>
   </form>`;
+
   document.body.append(dialog);
-  const form=dialog.querySelector('form'), count=form.elements.namedItem('count');
-  const toggles=[...form.querySelectorAll('[name=topic]')];
-  const status=form.querySelector('[data-setup-count]');
-  const save=form.querySelector('[data-setup-save]');
+
+  let selectedSource='mixed';
+  let selectedDifficulty='all';
+  const selectedUnits=new Set(baseTopics.map(t=>t.unitKey));
+  let requestedCount=20;
+  let selectedTimerMins=0;
+  let customTimerActive=false;
   let saving=false;
-  function update(clamp=false) {
-    const source=form.elements.namedItem('source').value, groups=topicsBySource.get(source);
-    for(const toggle of toggles){
-      const available=groups.find(topic=>topic.unitKey===Number(toggle.value))?.questionCount||0;
-      toggle.disabled=!available;
-      toggle.closest('label').querySelector('[data-topic-count]').textContent=available;
-    }
-    const unitKeys=toggles.filter(toggle=>toggle.checked&&!toggle.disabled).map(toggle=>Number(toggle.value));
-    const {rows,questionCount:total}=studyPathSelection(groups,unitKeys,catalog);
-    const max=Math.min(total,5000);
-    count.max=Math.max(max,1);
-    if(clamp&&max&&Number(count.value)>max)count.value=max;
-    status.textContent=total?`${total} available ${total===1?'question':'questions'}`:'Select a topic with available questions.';
-    for(const button of form.querySelectorAll('[type=submit]'))button.disabled=saving||!max||!count.validity.valid;
-    if(save)save.disabled=saving||!rows?.length||rows.every(row=>row.cached);
-    return {source,groups,unitKeys,rows};
+  let closing=false;
+
+  const segPill=dialog.querySelector('[data-setup-seg-pill]');
+  const sourceBtns=[...dialog.querySelectorAll('[data-setup-source]')];
+  const diffBtns=[...dialog.querySelectorAll('[data-setup-diff]')];
+  const topicBtns=[...dialog.querySelectorAll('[data-setup-topic]')];
+  const toggleAllBtn=dialog.querySelector('[data-setup-toggle-all]');
+  const topicBadge=dialog.querySelector('[data-setup-topic-badge]');
+  const subEl=dialog.querySelector('[data-setup-sub]');
+  const estEl=dialog.querySelector('[data-setup-est]');
+  const countValEl=dialog.querySelector('[data-setup-count-val]');
+  const stepDownBtn=dialog.querySelector('[data-setup-step="-5"]');
+  const stepUpBtn=dialog.querySelector('[data-setup-step="5"]');
+  const presetBtns=[...dialog.querySelectorAll('[data-setup-preset]')];
+  const timerBtns=[...dialog.querySelectorAll('[data-setup-timer]')];
+  const customTimerInput=dialog.querySelector('[data-setup-timer-custom]');
+  const customTimerWrap=dialog.querySelector('[data-setup-timer-custom-wrap]');
+  const statusEl=dialog.querySelector('[data-setup-count]');
+  const saveBtn=dialog.querySelector('[data-setup-save]');
+  const launchBtns=[...dialog.querySelectorAll('[data-setup-launch]')];
+
+  function closeSmoothly(){
+    if(closing||!dialog.open)return;
+    closing=true;
+    const reduced=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduced){dialog.close();return;}
+    dialog.classList.add('is-closing');
+    window.setTimeout(()=>{if(dialog.open)dialog.close();},175);
   }
-  form.addEventListener('input',event=>update(event.target!==count));
-  form.addEventListener('submit',event=>{
-    event.preventDefault();
-    if(!currentPathSetup(context)){status.textContent='This module changed. Close setup and open it again.';return;}
-    const {source,groups,unitKeys}=update();
-    requestStudyPathQuiz(context,source,groups,unitKeys,Number(count.value),event.submitter?.value==='exam');
+
+  function setStatusMessage(msg){
+    if(!statusEl)return;
+    statusEl.textContent=msg||'';
+    statusEl.hidden=!msg;
+  }
+
+  function renderState(){
+    const overrides=studyPathDifficultyOverrides();
+    // 1. Source availability
+    const sourceAvailability=new Map(sourceList.map(([id])=>[id,studyPathTopics(id,catalog,'all',overrides).some(t=>t.questionCount>0)]));
+    if(!sourceAvailability.get(selectedSource)){
+      selectedSource=sourceList.find(([id])=>sourceAvailability.get(id))?.[0]||'mixed';
+    }
+    const sourceIdx=Math.max(0,sourceList.findIndex(([id])=>id===selectedSource));
+    if(segPill)segPill.style.transform=`translateX(${sourceIdx*100}%)`;
+    for(const btn of sourceBtns){
+      const id=btn.dataset.setupSource;
+      btn.disabled=!sourceAvailability.get(id);
+      btn.setAttribute('aria-pressed',String(id===selectedSource));
+    }
+
+    // 2. Difficulty availability under current source
+    const diffAvailability=new Map(difficultyList.map(([id])=>[id,studyPathTopics(selectedSource,catalog,id,overrides).some(t=>t.questionCount>0)]));
+    if(selectedDifficulty!=='all'&&!diffAvailability.get(selectedDifficulty))selectedDifficulty='all';
+    for(const btn of diffBtns){
+      const id=btn.dataset.setupDiff;
+      btn.disabled=id!=='all'&&!diffAvailability.get(id);
+      btn.setAttribute('aria-pressed',String(id===selectedDifficulty));
+    }
+
+    // 3. Topic counts under active source + difficulty
+    const groups=studyPathTopics(selectedSource,catalog,selectedDifficulty,overrides);
+    let enabledTopicCount=0;
+    let selectedEnabledCount=0;
+    for(const btn of topicBtns){
+      const unitKey=Number(btn.dataset.setupTopic);
+      const count=groups.find(t=>t.unitKey===unitKey)?.questionCount||0;
+      const disabled=count===0;
+      btn.disabled=disabled;
+      const checked=!disabled&&selectedUnits.has(unitKey);
+      btn.setAttribute('aria-pressed',String(checked));
+      const box=btn.querySelector('.mora-setup-topic-box');
+      if(box)box.innerHTML=checked?checkSvg:'';
+      const cntEl=btn.querySelector('[data-topic-count]');
+      if(cntEl)cntEl.textContent=String(count);
+      if(!disabled){
+        enabledTopicCount++;
+        if(checked)selectedEnabledCount++;
+      }
+    }
+    if(topicBadge)topicBadge.textContent=`${selectedEnabledCount} / ${enabledTopicCount}`;
+    if(toggleAllBtn)toggleAllBtn.textContent=(selectedEnabledCount===enabledTopicCount&&enabledTopicCount>0)?'Clear all':'Select all';
+
+    // 4. Selection pool & question count
+    const unitKeys=topicBtns.filter(b=>!b.disabled&&selectedUnits.has(Number(b.dataset.setupTopic))).map(b=>Number(b.dataset.setupTopic));
+    const {rows,questionCount:total}=studyPathSelection(groups,unitKeys,catalog,selectedDifficulty,overrides);
+    const max=Math.min(total,5000);
+    const effectiveCount=max>0?Math.max(1,Math.min(requestedCount,max)):0;
+
+    if(subEl){
+      subEl.textContent=total>0
+        ?`${total} ${total===1?'question':'questions'} available across ${unitKeys.length} ${unitKeys.length===1?'topic':'topics'}`
+        :'Select at least one topic to build a session';
+    }
+    if(countValEl)countValEl.textContent=String(effectiveCount);
+    if(estEl)estEl.textContent=effectiveCount>0?`~${Math.max(1,Math.round(effectiveCount*1.25))} min`:'';
+    if(stepDownBtn)stepDownBtn.disabled=effectiveCount<=1||max===0;
+    if(stepUpBtn)stepUpBtn.disabled=effectiveCount>=max||max===0;
+
+    for(const btn of presetBtns){
+      const val=btn.dataset.setupPreset;
+      if(val==='all'){
+        btn.disabled=max===0;
+        btn.textContent=max>0?`All (${max})`:'All';
+        btn.setAttribute('aria-pressed',String(max>0&&effectiveCount===max));
+      }else{
+        const n=Number(val);
+        btn.disabled=n>max;
+        btn.setAttribute('aria-pressed',String(!btn.disabled&&effectiveCount===n));
+      }
+    }
+
+    // 5. Timer pills
+    for(const btn of timerBtns){
+      const mins=Number(btn.dataset.setupTimer);
+      btn.setAttribute('aria-pressed',String(!customTimerActive&&selectedTimerMins===mins));
+    }
+    if(customTimerWrap)customTimerWrap.classList.toggle('is-active',customTimerActive&&selectedTimerMins>0);
+
+    // 6. Footer CTAs & Save offline
+    for(const btn of launchBtns)btn.disabled=saving||max===0||effectiveCount<1;
+    if(saveBtn){
+      const allCached=Boolean(rows?.length&&rows.every(row=>row.cached));
+      saveBtn.classList.toggle('is-saved',allCached&&!saving);
+      saveBtn.disabled=saving||!rows?.length||allCached;
+      saveBtn.innerHTML=saving
+        ?`${dlSvg}<span>Saving…</span>`
+        :allCached
+          ?`${checkSvg}<span>Saved offline</span>`
+          :`${dlSvg}<span>Save offline</span>`;
+    }
+
+    return {source:selectedSource,difficulty:selectedDifficulty,groups,unitKeys,rows,effectiveCount};
+  }
+
+  for(const btn of sourceBtns){
+    btn.addEventListener('click',()=>{
+      if(btn.disabled)return;
+      selectedSource=btn.dataset.setupSource||'mixed';
+      renderState();
+    });
+  }
+
+  for(const btn of diffBtns){
+    btn.addEventListener('click',()=>{
+      if(btn.disabled)return;
+      selectedDifficulty=btn.dataset.setupDiff||'all';
+      renderState();
+    });
+  }
+
+  for(const btn of topicBtns){
+    btn.addEventListener('click',()=>{
+      if(btn.disabled)return;
+      const unitKey=Number(btn.dataset.setupTopic);
+      if(selectedUnits.has(unitKey))selectedUnits.delete(unitKey);
+      else selectedUnits.add(unitKey);
+      renderState();
+    });
+  }
+
+  toggleAllBtn?.addEventListener('click',()=>{
+    const enabledKeys=topicBtns.filter(b=>!b.disabled).map(b=>Number(b.dataset.setupTopic));
+    const allChecked=enabledKeys.length>0&&enabledKeys.every(k=>selectedUnits.has(k));
+    if(allChecked)enabledKeys.forEach(k=>selectedUnits.delete(k));
+    else enabledKeys.forEach(k=>selectedUnits.add(k));
+    renderState();
   });
-  form.querySelector('[data-setup-close]').addEventListener('click',()=>dialog.close());
-  save?.addEventListener('click',async()=>{
-    if(!currentPathSetup(context))return;
-    const {rows}=update();
-    saving=true;update();
-    status.textContent='Saving selected sources…';
+
+  stepDownBtn?.addEventListener('click',()=>{
+    const cur=renderState().effectiveCount;
+    requestedCount=Math.max(1,cur-5);
+    renderState();
+  });
+
+  stepUpBtn?.addEventListener('click',()=>{
+    const st=renderState();
+    const max=Math.min(studyPathSelection(st.groups,st.unitKeys,catalog,st.difficulty).questionCount,5000);
+    requestedCount=Math.min(Math.max(1,max),st.effectiveCount+5);
+    renderState();
+  });
+
+  for(const btn of presetBtns){
+    btn.addEventListener('click',()=>{
+      if(btn.disabled)return;
+      const val=btn.dataset.setupPreset;
+      if(val==='all'){
+        const st=renderState();
+        requestedCount=Math.min(studyPathSelection(st.groups,st.unitKeys,catalog,st.difficulty).questionCount,5000);
+      }else{
+        requestedCount=Number(val)||20;
+      }
+      renderState();
+    });
+  }
+
+  for(const btn of timerBtns){
+    btn.addEventListener('click',()=>{
+      selectedTimerMins=Number(btn.dataset.setupTimer)||0;
+      customTimerActive=false;
+      if(customTimerInput)customTimerInput.value='';
+      renderState();
+    });
+  }
+
+  customTimerInput?.addEventListener('input',()=>{
+    const n=parseInt(customTimerInput.value,10);
+    if(Number.isFinite(n)&&n>0&&n<=180){
+      selectedTimerMins=n;
+      customTimerActive=true;
+    }else{
+      selectedTimerMins=0;
+      customTimerActive=false;
+    }
+    renderState();
+  });
+
+  for(const btn of launchBtns){
+    btn.addEventListener('click',()=>{
+      if(!currentPathSetup(context)){setStatusMessage('This module changed. Close setup and open it again.');return;}
+      const st=renderState();
+      if(!st.effectiveCount)return;
+      const isExamLaunch=btn.dataset.setupLaunch==='exam';
+      requestStudyPathQuiz(context,st.source,st.groups,st.unitKeys,st.effectiveCount,isExamLaunch,{
+        difficulty:st.difficulty,
+        timerMins:selectedTimerMins,
+        skipTimerModal:true
+      });
+    });
+  }
+
+  saveBtn?.addEventListener('click',async()=>{
+    if(!currentPathSetup(context)||saving)return;
+    const {rows}=renderState();
+    if(!rows?.length)return;
+    saving=true;
+    setStatusMessage('Saving selected sources offline…');
+    renderState();
     try{await saveRemoteUnitSources({sources:rows});}
-    finally{saving=false;update();}
-    if(dialog.open&&currentPathSetup(context))status.textContent=catalog.downloadError||
-      (rows.every(row=>row.cached)?'Selected sources saved offline.':'Some sources could not be saved. Try again.');
+    finally{saving=false;renderState();}
+    if(dialog.open&&currentPathSetup(context)){
+      setStatusMessage(catalog.downloadError||(rows.every(row=>row.cached)?'Selected sources saved offline.':'Some sources could not be saved. Try again.'));
+    }
   });
-  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-  update(true);
+
+  dialog.querySelector('[data-setup-close]')?.addEventListener('click',closeSmoothly);
+  dialog.addEventListener('click',event=>{if(event.target===dialog)closeSmoothly();});
+  dialog.addEventListener('cancel',event=>{event.preventDefault();closeSmoothly();});
+  const onDiffChanged=ev=>{
+    if(dialog.open&&ev?.detail?.moduleKey===context.subject)renderState();
+  };
+  window.addEventListener('mora-difficulty-changed',onDiffChanged);
+  dialog.addEventListener('close',()=>{
+    window.removeEventListener('mora-difficulty-changed',onDiffChanged);
+    dialog.remove();
+  },{once:true});
+
+  renderState();
   dialog.showModal();
 }
 
@@ -7330,8 +7758,24 @@ function renderSubjectHome() {
       (remoteError
         ? '<p class="mora-path-notice" role="status">Published questions could not load right now. <button type="button" data-remote-retry>Retry</button></p>'
         : '');
+    const targetPapers = remoteReady
+      ? (catalog.entries || []).filter(item => item.bucket === 'targetNormal' || item.bucket === 'targetHard').map(item => {
+          const authored = authoredPaperMap.get(item.id) || (catalog?.authored?.units || []).find(u => u.id === item.id);
+          const count = item.questionCount;
+          return {
+            key: `${item.bucket}:${item.id}`,
+            year: authored?.paper_key || item.label,
+            label: item.label,
+            count,
+            detail: `${count} ${count === 1 ? 'question' : 'questions'} · ${item.bucket === 'targetHard' ? 'Hard target' : 'Target set'}`,
+            sortOrder: Number.isInteger(authored?.sort_order) ? authored.sort_order : undefined,
+            completed: false,
+            actions: action(`data-remote-entry="${escapeHTML(item.id)}" data-remote-bucket="${escapeHTML(item.bucket)}"`, 'Start target paper')
+          };
+        })
+      : [];
     return window.MoraDesktopUI.modulePath({key,placement:state.curriculumRoute?.placementId,label:s.label,description:s.desc,
-      ...studyPathPlatforms(),papers,
+      ...studyPathPlatforms(),papers,targetPapers,
       notice:noticeHtml,
       archiveActions:remotePapers.length?action('data-remote-view="papers"','All paper actions and downloads'):''});
   }
@@ -7348,6 +7792,7 @@ function renderRemoteSubjectHome() {
     const action=(attributes,label)=>`<button type="button" class="mora-path-action" ${attributes}>${label}</button>`;
     const entries=Array.isArray(catalog?.entries)?catalog.entries:[];
     const authoredPapers=new Map((catalog?.authored?.papers||[]).map(paper=>[paper.id,paper]));
+    const authoredUnits=new Map((catalog?.authored?.units||[]).map(u=>[u.id,u]));
     const papers=entries.filter(item=>item.bucket==='pastPaper').map(item=>{
       const authored=authoredPapers.get(item.id);
       return {key:item.id,
@@ -7355,7 +7800,16 @@ function renderRemoteSubjectHome() {
         sortOrder:Number.isInteger(authored?.sort_order)?authored.sort_order:undefined,
         actions:action(`data-remote-entry="${escapeHTML(item.id)}" data-remote-bucket="pastPaper"`,'Start paper')};
     });
-    return window.MoraDesktopUI.modulePath({key:state.currentSubject,placement:route?.placementId,label:info.label,description:'',papers,
+    const targetPapers=entries.filter(item=>item.bucket==='targetNormal'||item.bucket==='targetHard').map(item=>{
+      const authored=authoredPapers.get(item.id)||authoredUnits.get(item.id);
+      const count=item.questionCount;
+      return {key:`${item.bucket}:${item.id}`,
+        year:authored?.paper_key||item.label,label:item.label,count,
+        detail:`${count} ${count===1?'question':'questions'} · ${item.bucket==='targetHard'?'Hard target':'Target set'}`,
+        sortOrder:Number.isInteger(authored?.sort_order)?authored.sort_order:undefined,
+        actions:action(`data-remote-entry="${escapeHTML(item.id)}" data-remote-bucket="${escapeHTML(item.bucket)}"`,'Start target paper')};
+    });
+    return window.MoraDesktopUI.modulePath({key:state.currentSubject,placement:route?.placementId,label:info.label,description:'',papers,targetPapers,
       ...studyPathPlatforms(catalog),
       notice:remoteSourceNotice(catalog)+(catalog?.status==='offline'?'<p class="mora-path-notice" role="status">Offline: showing saved copies. <button type="button" data-remote-retry>Retry connection</button></p>':'')+
         (catalog?.status==='error'?'<p class="mora-path-notice" role="status">Published questions could not load right now. <button type="button" data-remote-retry>Retry</button></p>':'')+
@@ -7592,7 +8046,7 @@ async function browseRemoteUnit(unitKey){
     }entry=loaded.length===1?loaded[0]:window.MoraPublishedContent.combineEntries(loaded);
     }catch(error){for(const item of loaded)item.release();throw error;}
     if(!current()){entry.release();entry=null;return;}
-    const renderer=await import('/js/question_renderer.js?v=317');
+    const renderer=await import('/js/question_renderer.js?v=318');
     async function draw(){
       const request=++mountRequest;if(!current()||!entry)return;
       nav.replaceChildren();host.textContent='Loading question…';
@@ -10483,6 +10937,7 @@ async function loadRemoteCatalog(retryFailed = false) {
       }catch(_){/* Online catalog still works when offline storage is unavailable. */}
     }
     state.remoteCatalog={catalogRevision,status:'ready',placementId:route.placementId,entries,failed,authored,view:previousView,...previousSetup};
+    if(typeof window.dbLoadDifficultyOverrides==='function')void window.dbLoadDifficultyOverrides(key).catch(()=>{});
     if(['units','targetNormal','targetHard'].includes(previousView)){
       const available=remoteMenuUnits().filter(u=>u.questionCount).map(u=>u.unitKey);
       state.remoteCatalog.selectedUnitIds=previousSetup.selectedUnitIds?.filter(id=>available.includes(id))||available;
@@ -10761,6 +11216,19 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
       attemptQuestions=attemptQuestions.filter(q=>flagged.has(q.id)&&(!practiceOptions.flagId||q.id===practiceOptions.flagId));
       if(!attemptQuestions.length)throw Error('NO_FLAGGED_QUESTIONS');
     }else if(practiceOptions&&!isPaper){
+      const difficulty = ['all','normal','hard'].includes(practiceOptions.difficulty) ? practiceOptions.difficulty : 'all';
+      const overrides = typeof window.getDifficultyOverrides === 'function' ? window.getDifficultyOverrides(scope.moduleKey) : null;
+      const difficultyPool = difficulty === 'all'
+        ? entry.questions
+        : entry.questions.filter(q => {
+            const qEntry = entry.entryFor?.(q) || entry;
+            const bucketHard = qEntry?.scope?.bucket === 'targetHard';
+            const candidate = bucketHard && !q.hard ? { ...q, hard: true } : q;
+            return window.MoraPublishedMenu?.matchesDifficulty
+              ? window.MoraPublishedMenu.matchesDifficulty(candidate, difficulty, overrides)
+              : (difficulty === 'hard' ? Boolean(candidate.hard) : !candidate.hard);
+          });
+      if(!difficultyPool.length)throw Error('NO_DIFFICULTY_QUESTIONS');
       let history;
       try{if(typeof window.dbLoadV2History!=='function')throw Error('PRACTICE_HISTORY_UNAVAILABLE');
         history=await window.dbLoadV2History(scope.moduleKey);
@@ -10774,9 +11242,9 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
         if(!window.MoraSmart)throw Error('Smart practice is currently unavailable. Please retry.');
         await window.MoraSmart.load(scope.moduleKey);
         if(!current()){entry.release();state._loadingExamMode=false;state._loadingPracticeOverlay=false;examLaunch?.cancel?.();practiceLoader?.cancel?.();return;}
-        const versions=v2QuestionVersions(entry,entry.questions);
-        attemptQuestions=window.MoraSmart.select(scope.moduleKey,entry.questions,progress,questionCount,q=>versions?.[q.id]||entry.versionId);
-      }else attemptQuestions=window.MoraPublishedMenu.selectQuestions(entry.questions,progress,selectionMode,questionCount,window._appSettings||{});
+        const versions=v2QuestionVersions(entry,difficultyPool);
+        attemptQuestions=window.MoraSmart.select(scope.moduleKey,difficultyPool,progress,questionCount,q=>versions?.[q.id]||entry.versionId);
+      }else attemptQuestions=window.MoraPublishedMenu.selectQuestions(difficultyPool,progress,selectionMode,questionCount,window._appSettings||{});
       if(!attemptQuestions.length)throw Error('NO_WEAK_QUESTIONS');
     }
     if(attemptQuestions.length>5000)throw Error('ATTEMPT_QUESTION_LIMIT');
@@ -10854,6 +11322,7 @@ async function startV2Quiz(onlyWrong = false,remoteSelection = null,useSaved = f
     console.error('V2 Attempt failed', err);
     state.v2LoadError=err.message==='ATTEMPT_QUESTION_LIMIT'?'This attempt exceeds 5,000 questions. Choose a smaller question count in practice setup.':
       err.message==='NO_FLAGGED_QUESTIONS'?'No saved flags are available in this module.':
+      err.message==='NO_DIFFICULTY_QUESTIONS'?'No questions match the selected difficulty filter in these topics.':
       err.message==='NO_WEAK_QUESTIONS'?'No automatically wrong questions remain in this selection. Refresh progress or choose Standard.':
       ['PRACTICE_HISTORY_UNAVAILABLE','PRACTICE_HISTORY_INCOMPLETE'].includes(err.message)?
       'Progress could not be verified. Retry progress or choose Standard.':'Could not load verified content. Select the quiz again to retry.';
@@ -11401,8 +11870,8 @@ function loadV2QuestionHelp() {
       script.addEventListener('error', done, { once: true });
       document.head.append(script);
     });
-    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=317'))
-      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=317') : undefined)
+    v2ReactHelpLoading = (window.MoraReactRuntime ? Promise.resolve() : loadScript('/vendor/react-question/react-runtime.min.js?v=318'))
+      .then(() => window.MoraReactRuntime ? loadScript('/vendor/react-question/question-help.min.js?v=318') : undefined)
       .then(() => window.MoraReactQuestionHelp || null)
       .finally(() => { v2ReactHelpLoading = null; });
   }
@@ -11567,7 +12036,7 @@ function hydrateV2ExamPage() {
 
   const rendererPromise = v2QuestionRenderer
     ? Promise.resolve(v2QuestionRenderer)
-    : import('/js/question_renderer.js?v=317').then(module => (v2QuestionRenderer = module));
+    : import('/js/question_renderer.js?v=318').then(module => (v2QuestionRenderer = module));
 
   // Hydrate sticky shared-reference hosts (2+ consecutive questions sharing a stimulus or single figure)
   const sharedHosts = document.querySelectorAll('#app .mora-v2-shared-ref-host[data-v2-shared-group]');
@@ -12018,7 +12487,7 @@ function hydrateV2Question() {
   else loadingTimer = setTimeout(paintLoading, 160);
 
   Promise.all([
-    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=317').then(module => (v2QuestionRenderer = module)),
+    v2QuestionRenderer ? Promise.resolve(v2QuestionRenderer) : import('/js/question_renderer.js?v=318').then(module => (v2QuestionRenderer = module)),
     ...assetIds.map(id => resolveAsyncV2Asset(questionEntry, id))
   ])
     .then(([renderer, ...pairs]) => {
@@ -12111,7 +12580,7 @@ function hydrateV2Review() {
     
     const questionEntry=entry.entryFor?.(q)||entry;
     const assetIds = questionEntry.questionAssets(q);
-    Promise.all([import('/js/question_renderer.js?v=317'),
+    Promise.all([import('/js/question_renderer.js?v=318'),
       ...assetIds.map(async id => [id, await questionEntry.image(id)])])
       .then(([renderer, ...pairs]) => {
         if (state.screen !== 'results' || state.v2Attempt !== attempt ||

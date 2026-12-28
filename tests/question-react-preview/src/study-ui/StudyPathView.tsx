@@ -13,8 +13,10 @@ export interface StudyPathNodeItem {
 
 export interface StudyPathMemory {
   mode?: 'mastery' | 'archives';
+  archiveSub?: 'past' | 'target';
   mastery?: string;
   archives?: string;
+  targetArchives?: string;
 }
 
 export interface StudyPathViewProps {
@@ -30,45 +32,34 @@ export interface StudyPathViewProps {
   noticeHtml: string;
   masteryItems: StudyPathNodeItem[];
   archiveItems: StudyPathNodeItem[];
+  targetArchiveItems?: StudyPathNodeItem[];
+  hasMixedPractice?: boolean;
+  mixedCardHtml?: string;
   archiveActionsHtml: string;
   memory?: StudyPathMemory;
   onMemoryChange?: (next: StudyPathMemory) => void;
 }
 
-const MIXED_TEETH = Array.from({ length: 48 }, (_, i) => {
-  const a = (i * Math.PI) / 24;
-  const r = i % 4 === 1 || i % 4 === 2 ? 60 : 51;
-  return [71 + Math.cos(a) * r, 51 + Math.sin(a) * r * 0.5].map(n => n.toFixed(1)).join(',');
-}).join(' ');
+type PaneKey = 'mastery' | 'archives' | 'targetArchives';
 
-function PlatformFootprint({ completed, paper, mixed }: { completed?: boolean; paper: boolean; mixed?: boolean }) {
-  if (mixed) {
-    return (
-      <span className="mora-path-footprint">
-        <svg className="mora-path-platform" viewBox="0 0 142 100" aria-hidden="true" focusable="false">
-          <ellipse className="mora-path-shadow" cx="71" cy="79" rx="60" ry="10" fill="#19191916" />
-          <ellipse className="mora-path-glow-halo" cx="71" cy="56" rx="68" ry="36" />
-          <ellipse className="mora-path-glow-ring" cx="71" cy="56" rx="63" ry="33" />
-          <g className="mora-path-body">
-            <polygon points={MIXED_TEETH} className="mora-path-edge" transform="translate(0 10)" />
-            <polygon points={MIXED_TEETH} className="mora-path-face" />
-            <ellipse cx="71" cy="50" rx="37" ry="18" className="mora-path-rim" />
-            <ellipse cx="71" cy="49" rx="30" ry="13" className="mora-path-center" />
-            <path
-              d="M-10-5h3c5 0 6 10 11 10h6m-4-4 4 4-4 4M-10 5h3c5 0 6-10 11-10h6m-4-4 4 4-4 4"
-              className="mora-path-icon"
-              transform="translate(71 49)"
-            />
-          </g>
-        </svg>
-      </span>
-    );
-  }
+function MixedPracticeDeckCard({ html }: { html?: string }) {
+  const markup =
+    html ||
+    (typeof window !== 'undefined'
+      ? (window as unknown as { MoraDesktopUI?: { mixedCardHtml?: () => string } }).MoraDesktopUI?.mixedCardHtml?.()
+      : '') ||
+    '<button type="button" class="mora-mixed-card" data-study-path-start="setup" data-mixed-practice-card=""><div class="mora-mixed-card-inner"><div class="mora-mixed-card-copy"><h3>Mixed Practice</h3><span class="mora-mixed-card-cta"><span>Start →</span></span></div></div></button>';
+  return <div dangerouslySetInnerHTML={{ __html: markup }} />;
+}
+
+function PlatformFootprint({ completed, kind }: { completed?: boolean; kind: 'topic' | 'past' | 'target' }) {
   const glyph = completed
     ? 'm-8 0 5 5 11-11'
-    : paper
+    : kind === 'past'
       ? 'M-7-9H3l4 4V9H-7ZM3-9v4h4M-3 1h6m-6 4h6'
-      : 'M-9 6h7l2 3 2-3h7V-7H3L0-4l-3-3h-6ZM0-4V9';
+      : kind === 'target'
+        ? 'M0-9a9 9 0 1 0 0 18a9 9 0 1 0 0-18ZM0-4a4 4 0 1 0 0 8a4 4 0 1 0 0-8ZM0-12v3M0 9v3M-12 0h3M9 0h3'
+        : 'M-9 6h7l2 3 2-3h7V-7H3L0-4l-3-3h-6ZM0-4V9';
   return (
     <span className="mora-path-footprint">
       <svg className="mora-path-platform" viewBox="0 0 142 100" aria-hidden="true" focusable="false">
@@ -90,32 +81,36 @@ function PlatformFootprint({ completed, paper, mixed }: { completed?: boolean; p
 }
 
 interface PathPaneProps {
-  mode: 'mastery' | 'archives';
+  paneKey: PaneKey;
+  kind: 'topic' | 'past' | 'target';
   active: boolean;
   items: StudyPathNodeItem[];
   selectedKey: string;
   dockHidden: boolean;
-  emptyLabel: string;
-  moduleName?: string;
+  emptyTitle: string;
+  emptyBody: string;
+  emptyCtaLabel?: string;
   accent?: string;
-  onSwitchToArchives?: () => void;
+  onEmptyCta?: () => void;
   secondaryHtml?: string;
   onSelect: (key: string, fromKeyboard: boolean) => void;
-  setTrackNode: (mode: 'mastery' | 'archives', key: string, el: HTMLButtonElement | null) => void;
+  setTrackNode: (paneKey: PaneKey, key: string, el: HTMLButtonElement | null) => void;
   dockRef: React.RefObject<HTMLElement | null>;
 }
 
 function PathPane(props: PathPaneProps) {
   const {
-    mode,
+    paneKey,
+    kind,
     active,
     items,
     selectedKey,
     dockHidden,
-    emptyLabel,
-    moduleName,
+    emptyTitle,
+    emptyBody,
+    emptyCtaLabel,
     accent,
-    onSwitchToArchives,
+    onEmptyCta,
     secondaryHtml,
     onSelect,
     setTrackNode,
@@ -167,7 +162,7 @@ function PathPane(props: PathPaneProps) {
     <section
       ref={dockRef}
       className="mora-path-dock"
-      id={`path-dock-${mode}`}
+      id={`path-dock-${paneKey}`}
       aria-label="Selected study item"
       hidden={dockHidden}
     >
@@ -187,7 +182,7 @@ function PathPane(props: PathPaneProps) {
   ) : null;
 
   return (
-    <div data-path-pane={mode} hidden={!active}>
+    <div data-path-pane={paneKey} hidden={!active}>
       {items.length ? (
         <div ref={trackRef} className="mora-path-track">
           {items.length > 1 && (
@@ -199,9 +194,9 @@ function PathPane(props: PathPaneProps) {
             {items.map((item, idx) => {
               const pressed = selectedItem?.key === item.key;
               return (
-                <li key={item.key} data-path-bend={idx % 4} className={item.mixed ? 'mora-path-custom' : undefined}>
+                <li key={item.key} data-path-bend={idx % 4}>
                   <button
-                    ref={el => setTrackNode(mode, item.key, el)}
+                    ref={el => setTrackNode(paneKey, item.key, el)}
                     type="button"
                     className="mora-path-node"
                     data-react-platform=""
@@ -209,7 +204,7 @@ function PathPane(props: PathPaneProps) {
                     data-path-key={item.key}
                     data-path-title={item.label}
                     data-path-detail={item.detail}
-                    aria-controls={`path-dock-${mode}`}
+                    aria-controls={`path-dock-${paneKey}`}
                     aria-pressed={pressed}
                     data-path-hover={hoveredKey === item.key ? '' : undefined}
                     onPointerEnter={(event: PointerEvent) => {
@@ -219,7 +214,7 @@ function PathPane(props: PathPaneProps) {
                     onPointerCancel={() => setHoveredKey(cur => (cur === item.key ? null : cur))}
                     onClick={event => onSelect(item.key, event.detail === 0)}
                   >
-                    <PlatformFootprint completed={item.completed} paper={mode === 'archives'} mixed={item.mixed} />
+                    <PlatformFootprint completed={item.completed} kind={kind} />
                     <span>
                       <strong>{item.label}</strong>
                       <small>{item.detail}</small>
@@ -231,31 +226,27 @@ function PathPane(props: PathPaneProps) {
             })}
           </ol>
         </div>
-      ) : mode === 'mastery' ? (
+      ) : (
         <div className="mora-path-empty mora-path-empty-mastery">
-          <h3>No topic practice is available yet.</h3>
-          <p>
-            Past papers for {moduleName || 'this module'} are ready to practise now while topic sets are being prepared.
-          </p>
-          {onSwitchToArchives ? (
+          <h3>{emptyTitle}</h3>
+          <p>{emptyBody}</p>
+          {emptyCtaLabel && onEmptyCta ? (
             <button
               type="button"
               className="mora-path-empty-cta"
               style={accent ? { color: accent } : undefined}
-              onClick={onSwitchToArchives}
+              onClick={onEmptyCta}
             >
-              <span>Go to Exam Archives</span>
+              <span>{emptyCtaLabel}</span>
               <span className="mora-path-empty-arrow" aria-hidden="true">→</span>
             </button>
           ) : null}
         </div>
-      ) : (
-        <p className="mora-path-empty">{emptyLabel}</p>
       )}
       {secondaryHtml ? (
         <div className="mora-path-secondary" dangerouslySetInnerHTML={{ __html: secondaryHtml }} />
       ) : null}
-      {dockNode && (mode === 'mastery' ? <div className="mora-path-dock-slot">{dockNode}</div> : dockNode)}
+      {dockNode && (paneKey === 'mastery' ? <div className="mora-path-dock-slot">{dockNode}</div> : dockNode)}
     </div>
   );
 }
@@ -273,41 +264,61 @@ export function StudyPathView(props: StudyPathViewProps) {
     noticeHtml,
     masteryItems,
     archiveItems,
+    targetArchiveItems = [],
+    hasMixedPractice = false,
+    mixedCardHtml,
     archiveActionsHtml,
     memory,
     onMemoryChange
   } = props;
 
+  // Strip any legacy bottom mixed platform item so Mixed Practice lives cleanly in its own card
+  const cleanMasteryItems = useMemo(() => masteryItems.filter(item => !item.mixed), [masteryItems]);
+  const showMixedCard = hasMixedPractice || masteryItems.some(item => item.mixed);
+
   const defaultMode: 'mastery' | 'archives' = useMemo(() => {
     if (memory?.mode) return memory.mode;
-    return masteryItems.length || !archiveItems.length ? 'mastery' : 'archives';
-  }, [memory?.mode, masteryItems.length, archiveItems.length]);
+    return cleanMasteryItems.length || (!archiveItems.length && !targetArchiveItems.length) ? 'mastery' : 'archives';
+  }, [memory?.mode, cleanMasteryItems.length, archiveItems.length, targetArchiveItems.length]);
+
+  const defaultArchiveSub: 'past' | 'target' = useMemo(() => {
+    if (memory?.archiveSub) return memory.archiveSub;
+    return archiveItems.length || !targetArchiveItems.length ? 'past' : 'target';
+  }, [memory?.archiveSub, archiveItems.length, targetArchiveItems.length]);
 
   const [mode, setMode] = useState<'mastery' | 'archives'>(defaultMode);
+  const [archiveSub, setArchiveSub] = useState<'past' | 'target'>(defaultArchiveSub);
   const [selectedMastery, setSelectedMastery] = useState<string>(() =>
-    masteryItems.find(item => item.key === memory?.mastery)?.key ?? masteryItems[0]?.key ?? ''
+    cleanMasteryItems.find(item => item.key === memory?.mastery)?.key ?? cleanMasteryItems[0]?.key ?? ''
   );
   const [selectedArchives, setSelectedArchives] = useState<string>(() =>
     archiveItems.find(item => item.key === memory?.archives)?.key ?? archiveItems[0]?.key ?? ''
   );
+  const [selectedTargetArchives, setSelectedTargetArchives] = useState<string>(() =>
+    targetArchiveItems.find(item => item.key === memory?.targetArchives)?.key ?? targetArchiveItems[0]?.key ?? ''
+  );
   const [masteryDockOpen, setMasteryDockOpen] = useState(false);
+
+  const activePane: PaneKey = mode === 'mastery' ? 'mastery' : archiveSub === 'target' ? 'targetArchives' : 'archives';
 
   const pageRef = useRef<HTMLElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const masteryDockRef = useRef<HTMLElement>(null);
   const archivesDockRef = useRef<HTMLElement>(null);
+  const targetDockRef = useRef<HTMLElement>(null);
   const dockScrollYRef = useRef<number | undefined>(undefined);
   const programmaticScrollUntilRef = useRef<number>(0);
   const restoringFocusRef = useRef(false);
   const pointerSelectingRef = useRef(false);
   const scrollAnimRef = useRef<number | null>(null);
-  const tabScrollRef = useRef<Partial<Record<'mastery' | 'archives', number>>>({});
+  const tabScrollRef = useRef<Partial<Record<PaneKey, number>>>({});
   const prevPlacementRef = useRef<string>(placementKey);
   const pendingTabScrollRef = useRef<number | null>(null);
-  const nodeRefs = useRef<{ mastery: Map<string, HTMLButtonElement>; archives: Map<string, HTMLButtonElement> }>({
+  const nodeRefs = useRef<Record<PaneKey, Map<string, HTMLButtonElement>>>({
     mastery: new Map(),
-    archives: new Map()
+    archives: new Map(),
+    targetArchives: new Map()
   });
 
   if (prevPlacementRef.current !== placementKey) {
@@ -396,17 +407,20 @@ export function StudyPathView(props: StudyPathViewProps) {
     };
   }, [cancelScrollAnimation]);
 
-  // Reconcile remembered selection when items or remembered memory change
   useEffect(() => {
     if (memory?.mode && memory.mode !== mode) setMode(memory.mode);
   }, [memory?.mode]);
 
   useEffect(() => {
-    if (!masteryItems.some(i => i.key === selectedMastery)) {
-      const next = masteryItems.find(i => i.key === memory?.mastery)?.key ?? masteryItems[0]?.key ?? '';
+    if (memory?.archiveSub && memory.archiveSub !== archiveSub) setArchiveSub(memory.archiveSub);
+  }, [memory?.archiveSub]);
+
+  useEffect(() => {
+    if (!cleanMasteryItems.some(i => i.key === selectedMastery)) {
+      const next = cleanMasteryItems.find(i => i.key === memory?.mastery)?.key ?? cleanMasteryItems[0]?.key ?? '';
       setSelectedMastery(next);
     }
-  }, [masteryItems, memory?.mastery]);
+  }, [cleanMasteryItems, memory?.mastery]);
 
   useEffect(() => {
     if (!archiveItems.some(i => i.key === selectedArchives)) {
@@ -415,9 +429,16 @@ export function StudyPathView(props: StudyPathViewProps) {
     }
   }, [archiveItems, memory?.archives]);
 
+  useEffect(() => {
+    if (!targetArchiveItems.some(i => i.key === selectedTargetArchives)) {
+      const next = targetArchiveItems.find(i => i.key === memory?.targetArchives)?.key ?? targetArchiveItems[0]?.key ?? '';
+      setSelectedTargetArchives(next);
+    }
+  }, [targetArchiveItems, memory?.targetArchives]);
+
   const setTrackNode = useCallback(
-    (paneMode: 'mastery' | 'archives', key: string, el: HTMLButtonElement | null) => {
-      const bucket = nodeRefs.current[paneMode];
+    (paneKey: PaneKey, key: string, el: HTMLButtonElement | null) => {
+      const bucket = nodeRefs.current[paneKey];
       if (el) bucket.set(key, el);
       else bucket.delete(key);
     },
@@ -425,29 +446,52 @@ export function StudyPathView(props: StudyPathViewProps) {
   );
 
   const dispatchSelectionEvent = useCallback(
-    (targetMode: 'mastery' | 'archives', key: string) => {
+    (targetPane: PaneKey, key: string) => {
       const page = pageRef.current;
       if (!page) return;
-      const button = key ? nodeRefs.current[targetMode].get(key) ?? null : null;
+      const button = key ? nodeRefs.current[targetPane].get(key) ?? null : null;
       page.dispatchEvent(new window.CustomEvent('mora-path-selection', { detail: { button } }));
     },
     []
   );
 
-  // Sync mascot selection & parent memory
   useLayoutEffect(() => {
-    const activeKey = mode === 'mastery' ? selectedMastery : selectedArchives;
-    const valid = mode === 'mastery' ? masteryItems.some(i => i.key === activeKey) : archiveItems.some(i => i.key === activeKey);
-    dispatchSelectionEvent(mode, valid ? activeKey : '');
+    const activeKey =
+      activePane === 'mastery'
+        ? selectedMastery
+        : activePane === 'archives'
+          ? selectedArchives
+          : selectedTargetArchives;
+    const list =
+      activePane === 'mastery'
+        ? cleanMasteryItems
+        : activePane === 'archives'
+          ? archiveItems
+          : targetArchiveItems;
+    const valid = list.some(i => i.key === activeKey);
+    dispatchSelectionEvent(activePane, valid ? activeKey : '');
     onMemoryChange?.({
       mode,
+      archiveSub,
       mastery: selectedMastery,
-      archives: selectedArchives
+      archives: selectedArchives,
+      targetArchives: selectedTargetArchives
     });
-  }, [mode, selectedMastery, selectedArchives, masteryItems, archiveItems, dispatchSelectionEvent, onMemoryChange]);
+  }, [
+    mode,
+    archiveSub,
+    activePane,
+    selectedMastery,
+    selectedArchives,
+    selectedTargetArchives,
+    cleanMasteryItems,
+    archiveItems,
+    targetArchiveItems,
+    dispatchSelectionEvent,
+    onMemoryChange
+  ]);
 
   const closeMasteryDock = useCallback(() => {
-    dockScrollYRef.current = undefined;
     if (mode !== 'mastery') return;
     const dock = masteryDockRef.current;
     if (!dock || dock.hidden) return;
@@ -460,7 +504,6 @@ export function StudyPathView(props: StudyPathViewProps) {
     setMasteryDockOpen(false);
   }, [mode, selectedMastery]);
 
-  // Manage --path-pin, data-path-scrolled, and scroll dismissal of mastery dock
   useEffect(() => {
     const page = pageRef.current;
     const layout = layoutRef.current;
@@ -534,27 +577,33 @@ export function StudyPathView(props: StudyPathViewProps) {
       animateScrollTo(targetY, reduced, 'inOut');
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [mode, animateScrollTo]);
+  }, [activePane, animateScrollTo]);
 
-  function switchMode(nextMode: 'mastery' | 'archives') {
-    if (nextMode === mode) return;
-    tabScrollRef.current[mode] = window.scrollY;
-    const saved = tabScrollRef.current[nextMode];
+  function switchPane(nextMode: 'mastery' | 'archives', nextSub?: 'past' | 'target') {
+    const resolvedSub = nextSub ?? archiveSub;
+    const nextPane: PaneKey = nextMode === 'mastery' ? 'mastery' : resolvedSub === 'target' ? 'targetArchives' : 'archives';
+    if (nextPane === activePane && nextMode === mode) return;
+    tabScrollRef.current[activePane] = window.scrollY;
+    const saved = tabScrollRef.current[nextPane];
     const firstVisitToTarget = typeof saved !== 'number';
     pendingTabScrollRef.current = firstVisitToTarget ? 0 : saved;
     if (firstVisitToTarget) {
-      // Align mascot and Start paper dock with the top visible item when gliding to top on first switch.
-      if (nextMode === 'archives' && archiveItems[0]?.key) setSelectedArchives(archiveItems[0].key);
-      else if (nextMode === 'mastery' && masteryItems[0]?.key) setSelectedMastery(masteryItems[0].key);
+      if (nextPane === 'archives' && archiveItems[0]?.key) setSelectedArchives(archiveItems[0].key);
+      else if (nextPane === 'targetArchives' && targetArchiveItems[0]?.key) setSelectedTargetArchives(targetArchiveItems[0].key);
+      else if (nextPane === 'mastery' && cleanMasteryItems[0]?.key) setSelectedMastery(cleanMasteryItems[0].key);
     }
     dockScrollYRef.current = undefined;
     setMasteryDockOpen(false);
     setMode(nextMode);
+    if (nextSub) setArchiveSub(nextSub);
   }
+
+  const activeDockRef =
+    activePane === 'mastery' ? masteryDockRef : activePane === 'archives' ? archivesDockRef : targetDockRef;
 
   const scrollTargetIntoView = useCallback((target: HTMLElement, expectDockOpen: boolean, center = false) => {
     if (!toolbarRef.current) return;
-    const dock = mode === 'mastery' ? masteryDockRef.current : archivesDockRef.current;
+    const dock = activeDockRef.current;
     const openDock = dock && !dock.hidden ? dock : null;
     const rect = target.getBoundingClientRect();
     const top = toolbarRef.current.getBoundingClientRect().bottom + 16;
@@ -573,17 +622,17 @@ export function StudyPathView(props: StudyPathViewProps) {
     if (Math.abs(delta) <= threshold) return;
     const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     animateScrollTo(window.scrollY + delta, reduced);
-  }, [animateScrollTo, mode]);
+  }, [animateScrollTo, activeDockRef]);
 
-  function handleSelect(paneMode: 'mastery' | 'archives', key: string, fromKeyboard: boolean) {
+  function handleSelect(paneKey: PaneKey, key: string, fromKeyboard: boolean) {
     pointerSelectingRef.current = false;
-    if (paneMode === 'mastery') {
+    if (paneKey === 'mastery') {
       const sameKey = selectedMastery === key;
       setSelectedMastery(key);
       setMasteryDockOpen(true);
       dockScrollYRef.current = window.scrollY;
       programmaticScrollUntilRef.current = Math.max(programmaticScrollUntilRef.current, performance.now() + 450);
-      if (sameKey) dispatchSelectionEvent(paneMode, key);
+      if (sameKey) dispatchSelectionEvent(paneKey, key);
       requestAnimationFrame(() => {
         dockScrollYRef.current = window.scrollY;
         const node = nodeRefs.current.mastery.get(key);
@@ -594,12 +643,20 @@ export function StudyPathView(props: StudyPathViewProps) {
           });
         }
       });
-    } else {
+    } else if (paneKey === 'archives') {
       const sameKey = selectedArchives === key;
       setSelectedArchives(key);
-      if (sameKey) dispatchSelectionEvent(paneMode, key);
+      if (sameKey) dispatchSelectionEvent(paneKey, key);
       requestAnimationFrame(() => {
         const node = nodeRefs.current.archives.get(key);
+        if (node) scrollTargetIntoView(node, true, true);
+      });
+    } else {
+      const sameKey = selectedTargetArchives === key;
+      setSelectedTargetArchives(key);
+      if (sameKey) dispatchSelectionEvent(paneKey, key);
+      requestAnimationFrame(() => {
+        const node = nodeRefs.current.targetArchives.get(key);
         if (node) scrollTargetIntoView(node, true, true);
       });
     }
@@ -620,9 +677,9 @@ export function StudyPathView(props: StudyPathViewProps) {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
     if (target.matches('[data-path-node]') && !target.matches(':focus-visible')) return;
-    const activePane = pageRef.current?.querySelector(`[data-path-pane="${mode}"]`);
-    if (!activePane || !activePane.contains(target) || target.closest('.mora-path-dock')) return;
-    const dock = mode === 'mastery' ? masteryDockRef.current : archivesDockRef.current;
+    const paneEl = pageRef.current?.querySelector(`[data-path-pane="${activePane}"]`);
+    if (!paneEl || !paneEl.contains(target) || target.closest('.mora-path-dock')) return;
+    const dock = activeDockRef.current;
     scrollTargetIntoView(target, !!(dock && !dock.hidden));
   }
 
@@ -635,6 +692,7 @@ export function StudyPathView(props: StudyPathViewProps) {
       data-react-study-path=""
       data-module-path={placementKey}
       data-path-mode-view={mode}
+      data-archive-sub-view={archiveSub}
       style={rootStyle}
       onPointerDownCapture={handlePointerDownCapture}
       onKeyDown={handleKeyDown}
@@ -672,58 +730,124 @@ export function StudyPathView(props: StudyPathViewProps) {
               </div>
             </dl>
           </aside>
+          {showMixedCard ? <MixedPracticeDeckCard html={mixedCardHtml} /> : null}
         </div>
 
         <section className="mora-path-study" aria-label="Learning Path">
           <div ref={toolbarRef} className="mora-path-toolbar">
-            <div className="mora-path-modes" role="group" aria-label="Study mode">
+            <div
+              className={`mora-path-modes mora-path-modes--morph${mode === 'archives' ? ' is-archives' : ''}`}
+              role="group"
+              aria-label="Study mode"
+            >
               <button
                 type="button"
+                className="mora-path-mode-left"
                 data-path-mode="mastery"
                 aria-pressed={mode === 'mastery'}
-                onClick={() => switchMode('mastery')}
+                onClick={() => switchPane('mastery')}
               >
                 Topic Mastery
               </button>
-              <button
-                type="button"
-                data-path-mode="archives"
-                aria-pressed={mode === 'archives'}
-                onClick={() => switchMode('archives')}
-              >
-                Exam Archives
-              </button>
+
+              <div className={`mora-path-mode-right${mode === 'archives' ? ' is-expanded' : ''}`}>
+                <button
+                  type="button"
+                  className={`mora-path-mode-collapsed${mode === 'archives' ? ' is-hidden' : ''}`}
+                  data-path-mode="archives"
+                  aria-pressed={mode === 'archives'}
+                  aria-hidden={mode === 'archives'}
+                  tabIndex={mode === 'archives' ? -1 : 0}
+                  onClick={() => switchPane('archives', archiveSub)}
+                >
+                  Exam Archives
+                </button>
+
+                <div
+                  className={`mora-path-mode-split${mode !== 'archives' ? ' is-hidden' : ''}`}
+                  aria-hidden={mode !== 'archives'}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`mora-path-mode-glide${archiveSub === 'target' ? ' is-target' : ''}`}
+                  />
+                  <button
+                    type="button"
+                    className="mora-path-mode-sub"
+                    data-archive-sub="past"
+                    aria-pressed={mode === 'archives' && archiveSub === 'past'}
+                    tabIndex={mode === 'archives' ? 0 : -1}
+                    onClick={() => switchPane('archives', 'past')}
+                  >
+                    Past Papers
+                  </button>
+                  <button
+                    type="button"
+                    className="mora-path-mode-sub"
+                    data-archive-sub="target"
+                    aria-pressed={mode === 'archives' && archiveSub === 'target'}
+                    tabIndex={mode === 'archives' ? 0 : -1}
+                    onClick={() => switchPane('archives', 'target')}
+                  >
+                    Target Papers
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
           {noticeHtml ? <div dangerouslySetInnerHTML={{ __html: noticeHtml }} /> : null}
 
           <PathPane
-            mode="mastery"
-            active={mode === 'mastery'}
-            items={masteryItems}
+            paneKey="mastery"
+            kind="topic"
+            active={activePane === 'mastery'}
+            items={cleanMasteryItems}
             selectedKey={selectedMastery}
             dockHidden={!masteryDockOpen}
-            emptyLabel="No topic practice is available yet."
-            moduleName={label}
+            emptyTitle="No topic practice is available yet."
+            emptyBody={`Past papers for ${label || 'this module'} are ready to practise now while topic sets are being prepared.`}
+            emptyCtaLabel="Go to Exam Archives"
             accent={accent}
-            onSwitchToArchives={() => switchMode('archives')}
+            onEmptyCta={() => switchPane('archives', 'past')}
             onSelect={(key, fromKeyboard) => handleSelect('mastery', key, fromKeyboard)}
             setTrackNode={setTrackNode}
             dockRef={masteryDockRef}
           />
 
           <PathPane
-            mode="archives"
-            active={mode === 'archives'}
+            paneKey="archives"
+            kind="past"
+            active={activePane === 'archives'}
             items={archiveItems}
             selectedKey={selectedArchives}
             dockHidden={false}
-            emptyLabel="No complete papers are available yet."
+            emptyTitle="No past papers are available yet."
+            emptyBody={`Complete past papers for ${label || 'this module'} will appear here once published.`}
+            emptyCtaLabel={targetArchiveItems.length ? 'Go to Target Papers' : undefined}
+            accent={accent}
+            onEmptyCta={targetArchiveItems.length ? () => switchPane('archives', 'target') : undefined}
             secondaryHtml={archiveActionsHtml}
             onSelect={(key, fromKeyboard) => handleSelect('archives', key, fromKeyboard)}
             setTrackNode={setTrackNode}
             dockRef={archivesDockRef}
+          />
+
+          <PathPane
+            paneKey="targetArchives"
+            kind="target"
+            active={activePane === 'targetArchives'}
+            items={targetArchiveItems}
+            selectedKey={selectedTargetArchives}
+            dockHidden={false}
+            emptyTitle="No target papers are available yet."
+            emptyBody={`Curated target papers for ${label || 'this module'} are being prepared. Past papers are ready to practise now.`}
+            emptyCtaLabel={archiveItems.length ? 'Go to Past Papers' : undefined}
+            accent={accent}
+            onEmptyCta={archiveItems.length ? () => switchPane('archives', 'past') : undefined}
+            onSelect={(key, fromKeyboard) => handleSelect('targetArchives', key, fromKeyboard)}
+            setTrackNode={setTrackNode}
+            dockRef={targetDockRef}
           />
         </section>
       </div>

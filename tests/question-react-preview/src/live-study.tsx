@@ -146,6 +146,8 @@ function refreshV2Nav(patch: {
   showNext?: boolean;
   showFinish?: boolean;
   verdict?: 'correct' | 'wrong' | null;
+  isHard?: boolean;
+  adminHardPending?: boolean;
 }): boolean {
   const handle = activePlayerHandle();
   if (!handle) return false;
