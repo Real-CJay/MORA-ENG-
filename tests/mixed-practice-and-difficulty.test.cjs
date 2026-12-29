@@ -297,4 +297,11 @@ test('v319 polish: Home 5-slot topic window, dynamic Mixed Practice header, 100-
   const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/question_renderer.js'), 'utf8');
   assert.match(rendererSrc, /createExpandRefButton\('Expand reference'/);
   assert.match(rendererSrc, /createExpandRefButton\('Expand table'/);
+
+  // 4. v320 fixes: dock layers above mascot (z-index > 3), platforms stay opaque (no dashed line bleed), Mixed timer ignores old timer_enabled gate
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'desktop_ui.css'), 'utf8');
+  assert.match(cssSrc, /\.mora-path-dock\s*\{[^}]*z-index\s*:\s*6\b/);
+  assert.match(cssSrc, /\.mora-path-dock-slot\s*\{[^}]*z-index\s*:\s*6\b/);
+  assert.doesNotMatch(cssSrc, /\.mora-path-platform\s*\{\s*opacity\s*:\s*\.(?:56|76|88)/, 'Unselected platforms must stay opaque so connector lines never bleed through');
+  assert.doesNotMatch(setupSlice, /timerEnabled/, 'Mixed Practice modal optional timer strip must always appear even when old timer_enabled popup is disabled');
 });
