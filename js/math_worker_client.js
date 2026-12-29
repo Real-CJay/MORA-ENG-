@@ -3,7 +3,7 @@
  'use strict';
  const protocol=root.MoraMathProtocol,L=protocol.limits;
  const script=root.document?.currentScript?.src;
- const workerURL=script?new URL('math_worker.js'+new URL(script).search,script).href:'/js/math_worker.js?v=321';
+ const workerURL=script?new URL('math_worker.js'+new URL(script).search,script).href:'/js/math_worker.js?v=322';
  const slots=[],queue=[],jobs=new Set();let serial=0,monitor=null,owner=()=>'';
  const current=job=>{try{return job.current()&&job.owner===owner();}catch{return false;}};
  function drop(slot){clearTimeout(slot.timer);slot.worker?.terminate();slot.worker=null;slot.ready=false;}

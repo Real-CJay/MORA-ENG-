@@ -818,7 +818,6 @@ const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
 
   const handleOutsideClick = () => {
     if (exiting) return;
-    if (!pointerReady) onRevealPointer?.();
     playMoraSound('nudge');
     setNudgeKey((k) => k + 1);
   };
@@ -924,6 +923,16 @@ const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
         style={{ top: '0px' }}
       />
 
+      {/* Lock spotlight cutout target clicks until the moving timing bar finishes (Skip on z-50 card stays clickable) */}
+      {!exiting && !pointerReady ? (
+        <div
+          aria-hidden="true"
+          data-pace-lock="true"
+          onClick={handleOutsideClick}
+          className="fixed inset-0 z-20 pointer-events-auto cursor-default"
+        />
+      ) : null}
+
       {/* Unified floating guide card (smoothly glides across Steps 1–8, never flashes or clips) */}
       <div
         ref={tooltipWrapRef}
@@ -1009,8 +1018,13 @@ const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                     <span className="relative inline-flex">
                       <button
                         type="button"
-                        aria-disabled={actionDisabled}
+                        disabled={!pointerReady}
+                        aria-disabled={Boolean(actionDisabled || !pointerReady)}
                         onClick={() => {
+                          if (!pointerReady) {
+                            handleOutsideClick();
+                            return;
+                          }
                           if (actionDisabled) {
                             handleOutsideClick();
                             onDisabledAction?.();
@@ -1018,18 +1032,20 @@ const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                           }
                           onAction();
                         }}
-                        className={`px-5 py-2.5 rounded-[54px] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-all duration-300 cursor-pointer whitespace-nowrap ${
-                          actionDisabled
-                            ? 'bg-[#F3F4F6] border border-[#D4D8DF] text-[#4B5563] hover:bg-[#EAECEF]'
-                            : pulseAction
-                              ? 'mora-btn-ready bg-[#140404] hover:bg-[#241414] text-white border border-[#140404] shadow-[0_6px_18px_rgba(20,4,4,0.18)] active:scale-[0.98]'
-                              : 'bg-[#F5F6F8] border border-[#D4D8DF] text-[#1F2937] hover:bg-[#140404] hover:border-[#140404] hover:text-white active:scale-[0.98]'
+                        className={`px-5 py-2.5 rounded-[54px] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-all duration-300 whitespace-nowrap ${
+                          !pointerReady
+                            ? 'bg-[#F3F4F6] border border-[#E5E7EB] text-[#9CA3AF] cursor-not-allowed'
+                            : actionDisabled
+                              ? 'bg-[#F3F4F6] border border-[#D4D8DF] text-[#4B5563] hover:bg-[#EAECEF] cursor-pointer'
+                              : pulseAction
+                                ? 'mora-btn-ready bg-[#140404] hover:bg-[#241414] text-white border border-[#140404] shadow-[0_6px_18px_rgba(20,4,4,0.18)] active:scale-[0.98] cursor-pointer'
+                                : 'bg-[#F5F6F8] border border-[#D4D8DF] text-[#1F2937] hover:bg-[#140404] hover:border-[#140404] hover:text-white active:scale-[0.98] cursor-pointer'
                         }`}
                       >
                         <span>{actionLabel}</span>
                         <ArrowRight
                           className={`w-3.5 h-3.5 flex-shrink-0 transition-colors ${
-                            actionDisabled
+                            !pointerReady || actionDisabled
                               ? 'text-[#9CA3AF]'
                               : pulseAction
                                 ? 'text-[#2ac852]'
@@ -1037,7 +1053,7 @@ const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                           }`}
                         />
                       </button>
-                      {pulseAction && !actionDisabled ? (
+                      {pulseAction && !actionDisabled && pointerReady ? (
                         <InlineClickCursor className="-bottom-4 -right-2.5" />
                       ) : null}
                     </span>
@@ -1120,11 +1136,30 @@ const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
                   <div className="flex justify-end pt-0.5">
                     <button
                       type="button"
-                      onClick={onAction}
-                      className="px-4 py-2 rounded-[54px] bg-[#140404] hover:bg-[#241414] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      disabled={!pointerReady}
+                      aria-disabled={Boolean(actionDisabled || !pointerReady)}
+                      onClick={() => {
+                        if (!pointerReady) {
+                          handleOutsideClick();
+                          return;
+                        }
+                        if (actionDisabled) {
+                          handleOutsideClick();
+                          onDisabledAction?.();
+                          return;
+                        }
+                        onAction();
+                      }}
+                      className={`px-4 py-2 rounded-[54px] text-[12.5px] font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                        !pointerReady
+                          ? 'bg-[#F3F4F6] border border-[#E5E7EB] text-[#9CA3AF] cursor-not-allowed'
+                          : 'mora-btn-ready bg-[#140404] hover:bg-[#241414] text-white cursor-pointer'
+                      }`}
                     >
                       <span>{actionLabel}</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-[#2ac852]" />
+                      <ArrowRight
+                        className={`w-3.5 h-3.5 ${!pointerReady ? 'text-[#9CA3AF]' : 'text-[#2ac852]'}`}
+                      />
                     </button>
                   </div>
                 ) : null}
@@ -1360,7 +1395,6 @@ export const FirstTimeAppTourDemo: React.FC<{
   const introExitRef = useRef<number | null>(null);
   const spotExitRef = useRef<number | null>(null);
 
-  const hasEnrolledAny = enrolledIds.length > 0;
   const pointerDelayMs = useMemo(() => {
     switch (step) {
       case 'spot-modules':
@@ -1368,27 +1402,27 @@ export const FirstTimeAppTourDemo: React.FC<{
       case 'spot-add-modules':
         return 2200;
       case 'spot-browse-add':
-        return hasEnrolledAny ? 3000 : 2800;
+        return 2400;
       case 'spot-back-modules':
         return 2200;
       case 'spot-open-module':
-        return 3000;
-      case 'spot-topic-mastery':
-        return 4800;
-      case 'spot-past-papers':
-        return 4800;
-      case 'spot-target-papers':
-        return 4800;
-      case 'spot-mixed-practice':
-        return 4400;
-      case 'spot-home':
         return 2400;
+      case 'spot-topic-mastery':
+        return 3200;
+      case 'spot-past-papers':
+        return 3200;
+      case 'spot-target-papers':
+        return 3200;
+      case 'spot-mixed-practice':
+        return 3200;
+      case 'spot-home':
+        return 2200;
       default:
         return 0;
     }
-  }, [step, hasEnrolledAny]);
+  }, [step]);
 
-  const paceKey = `${step}-${step === 'spot-browse-add' ? (hasEnrolledAny ? 'ready' : 'empty') : 'base'}`;
+  const paceKey = step;
   const pointerReady = pointerDelayMs <= 0 || readyPaceKey === paceKey;
 
   const revealPointerNow = useCallback(() => {

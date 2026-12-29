@@ -583,4 +583,11 @@ test('Regression Guard: Studio Split Mixed Practice + Smart Practice, Target Emp
   assert.match(quizGuideSrc, /const PREVIEW_BAR_H = 0;/, 'QuizWalkthroughDemo must zero out PREVIEW_BAR_H after removing top bar');
   assert.match(quizGuideSrc, /You are ready to begin/, 'QuizWalkthroughDemo must use the professional completion copy');
   assert.match(quizGuideSrc, /aria-label="Guide complete"[\s\S]*?fixed inset-0 z-\[65\]/, 'QuizWalkthroughDemo completion modal must be full-screen centered with backdrop blur over both panes');
+  // 6. Enforced reading-pace timing bar lock (Option 2): moving timer genuinely locks Continue & target clicks until complete
+  assert.match(tourSrc, /data-pace-lock="true"/, 'AppTourDemo must shield spotlight target clicks while the moving timing bar is filling');
+  assert.match(tourSrc, /disabled=\{!pointerReady\}/, 'AppTourDemo Continue buttons must stay disabled while the moving timing bar is filling');
+  assert.doesNotMatch(tourSrc, /if\s*\(!pointerReady\)\s*onRevealPointer/, 'Clicking outside in AppTourDemo must not bypass the timing bar');
+  assert.match(quizGuideSrc, /if\s*\(isDemo\s*&&\s*\(!guidePointerReady/, 'QuizWalkthroughDemo handlers must block advancing while a step timing bar is active');
+  assert.match(quizGuideSrc, /disabled=\{!doneReady\}/, 'QuizWalkthroughDemo Finish pill must stay disabled while the final reading timing bar fills');
+  assert.doesNotMatch(quizGuideSrc, /setReadyGuideKey\(activeGuidePaceKey\);[\s\S]{0,60}playMoraSound\('nudge'\)/, 'Nudge handler in QuizWalkthroughDemo must not bypass the step timing bar');
 });

@@ -232,7 +232,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Open Why? after any question to view the full solution breakdown.',
     cue: 'Click Why?',
     anchorX: 0.62,
-    pointerDelayMs: 1400
+    pointerDelayMs: 1800
   },
   'q1-continue': {
     chapter: 1,
@@ -243,7 +243,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'The official explanation remains visible on the right. Continue to Question 2 when ready.',
     cue: 'Click Continue',
     anchorX: 0.65,
-    pointerDelayMs: 1800
+    pointerDelayMs: 2600
   },
   'q2-open-hint': {
     chapter: 2,
@@ -265,7 +265,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Hints unlock step by step—from core concept to specific reasoning—so you stay in control.',
     cue: 'Click Next hint',
     anchorX: 0.64,
-    pointerDelayMs: 1600
+    pointerDelayMs: 2200
   },
   'q2-close-tutor': {
     chapter: 2,
@@ -276,7 +276,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Dismiss the sidebar at any time to return to a full-width view of the question.',
     cue: 'Click Close (×)',
     anchorX: 0.55,
-    pointerDelayMs: 1600
+    pointerDelayMs: 2200
   },
   'q2-pick-wrong': {
     chapter: 3,
@@ -320,7 +320,7 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     subtext: 'Select a follow-up prompt to clarify misconceptions, or type your own question below.',
     cue: 'Select prompt',
     anchorX: 0.62,
-    pointerDelayMs: 1600
+    pointerDelayMs: 2400
   },
   'q2-typing': {
     chapter: 3,
@@ -417,6 +417,8 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
   cue,
   anchorX = 0.65,
   pointerReady,
+  pointerDelayMs,
+  paceKey,
   nudgeKey
 }) => {
   const portalRoot = React.useContext(PortalRootContext);
@@ -749,12 +751,29 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
       {/* Larger, high-contrast floating instruction pop-up card (persistently mounted to glide smoothly) */}
       <div ref={cardWrapRef} className="fixed top-0 left-0 will-change-transform">
         <div
-          className="relative rounded-2xl bg-white p-4 sm:p-[18px] transition-[border-color,box-shadow] duration-200 ease-out"
+          className="relative rounded-2xl bg-white p-4 sm:p-[18px] transition-[border-color,box-shadow] duration-200 ease-out overflow-hidden"
           style={{
             border: `1.5px solid ${palette.border}`,
             boxShadow: `0 22px 54px rgba(20,4,4,0.22), 0 0 0 4px ${palette.halo}`
           }}
         >
+          {/* Enforced reading-pace timing bar while this step is locked */}
+          {!pointerReady && pointerDelayMs > 0 ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] overflow-hidden z-10"
+              style={{ backgroundColor: palette.cueBg }}
+            >
+              <div
+                key={paceKey ?? stepKey}
+                className="mora-pace-fill h-full w-full"
+                style={{
+                  backgroundColor: palette.dot,
+                  animationDuration: `${pointerDelayMs}ms`
+                }}
+              />
+            </div>
+          ) : null}
 
           <div
             ref={caretRef}
@@ -796,16 +815,26 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
                 </p>
                 {cue ? (
                   <div className="mt-2.5 min-h-[26px] flex items-center">
-                    <span
-                      className="inline-flex items-center px-3 py-0.5 rounded-[54px] text-[12px] font-semibold transition-colors duration-200"
-                      style={{
-                        backgroundColor: palette.cueBg,
-                        border: `1px solid ${palette.cueBorder}`,
-                        color: palette.badgeText
-                      }}
-                    >
-                      {cue}
-                    </span>
+                    {pointerReady ? (
+                      <span
+                        key="quiz-cue-ready"
+                        className="mora-badge-pop inline-flex items-center px-3 py-0.5 rounded-[54px] text-[12px] font-semibold transition-colors duration-200"
+                        style={{
+                          backgroundColor: palette.cueBg,
+                          border: `1px solid ${palette.cueBorder}`,
+                          color: palette.badgeText
+                        }}
+                      >
+                        {cue}
+                      </span>
+                    ) : (
+                      <span
+                        key="quiz-cue-wait"
+                        className="inline-flex items-center px-3 py-0.5 rounded-[54px] bg-[#F5F6F8] border border-[#E5E7EB] text-[#6B7280] text-[11.5px] font-medium"
+                      >
+                        Take a look…
+                      </span>
+                    )}
                   </div>
                 ) : null}
               </div>
@@ -829,6 +858,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   const [showIntro, setShowIntro] = useState<boolean>(true);
   const [introExiting, setIntroExiting] = useState<boolean>(false);
   const [doneCardVisible, setDoneCardVisible] = useState<boolean>(false);
+  const [doneReady, setDoneReady] = useState<boolean>(false);
   const [nudgeKey, setNudgeKey] = useState<number>(0);
 
   // Active quiz state
@@ -912,10 +942,9 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   }, [activeGuidePaceKey, activeGuide.pointerDelayMs]);
 
   const triggerGuideNudge = useCallback(() => {
-    if (activeGuidePaceKey) setReadyGuideKey(activeGuidePaceKey);
     playMoraSound('nudge');
     setNudgeKey((k) => k + 1);
-  }, [activeGuidePaceKey]);
+  }, []);
 
   // Auto-scroll Januda Ayya thread when messages, hints, or walkthrough appear
   useEffect(() => {
@@ -948,6 +977,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
     setDraft('');
     setHelpWith('anything');
     setDoneCardVisible(false);
+    setDoneReady(false);
   }, []);
 
   const closeTutorSmooth = useCallback(
@@ -1049,6 +1079,10 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   const handleSelectOption = (optId: string) => {
     if (submitted) return;
     if (isDemo) {
+      if (!guidePointerReady) {
+        triggerGuideNudge();
+        return;
+      }
       if (guidedId === 'q1-pick-wrong' && optId === 'A') {
         playMoraSound('tap');
         setSelectedId('A');
@@ -1074,9 +1108,10 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
     if (!selectedId || submitted) return;
     if (
       isDemo &&
-      guidedId !== 'q1-check-wrong' &&
-      guidedId !== 'q1-check-right' &&
-      guidedId !== 'q2-check-wrong'
+      (!guidePointerReady ||
+        (guidedId !== 'q1-check-wrong' &&
+          guidedId !== 'q1-check-right' &&
+          guidedId !== 'q2-check-wrong'))
     ) {
       triggerGuideNudge();
       return;
@@ -1101,7 +1136,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   };
 
   const handleRetry = () => {
-    if (isDemo && guidedId !== 'q1-retry') {
+    if (isDemo && (!guidePointerReady || guidedId !== 'q1-retry')) {
       triggerGuideNudge();
       return;
     }
@@ -1114,7 +1149,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   };
 
   const handleWhyClick = () => {
-    if (isDemo && guidedId !== 'q1-open-why') {
+    if (isDemo && (!guidePointerReady || guidedId !== 'q1-open-why')) {
       triggerGuideNudge();
       return;
     }
@@ -1126,7 +1161,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   };
 
   const handleGetHelpClick = () => {
-    if (isDemo && guidedId !== 'q2-open-help') {
+    if (isDemo && (!guidePointerReady || guidedId !== 'q2-open-help')) {
       triggerGuideNudge();
       return;
     }
@@ -1140,7 +1175,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
 
   const handleHintClick = () => {
     if (isDemo) {
-      if (guidedId !== 'q2-open-hint') {
+      if (!guidePointerReady || guidedId !== 'q2-open-hint') {
         triggerGuideNudge();
         return;
       }
@@ -1169,7 +1204,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   };
 
   const handleNextHintClick = () => {
-    if (isDemo && guidedId !== 'q2-next-hint') {
+    if (isDemo && (!guidePointerReady || guidedId !== 'q2-next-hint')) {
       triggerGuideNudge();
       return;
     }
@@ -1180,7 +1215,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
 
   const handleCloseTutorClick = () => {
     if (isDemo) {
-      if (guidedId !== 'q2-close-tutor') {
+      if (!guidePointerReady || guidedId !== 'q2-close-tutor') {
         triggerGuideNudge();
         return;
       }
@@ -1192,7 +1227,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
 
   const handleContinue = () => {
     if (isDemo) {
-      if (guidedId !== 'q1-continue') {
+      if (!guidePointerReady || guidedId !== 'q1-continue') {
         triggerGuideNudge();
         return;
       }
@@ -1216,7 +1251,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   const handleAskPrompt = (promptText: string, isWhyNotChip = false) => {
     const trimmed = promptText.trim();
     if (!trimmed || isTyping) return;
-    if (isDemo && !(guidedId === 'q2-ask-chip' && isWhyNotChip)) {
+    if (isDemo && (!guidePointerReady || !(guidedId === 'q2-ask-chip' && isWhyNotChip))) {
       triggerGuideNudge();
       return;
     }
@@ -1241,11 +1276,15 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
       playMoraSound('receive', { fromTimer: true });
       setMessages((prev) => [...prev, { id: `t-${Date.now()}`, sender: 'tutor', text: reply }]);
       if (isDemo) {
+        setDoneReady(false);
         setGuidedId('q2-done');
+        schedule(() => {
+          setDoneReady(true);
+        }, 3000);
         schedule(() => {
           playMoraSound('complete', { fromTimer: true });
           setDoneCardVisible(true);
-        }, 5200);
+        }, 5400);
       }
     }, 850);
   };
@@ -1744,24 +1783,42 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
             </div>
           ) : null}
 
-          {/* Brief reading-pause prompt after tutor reply before the full-screen completion overlay arrives */}
+          {/* Enforced reading-pause prompt after tutor reply before Finish unlocks */}
           {isDemo && guidedId === 'q2-done' && !doneCardVisible ? (
             <div className="mora-popup-in absolute bottom-[86px] left-1/2 -translate-x-1/2 z-30 rounded-[54px] bg-white border border-[#9CE2B7] shadow-[0_14px_36px_rgba(20,4,4,0.16)] pl-4 pr-2 py-1.5 inline-flex items-center gap-3 whitespace-nowrap overflow-hidden">
+              {!doneReady ? (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] overflow-hidden bg-[#EAFAEE]"
+                >
+                  <div
+                    className="mora-pace-fill h-full w-full bg-[#1EA846]"
+                    style={{ animationDuration: '3000ms' }}
+                  />
+                </div>
+              ) : null}
               <span className="w-2 h-2 rounded-full bg-[#1EA846] animate-pulse flex-shrink-0" />
               <span className="text-[13px] font-semibold text-[#140404]">
                 Review the tutor response
               </span>
               <button
                 type="button"
+                disabled={!doneReady}
+                aria-disabled={!doneReady}
                 onClick={() => {
+                  if (!doneReady) return;
                   clearScheduled();
                   playMoraSound('complete');
                   setDoneCardVisible(true);
                 }}
-                className="px-3 py-1 rounded-[54px] bg-[#140404] hover:bg-[#231414] text-white text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                className={`px-3 py-1 rounded-[54px] text-[12px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                  doneReady
+                    ? 'mora-btn-ready bg-[#140404] hover:bg-[#231414] text-white cursor-pointer'
+                    : 'bg-[#F3F4F6] border border-[#E5E7EB] text-[#9CA3AF] cursor-not-allowed'
+                }`}
               >
                 <span>Finish</span>
-                <ArrowRight className="w-3 h-3 text-[#2ac852]" />
+                <ArrowRight className={`w-3 h-3 ${doneReady ? 'text-[#2ac852]' : 'text-[#9CA3AF]'}`} />
               </button>
             </div>
           ) : null}
