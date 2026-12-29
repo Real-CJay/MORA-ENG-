@@ -49,6 +49,7 @@ export interface MoraSettingsState {
 }
 
 export interface MoraSettingsProps {
+  initialSection?: SettingsSectionId;
   initialSettings: Pick<MoraSettingsState, 'displayName' | 'email' | 'batch' | 'semester' | 'googleConnected' | 'avatarPreset' | 'avatarBg' | 'avatarPhotoUrl'>;
   googleEmail?: string;
   legacyAvatar: React.ReactNode;

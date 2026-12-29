@@ -1,6 +1,14 @@
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { MoraModulesPages, type MoraModulesPagesProps } from './modules-pages/MoraModulesPages';
+import {
+  MixedPracticeStudioModal,
+  type MixedPracticeStudioModalProps
+} from './modules-pages/MixedPracticeStudioModal';
+import {
+  TargetPapersEmptyState,
+  type TargetPapersEmptyStateProps
+} from './modules-pages/TargetPapersEmptyState';
 import styles from './modules-pages/modules-pages.css?inline';
 
 const roots = new WeakMap<HTMLElement, Root>();
@@ -38,6 +46,22 @@ export function mount(host: HTMLElement, props: MoraModulesPagesProps) {
   });
 }
 
+export function mountMixedPracticeModal(host: HTMLElement, props: MixedPracticeStudioModalProps) {
+  host.setAttribute('data-mora-widget', 'modal');
+  const root = rootFor(host);
+  flushSync(() => {
+    root.render(<MixedPracticeStudioModal {...props} />);
+  });
+}
+
+export function mountTargetPapersEmpty(host: HTMLElement, props: TargetPapersEmptyStateProps) {
+  host.setAttribute('data-mora-widget', 'inline');
+  const root = rootFor(host);
+  flushSync(() => {
+    root.render(<TargetPapersEmptyState {...props} />);
+  });
+}
+
 export function unmount(host: HTMLElement) {
   const root = roots.get(host);
   if (root) {
@@ -48,7 +72,7 @@ export function unmount(host: HTMLElement) {
   }
 }
 
-const api = Object.freeze({ mount, unmount });
+const api = Object.freeze({ mount, mountMixedPracticeModal, mountTargetPapersEmpty, unmount });
 
 if (typeof window !== 'undefined') {
   (window as unknown as { MoraModulesPages?: typeof api }).MoraModulesPages = api;

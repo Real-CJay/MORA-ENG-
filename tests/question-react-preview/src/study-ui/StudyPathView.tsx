@@ -80,6 +80,127 @@ function PlatformFootprint({ completed, kind }: { completed?: boolean; kind: 'to
   );
 }
 
+interface TargetEmptyHostProps {
+  moduleKey: string;
+  label: string;
+  accent: string;
+  deep: string;
+  topicsCount: number;
+  pastPapersCount: number;
+  hasMixedPractice: boolean;
+  onGoToPastPapers: () => void;
+  onOpenMixedPractice: () => void;
+}
+
+const TARGET_EMPTY_THEMES: Record<string, { accent: string; accentDark: string; accentSoft: string; accentBorder: string }> = {
+  mechanics: { accent: '#D97706', accentDark: '#9A4D04', accentSoft: '#FFF8EB', accentBorder: '#EDC17A' },
+  mathematics: { accent: '#D11D4E', accentDark: '#9E143A', accentSoft: '#FFF2F6', accentBorder: '#EE9FB5' },
+  math: { accent: '#D11D4E', accentDark: '#9E143A', accentSoft: '#FFF2F6', accentBorder: '#EE9FB5' },
+  fluid: { accent: '#2563EB', accentDark: '#1D4ED8', accentSoft: '#EFF6FF', accentBorder: '#A3C2FA' },
+  'fluid-mechanics': { accent: '#2563EB', accentDark: '#1D4ED8', accentSoft: '#EFF6FF', accentBorder: '#A3C2FA' },
+  'material-science': { accent: '#15A842', accentDark: '#0F7F31', accentSoft: '#EEFAF2', accentBorder: '#97DEB0' },
+  materials: { accent: '#15A842', accentDark: '#0F7F31', accentSoft: '#EEFAF2', accentBorder: '#97DEB0' },
+  cs: { accent: '#7C3AED', accentDark: '#5B21B6', accentSoft: '#F6F1FF', accentBorder: '#C5AEFA' },
+  'computer-science': { accent: '#7C3AED', accentDark: '#5B21B6', accentSoft: '#F6F1FF', accentBorder: '#C5AEFA' },
+  electrical: { accent: '#0284C7', accentDark: '#0369A1', accentSoft: '#F0F9FF', accentBorder: '#7DD3FC' },
+  'electrical-fundamentals': { accent: '#0284C7', accentDark: '#0369A1', accentSoft: '#F0F9FF', accentBorder: '#7DD3FC' }
+};
+
+function resolveTargetEmptyTheme(moduleKey: string, label: string, accent: string, deep: string) {
+  const k = `${moduleKey || ''} ${label || ''}`.toLowerCase();
+  if (k.includes('mechanic') && !k.includes('fluid')) return TARGET_EMPTY_THEMES.mechanics;
+  if (k.includes('math')) return TARGET_EMPTY_THEMES.mathematics;
+  if (k.includes('fluid')) return TARGET_EMPTY_THEMES.fluid;
+  if (k.includes('material')) return TARGET_EMPTY_THEMES['material-science'];
+  if (k.includes('computer') || /\bcs\b/.test(k)) return TARGET_EMPTY_THEMES.cs;
+  if (k.includes('electric')) return TARGET_EMPTY_THEMES.electrical;
+  return {
+    accent: accent || '#3B5BFF',
+    accentDark: deep || '#253ECC',
+    accentSoft: '#F4F7FF',
+    accentBorder: '#B4C4FF'
+  };
+}
+
+function TargetPapersEmptyHost(props: TargetEmptyHostProps) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+  const callbacksRef = useRef({
+    onGoToPastPapers: props.onGoToPastPapers,
+    onOpenMixedPractice: props.onOpenMixedPractice
+  });
+  callbacksRef.current = {
+    onGoToPastPapers: props.onGoToPastPapers,
+    onOpenMixedPractice: props.onOpenMixedPractice
+  };
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let cancelled = false;
+    const palette = resolveTargetEmptyTheme(props.moduleKey, props.label, props.accent, props.deep);
+    const mountNow = () => {
+      const api = (window as unknown as {
+        MoraModulesPages?: {
+          mountTargetPapersEmpty?: (el: HTMLElement, p: Record<string, unknown>) => void;
+          unmount?: (el: HTMLElement) => void;
+        };
+      }).MoraModulesPages;
+      if (cancelled || !host.isConnected || typeof api?.mountTargetPapersEmpty !== 'function') return false;
+      api.mountTargetPapersEmpty(host, {
+        theme: {
+          name: props.label || 'this module',
+          topics: props.topicsCount,
+          papers: props.pastPapersCount,
+          ...palette
+        },
+        hasPastPapers: props.pastPapersCount > 0,
+        hasMixedPractice: props.hasMixedPractice,
+        onGoToPastPapers: () => callbacksRef.current.onGoToPastPapers(),
+        onOpenMixedPractice: () => callbacksRef.current.onOpenMixedPractice()
+      });
+      setMounted(true);
+      return true;
+    };
+
+    if (!mountNow()) {
+      const preload = (window as unknown as { preloadModulesPagesBundle?: () => Promise<unknown> }).preloadModulesPagesBundle;
+      if (typeof preload === 'function') {
+        void preload().then(() => { mountNow(); }).catch(() => {});
+      }
+    }
+
+    return () => {
+      cancelled = true;
+      (window as unknown as { MoraModulesPages?: { unmount?: (el: HTMLElement) => void } })
+        .MoraModulesPages?.unmount?.(host);
+    };
+  }, [props.moduleKey, props.label, props.accent, props.deep, props.topicsCount, props.pastPapersCount, props.hasMixedPractice]);
+
+  return (
+    <div data-target-papers-empty-wrap="">
+      <div ref={hostRef} data-mora-widget="inline" data-target-papers-empty="" />
+      {!mounted ? (
+        <div className="mora-path-empty mora-path-empty-mastery">
+          <h3>No target papers available yet</h3>
+          <p>Curated target papers for {props.label || 'this module'} are being prepared. Past papers are ready to practise now.</p>
+          {props.pastPapersCount > 0 ? (
+            <button
+              type="button"
+              className="mora-path-empty-cta"
+              style={props.accent ? { color: props.accent } : undefined}
+              onClick={props.onGoToPastPapers}
+            >
+              <span>Go to Past Papers</span>
+              <span className="mora-path-empty-arrow" aria-hidden="true">→</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 interface PathPaneProps {
   paneKey: PaneKey;
   kind: 'topic' | 'past' | 'target';
@@ -92,6 +213,7 @@ interface PathPaneProps {
   emptyCtaLabel?: string;
   accent?: string;
   onEmptyCta?: () => void;
+  customEmptyNode?: React.ReactNode;
   secondaryHtml?: string;
   onSelect: (key: string, fromKeyboard: boolean) => void;
   setTrackNode: (paneKey: PaneKey, key: string, el: HTMLButtonElement | null) => void;
@@ -111,6 +233,7 @@ function PathPane(props: PathPaneProps) {
     emptyCtaLabel,
     accent,
     onEmptyCta,
+    customEmptyNode,
     secondaryHtml,
     onSelect,
     setTrackNode,
@@ -226,6 +349,8 @@ function PathPane(props: PathPaneProps) {
             })}
           </ol>
         </div>
+      ) : customEmptyNode ? (
+        customEmptyNode
       ) : (
         <div className="mora-path-empty mora-path-empty-mastery">
           <h3>{emptyTitle}</h3>
@@ -840,11 +965,27 @@ export function StudyPathView(props: StudyPathViewProps) {
             items={targetArchiveItems}
             selectedKey={selectedTargetArchives}
             dockHidden={false}
-            emptyTitle="No target papers are available yet."
+            emptyTitle="No target papers available yet"
             emptyBody={`Curated target papers for ${label || 'this module'} are being prepared. Past papers are ready to practise now.`}
             emptyCtaLabel={archiveItems.length ? 'Go to Past Papers' : undefined}
             accent={accent}
             onEmptyCta={archiveItems.length ? () => switchPane('archives', 'past') : undefined}
+            customEmptyNode={
+              <TargetPapersEmptyHost
+                moduleKey={props.moduleKey}
+                label={label}
+                accent={accent}
+                deep={deep}
+                topicsCount={topicsCount}
+                pastPapersCount={archiveItems.length}
+                hasMixedPractice={showMixedCard}
+                onGoToPastPapers={() => switchPane('archives', 'past')}
+                onOpenMixedPractice={() => {
+                  const opener = (window as unknown as { openStudyPathSetup?: () => void }).openStudyPathSetup;
+                  if (typeof opener === 'function') opener();
+                }}
+              />
+            }
             onSelect={(key, fromKeyboard) => handleSelect('targetArchives', key, fromKeyboard)}
             setTrackNode={setTrackNode}
             dockRef={targetDockRef}

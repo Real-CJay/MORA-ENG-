@@ -532,3 +532,55 @@ test('Regression Guard: Module reload V2 hydration, Study Path smooth tab scroll
   assert.match(homeViewSrc, /lastTopicChoiceRef/, 'HomeView.tsx must smoothly scroll to clicked topics without resetting rowHeight or swapping rows');
   assert.match(homeCarouselCss, /\.home-topic-preview>button:is\(\[data-home-hover\],:focus-visible\)\{background:transparent;/, 'Home topic hover must stay transparent without a cut-off grey box');
 });
+
+test('Regression Guard: Studio Split Mixed Practice + Smart Practice, Target Empty State, Offline Unsave, and Rebuilt Guides (v321)', () => {
+  const appSrc = fs.readFileSync(path.join(ROOT, 'quiz_app.js'), 'utf8');
+  const cacheSrc = fs.readFileSync(path.join(ROOT, 'js', 'app_published_cache.js'), 'utf8');
+  const desktopCss = fs.readFileSync(path.join(ROOT, 'desktop_ui.css'), 'utf8');
+  const mixedSrc = fs.readFileSync(path.join(ROOT, 'tests', 'question-react-preview', 'src', 'modules-pages', 'MixedPracticeStudioModal.tsx'), 'utf8');
+  const targetEmptySrc = fs.readFileSync(path.join(ROOT, 'tests', 'question-react-preview', 'src', 'modules-pages', 'TargetPapersEmptyState.tsx'), 'utf8');
+  const liveModSrc = fs.readFileSync(path.join(ROOT, 'tests', 'question-react-preview', 'src', 'live-modules-pages.tsx'), 'utf8');
+  const studyPathSrc = fs.readFileSync(path.join(ROOT, 'tests', 'question-react-preview', 'src', 'study-ui', 'StudyPathView.tsx'), 'utf8');
+  const demoSharedSrc = fs.readFileSync(path.join(ROOT, 'tests', 'question-react-preview', 'src', 'onboarding', 'demoShared.tsx'), 'utf8');
+  const tourSrc = fs.readFileSync(path.join(ROOT, 'tests', 'question-react-preview', 'src', 'onboarding', 'AppTourDemo.tsx'), 'utf8');
+  const quizGuideSrc = fs.readFileSync(path.join(ROOT, 'tests', 'question-react-preview', 'src', 'onboarding', 'QuizWalkthroughDemo.tsx'), 'utf8');
+
+  // 1. Studio Split Mixed Practice TSX + Smart Practice + Save all papers + Settings route
+  assert.match(liveModSrc, /mountMixedPracticeModal/, 'live-modules-pages.tsx must export mountMixedPracticeModal');
+  assert.match(liveModSrc, /mountTargetPapersEmpty/, 'live-modules-pages.tsx must export mountTargetPapersEmpty');
+  assert.match(mixedSrc, /SmartPracticeSpectrumCard/, 'MixedPracticeStudioModal.tsx must include SmartPracticeSpectrumCard');
+  assert.match(mixedSrc, /Save all papers/, 'MixedPracticeStudioModal.tsx must keep Save all papers button');
+  assert.match(mixedSrc, /resolveTopicGlyph/, 'MixedPracticeStudioModal.tsx must resolve tailored geometric glyphs for topics');
+  assert.match(appSrc, /window\.MoraModulesPages\.mountMixedPracticeModal\(/, 'openStudyPathSetup must mount MixedPracticeStudioModal');
+  assert.match(appSrc, /_moraSettingsInitialSection='quiz'/, 'Smart Practice Settings link must route to Quiz & Study settings');
+
+  // 2. Target Papers Empty State verbatim TSX component wired in StudyPathView
+  assert.match(targetEmptySrc, /TargetPaperDraftingArt/, 'TargetPapersEmptyState.tsx must render TargetPaperDraftingArt');
+  assert.match(targetEmptySrc, /No target papers available yet/, 'TargetPapersEmptyState.tsx must render empty heading');
+  assert.match(studyPathSrc, /mountTargetPapersEmpty/, 'StudyPathView.tsx must mount TargetPapersEmptyState when targetArchiveItems is empty');
+
+  // 3. Offline paper unsave API + hover-reveal button + confirmation dialog
+  assert.match(cacheSrc, /async function remove\(scope\)/, 'app_published_cache.js must implement remove(scope)');
+  assert.match(cacheSrc, /Object\.freeze\(\{download,openCached,listReady,remove\}\)/, 'MoraPublishedCache must export remove');
+  assert.match(appSrc, /data-remote-unsave=/, 'Saved offline paper dock button must expose data-remote-unsave when online');
+  assert.match(appSrc, /function confirmRemoveRemoteEntry\(/, 'quiz_app.js must confirm via modal before removing offline copy');
+  assert.match(desktopCss, /\.mora-path-offline-btn\.is-saved\.is-removable:is\(:hover,:focus-visible\)/, 'Saved dock pill must reveal Remove cue on hover/focus');
+
+  // 4. Cross-device guide suppression for existing accounts
+  assert.match(appSrc, /mora_app_tour_seen/, 'App tour persistence must sync via authUser.user_metadata');
+  assert.match(appSrc, /mora_quiz_walkthrough_seen/, 'Quiz walkthrough persistence must sync via authUser.user_metadata');
+  assert.match(appSrc, /function existingAccountAppTourState\(/, 'App tour must auto-suppress for existing accounts on new devices');
+
+  // 5. Rebuilt App Tour & Quiz Walkthrough (no dark top bar, Electrical included, non-replay mascot, full-screen blur, professional copy)
+  assert.doesNotMatch(demoSharedSrc, /data-onboarding-skip=""/, 'MoraOnboardingShell must not render the 48px dark preview top bar');
+  assert.match(tourSrc, /const PREVIEW_BAR_H = 0;/, 'AppTourDemo must zero out PREVIEW_BAR_H after removing top bar');
+  assert.match(tourSrc, /id:\s*'electrical'[\s\S]*code:\s*'EE1014'/, 'AppTourDemo must include Electrical Fundamentals (EE1014) in Semester 1');
+  assert.doesNotMatch(tourSrc, /title="Replay bounce"/, 'Welcome mascot must not replay the welcome card on click');
+  assert.match(tourSrc, /IntroSmartPracticeArt/, 'AppTourDemo must keep the Smart Practice slide');
+  assert.match(tourSrc, /IntroMixedPracticeArt/, 'AppTourDemo must include the Mixed Practice intro slide');
+  assert.match(tourSrc, /spot-target-papers/, 'AppTourDemo must showcase split Past Papers and Target Papers');
+  assert.match(tourSrc, /spot-mixed-practice/, 'AppTourDemo must showcase Mixed Practice step');
+  assert.match(quizGuideSrc, /const PREVIEW_BAR_H = 0;/, 'QuizWalkthroughDemo must zero out PREVIEW_BAR_H after removing top bar');
+  assert.match(quizGuideSrc, /You are ready to begin/, 'QuizWalkthroughDemo must use the professional completion copy');
+  assert.match(quizGuideSrc, /aria-label="Guide complete"[\s\S]*?fixed inset-0 z-\[65\]/, 'QuizWalkthroughDemo completion modal must be full-screen centered with backdrop blur over both panes');
+});

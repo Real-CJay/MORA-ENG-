@@ -14,6 +14,12 @@
   color-scheme: light;
 }
 
+:host([data-mora-widget="modal"]),
+:host([data-mora-widget="inline"]) {
+  min-height: 0;
+  background: transparent;
+}
+
 :host *,
 :host *::before,
 :host *::after {
@@ -125,6 +131,97 @@
 .mora-modal-card-in {
   animation: moraModalCardIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+@keyframes moraModalBackdropOut {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes moraModalCardOut {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(8px) scale(0.975); }
+}
+
+.mora-modal-backdrop-out {
+  animation: moraModalBackdropOut 0.18s ease-in both;
+}
+
+.mora-modal-card-out {
+  animation: moraModalCardOut 0.18s ease-in both;
+}
+
+/* Studio Split Mixed Practice & Spectrum Smart Practice Tokens */
+.mp-practice-cta {
+  background-color: #ffffff;
+  border-color: var(--cta-border);
+  color: var(--cta-accent);
+}
+.mp-practice-cta:hover:not(:disabled) {
+  background-color: var(--cta-accent);
+  border-color: var(--cta-accent);
+  color: #ffffff;
+}
+.mp-no-spin::-webkit-outer-spin-button,
+.mp-no-spin::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.mp-no-spin {
+  -moz-appearance: textfield;
+}
+.mp-custom-timer-pill:focus-within {
+  box-shadow: 0 0 0 3px rgba(20, 4, 4, 0.08);
+}
+.sp-rainbow-bg {
+  background: linear-gradient(115deg, #3b82f6 0%, #8b5cf6 38%, #ec4899 72%, #f59e0b 100%);
+}
+.sp-rainbow-text {
+  background: linear-gradient(95deg, #3b82f6 0%, #8b5cf6 38%, #ec4899 72%, #e58c0a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Target Papers Empty State Flat Vector Tokens & Quiet Breathing Motion */
+.tp-empty-card:hover {
+  border-color: var(--tp-accent);
+  box-shadow: 0 10px 28px rgba(20, 4, 4, 0.05);
+}
+.tp-primary-cta {
+  background-color: #ffffff;
+  color: var(--tp-dark);
+  border-color: var(--tp-accent);
+}
+.tp-primary-cta:hover {
+  background-color: var(--tp-dark);
+  color: #ffffff;
+  border-color: var(--tp-dark);
+}
+.tp-svg-part {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+@keyframes tpQuietBreath {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.4px); }
+}
+@keyframes tpQuietBreathCenter {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3.2px); }
+}
+.tp-breath-left { animation: tpQuietBreath 5.2s ease-in-out 0s infinite; }
+.tp-breath-center { animation: tpQuietBreathCenter 5.2s ease-in-out 0.35s infinite; }
+.tp-breath-right { animation: tpQuietBreath 5.2s ease-in-out 0.7s infinite; }
+.tp-left-hover,
+.tp-right-hover,
+.tp-center-hover,
+.tp-reticle {
+  transition: transform 0.44s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.tp-empty-card:hover .tp-left-hover { transform: translate(-5px, 1px) rotate(-4deg); }
+.tp-empty-card:hover .tp-right-hover { transform: translate(5px, 1px) rotate(4deg); }
+.tp-empty-card:hover .tp-center-hover { transform: translateY(-3px); }
+.tp-empty-card:hover .tp-reticle { transform: scale(1.05); }
 
 @media (prefers-reduced-motion: reduce) {
   :host *,

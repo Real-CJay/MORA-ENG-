@@ -116,5 +116,31 @@
       });
     }finally{db.close();}
   }
-  root.MoraPublishedCache=Object.freeze({download,openCached,listReady});
+  async function remove(scope){
+    const key=keyOf(scope);
+    const db=await openDb();
+    try{
+      await boundedStorage(new Promise((resolve,reject)=>{
+        const tx=db.transaction(['active','versions'],'readwrite');
+        const active=tx.objectStore('active'),stored=tx.objectStore('versions');
+        active.delete(key);
+        const range=typeof root.IDBKeyRange!=='undefined'
+          ? root.IDBKeyRange.bound(key+'|',key+'|\uffff')
+          : null;
+        if(range&&typeof stored.delete==='function'){
+          stored.delete(range);
+        }else{
+          const req=stored.getAllKeys();
+          req.onsuccess=()=>{
+            for(const k of req.result||[])if(typeof k==='string'&&k.startsWith(key+'|'))stored.delete(k);
+          };
+        }
+        tx.oncomplete=()=>resolve();
+        tx.onabort=()=>reject(Error('OFFLINE_DELETE_FAILED'));
+        tx.onerror=()=>reject(tx.error||Error('OFFLINE_DELETE_FAILED'));
+      }));
+      return true;
+    }finally{db.close();}
+  }
+  root.MoraPublishedCache=Object.freeze({download,openCached,listReady,remove});
 })(typeof window!=='undefined'?window:globalThis);

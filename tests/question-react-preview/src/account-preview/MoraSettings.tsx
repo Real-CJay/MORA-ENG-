@@ -66,6 +66,7 @@ import {
 } from './avatarGlyphs';
 
 export const MoraSettings: React.FC<MoraSettingsProps> = ({
+  initialSection = 'account',
   initialSettings,
   googleEmail,
   legacyAvatar,
@@ -82,7 +83,10 @@ export const MoraSettings: React.FC<MoraSettingsProps> = ({
   onClearFlags,
   onExport
 }) => {
-  const [activeSection, setActiveSection] = useState<SettingsSectionId>('account');
+  const [activeSection, setActiveSection] = useState<SettingsSectionId>(initialSection);
+  useEffect(() => {
+    if (initialSection) setActiveSection(initialSection);
+  }, [initialSection]);
   const [settings, setSettings] = useState<MoraSettingsState>({
     ...initialSettings,
     dailyGoal: null,

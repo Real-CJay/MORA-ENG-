@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useId } from 'react';
 import { createPortal } from 'react-dom';
-import { Home, Layers, User, Download, Menu, ArrowRight, ArrowLeft, ArrowUp, Lightbulb, Droplet, Sigma, Code2, Check, CheckCircle2, Plus, Sparkles, FileText, BarChart2, X, BookOpen } from 'lucide-react';
+import { Home, Layers, User, Download, Menu, ArrowRight, ArrowLeft, ArrowUp, Lightbulb, Droplet, Sigma, Code2, Check, CheckCircle2, Plus, Minus, Sparkles, FileText, BarChart2, X, BookOpen, SlidersHorizontal, Clock } from 'lucide-react';
 import {
   PortalRootContext,
   scrollContainerToTop,
@@ -16,13 +16,16 @@ type AppPage = 'home' | 'modules' | 'browse' | 'module-detail';
 type TourStep =
   | 'welcome'
   | 'smart-practice'
+  | 'mixed-practice'
   | 'spot-modules'
   | 'spot-add-modules'
   | 'spot-browse-add'
   | 'spot-back-modules'
   | 'spot-open-module'
   | 'spot-topic-mastery'
-  | 'spot-exam-archives'
+  | 'spot-past-papers'
+  | 'spot-target-papers'
+  | 'spot-mixed-practice'
   | 'spot-home'
   | 'complete';
 
@@ -107,10 +110,25 @@ const SEMESTER_1_MODULES: MoraModule[] = [
       { id: 'python', name: 'Python Foundations', questions: 32 },
       { id: 'algo', name: 'Algorithms & Complexity', questions: 22 }
     ]
+  },
+  {
+    id: 'electrical',
+    code: 'EE1014',
+    name: 'Electrical Fundamentals',
+    subtitle: 'Circuit theorems, AC networks, phasors & transformers',
+    accent: '#0284C7',
+    softBg: '#F0F9FF',
+    topicCount: 6,
+    paperCount: 4,
+    topics: [
+      { id: 'dc-circuits', name: 'DC Circuit Theorems', questions: 38 },
+      { id: 'ac-phasors', name: 'AC Networks & Phasors', questions: 44 },
+      { id: 'transformers', name: 'Magnetics & Transformers', questions: 31 }
+    ]
   }
 ];
 
-/** Realistic past papers previewed under each module's Exam Archives tab */
+/** Realistic past papers previewed under each module's Past Papers tab */
 const EXAM_ARCHIVE_PAPERS = [
   { id: '2025-b24', label: '2025 Batch 24', detail: 'End-semester full paper', questions: 38 },
   { id: '2024-b23', label: '2024 Batch 23', detail: 'End-semester full paper', questions: 40 },
@@ -118,14 +136,118 @@ const EXAM_ARCHIVE_PAPERS = [
   { id: '2022-b21', label: '2022 Batch 21', detail: 'End-semester full paper', questions: 36 }
 ] as const;
 
-/** Sample adaptive deck visual showing missed questions returning alongside correct ones */
-const SMART_QUEUE_SAMPLE: readonly ('weak' | 'right')[] = [
-  'weak',
-  'weak',
-  'right',
-  'weak',
-  'right'
-];
+/** Curated Target Papers previewed under each module's Target Papers tab */
+const TARGET_ARCHIVE_PAPERS = [
+  { id: 'tp-01', label: 'Target Paper 01 · Core Concepts', detail: 'Exam-weighted target set', questions: 25 },
+  { id: 'tp-02', label: 'Target Paper 02 · Applied Problems', detail: 'Exam-weighted target set', questions: 25 },
+  { id: 'tp-03', label: 'Target Paper 03 · Final Simulation', detail: 'Timed mock paper', questions: 35 }
+] as const;
+
+/** Brilliant.org-style Adaptive Spaced-Retry Diagram (Intro Slide 2) */
+const IntroSmartPracticeArt: React.FC = () => (
+  <svg viewBox="0 0 320 144" className="w-[292px] sm:w-[304px] h-[132px] sm:h-[138px] overflow-visible select-none" fill="none" aria-hidden="true">
+    <rect x="18" y="64" width="284" height="44" rx="22" fill="#F8F8FA" stroke="#ECECF0" strokeWidth="1.2" />
+    <line x1="68" y1="86" x2="252" y2="86" stroke="#140404" strokeOpacity="0.12" strokeWidth="1.8" strokeLinecap="round" />
+    <path d="M52 54 C84 8, 224 8, 256 50" stroke="#7C3AED" strokeOpacity="0.22" strokeWidth="2" strokeLinecap="round" />
+    <path d="M52 54 C84 8, 224 8, 256 50" stroke="#7C3AED" strokeWidth="2" strokeDasharray="6 6" strokeLinecap="round" className="gd-arc-flow" />
+    <path d="M249.5 47.5 L256.8 51.2 L256.2 43" stroke="#7C3AED" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <rect x="112" y="6" width="96" height="22" rx="11" fill="#F6F1FF" stroke="#C5AEFA" strokeWidth="1.2" />
+    <circle cx="124" cy="17" r="2.8" fill="#7C3AED" />
+    <text x="166" y="20.5" textAnchor="middle" fill="#5B21B6" fontSize="9.5" fontWeight="700" letterSpacing="0.02em">Spaced retry</text>
+    <g className="gd-breath-a">
+      <rect x="28" y="57" width="48" height="56" rx="14" fill="#FFFFFF" stroke="#E11D48" strokeWidth="1.8" />
+      <circle cx="52" cy="77" r="10.5" fill="#FFF1F3" />
+      <path d="M48.5 73.5 L55.5 80.5 M55.5 73.5 L48.5 80.5" stroke="#E11D48" strokeWidth="2" strokeLinecap="round" />
+      <text x="52" y="102" textAnchor="middle" fill="#BE123C" fontSize="10" fontWeight="700">Q1</text>
+    </g>
+    <g>
+      <rect x="95" y="65" width="42" height="42" rx="12" fill="#FFFFFF" stroke="#E4E4E7" strokeWidth="1.5" />
+      <path d="M111 82.5 L114.5 86 L121.5 78.5" stroke="#15A842" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <text x="116" y="99" textAnchor="middle" fill="#140404" fillOpacity="0.48" fontSize="9.5" fontWeight="600">Q2</text>
+    </g>
+    <g>
+      <rect x="155" y="65" width="42" height="42" rx="12" fill="#FFFFFF" stroke="#E4E4E7" strokeWidth="1.5" />
+      <path d="M171 82.5 L174.5 86 L181.5 78.5" stroke="#15A842" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <text x="176" y="99" textAnchor="middle" fill="#140404" fillOpacity="0.48" fontSize="9.5" fontWeight="600">Q3</text>
+    </g>
+    <g className="gd-breath-center">
+      <rect x="219" y="48" width="66" height="72" rx="19" fill="#EEFAF2" stroke="#15A842" strokeOpacity="0.28" strokeWidth="1.2" />
+      <rect x="225" y="54" width="54" height="60" rx="15" fill="#FFFFFF" stroke="#15A842" strokeWidth="2" />
+      <circle cx="252" cy="76" r="12" fill="#15A842" />
+      <path d="M246.5 76.2 L250.2 79.8 L257.8 72.2" stroke="#FFFFFF" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+      <text x="252" y="103.5" textAnchor="middle" fill="#0F7F31" fontSize="10" fontWeight="700">Q1 · Fixed</text>
+    </g>
+    <g transform="translate(0, 128)">
+      <circle cx="62" cy="5" r="3" fill="#E11D48" />
+      <text x="70" y="8.5" fill="#140404" fillOpacity="0.58" fontSize="9.5" fontWeight="600">Missed</text>
+      <circle cx="131" cy="5" r="3" fill="#7C3AED" />
+      <text x="139" y="8.5" fill="#140404" fillOpacity="0.58" fontSize="9.5" fontWeight="600">Re-queued</text>
+      <circle cx="215" cy="5" r="3" fill="#15A842" />
+      <text x="223" y="8.5" fill="#140404" fillOpacity="0.58" fontSize="9.5" fontWeight="600">Mastered</text>
+    </g>
+  </svg>
+);
+
+/** Mixed Practice Slow Breathing Riffle Deck + Source Pills (Intro Slide 3) */
+const IntroMixedPracticeArt: React.FC = () => (
+  <svg viewBox="0 0 280 132" className="w-[260px] h-[124px] overflow-visible select-none" fill="none" aria-hidden="true">
+    <ellipse cx="140" cy="96" rx="88" ry="20" fill="#FFF8EB" stroke="#D97706" strokeOpacity="0.24" strokeWidth="1.2" />
+    <g className="gd-breath-a">
+      <rect x="66" y="28" width="54" height="68" rx="12" transform="rotate(-11 93 62)" fill="#FFFFFF" stroke="#D97706" strokeOpacity="0.58" strokeWidth="1.6" />
+      <circle cx="88" cy="50" r="6" fill="#FFF8EB" stroke="#D97706" strokeWidth="1.5" />
+      <line x1="78" y1="67" x2="103" y2="63" stroke="#140404" strokeOpacity="0.2" strokeWidth="2" strokeLinecap="round" />
+      <line x1="80" y1="74" x2="97" y2="71" stroke="#140404" strokeOpacity="0.12" strokeWidth="2" strokeLinecap="round" />
+    </g>
+    <g className="gd-breath-b">
+      <rect x="160" y="28" width="54" height="68" rx="12" transform="rotate(11 187 62)" fill="#FFFFFF" stroke="#D97706" strokeOpacity="0.58" strokeWidth="1.6" />
+      <polygon points="189,43 196,55 182,55" fill="#FFF8EB" stroke="#D97706" strokeWidth="1.5" strokeLinejoin="round" />
+      <line x1="176" y1="65" x2="201" y2="69" stroke="#140404" strokeOpacity="0.2" strokeWidth="2" strokeLinecap="round" />
+      <line x1="179" y1="72" x2="195" y2="75" stroke="#140404" strokeOpacity="0.12" strokeWidth="2" strokeLinecap="round" />
+    </g>
+    <g className="gd-breath-center">
+      <rect x="112" y="18" width="56" height="74" rx="13" fill="#FFFFFF" stroke="#D97706" strokeWidth="1.9" />
+      <rect x="124" y="32" width="32" height="18" rx="6" fill="#FFF8EB" stroke="#D97706" strokeWidth="1.4" />
+      <path d="M134 41H146M143 37.5L146.5 41L143 44.5" stroke="#9A4D04" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <line x1="124" y1="63" x2="156" y2="63" stroke="#140404" strokeOpacity="0.26" strokeWidth="2.2" strokeLinecap="round" />
+      <line x1="124" y1="72" x2="146" y2="72" stroke="#140404" strokeOpacity="0.14" strokeWidth="2.2" strokeLinecap="round" />
+    </g>
+    <rect x="52" y="106" width="60" height="19" rx="9.5" fill="#FFFFFF" stroke="#E4E4E7" strokeWidth="1.2" />
+    <text x="82" y="118.5" textAnchor="middle" fill="#140404" fontSize="9" fontWeight="600">Past Papers</text>
+    <rect x="118" y="106" width="68" height="19" rx="9.5" fill="#FFFFFF" stroke="#E4E4E7" strokeWidth="1.2" />
+    <text x="152" y="118.5" textAnchor="middle" fill="#140404" fontSize="9" fontWeight="600">Target Papers</text>
+    <rect x="192" y="106" width="40" height="19" rx="9.5" fill="#FFF8EB" stroke="#D97706" strokeWidth="1.2" />
+    <text x="212" y="118.5" textAnchor="middle" fill="#9A4D04" fontSize="9" fontWeight="700">Both</text>
+  </svg>
+);
+
+/** Breathing riffle deck artwork matching the real left-column Mixed Practice card */
+const DemoMixedRiffleArt: React.FC<{ accent: string; softBg: string }> = ({ accent, softBg }) => (
+  <svg viewBox="0 0 112 88" className="w-[84px] h-[66px] overflow-visible flex-shrink-0" fill="none" aria-hidden="true">
+    <g className="gd-svg-part gd-left-hover">
+      <g className="gd-svg-part gd-breath-a">
+        <rect x="16" y="16" width="44" height="56" rx="10" transform="rotate(-10 38 44)" fill="#FFFFFF" stroke={accent} strokeOpacity="0.52" strokeWidth="1.6" />
+        <circle cx="34" cy="34" r="5" fill={softBg} stroke={accent} strokeWidth="1.4" />
+        <line x1="25" y1="48" x2="45" y2="45" stroke="#140404" strokeOpacity="0.2" strokeWidth="2" strokeLinecap="round" />
+      </g>
+    </g>
+    <g className="gd-svg-part gd-right-hover">
+      <g className="gd-svg-part gd-breath-b">
+        <rect x="52" y="16" width="44" height="56" rx="10" transform="rotate(10 74 44)" fill="#FFFFFF" stroke={accent} strokeOpacity="0.52" strokeWidth="1.6" />
+        <polygon points="75,28 81,39 69,39" fill={softBg} stroke={accent} strokeWidth="1.4" strokeLinejoin="round" />
+        <line x1="65" y1="47" x2="84" y2="50" stroke="#140404" strokeOpacity="0.2" strokeWidth="2" strokeLinecap="round" />
+      </g>
+    </g>
+    <g className="gd-svg-part gd-center-hover">
+      <g className="gd-svg-part gd-breath-center">
+        <rect x="34" y="12" width="44" height="58" rx="10" fill="#FFFFFF" stroke={accent} strokeWidth="1.8" />
+        <rect x="44" y="23" width="24" height="14" rx="5" fill={softBg} stroke={accent} strokeWidth="1.4" />
+        <path d="M51 30H61M58 27L61 30L58 33" stroke={accent} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        <line x1="44" y1="47" x2="68" y2="47" stroke="#140404" strokeOpacity="0.25" strokeWidth="2" strokeLinecap="round" />
+        <line x1="44" y1="54" x2="60" y2="54" stroke="#140404" strokeOpacity="0.14" strokeWidth="2" strokeLinecap="round" />
+      </g>
+    </g>
+  </svg>
+);
 
 
 const QUICK_SEMESTERS = [
@@ -284,8 +406,8 @@ interface SpotlightRect {
   radius: number;
 }
 
-const PREVIEW_BAR_H = 48;
-const APP_HEADER_BOTTOM = 112; // 48px preview bar + 64px sticky MORA header
+const PREVIEW_BAR_H = 0;
+const APP_HEADER_BOTTOM = 64; // 64px sticky MORA header (dark preview bar removed)
 
 const easeOutQuint = (t: number) => 1 - Math.pow(1 - t, 5);
 
@@ -1019,16 +1141,19 @@ const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
 };
 
 const DemoPlatformFootprint: React.FC<{
-  paper?: boolean;
+  kind?: 'topic' | 'past' | 'target';
   selected: boolean;
   accent: string;
   deep: string;
   rim: string;
   tint: string;
-}> = ({ paper = false, selected, accent, deep, rim, tint }) => {
-  const glyph = paper
-    ? 'M-7-9H3l4 4V9H-7ZM3-9v4h4M-3 1h6m-6 4h6'
-    : 'M-9 6h7l2 3 2-3h7V-7H3L0-4l-3-3h-6ZM0-4V9';
+}> = ({ kind = 'topic', selected, accent, deep, rim, tint }) => {
+  const glyph =
+    kind === 'past'
+      ? 'M-7-9H3l4 4V9H-7ZM3-9v4h4M-3 1h6m-6 4h6'
+      : kind === 'target'
+        ? 'M0-9a9 9 0 1 0 0 18a9 9 0 1 0 0-18ZM0-4a4 4 0 1 0 0 8a4 4 0 1 0 0-8ZM0-12v3M0 9v3M-12 0h3M9 0h3'
+        : 'M-9 6h7l2 3 2-3h7V-7H3L0-4l-3-3h-6ZM0-4V9';
   return (
     <span className="demo-path-footprint block flex-shrink-0">
       <svg
@@ -1093,12 +1218,12 @@ const DemoStudyPathTrack: React.FC<{
   items: { id: string; title: string; detail: string }[];
   selectedIdx: number;
   onSelect: (idx: number) => void;
-  paper?: boolean;
+  kind?: 'topic' | 'past' | 'target';
   accent: string;
   deep: string;
   rim: string;
   tint: string;
-}> = ({ items, selectedIdx, onSelect, paper = false, accent, deep, rim, tint }) => {
+}> = ({ items, selectedIdx, onSelect, kind = 'topic', accent, deep, rim, tint }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const pathRef = useRef<SVGPathElement | null>(null);
   const bends = ['12%', '4%', '20%', '26%'];
@@ -1131,7 +1256,7 @@ const DemoStudyPathTrack: React.FC<{
     const ro = new window.ResizeObserver(drawConnector);
     ro.observe(trackRef.current);
     return () => ro.disconnect();
-  }, [drawConnector, items.length, paper]);
+  }, [drawConnector, items.length, kind]);
 
   return (
     <div ref={trackRef} className="relative isolate w-full pt-7 pb-2">
@@ -1167,7 +1292,7 @@ const DemoStudyPathTrack: React.FC<{
                     />
                   ) : null}
                   <DemoPlatformFootprint
-                    paper={paper}
+                    kind={kind}
                     selected={isSelected}
                     accent={accent}
                     deep={deep}
@@ -1209,18 +1334,20 @@ export const FirstTimeAppTourDemo: React.FC<{
   const [step, setStep] = useState<TourStep>('welcome');
   const [page, setPage] = useState<AppPage>('home');
   const [welcomePhase, setWelcomePhase] = useState<'drop' | 'wave' | 'ready'>('drop');
-  const [dropKey, setDropKey] = useState<number>(0);
 
-  // Active highlight gliding across the minimal Smart Practice mix preview
-  const [mixFocusIdx, setMixFocusIdx] = useState<number>(0);
-
-  // Enrolled module state + authentic "Saving…" feedback matching the recording
+  // Enrolled module state + authentic "Saving…" feedback matching the live app
   const [enrolledIds, setEnrolledIds] = useState<string[]>([]);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [activeModuleId, setActiveModuleId] = useState<string>('mat-sci');
   const [moduleSubTab, setModuleSubTab] = useState<'mastery' | 'archives'>('mastery');
+  const [archiveSubTab, setArchiveSubTab] = useState<'past' | 'target'>('past');
   const [selectedTopicIdx, setSelectedTopicIdx] = useState<number>(0);
   const [selectedPaperIdx, setSelectedPaperIdx] = useState<number>(0);
+  const [selectedTargetIdx, setSelectedTargetIdx] = useState<number>(0);
+  const [mixedModalOpen, setMixedModalOpen] = useState<boolean>(false);
+  const [mixedPreviewSource, setMixedPreviewSource] = useState<'past' | 'target' | 'both'>('both');
+  const [mixedPreviewSmart, setMixedPreviewSmart] = useState<boolean>(true);
+  const [mixedPreviewCount, setMixedPreviewCount] = useState<number>(20);
   const [showCompleteCard, setShowCompleteCard] = useState<boolean>(true);
   const [introExiting, setIntroExiting] = useState<boolean>(false);
   const [exitingSpotlight, setExitingSpotlight] = useState<Omit<SpotlightOverlayProps, 'onSkip'> | null>(
@@ -1237,21 +1364,25 @@ export const FirstTimeAppTourDemo: React.FC<{
   const pointerDelayMs = useMemo(() => {
     switch (step) {
       case 'spot-modules':
-        return 850;
+        return 2200;
       case 'spot-add-modules':
-        return 900;
+        return 2200;
       case 'spot-browse-add':
-        return hasEnrolledAny ? 1250 : 1150;
+        return hasEnrolledAny ? 3000 : 2800;
       case 'spot-back-modules':
-        return 950;
+        return 2200;
       case 'spot-open-module':
-        return 1250;
+        return 3000;
       case 'spot-topic-mastery':
-        return 2600;
-      case 'spot-exam-archives':
-        return 2300;
+        return 4800;
+      case 'spot-past-papers':
+        return 4800;
+      case 'spot-target-papers':
+        return 4800;
+      case 'spot-mixed-practice':
+        return 4400;
       case 'spot-home':
-        return 950;
+        return 2400;
       default:
         return 0;
     }
@@ -1303,9 +1434,15 @@ export const FirstTimeAppTourDemo: React.FC<{
     scrollContainerToTop(portalRoot, 'auto');
   }, [page]);
 
-  // Welcome drop-onto-platform -> wave -> reveal buttons sequence
+  // Welcome drop-onto-platform -> wave -> reveal buttons sequence (plays once on initial welcome open)
+  const welcomePlayedRef = useRef(false);
   useEffect(() => {
     if (step !== 'welcome') return;
+    if (welcomePlayedRef.current) {
+      setWelcomePhase('ready');
+      return;
+    }
+    welcomePlayedRef.current = true;
     setWelcomePhase('drop');
     const tLand = window.setTimeout(
       () => playMoraSound('drop-land', { fromTimer: true }),
@@ -1321,16 +1458,6 @@ export const FirstTimeAppTourDemo: React.FC<{
       window.clearTimeout(tWave);
       window.clearTimeout(tReady);
     };
-  }, [step, dropKey]);
-
-  // Calm focus glide across the 5 mixed question tokens on the Smart Practice slide
-  useEffect(() => {
-    if (step !== 'smart-practice') return;
-    setMixFocusIdx(0);
-    const id = window.setInterval(() => {
-      setMixFocusIdx((prev) => (prev + 1) % SMART_QUEUE_SAMPLE.length);
-    }, 1050);
-    return () => window.clearInterval(id);
   }, [step]);
 
   const enrolledModules = useMemo(
@@ -1417,7 +1544,10 @@ export const FirstTimeAppTourDemo: React.FC<{
     setActiveModuleId(modId);
     setSelectedTopicIdx(0);
     setSelectedPaperIdx(0);
+    setSelectedTargetIdx(0);
     setModuleSubTab('mastery');
+    setArchiveSubTab('past');
+    setMixedModalOpen(false);
     setPage('module-detail');
     if (step === 'spot-open-module') {
       playMoraSound('step');
@@ -1427,26 +1557,31 @@ export const FirstTimeAppTourDemo: React.FC<{
     }
   };
 
-  /** Keeps the inside-module guide step synced when switching between Topic Mastery & Exam Archives */
+  /** Keeps the inside-module guide steps synced across Topic Mastery, Past Papers & Target Papers */
   const handleSelectModuleTab = useCallback(
-    (tab: 'mastery' | 'archives') => {
-      if (tab === moduleSubTab) {
-        playMoraSound('tap');
-        return;
-      }
+    (tab: 'mastery' | 'archives', sub?: 'past' | 'target') => {
       playMoraSound('toggle');
       setModuleSubTab(tab);
-      if (tab === 'archives' && step === 'spot-topic-mastery') {
-        setStep('spot-exam-archives');
-      } else if (tab === 'mastery' && step === 'spot-exam-archives') {
+      if (tab === 'archives') {
+        const nextSub = sub ?? archiveSubTab;
+        setArchiveSubTab(nextSub);
+        if (step === 'spot-topic-mastery') {
+          setStep(nextSub === 'target' ? 'spot-target-papers' : 'spot-past-papers');
+        } else if (step === 'spot-past-papers' && nextSub === 'target') {
+          setStep('spot-target-papers');
+        } else if (step === 'spot-target-papers' && nextSub === 'past') {
+          setStep('spot-past-papers');
+        }
+      } else if (step === 'spot-past-papers' || step === 'spot-target-papers') {
         setStep('spot-topic-mastery');
       }
     },
-    [moduleSubTab, step]
+    [archiveSubTab, step]
   );
 
-  /** Synchronous spotlight descriptor so step morphs never lag behind page swaps */
+  /** Synchronous spotlight descriptor for Steps 1–10 */
   const spotlightConfig = useMemo<Omit<SpotlightOverlayProps, 'onSkip'> | null>(() => {
+    if (mixedModalOpen) return null;
     const multipleEnrolled = enrolledModules.length > 1;
     const paceProps = {
       pointerReady,
@@ -1461,9 +1596,9 @@ export const FirstTimeAppTourDemo: React.FC<{
           ...paceProps,
           selector: '[data-tour="nav-modules"]',
           stepNumber: 1,
-          totalSteps: 8,
+          totalSteps: 10,
           title: 'Open Modules',
-          description: 'Visit Modules in the top bar whenever you want to set up or browse your Semester 1 subjects.',
+          description: 'Use Modules in the top bar anytime to manage your Semester 1 subjects or switch between courses.',
           cue: 'Click Modules above',
           padding: 5,
           radius: 999,
@@ -1474,9 +1609,9 @@ export const FirstTimeAppTourDemo: React.FC<{
           ...paceProps,
           selector: '[data-tour="btn-add-modules"]',
           stepNumber: 2,
-          totalSteps: 8,
+          totalSteps: 10,
           title: 'Add your first modules',
-          description: "Browse the catalog and enrol in the subjects you're taking this semester.",
+          description: 'Open the Semester 1 catalog to enroll in the subjects you are taking this term.',
           cue: 'Click + Add modules',
           padding: 6,
           radius: 999
@@ -1486,15 +1621,15 @@ export const FirstTimeAppTourDemo: React.FC<{
           ...paceProps,
           selector: '[data-tour="browse-module-area"]',
           stepNumber: 3,
-          totalSteps: 8,
+          totalSteps: 10,
           title:
             enrolledIds.length === 0
-              ? 'Add your modules'
+              ? 'Choose your subjects'
               : `${enrolledIds.length} ${enrolledIds.length === 1 ? 'module' : 'modules'} added`,
           description:
             enrolledIds.length === 0
-              ? 'Pick one or more Semester 1 subjects using + Add above, then continue.'
-              : 'You can add a few more subjects here, or press Continue to view My Modules.',
+              ? 'Add one or more Semester 1 subjects using + Add above, then continue.'
+              : 'You can add more subjects here, or press Continue to view My Modules.',
           padding: 6,
           radius: 26,
           wideCard: true,
@@ -1509,10 +1644,10 @@ export const FirstTimeAppTourDemo: React.FC<{
           ...paceProps,
           selector: '[data-tour="btn-back-modules"]',
           stepNumber: 4,
-          totalSteps: 8,
-          title: 'Go back to My Modules',
-          description: 'Head back to My Modules to see all the subjects you just enrolled in.',
-          cue: 'Click ← Back to My Modules',
+          totalSteps: 10,
+          title: 'Return to My Modules',
+          description: 'Head back to My Modules to see your enrolled subjects organized in one place.',
+          cue: 'Click Back to My Modules',
           padding: 5,
           radius: 999
         };
@@ -1523,14 +1658,12 @@ export const FirstTimeAppTourDemo: React.FC<{
             ? '[data-tour="enrolled-modules-grid"]'
             : '[data-tour="first-module-card"]',
           stepNumber: 5,
-          totalSteps: 8,
-          title: 'Select a module',
-          description: multipleEnrolled
-            ? 'Every subject you add stays neatly organized here. Open any module card above to look inside.'
-            : `Your enrolled module now appears here. Open ${enrolledModules[0]?.name ?? 'the card'} to explore how it is structured.`,
+          totalSteps: 10,
+          title: multipleEnrolled ? 'Open a module' : `Open ${enrolledModules[0]?.name ?? 'a module'}`,
+          description: 'Select an enrolled module to explore its Topic Mastery path, Exam Archives, and Mixed Practice.',
           cue: multipleEnrolled
             ? 'Click any module card'
-            : `Click ${enrolledModules[0]?.name ?? 'module'}`,
+            : `Open ${enrolledModules[0]?.name ?? 'module'}`,
           padding: multipleEnrolled ? 10 : 6,
           radius: multipleEnrolled ? 26 : 24,
           wideCard: multipleEnrolled
@@ -1540,22 +1673,35 @@ export const FirstTimeAppTourDemo: React.FC<{
           ...paceProps,
           selector: '[data-tour="module-path-panel"]',
           stepNumber: 6,
-          totalSteps: 8,
-          title: 'Topic Mastery',
-          description: `Practise ${activeModule.name} one unit at a time along this stepping-stone path. Tap any stone to preview its question count.`,
+          totalSteps: 10,
+          title: 'Practise unit by unit',
+          description: `Topic Mastery breaks ${activeModule.name} into focused stepping stones. Switch to Exam Archives above to view full papers.`,
           cue: 'Click Exam Archives above',
           padding: 6,
           radius: 28,
           wideCard: true
         };
-      case 'spot-exam-archives':
+      case 'spot-past-papers':
         return {
           ...paceProps,
           selector: '[data-tour="module-path-panel"]',
           stepNumber: 7,
-          totalSteps: 8,
-          title: 'Exam Archives',
-          description: `Full ${activeModule.name} past papers live under this tab, grouped by year and batch for timed or instant-feedback review.`,
+          totalSteps: 10,
+          title: 'Past Papers by batch & year',
+          description: 'Exam Archives expands into two dedicated sections. Past Papers organizes official end-semester papers for timed, guided, or offline practice.',
+          cue: 'Click Target Papers above',
+          padding: 6,
+          radius: 28,
+          wideCard: true
+        };
+      case 'spot-target-papers':
+        return {
+          ...paceProps,
+          selector: '[data-tour="module-path-panel"]',
+          stepNumber: 8,
+          totalSteps: 10,
+          title: 'Curated Target Papers',
+          description: 'Target Papers delivers exam-weighted sets focused on high-yield syllabus areas. Modules without target sets yet route cleanly back to Past Papers.',
           padding: 6,
           radius: 28,
           wideCard: true,
@@ -1563,17 +1709,30 @@ export const FirstTimeAppTourDemo: React.FC<{
           pulseAction: pointerReady,
           onAction: () => {
             playMoraSound('step');
-            setStep('spot-home');
+            setStep('spot-mixed-practice');
           }
+        };
+      case 'spot-mixed-practice':
+        return {
+          ...paceProps,
+          selector: '[data-tour="mixed-practice-card"]',
+          stepNumber: 9,
+          totalSteps: 10,
+          title: 'Launch Mixed Practice',
+          description: 'Combine Past Papers, Target Papers, or Both across selected topics, enable Smart Practice, set a custom question count or timer, and save all papers offline.',
+          cue: 'Click Start on Mixed Practice',
+          padding: 6,
+          radius: 26,
+          wideCard: false
         };
       case 'spot-home':
         return {
           ...paceProps,
           selector: '[data-tour="nav-home"]',
-          stepNumber: 8,
-          totalSteps: 8,
-          title: 'Head back to Home',
-          description: 'Return to Home in the top bar to wrap up the tour and see your study dashboard.',
+          stepNumber: 10,
+          totalSteps: 10,
+          title: 'Return to Home',
+          description: 'Open Home in the top navigation bar to track your daily streak, accuracy, and recent practice sessions.',
           cue: 'Click Home above',
           padding: 5,
           radius: 999,
@@ -1584,6 +1743,7 @@ export const FirstTimeAppTourDemo: React.FC<{
     }
   }, [
     step,
+    mixedModalOpen,
     enrolledIds.length,
     enrolledModules,
     activeModule.name,
@@ -1629,11 +1789,12 @@ export const FirstTimeAppTourDemo: React.FC<{
 
   const handleSkipTour = useCallback(() => {
     playMoraSound('tap');
+    setMixedModalOpen(false);
     if (onSkip) {
       onSkip();
       return;
     }
-    if (step === 'welcome' || step === 'smart-practice') {
+    if (step === 'welcome' || step === 'smart-practice' || step === 'mixed-practice') {
       leaveIntroSmooth(() => {
         setPage('home');
         setStep('complete');
@@ -1646,28 +1807,21 @@ export const FirstTimeAppTourDemo: React.FC<{
       setStep('complete');
       setShowCompleteCard(true);
     });
-  }, [step, leaveIntroSmooth, finishSpotlightSmooth]);
+  }, [step, leaveIntroSmooth, finishSpotlightSmooth, onSkip]);
 
-  const stoneOffsets = [
-    'translate-x-0',
-    'translate-x-7 sm:translate-x-10',
-    'translate-x-0',
-    '-translate-x-7 sm:-translate-x-10'
-  ] as const;
-
-  const isIntroOpen = step === 'welcome' || step === 'smart-practice';
+  const isIntroOpen = step === 'welcome' || step === 'smart-practice' || step === 'mixed-practice';
   const activeSpotlight = spotlightConfig ?? exitingSpotlight;
   const isSpotlightActive = Boolean(spotlightConfig);
 
   return (
-    <div className="min-h-[calc(100vh-48px)] bg-[#FFFFFF] text-[#140404] relative pb-24">
+    <div className="min-h-screen bg-[#FFFFFF] text-[#140404] relative pb-24">
       {/* Lightweight Feedback Toast (floats near top while spotlight card occupies bottom) */}
       {toast ? (
         <div
           role="status"
           className={`${
             isSpotlightActive
-              ? 'mora-toast-top top-[62px]'
+              ? 'mora-toast-top top-[16px]'
               : 'mora-toast bottom-6'
           } fixed left-1/2 z-[70] pl-2 pr-4 py-2 rounded-[54px] bg-white text-[#140404] text-xs font-semibold shadow-[0_10px_28px_rgba(20,4,4,0.14)] border border-[rgba(20,4,4,0.08)] flex items-center gap-2 whitespace-nowrap`}
         >
@@ -1679,19 +1833,25 @@ export const FirstTimeAppTourDemo: React.FC<{
       ) : null}
 
       {/* ===============================================================
-          WELCOME (DROP-IN MASCOT) & MINIMAL SMART PRACTICE CONCEPT MODAL
+          PART 1: 3-SLIDE WELCOME, SMART PRACTICE & MIXED PRACTICE MODAL
       =============================================================== */}
       {isIntroOpen ? (
         <div
           className={`${
             introExiting ? 'mora-backdrop-out pointer-events-none' : 'mora-backdrop-in'
-          } fixed inset-0 top-12 z-[65] backdrop-blur-[6px] flex items-center justify-center p-4`}
+          } fixed inset-0 z-[65] backdrop-blur-[6px] flex items-center justify-center p-4`}
           style={{ backgroundColor: 'rgba(20, 4, 4, 0.36)' }}
         >
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={step === 'welcome' ? 'Welcome to MORA' : 'Smart Practice overview'}
+            aria-label={
+              step === 'welcome'
+                ? 'Welcome to MORA'
+                : step === 'smart-practice'
+                  ? 'Smart Practice overview'
+                  : 'Mixed Practice overview'
+            }
             className={`${
               introExiting ? 'mora-modal-exit' : 'mora-modal-arrive'
             } relative w-full max-w-[492px] rounded-[32px] bg-white border border-[rgba(20,4,4,0.08)] shadow-[0_28px_72px_rgba(20,4,4,0.2)] px-7 sm:px-10 pt-8 pb-7 text-center overflow-hidden`}
@@ -1707,20 +1867,12 @@ export const FirstTimeAppTourDemo: React.FC<{
 
             {step === 'welcome' ? (
               <div key="slide-welcome" className="flex flex-col items-center">
-                {/* Animated Drop-Onto-Platform Mascot Stage */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    unlockMoraAudio();
-                    setDropKey((k) => k + 1);
-                  }}
-                  title="Replay bounce"
-                  aria-label="Replay Januda Ayya landing animation"
-                  className="relative h-[156px] w-full flex flex-col items-center justify-end pb-3 cursor-pointer focus:outline-none select-none"
+                {/* Non-interactive Drop-Onto-Platform Mascot Stage (clicking never replays the card) */}
+                <div
+                  aria-hidden="true"
+                  className="relative h-[156px] w-full flex flex-col items-center justify-end pb-3 select-none"
                 >
-                  {/* Ambient radial aura */}
                   <div
-                    aria-hidden="true"
                     className="absolute bottom-4 w-44 h-28 rounded-full pointer-events-none"
                     style={{
                       background:
@@ -1728,18 +1880,9 @@ export const FirstTimeAppTourDemo: React.FC<{
                     }}
                   />
 
-                  {/* Expanding emerald impact ripple synced with touch-down */}
-                  <span
-                    key={`ring-${dropKey}`}
-                    aria-hidden="true"
-                    className="mora-impact-ring absolute bottom-4 w-36 h-8 rounded-full border-2 border-[#2ac852]/70 pointer-events-none"
-                  />
+                  <span className="mora-impact-ring absolute bottom-4 w-36 h-8 rounded-full border-2 border-[#2ac852]/70 pointer-events-none" />
 
-                  {/* Mascot falling with squash-and-stretch bounce, then waving */}
-                  <div
-                    key={`drop-${dropKey}`}
-                    className="mora-mascot-drop relative z-20 -mb-2 origin-bottom"
-                  >
+                  <div className="mora-mascot-drop relative z-20 -mb-2 origin-bottom">
                     <div className={welcomePhase === 'ready' ? 'mora-float-gentle' : ''}>
                       <JanudaMascot
                         className="w-[96px] h-[96px]"
@@ -1750,20 +1893,12 @@ export const FirstTimeAppTourDemo: React.FC<{
                     </div>
                   </div>
 
-                  {/* Layered 3D landing platform */}
-                  <div
-                    key={`plat-${dropKey}`}
-                    aria-hidden="true"
-                    className="mora-platform-bump relative z-10 flex items-center justify-center"
-                  >
+                  <div className="mora-platform-bump relative z-10 flex items-center justify-center">
                     <div className="relative w-40 h-7 rounded-[50%] bg-[#EEF1F5] border border-[#DCE1E8] shadow-[0_6px_0_#D8DEE6,0_14px_24px_rgba(20,4,4,0.1)] flex items-center justify-center">
-                      <span
-                        key={`shad-${dropKey}`}
-                        className="mora-drop-shadow w-16 h-2.5 rounded-full bg-[#140404]/18"
-                      />
+                      <span className="mora-drop-shadow w-16 h-2.5 rounded-full bg-[#140404]/18" />
                     </div>
                   </div>
-                </button>
+                </div>
 
                 {/* Copy & Controls smoothly appear after landing + wave */}
                 <div
@@ -1773,25 +1908,25 @@ export const FirstTimeAppTourDemo: React.FC<{
                       : 'opacity-0 translate-y-3 pointer-events-none'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#F0FBF4] border border-[#D4F5DD] text-[#008A5E] text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#F0FBF4] border border-[#D4F5DD] text-[#008A5E] text-[10.5px] font-bold uppercase tracking-[0.06em]">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#1EA846]" />
-                    <span>UoM Faculty of Engineering</span>
+                    <span>University of Moratuwa · Engineering</span>
                   </span>
 
                   <h1 className="mt-3.5 text-[28px] sm:text-[32px] font-bold tracking-[-0.75px] leading-[1.12] text-[#140404]">
                     {cleanName ? `Welcome to MORA, ${cleanName}` : 'Welcome to MORA'}
                   </h1>
 
-                  <p className="mt-2.5 text-[15px] leading-[1.62] text-[rgba(20,4,4,0.68)] max-w-[372px]">
-                    Interactive past papers, focused topic drills, and{' '}
-                    <span className="font-semibold text-[#140404]">Januda Ayya</span> ready
-                    whenever you get stuck.
+                  <p className="mt-2.5 text-[14.5px] leading-[1.62] text-[rgba(20,4,4,0.66)] max-w-[376px]">
+                    Master Semester 1 modules through structured topic paths, timed exam archives,
+                    and guided step-by-step explanations.
                   </p>
 
                   <div className="mt-6 w-full sm:w-auto flex flex-col sm:flex-row items-center justify-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => {
+                        unlockMoraAudio();
                         playMoraSound('step');
                         setStep('smart-practice');
                       }}
@@ -1803,113 +1938,24 @@ export const FirstTimeAppTourDemo: React.FC<{
                   </div>
                 </div>
               </div>
-            ) : (
+            ) : step === 'smart-practice' ? (
               <div key="slide-smart" className="mora-slide-card flex flex-col items-center">
-                {/* Clean, Minimal Smart Practice Concept Diagram */}
-                <div className="relative h-[156px] w-full flex flex-col items-center justify-center gap-5 select-none">
-                  {/* Subtle pastel radial backdrop matching MORA's Smart Practice palette */}
-                  <div
-                    aria-hidden="true"
-                    className="absolute w-52 h-28 rounded-full pointer-events-none blur-2xl opacity-55"
-                    style={{
-                      background:
-                        'linear-gradient(90deg, rgba(244,114,182,0.22) 0%, rgba(139,92,246,0.24) 50%, rgba(52,211,153,0.22) 100%)'
-                    }}
-                  />
-
-                  {/* Inputs flowing into the Smart Practice hub */}
-                  <div className="relative z-10 flex items-center justify-center gap-1.5 sm:gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[54px] bg-[#FFF5F7] border border-[#FBCFE0] text-[#BE185D] text-[11.5px] font-semibold whitespace-nowrap">
-                      <span className="w-4 h-4 rounded-full bg-[#FFE4EC] flex items-center justify-center text-[9.5px] font-bold">
-                        ✕
-                      </span>
-                      <span>Missed Qs</span>
-                    </span>
-
-                    <svg width="28" height="10" viewBox="0 0 28 10" fill="none" aria-hidden="true">
-                      <path
-                        d="M1 5H27"
-                        stroke="#D8B4FE"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeDasharray="4 4"
-                        className="mora-dash-flow"
-                      />
-                    </svg>
-
-                    <span
-                      className="w-12 h-12 rounded-2xl flex items-center justify-center border border-[#E4D9FF] shadow-[0_8px_22px_rgba(124,58,237,0.16)] flex-shrink-0"
-                      style={{
-                        background:
-                          'linear-gradient(135deg, #EEF2FF 0%, #F5ECFF 52%, #FFF1F6 100%)'
-                      }}
-                    >
-                      <Sparkles className="w-5 h-5 text-[#7C3AED]" />
-                    </span>
-
-                    <svg width="28" height="10" viewBox="0 0 28 10" fill="none" aria-hidden="true">
-                      <path
-                        d="M27 5H1"
-                        stroke="#A7F3D0"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeDasharray="4 4"
-                        className="mora-dash-flow"
-                      />
-                    </svg>
-
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[54px] bg-[#F0FBF4] border border-[#C6EED2] text-[#008A5E] text-[11.5px] font-semibold whitespace-nowrap">
-                      <span className="w-4 h-4 rounded-full bg-[#DCF7E5] flex items-center justify-center text-[9.5px] font-bold">
-                        ✓
-                      </span>
-                      <span>Right Qs</span>
-                    </span>
-                  </div>
-
-                  {/* Animated 5-Card Blended Session Queue */}
-                  <div
-                    className="relative z-10 flex items-center justify-center gap-2"
-                    aria-label="Adaptive mixed queue preview"
-                  >
-                    {SMART_QUEUE_SAMPLE.map((kind, idx) => {
-                      const active = idx === mixFocusIdx;
-                      const isWeak = kind === 'weak';
-                      return (
-                        <div
-                          key={idx}
-                          className={`w-10 h-11 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all duration-300 ${
-                            isWeak
-                              ? active
-                                ? 'bg-[#FFF1F5] border-[#EC4899] text-[#BE185D] -translate-y-1.5 scale-110 shadow-[0_8px_18px_rgba(236,72,153,0.2)]'
-                                : 'bg-white border-[#F6D3DF] text-[#BE185D]/75'
-                              : active
-                                ? 'bg-[#EEFBF2] border-[#1EA846] text-[#008A5E] -translate-y-1.5 scale-110 shadow-[0_8px_18px_rgba(30,168,70,0.2)]'
-                                : 'bg-white border-[#D6EFE0] text-[#008A5E]/75'
-                          }`}
-                        >
-                          <span className="text-[11px] font-bold leading-none">
-                            {isWeak ? '✕' : '✓'}
-                          </span>
-                          <span className="text-[8.5px] font-semibold opacity-70">Q{idx + 1}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                <div className="relative h-[156px] w-full flex items-center justify-center select-none">
+                  <IntroSmartPracticeArt />
                 </div>
 
-                {/* Concise Concept Copy */}
-                <span className="mt-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#F5F1FF] border border-[#E5DBFF] text-[#6D28D9] text-[11px] font-semibold">
+                <span className="mt-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#F5F1FF] border border-[#E5DBFF] text-[#6D28D9] text-[10.5px] font-bold uppercase tracking-[0.06em]">
                   <Sparkles className="w-3 h-3" />
                   <span>Smart Practice</span>
                 </span>
 
-                <h2 className="mt-3.5 text-[26px] sm:text-[30px] font-bold tracking-[-0.7px] leading-[1.15] text-[#140404]">
+                <h2 className="mt-3.5 text-[26px] sm:text-[29px] font-bold tracking-[-0.7px] leading-[1.15] text-[#140404]">
                   Turn weak spots into strengths
                 </h2>
 
-                <p className="mt-2.5 text-[15px] leading-[1.62] text-[rgba(20,4,4,0.68)] max-w-[376px]">
-                  Smart Practice mixes questions you got wrong back in with ones you already know —
-                  so tricky topics stick without boring repetition.
+                <p className="mt-2.5 text-[14.5px] leading-[1.62] text-[rgba(20,4,4,0.66)] max-w-[376px]">
+                  Missed questions resurface at the right moment between concepts you already
+                  know—locking in mastery without repetitive drills.
                 </p>
 
                 <div className="mt-6 w-full flex items-center justify-center gap-2.5">
@@ -1918,6 +1964,51 @@ export const FirstTimeAppTourDemo: React.FC<{
                     onClick={() => {
                       playMoraSound('tap');
                       setStep('welcome');
+                    }}
+                    className="h-12 px-5 rounded-[54px] bg-white border border-[#E2E4E9] hover:border-[#140404] text-[13.5px] font-semibold text-[#140404] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playMoraSound('step');
+                      setStep('mixed-practice');
+                    }}
+                    className="group flex-1 sm:flex-initial min-w-[164px] h-12 px-6 rounded-[54px] bg-[#140404] hover:bg-[#231414] active:scale-[0.985] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 shadow-[0_10px_24px_rgba(20,4,4,0.16)] transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    <span>Next</span>
+                    <ArrowRight className="w-4 h-4 text-[#2ac852] transition-transform duration-150 group-hover:translate-x-0.5" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div key="slide-mixed" className="mora-slide-card flex flex-col items-center">
+                <div className="relative h-[156px] w-full flex items-center justify-center select-none">
+                  <IntroMixedPracticeArt />
+                </div>
+
+                <span className="mt-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#FFF8EB] border border-[#EFC27E] text-[#9A4D04] text-[10.5px] font-bold uppercase tracking-[0.06em]">
+                  <SlidersHorizontal className="w-3 h-3" />
+                  <span>Custom Sessions</span>
+                </span>
+
+                <h2 className="mt-3.5 text-[26px] sm:text-[29px] font-bold tracking-[-0.7px] leading-[1.15] text-[#140404]">
+                  Build your own Mixed Practice
+                </h2>
+
+                <p className="mt-2.5 text-[14.5px] leading-[1.62] text-[rgba(20,4,4,0.66)] max-w-[376px]">
+                  Combine Past Papers and Target Papers across any topics, set your question count
+                  or timer, and drill in Practice or Exam mode.
+                </p>
+
+                <div className="mt-6 w-full flex items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playMoraSound('tap');
+                      setStep('smart-practice');
                     }}
                     className="h-12 px-5 rounded-[54px] bg-white border border-[#E2E4E9] hover:border-[#140404] text-[13.5px] font-semibold text-[#140404] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
@@ -1942,24 +2033,29 @@ export const FirstTimeAppTourDemo: React.FC<{
               </div>
             )}
 
-            {/* Minimal Twin Slide Indicators */}
+            {/* Minimal 3-Slide Indicators */}
             <div className="mt-6 flex items-center justify-center gap-1.5" aria-hidden="true">
-              <span
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  step === 'welcome' ? 'w-5 bg-[#140404]' : 'w-1.5 bg-[#E2E4E9]'
-                }`}
-              />
-              <span
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  step === 'smart-practice' ? 'w-5 bg-[#140404]' : 'w-1.5 bg-[#E2E4E9]'
-                }`}
-              />
+              {(['welcome', 'smart-practice', 'mixed-practice'] as const).map((s, idx) => {
+                const activeIdx = step === 'welcome' ? 0 : step === 'smart-practice' ? 1 : 2;
+                return (
+                  <span
+                    key={s}
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      idx === activeIdx
+                        ? 'w-6 bg-[#140404]'
+                        : idx < activeIdx
+                          ? 'w-2.5 bg-[#15A842]'
+                          : 'w-2 bg-[#E2E4E9]'
+                    }`}
+                  />
+                );
+              })}
             </div>
           </div>
         </div>
       ) : null}
 
-      {/* Interactive Darkened Spotlight Overlay (Steps 1–8) */}
+      {/* Interactive Darkened Spotlight Overlay (Steps 1–10) */}
       {activeSpotlight ? (
         <SpotlightOverlay
           {...activeSpotlight}
@@ -1971,7 +2067,7 @@ export const FirstTimeAppTourDemo: React.FC<{
       {/* ===============================================================
           STICKY MORA TOP NAVIGATION BAR
       =============================================================== */}
-      <header className="sticky top-12 z-40 h-16 bg-white/95 backdrop-blur-md border-b border-[rgba(0,0,0,0.06)]">
+      <header className="sticky top-0 z-40 h-16 bg-white/95 backdrop-blur-md border-b border-[rgba(0,0,0,0.06)]">
         <div className="max-w-[1180px] mx-auto px-5 sm:px-6 h-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-6 sm:gap-10 h-full">
             <button
@@ -2571,66 +2667,161 @@ export const FirstTimeAppTourDemo: React.FC<{
                   </div>
                 </dl>
               </aside>
+
+              {/* Standalone Breathing-Riffle Mixed Practice Card (Spotlighted on Step 9) */}
+              <button
+                type="button"
+                data-tour="mixed-practice-card"
+                onClick={() => {
+                  playMoraSound('tap');
+                  if (step === 'spot-mixed-practice') {
+                    setMixedModalOpen(true);
+                  } else {
+                    notify('Mixed Practice opens custom sessions');
+                  }
+                }}
+                style={{ borderColor: `${activeModule.accent}55` }}
+                className={`group relative w-full min-h-[126px] text-left rounded-[24px] bg-white border-[1.5px] px-5 py-4 flex items-center gap-4 shadow-[0_4px_18px_rgba(30,45,75,0.04)] hover:shadow-[0_10px_28px_rgba(20,4,4,0.07)] transition-all cursor-pointer ${
+                  step === 'spot-mixed-practice' && pointerReady ? 'mora-add-pulse' : ''
+                }`}
+              >
+                <DemoMixedRiffleArt accent={activeModule.accent} softBg={activeModule.softBg} />
+                <div className="min-w-0 space-y-2">
+                  <h2 className="text-[18px] font-bold tracking-[-0.02em] text-[#140404] leading-tight">
+                    Mixed Practice
+                  </h2>
+                  <span
+                    style={{
+                      color: activeModule.accent,
+                      borderColor: `${activeModule.accent}88`
+                    }}
+                    className="relative inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border-[1.5px] bg-white text-[12.5px] font-semibold transition-all"
+                  >
+                    <span>Start</span>
+                    <ArrowRight className="w-3.5 h-3.5 stroke-[2.4] transition-transform duration-200 group-hover:translate-x-0.5" />
+                    {step === 'spot-mixed-practice' && pointerReady ? (
+                      <InlineClickCursor className="-bottom-4 -right-2.5" />
+                    ) : null}
+                  </span>
+                </div>
+              </button>
             </div>
 
-            {/* Right Learning Path Column (real StudyPathView mode bar + 3D SVG platforms + bottom dock) */}
+            {/* Right Learning Path Column (real Morphing Mode Bar + 3D SVG platforms + bottom dock) */}
             <section
               data-tour="module-path-panel"
               aria-label="Learning Path"
               className="rounded-[24px] p-1 sm:p-2 space-y-3 overflow-visible"
             >
-              {/* Real 2-column StudyPathView Mode Toolbar */}
+              {/* Real Morphing Mode Toolbar: Topic Mastery | Exam Archives -> Past Papers | Target Papers */}
               <div
-                role="tablist"
+                role="group"
                 aria-label="Study mode"
-                className="relative z-20 grid grid-cols-2 gap-1 p-[5px] rounded-[18px] bg-white border-2"
+                className="relative z-20 w-full flex items-center gap-1.5 p-[5px] rounded-[18px] bg-white border-2"
                 style={{
                   borderColor: `${activeModule.accent}66`,
-                  boxShadow: `0 4px 0 ${activeModule.accent}55`
+                  boxShadow: `0 4px 0 ${activeModule.accent}44`
                 }}
               >
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={moduleSubTab === 'mastery'}
+                  aria-pressed={moduleSubTab === 'mastery'}
                   data-tour="tab-topic-mastery"
                   onClick={() => handleSelectModuleTab('mastery')}
-                  className="relative min-h-[44px] px-3 py-1.5 rounded-[11px] text-[14px] sm:text-[15px] font-semibold transition-all duration-200 cursor-pointer"
-                  style={
-                    moduleSubTab === 'mastery'
+                  style={{
+                    width: moduleSubTab === 'archives' ? '38%' : '50%',
+                    ...(moduleSubTab === 'mastery'
                       ? { backgroundColor: activeModule.softBg, color: activeModule.accent }
-                      : { backgroundColor: '#FFFFFF', color: '#666666' }
-                  }
+                      : { backgroundColor: '#FFFFFF', color: '#666666' })
+                  }}
+                  className="relative h-[44px] px-3 rounded-[11px] text-[13.5px] sm:text-[14.5px] font-semibold whitespace-nowrap flex items-center justify-center transition-all duration-300 cursor-pointer flex-shrink-0"
                 >
                   Topic Mastery
                 </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={moduleSubTab === 'archives'}
-                  data-tour="tab-exam-archives"
-                  onClick={() => handleSelectModuleTab('archives')}
-                  className={`relative min-h-[44px] px-3 py-1.5 rounded-[11px] text-[14px] sm:text-[15px] font-semibold transition-all duration-200 cursor-pointer ${
-                    moduleSubTab !== 'archives' && step === 'spot-topic-mastery' && pointerReady
-                      ? 'mora-add-pulse ring-[1.5px] ring-[#1EA846]'
-                      : ''
-                  }`}
-                  style={
-                    moduleSubTab === 'archives'
-                      ? { backgroundColor: activeModule.softBg, color: activeModule.accent }
-                      : { backgroundColor: '#FFFFFF', color: '#666666' }
-                  }
+
+                <div
+                  style={{
+                    width: moduleSubTab === 'archives' ? '62%' : '50%',
+                    backgroundColor: moduleSubTab === 'archives' ? activeModule.softBg : 'transparent'
+                  }}
+                  className="relative h-[44px] p-1 rounded-[11px] overflow-visible transition-all duration-300 flex-shrink-0"
                 >
-                  <span>Exam Archives</span>
-                  {step === 'spot-topic-mastery' && pointerReady ? (
-                    <InlineClickCursor className="-bottom-4 -right-2.5" />
-                  ) : null}
-                </button>
+                  {/* Collapsed Face: Exam Archives */}
+                  <button
+                    type="button"
+                    data-tour="tab-exam-archives"
+                    aria-hidden={moduleSubTab === 'archives'}
+                    tabIndex={moduleSubTab === 'archives' ? -1 : 0}
+                    onClick={() => handleSelectModuleTab('archives', 'past')}
+                    className={`absolute inset-0 w-full h-full flex items-center justify-center rounded-[11px] text-[13.5px] sm:text-[14.5px] font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                      moduleSubTab === 'archives'
+                        ? 'opacity-0 scale-90 pointer-events-none'
+                        : step === 'spot-topic-mastery' && pointerReady
+                          ? 'mora-add-pulse ring-[1.5px] ring-[#1EA846] text-[#140404]'
+                          : 'text-[#666666] hover:text-[#140404]'
+                    }`}
+                  >
+                    <span>Exam Archives</span>
+                    {step === 'spot-topic-mastery' && pointerReady ? (
+                      <InlineClickCursor className="-bottom-4 -right-2.5" />
+                    ) : null}
+                  </button>
+
+                  {/* Expanded Face: Past Papers | Target Papers */}
+                  <div
+                    aria-hidden={moduleSubTab !== 'archives'}
+                    className={`relative grid grid-cols-2 items-center h-full transition-all duration-300 ${
+                      moduleSubTab === 'archives'
+                        ? 'opacity-100 scale-100 pointer-events-auto'
+                        : 'opacity-0 scale-95 pointer-events-none'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute top-0 bottom-0 left-0 w-1/2 rounded-[8px] bg-white shadow-[0_2px_8px_rgba(20,4,4,0.08)] transition-transform duration-300 ${
+                        archiveSubTab === 'target' ? 'translate-x-full' : 'translate-x-0'
+                      }`}
+                    />
+                    {(
+                      [
+                        { id: 'past', label: 'Past Papers' },
+                        { id: 'target', label: 'Target Papers' }
+                      ] as const
+                    ).map((sub) => {
+                      const picked = archiveSubTab === sub.id;
+                      const pulseTarget =
+                        sub.id === 'target' && step === 'spot-past-papers' && pointerReady;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          data-tour={`tab-archive-${sub.id}`}
+                          tabIndex={moduleSubTab === 'archives' ? 0 : -1}
+                          onClick={() => handleSelectModuleTab('archives', sub.id)}
+                          style={picked ? { color: activeModule.accent } : undefined}
+                          className={`relative z-10 h-full px-2 rounded-[8px] text-[12.5px] sm:text-[13.5px] font-semibold whitespace-nowrap flex items-center justify-center transition-colors cursor-pointer ${
+                            pulseTarget
+                              ? 'mora-add-pulse ring-[1.5px] ring-[#1EA846] text-[#008A5E]'
+                              : picked
+                                ? ''
+                                : 'text-[#555555] hover:text-[#140404]'
+                          }`}
+                        >
+                          <span>{sub.label}</span>
+                          {pulseTarget ? (
+                            <InlineClickCursor className="-bottom-4 -right-1.5" />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               {moduleSubTab === 'mastery' ? (
                 <div className="space-y-3">
                   <DemoStudyPathTrack
+                    kind="topic"
                     items={displayedTopics.map((t) => ({
                       id: t.id,
                       title: t.name,
@@ -2647,7 +2838,6 @@ export const FirstTimeAppTourDemo: React.FC<{
                     tint={activeModule.softBg}
                   />
 
-                  {/* Real StudyPathView bottom action dock */}
                   <div className="rounded-[24px] bg-white border border-[#EAECEF] shadow-[0_8px_28px_rgba(30,45,75,0.09)] px-5 py-4 text-center space-y-2.5">
                     <div>
                       <h3 className="text-[18px] font-bold text-[#191919] leading-snug">
@@ -2665,14 +2855,14 @@ export const FirstTimeAppTourDemo: React.FC<{
                         boxShadow: `inset 0 -3px rgba(25,25,25,0.22), 0 3px 14px ${activeModule.accent}38`
                       }}
                     >
-                      Practice Unit {selectedTopicIdx + 1}
+                      Open unit practice
                     </div>
                   </div>
                 </div>
-              ) : (
+              ) : archiveSubTab === 'past' ? (
                 <div className="space-y-3">
                   <DemoStudyPathTrack
-                    paper
+                    kind="past"
                     items={displayedPapers.map((p) => ({
                       id: p.id,
                       title: p.label,
@@ -2689,7 +2879,6 @@ export const FirstTimeAppTourDemo: React.FC<{
                     tint={activeModule.softBg}
                   />
 
-                  {/* Real Exam Archives bottom action dock */}
                   <div className="rounded-[24px] bg-white border border-[#EAECEF] shadow-[0_8px_28px_rgba(30,45,75,0.09)] px-5 py-4 text-center space-y-2.5">
                     <div>
                       <h3 className="text-[18px] font-bold text-[#191919] leading-snug">
@@ -2699,18 +2888,65 @@ export const FirstTimeAppTourDemo: React.FC<{
                         {(displayedPapers[selectedPaperIdx] ?? displayedPapers[0])?.questions} questions &middot; Full past paper
                       </p>
                     </div>
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="flex items-center gap-2.5">
                       <div
-                        className="min-h-[44px] rounded-full text-white text-[13px] font-semibold inline-flex items-center justify-center"
+                        className="flex-1 min-h-[44px] rounded-full text-white text-[13px] font-semibold inline-flex items-center justify-center"
                         style={{
                           backgroundColor: activeModule.accent,
                           boxShadow: `inset 0 -3px rgba(25,25,25,0.22)`
                         }}
                       >
-                        Practice
+                        Start paper
                       </div>
-                      <div className="min-h-[44px] rounded-full bg-white border border-[#D8DCE2] text-[#191919] text-[13px] font-semibold inline-flex items-center justify-center">
-                        Timed Exam
+                      <div className="min-h-[44px] px-4 rounded-full bg-white border border-[#D8DCE2] text-[#191919] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Save offline</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <DemoStudyPathTrack
+                    kind="target"
+                    items={TARGET_ARCHIVE_PAPERS.map((p) => ({
+                      id: p.id,
+                      title: p.label,
+                      detail: `${p.questions} questions · ${p.detail}`
+                    }))}
+                    selectedIdx={selectedTargetIdx}
+                    onSelect={(idx) => {
+                      playMoraSound('tap');
+                      setSelectedTargetIdx(idx);
+                    }}
+                    accent={activeModule.accent}
+                    deep={activeModule.accent}
+                    rim={`${activeModule.accent}66`}
+                    tint={activeModule.softBg}
+                  />
+
+                  <div className="rounded-[24px] bg-white border border-[#EAECEF] shadow-[0_8px_28px_rgba(30,45,75,0.09)] px-5 py-4 text-center space-y-2.5">
+                    <div>
+                      <h3 className="text-[18px] font-bold text-[#191919] leading-snug">
+                        {(TARGET_ARCHIVE_PAPERS[selectedTargetIdx] ?? TARGET_ARCHIVE_PAPERS[0])?.label}
+                      </h3>
+                      <p className="text-[13px] text-[#666666] mt-0.5 tabular-nums">
+                        {(TARGET_ARCHIVE_PAPERS[selectedTargetIdx] ?? TARGET_ARCHIVE_PAPERS[0])?.questions} questions &middot; Target set
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <div
+                        className="flex-1 min-h-[44px] rounded-full text-white text-[13px] font-semibold inline-flex items-center justify-center"
+                        style={{
+                          backgroundColor: activeModule.accent,
+                          boxShadow: `inset 0 -3px rgba(25,25,25,0.22)`
+                        }}
+                      >
+                        Start target paper
+                      </div>
+                      <div className="min-h-[44px] px-4 rounded-full bg-white border border-[#D8DCE2] text-[#191919] text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Save offline</span>
                       </div>
                     </div>
                   </div>
@@ -2719,6 +2955,184 @@ export const FirstTimeAppTourDemo: React.FC<{
             </section>
           </div>
         </main>
+      ) : null}
+
+      {/* ===============================================================
+          STUDIO SPLIT MIXED PRACTICE MODAL PREVIEW (Triggered on Step 9)
+      =============================================================== */}
+      {mixedModalOpen ? (
+        <div className="fixed inset-0 z-[65] bg-[#140404]/42 backdrop-blur-[3px] flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mixed Practice preview"
+            className="mora-modal-arrive w-full max-w-[740px] rounded-[26px] bg-white border border-[rgba(0,0,0,0.1)] shadow-[0_24px_64px_rgba(20,4,4,0.2)] overflow-hidden"
+          >
+            <div className="px-6 py-4 border-b border-[rgba(0,0,0,0.07)] flex items-center justify-between gap-4">
+              <div>
+                <div className="text-[10.5px] font-bold uppercase tracking-[0.07em]" style={{ color: activeModule.accent }}>
+                  {activeModule.name} &middot; {activeModule.code}
+                </div>
+                <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[#140404]">
+                  Mixed Practice
+                </h2>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-[#EEFAF2] border border-[#15A842]/30 text-[11px] font-semibold text-[#0F7F31]">
+                Step 9 of 10 · Live Preview
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-[rgba(0,0,0,0.07)]">
+              <div className="sm:col-span-6 p-5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#140404]">
+                    Topics ({displayedTopics.length} / {displayedTopics.length})
+                  </span>
+                  <span className="text-[11px] font-semibold" style={{ color: activeModule.accent }}>
+                    All selected
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {displayedTopics.map((t) => (
+                    <div
+                      key={t.id}
+                      style={{ borderColor: `${activeModule.accent}55` }}
+                      className="px-3 py-2 rounded-xl bg-white border-[1.5px] flex items-center justify-between gap-2"
+                    >
+                      <span className="text-xs font-semibold text-[#140404] truncate">
+                        {t.name}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 flex-shrink-0">
+                        <span className="text-[11px] font-semibold text-[rgba(0,0,0,0.45)] tabular-nums">
+                          {t.questions}
+                        </span>
+                        <span
+                          style={{ backgroundColor: activeModule.accent }}
+                          className="w-4 h-4 rounded-full text-white flex items-center justify-center"
+                        >
+                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="sm:col-span-6 p-5 bg-[#FCFCFD] space-y-4">
+                <div className="space-y-1.5">
+                  <span className="text-xs font-bold text-[#140404]">Source</span>
+                  <div className="grid grid-cols-3 bg-[#EFEFF2] p-1 rounded-full">
+                    {(
+                      [
+                        { id: 'past', label: 'Past Papers' },
+                        { id: 'target', label: 'Target Papers' },
+                        { id: 'both', label: 'Both' }
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          playMoraSound('tap');
+                          setMixedPreviewSource(opt.id);
+                        }}
+                        className={`py-1.5 px-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-all ${
+                          mixedPreviewSource === opt.id
+                            ? 'bg-white text-[#140404] shadow-[0_1px_2px_rgba(20,4,4,0.08)]'
+                            : 'text-[rgba(0,0,0,0.52)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Spectrum Smart Practice Card preview */}
+                <div className="rounded-xl bg-white border border-[rgba(139,92,246,0.28)] px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <div className={`text-xs font-bold ${mixedPreviewSmart ? 'sp-rainbow-text' : 'text-[#140404]'}`}>
+                      Smart Practice
+                    </div>
+                    <div className="text-[10.5px] text-[rgba(0,0,0,0.54)] leading-snug">
+                      Weights missed questions so weaker topics resurface.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={mixedPreviewSmart}
+                    aria-label="Toggle Smart Practice preview"
+                    onClick={() => {
+                      playMoraSound('toggle');
+                      setMixedPreviewSmart((s) => !s);
+                    }}
+                    className={`relative w-9 h-5 rounded-full flex-shrink-0 transition-all cursor-pointer ${
+                      mixedPreviewSmart ? 'sp-rainbow-bg' : 'bg-[#E4E4E7]'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                        mixedPreviewSmart ? 'translate-x-4' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="rounded-xl bg-white border border-[rgba(0,0,0,0.08)] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#140404]">Questions</span>
+                    <div className="inline-flex items-center bg-[#F4F4F6] rounded-full p-0.5 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setMixedPreviewCount((c) => Math.max(5, c - 5))}
+                        aria-label="Decrease count"
+                        className="w-6 h-6 rounded-full bg-white flex items-center justify-center cursor-pointer"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="min-w-[28px] text-center text-xs font-bold tabular-nums">
+                        {mixedPreviewCount}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setMixedPreviewCount((c) => Math.min(100, c + 5))}
+                        aria-label="Increase count"
+                        className="w-6 h-6 rounded-full bg-white flex items-center justify-center cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[rgba(0,0,0,0.55)]">
+                    <Clock className="w-3.5 h-3.5" style={{ color: activeModule.accent }} />
+                    <span>Optional timer: No timer · 15m · 30m · Custom min</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 bg-white border-t border-[rgba(0,0,0,0.07)] flex flex-wrap items-center justify-between gap-3">
+              <span className="px-3.5 py-1.5 rounded-full border border-[rgba(0,0,0,0.12)] text-xs font-semibold text-[#140404] inline-flex items-center gap-1.5">
+                <Download className="w-3.5 h-3.5" />
+                <span>Save all papers</span>
+              </span>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playMoraSound('step');
+                  setMixedModalOpen(false);
+                  setStep('spot-home');
+                }}
+                className="px-6 py-2.5 rounded-full bg-[#140404] hover:opacity-90 text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+              >
+                <span>Got it · Continue</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#2ac852]" />
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   );

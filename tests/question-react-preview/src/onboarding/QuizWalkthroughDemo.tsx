@@ -8,7 +8,7 @@ import {
   type DemoQuestion,
   type TutorMessage
 } from './demoShared';
-const PREVIEW_BAR_H = 48;
+const PREVIEW_BAR_H = 0;
 const easeOutQuint = (t: number) => 1 - Math.pow(1 - t, 5);
 
 const DEMO_QUESTIONS: DemoQuestion[] = [
@@ -67,7 +67,7 @@ const DEMO_QUESTIONS: DemoQuestion[] = [
     walkthrough:
       'Absorbed liquid molecules push adjacent polymer chains farther apart. Greater spacing weakens secondary intermolecular attractions (van der Waals / hydrogen bonds), making the polymer softer and weaker.',
     wrongChoiceReply:
-      'Good question, machan! Pushing chains apart with solvent does not touch the strong primary covalent bonds inside each chain backbone. Instead, it weakens the weaker secondary bonds between neighboring chains — so the polymer becomes softer (Option A).',
+      'Separating polymer chains with solvent does not alter the strong primary covalent bonds along the chain backbone. Instead, increased spacing weakens the secondary intermolecular bonds between adjacent chains, making the material softer (Option A).',
     whyCorrectReply:
       'Secondary bonding drops steeply with distance. Once solvent forces macromolecules apart, chains slide past each other much more easily, lowering stiffness and hardness.',
     simplerReply:
@@ -161,8 +161,8 @@ interface GuidedStepMeta {
 }
 
 const DEMO_CHAPTERS = [
-  { id: 'wrong', label: 'Wrong answer' },
-  { id: 'explain', label: 'Explanation' },
+  { id: 'wrong', label: 'Answering' },
+  { id: 'explain', label: 'Explanations' },
   { id: 'hint', label: 'Hints' },
   { id: 'help', label: 'Get help' }
 ] as const;
@@ -172,10 +172,10 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     chapter: 0,
     targetId: 'opt-A',
     tone: 'amber',
-    badge: 'Step 1 · Try answering',
-    headline: 'Select Option A first',
-    subtext: 'Try a wrong answer to see how MORA gives calm, instant feedback.',
-    cue: 'Click Option A',
+    badge: 'Step 1 · Answering',
+    headline: 'Select an option',
+    subtext: 'Choose Option A to preview how answer evaluation and retry feedback work.',
+    cue: 'Select Option A',
     anchorX: 0.78,
     pointerDelayMs: 0
   },
@@ -183,9 +183,9 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     chapter: 0,
     targetId: 'btn-check',
     tone: 'amber',
-    badge: 'Step 2 · Instant check',
-    headline: 'Check your answer',
-    subtext: 'Submit your choice to see whether you got it right.',
+    badge: 'Step 2 · Verification',
+    headline: 'Check your response',
+    subtext: 'Submit your selection for immediate verification.',
     cue: 'Click Check',
     anchorX: 0.68,
     pointerDelayMs: 0
@@ -194,31 +194,31 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     chapter: 0,
     targetId: 'btn-retry',
     tone: 'amber',
-    badge: 'Step 3 · Second chance',
-    headline: 'Give it another shot',
-    subtext: 'Missed one? Notice Januda Ayya stays tucked away until you ask. Tap Try again.',
+    badge: 'Step 3 · Retry',
+    headline: 'Retry the question',
+    subtext: 'Incorrect responses can be cleared and reattempted before moving on.',
     cue: 'Click Try again',
     anchorX: 0.62,
     pointerDelayMs: 0
   },
   'q1-pick-right': {
-    chapter: 1,
+    chapter: 0,
     targetId: 'opt-D',
     tone: 'emerald',
-    badge: 'Step 4 · Correct choice',
-    headline: 'Now pick Option D',
-    subtext: 'Dissolution is the continuation of swelling where chains separate in solvent.',
-    cue: 'Click Option D',
+    badge: 'Step 4 · Correct response',
+    headline: 'Select Option D',
+    subtext: 'Dissolution occurs when polymer swelling continues until chains separate completely in solvent.',
+    cue: 'Select Option D',
     anchorX: 0.78,
     pointerDelayMs: 0
   },
   'q1-check-right': {
-    chapter: 1,
+    chapter: 0,
     targetId: 'btn-check',
     tone: 'emerald',
-    badge: 'Step 5 · Earn XP',
-    headline: 'Check your answer',
-    subtext: 'Submit Option D to confirm it and score +15 XP.',
+    badge: 'Step 5 · Confirmation',
+    headline: 'Confirm your answer',
+    subtext: 'Submit Option D to verify the solution and earn +15 XP.',
     cue: 'Click Check',
     anchorX: 0.68,
     pointerDelayMs: 0
@@ -227,31 +227,31 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     chapter: 1,
     targetId: 'btn-why',
     tone: 'violet',
-    badge: 'Step 6 · Official walkthrough',
-    headline: 'See why it is right',
-    subtext: 'Tap Why? anytime to open Januda Ayya with the official explanation.',
+    badge: 'Step 6 · Explanations',
+    headline: 'Review the official explanation',
+    subtext: 'Open Why? after any question to view the full solution breakdown.',
     cue: 'Click Why?',
     anchorX: 0.62,
-    pointerDelayMs: 350
+    pointerDelayMs: 1400
   },
   'q1-continue': {
     chapter: 1,
     targetId: 'btn-continue',
     tone: 'emerald',
-    badge: 'Step 7 · Keep moving',
-    headline: 'Read the walkthrough first',
-    subtext: 'Januda Ayya breaks down the exact reason on the right. Continue to Question 2 when ready.',
+    badge: 'Step 7 · Progression',
+    headline: 'Advance to the next question',
+    subtext: 'The official explanation remains visible on the right. Continue to Question 2 when ready.',
     cue: 'Click Continue',
     anchorX: 0.65,
-    pointerDelayMs: 350
+    pointerDelayMs: 1800
   },
   'q2-open-hint': {
     chapter: 2,
     targetId: 'btn-hint',
     tone: 'amber',
-    badge: 'Step 8 · Yellow hints',
-    headline: 'Ask for a hint first',
-    subtext: 'Stuck before guessing? Clicking Hint opens Januda Ayya with a yellow clue card.',
+    badge: 'Step 8 · Guided hints',
+    headline: 'Request a hint before answering',
+    subtext: 'Open Hint whenever you need conceptual guidance without revealing the final answer.',
     cue: 'Click Hint',
     anchorX: 0.64,
     pointerDelayMs: 0
@@ -260,32 +260,32 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     chapter: 2,
     targetId: 'btn-next-hint',
     tone: 'amber',
-    badge: 'Step 9 · Step-by-step',
-    headline: 'Read Hint 1, then unlock more',
-    subtext: 'Hints reveal progressively so you still get the satisfaction of solving it yourself.',
+    badge: 'Step 9 · Progressive clues',
+    headline: 'Reveal additional guidance',
+    subtext: 'Hints unlock step by step—from core concept to specific reasoning—so you stay in control.',
     cue: 'Click Next hint',
     anchorX: 0.64,
-    pointerDelayMs: 350
+    pointerDelayMs: 1600
   },
   'q2-close-tutor': {
     chapter: 2,
     targetId: 'btn-close-tutor',
     tone: 'violet',
-    badge: 'Step 10 · Back to question',
-    headline: 'Close Januda Ayya',
-    subtext: 'Once both clues make sense, tuck the tutor sidebar away to pick an option.',
-    cue: 'Click ×',
+    badge: 'Step 10 · Workspace',
+    headline: 'Close the tutor panel',
+    subtext: 'Dismiss the sidebar at any time to return to a full-width view of the question.',
+    cue: 'Click Close (×)',
     anchorX: 0.55,
-    pointerDelayMs: 350
+    pointerDelayMs: 1600
   },
   'q2-pick-wrong': {
     chapter: 3,
     targetId: 'opt-B',
     tone: 'amber',
-    badge: 'Step 11 · Ask follow-ups',
+    badge: 'Step 11 · Targeted review',
     headline: 'Select Option B',
-    subtext: 'Let’s test a wrong choice to see how Get help breaks down your mistake.',
-    cue: 'Click Option B',
+    subtext: 'Choose Option B to preview contextual tutor support when an answer requires review.',
+    cue: 'Select Option B',
     anchorX: 0.78,
     pointerDelayMs: 0
   },
@@ -293,9 +293,9 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     chapter: 3,
     targetId: 'btn-check',
     tone: 'amber',
-    badge: 'Step 12 · Check choice',
-    headline: 'Check your answer',
-    subtext: 'Submit Option B to unlock the Get help option below.',
+    badge: 'Step 12 · Verification',
+    headline: 'Check your response',
+    subtext: 'Submit Option B to reveal the contextual Get help action below.',
     cue: 'Click Check',
     anchorX: 0.68,
     pointerDelayMs: 0
@@ -304,9 +304,9 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     chapter: 3,
     targetId: 'btn-get-help',
     tone: 'violet',
-    badge: 'Step 13 · Stuck on a miss',
+    badge: 'Step 13 · Tutor assistance',
     headline: 'Open Get help',
-    subtext: 'Tap Get help to summon Januda Ayya with quick follow-up questions.',
+    subtext: 'Launch the study tutor directly with tailored follow-up prompts for this question.',
     cue: 'Click Get help',
     anchorX: 0.62,
     pointerDelayMs: 0
@@ -315,18 +315,18 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     chapter: 3,
     targetId: 'chip-why-not',
     tone: 'violet',
-    badge: 'Step 14 · One-tap tutor',
-    headline: 'Ask “Why not my choice?”',
-    subtext: 'Tap a quick prompt chip below the walkthrough — or type your own during real practice.',
-    cue: 'Click chip',
+    badge: 'Step 14 · Follow-up prompts',
+    headline: 'Ask "Why not my choice?"',
+    subtext: 'Select a follow-up prompt to clarify misconceptions, or type your own question below.',
+    cue: 'Select prompt',
     anchorX: 0.62,
-    pointerDelayMs: 350
+    pointerDelayMs: 1600
   },
   'q2-typing': {
     chapter: 3,
     tone: 'violet',
-    badge: 'Step 14 · Replying',
-    headline: 'Januda Ayya is replying…',
+    badge: 'Step 14 · Responding',
+    headline: 'Preparing tutor response…',
     subtext: 'Reviewing why Option B is incorrect.',
     cue: '',
     pointerDelayMs: 0
@@ -334,9 +334,9 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
   'q2-done': {
     chapter: 3,
     tone: 'emerald',
-    badge: 'Complete',
-    headline: 'You are ready!',
-    subtext: 'Jump into the real quiz.',
+    badge: 'Guide complete',
+    headline: 'You are ready to begin',
+    subtext: 'Start your practice session whenever you are ready.',
     cue: '',
     pointerDelayMs: 0
   }
@@ -1245,7 +1245,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
         schedule(() => {
           playMoraSound('complete', { fromTimer: true });
           setDoneCardVisible(true);
-        }, 2100);
+        }, 5200);
       }
     }, 850);
   };
@@ -1301,7 +1301,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   // Loading transition matching the app's "Preparing your questions…" screen
   if (stage === 'loading') {
     return (
-      <div className="mora-page-fade h-[calc(100vh-48px)] bg-white flex flex-col items-center justify-center px-6 relative">
+      <div className="mora-page-fade h-screen bg-white flex flex-col items-center justify-center px-6 relative">
         <div className="mora-popup-in relative flex flex-col items-center text-center">
           <div
             aria-hidden="true"
@@ -1362,7 +1362,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   if (stage === 'finished') {
     const scorePct = Math.round((correctTotal / DEMO_QUESTIONS.length) * 100);
     return (
-      <div className="mora-page-fade h-[calc(100vh-48px)] bg-white flex items-center justify-center p-6">
+      <div className="mora-page-fade h-screen bg-white flex items-center justify-center p-6">
         <div className="mora-modal-arrive w-full max-w-[440px] rounded-[28px] border border-[#EAECEF] bg-white p-8 text-center space-y-5 shadow-[0_18px_48px_rgba(20,4,4,0.06)]">
           <div className="flex justify-center">
             <JanudaMascot className="w-[82px] h-[82px]" happy waving />
@@ -1406,13 +1406,13 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
     : 'border-[#ECEEF1]';
 
   return (
-    <div className="h-[calc(100vh-48px)] overflow-hidden bg-white text-[#140404] flex flex-col relative">
+    <div className="h-screen overflow-hidden bg-white text-[#140404] flex flex-col relative">
       {/* Smooth Opening Instruction Pop-Up ("Before your first quiz") */}
       {isDemo && showIntro ? (
         <div
           className={`${
             introExiting ? 'mora-backdrop-out pointer-events-none' : 'mora-backdrop-in'
-          } fixed inset-0 top-12 z-[65] backdrop-blur-[5px] flex items-center justify-center p-4`}
+          } fixed inset-0 z-[65] backdrop-blur-[5px] flex items-center justify-center p-4`}
           style={{ backgroundColor: 'rgba(20, 4, 4, 0.34)' }}
         >
           <div
@@ -1430,20 +1430,19 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
             </div>
 
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-[#EAFAEE] border border-[#C6EED2] text-[#008A5E] text-[10.5px] font-bold uppercase tracking-[0.08em]">
-              Before your first quiz
+              Quiz walkthrough
             </span>
 
             <h2
               id="quiz-demo-intro-title"
               className="mt-3 text-[23px] sm:text-[26px] font-bold tracking-[-0.6px] leading-[1.18] text-[#140404]"
             >
-              Try a quick hands-on guide
+              Preview the quiz workspace
             </h2>
 
             <p className="mt-2.5 text-[14.5px] leading-[1.62] text-[rgba(20,4,4,0.68)] max-w-[356px] mx-auto">
-              Follow the floating prompts and pointer to test checking an answer, unlocking a
-              yellow hint, and asking <span className="font-semibold text-[#140404]">Januda Ayya</span>{' '}
-              for help.
+              Follow a brief guided walkthrough of answer verification, official explanations,
+              progressive hints, and study tutor support.
             </p>
 
             <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5">
@@ -1745,12 +1744,12 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
             </div>
           ) : null}
 
-          {/* Brief reading-pause prompt after Januda Ayya's reply before the completion overlay arrives */}
+          {/* Brief reading-pause prompt after tutor reply before the full-screen completion overlay arrives */}
           {isDemo && guidedId === 'q2-done' && !doneCardVisible ? (
             <div className="mora-popup-in absolute bottom-[86px] left-1/2 -translate-x-1/2 z-30 rounded-[54px] bg-white border border-[#9CE2B7] shadow-[0_14px_36px_rgba(20,4,4,0.16)] pl-4 pr-2 py-1.5 inline-flex items-center gap-3 whitespace-nowrap overflow-hidden">
               <span className="w-2 h-2 rounded-full bg-[#1EA846] animate-pulse flex-shrink-0" />
               <span className="text-[13px] font-semibold text-[#140404]">
-                Read Januda Ayya&rsquo;s reply
+                Review the tutor response
               </span>
               <button
                 type="button"
@@ -1764,58 +1763,6 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                 <span>Finish</span>
                 <ArrowRight className="w-3 h-3 text-[#2ac852]" />
               </button>
-            </div>
-          ) : null}
-
-          {/* Smooth Desktop Completion Pop-Up centered over left quiz pane */}
-          {isDemo && guidedId === 'q2-done' && doneCardVisible ? (
-            <div
-              role="dialog"
-              aria-label="Walkthrough complete"
-              className="mora-backdrop-in hidden lg:flex absolute inset-0 z-30 items-center justify-center p-6 bg-white/60 backdrop-blur-[3px]"
-            >
-              <div className="mora-modal-arrive w-full max-w-[392px] rounded-[28px] bg-white border border-[rgba(20,4,4,0.09)] shadow-[0_24px_60px_rgba(20,4,4,0.16)] px-7 py-7 text-center space-y-4">
-                <div className="flex justify-center">
-                  <div className="w-14 h-14 rounded-full bg-[#F0FBF4] border border-[#CBEFD6] flex items-center justify-center">
-                    <JanudaMascot
-                      className="w-12 h-12 translate-y-[1px]"
-                      showShadow={false}
-                      happy
-                      waving
-                    />
-                  </div>
-                </div>
-                <div>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-[54px] bg-[#EAFAEE] border border-[#C6EED2] text-[#008A5E] text-[10.5px] font-bold uppercase tracking-[0.08em]">
-                    Walkthrough complete
-                  </span>
-                  <h2 className="mt-2.5 text-[21px] font-bold tracking-[-0.45px] text-[#140404]">
-                    You&rsquo;re ready for the real quiz!
-                  </h2>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-[rgba(20,4,4,0.56)]">
-                    Read Januda Ayya&rsquo;s explanation on the right, then jump straight into your
-                    practice questions.
-                  </p>
-                </div>
-                <div className="flex items-center justify-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleReplayDemo}
-                    className="h-10 px-4 rounded-[54px] bg-white border border-[#DCDFE5] hover:border-[#140404] text-[12.5px] font-semibold text-[#140404] inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Replay</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={startRealQuizLoader}
-                    className="group h-10 px-5 rounded-[54px] bg-[#140404] hover:bg-[#231414] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-[0_8px_20px_rgba(20,4,4,0.14)] cursor-pointer transition-all active:scale-[0.985] whitespace-nowrap"
-                  >
-                    <span>Start real quiz</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#2ac852] transition-transform group-hover:translate-x-0.5" />
-                  </button>
-                </div>
-              </div>
             </div>
           ) : null}
 
@@ -1961,7 +1908,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
           <aside
             className={`${
               tutorClosing ? 'mora-tutor-out' : 'mora-tutor-in'
-            } fixed inset-y-0 top-12 right-0 z-40 w-[92vw] max-w-[364px] lg:static lg:top-auto lg:w-[336px] xl:w-[376px] lg:flex-shrink-0 bg-white border-l border-[#ECEEF1] shadow-[-16px_0_40px_rgba(20,4,4,0.12)] lg:shadow-none flex flex-col min-h-0`}
+            } fixed inset-y-0 top-0 right-0 z-40 w-[92vw] max-w-[364px] lg:static lg:top-auto lg:w-[336px] xl:w-[376px] lg:flex-shrink-0 bg-white border-l border-[#ECEEF1] shadow-[-16px_0_40px_rgba(20,4,4,0.12)] lg:shadow-none flex flex-col min-h-0`}
           >
             <div className="flex-shrink-0 h-[56px] px-4 border-b border-[#ECEEF1] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -2012,9 +1959,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
             >
               {/* Greeting Bubble */}
               <div className="mora-step-up rounded-2xl rounded-bl-md bg-[#F8F9FA] border border-[#ECEEF1] px-3.5 py-2.5 text-[12.5px] leading-[1.58] text-[#140404]">
-                Hello Machan. I&rsquo;m Januda Ayya but you can call me Sudu. Stuck on a tricky
-                question? Throw it at me. Explaining difficult topics is like cutting through
-                butter for me.
+                Ask a question about this concept, review the official explanation, or unlock progressive hints step by step.
               </div>
 
               {/* Preserved Warm Yellow Progressive Hint Card */}
@@ -2253,48 +2198,56 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
         ) : null}
       </div>
 
-      {/* Smooth Mobile Completion Pop-Up Card docked cleanly above the bottom edge */}
+      {/* Full-Screen Centered Completion Modal blurring BOTH Quiz Area & Docked Januda Ayya Panel */}
       {isDemo && guidedId === 'q2-done' && doneCardVisible ? (
         <div
           role="dialog"
-          aria-label="Walkthrough complete"
-          className="lg:hidden fixed inset-x-3 bottom-3 z-[55] mora-dock-in rounded-[22px] bg-white border border-[#CBEFD6] shadow-[0_20px_54px_rgba(20,4,4,0.26)] p-4 flex flex-col gap-3"
+          aria-modal="true"
+          aria-label="Guide complete"
+          className="mora-backdrop-in fixed inset-0 z-[65] flex items-center justify-center p-4 backdrop-blur-[6px]"
+          style={{ backgroundColor: 'rgba(20, 4, 4, 0.34)' }}
         >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#F0FBF4] border border-[#CBEFD6] flex items-center justify-center flex-shrink-0">
-              <JanudaMascot
-                className="w-9 h-9 translate-y-[1px]"
-                showShadow={false}
-                happy
-                waving
-              />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[13.5px] font-bold text-[#140404]">
-                You&rsquo;re ready for the real quiz!
+          <div className="mora-modal-arrive w-full max-w-[424px] rounded-[28px] bg-white border border-[rgba(20,4,4,0.09)] shadow-[0_26px_68px_rgba(20,4,4,0.2)] px-7 py-7 text-center space-y-5">
+            <div className="flex justify-center">
+              <div className="w-14 h-14 rounded-full bg-[#F0FBF4] border border-[#CBEFD6] flex items-center justify-center">
+                <JanudaMascot
+                  className="w-12 h-12 translate-y-[1px]"
+                  showShadow={false}
+                  happy
+                  waving
+                />
               </div>
-              <p className="text-[12px] text-[rgba(20,4,4,0.56)] leading-snug">
-                Jump in or replay any guide step from the bar above.
+            </div>
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-[54px] bg-[#EAFAEE] border border-[#C6EED2] text-[#008A5E] text-[10.5px] font-bold uppercase tracking-[0.08em]">
+                Guide complete
+              </span>
+              <h2 className="pt-1 text-[21px] font-bold tracking-[-0.45px] text-[#140404]">
+                You are ready to begin
+              </h2>
+              <p className="text-[13.5px] leading-relaxed text-[rgba(20,4,4,0.58)]">
+                You have reviewed answering, official explanations, progressive hints, and tutor
+                follow-ups. Start your practice session whenever you are ready.
               </p>
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={handleReplayDemo}
-              className="h-9 rounded-[54px] bg-white border border-[#DCDFE5] text-[12px] font-semibold text-[#140404] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Replay</span>
-            </button>
-            <button
-              type="button"
-              onClick={startRealQuizLoader}
-              className="h-9 rounded-[54px] bg-[#140404] text-white text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <span>Start quiz</span>
-              <ArrowRight className="w-3.5 h-3.5 text-[#2ac852]" />
-            </button>
+            <div className="flex items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={handleReplayDemo}
+                className="h-10 px-5 rounded-[54px] bg-white border border-[#DCDFE5] hover:border-[#140404] text-[12.5px] font-semibold text-[#140404] inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Replay guide</span>
+              </button>
+              <button
+                type="button"
+                onClick={startRealQuizLoader}
+                className="group h-10 px-6 rounded-[54px] bg-[#140404] hover:bg-[#231414] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-[0_8px_20px_rgba(20,4,4,0.14)] cursor-pointer transition-all active:scale-[0.985] whitespace-nowrap"
+              >
+                <span>Start quiz</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#2ac852] transition-transform group-hover:translate-x-0.5" />
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

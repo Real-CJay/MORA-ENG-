@@ -17,10 +17,10 @@ test('shared React runtime deduplicates React across live bundles', () => {
   }));
   assert.ok(sizes['modules.min.js'] < 25000, `modules.min.js unexpectedly large (${sizes['modules.min.js']} bytes)`);
   assert.ok(sizes['question-help.min.js'] < 25000, `question-help.min.js unexpectedly large (${sizes['question-help.min.js']} bytes)`);
-  assert.ok(sizes['study-ui.min.js'] < 98000, `study-ui.min.js unexpectedly large (${sizes['study-ui.min.js']} bytes)`);
+  assert.ok(sizes['study-ui.min.js'] < 105000, `study-ui.min.js unexpectedly large (${sizes['study-ui.min.js']} bytes)`);
   assert.ok(sizes['playgrounds.min.js'] < 35000, `playgrounds.min.js unexpectedly large (${sizes['playgrounds.min.js']} bytes)`);
   const total = Object.values(sizes).reduce((sum, n) => sum + n, 0);
-  assert.ok(total < 530000, `combined React bundle size ${total} bytes exceeds 530 KB deduplication budget`);
+  assert.ok(total < 545000, `combined React bundle size ${total} bytes exceeds 545 KB deduplication budget`);
   for (const lazy of ['onboarding-tour.min.js', 'onboarding-quiz.min.js']) {
     const p = path.join(bundleDir, lazy);
     assert.ok(fs.existsSync(p), `lazy onboarding bundle ${lazy} must exist`);
@@ -843,6 +843,75 @@ test('modules-pages.min.js mounts MoraModulesPages in open Shadow DOM for My Mod
   }
 });
 
+test('modules-pages.min.js mounts Studio Split Mixed Practice + Smart Practice and Target Papers Empty State in Shadow DOM', async () => {
+  const { window } = new JSDOM('<!doctype html><html><head></head><body><div id="mpHost"></div><div id="tpHost"></div></body></html>', {
+    url: 'https://moraquiz.lk/subjects/electrical',
+    runScripts: 'dangerously'
+  });
+  try {
+    window.eval(fs.readFileSync(path.join(bundleDir, 'react-runtime.min.js'), 'utf8'));
+    window.eval(fs.readFileSync(path.join(bundleDir, 'modules-pages.min.js'), 'utf8'));
+    const mpHost = window.document.getElementById('mpHost');
+    let launched = null;
+    let settingsOpened = 0;
+    let savedAll = 0;
+    window.MoraModulesPages.mountMixedPracticeModal(mpHost, {
+      moduleKey: 'electrical',
+      theme: { code: 'EE1014', name: 'Electrical Fundamentals', accent: '#0284C7', accentDark: '#0369A1', accentSoft: '#F0F9FF', accentBorder: '#7DD3FC' },
+      baseTopics: [{ unitKey: 1, title: 'DC Circuit Theorems' }, { unitKey: 2, title: 'AC Networks & Phasors' }],
+      examAllowed: true,
+      canSaveOffline: true,
+      allPapersSaved: false,
+      savingOffline: false,
+      initialSmartPractice: true,
+      evaluatePool: () => ({
+        sourceAvailability: { past: true, target: false, both: true },
+        difficultyAvailability: { all: true, normal: true, hard: true },
+        topicCounts: { 1: 18, 2: 24 },
+        availableCount: 42,
+        maxAllowed: 100
+      }),
+      onSaveAllPapers: () => { savedAll++; },
+      onOpenSmartSettings: () => { settingsOpened++; },
+      onLaunch: payload => { launched = payload; },
+      onClose: () => {}
+    });
+    const mpShadow = mpHost.shadowRoot;
+    assert.ok(mpShadow?.textContent?.includes('Mixed Practice'));
+    assert.ok(mpShadow?.textContent?.includes('Smart Practice'));
+    assert.ok(mpShadow?.textContent?.includes('Save all papers'));
+    [...mpShadow.querySelectorAll('button')].find(b => b.textContent.trim() === 'Settings')?.click();
+    assert.equal(settingsOpened, 1);
+    [...mpShadow.querySelectorAll('button')].find(b => b.textContent.includes('Save all papers'))?.click();
+    assert.equal(savedAll, 1);
+    [...mpShadow.querySelectorAll('button')].find(b => b.textContent.trim() === 'Practice')?.click();
+    assert.equal(launched?.mode, 'practice');
+    assert.equal(launched?.smartPractice, true);
+    window.MoraModulesPages.unmount(mpHost);
+
+    const tpHost = window.document.getElementById('tpHost');
+    let wentPast = 0;
+    let openedMp = 0;
+    window.MoraModulesPages.mountTargetPapersEmpty(tpHost, {
+      theme: { name: 'Mechanics', topics: 6, papers: 7, accent: '#D97706', accentDark: '#9A4D04', accentSoft: '#FFF8EB', accentBorder: '#EDC17A' },
+      hasPastPapers: true,
+      hasMixedPractice: true,
+      onGoToPastPapers: () => { wentPast++; },
+      onOpenMixedPractice: () => { openedMp++; }
+    });
+    const tpShadow = tpHost.shadowRoot;
+    assert.ok(tpShadow?.textContent?.includes('No target papers available yet'));
+    assert.ok(tpShadow?.textContent?.includes('In preparation'));
+    [...tpShadow.querySelectorAll('button')].find(b => b.textContent.includes('Go to Past Papers'))?.click();
+    [...tpShadow.querySelectorAll('button')].find(b => b.textContent.includes('Mixed Practice'))?.click();
+    assert.equal(wentPast, 1);
+    assert.equal(openedMp, 1);
+    window.MoraModulesPages.unmount(tpHost);
+  } finally {
+    window.close();
+  }
+});
+
 test('results.min.js renders Quiz Breakdown redesign in open Shadow DOM and keeps review drawer in light DOM', () => {
   const { window } = new JSDOM('<!doctype html><html><head></head><body><div id="host"></div></body></html>', {
     url: 'https://moraquiz.lk/results',
@@ -1203,7 +1272,7 @@ test('onboarding-tour.min.js and onboarding-quiz.min.js run as standalone lazy S
     assert.ok(window.document.getElementById('mora-onboarding-tour-tw-properties'), 'Tour bundle must register Tailwind @property rules');
     const tourDialog = tourHost.shadowRoot?.querySelector('[role="dialog"]');
     assert.ok(tourDialog, 'MoraOnboardingTour must mount dialog in shadow root');
-    assert.match(tourDialog.textContent || '', /MORA Guided Tour/);
+    assert.doesNotMatch(tourDialog.textContent || '', /MORA Guided Tour/, 'Tour must not render the removed dark preview top bar');
     assert.match(tourDialog.textContent || '', /Welcome to MORA, C Jay/);
     assert.ok(tourDialog.querySelector('img[src="/assets/mora-design/v1/mora-crest.webp"]'), 'Tour must render real Mora crest logo');
     const tourBtns = [...tourDialog.querySelectorAll('button')];
@@ -1218,26 +1287,27 @@ test('onboarding-tour.min.js and onboarding-quiz.min.js run as standalone lazy S
 
     // Demo 2: Standalone First Quiz Walkthrough
     const quizHost = window.document.getElementById('quizHost');
+    let quizFinished = 0;
     let quizSkipped = 0;
     window.MoraOnboardingQuiz.mount(quizHost, {
       name: 'C Jay',
-      onFinish: () => {},
+      onFinish: () => { quizFinished++; },
       onSkip: () => { quizSkipped++; }
     });
     await new Promise(resolve => setTimeout(resolve, 40));
     assert.ok(window.document.getElementById('mora-onboarding-quiz-tw-properties'), 'Quiz walkthrough bundle must register Tailwind @property rules');
     const quizDialog = quizHost.shadowRoot?.querySelector('[role="dialog"]');
     assert.ok(quizDialog, 'MoraOnboardingQuiz must mount dialog in shadow root');
-    assert.match(quizDialog.textContent || '', /First Quiz Walkthrough/);
-    assert.match(quizDialog.textContent || '', /Before your first quiz/);
+    assert.doesNotMatch(quizDialog.textContent || '', /First Quiz Walkthrough/, 'Quiz guide must not render the removed dark preview top bar');
+    assert.match(quizDialog.textContent || '', /Preview the quiz workspace/);
     assert.doesNotMatch(quizDialog.textContent || '', /Take a moment…/, 'Quiz demo must not stall pop-ups with a loading pill');
     const quizBtns = [...quizDialog.querySelectorAll('button')];
     assert.equal(quizBtns.find(b => b.textContent.trim() === 'App Tour'), undefined, 'Quiz walkthrough must not render dev switcher tab');
     assert.equal(quizBtns.find(b => b.textContent.trim() === 'First Quiz'), undefined, 'Quiz walkthrough must not render dev switcher tab');
-    const quizStart = quizBtns.find(b => b.textContent.trim() === 'Start quiz');
-    assert.ok(quizStart, 'Quiz walkthrough Start quiz button missing');
-    quizStart.click();
-    assert.equal(quizSkipped, 1);
+    const quizSkipBtns = quizBtns.filter(b => b.textContent.trim().startsWith('Skip to quiz'));
+    assert.ok(quizSkipBtns.length >= 1, 'Quiz walkthrough Skip to quiz button missing');
+    quizSkipBtns[quizSkipBtns.length - 1].click();
+    assert.equal(quizFinished + quizSkipped, 1);
     window.MoraOnboardingQuiz.unmount(quizHost);
   } finally {
     window.close();

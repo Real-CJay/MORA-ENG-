@@ -305,7 +305,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=320';
+    script.src = '/vendor/react-question/settings.min.js?v=321';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -646,12 +646,17 @@ export function LiveYou(props: LiveYouProps) {
 
   if (props.screen === 'profile') {
     const account = props.readSettingsAccount();
+    const pendingSection = (window as unknown as { _moraSettingsInitialSection?: 'account' | 'quiz' | 'notifications' | 'data' })._moraSettingsInitialSection;
+    if (pendingSection) {
+      delete (window as unknown as { _moraSettingsInitialSection?: string })._moraSettingsInitialSection;
+    }
     const saveProfile = async (patch: Partial<Profile>) => {
       const profile = await props.updateProfile(patch);
       if (!profile) throw new Error('Could not save your profile. Try again.');
       setData(previous => previous && { ...previous, profile });
     };
     return <LazyMoraSettings
+      initialSection={pendingSection || 'account'}
       initialSettings={{ ...account, displayName: data.profile.display_name,
         batch: data.batch === null ? '' : ('Batch ' + data.batch) as BatchOption,
         avatarPreset, avatarBg: data.profile.avatar_bg || '#E0F2FE', avatarPhotoUrl: data.profile.avatar_url || null }}

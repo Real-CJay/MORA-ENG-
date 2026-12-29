@@ -5,10 +5,7 @@ import {
   Droplet,
   Sigma,
   Code2,
-  Volume2,
-  VolumeX,
-  RotateCcw,
-  X
+  Zap
 } from 'lucide-react';
 
 export const PortalRootContext = React.createContext<HTMLElement | null>(null);
@@ -294,6 +291,8 @@ export const ModuleIcon: React.FC<{
       return <Droplet className={className} style={style} />;
     case 'math':
       return <Sigma className={className} style={style} />;
+    case 'electrical':
+      return <Zap className={className} style={style} />;
     case 'cs':
     default:
       return <Code2 className={className} style={style} />;
@@ -610,6 +609,38 @@ export const DEMO_KEYFRAMES_CSS = `
     0% { opacity: 0; transform: translateY(10px); }
     100% { opacity: 1; transform: translateY(0); }
   }
+  @keyframes gdBreath {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-2.4px); }
+  }
+  @keyframes gdBreathCenter {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-3.2px); }
+  }
+  @keyframes gdArcFlow {
+    0% { stroke-dashoffset: 24; }
+    100% { stroke-dashoffset: 0; }
+  }
+  .gd-svg-part { transform-box: fill-box; transform-origin: center bottom; }
+  .gd-breath-a { animation: gdBreath 5.2s ease-in-out 0s infinite; }
+  .gd-breath-center { animation: gdBreathCenter 5.2s ease-in-out 0.35s infinite; }
+  .gd-breath-b { animation: gdBreath 5.2s ease-in-out 0.7s infinite; }
+  .gd-arc-flow { animation: gdArcFlow 2.6s linear infinite; }
+  .gd-left-hover, .gd-right-hover, .gd-center-hover {
+    transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .group:hover .gd-left-hover { transform: translate(-6px, 1px) rotate(-8deg); }
+  .group:hover .gd-right-hover { transform: translate(6px, 1px) rotate(8deg); }
+  .group:hover .gd-center-hover { transform: translateY(-3px) scale(1.02); }
+  .sp-rainbow-bg {
+    background: linear-gradient(115deg, #3B82F6 0%, #8B5CF6 38%, #EC4899 72%, #F59E0B 100%);
+  }
+  .sp-rainbow-text {
+    background: linear-gradient(95deg, #3B82F6 0%, #8B5CF6 38%, #EC4899 72%, #E58C0A 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
   .mora-mascot-drop { animation: moraMascotDrop 0.92s linear both; }
   .mora-drop-shadow { animation: moraDropShadow 0.92s linear both; }
   .mora-platform-bump { animation: moraPlatformBump 0.92s linear both; }
@@ -675,14 +706,11 @@ export interface MoraOnboardingShellProps {
 }
 
 export const MoraOnboardingShell: React.FC<MoraOnboardingShellProps> = ({
-  title,
   dialogLabel,
-  skipLabel = 'Skip',
   onSkip,
   children
 }) => {
-  const [instanceKey, setInstanceKey] = useState<number>(0);
-  const [soundMuted, setSoundMuted] = useState<boolean>(false);
+  const [instanceKey] = useState<number>(0);
   const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -696,16 +724,6 @@ export const MoraOnboardingShell: React.FC<MoraOnboardingShellProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onSkip]);
-
-  const toggleSound = () => {
-    const next = !soundMuted;
-    setSoundMuted(next);
-    setMoraSoundMuted(next);
-    if (!next) {
-      unlockMoraAudio();
-      playMoraSound('tap');
-    }
-  };
 
   return (
     <PortalRootContext.Provider value={portalRoot}>
@@ -721,59 +739,6 @@ export const MoraOnboardingShell: React.FC<MoraOnboardingShellProps> = ({
         }}
       >
         <style dangerouslySetInnerHTML={{ __html: DEMO_KEYFRAMES_CSS }} />
-
-        {/* Clean Top Controls Bar (no preview mode switcher) */}
-        <div className="sticky top-0 z-[60] h-12 bg-[#140404] text-white px-3 sm:px-5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-white/85 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-[#2ac852] flex-shrink-0" />
-            <span className="truncate">{title}</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <button
-              type="button"
-              onClick={toggleSound}
-              aria-pressed={!soundMuted}
-              aria-label={soundMuted ? 'Unmute sound effects' : 'Mute sound effects'}
-              title={soundMuted ? 'Unmute sound effects' : 'Mute sound effects'}
-              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[54px] text-[11.5px] font-semibold transition-colors cursor-pointer ${
-                soundMuted
-                  ? 'bg-white/5 text-white/50 hover:bg-white/15 hover:text-white'
-                  : 'bg-white/10 text-white hover:bg-white/20'
-              }`}
-            >
-              {soundMuted ? (
-                <VolumeX className="w-3.5 h-3.5 text-white/60" />
-              ) : (
-                <Volume2 className="w-3.5 h-3.5 text-[#2ac852]" />
-              )}
-              <span className="hidden md:inline">{soundMuted ? 'Muted' : 'Sound'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                unlockMoraAudio();
-                playMoraSound('tap');
-                setInstanceKey((k) => k + 1);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[54px] bg-white/10 hover:bg-white/20 text-[11.5px] font-semibold text-white transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span className="hidden sm:inline">Replay</span>
-            </button>
-
-            <button
-              type="button"
-              data-onboarding-skip=""
-              onClick={onSkip}
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-[54px] bg-white text-[#140404] hover:bg-white/90 text-[11.5px] font-semibold transition-colors cursor-pointer"
-            >
-              <span>{skipLabel}</span>
-              <X className="w-3 h-3" />
-            </button>
-          </div>
-        </div>
 
         <div key={instanceKey} className="mora-page-fade">
           {children(instanceKey)}

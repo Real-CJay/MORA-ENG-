@@ -7,7 +7,7 @@ globalThis.indexedDB=new IDBFactory();
 require('../js/content_schema.js');
 require('../js/app_published_content.js');
 require('../js/app_published_cache.js');
-const {download,openCached,listReady}=globalThis.MoraPublishedCache;
+const {download,openCached,listReady,remove}=globalThis.MoraPublishedCache;
 const runtimeReady=async()=>({ok:true});
 const encode=value=>new TextEncoder().encode(JSON.stringify(value));
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -116,4 +116,17 @@ test('stalled cache opening expires, closes late connections and permits a fresh
  const read=c.MoraPublishedCache.listReady(scope),failed=assert.rejects(read,/TIMEOUT/);timeout();await failed;
  request.result={close(){closed++;}};request.onsuccess();assert.equal(closed,1);
  c.indexedDB=new IDBFactory();assert.equal((await c.MoraPublishedCache.listReady(scope)).length,0);
+});
+
+test('remove deletes active and stored version copies for a scope while leaving other entries intact',async()=>{
+  const a=fixture('place_remove_one',1),b=fixture('place_remove_two',1);
+  await download(a.scope,a.transport,runtimeReady);
+  await download(b.scope,b.transport,runtimeReady);
+  assert.equal((await listReady(a.scope)).length,1);
+  assert.equal(await remove(a.scope),true);
+  assert.equal((await listReady(a.scope)).length,0);
+  await assert.rejects(openCached(a.scope),/OFFLINE_CONTENT_UNAVAILABLE/);
+  const stillThere=await openCached(b.scope);
+  assert.equal(stillThere.versionId,'version_1');
+  stillThere.release();
 });
