@@ -40,11 +40,15 @@ function parseBody(req) {
   return JSON.parse(raw);
 }
 function createSupabase({env,fetchFn}) {
-  async function call(path,{body,bearer=env.SUPABASE_SERVICE_ROLE_KEY,timeout=3500}={}) {
-    if(!env.SUPABASE_URL||!env.SUPABASE_SERVICE_ROLE_KEY)throw Error('DATABASE_UNAVAILABLE');
+  async function call(path,{body,bearer,timeout=3500}={}) {
+    const serviceKey=env.SUPABASE_SERVICE_ROLE_KEY;
+    if(!env.SUPABASE_URL||!serviceKey)throw Error('DATABASE_UNAVAILABLE');
+    const authToken=bearer||(serviceKey.startsWith('sb_secret_')?'':serviceKey);
+    const headers={apikey:serviceKey,'Content-Type':'application/json'};
+    if(authToken)headers.Authorization='Bearer '+authToken;
     return fetchFn(env.SUPABASE_URL+path,{
       method:body?'POST':'GET',signal:AbortSignal.timeout(timeout),redirect:'error',
-      headers:{Authorization:'Bearer '+bearer,apikey:env.SUPABASE_SERVICE_ROLE_KEY,'Content-Type':'application/json'},
+      headers,
       ...(body?{body:JSON.stringify(body)}:{})
     });
   }

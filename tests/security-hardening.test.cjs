@@ -88,6 +88,26 @@ test('intake rejects cross-origin/simple/oversized requests and hides backend fa
  const failed=await send(handler,payload());assert.equal(failed.status,503);assert.ok(!JSON.stringify(failed).includes('private-secret'));
 });
 
+test('guest intake omits Authorization Bearer when SUPABASE_SERVICE_ROLE_KEY is an sb_secret_ key',async()=>{
+ const secretKey='sb_secret_synthetic_guest_key',seen=[];
+ const handler=createHandler({
+  env:{SUPABASE_URL:'https://synthetic.invalid',SUPABASE_SERVICE_ROLE_KEY:secretKey},
+  fetchFn:async(url,opts)=>{
+   const name=new URL(url).pathname.split('/').pop(),body=JSON.parse(opts.body);
+   seen.push({name,headers:opts.headers});
+   if(name==='consume_rate_limit')return Response.json({limited:false,resetAt:Date.now()+60000});
+   return Response.json({operationId:body.p_operation.operationId});
+  }
+ });
+ const p=payload(),res=await send(handler,p);
+ assert.equal(res.status,200);
+ assert.equal(seen.length,3);
+ for(const call of seen){
+  assert.equal(call.headers.apikey,secretKey);
+  assert.equal('Authorization' in call.headers,false);
+ }
+});
+
 test('guest client only acknowledges the same receipt, backs off on limits and never falls back to direct inserts',async()=>{
  const p=payload(),session={local_id:p.operationId,guest_id:p.guestId,subject:p.subject,app_mode:p.appMode,
   score:p.score,total:p.total,time_taken:p.timeTaken,countdown_limit:p.countdownLimit,completed_at:p.completedAt};

@@ -185,3 +185,30 @@ test('Januda waits for positive university eligibility',async()=>{
     fetchFn:async url=>Response.json(url.endsWith('/user')?{id:student}:{verified:false})});
   assert.equal(await db.identify({headers:{authorization:'Bearer synthetic-bearer'}}),null);
 });
+
+test('Januda supports sb_secret_ keys by omitting Bearer on service RPCs while keeping caller Bearer on user checks',async()=>{
+  const calls=[];
+  const secretKey='sb_secret_synthetic_test_key';
+  const db=createSupabase({
+    env:{SUPABASE_URL:'https://synthetic.invalid',SUPABASE_SERVICE_ROLE_KEY:secretKey},
+    fetchFn:async(url,options)=>{
+      calls.push({path:new URL(url).pathname,headers:options.headers});
+      if(url.endsWith('/user'))return Response.json({id:student});
+      if(url.endsWith('/uom_verification_status'))return Response.json({verified:true});
+      if(url.endsWith('/admin_security_status'))return Response.json({isAdmin:true,allowed:true});
+      return Response.json({revision:1,settings:{}});
+    }
+  });
+  const actor=await db.identify({headers:{authorization:'Bearer user-jwt'}});
+  assert.equal(actor?.id,student);
+  assert.equal(await db.admin(actor),true);
+  await db.store('config');
+  assert.equal(calls.length,4);
+  for(const c of calls.slice(0,3)){
+    assert.equal(c.headers.apikey,secretKey);
+    assert.equal(c.headers.Authorization,'Bearer user-jwt');
+  }
+  assert.equal(calls[3].path,'/rest/v1/rpc/januda_store');
+  assert.equal(calls[3].headers.apikey,secretKey);
+  assert.equal('Authorization' in calls[3].headers,false);
+});

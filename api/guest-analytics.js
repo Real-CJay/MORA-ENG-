@@ -42,9 +42,11 @@ function createHandler({env=process.env,fetchFn=fetch}={}){
   const ip=env.VERCEL==='1'?header(req,'x-forwarded-for').split(',')[0].trim():req.socket?.remoteAddress;
   if(!isIP(ip||''))return reply(503,{error:'TELEMETRY_UNAVAILABLE'});
   const rpc=async(name,body)=>{
+   const key=env.SUPABASE_SERVICE_ROLE_KEY;
+   const headers={'Content-Type':'application/json',apikey:key};
+   if(!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key;
    const response=await fetchFn(env.SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',redirect:'error',
-    signal:AbortSignal.timeout(5000),headers:{'Content-Type':'application/json',
-      apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_ROLE_KEY},body:JSON.stringify(body)});
+    signal:AbortSignal.timeout(5000),headers,body:JSON.stringify(body)});
    const data=await response.json();if(!response.ok)throw Error(data?.message==='GUEST_RECEIPT_CONFLICT'?'CONFLICT':'UNAVAILABLE');
    return data;
   };
