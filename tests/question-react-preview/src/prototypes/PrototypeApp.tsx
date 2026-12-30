@@ -6,7 +6,7 @@ import { EditorialStudioVariant } from './EditorialStudioVariant';
 import type { ProtoScreen } from './syntheticData';
 
 const VARIANTS: readonly ProtoVariantMeta[] = [
-  { id: 'mora-crisp', label: 'Mora Crisp' },
+  { id: 'mora-crisp', label: 'Mora Brilliant' },
   { id: 'apple-fluid', label: 'Apple Fluid' },
   { id: 'editorial-studio', label: 'Editorial Studio' }
 ];
