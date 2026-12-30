@@ -1,6 +1,12 @@
 @import "tailwindcss" source(none);
 @source ".";
-@custom-variant hover (&:hover);
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
 
 :host {
   display: block;
@@ -52,15 +58,12 @@
 
 @keyframes moraCardAdded {
   0% {
-    transform: scale(1);
     box-shadow: 0 0 0 0 rgba(20, 4, 4, 0.14);
   }
   40% {
-    transform: scale(1.016);
-    box-shadow: 0 10px 24px rgba(20, 4, 4, 0.08), 0 0 0 4px rgba(30, 168, 70, 0.14);
+    box-shadow: 0 10px 24px rgba(20, 4, 4, 0.08), 0 0 0 4px rgba(30, 168, 70, 0.18);
   }
   100% {
-    transform: scale(1);
     box-shadow: 0 4px 14px rgba(20, 4, 4, 0.04);
   }
 }
@@ -116,20 +119,20 @@
 @keyframes moraModalCardIn {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.955);
+    transform: translateY(10px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
 .mora-modal-backdrop-in {
-  animation: moraModalBackdropIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: moraModalBackdropIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .mora-modal-card-in {
-  animation: moraModalCardIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: moraModalCardIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes moraModalBackdropOut {
@@ -138,16 +141,16 @@
 }
 
 @keyframes moraModalCardOut {
-  0% { opacity: 1; transform: translateY(0) scale(1); }
-  100% { opacity: 0; transform: translateY(8px) scale(0.975); }
+  0% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(6px); }
 }
 
 .mora-modal-backdrop-out {
-  animation: moraModalBackdropOut 0.18s ease-in both;
+  animation: moraModalBackdropOut 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .mora-modal-card-out {
-  animation: moraModalCardOut 0.18s ease-in both;
+  animation: moraModalCardOut 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* Studio Split Mixed Practice & Spectrum Smart Practice Tokens */

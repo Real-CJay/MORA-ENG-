@@ -67,7 +67,7 @@ const SmartPracticePrismSVG: React.FC = () => (
         <stop offset="100%" stopColor="#F9D25C" stopOpacity="0.24" />
       </linearGradient>
     </defs>
-    <circle cx="28" cy="28" r="23" fill="url(#lpPrismSoft)" className="lp-pedestal-glow" />
+    <circle cx="28" cy="28" r="23" fill="url(#lpPrismSoft)" />
     <path
       d="M28 11L42 19V37L28 45L14 37V19L28 11Z"
       fill="#FFFFFF"
@@ -248,7 +248,6 @@ const HeroCardLiveVisual: React.FC<{ code: string }> = ({ code }) => {
               fill={idx % 2 === 0 ? '#F5F0FF' : '#FFFFFF'}
               stroke={idx % 2 === 0 ? '#9D62FF' : 'rgba(20,4,4,0.14)'}
               strokeWidth="1.3"
-              className={idx === 1 ? 'lp-bit-glow' : ''}
             />
             <text
               x={21 + idx * 26}
@@ -269,7 +268,6 @@ const HeroCardLiveVisual: React.FC<{ code: string }> = ({ code }) => {
           strokeOpacity="0.4"
           strokeWidth="1.5"
           strokeDasharray="6 6"
-          className="lp-dash-flow"
         />
       </svg>
     );
@@ -345,7 +343,6 @@ const HeroCardLiveVisual: React.FC<{ code: string }> = ({ code }) => {
         strokeDasharray="18 90"
         strokeLinecap="round"
         fill="none"
-        className="lp-wave-travel"
       />
       <circle cx="60" cy="12" r="3.6" fill="#2ac852" stroke="#FFFFFF" strokeWidth="1.4" />
     </svg>
@@ -681,7 +678,7 @@ const CurriculumMiniWidget: React.FC<{ activeTab: CurriculumTabConfig }> = ({ ac
                   key={i}
                   type="button"
                   onClick={() => toggleBit(i)}
-                  className={`w-full sm:w-8 h-9 sm:h-10 rounded-xl font-mono text-sm font-semibold border transition-all cursor-pointer ${
+                  className={`w-full sm:w-8 h-9 sm:h-10 rounded-xl font-mono text-sm font-semibold border transition-colors cursor-pointer ${
                     i === 0
                       ? b === 1
                         ? 'bg-[#FFF1EE] border-[#E55F45] text-[#C43939]'
@@ -907,9 +904,10 @@ const PAPER_NODES: PathNode[] = [
 
 const AuthenticMoraPathStage: React.FC<{
   mode: StudyModeTab;
+  isVisible: boolean;
   onModeChange: (m: StudyModeTab) => void;
   onAction: (label: string) => void;
-}> = ({ mode, onModeChange, onAction }) => {
+}> = ({ mode, isVisible, onModeChange, onAction }) => {
   const nodes = mode === 'mastery' ? MASTERY_NODES : PAPER_NODES;
   const [activeIdx, setActiveIdx] = useState<number>(1);
   const [userInteracted, setUserInteracted] = useState<boolean>(false);
@@ -920,12 +918,12 @@ const AuthenticMoraPathStage: React.FC<{
   }, [mode]);
 
   useEffect(() => {
-    if (userInteracted) return undefined;
+    if (!isVisible || userInteracted) return undefined;
     const timer = setInterval(() => {
       setActiveIdx((prev) => (prev + 1) % nodes.length);
     }, 2800);
     return () => clearInterval(timer);
-  }, [nodes.length, userInteracted]);
+  }, [isVisible, nodes.length, userInteracted]);
 
   const activeNode = nodes[activeIdx] || nodes[0];
   const isMastery = mode === 'mastery';
@@ -962,7 +960,7 @@ const AuthenticMoraPathStage: React.FC<{
           <button
             type="button"
             onClick={() => onModeChange('mastery')}
-            className={`px-3 py-1 rounded-[54px] text-[11px] font-medium transition-all cursor-pointer ${
+            className={`px-3 py-1 rounded-[54px] text-[11px] font-medium transition-colors cursor-pointer ${
               isMastery
                 ? 'bg-[#EAFAEE] text-[#008A5E] shadow-2xs'
                 : 'text-[rgba(0,0,0,0.52)] hover:text-[#140404]'
@@ -973,7 +971,7 @@ const AuthenticMoraPathStage: React.FC<{
           <button
             type="button"
             onClick={() => onModeChange('papers')}
-            className={`px-3 py-1 rounded-[54px] text-[11px] font-medium transition-all cursor-pointer ${
+            className={`px-3 py-1 rounded-[54px] text-[11px] font-medium transition-colors cursor-pointer ${
               !isMastery
                 ? 'bg-[#FFF1F4] text-[#D81B60] shadow-2xs'
                 : 'text-[rgba(0,0,0,0.52)] hover:text-[#140404]'
@@ -1036,7 +1034,7 @@ const AuthenticMoraPathStage: React.FC<{
                 <div className="relative w-16 sm:w-20 h-14 flex items-center justify-center flex-shrink-0">
                   {isActive ? (
                     <span
-                      className="absolute inset-0 rounded-full blur-md opacity-45 lp-pedestal-glow"
+                      className="absolute inset-0 rounded-full blur-md opacity-38"
                       style={{ backgroundColor: isMastery ? '#2ac852' : '#E11D6D' }}
                     />
                   ) : null}
@@ -1052,7 +1050,7 @@ const AuthenticMoraPathStage: React.FC<{
                       background: ringBg,
                       boxShadow: rimShadow
                     }}
-                    className={`relative z-10 w-[68px] h-[40px] rounded-full flex items-center justify-center transition-all duration-300 ${
+                    className={`relative z-10 w-[68px] h-[40px] rounded-full flex items-center justify-center transition-[transform,opacity] duration-200 ${
                       isActive ? 'scale-105' : 'group-hover:scale-105 opacity-85'
                     }`}
                   >
@@ -1172,17 +1170,26 @@ const JANUDA_SCRIPTS: JanudaDemoScript[] = [
 
 const AnimatedJanudaShowcase: React.FC<{
   scriptIdx: number;
+  isVisible: boolean;
   onSelectScript: (idx: number) => void;
-}> = ({ scriptIdx, onSelectScript }) => {
+}> = ({ scriptIdx, isVisible, onSelectScript }) => {
   const script = JANUDA_SCRIPTS[scriptIdx] || JANUDA_SCRIPTS[0];
   const [phase, setPhase] = useState<'typing' | 'sending' | 'thinking' | 'answering' | 'done'>(
-    'typing'
+    'done'
   );
   const [typedQ, setTypedQ] = useState<string>('');
-  const [typedA, setTypedA] = useState<string>('');
-  const [showHighlight, setShowHighlight] = useState<boolean>(false);
+  const [typedA, setTypedA] = useState<string>(script.answer);
+  const [showHighlight, setShowHighlight] = useState<boolean>(true);
 
   useEffect(() => {
+    if (!isVisible) {
+      setPhase('done');
+      setTypedQ('');
+      setTypedA(script.answer);
+      setShowHighlight(true);
+      return undefined;
+    }
+
     let cancelled = false;
     const timers: ReturnType<typeof setTimeout>[] = [];
 
@@ -1250,7 +1257,7 @@ const AnimatedJanudaShowcase: React.FC<{
       cancelled = true;
       timers.forEach((id) => clearTimeout(id));
     };
-  }, [scriptIdx, script.question, script.answer, onSelectScript]);
+  }, [isVisible, scriptIdx, script.question, script.answer, onSelectScript]);
 
   const messageSent = phase !== 'typing';
 
@@ -1272,7 +1279,7 @@ const AnimatedJanudaShowcase: React.FC<{
               type="button"
               onClick={() => onSelectScript(idx)}
               aria-label={`Preview ${s.chipLabel}`}
-              className={`h-1.5 rounded-full transition-all cursor-pointer ${
+              className={`h-1.5 rounded-full transition-colors cursor-pointer ${
                 idx === scriptIdx ? 'w-5 bg-[#9D62FF]' : 'w-1.5 bg-[rgba(0,0,0,0.16)]'
               }`}
             />
@@ -1332,7 +1339,7 @@ const AnimatedJanudaShowcase: React.FC<{
       {/* Animated Live Pill Composer */}
       <div className="mt-3 pt-2.5 border-t border-[rgba(0,0,0,0.06)]">
         <div
-          className={`flex items-center gap-2 bg-white rounded-[54px] border pl-4 pr-1.5 py-1.5 transition-all ${
+          className={`flex items-center gap-2 bg-white rounded-[54px] border pl-4 pr-1.5 py-1.5 transition-[border-color,box-shadow] duration-150 ${
             phase === 'typing'
               ? 'border-[#9D62FF] ring-2 ring-[#9D62FF]/12'
               : 'border-[rgba(0,0,0,0.1)]'
@@ -1349,11 +1356,11 @@ const AnimatedJanudaShowcase: React.FC<{
             )}
           </div>
           <div
-            className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-150 ${
+            className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-[background-color,color,transform] duration-150 ${
               phase === 'sending'
                 ? 'bg-[#2ac852] text-white scale-90'
                 : phase === 'typing' && typedQ.length > 0
-                ? 'bg-[#140404] text-white scale-100'
+                ? 'bg-[#140404] text-white'
                 : 'bg-[#F0F0F0] text-[rgba(0,0,0,0.28)]'
             }`}
           >
@@ -1387,23 +1394,45 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
   const [curriculumAutoPlay, setCurriculumAutoPlay] = useState<boolean>(true);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
   const [activeSectionId, setActiveSectionId] = useState<string>('top');
-  const [scrollProgress, setScrollProgress] = useState<number>(0);
-  const [heroTilt, setHeroTilt] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [visibleSections, setVisibleSections] = useState<Record<string, boolean>>({ top: true });
+  const [pageHidden, setPageHidden] = useState<boolean>(
+    () => typeof document !== 'undefined' && document.hidden
+  );
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const glideRafRef = useRef<number | null>(null);
-  const isMagneticGlidingRef = useRef<boolean>(false);
-  const lastScrollTopRef = useRef<number>(0);
-  const scrollDirRef = useRef<'down' | 'up' | null>(null);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const heroDeckRef = useRef<HTMLDivElement | null>(null);
+  const heroTiltRafRef = useRef<number | null>(null);
 
   const activeCurriculum =
     CURRICULUM_TABS.find((t) => t.id === curriculumId) || CURRICULUM_TABS[0];
   const activeSmartMode =
     SMART_MODES.find((m) => m.id === smartMode) || SMART_MODES[0];
 
-  // Auto-cycle Smart Practice prioritization modes (pauses on manual click)
+  const isTopVisible = !pageHidden && !!visibleSections['top'];
+  const isStudyModesVisible = !pageHidden && !!visibleSections['study-modes'];
+  const isSmartVisible = !pageHidden && !!visibleSections['smart-practice'];
+  const isJanudaVisible = !pageHidden && !!visibleSections['januda'];
+  const isCurriculumVisible = !pageHidden && !!visibleSections['curriculum'];
+
   useEffect(() => {
-    if (!smartAutoPlay) return undefined;
+    if (typeof document === 'undefined') return undefined;
+    const onVis = () => setPageHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (heroTiltRafRef.current) {
+        cancelAnimationFrame(heroTiltRafRef.current);
+        heroTiltRafRef.current = null;
+      }
+    };
+  }, []);
+
+  // Auto-cycle Smart Practice prioritization modes only while visible (pauses on manual click)
+  useEffect(() => {
+    if (!smartAutoPlay || !isSmartVisible) return undefined;
     const order: SmartModeKey[] = ['weak-areas', 'balanced', 'past-papers'];
     const timer = setInterval(() => {
       setSmartMode((prev) => {
@@ -1412,11 +1441,11 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
       });
     }, 4800);
     return () => clearInterval(timer);
-  }, [smartAutoPlay]);
+  }, [smartAutoPlay, isSmartVisible]);
 
-  // Auto-rotate the 6 Modules Explorer every 5 seconds (manual clicks still work anytime)
+  // Auto-rotate the 6 Modules Explorer only while visible (manual clicks still work anytime)
   useEffect(() => {
-    if (!curriculumAutoPlay) return undefined;
+    if (!curriculumAutoPlay || !isCurriculumVisible) return undefined;
     const timer = setInterval(() => {
       setCurriculumId((prev) => {
         const idx = CURRICULUM_TABS.findIndex((t) => t.id === prev);
@@ -1424,44 +1453,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
       });
     }, 5000);
     return () => clearInterval(timer);
-  }, [curriculumAutoPlay]);
-
-  const smoothGlideTo = (targetTop: number, duration = 520) => {
-    const rootEl = scrollContainerRef.current;
-    if (!rootEl) return;
-
-    if (glideRafRef.current) {
-      cancelAnimationFrame(glideRafRef.current);
-      glideRafRef.current = null;
-    }
-
-    const startTop = rootEl.scrollTop;
-    const distance = targetTop - startTop;
-    if (Math.abs(distance) < 2) return;
-
-    isMagneticGlidingRef.current = true;
-    const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
-
-    const step = (now: number) => {
-      const elapsed = now - startTime;
-      const t = Math.min(1, elapsed / duration);
-      // Bugatti-like silky easeOutQuint deceleration curve
-      const eased = 1 - Math.pow(1 - t, 5);
-      rootEl.scrollTop = startTop + distance * eased;
-
-      if (t < 1) {
-        glideRafRef.current = requestAnimationFrame(step);
-      } else {
-        glideRafRef.current = null;
-        lastScrollTopRef.current = rootEl.scrollTop;
-        setTimeout(() => {
-          isMagneticGlidingRef.current = false;
-        }, 60);
-      }
-    };
-
-    glideRafRef.current = requestAnimationFrame(step);
-  };
+  }, [curriculumAutoPlay, isCurriculumVisible]);
 
   useEffect(() => {
     const rootEl = scrollContainerRef.current;
@@ -1469,13 +1461,27 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
 
     const observer = new IntersectionObserver(
       (entries) => {
+        setVisibleSections((prev) => {
+          let changed = false;
+          const next = { ...prev };
+          entries.forEach((entry) => {
+            const id = entry.target.id;
+            if (!id) return;
+            const visible = entry.isIntersecting;
+            if (next[id] !== visible) {
+              next[id] = visible;
+              changed = true;
+            }
+          });
+          return changed ? next : prev;
+        });
         entries.forEach((entry) => {
-          if (entry.isIntersecting && entry.target.id) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.4 && entry.target.id) {
             setActiveSectionId(entry.target.id);
           }
         });
       },
-      { root: rootEl, threshold: 0.45 }
+      { root: rootEl, threshold: [0.05, 0.4] }
     );
 
     SNAP_SECTIONS.forEach((sec) => {
@@ -1486,104 +1492,43 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
     return () => observer.disconnect();
   }, []);
 
-  // Exact 50%-midpoint magnetic lock (works both forward & reverse):
-  // Scroll freely; as soon as you cross halfway between two sections and pause briefly,
-  // it smoothly glides and locks into the next (or previous) page.
+  // Zero-re-render passive scroll progress bar using compositor-only scaleX
   useEffect(() => {
     const rootEl = scrollContainerRef.current;
     if (!rootEl) return undefined;
 
-    const cancelGlide = () => {
-      if (snapTimerRef.current) {
-        clearTimeout(snapTimerRef.current);
-        snapTimerRef.current = null;
-      }
-      if (glideRafRef.current) {
-        cancelAnimationFrame(glideRafRef.current);
-        glideRafRef.current = null;
-      }
-      isMagneticGlidingRef.current = false;
+    let rafId: number | null = null;
+    const updateProgress = () => {
+      rafId = null;
+      const bar = progressBarRef.current;
+      if (!bar) return;
+      const maxScroll = Math.max(1, rootEl.scrollHeight - rootEl.clientHeight);
+      const ratio = Math.min(1, Math.max(0, rootEl.scrollTop / maxScroll));
+      bar.style.transform = `scaleX(${ratio})`;
     };
 
     const handleScroll = () => {
-      const scrollTop = rootEl.scrollTop;
-      const maxScroll = Math.max(1, rootEl.scrollHeight - rootEl.clientHeight);
-      setScrollProgress(Math.min(1, Math.max(0, scrollTop / maxScroll)));
-
-      if (isMagneticGlidingRef.current) return;
-
-      const delta = scrollTop - lastScrollTopRef.current;
-      if (delta > 0) {
-        scrollDirRef.current = 'down';
-      } else if (delta < 0) {
-        scrollDirRef.current = 'up';
+      if (rafId === null) {
+        rafId = requestAnimationFrame(updateProgress);
       }
-      lastScrollTopRef.current = scrollTop;
-
-      if (window.innerWidth < 1024) return;
-
-      if (snapTimerRef.current) {
-        clearTimeout(snapTimerRef.current);
-      }
-
-      snapTimerRef.current = setTimeout(() => {
-        const currentTop = rootEl.scrollTop;
-        const dir = scrollDirRef.current;
-        if (!dir) return;
-
-        const sectionTops = SNAP_SECTIONS.map((sec) => {
-          const el = rootEl.querySelector(`#${sec.id}`) as HTMLElement | null;
-          return el ? el.offsetTop : null;
-        }).filter((v): v is number => v !== null);
-
-        if (sectionTops.length < 2) return;
-
-        // Allow free reading of the footer past the last section's top
-        const lastSectionTop = sectionTops[sectionTops.length - 1];
-        if (currentTop > lastSectionTop + 40) return;
-
-        // Find the bounding section pair [upperTop, lowerTop] around currentTop
-        let upperIdx = 0;
-        for (let i = 0; i < sectionTops.length - 1; i += 1) {
-          if (currentTop >= sectionTops[i]) {
-            upperIdx = i;
-          }
-        }
-        const upperTop = sectionTops[upperIdx];
-        const lowerTop = sectionTops[Math.min(upperIdx + 1, sectionTops.length - 1)];
-        const span = lowerTop - upperTop;
-        if (span <= 0) return;
-
-        const progress = (currentTop - upperTop) / span;
-
-        // Directional 50%-midpoint lock:
-        // - Scrolling down: only lock forward into lowerTop past 50% (never pull back up)
-        // - Scrolling up: only lock upward into upperTop past 50% (never pull back down)
-        if (dir === 'down' && progress >= 0.5 && Math.abs(lowerTop - currentTop) > 4) {
-          smoothGlideTo(lowerTop, 500);
-        } else if (dir === 'up' && progress <= 0.5 && Math.abs(currentTop - upperTop) > 4) {
-          smoothGlideTo(upperTop, 500);
-        }
-      }, 95);
     };
 
+    updateProgress();
     rootEl.addEventListener('scroll', handleScroll, { passive: true });
-    rootEl.addEventListener('wheel', cancelGlide, { passive: true });
-    rootEl.addEventListener('touchstart', cancelGlide, { passive: true });
-
     return () => {
-      cancelGlide();
+      if (rafId !== null) cancelAnimationFrame(rafId);
       rootEl.removeEventListener('scroll', handleScroll);
-      rootEl.removeEventListener('wheel', cancelGlide);
-      rootEl.removeEventListener('touchstart', cancelGlide);
     };
   }, []);
 
   const scrollToSection = (id: string) => {
     const el = scrollContainerRef.current?.querySelector(`#${id}`) as HTMLElement | null;
-    if (el) {
-      smoothGlideTo(el.offsetTop, 560);
-    }
+    if (!el) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
   };
 
   const triggerAction = (label: string, cb?: () => void) => {
@@ -1604,12 +1549,13 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
           '"Mora Inter", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
       }}
     >
-      {/* Top Scroll-Linked Progress Hairline */}
+      {/* Top Scroll-Linked Progress Hairline (GPU scaleX, zero React re-renders) */}
       <div className="fixed top-0 inset-x-0 h-[2.5px] z-50 pointer-events-none bg-transparent">
         <div
-          className="h-full transition-[width] duration-75 ease-out"
+          ref={progressBarRef}
+          className="h-full w-full origin-left"
           style={{
-            width: `${Math.round(scrollProgress * 100)}%`,
+            transform: 'scaleX(0)',
             background: 'linear-gradient(90deg, #2ac852 0%, #15B441 55%, #F9D25C 100%)'
           }}
         />
@@ -1626,24 +1572,24 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
         }}
       />
 
-      {/* Dynamic, Ultra-Subtle Ambient Orbs Fixed Across All Magnetic Sections */}
+      {/* Ultra-Subtle Static Ambient Glows */}
       <div aria-hidden="true" className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
         <div
-          className="lp-orb-a absolute -top-28 -left-24 w-[620px] h-[620px] rounded-full"
+          className="absolute -top-28 -left-24 w-[620px] h-[620px] rounded-full"
           style={{
             background:
               'radial-gradient(circle, rgba(42,200,82,0.065) 0%, rgba(42,200,82,0) 68%)'
           }}
         />
         <div
-          className="lp-orb-b absolute top-[18%] -right-28 w-[640px] h-[640px] rounded-full"
+          className="absolute top-[18%] -right-28 w-[640px] h-[640px] rounded-full"
           style={{
             background:
               'radial-gradient(circle, rgba(249,210,92,0.085) 0%, rgba(249,210,92,0) 68%)'
           }}
         />
         <div
-          className="lp-orb-a absolute -bottom-28 left-[15%] w-[600px] h-[600px] rounded-full"
+          className="absolute -bottom-28 left-[15%] w-[600px] h-[600px] rounded-full"
           style={{
             background:
               'radial-gradient(circle, rgba(42,200,82,0.055) 0%, rgba(42,200,82,0) 70%)'
@@ -1651,7 +1597,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
         />
       </div>
 
-      {/* Subtle Magnetic Section Indicator Dots (Desktop Right Rail) */}
+      {/* Subtle Section Indicator Dots (Desktop Right Rail) */}
       <aside
         aria-label="Page sections"
         className="hidden xl:flex fixed right-5 top-1/2 -translate-y-1/2 z-40 flex-col items-end gap-2.5"
@@ -1667,7 +1613,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
               className="group flex items-center gap-2 py-0.5 cursor-pointer"
             >
               <span
-                className={`text-[10.5px] font-medium transition-all ${
+                className={`text-[10.5px] font-medium transition-opacity duration-150 ${
                   active
                     ? 'opacity-100 text-[#140404]'
                     : 'opacity-0 group-hover:opacity-100 text-[rgba(0,0,0,0.48)]'
@@ -1676,7 +1622,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
                 {sec.label}
               </span>
               <span
-                className={`rounded-full transition-all duration-300 ${
+                className={`rounded-full transition-colors duration-200 ${
                   active
                     ? 'w-2.5 h-6 bg-[#140404]'
                     : 'w-2 h-2 bg-[rgba(0,0,0,0.2)] group-hover:bg-[rgba(0,0,0,0.5)]'
@@ -1692,52 +1638,39 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
           __html: `
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .lp-offscreen, .lp-offscreen * { animation-play-state: paused !important; }
         @keyframes lpBreathe { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-5px) scale(1.03); } }
         @keyframes lpCap { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-3px) rotate(-2deg); } }
         @keyframes lpShadow { 0%, 100% { transform: scaleX(1); opacity: 0.2; } 50% { transform: scaleX(0.86); opacity: 0.11; } }
         @keyframes lpBlink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
         @keyframes lpSpark { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(0.92); } }
-        @keyframes lpOrbDriftA { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(28px, 18px, 0) scale(1.06); } }
-        @keyframes lpOrbDriftB { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(-24px, 22px, 0) scale(1.05); } }
-        @keyframes lpHopIn { 0% { opacity: 0; transform: translateY(-16px) scale(0.82); } 65% { opacity: 1; transform: translateY(2px) scale(1.06); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
-        @keyframes lpPedestalGlow { 0%, 100% { opacity: 0.34; transform: scale(0.96); } 50% { opacity: 0.55; transform: scale(1.06); } }
+        @keyframes lpHopIn { 0% { opacity: 0; transform: translateY(-12px) scale(0.9); } 100% { opacity: 1; transform: none; } }
         @keyframes lpOrbitSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        @keyframes lpWaveTravel { 0% { stroke-dashoffset: 108; } 100% { stroke-dashoffset: 0; } }
-        @keyframes lpDashFlow { 0% { stroke-dashoffset: 24; } 100% { stroke-dashoffset: 0; } }
-        @keyframes lpNodePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.16); } }
+        @keyframes lpNodePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
         @keyframes lpFluidBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
         @keyframes lpBeamFlex { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.92); } }
         @keyframes lpScrollCue { 0%, 100% { transform: translateY(0); opacity: 0.45; } 50% { transform: translateY(5px); opacity: 1; } }
         @keyframes lpPrismFloat { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-4px) rotate(4deg); } }
-        @keyframes lpQueueIn { 0% { opacity: 0; transform: translateY(10px) scale(0.98); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
-        @keyframes lpMsgPop { 0% { opacity: 0; transform: translateY(8px) scale(0.96); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
-        @keyframes lpFadeSlide { 0% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: translateY(0); } }
+        @keyframes lpQueueIn { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
+        @keyframes lpMsgPop { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
         @keyframes lpTabProgress { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
         @keyframes lpCaretBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
-        @keyframes lpPrismShimmer { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
         .lp-breathe { animation: lpBreathe 3.4s ease-in-out infinite; transform-origin: center bottom; }
         .lp-cap { animation: lpCap 3.4s ease-in-out infinite; transform-origin: center; }
         .lp-shadow { animation: lpShadow 3.4s ease-in-out infinite; transform-origin: center; }
         .lp-blink { animation: lpBlink 4.5s infinite; transform-origin: center; }
         .lp-spark { animation: lpSpark 2.4s ease-in-out infinite; transform-origin: right center; }
-        .lp-orb-a { animation: lpOrbDriftA 18s ease-in-out infinite; }
-        .lp-orb-b { animation: lpOrbDriftB 22s ease-in-out infinite; }
-        .lp-hop-in { animation: lpHopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
-        .lp-pedestal-glow { animation: lpPedestalGlow 2.6s ease-in-out infinite; }
+        .lp-hop-in { animation: lpHopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
         .lp-orbit-spin { animation: lpOrbitSpin 7.5s linear infinite; }
-        .lp-wave-travel { animation: lpWaveTravel 2.8s linear infinite; }
-        .lp-dash-flow { animation: lpDashFlow 1.8s linear infinite; }
         .lp-node-pulse { animation: lpNodePulse 2.4s ease-in-out infinite; transform-origin: 60px 33px; }
         .lp-fluid-bob { animation: lpFluidBob 2.8s ease-in-out infinite; }
         .lp-beam-flex { animation: lpBeamFlex 3.2s ease-in-out infinite; transform-origin: center bottom; }
         .lp-scroll-cue { animation: lpScrollCue 2.1s ease-in-out infinite; }
         .lp-prism-float { animation: lpPrismFloat 4.2s ease-in-out infinite; }
-        .lp-queue-in { animation: lpQueueIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
-        .lp-msg-pop { animation: lpMsgPop 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
-        .lp-fade-slide { animation: lpFadeSlide 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .lp-queue-in { animation: lpQueueIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+        .lp-msg-pop { animation: lpMsgPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
         .lp-tab-progress { animation: lpTabProgress 5s linear both; transform-origin: left center; }
         .lp-caret-blink { animation: lpCaretBlink 0.9s steps(2, start) infinite; }
-        .lp-prism-text { background-size: 200% 200%; animation: lpPrismShimmer 5.5s ease infinite; }
       `
         }}
       />
@@ -1823,16 +1756,39 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
       <section
         id="top"
         onMouseMove={(e) => {
-          if (typeof window !== 'undefined' && window.innerWidth < 768) return;
+          if (typeof window === 'undefined' || window.innerWidth < 768) return;
+          if (
+            typeof window.matchMedia === 'function' &&
+            (!window.matchMedia('(hover: hover) and (pointer: fine)').matches ||
+              window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+          ) {
+            return;
+          }
           const rect = e.currentTarget.getBoundingClientRect();
           const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 10;
           const ny = ((e.clientY - rect.top) / rect.height - 0.5) * -8;
-          setHeroTilt({ x: nx, y: ny });
+          if (heroTiltRafRef.current) cancelAnimationFrame(heroTiltRafRef.current);
+          heroTiltRafRef.current = requestAnimationFrame(() => {
+            heroTiltRafRef.current = null;
+            if (heroDeckRef.current) {
+              heroDeckRef.current.style.transform = `perspective(1200px) rotateX(${(ny * 0.45).toFixed(2)}deg) rotateY(${(nx * 0.45).toFixed(2)}deg)`;
+            }
+          });
         }}
-        onMouseLeave={() => setHeroTilt({ x: 0, y: 0 })}
-        className="relative z-10 lg:min-h-screen flex flex-col justify-center pt-20 pb-10 lg:pt-24 lg:pb-8 border-b border-[rgba(0,0,0,0.05)] overflow-hidden"
+        onMouseLeave={() => {
+          if (heroTiltRafRef.current) {
+            cancelAnimationFrame(heroTiltRafRef.current);
+            heroTiltRafRef.current = null;
+          }
+          if (heroDeckRef.current) {
+            heroDeckRef.current.style.transform = '';
+          }
+        }}
+        className={`relative z-10 lg:min-h-screen flex flex-col justify-center pt-20 pb-10 lg:pt-24 lg:pb-8 border-b border-[rgba(0,0,0,0.05)] overflow-hidden${
+          isTopVisible ? '' : ' lp-offscreen'
+        }`}
       >
-        {/* Subtle Kinetic Geometric Engineering Rings Behind Hero */}
+        {/* Subtle Architectural Geometric Engineering Rings Behind Hero */}
         <svg
           aria-hidden="true"
           viewBox="0 0 900 500"
@@ -1847,8 +1803,6 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
             strokeOpacity="0.16"
             strokeWidth="1"
             strokeDasharray="6 10"
-            className="lp-orbit-spin"
-            style={{ transformOrigin: '450px 250px', animationDuration: '46s' }}
           />
           <circle
             cx="450"
@@ -1858,8 +1812,6 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
             strokeOpacity="0.14"
             strokeWidth="1"
             strokeDasharray="4 14"
-            className="lp-orbit-spin"
-            style={{ transformOrigin: '450px 250px', animationDuration: '68s', animationDirection: 'reverse' }}
           />
         </svg>
 
@@ -1885,7 +1837,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
             <button
               type="button"
               onClick={() => triggerAction('Launching MORA Sign Up…', onGetStarted)}
-              className="w-full sm:w-auto sm:min-w-[200px] px-8 py-3.5 rounded-[54px] bg-[#140404] hover:opacity-92 text-white text-[14.5px] font-medium inline-flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(20,4,4,0.14)] transition-all cursor-pointer"
+              className="w-full sm:w-auto sm:min-w-[200px] px-8 py-3.5 rounded-[54px] bg-[#140404] hover:opacity-92 text-white text-[14.5px] font-medium inline-flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(20,4,4,0.14)] transition-opacity cursor-pointer"
             >
               <span>Start practising free</span>
               <ArrowRight className="w-4 h-4 text-[#2ac852]" />
@@ -1900,12 +1852,10 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
           </div>
         </div>
 
-        {/* Full-Width 6-Card Living Kinetic Engineering Deck (3D Mouse-Parallax Tilt) */}
+        {/* Full-Width 6-Card Living Kinetic Engineering Deck (Zero-Re-Render 3D Mouse Tilt) */}
         <div
-          className="relative z-10 w-full max-w-[1120px] mx-auto mt-9 sm:mt-11 px-4 sm:px-6 transition-transform duration-300 ease-out"
-          style={{
-            transform: `perspective(1200px) rotateX(${heroTilt.y * 0.45}deg) rotateY(${heroTilt.x * 0.45}deg)`
-          }}
+          ref={heroDeckRef}
+          className="relative z-10 w-full max-w-[1120px] mx-auto mt-9 sm:mt-11 px-4 sm:px-6 transition-transform duration-200 ease-out"
         >
           <div className="flex overflow-x-auto md:overflow-visible md:flex-wrap lg:flex-nowrap items-center justify-start md:justify-center snap-x snap-mandatory md:snap-none gap-3 sm:gap-3.5 px-4 -mx-4 md:mx-0 md:px-0 py-5 md:py-3 no-scrollbar">
             {HERO_CARDS.map((card) => (
@@ -1924,7 +1874,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
                   setCurriculumId(mapId[card.code] || 'mat-sci');
                   scrollToSection('curriculum');
                 }}
-                className={`group snap-center w-[156px] sm:w-[168px] flex-shrink-0 rounded-[22px] bg-white/95 border border-[rgba(0,0,0,0.08)] shadow-[0_14px_34px_rgba(20,4,4,0.06)] p-3.5 text-left transition-all duration-300 hover:-translate-y-3 hover:rotate-0 md:hover:-translate-y-3 md:hover:rotate-0 hover:border-[#140404] hover:shadow-[0_22px_42px_rgba(20,4,4,0.1)] cursor-pointer ${card.rotate}`}
+                className={`group snap-center w-[156px] sm:w-[168px] flex-shrink-0 rounded-[22px] bg-white/95 border border-[rgba(0,0,0,0.08)] shadow-[0_14px_34px_rgba(20,4,4,0.06)] p-3.5 text-left transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-2.5 hover:rotate-0 hover:border-[#140404] hover:shadow-[0_20px_38px_rgba(20,4,4,0.1)] cursor-pointer ${card.rotate}`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <span
@@ -1970,8 +1920,8 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
       ================================================================= */}
       <section
         id="study-modes"
-        className={`relative z-10 lg:min-h-screen flex flex-col justify-center max-w-[1040px] mx-auto px-4 sm:px-6 py-14 lg:pt-24 lg:pb-12 transition-all duration-700 ease-out ${
-          activeSectionId === 'study-modes' ? 'opacity-100 translate-y-0' : 'opacity-85 translate-y-2'
+        className={`relative z-10 lg:min-h-screen flex flex-col justify-center max-w-[1040px] mx-auto px-4 sm:px-6 py-14 lg:pt-24 lg:pb-12${
+          isStudyModesVisible ? '' : ' lp-offscreen'
         }`}
       >
         <div className="flex flex-col items-center text-center mb-8">
@@ -1989,7 +1939,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
             <button
               type="button"
               onClick={() => setStudyMode('mastery')}
-              className={`px-6 py-2.5 rounded-[54px] text-xs sm:text-sm font-medium transition-all cursor-pointer ${
+              className={`px-6 py-2.5 rounded-[54px] text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
                 studyMode === 'mastery'
                   ? 'bg-[#140404] text-white shadow-xs'
                   : 'text-[rgba(0,0,0,0.58)] hover:text-[#140404]'
@@ -2000,7 +1950,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
             <button
               type="button"
               onClick={() => setStudyMode('papers')}
-              className={`px-6 py-2.5 rounded-[54px] text-xs sm:text-sm font-medium transition-all cursor-pointer ${
+              className={`px-6 py-2.5 rounded-[54px] text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
                 studyMode === 'papers'
                   ? 'bg-[#140404] text-white shadow-xs'
                   : 'text-[rgba(0,0,0,0.58)] hover:text-[#140404]'
@@ -2059,6 +2009,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
           <div className="lg:col-span-7">
             <AuthenticMoraPathStage
               mode={studyMode}
+              isVisible={isStudyModesVisible}
               onModeChange={setStudyMode}
               onAction={(label) => triggerAction(label, onGetStarted)}
             />
@@ -2072,8 +2023,8 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
       ================================================================= */}
       <section
         id="smart-practice"
-        className={`relative z-10 lg:min-h-screen flex flex-col justify-center max-w-[1040px] mx-auto px-4 sm:px-6 py-14 lg:pt-24 lg:pb-12 transition-all duration-700 ease-out ${
-          activeSectionId === 'smart-practice' ? 'opacity-100 translate-y-0' : 'opacity-85 translate-y-2'
+        className={`relative z-10 lg:min-h-screen flex flex-col justify-center max-w-[1040px] mx-auto px-4 sm:px-6 py-14 lg:pt-24 lg:pb-12${
+          isSmartVisible ? '' : ' lp-offscreen'
         }`}
       >
         <div
@@ -2092,7 +2043,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
               <h2 className="text-[28px] sm:text-[38px] font-medium tracking-[-0.8px] leading-[1.12] text-[#140404]">
                 Pinpoints your weak spots with{' '}
                 <span
-                  className="bg-clip-text text-transparent font-semibold lp-prism-text"
+                  className="bg-clip-text text-transparent font-semibold"
                   style={{
                     backgroundImage:
                       'linear-gradient(90deg, #6382FF 0%, #C97BFF 35%, #FF82C4 68%, #E5A910 100%)'
@@ -2131,12 +2082,12 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
                       borderColor: active ? m.borderHex : 'rgba(0,0,0,0.08)',
                       backgroundColor: active ? m.softBg : '#FFFFFF'
                     }}
-                    className={`w-full text-left p-4 rounded-2xl border-[1.5px] transition-all duration-300 cursor-pointer flex items-start gap-3.5 ${
-                      active ? 'shadow-[0_10px_26px_rgba(20,4,4,0.05)] scale-[1.01]' : 'hover:border-[rgba(0,0,0,0.18)]'
+                    className={`w-full text-left p-4 rounded-2xl border-[1.5px] transition-[background-color,border-color,box-shadow] duration-200 cursor-pointer flex items-start gap-3.5 ${
+                      active ? 'shadow-[0_10px_26px_rgba(20,4,4,0.05)]' : 'hover:border-[rgba(0,0,0,0.18)]'
                     }`}
                   >
                     <div
-                      className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 transition-transform duration-300"
+                      className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors duration-200"
                       style={{
                         backgroundColor: active ? m.accent : m.softBg,
                         color: active ? '#FFFFFF' : m.accent
@@ -2168,17 +2119,16 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
                         {m.summary}
                       </p>
                       <div className="mt-2.5">
-                        <div className="h-1.5 w-full rounded-full overflow-hidden flex bg-[#F0F0F0]">
-                          <div
-                            style={{ width: `${m.primaryPct}%`, backgroundColor: m.accent }}
-                            className="h-full transition-all duration-500"
-                          />
+                        <div
+                          className="h-1.5 w-full rounded-full overflow-hidden"
+                          style={{ backgroundColor: m.secondaryColor }}
+                        >
                           <div
                             style={{
-                              width: `${100 - m.primaryPct}%`,
-                              backgroundColor: m.secondaryColor
+                              transform: `scaleX(${m.primaryPct / 100})`,
+                              backgroundColor: m.accent
                             }}
-                            className="h-full transition-all duration-500"
+                            className="h-full w-full origin-left transition-transform duration-300 ease-out"
                           />
                         </div>
                         <div className="mt-1 flex items-center justify-between text-[10.5px] text-[rgba(0,0,0,0.5)]">
@@ -2192,7 +2142,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
               })}
             </div>
 
-            {/* Live Ranked Queue Preview (Staggered Re-Ranking Animation) */}
+            {/* Live Ranked Queue Preview (Crisp Staggered Re-Ranking) */}
             <div className="lg:col-span-5 rounded-2xl bg-white/95 border border-[rgba(0,0,0,0.08)] p-5 space-y-4 shadow-[0_12px_30px_rgba(20,4,4,0.04)]">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -2202,10 +2152,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
                   </span>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-[10.5px] font-medium px-2.5 py-0.5 rounded-[54px] bg-[#F5F0FF] text-[#7C3AED]">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#9D62FF] opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-[#7C3AED]" />
-                  </span>
+                  <span className="inline-flex rounded-full h-2 w-2 bg-[#7C3AED]" />
                   <span>Live ranking</span>
                 </span>
               </div>
@@ -2214,7 +2161,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
                 {activeSmartMode.queue.map((item, idx) => (
                   <div
                     key={item.topic}
-                    style={{ animationDelay: `${idx * 85}ms` }}
+                    style={{ animationDelay: `${idx * 30}ms` }}
                     className="lp-queue-in p-3 rounded-xl bg-[#FAFAFA] border border-[rgba(0,0,0,0.06)] space-y-2"
                   >
                     <div className="flex items-center justify-between gap-3">
@@ -2246,9 +2193,9 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
                     </div>
                     <div className="h-1 w-full rounded-full bg-[#ECECEC] overflow-hidden">
                       <div
-                        className="h-full rounded-full transition-all duration-700"
+                        className="h-full w-full rounded-full origin-left transition-transform duration-300 ease-out"
                         style={{
-                          width: `${item.acc}%`,
+                          transform: `scaleX(${item.acc / 100})`,
                           backgroundColor: activeSmartMode.accent
                         }}
                       />
@@ -2260,7 +2207,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
               <button
                 type="button"
                 onClick={() => triggerAction('Launching Smart Practice session…', onGetStarted)}
-                className="w-full py-2.5 rounded-[54px] bg-[#140404] hover:opacity-90 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2.5 rounded-[54px] bg-[#140404] hover:opacity-90 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-opacity cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5 text-[#F9D25C] fill-[#F9D25C]" />
                 <span>Try Smart Practice</span>
@@ -2275,8 +2222,8 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
       ================================================================= */}
       <section
         id="januda"
-        className={`relative z-10 lg:min-h-screen flex flex-col justify-center max-w-[1040px] mx-auto px-4 sm:px-6 py-14 lg:pt-24 lg:pb-12 transition-all duration-700 ease-out ${
-          activeSectionId === 'januda' ? 'opacity-100 translate-y-0' : 'opacity-85 translate-y-2'
+        className={`relative z-10 lg:min-h-screen flex flex-col justify-center max-w-[1040px] mx-auto px-4 sm:px-6 py-14 lg:pt-24 lg:pb-12${
+          isJanudaVisible ? '' : ' lp-offscreen'
         }`}
       >
         <div className="rounded-[24px] sm:rounded-[28px] bg-white/95 border border-[rgba(0,0,0,0.08)] p-5 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-[0_14px_40px_rgba(20,4,4,0.04)]">
@@ -2299,7 +2246,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
                     key={s.id}
                     type="button"
                     onClick={() => setJanudaScriptIdx(idx)}
-                    className={`px-3.5 py-1.5 rounded-[54px] border text-xs font-medium transition-all cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-[54px] border text-xs font-medium transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#F5F0FF] border-[#9D62FF] text-[#7C3AED]'
                         : 'bg-[#F8F8F8] border-[rgba(0,0,0,0.08)] text-[#140404] hover:border-[#140404]'
@@ -2315,6 +2262,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
           <div className="lg:col-span-6">
             <AnimatedJanudaShowcase
               scriptIdx={janudaScriptIdx}
+              isVisible={isJanudaVisible}
               onSelectScript={setJanudaScriptIdx}
             />
           </div>
@@ -2326,8 +2274,8 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
       ================================================================= */}
       <section
         id="curriculum"
-        className={`relative z-10 lg:min-h-screen flex flex-col justify-center border-y border-[rgba(0,0,0,0.05)] py-14 lg:pt-24 lg:pb-12 transition-all duration-700 ease-out ${
-          activeSectionId === 'curriculum' ? 'opacity-100 translate-y-0' : 'opacity-85 translate-y-2'
+        className={`relative z-10 lg:min-h-screen flex flex-col justify-center border-y border-[rgba(0,0,0,0.05)] py-14 lg:pt-24 lg:pb-12${
+          isCurriculumVisible ? '' : ' lp-offscreen'
         }`}
       >
         <div className="max-w-[1040px] mx-auto px-4 sm:px-6 w-full">
@@ -2355,14 +2303,14 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
                     setCurriculumId(tab.id);
                     setCurriculumAutoPlay(false);
                   }}
-                  className={`relative overflow-hidden px-4 py-2 rounded-[54px] text-xs sm:text-[13px] font-medium border transition-all cursor-pointer ${
+                  className={`relative overflow-hidden px-4 py-2 rounded-[54px] text-xs sm:text-[13px] font-medium border transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#140404] border-[#140404] text-white'
                       : 'bg-white border-[rgba(0,0,0,0.1)] text-[rgba(0,0,0,0.65)] hover:border-[#140404] hover:text-[#140404]'
                   }`}
                 >
                   <span className="relative z-10">{tab.name}</span>
-                  {active && curriculumAutoPlay ? (
+                  {active && curriculumAutoPlay && isCurriculumVisible ? (
                     <span
                       key={curriculumId}
                       className="lp-tab-progress absolute left-0 right-0 bottom-0 h-[3px] bg-[#2ac852]"
@@ -2387,9 +2335,8 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
           </div>
 
           <div
-            key={activeCurriculum.id}
             onPointerDown={() => setCurriculumAutoPlay(false)}
-            className="lp-fade-slide grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch"
+            className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch"
           >
             <div className="lg:col-span-6 rounded-[24px] bg-white/95 border border-[rgba(0,0,0,0.08)] p-6 flex flex-col justify-between">
               <div>

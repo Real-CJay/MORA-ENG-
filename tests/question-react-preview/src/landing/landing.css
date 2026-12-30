@@ -1,6 +1,12 @@
 @import "tailwindcss" source(none);
 @source ".";
-@custom-variant hover (&:hover);
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
 
 :host {
   display: block;

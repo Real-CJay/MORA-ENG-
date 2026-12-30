@@ -288,3 +288,53 @@ test('modulePath respects explicit distinct sortOrder on papers while keeping pa
   assert.deepEqual([...archives.querySelectorAll('[data-path-node]')].map(el=>el.dataset.pathKey),['p-2023','p-2024','p-2025']);
  }finally{f.dom.window.close()}
 });
+test('Stage 4 motion subtraction & crisp-text invariants stay enforced across CSS and landing page',()=>{
+ const shellCss=fs.readFileSync('desktop_shell.css','utf8');
+ const uiCss=fs.readFileSync('desktop_ui.css','utf8');
+ const quizCss=fs.readFileSync('quiz_style.css','utf8');
+ const homeCss=fs.readFileSync('home_carousel.css','utf8');
+ const modCss=fs.readFileSync('tests/question-react-preview/src/modules-pages/modules-pages.css','utf8');
+ const accCss=fs.readFileSync('tests/question-react-preview/src/account-preview/live-account.css','utf8');
+ const landingTsx=fs.readFileSync('tests/question-react-preview/src/landing/MoraLandingPage.tsx','utf8');
+ const landingCss=fs.readFileSync('tests/question-react-preview/src/landing/landing.css','utf8');
+
+ assert.doesNotMatch(shellCss,/transition\s*:\s*all\b/i,'desktop_shell.css must not use transition: all');
+ assert.doesNotMatch(uiCss,/transition\s*:\s*all\b/i,'desktop_ui.css must not use transition: all');
+
+ const extractKeyframes=(src,name)=>{
+  const start=src.search(new RegExp(`@keyframes\\s+${name}\\b`));
+  if(start<0)return '';
+  const open=src.indexOf('{',start);
+  if(open<0)return '';
+  let depth=0;
+  for(let i=open;i<src.length;i++){
+   if(src[i]==='{')depth++;
+   else if(src[i]==='}'){depth--;if(depth===0)return src.slice(start,i+1);}
+  }
+  return '';
+ };
+ for(const [label,src,kf] of [
+  ['desktop_shell.css',shellCss,'moraScreenEnter'],
+  ['quiz_style.css',quizCss,'appViewEnter'],
+  ['home_carousel.css',homeCss,'homeTitleIn']
+ ]){
+  const block=extractKeyframes(src,kf);
+  assert.ok(block,`${label} missing @keyframes ${kf}`);
+  assert.doesNotMatch(block,/transform|translate|scale/i,`${label} @keyframes ${kf} must remain opacity-only to prevent Windows text blur`);
+ }
+
+ assert.doesNotMatch(uiCss,/\.mora-path-(?:summary|toolbar|dock|dock-slot)[^}]*will-change\s*:\s*transform/i,'Static Study Path panels must not hold permanent will-change: transform');
+ assert.doesNotMatch(uiCss,/\.mora-path-modes--morph[\s\S]{0,240}transition\s*:[^;]*\bwidth\b/i,'Study Path mode switcher must not animate layout width');
+ assert.doesNotMatch(uiCss,/\.modules-tile[\s\S]{0,120}scale\(1\.012\)/i,'Module tiles must not scale text on hover');
+ assert.doesNotMatch(accCss,/will-change\s*:\s*width/i,'live-account.css must not use will-change: width');
+ assert.doesNotMatch(modCss,/scale\((?:0\.955|1\.016)\)/i,'modules-pages.css must not scale text cards/modals');
+
+ assert.doesNotMatch(landingTsx,/setScrollProgress|setHeroTilt/,'MoraLandingPage must not call React setState on scroll or mousemove');
+ assert.doesNotMatch(landingTsx,/smoothGlideTo/,'MoraLandingPage must not run 95ms JS magnetic scroll hijacking');
+ assert.doesNotMatch(landingTsx,/key=\{activeCurriculum\.id\}/,'Curriculum Explorer must update in place without remount flash');
+ assert.doesNotMatch(landingTsx,/transition-all|lp-orb-a|lp-wave-travel|lp-dash-flow|lp-prism-text|lp-fade-slide/,'MoraLandingPage must not retain removed paint-heavy/excess animations');
+ assert.match(landingTsx,/\.lp-offscreen[\s\S]*animation-play-state:\s*paused/,'MoraLandingPage must pause offscreen CSS animations');
+ assert.match(landingTsx,/visibilitychange/,'MoraLandingPage must pause animations/timers when tab is hidden');
+ assert.match(landingTsx,/scaleX\(/,'MoraLandingPage scroll progress bar must use compositor scaleX');
+ assert.match(landingCss,/@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)/,'landing.css must gate hover behind fine pointer capability');
+});

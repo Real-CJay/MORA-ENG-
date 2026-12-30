@@ -49,8 +49,8 @@ body[data-desktop-screen=landing] { padding-bottom:0; }
 .home-coverage:has(.mora-fallback){min-height:48px}
 .home-topics-skeleton{min-height:64px;border-radius:20px;background:var(--mora-loading-fill,#f0f0f1)}
 .home-activity-unavailable,.study-home-progress-notice{margin:12px 0}
-@keyframes homeTitleIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-.home-title-enter{animation:homeTitleIn 220ms cubic-bezier(.22,1,.36,1) both}
+@keyframes homeTitleIn{from{opacity:0}to{opacity:1}}
+.home-title-enter{animation:homeTitleIn 180ms cubic-bezier(.22,1,.36,1)}
 /* Stage U5.2: Lock uniform Home card height across all modules (including Computer Science) */
 .study-home .home-module-card {
   min-height: 568px;
