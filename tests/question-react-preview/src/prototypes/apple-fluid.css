@@ -1,0 +1,625 @@
+/* Variant 2: Apple Fluid — translucent depth, optical system-ui, interruptible spring physics. */
+.af-root,
+.af-root *,
+.af-root *::before,
+.af-root *::after {
+  box-sizing: border-box;
+}
+
+.af-root {
+  --af-canvas: #f3f5fa;
+  --af-card: #ffffff;
+  --af-glass: rgba(255, 255, 255, 0.72);
+  --af-glass-strong: rgba(255, 255, 255, 0.86);
+  --af-ink: #111827;
+  --af-secondary: #525d70;
+  --af-border: rgba(15, 23, 42, 0.08);
+  --af-action: #3b5bff;
+  --af-selected: rgba(59, 91, 255, 0.1);
+  --af-correct: #28cc75;
+  --af-correct-bg: #e9fbf0;
+  --af-correct-ink: #14532d;
+  --af-retry: #ffc800;
+  --af-retry-bg: #fff8e5;
+  --af-retry-ink: #7c4a03;
+  --af-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -14px rgba(15, 23, 42, 0.11);
+  --af-shadow-glass: 0 1px 0 rgba(255, 255, 255, 0.85) inset, 0 10px 30px -10px rgba(15, 23, 42, 0.14);
+
+  min-height: 100dvh;
+  background: radial-gradient(circle at 18% 0%, rgba(59, 91, 255, 0.06), transparent 42%), var(--af-canvas);
+  color: var(--af-ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', system-ui, sans-serif;
+  font-optical-sizing: auto;
+  line-height: 1.55;
+  -webkit-tap-highlight-color: transparent;
+  padding-bottom: 112px;
+}
+
+.af-root button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: inherit;
+}
+
+/* Floating translucent pill bar with scroll-under depth (Apple §12) */
+.af-header-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: 12px 16px 10px;
+  background: linear-gradient(to bottom, rgba(243, 245, 250, 0.92) 55%, rgba(243, 245, 250, 0));
+  pointer-events: none;
+}
+
+.af-header-bar {
+  pointer-events: auto;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  background: var(--af-glass);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: var(--af-shadow-glass);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .af-header-bar,
+  .af-seg-glass {
+    background: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: #cbd5e1;
+  }
+}
+
+.af-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--af-ink);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 999px;
+}
+
+.af-brand-orb {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #3b5bff, #253ecc);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 3px 10px rgba(59, 91, 255, 0.32);
+}
+
+.af-nav-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.af-nav-pill {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: calc(100% - 6px);
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12), 0 0 0 0.5px rgba(15, 23, 42, 0.06);
+  pointer-events: none;
+}
+
+.af-nav-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--af-secondary);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 140ms ease, transform 100ms ease-out;
+}
+
+.af-nav-btn[aria-current='page'] {
+  color: var(--af-ink);
+}
+
+.af-nav-btn:active { transform: scale(0.96); }
+
+.af-sound-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--af-border);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--af-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+  transition: color 120ms ease, background-color 120ms ease, transform 100ms ease-out;
+}
+
+.af-sound-btn[aria-pressed='true'] {
+  color: var(--af-action);
+  background: #ffffff;
+}
+
+.af-sound-btn:active { transform: scale(0.94); }
+
+.af-nav-btn:focus-visible,
+.af-btn:focus-visible,
+.af-opt:focus-visible,
+.af-sound-btn:focus-visible,
+.af-chip:focus-visible {
+  outline: 2px solid var(--af-action);
+  outline-offset: 2px;
+}
+
+/* Main */
+.af-main {
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: 16px 20px 28px;
+}
+
+.af-display {
+  margin: 0 0 6px;
+  font-size: clamp(26px, 3.6vw, 34px);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable', system-ui, sans-serif;
+}
+
+.af-subtitle {
+  margin: 0 0 22px;
+  font-size: 14.5px;
+  color: var(--af-secondary);
+}
+
+.af-home-grid > *,
+.af-path-grid > * {
+  min-width: 0;
+}
+
+.af-card {
+  background: var(--af-card);
+  border: 1px solid var(--af-border);
+  border-radius: 24px;
+  padding: 24px;
+  box-shadow: var(--af-shadow-card);
+  min-width: 0;
+}
+
+.af-home-grid {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.af-kicker {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--af-secondary);
+}
+
+/* Draggable momentum carousel (Apple §2-§6, §9) */
+.af-carousel-viewport {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #f8faff 0%, #f1f5fe 100%);
+  border: 1px solid rgba(59, 91, 255, 0.1);
+  padding: 16px 0;
+  margin-bottom: 18px;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.af-carousel-viewport:active {
+  cursor: grabbing;
+}
+
+.af-carousel-track {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 0 18px;
+}
+
+.af-carousel-card {
+  flex: 0 0 210px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1.5px solid rgba(15, 23, 42, 0.07);
+  box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.1);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.af-carousel-card[data-active='true'] {
+  border-color: var(--mod-accent, var(--af-action));
+  box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--mod-accent, #3b5bff) 45%, transparent);
+}
+
+.af-drag-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--af-secondary);
+  margin: 0 18px 10px;
+}
+
+.af-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.af-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  border: 0;
+  padding: 0;
+  background: rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+  transition: width 220ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease;
+}
+
+.af-dot[aria-pressed='true'] {
+  width: 22px;
+  background: var(--af-action);
+}
+
+/* Tactile Apple buttons — respond on pointer-down (Apple §1) */
+.af-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  border: 0;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease, transform 100ms ease-out;
+}
+
+.af-btn:active:not(:disabled) { transform: scale(0.965); }
+.af-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+.af-btn-primary {
+  background: linear-gradient(180deg, #4b68ff 0%, #3b5bff 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 18px -6px rgba(59, 91, 255, 0.55);
+}
+
+.af-btn-dark {
+  background: #18181b;
+  color: #ffffff;
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.45);
+}
+
+.af-btn-correct {
+  background: var(--af-correct);
+  color: #0e3820;
+  box-shadow: 0 6px 18px -8px rgba(40, 204, 117, 0.55);
+}
+
+.af-btn-retry {
+  background: var(--af-retry);
+  color: #2d1b00;
+}
+
+.af-btn-soft {
+  background: rgba(15, 23, 42, 0.055);
+  color: var(--af-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .af-btn-soft:hover:not(:disabled) { background: rgba(15, 23, 42, 0.09); }
+}
+
+/* Segmented glass control */
+.af-seg-glass {
+  display: inline-flex;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  gap: 2px;
+}
+
+.af-chip {
+  flex: none;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: var(--af-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 100ms ease-out;
+}
+
+.af-chip[aria-selected='true'],
+.af-chip[aria-pressed='true'] {
+  background: #ffffff;
+  color: var(--af-ink);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.09);
+}
+
+.af-chip:active { transform: scale(0.96); }
+
+/* Study Path interactive stepping platforms */
+.af-path-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+
+.af-step-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 18px;
+  border-radius: 20px;
+  border: 1.5px solid transparent;
+  background: #ffffff;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 180ms ease, transform 100ms ease-out;
+}
+
+.af-step-card[aria-pressed='true'] {
+  border-color: var(--af-action);
+  box-shadow: 0 12px 28px -12px rgba(59, 91, 255, 0.32);
+}
+
+.af-step-card:active { transform: scale(0.985); }
+
+.af-step-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: #f1f5f9;
+  color: var(--af-ink);
+  display: grid;
+  place-items: center;
+  font-weight: 750;
+  font-size: 14px;
+  flex: none;
+}
+
+.af-step-card[aria-pressed='true'] .af-step-badge {
+  background: var(--af-action);
+  color: #ffffff;
+}
+
+/* Quiz */
+.af-quiz-wrap {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.af-root .proto-math-display {
+  display: block;
+  overflow-x: auto;
+  padding: 16px;
+  margin: 14px 0 18px;
+  border-radius: 18px;
+  background: #f8fafc;
+  border: 1px solid var(--af-border);
+  text-align: center;
+}
+
+.af-root .proto-figure {
+  margin: 14px 0 18px;
+  padding: 18px;
+  border-radius: 18px;
+  background: #fbfcff;
+  border: 1px solid var(--af-border);
+  text-align: center;
+}
+
+.af-root .proto-figure svg {
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+  display: inline-block;
+}
+
+.af-root .proto-figcaption {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--af-secondary);
+}
+
+.af-code {
+  margin: 14px 0 18px;
+  border-radius: 18px;
+  background: #f8fafc;
+  border: 1px solid var(--af-border);
+  overflow: hidden;
+}
+
+.af-code-bar {
+  padding: 8px 16px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--af-secondary);
+  border-bottom: 1px solid var(--af-border);
+}
+
+.af-code pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-family: ui-monospace, 'SF Mono', Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #1e293b;
+}
+
+.af-opt {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1.5px solid var(--af-border);
+  background: #ffffff;
+  text-align: left;
+  font-size: 15px;
+  color: var(--af-ink);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 100ms ease-out;
+}
+
+.af-opt:active:not([data-state='correct']):not([data-state='wrong']) {
+  transform: scale(0.988);
+}
+
+.af-opt[data-state='selected'] {
+  border-color: var(--af-action);
+  background: var(--af-selected);
+}
+
+.af-opt[data-state='correct'] {
+  border-color: var(--af-correct);
+  background: var(--af-correct-bg);
+  transition: none;
+}
+
+.af-opt[data-state='wrong'] {
+  border-color: #d99b00;
+  background: var(--af-retry-bg);
+  transition: none;
+}
+
+.af-opt-letter {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  flex: none;
+}
+
+.af-opt[data-state='selected'] .af-opt-letter {
+  background: var(--af-action);
+  color: #ffffff;
+}
+
+.af-opt[data-state='correct'] .af-opt-letter {
+  background: var(--af-correct);
+  color: #0e3820;
+}
+
+.af-opt[data-state='wrong'] .af-opt-letter {
+  background: var(--af-retry);
+  color: #2d1b00;
+}
+
+.af-num-input {
+  width: 190px;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1.5px solid #94a3b8;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: #ffffff;
+  color: var(--af-ink);
+}
+
+.af-num-input:focus {
+  outline: 2px solid var(--af-action);
+  outline-offset: 1px;
+  border-color: var(--af-action);
+}
+
+@media (max-width: 860px) {
+  .af-home-grid,
+  .af-path-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .af-header-bar {
+    flex-wrap: wrap;
+    border-radius: 22px;
+    padding: 8px 10px;
+  }
+  .af-nav-track {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    justify-content: space-between;
+  }
+  .af-nav-btn {
+    padding: 7px 9px;
+    font-size: 12.5px;
+    gap: 5px;
+  }
+  .af-main {
+    padding: 12px 14px 24px;
+  }
+  .af-card {
+    padding: 18px;
+    border-radius: 20px;
+  }
+}

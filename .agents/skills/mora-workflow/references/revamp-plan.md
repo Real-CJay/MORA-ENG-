@@ -75,6 +75,7 @@ Execution order (owner-approved): **Stage 0 → Performance Stages 1–3 → Sta
 - **Scope:**
   - Lock final motion/color/typography tokens from Stage P into `DESIGN.md` + `docs/design/contract.json`.
   - `MoraLandingPage.tsx`: move `scrollProgress` & `heroTilt` out of React `useState` into refs/compositor transforms, remove the 95 ms JS scroll hijack, fix the `00:14` blank-white flash caused by `key={activeCurriculum.id}` unmounting, pause offscreen SVGs with `IntersectionObserver`, and cut `stroke-dashoffset`/`background-position` repaints.
+  - Eliminate Windows Chromium/Brave temporary text-blur triggers (owner-reported 2026-12-31): replace whole-page `#app.app-view-enter` `translateY(6px)` transform with opacity-only fade, remove `scale()` on text cards/modals/hover tiles (`desktop_ui.css`, `modules-pages.css`), finish keyframe transforms on `transform: none` instead of `both` holding `translateY(0)`/`scale(1)` (`home_carousel.css:52-53`, `desktop_ui.css`), and remove permanent `will-change: transform` from static sticky text panels (`.mora-path-summary`, `.mora-path-toolbar`, `.mora-path-dock`).
   - Remove `transition: all`, layout-property transitions (e.g. `.mora-path-modes--morph` `width: 50% ↔ 38%/62%`), and 100+/day keyboard motion; gate hover animations with `@media (hover: hover) and (pointer: fine)` + `prefers-reduced-motion`.
 - **Checks:** `tests/ui-rules.test.cjs`, `npm run build:bundles`, desktop + mobile renders.
 
@@ -83,7 +84,7 @@ Execution order (owner-approved): **Stage 0 → Performance Stages 1–3 → Sta
 - **Scope:**
   - `HomeView.tsx` & `home_carousel.css`: fix the 368 px 4×-speed carousel wraparound (exit past clip edge → invisible wrap → enter cleanly), replace hover `useState` with pure CSS `:hover`, and remove the sticky 240 ms touchpad wheel lock on Home topics.
   - `StudyPathView.tsx`, `js/app_path_mascot.js`, `js/mascot_player.js`: replace platform hover `useState` with CSS `:hover`, coordinate platform selection + scroll + mascot + dock into one interruptible target (no 210+260 ms lag queue), move mascot with GPU `transform` instead of `left`/`top`, and switch Lottie off SVG DOM mutation (`renderer: 'canvas'`).
-  - Mobile-native pass (`mobile-native`): tactile `:active` `scale(0.97)`, `touch-action: manipulation`, `-webkit-tap-highlight-color: transparent`, `100dvh`/`100svh`, safe-area insets, `overscroll-behavior`, real-hardware checklist.
+  - Mobile-native pass (`mobile-native`): tactile `:active` `scale(0.97)`, `touch-action: manipulation`, `-webkit-tap-highlight-color: transparent`, `100dvh`/`100svh`, safe-area insets, `overscroll-behavior`, fix `<620px` mobile `Modules`/`You` top heading padding clearance under the 2-row `96px` `.nav-bar` (observed 2026-12-31), and real-hardware checklist.
 - **Checks:** `tests/home-carousel.test.cjs`, `tests/mascot-controller.test.cjs`, `tests/ui-rules.test.cjs`, desktop + mobile visual review.
 
 ### Stage 6 — Real-UI App Tour & Quiz Walkthrough
