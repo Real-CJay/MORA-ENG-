@@ -18,8 +18,39 @@
   let currentData, mountedContainer, assetsState='idle', releasePreview;
   const loads = new Map();
   const details = new Map(), topicChoices=new Map(), topicScroll=new Map(), failedAssets=new Set();
-  let prefetching=false;
-  let revision,readEpoch=0;
+  let revision,readEpoch=0,hydratedSwrOwner=null;
+  function currentSignedInOwner(){
+    return currentData?.signedIn && typeof getUserId === 'function' ? getUserId() : null;
+  }
+  function hydrateHomeDetailsSWR(data){
+    const uid = data?.signedIn && typeof getUserId === 'function' ? getUserId() : null;
+    if (!uid || hydratedSwrOwner === ownerKey) return;
+    hydratedSwrOwner = ownerKey;
+    const entry = window.MoraSWRCache?.read?.('home-details', uid);
+    const rev = String(window.MoraCurriculum?.getStatus?.()?.revision ?? '');
+    if (!entry?.data?.modules || entry.data.curriculumRev !== rev) return;
+    for (const [modKey, cached] of Object.entries(entry.data.modules)) {
+      if (!details.has(modKey) && cached && cached.detailReady) details.set(modKey, cached);
+    }
+  }
+  function persistHomeDetailSWR(modKey, detail){
+    const uid = currentSignedInOwner();
+    if (!uid || !detail?.detailReady || detail.historyUnavailable || !window.MoraSWRCache?.write) return;
+    const rev = String(window.MoraCurriculum?.getStatus?.()?.revision ?? '');
+    const prior = window.MoraSWRCache.read?.('home-details', uid);
+    const map = prior?.data?.curriculumRev === rev && prior.data.modules ? { ...prior.data.modules } : {};
+    map[modKey] = {
+      topics: Array.isArray(detail.topics) ? detail.topics.slice(0, 40) : [],
+      featuredKey: detail.featuredKey || null,
+      coverage: detail.coverage || null,
+      questionCount: Number.isFinite(detail.questionCount) ? detail.questionCount : null,
+      detailReady: true,
+      inventoryLoaded: true
+    };
+    const keys = Object.keys(map);
+    if (keys.length > 6) delete map[keys[0]];
+    window.MoraSWRCache.write('home-details', uid, { curriculumRev: rev, modules: map }, 48000);
+  }
   const bolt='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z" fill="currentColor"/></svg>';
   const icon=m=>window.MoraEnrollmentCatalog?.moduleIcon(m.key,m.label)||exploreArt;
   const merged=m=>({...m,...details.get(m.key)});
@@ -32,7 +63,17 @@
   function prepareAssets(){
     assetsState='ready';
   }
-  function setHover(event){if(event.pointerType!=='touch')event.currentTarget.dataset.homeHover='';}
+  function setHover(event){
+    if(event.pointerType!=='touch'){
+      event.currentTarget.dataset.homeHover='';
+      const modKey=event.currentTarget.dataset.homeModule;
+      if(modKey&&modKey!==selectedKey)prefetchModule(modKey);
+    }
+  }
+  function setFocusPrefetch(event){
+    const modKey=event.currentTarget.dataset.homeModule;
+    if(modKey&&modKey!==selectedKey)prefetchModule(modKey);
+  }
   function clearHover(event){delete event.currentTarget.dataset.homeHover;}
   function preparePreview(root){
     releasePreview?.();
@@ -40,6 +81,7 @@
       button.addEventListener('pointerenter',setHover);
       button.addEventListener('pointerleave',clearHover);
       button.addEventListener('pointercancel',clearHover);
+      if(button.hasAttribute('data-home-module'))button.addEventListener('focus',setFocusPrefetch);
     }
     const viewport=root.querySelector('[data-home-topics]');if(!viewport)return;
     const key=viewport.dataset.homeTopics,buttons=[...viewport.querySelectorAll('[data-home-topic]')];
@@ -206,31 +248,33 @@
       button.setAttribute('aria-pressed',String(offset===0));
     }
   }
-  function prepareSelected() {
-    const module=currentData?.modules?.find(m=>m.key===selectedKey);
+  function loadModuleInventory(module, immediate = false) {
     if(!module||loads.has(module.key)||!currentData?.loadModule)return;
     const key=ownerKey,epoch=readEpoch;loads.set(module.key,'loading');
     const load=currentData.loadModule;
     const partial=value=>{if(key!==ownerKey||epoch!==readEpoch)return;details.set(module.key,value);};
-    Promise.resolve().then(()=>key===ownerKey&&epoch===readEpoch?load(module,partial):null).then(result=>{
+    const start=()=>key===ownerKey&&epoch===readEpoch?load(module,partial):null;
+    const pending=immediate?new Promise(resolve=>resolve(start())):Promise.resolve().then(start);
+    pending.then(result=>{
       if(key!==ownerKey||epoch!==readEpoch)return;
-      if(result===null){loads.delete(module.key);if(typeof state!=='undefined'&&state.screen==='landing'&&document.querySelector('.study-home'))prepareSelected();return;}
-      loads.set(module.key,result?.historyUnavailable?'error':'ready');if(result)details.set(module.key,result);if(selectedKey===module.key)refreshPanel(false,true);prefetch();
+      if(result===null){loads.delete(module.key);if(selectedKey===module.key&&typeof state!=='undefined'&&state.screen==='landing'&&document.querySelector('.study-home'))prepareSelected();return;}
+      loads.set(module.key,result?.historyUnavailable?'error':'ready');
+      if(result){details.set(module.key,result);persistHomeDetailSWR(module.key,result);}
+      if(selectedKey===module.key)refreshPanel(false,true);
     }).catch(()=>{
       if(key===ownerKey&&epoch===readEpoch){loads.set(module.key,'error');if(selectedKey===module.key)refreshPanel(false,true);}
     });
   }
-  async function prefetch(){
-    if(prefetching||window.navigator?.onLine===false||window.navigator?.connection?.saveData)return;
-    const key=ownerKey,epoch=readEpoch;prefetching=true;
-    try{for(const module of currentData?.modules||[]){
-      if(key!==ownerKey||epoch!==readEpoch)return;
-      if(loads.has(module.key))continue;
-      loads.set(module.key,'loading');
-      try{const value=await currentData.loadModule(module,partial=>{if(key===ownerKey&&epoch===readEpoch)details.set(module.key,partial);});if(key!==ownerKey||epoch!==readEpoch)return;if(value===null){loads.delete(module.key);return;}if(value)details.set(module.key,value);loads.set(module.key,value?.historyUnavailable?'error':'ready');}
-      catch(_){if(key===ownerKey&&epoch===readEpoch)loads.set(module.key,'error');}
-      if(module.key===selectedKey)refreshPanel(false,true);
-    }}finally{prefetching=false;}
+  function prepareSelected(immediate = false) {
+    const module=currentData?.modules?.find(m=>m.key===selectedKey);
+    if(module)loadModuleInventory(module, immediate);
+  }
+  // Intent-based single-module prefetch on hover/focus (never eagerly scans every enrolled module).
+  function prefetchModule(moduleKey){
+    if(!moduleKey||moduleKey===selectedKey||loads.has(moduleKey))return;
+    if(window.navigator?.onLine===false||window.navigator?.connection?.saveData)return;
+    const module=currentData?.modules?.find(m=>m.key===moduleKey);
+    if(module)loadModuleInventory(module, false);
   }
   function viewModel(data, isPending) {
     if (isPending || !data) {
@@ -325,9 +369,11 @@
       onSelectModule: key => {
         if (currentData?.modules?.some(m => m.key === key) && selectedKey !== key) {
           selectedKey = key;
+          prepareSelected(true);
           refreshPanel();
         }
       },
+      onPrefetchModule: key => { prefetchModule(key); },
       onSelectTopic: (modKey, tKey) => {
         if (modKey) {
           topicChoices.set(modKey, tKey);
@@ -389,11 +435,13 @@
       confirmed = undefined;
       revealed = false;
       currentData = null;
+      hydratedSwrOwner = null;
       selectedKey = undefined;loads.clear();details.clear();topicChoices.clear();topicScroll.clear();++readEpoch;revision=undefined;
     }
     if (data.pending) return confirmed || placeholder;
-    if(revision!==data.progressRevision){revision=data.progressRevision;loads.clear();details.clear();++readEpoch;}
+    if(revision!==data.progressRevision){revision=data.progressRevision;loads.clear();++readEpoch;}
     currentData=data;
+    hydrateHomeDetailsSWR(data);
     if (!(data.modules||[]).some(m=>m.key===selectedKey)) selectedKey=window.MoraHomeModel?.initial(data.modules||[],data.sessions);
     prepareAssets();prepareSelected();
     const html = '<main class="study-home"><header class="study-home-heading"><h1>'+
@@ -550,7 +598,7 @@
     if(topic){topicChoices.set(selectedKey,topic.dataset.homeTopic);topicScroll.delete(selectedKey);refreshPanel();return;}
     const item=event.target.closest?.('[data-home-module]');
     if(item&&currentData?.modules?.some(m=>m.key===item.dataset.homeModule)) {
-      if(selectedKey!==item.dataset.homeModule){selectedKey=item.dataset.homeModule;positionCarousel(mountedContainer);refreshPanel(true);}
+      if(selectedKey!==item.dataset.homeModule){selectedKey=item.dataset.homeModule;prepareSelected(true);positionCarousel(mountedContainer);refreshPanel(true);}
       return;
     }
     const practice=event.target.closest?.('[data-home-practice]');

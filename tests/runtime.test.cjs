@@ -1033,3 +1033,75 @@ test('computeNewlyUnlockedAchievements only unlocks real crossed achievements fo
   const celebrated = new Set(['perfect_score', 'q100', 'master_math']);
   assert.deepEqual([...c.computeNewlyUnlockedAchievements({ signedIn: true, snap, celebratedIds: celebrated, score: 3, total: 3, pct: 100, subjectKey: 'math' })], []);
 });
+
+test('Stage 3a: dbLoadLearningSnapshot deduplicates concurrent non-force calls without false superseded errors',async()=>{
+ const f=learningHarness();let release;let sessionReads=0;
+ f.c._learningSnapshotInFlight=null;
+ f.c.dbRun=async(name,fn)=>{
+  if(name==='learning sessions'){sessionReads++;return new Promise(r=>{release=r;});}
+  return fn();
+ };
+ const p1=f.c.dbLoadLearningSnapshot();
+ const p2=f.c.dbLoadLearningSnapshot();
+ await homeTick();
+ assert.equal(sessionReads,1,'concurrent non-force snapshot reads must share one in-flight query');
+ release({data:[{subject:'synthetic',total:4,score:3,completed_at:new Date().toISOString()}]});
+ const [r1,r2]=await Promise.all([p1,p2]);
+ assert.equal(r1,r2);
+ assert.equal(r1.totals.totalQuizzes,1);
+});
+
+test('Stage 3a: MoraSWRCache enforces owner/project isolation, midnight streak refresh, and sign-out/save purge',()=>{
+ const store=new Map();
+ const ls={
+  get length(){return store.size;},
+  key:i=>[...store.keys()][i]??null,
+  getItem:k=>store.has(k)?store.get(k):null,
+  setItem:(k,v)=>store.set(k,String(v)),
+  removeItem:k=>store.delete(k)
+ };
+ const c={window:{},localStorage:ls,SUPABASE_URL:'https://project-a.supabase.co',Date,
+  lpComputeStreaks:()=>({current:0,longest:2})};
+ vm.createContext(c);
+ vm.runInContext(section(auth,'let _learningSnapshotCache = null;','function lpEscape('),c);
+ const swr=c.window.MoraSWRCache;
+ c.moraSwrWriteSnapshot('user-a',{
+  profile:{display_name:'Student A'},
+  sessions:[{subject:'math',score:2,total:2,completed_at:'2020-01-01T12:00:00Z'}],
+  totals:{totalQuizzes:1,totalQuestions:2,totalCorrect:2,accuracy:100,currentStreak:5,longestStreak:5},
+  bySubject:{math:{attempted:2,accuracy:100}},
+  achievements:[],
+  homePerformance:{rows:[],complete:true,pendingModules:[],publishedModules:[]}
+ });
+ // Different owner cannot read user-a cache
+ assert.equal(swr.hydrateSnapshot('user-b'),false);
+ assert.equal(vm.runInContext('_learningSnapshotCache',c),null);
+ // Same owner hydrates as stale (_learningSnapshotAt === 1) so background refresh always runs
+ assert.equal(swr.hydrateSnapshot('user-a'),true);
+ assert.equal(vm.runInContext('_learningSnapshotCache.profile.display_name',c),'Student A');
+ assert.equal(vm.runInContext('_learningSnapshotAt',c),1);
+ // Tampered owner inside payload is rejected and removed
+ const rawKey=[...store.keys()][0];
+ const tampered=JSON.parse(store.get(rawKey));
+ tampered.owner='spoofed';
+ store.set(rawKey,JSON.stringify(tampered));
+ assert.equal(swr.read('snapshot','user-a'),null);
+ assert.equal(store.has(rawKey),false);
+ // Midnight crossing recomputes currentStreak via lpComputeStreaks
+ vm.runInContext('_learningSnapshotCache=null;',c);
+ c.moraSwrWriteSnapshot('user-a',{
+  profile:{display_name:'Student A'},
+  sessions:[{subject:'math',score:2,total:2,completed_at:'2020-01-01T12:00:00Z'}],
+  totals:{totalQuizzes:1,totalQuestions:2,totalCorrect:2,accuracy:100,currentStreak:5,longestStreak:5},
+  bySubject:{},achievements:[]
+ });
+ const k2=[...store.keys()][0];
+ const prevDay=JSON.parse(store.get(k2));
+ prevDay.localDay='2020-01-01';
+ store.set(k2,JSON.stringify(prevDay));
+ assert.equal(swr.hydrateSnapshot('user-a'),true);
+ assert.equal(vm.runInContext('_learningSnapshotCache.totals.currentStreak',c),0,'stale local day must recompute currentStreak');
+ // clearAll removes every SWR entry on sign-out
+ swr.clearAll();
+ assert.equal(store.size,0);
+});

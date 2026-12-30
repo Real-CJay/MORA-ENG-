@@ -8,7 +8,7 @@ import { GuestAccountPrompt } from './GuestAccountPrompt';
 import { YouLeaderboards, type LeaderboardMetric, type LeaderboardResponse, type LeaderboardScope } from './YouLeaderboards';
 
 type Attempt = { completed_at: string; score: number; total: number; time_taken: number; manual_total?: number; manual_completed?: number };
-type Flagged = { id: string; title: string; subject: string; module: string; canPractice: boolean };
+type Flagged = { id: string; title: string; subject: string; module: string; canPractice: boolean; previewPending?: boolean };
 type StudyModule = { id: string; label: string; color: string; tint: string; accuracy: number | null; quizzes: number };
 type Coverage = { attempted: number; total: number };
 type Detail = { coverage: Coverage | null; topics: { label: string; attempted: number | null; count: number }[] };
@@ -40,6 +40,7 @@ export type LiveYouProps = {
   screen: YouScreen;
   ready: boolean;
   load: (retry: boolean) => Promise<StudyData>;
+  loadFlags?: () => Promise<Flagged[] | null>;
   loadSmart: () => Promise<{ topics: Topic[]; complete: boolean }>;
   loadModule: (id: string) => Promise<Detail>;
   loadLeaderboard?: (params: { scope: LeaderboardScope; metric: LeaderboardMetric; semesterId?: string | null }) => Promise<LeaderboardResponse>;
@@ -442,6 +443,9 @@ export function LiveYou(props: LiveYouProps) {
   const [batchInput, setBatchInput] = useState('');
   const [batchError, setBatchError] = useState('');
   const [saving, setSaving] = useState(false);
+  const smartLoadedForRef = useRef<StudyData | null>(null);
+  const flagsHydratedForRef = useRef<StudyData | null>(null);
+  const coverageLoadedForRef = useRef<StudyData | null>(null);
 
   useEffect(() => {
     if (!props.owner) return;
@@ -452,24 +456,88 @@ export function LiveYou(props: LiveYouProps) {
     setModuleDetails({});
     setCoverageReady(false);
     setBarsRevealed(false);
+    smartLoadedForRef.current = null;
+    flagsHydratedForRef.current = null;
+    coverageLoadedForRef.current = null;
     props.load(request > 0).then(snapshot => {
       if (!current) return;
       setData(snapshot);
       if (snapshot.batchAvailable && snapshot.batch === null && !props.batchPromptDismissed) setBatchDialog(true);
-      props.loadSmart().then(value => {
-        if (current) setSmart(value);
-      }).catch(() => { if (current) setSmart({ topics: [], complete: false }); });
     }).catch(() => { if (current) setFailure(true); });
     return () => { current = false; };
   }, [props.owner, request]);
 
+  // Hydrate V2 flagged question previews asynchronously only when Overview or All Flags is visible.
   useEffect(() => {
-    const modules = data?.modules;
+    if (!data || !props.loadFlags || flagsHydratedForRef.current === data) return;
+    const needsOverviewFlags = (props.screen === 'analytics' && tab === 'Overview') || allFlags;
+    if (!needsOverviewFlags) return;
+    if (!Array.isArray(data.flags) || !data.flags.some(flag => flag.previewPending)) {
+      flagsHydratedForRef.current = data;
+      return;
+    }
+    let active = true;
+    flagsHydratedForRef.current = data;
+    props.loadFlags().then(hydrated => {
+      if (!active) return;
+      if (Array.isArray(hydrated)) {
+        setData(previous => {
+          if (!previous) return previous;
+          const kept = new Set((previous.flags ?? []).map(f => `${f.subject}:${f.id}`));
+          const merged = hydrated.filter(f => kept.has(`${f.subject}:${f.id}`));
+          return { ...previous, flags: merged };
+        });
+      } else {
+        setData(previous => previous && {
+          ...previous,
+          flags: previous.flags?.map(flag => ({
+            ...flag,
+            title: flag.title || `Saved question ${flag.id}`,
+            previewPending: false
+          })) ?? null
+        });
+      }
+    }).catch(() => {
+      if (!active) return;
+      setData(previous => previous && {
+        ...previous,
+        flags: previous.flags?.map(flag => ({
+          ...flag,
+          title: flag.title || `Saved question ${flag.id}`,
+          previewPending: false
+        })) ?? null
+      });
+    });
+    return () => { active = false; };
+  }, [data, props.screen, tab, allFlags]);
+
+  // Load Smart Practice priorities only when Overview or Weak Areas is active (never on History/Settings/Leaderboards).
+  useEffect(() => {
+    if (!data || smartLoadedForRef.current === data) return;
+    const needsSmart = (props.screen === 'analytics' && tab === 'Overview') || props.screen === 'weakAreas';
+    if (!needsSmart) return;
+    let active = true;
+    smartLoadedForRef.current = data;
+    props.loadSmart().then(value => {
+      if (active) setSmart(value);
+    }).catch(() => {
+      if (active) setSmart({ topics: [], complete: false });
+    });
+    return () => { active = false; };
+  }, [data, props.screen, tab]);
+
+  // Batch module coverage loads only when the Modules & Papers tab is opened.
+  useEffect(() => {
+    if (!data || tab !== 'Modules & Papers') return;
+    if (coverageLoadedForRef.current === data) return;
+    const modules = data.modules;
     if (!modules?.length) {
+      coverageLoadedForRef.current = data;
       setCoverageReady(true);
       return;
     }
     let active = true;
+    coverageLoadedForRef.current = data;
     setCoverageReady(false);
     Promise.allSettled(
       modules.map(row => props.loadModule(row.id).then(value => ({ id: row.id, value })))
@@ -488,7 +556,7 @@ export function LiveYou(props: LiveYouProps) {
       setCoverageReady(true);
     });
     return () => { active = false; };
-  }, [data?.modules]);
+  }, [data, tab]);
 
   useEffect(() => {
     if (tab !== 'Modules & Papers' || !coverageReady) {
@@ -724,7 +792,15 @@ export function LiveYou(props: LiveYouProps) {
   const renderFlag = (flag: Flagged) => (
     <article key={`${flag.subject}:${flag.id}`} className="rounded-2xl border border-[#E5E5E5] p-4 flex flex-col">
       <p className="text-xs text-[#666666]">{flag.module}</p>
-      <p className="mt-2 mb-3 text-sm leading-relaxed break-words">{flag.title}</p>
+      {flag.previewPending && !flag.title ? (
+        <div className="mt-2 mb-3 space-y-2" aria-busy="true">
+          <span className="sr-only">Loading flagged question preview…</span>
+          <div className="you-loading-shape h-3.5 w-full rounded-md" aria-hidden="true" />
+          <div className="you-loading-shape h-3.5 w-3/4 rounded-md" aria-hidden="true" />
+        </div>
+      ) : (
+        <p className="mt-2 mb-3 text-sm leading-relaxed break-words">{flag.title}</p>
+      )}
       <div className="mt-auto border-t border-[#E5E5E5] pt-2 flex flex-wrap items-center justify-between gap-1 text-xs">
         <button type="button" className="py-2 text-[#666666] hover:underline" onClick={() => {
           props.clearFlag(flag.subject, flag.id);

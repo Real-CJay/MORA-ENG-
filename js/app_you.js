@@ -77,16 +77,31 @@
       while (next < entries.length) {
         current();
         const row = entries[next++];
-        const pack = await window.MoraPublishedContent.loadVersion({
+        const scope = {
+          project: typeof SUPABASE_URL === 'undefined' ? undefined : SUPABASE_URL,
           moduleKey: key, placementId: location.placementId, bucket: row.bucket, entryId: row.id
-        }, row.versionId, publishedContentTransport);
-        try {
+        };
+        if (typeof window.MoraPublishedMenu?.loadVersionSummary === 'function') {
+          const summary = await window.MoraPublishedMenu.loadVersionSummary(scope, row.versionId, publishedContentTransport);
           current();
-          Object.assign(row, window.MoraPublishedMenu.summarize(pack));
-          for (const question of pack.questions) {
-            if (!texts.has(question.id)) texts.set(question.id, extractV2PreviewText(question, row.label));
+          row.questionCount = summary.questionCount;
+          row.questionIndex = summary.questionIndex;
+          for (const question of summary.questionIndex || []) {
+            if (!texts.has(question.id)) {
+              const preview = summary.previewTexts?.[question.id] || (row.label ? `${row.label} question` : '');
+              if (preview) texts.set(question.id, preview);
+            }
           }
-        } finally { pack.release(); }
+        } else {
+          const pack = await window.MoraPublishedContent.loadVersion(scope, row.versionId, publishedContentTransport);
+          try {
+            current();
+            Object.assign(row, window.MoraPublishedMenu.summarize(pack));
+            for (const question of pack.questions) {
+              if (!texts.has(question.id)) texts.set(question.id, extractV2PreviewText(question, row.label));
+            }
+          } finally { pack.release(); }
+        }
       }
     }));
     return { subject: bundled, entries, texts, authored, location, complete };
@@ -193,7 +208,7 @@
     };
     let learning, paperTargets = new Map(), pendingReview = null;
 
-    async function readFlags(withPreview = true) {
+    async function syncFlagKeys() {
       if (window._appSettings?.flags_enabled === false) return [];
       const { data, error } = await dbRun('You flags', () =>
         _sb.from('user_flags').select('subject,question_id').eq('user_id', owner).limit(1000));
@@ -208,20 +223,56 @@
         }
       } catch (_) {}
       const keys = [...new Set([...data.map(row => row.subject), ...localKeys, ...Object.keys(SUBJECTS)])];
+      const activeKeys = keys.filter(key => data.some(row => row.subject === key) || getFlaggedIds(key).size > 0);
+      // Sync all flagged subjects in parallel so flag reconciliation never stalls sequentially.
+      await Promise.all(activeKeys.map(key => dbLoadFlags(key)));
+      current();
+      return activeKeys.map(key => ({ key, ids: [...getFlaggedIds(key)] })).filter(group => group.ids.length > 0);
+    }
+
+    // Fast metadata-only flag stubs (zero published pack downloads) so History, Streaks,
+    // Milestones, and Settings render immediately without waiting on V2 content packs.
+    async function readFlagStubs() {
+      const groups = await syncFlagKeys();
+      if (groups === null) return null;
+      const confirmed = [];
+      flagLocations.clear();
+      for (const { key, ids } of groups) {
+        const subject = SUBJECTS[key] && !SUBJECTS[key]._remoteContent &&
+          (SUBJECTS[key]._questionsLoaded || window.MoraSubjectData?.isSubjectLoaded(key)) ? SUBJECTS[key] : null;
+        const bundled = legacyQuestions(subject);
+        const location = moduleLocation(key);
+        const destinations = new Map();
+        if (location) {
+          for (const id of ids) if (bundled.has(id)) destinations.set(id, location);
+        }
+        flagLocations.set(key, destinations);
+        for (const id of ids) {
+          const bundledQuestion = bundled.get(id);
+          confirmed.push({
+            subject: key, id, module: lpSubjectLabel(key),
+            title: bundledQuestion ? questionPreview(bundledQuestion.text, id) : '',
+            canPractice: destinations.has(id),
+            previewPending: !bundledQuestion
+          });
+        }
+      }
+      return confirmed;
+    }
+
+    async function readFlags(withPreview = true) {
+      const groups = await syncFlagKeys();
+      if (groups === null) return null;
       const confirmed = [];
       if (withPreview) flagLocations.clear();
-      // Existing flag sync merges both pending removals and additions before reading.
-      for (const key of keys) {
-        const saved = data.filter(row => row.subject === key);
-        if (!saved.length && !getFlaggedIds(key).size) continue;
-        await dbLoadFlags(key);
-        current();
-        const ids = [...getFlaggedIds(key)];
-        if (!ids.length) continue;
-        if (!withPreview) {
-          for (const id of ids) confirmed.push({ subject:key, id });
-          continue;
+      if (!withPreview) {
+        for (const { key, ids } of groups) {
+          for (const id of ids) confirmed.push({ subject: key, id });
         }
+        return confirmed;
+      }
+      // Existing flag sync merges both pending removals and additions before reading.
+      for (const { key, ids } of groups) {
         let inventory;
         try { inventory = await scope(key); } catch (_) { current(); }
         const bundled = legacyQuestions(inventory?.subject);
@@ -246,7 +297,8 @@
           confirmed.push({
             subject: key, id, module: lpSubjectLabel(key),
             title: questionPreview(bundled.get(id)?.text || source?.texts.get(id), id),
-            canPractice: destinations.has(id)
+            canPractice: destinations.has(id),
+            previewPending: false
           });
         }
       }
@@ -346,7 +398,7 @@
       current();
       if (retry) scopes.clear();
       const [snapshot, intake, flags, history] = await Promise.all([
-        dbLoadLearningSnapshot(retry), readIntake(owner), readFlags(), dbLoadHistory(50)
+        dbLoadLearningSnapshot(retry), readIntake(owner), readFlagStubs(), dbLoadHistory(50)
       ]);
       current();
       learning = snapshot;
@@ -498,7 +550,7 @@
       }
     }
 
-    const props = { owner, screen, ready:authReady, load, loadSmart, loadModule, loadLeaderboard, setBatch:batch=>{current();return saveIntake(batch);},
+    const props = { owner, screen, ready:authReady, load, loadFlags:()=>readFlags(true), loadSmart, loadModule, loadLeaderboard, setBatch:batch=>{current();return saveIntake(batch);},
       batchPromptDismissed:batchDismissed(owner),dismissBatchPrompt:()=>batchDismissed(owner,true),
       clearFlag:(key,id)=>{current();if(isFlagged(key,id))toggleFlag(key,id);},
       practiceFlags:(key,id)=>{

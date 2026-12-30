@@ -70,3 +70,57 @@ test('Home navigation ignores cancelled account/navigation work and waits for re
  c.openHomePractice(module,{key:'remote:2',unitKey:2});c._pendingStudyEntry=false;c.flushHomePractice();assert.equal(calls.length,0);
  c.state.remoteCatalog.status='ready';c.flushHomePractice();assert.equal(calls.length,1);assert.equal(calls[0][0].catalog,c.state.remoteCatalog);
 });
+
+test('Stage 3a: MoraPublishedMenu.loadVersionSummary deduplicates in-flight loads, caches verified immutable summaries, clones questionIndex, and never caches failures',async()=>{
+ const c=vm.createContext({window:{},structuredClone,Object,Map,WeakMap,Set,Array,Promise,Error});
+ load(c,'app_published_menu');
+ let calls=0,released=0,shouldFail=false,resolveLoad;
+ const transport=async()=>{};
+ c.window.MoraPublishedContent={loadVersion:async()=>{
+  calls++;
+  if(shouldFail)throw Error('PUBLISHED_PACK_INTEGRITY');
+  if(resolveLoad)await new Promise(r=>{resolveLoad=r;});
+  return {
+   scope:{bucket:'pastUnit'},
+   questions:[{id:'q1',unit:1,type:'mcq',body:[{type:'text',value:'Given: x=1'},{type:'text',value:'Find y'}],answer:{mode:'single',value:'a'},options:[{label:'a'}]}],
+   release:()=>{released++;}
+  };
+ }};
+ const scope={project:'https://synthetic.invalid',moduleKey:'math',placementId:'p1',bucket:'pastUnit',entryId:'u1'};
+ resolveLoad=true;
+ const p1=c.window.MoraPublishedMenu.loadVersionSummary(scope,'v1',transport);
+ const p2=c.window.MoraPublishedMenu.loadVersionSummary(scope,'v1',transport);
+ assert.equal(calls,1,'concurrent requests for same versionId must share one in-flight load');
+ const release=resolveLoad; resolveLoad=null; release();
+ const [s1,s2]=await Promise.all([p1,p2]);
+ assert.equal(released,1);
+ assert.equal(s1.questionCount,1);
+ assert.equal(s1.previewTexts.q1,'Find y');
+ s1.questionIndex[0].id='mutated';
+ assert.equal(s2.questionIndex[0].id,'q1','returned summaries must be isolated from caller mutations');
+ const s3=await c.window.MoraPublishedMenu.loadVersionSummary(scope,'v1',transport);
+ assert.equal(calls,1,'cached immutable version summary must not re-fetch');
+ assert.equal(s3.questionIndex[0].id,'q1');
+ shouldFail=true;
+ await assert.rejects(()=>c.window.MoraPublishedMenu.loadVersionSummary(scope,'v_bad',transport),/PUBLISHED_PACK_INTEGRITY/);
+ shouldFail=false;
+ const recovered=await c.window.MoraPublishedMenu.loadVersionSummary(scope,'v_bad',transport);
+ assert.equal(recovered.questionCount,1,'failed verification must never be cached');
+});
+
+test('Stage 3a: MoraHomeData.load deduplicates simultaneous module reads while enforcing per-caller cancellation',async()=>{
+ const f=reader();
+ let loadCalls=0;
+ const resolvers=[];
+ f.c.window.MoraPublishedContent.loadVersion=()=>{loadCalls++;return new Promise(r=>{resolvers.push(r);});};
+ let activeA=true;
+ const pA=f.c.window.MoraHomeData.load(f.module,()=>activeA);
+ const pB=f.c.window.MoraHomeData.load(f.module,()=>true);
+ for(let i=0;i<20&&resolvers.length<3;i++)await Promise.resolve();
+ assert.equal(loadCalls,3,'two concurrent MoraHomeData.load calls for the same 3-bucket module must run 3 loads total, not 6');
+ activeA=false;
+ for(const resolve of resolvers)resolve({release:()=>{}});
+ const [resA,resB]=await Promise.all([pA,pB]);
+ assert.equal(resA,null,'cancelled caller must receive null even when shared load succeeds');
+ assert.ok(resB&&resB.detailReady,'active caller must receive verified module detail');
+});

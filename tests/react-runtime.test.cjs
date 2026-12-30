@@ -1795,3 +1795,83 @@ test('Step 1 live player rotating exam pagination, calm module pills, and render
     window.close();
   }
 });
+
+test('Stage 3a: LiveYou decouples flagged preview hydration and gates loadSmart/loadModule by active screen & tab', async () => {
+  const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', {
+    url: 'http://127.0.0.1:4173/',
+    runScripts: 'outside-only'
+  });
+  const { window } = dom;
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  window.requestAnimationFrame = cb => setTimeout(() => cb(Date.now()), 0);
+  window.cancelAnimationFrame = id => clearTimeout(id);
+  try {
+    for (const file of ['react-runtime.min.js', 'account.min.js']) {
+      vm.runInContext(fs.readFileSync(path.join(bundleDir, file), 'utf8'), dom.getInternalVMContext(), { filename: file });
+    }
+    const host = window.document.createElement('div');
+    window.document.body.append(host);
+    let smartCalls = 0, moduleCalls = 0, flagHydrateCalls = 0;
+    let resolveFlags;
+    const baseData = {
+      profile: { display_name: 'Student A', avatar_icon: 'initials' },
+      batch: 24, department: 'CSE', batchAvailable: true,
+      sessions: [{ completed_at: new Date().toISOString(), score: 8, total: 10, time_taken: 120 }],
+      modules: [{ id: 'math', label: 'Mathematics', color: '#DB2777', tint: '#FDF2F8', accuracy: 80, quizzes: 1 }],
+      flags: [{ id: 'q1', subject: 'math', module: 'Mathematics', title: '', canPractice: false, previewPending: true }],
+      papers: [],
+      attempts: [{ id: 'a1', title: 'Mathematics · Practice', date: new Date().toISOString(), score: 80, automatic: '8/10 correct', subject: 'math', color: '#DB2777', tint: '#FDF2F8', review: null, time: 120, manual: '', verification: 'Verified', assisted: false }],
+      avatars: [],
+      milestones: []
+    };
+    const makeProps = (screen) => ({
+      owner: 'student-a',
+      screen,
+      ready: true,
+      load: async () => baseData,
+      loadFlags: () => { flagHydrateCalls++; return new Promise(r => { resolveFlags = r; }); },
+      loadSmart: async () => { smartCalls++; return { topics: [], complete: true }; },
+      loadModule: async () => { moduleCalls++; return { coverage: { attempted: 1, total: 10 }, topics: [] }; },
+      setBatch: async b => b,
+      batchPromptDismissed: true, dismissBatchPrompt() {}, clearFlag() {}, practiceFlags() {}, practiceTopic() {},
+      openPaper() {}, showResponses() {}, takeReview: () => null,
+      updateProfile: async p => ({ display_name: 'Student A', ...p }),
+      uploadAvatar: async () => undefined, exportRecovery() {},
+      readSettingsAccount: () => ({ email: 'a@uom.lk', googleConnected: false, semester: '' }),
+      updateEmail: async () => false, requestPasswordSetup: async () => {}, changePassword: async () => {},
+      toggleGoogle: async () => null, clearFlags: async () => {}, signOut: async () => {},
+      navigate() {}, signIn() {}
+    });
+
+    // 1. Opening History directly must render immediately with ZERO loadFlags, ZERO loadSmart, ZERO loadModule calls
+    window.MoraAccount.mountYou(host, makeProps('history'));
+    await new Promise(r => setTimeout(r, 40));
+    assert.match(host.shadowRoot.textContent, /Quiz history/);
+    assert.match(host.shadowRoot.textContent, /Mathematics · Practice/);
+    assert.equal(flagHydrateCalls, 0, 'History screen must not trigger flagged pack preview downloads');
+    assert.equal(smartCalls, 0, 'History screen must not trigger Smart Practice pack scans');
+    assert.equal(moduleCalls, 0, 'History screen must not trigger all-module coverage scans');
+
+    // 2. Switching to Overview hydrates pending flag previews + Smart Practice without blocking and still skips Modules & Papers coverage
+    window.MoraAccount.mountYou(host, makeProps('analytics'));
+    await new Promise(r => setTimeout(r, 40));
+    assert.equal(flagHydrateCalls, 1, 'Overview with pending flag previews must hydrate asynchronously');
+    assert.equal(smartCalls, 1, 'Overview must load Smart Practice');
+    assert.equal(moduleCalls, 0, 'Overview must not eagerly load Modules & Papers coverage');
+    assert.match(host.shadowRoot.textContent, /Flagged questions \(1\)/);
+    resolveFlags([{ id: 'q1', subject: 'math', module: 'Mathematics', title: 'Hydrated vector question', canPractice: true, previewPending: false }]);
+    await new Promise(r => setTimeout(r, 40));
+    assert.match(host.shadowRoot.textContent, /Hydrated vector question/);
+
+    // 3. Clicking Modules & Papers tab triggers batched loadModule
+    const tabBtn = [...host.shadowRoot.querySelectorAll('button')].find(b => b.textContent.trim() === 'Modules & Papers');
+    assert.ok(tabBtn);
+    tabBtn.click();
+    await new Promise(r => setTimeout(r, 40));
+    assert.equal(moduleCalls, 1, 'Opening Modules & Papers tab must load module coverage');
+
+    window.MoraAccount.unmount(host);
+  } finally {
+    window.close();
+  }
+});

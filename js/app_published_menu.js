@@ -106,5 +106,75 @@
     return Object.freeze({...entry,questions:Object.freeze(questions),
       attemptQuestions:()=>structuredClone(questions)});
   }
-  root.MoraPublishedMenu=Object.freeze({buckets:Object.freeze(buckets),summarize,unitGroups,count,selectUnits,index,progress,selectQuestions,inUnits,isHardQuestion,matchesDifficulty});
+  function extractPreviewText(question){
+    const blocks=Array.isArray(question?.body)?question.body:[];
+    const textBlocks=blocks
+      .filter(block=>block&&block.type==='text')
+      .map(block=>String(block.value??block.text??'').trim())
+      .filter(Boolean);
+    const nonGiven=textBlocks.filter(text=>!/^given\s*:/i.test(text));
+    const chosen=(nonGiven.length?nonGiven:textBlocks).join(' ').trim();
+    if(chosen)return chosen.slice(0,260);
+    const mathBlock=blocks.find(block=>block&&block.type==='math'&&String(block.value??block.latex??'').trim());
+    return mathBlock?String(mathBlock.value??mathBlock.latex??'').trim().slice(0,260):'';
+  }
+  const summaryStoreByTransport=new WeakMap();
+  const MAX_VERSION_SUMMARIES=250;
+  function getSummaryBucket(transport,loaderFn){
+    let byLoader=summaryStoreByTransport.get(transport);
+    if(!byLoader){byLoader=new WeakMap();summaryStoreByTransport.set(transport,byLoader);}
+    let store=byLoader.get(loaderFn);
+    if(!store){store={cache:new Map(),inFlight:new Map()};byLoader.set(loaderFn,store);}
+    return store;
+  }
+  async function loadVersionSummary(scope,versionId,transport){
+    const loaderFn=root.MoraPublishedContent?.loadVersion;
+    if(typeof loaderFn!=='function'||typeof transport!=='function')throw Error('CONTENT_TRANSPORT_REQUIRED');
+    const store=getSummaryBucket(transport,loaderFn);
+    const key=[scope?.project||'',scope?.moduleKey||'',scope?.placementId||'',scope?.bucket||'',scope?.entryId||'',versionId||''].join('|');
+    const cloneSummary=entry=>({
+      questionCount:entry.questionCount,
+      questionIndex:typeof structuredClone==='function'?structuredClone(entry.questionIndex):JSON.parse(JSON.stringify(entry.questionIndex)),
+      previewTexts:entry.previewTexts
+    });
+    if(store.cache.has(key)){
+      const cached=store.cache.get(key);
+      store.cache.delete(key);
+      store.cache.set(key,cached);
+      return cloneSummary(cached);
+    }
+    if(store.inFlight.has(key))return store.inFlight.get(key).then(cloneSummary);
+    const task=(async()=>{
+      let verified;
+      try{
+        verified=await loaderFn(scope,versionId,transport);
+        const summary=summarize(verified);
+        const previewTexts=Object.create(null);
+        for(const question of verified.questions||[]){
+          if(question?.id&&!(question.id in previewTexts)){
+            const text=extractPreviewText(question);
+            if(text)previewTexts[question.id]=text;
+          }
+        }
+        const entry=Object.freeze({
+          questionCount:summary.questionCount,
+          questionIndex:summary.questionIndex,
+          previewTexts:Object.freeze(previewTexts)
+        });
+        if(store.cache.size>=MAX_VERSION_SUMMARIES){
+          const oldest=store.cache.keys().next().value;
+          if(oldest!==undefined)store.cache.delete(oldest);
+        }
+        store.cache.set(key,entry);
+        return entry;
+      }finally{
+        verified?.release();
+      }
+    })().finally(()=>{
+      if(store.inFlight.get(key)===task)store.inFlight.delete(key);
+    });
+    store.inFlight.set(key,task);
+    return task.then(cloneSummary);
+  }
+  root.MoraPublishedMenu=Object.freeze({buckets:Object.freeze(buckets),summarize,loadVersionSummary,unitGroups,count,selectUnits,index,progress,selectQuestions,inUnits,isHardQuestion,matchesDifficulty});
 })(typeof window!=='undefined'?window:globalThis);

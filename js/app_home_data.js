@@ -1,6 +1,7 @@
 // Read-only Home adapter over existing verified delivery/history services. No writes or route state.
 (function(){
  'use strict';
+ const inFlightModules=new Map();
  async function readModule(module, current, partial){
   if(!current())return null;
   const key=module.key;
@@ -44,11 +45,18 @@
    if(entries.length+jobs.length>100)throw Error('Published inventory exceeds the supported limit');
    let index=0;
    await Promise.all(Array.from({length:Math.min(3,jobs.length)},async()=>{while(index<jobs.length&&current()){
-    const item=jobs[index++];let verified;
-    try{const scope={project:typeof SUPABASE_URL==='undefined'?undefined:SUPABASE_URL,moduleKey:key,placementId:item.placementId,bucket:item.bucket,entryId:item.entryId};
-     verified=item.cachedCopy?await window.MoraPublishedCache.openCached(scope):await window.MoraPublishedContent.loadVersion(scope,item.versionId,publishedContentTransport);
-     if(current())entries.push({...item,id:item.entryId,...window.MoraPublishedMenu.summarize(verified)});
-    }finally{verified?.release();}
+    const item=jobs[index++];
+    const scope={project:typeof SUPABASE_URL==='undefined'?undefined:SUPABASE_URL,moduleKey:key,placementId:item.placementId,bucket:item.bucket,entryId:item.entryId};
+    if(!item.cachedCopy&&typeof window.MoraPublishedMenu?.loadVersionSummary==='function'){
+     const summary=await window.MoraPublishedMenu.loadVersionSummary(scope,item.versionId,publishedContentTransport);
+     if(current())entries.push({...item,id:item.entryId,questionCount:summary.questionCount,questionIndex:summary.questionIndex});
+    }else{
+     let verified;
+     try{
+      verified=item.cachedCopy?await window.MoraPublishedCache.openCached(scope):await window.MoraPublishedContent.loadVersion(scope,item.versionId,publishedContentTransport);
+      if(current())entries.push({...item,id:item.entryId,...window.MoraPublishedMenu.summarize(verified)});
+     }finally{verified?.release();}
+    }
    }}));
   }
   if(!current())return null;
@@ -64,11 +72,40 @@
    historyComplete:learning?.homePerformance?.complete===true&&!learning.homePerformance?.pendingModules?.includes(key)&&!history.incomplete&&(history.complete===true||history.answers.length<5000)}),
    detailReady:true,inventoryLoaded:true,historyUnavailable:!learning||!!history.incomplete||!publishedComplete};
  }
+ function inFlightKey(module){
+  const owner=typeof getUserId==='function'?(getUserId()||'guest'):'anon';
+  const gen=typeof authGeneration==='number'?authGeneration:0;
+  const rev=window.MoraCurriculum?.getStatus?.()?.revision??'';
+  const locs=(module?.locations||[]).filter(l=>l.available).map(l=>[l.semesterId||'',l.departmentId||'',l.streamId||''].join('/')).sort().join(',');
+  return [owner,gen,rev,module?.key||'',locs].join('|');
+ }
  async function load(module,current=()=>true,partial=()=>{}){
+  if(!current())return null;
+  const key=inFlightKey(module);
   let active=true,timer;
-  try{return await Promise.race([readModule(module,()=>active&&current(),value=>{if(active&&current())partial(value);}),
-   new Promise((_,reject)=>{timer=setTimeout(()=>{active=false;reject(Error('Module inventory timed out. Retry.'));},20000);})]);}
-  finally{active=false;clearTimeout(timer);}
+  const caller={isActive:()=>active&&current(),partial};
+  let shared=inFlightModules.get(key);
+  if(!shared){
+   const callers=new Set([caller]);
+   const sharedCurrent=()=>[...callers].some(c=>c.isActive());
+   const sharedPartial=value=>{for(const c of callers)if(c.isActive())c.partial(value);};
+   const promise=readModule(module,sharedCurrent,sharedPartial).finally(()=>{
+    if(inFlightModules.get(key)===shared)inFlightModules.delete(key);
+   });
+   shared={callers,promise};
+   inFlightModules.set(key,shared);
+  }else{
+   shared.callers.add(caller);
+  }
+  try{
+   const result=await Promise.race([shared.promise,
+    new Promise((_,reject)=>{timer=setTimeout(()=>{active=false;reject(Error('Module inventory timed out. Retry.'));},20000);})]);
+   return caller.isActive()?result:null;
+  }finally{
+   active=false;
+   shared.callers.delete(caller);
+   clearTimeout(timer);
+  }
  }
  window.MoraHomeData={load};
 })();

@@ -92,6 +92,9 @@ function activateAccount() {
   if (studentAccessPending() || _activatedGeneration === authGeneration) return;
   _activatedGeneration = authGeneration;
   authReady = true;
+  if (isLoggedIn() && !_learningSnapshotCache && typeof moraSwrHydrateSnapshot === 'function') {
+    moraSwrHydrateSnapshot(getUserId());
+  }
   for (const el of document.querySelectorAll('[data-auth-blocked]')) {
     el.inert = false;
     delete el.dataset.authBlocked;
@@ -112,6 +115,7 @@ function activateAccount() {
 }
 function setAuthUser(user) {
   if (authUser?.id !== user?.id || authUser?.email !== user?.email) {
+    const previousUserId = authUser?.id || null;
     const recheckIdentity = !!user && user.id === authUser?.id;
     if (recheckIdentity) setTimeout(() => {
       if (authUser?.id === user.id && !authReady && !_bootInProgress) void checkUomVerification();
@@ -123,6 +127,7 @@ function setAuthUser(user) {
     window.MoraAdminSecurity?.reset();
     window.MoraCurriculum?.invalidate();
     window.MoraAdminTabs?.close();
+    window.MoraPublishedContentTransport?.clearCache?.();
     releaseV2HistoryEntries();
     authGeneration++;
     _passwordRecoveryActive = false;
@@ -130,6 +135,13 @@ function setAuthUser(user) {
     if (typeof closeUomVerifyModal === 'function') closeUomVerifyModal();
     userProfile = null;
     _learningSnapshotCache = null;
+    _learningSnapshotInFlight = null;
+    _v2HistoryInFlight.clear();
+    _historyInFlight.clear();
+    if (previousUserId && (!user || user.id !== previousUserId)) {
+      moraSwrClearOwner(previousUserId);
+      if (!user) moraSwrClearAll();
+    }
     _perfCache = {};
     Object.keys(_flagsCache).forEach(key => delete _flagsCache[key]);
     if (typeof answerHistory !== 'undefined') answerHistory = {};
@@ -446,6 +458,8 @@ async function finishStudentSignIn(generation) {
     const v2 = await dbImportGuestV2Progress();
     if (current() && (legacy || v2)) {
       _learningSnapshotCache = null;
+      _learningSnapshotInFlight = null;
+      moraSwrClearOwner(getUserId());
       await loadCurrentSubjectHistory();
       if (!current()) return;
       if (state.screen === 'landing') renderApp();
@@ -591,6 +605,7 @@ async function authSignOut() {
   const { error } = await _sb.auth.signOut();
   if (error) throw error;
   if (authUser && generation !== authGeneration) return;
+  moraSwrClearAll();
   setAuthUser(null);
   // Reset to landing screen
   state.screen = 'landing';
@@ -678,7 +693,7 @@ async function dbSendProgressOperation(operation) {
     }
     if(error)throw error;
     if(data?.operationId!==operation.operationId||data.status!=='server_regraded')throw Error('Regrading was not acknowledged');
-    if(getUserId()===operation.userId){_learningSnapshotRequest++;_learningSnapshotCache=null;}
+    if(getUserId()===operation.userId){_learningSnapshotRequest++;_learningSnapshotCache=null;if(typeof _learningSnapshotInFlight!=='undefined')_learningSnapshotInFlight=null;if(typeof _v2HistoryInFlight!=='undefined')_v2HistoryInFlight.clear();if(typeof _historyInFlight!=='undefined')_historyInFlight.clear();if(typeof moraSwrClearOwner==='function')moraSwrClearOwner(operation.userId);}
     return data;
   }
   const rpc = operation.type==='smart_attempt' ? 'save_smart_progress_operation' : ['v2_answer','v2_session'].includes(operation.type)
@@ -698,13 +713,24 @@ async function queueProgress(type, payload, metadata = {}) {
   };
   if (metadata.batch) {
     metadata.batch.operations.push(operation);
-    metadata.batch.invalidate = () => { _learningSnapshotRequest++; _learningSnapshotCache = null; };
+    metadata.batch.invalidate = () => {
+      _learningSnapshotRequest++;
+      _learningSnapshotCache = null;
+      if (typeof _learningSnapshotInFlight !== 'undefined') _learningSnapshotInFlight = null;
+      if (typeof _v2HistoryInFlight !== 'undefined') _v2HistoryInFlight.clear();
+      if (typeof _historyInFlight !== 'undefined') _historyInFlight.clear();
+      if (typeof moraSwrClearOwner === 'function') moraSwrClearOwner(userId);
+    };
     return operation.operationId;
   }
   await window.MoraProgressOutbox.enqueue(operation);
   // An earlier read must not restore progress captured before this save.
   _learningSnapshotRequest++;
   _learningSnapshotCache = null;
+  if (typeof _learningSnapshotInFlight !== 'undefined') _learningSnapshotInFlight = null;
+  if (typeof _v2HistoryInFlight !== 'undefined') _v2HistoryInFlight.clear();
+  if (typeof _historyInFlight !== 'undefined') _historyInFlight.clear();
+  if (typeof moraSwrClearOwner === 'function') moraSwrClearOwner(userId);
   window.dispatchEvent(new Event('mora-progress-queued'));
   return operation.operationId;
 }
@@ -838,9 +864,12 @@ async function dbLoadV2History(moduleKey) {
       .sort((a,b)=>Date.parse(b.answered_at)-Date.parse(a.answered_at)),
     sessions:getGuestV2Sessions().filter(op=>op.payload.moduleKey===moduleKey).map(v2SessionRow)
       .sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at))};
+  const dedupMap=typeof _v2HistoryInFlight!=='undefined'?_v2HistoryInFlight:null;
+  const dedupKey=owner+'|'+generation+'|'+moduleKey;
+  if(dedupMap?.has(dedupKey))return dedupMap.get(dedupKey);
   let active=true,timer;
   const current=()=>{if(!active||generation!==authGeneration||owner!==getUserId())throw Error('Account changed or practice history expired');};
-  try{return await Promise.race([(async()=>{
+  const run=(async()=>{try{return await Promise.race([(async()=>{
     const pending=await window.MoraProgressOutbox.pending(owner);current();
     const [answersResult,sessionsResult]=await Promise.all([
       (async()=>{
@@ -892,7 +921,9 @@ async function dbLoadV2History(moduleKey) {
       sessions:sessions.sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at))};
   })(),new Promise((_,reject)=>{
     timer=setTimeout(()=>{active=false;reject(Error('Practice history timed out. Retry when you are online.'));},10000);
-  })]);}finally{active=false;clearTimeout(timer);}
+  })]);}finally{active=false;clearTimeout(timer);if(dedupMap?.get(dedupKey)===run)dedupMap.delete(dedupKey);}})();
+  if(dedupMap)dedupMap.set(dedupKey,run);
+  return run;
 }
 
 // Read one immutable attempt's responses. The cloud RPC joins owner-scoped
@@ -952,44 +983,54 @@ async function dbLoadHistory(limit = 30) {
     ...v2.map(row=>({...row,_isV2:true}))
   ].sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at)).slice(0,limit);
   if (isGuest()) return combine(getGuestSessions(),getGuestV2Sessions().map(v2SessionRow));
+  const dedupMap = typeof _historyInFlight !== 'undefined' ? _historyInFlight : null;
+  const dedupKey = owner + '|' + generation + '|' + limit;
+  if (dedupMap?.has(dedupKey)) return dedupMap.get(dedupKey);
   let active = true, timer;
   const current = () => {
     if (!active || generation !== authGeneration || owner !== getUserId()) throw Error('Account changed or history request expired');
   };
-  try {
-    return await Promise.race([(async()=>{
-      // Capture receipts before replay can remove them during cloud reads.
-      const pending = await window.MoraProgressOutbox?.pending(owner) || [];
-      current();
-      const [legacyRes,v2Res] = await Promise.all([
-        dbRun('dbLoadHistoryLegacy',()=>_sb.from('quiz_sessions').select('*').eq('user_id',owner).order('completed_at',{ascending:false}).limit(limit)),
-        dbRun('dbLoadHistoryV2',()=>_sb.from('v2_quiz_sessions').select('*').eq('user_id',owner).order('completed_at',{ascending:false}).limit(limit))
-      ]);
-      current();
-      if (legacyRes.error) throw legacyRes.error;
-      if (v2Res.error && !['42P01','PGRST205'].includes(v2Res.error.code)) throw v2Res.error;
-      const legacy = [...(legacyRes.data||[])];
-      const known = new Set(legacy.map(row=>row.progress_operation_id));
-      for(const op of pending){
-        if(op.type!=='session'||op.userId!==owner||known.has(op.operationId))continue;
-        const p=op.payload;
-        legacy.push({progress_operation_id:op.operationId,subject:p.subject,app_mode:p.appMode,
-          score:p.score,total:p.total,time_taken:p.timeTaken,countdown_limit:p.countdownLimit,completed_at:op.occurredAt});
-        known.add(op.operationId);
-      }
-      const v2 = [...(v2Res.error?[]:v2Res.data||[])];
-      for (const op of pending) {
-        if (op.type !== 'v2_session' || op.userId !== owner) continue;
-        const row = v2SessionRow(op);
-        if (!v2.some(item=>item.operation_id===row.operation_id)) v2.push(row);
-      }
-      const rows=combine(legacy,v2);
-      const graded=window.MoraRegrading?await window.MoraRegrading.overlay(rows,owner):rows;
-      current();return graded;
-    })(),new Promise((_,reject)=>{
-      timer=setTimeout(()=>{active=false;reject(Error('History request timed out. Retry when you are online.'));},10000);
-    })]);
-  } finally {active=false;clearTimeout(timer);}
+  const run = (async () => {
+    try {
+      return await Promise.race([(async()=>{
+        // Capture receipts before replay can remove them during cloud reads.
+        const pending = await window.MoraProgressOutbox?.pending(owner) || [];
+        current();
+        const [legacyRes,v2Res] = await Promise.all([
+          dbRun('dbLoadHistoryLegacy',()=>_sb.from('quiz_sessions').select('*').eq('user_id',owner).order('completed_at',{ascending:false}).limit(limit)),
+          dbRun('dbLoadHistoryV2',()=>_sb.from('v2_quiz_sessions').select('*').eq('user_id',owner).order('completed_at',{ascending:false}).limit(limit))
+        ]);
+        current();
+        if (legacyRes.error) throw legacyRes.error;
+        if (v2Res.error && !['42P01','PGRST205'].includes(v2Res.error.code)) throw v2Res.error;
+        const legacy = [...(legacyRes.data||[])];
+        const known = new Set(legacy.map(row=>row.progress_operation_id));
+        for(const op of pending){
+          if(op.type!=='session'||op.userId!==owner||known.has(op.operationId))continue;
+          const p=op.payload;
+          legacy.push({progress_operation_id:op.operationId,subject:p.subject,app_mode:p.appMode,
+            score:p.score,total:p.total,time_taken:p.timeTaken,countdown_limit:p.countdownLimit,completed_at:op.occurredAt});
+          known.add(op.operationId);
+        }
+        const v2 = [...(v2Res.error?[]:v2Res.data||[])];
+        for (const op of pending) {
+          if (op.type !== 'v2_session' || op.userId !== owner) continue;
+          const row = v2SessionRow(op);
+          if (!v2.some(item=>item.operation_id===row.operation_id)) v2.push(row);
+        }
+        const rows=combine(legacy,v2);
+        const graded=window.MoraRegrading?await window.MoraRegrading.overlay(rows,owner):rows;
+        current();return graded;
+      })(),new Promise((_,reject)=>{
+        timer=setTimeout(()=>{active=false;reject(Error('History request timed out. Retry when you are online.'));},10000);
+      })]);
+    } finally {
+      active=false;clearTimeout(timer);
+      if (dedupMap?.get(dedupKey) === run) dedupMap.delete(dedupKey);
+    }
+  })();
+  if (dedupMap) dedupMap.set(dedupKey, run);
+  return run;
 }
 
 // ── Load stats ────────────────────────────────────────────────────────────────
@@ -1136,6 +1177,11 @@ async function dbResetAnswers(subject, questionIds) {
     });
     if(result.error)throw result.error;
   }
+  _learningSnapshotCache = null;
+  if (typeof _learningSnapshotInFlight !== 'undefined') _learningSnapshotInFlight = null;
+  if (typeof _v2HistoryInFlight !== 'undefined') _v2HistoryInFlight.clear();
+  if (typeof _historyInFlight !== 'undefined') _historyInFlight.clear();
+  if (typeof moraSwrClearOwner === 'function') moraSwrClearOwner(uid);
 }
 
 async function dbLoadFlags(subject) {
@@ -1909,6 +1955,136 @@ const LEARNING_ACHIEVEMENTS = [
 let _learningSnapshotCache = null;
 let _learningSnapshotAt = 0;
 let _learningSnapshotRequest = 0;
+let _learningSnapshotInFlight = null;
+const _v2HistoryInFlight = new Map();
+const _historyInFlight = new Map();
+
+const MORA_SWR_PREFIX = 'mora_swr_v1:';
+const MORA_SWR_TTL_MS = 24 * 60 * 60 * 1000;
+const MORA_SWR_MAX_BYTES = 180000;
+
+function moraSwrProject() {
+  try {
+    return typeof SUPABASE_URL === 'string' && SUPABASE_URL ? new URL(SUPABASE_URL).origin : 'default';
+  } catch (_) {
+    return 'default';
+  }
+}
+function moraSwrLocalDay(date = new Date()) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+function moraSwrKey(kind, owner) {
+  return `${MORA_SWR_PREFIX}${moraSwrProject()}:${owner}:${kind}`;
+}
+function moraSwrRead(kind, owner) {
+  if (!owner || typeof localStorage === 'undefined') return null;
+  const key = moraSwrKey(kind, owner);
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.v !== 1 || parsed.owner !== owner || parsed.project !== moraSwrProject() ||
+        !Number.isFinite(parsed.savedAt) || Date.now() - parsed.savedAt > MORA_SWR_TTL_MS || Date.now() < parsed.savedAt - 300000) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    return parsed;
+  } catch (_) {
+    try { localStorage.removeItem(key); } catch (_) {}
+    return null;
+  }
+}
+function moraSwrWrite(kind, owner, data, maxBytes = MORA_SWR_MAX_BYTES) {
+  if (!owner || typeof localStorage === 'undefined') return false;
+  try {
+    const payload = JSON.stringify({
+      v: 1,
+      owner,
+      project: moraSwrProject(),
+      savedAt: Date.now(),
+      localDay: moraSwrLocalDay(),
+      data
+    });
+    if (payload.length > maxBytes) return false;
+    localStorage.setItem(moraSwrKey(kind, owner), payload);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+function moraSwrClearOwner(owner) {
+  if (!owner || typeof localStorage === 'undefined') return;
+  const ownerPrefix = `${MORA_SWR_PREFIX}${moraSwrProject()}:${owner}:`;
+  try {
+    const remove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(ownerPrefix)) remove.push(k);
+    }
+    for (const k of remove) localStorage.removeItem(k);
+  } catch (_) {}
+}
+function moraSwrClearAll() {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const remove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(MORA_SWR_PREFIX)) remove.push(k);
+    }
+    for (const k of remove) localStorage.removeItem(k);
+  } catch (_) {}
+}
+function moraSwrWriteSnapshot(owner, snap) {
+  if (!owner || !snap || !snap.totals) return;
+  const sessions = Array.isArray(snap.sessions) ? snap.sessions.slice(0, 200) : [];
+  const hp = snap.homePerformance || null;
+  const keepRows = hp && Array.isArray(hp.rows) && hp.rows.length <= 1500;
+  const compact = {
+    profile: snap.profile || null,
+    sessions,
+    recentAnswers: Array.isArray(snap.recentAnswers) ? snap.recentAnswers.slice(0, 25) : [],
+    totals: snap.totals,
+    bySubject: snap.bySubject || {},
+    bySection: snap.bySection || {},
+    bySubsection: snap.bySubsection || {},
+    trends: Array.isArray(snap.trends) ? snap.trends : [],
+    weak: snap.weak || { weakSubjects: [], weakSections: [], weakSubsections: [], weakQuestions: [] },
+    achievements: Array.isArray(snap.achievements) ? snap.achievements : [],
+    recommendations: Array.isArray(snap.recommendations) ? snap.recommendations : [],
+    homePerformance: hp ? {
+      rows: keepRows ? hp.rows : [],
+      complete: keepRows ? hp.complete === true : false,
+      pendingModules: Array.isArray(hp.pendingModules) ? hp.pendingModules : [],
+      publishedModules: Array.isArray(hp.publishedModules) ? hp.publishedModules : []
+    } : undefined
+  };
+  moraSwrWrite('snapshot', owner, compact, MORA_SWR_MAX_BYTES);
+}
+function moraSwrHydrateSnapshot(owner) {
+  if (!owner || _learningSnapshotCache) return false;
+  const entry = moraSwrRead('snapshot', owner);
+  if (!entry?.data?.totals) return false;
+  const data = entry.data;
+  if (entry.localDay !== moraSwrLocalDay() && Array.isArray(data.sessions) && typeof lpComputeStreaks === 'function') {
+    const streaks = lpComputeStreaks(data.sessions);
+    data.totals = { ...data.totals, currentStreak: streaks.current };
+  }
+  _learningSnapshotCache = data;
+  // Mark stale (1ms epoch) so Home paints immediately while triggering background refresh
+  // and dbLoadLearningSnapshot() always fetches authoritative cloud + outbox data.
+  _learningSnapshotAt = 1;
+  return true;
+}
+if (typeof window !== 'undefined') {
+  window.MoraSWRCache = Object.freeze({
+    read: moraSwrRead,
+    write: moraSwrWrite,
+    clearOwner: moraSwrClearOwner,
+    clearAll: moraSwrClearAll,
+    hydrateSnapshot: moraSwrHydrateSnapshot
+  });
+}
 
 function lpEscape(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2058,6 +2234,10 @@ async function dbUpdateUserProfile(patch) {
     .single());
   if (error) throw error;
   _learningSnapshotCache = null;
+  if (typeof _learningSnapshotInFlight !== 'undefined') _learningSnapshotInFlight = null;
+  if (typeof _v2HistoryInFlight !== 'undefined') _v2HistoryInFlight.clear();
+  if (typeof _historyInFlight !== 'undefined') _historyInFlight.clear();
+  if (typeof moraSwrClearOwner === 'function') moraSwrClearOwner(uid);
   if (generation === authGeneration) userProfile = data || userProfile;
   return data;
 }
@@ -2286,6 +2466,11 @@ async function dbLoadLearningSnapshot(force = false) {
   const generation = authGeneration, owner = getUserId();
   if (isGuest()) return lpAggregateLearning(lpDefaultProfile(), [], [], [], []);
   if (!force && _learningSnapshotCache && Date.now() - _learningSnapshotAt < 60000) return _learningSnapshotCache;
+  if (!force && typeof _learningSnapshotInFlight !== 'undefined' && _learningSnapshotInFlight &&
+      _learningSnapshotInFlight.owner === owner && _learningSnapshotInFlight.generation === generation &&
+      _learningSnapshotInFlight.request === _learningSnapshotRequest) {
+    return _learningSnapshotInFlight.promise;
+  }
   // Bound the complete read. The underlying request may finish after timeout;
   // active guards prevent that expired work from caching or syncing progress.
   const request = ++_learningSnapshotRequest;
@@ -2300,49 +2485,59 @@ async function dbLoadLearningSnapshot(force = false) {
       reject(new Error('Progress request timed out. Retry when you are online.'));
     },10000);
   });
-  try {
-    return await Promise.race([(async()=>{
-      const profile = await dbEnsureUserProfile();
-      checkCurrent();
-      // Capture receipts before cloud reads: replay may remove them while those
-      // reads are in flight. The receipt ID merge prevents double counting.
-      const pending = await window.MoraProgressOutbox?.pending(owner) || [];
-      checkCurrent();
-      const [sessionsRes, perfRes, answersRes, achRes, v2Res] = await Promise.all([
-        dbRun('learning sessions', () => _sb.from('quiz_sessions').select('*').eq('user_id', owner).order('completed_at', { ascending:false }).limit(5000)),
-        dbRun('learning performance', () => _sb.from('question_performance').select('subject, question_id, correct_count, incorrect_count').eq('user_id', owner).limit(20000)),
-        dbRun('learning answers', () => _sb.from('answer_history').select('subject, question_id, selected, correct, answered_at').eq('user_id', owner).order('answered_at', { ascending:false }).limit(25)),
-        dbRun('learning achievements', () => _sb.from('user_achievements').select('*').eq('user_id', owner)),
-        dbRun('learning V2 sessions', () => _sb.from('v2_quiz_sessions').select('operation_id,module_key,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at').eq('user_id', owner).order('completed_at',{ascending:false}).limit(5000))
-      ]);
-      checkCurrent();
-      const missingV2 = ['42P01','PGRST205'].includes(v2Res.error?.code);
-      if ([sessionsRes, perfRes, answersRes, achRes].some(result => result?.error) || (v2Res.error && !missingV2)) {
-        // Preserve the last confirmed snapshot and its age. Failed/partial reads
-        // are not evidence of zero progress and must not sync achievement changes.
-        throw new Error('Progress could not be loaded. Retry when you are online.');
+  const run = (async () => {
+    try {
+      return await Promise.race([(async()=>{
+        const profile = await dbEnsureUserProfile();
+        checkCurrent();
+        // Capture receipts before cloud reads: replay may remove them while those
+        // reads are in flight. The receipt ID merge prevents double counting.
+        const pending = await window.MoraProgressOutbox?.pending(owner) || [];
+        checkCurrent();
+        const [sessionsRes, perfRes, answersRes, achRes, v2Res] = await Promise.all([
+          dbRun('learning sessions', () => _sb.from('quiz_sessions').select('*').eq('user_id', owner).order('completed_at', { ascending:false }).limit(5000)),
+          dbRun('learning performance', () => _sb.from('question_performance').select('subject, question_id, correct_count, incorrect_count').eq('user_id', owner).limit(20000)),
+          dbRun('learning answers', () => _sb.from('answer_history').select('subject, question_id, selected, correct, answered_at').eq('user_id', owner).order('answered_at', { ascending:false }).limit(25)),
+          dbRun('learning achievements', () => _sb.from('user_achievements').select('*').eq('user_id', owner)),
+          dbRun('learning V2 sessions', () => _sb.from('v2_quiz_sessions').select('operation_id,module_key,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at').eq('user_id', owner).order('completed_at',{ascending:false}).limit(5000))
+        ]);
+        checkCurrent();
+        const missingV2 = ['42P01','PGRST205'].includes(v2Res.error?.code);
+        if ([sessionsRes, perfRes, answersRes, achRes].some(result => result?.error) || (v2Res.error && !missingV2)) {
+          // Preserve the last confirmed snapshot and its age. Failed/partial reads
+          // are not evidence of zero progress and must not sync achievement changes.
+          throw new Error('Progress could not be loaded. Retry when you are online.');
+        }
+        let sessions = lpMergeLearningSessions(sessionsRes.data || [], v2Res.data || [], pending, owner);
+        if(window.MoraRegrading)sessions=await window.MoraRegrading.overlay(sessions,owner);
+        checkCurrent();
+        const snap = lpAggregateLearning(profile, sessions, perfRes.data || [], answersRes.data || [], achRes.data || []);
+        // Presentation-only identities from the existing read, not session totals or new storage.
+        const localRegradeBlocked = typeof window !== 'undefined' && window.location?.protocol === 'http:' && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') && typeof SUPABASE_URL === 'string' && /^https:\/\//.test(SUPABASE_URL) && !/[?&]remoteContent=1(?:&|$)/.test(window.location.search || '');
+        const activePending = localRegradeBlocked ? pending.filter(op => op.type !== 'regrade_attempt') : pending;
+        snap.homePerformance = { rows: perfRes.data || [], complete: (perfRes.data || []).length < 20000,
+          pendingModules: [...new Set(activePending.map(op=>op.payload?.moduleKey||op.payload?.subject).filter(Boolean))],
+          publishedModules: [...new Set([...(v2Res.data || []).map(row=>row.module_key),
+            ...pending.filter(op=>op.type==='v2_session').map(op=>op.payload.moduleKey)])] };
+        checkCurrent();
+        _learningSnapshotCache = snap;
+        _learningSnapshotAt = Date.now();
+        if (typeof moraSwrWriteSnapshot === 'function') moraSwrWriteSnapshot(owner, snap);
+        dbSyncAchievements(snap).catch(() => {});
+        return snap;
+      })(),deadline]);
+    } finally {
+      active = false;
+      clearTimeout(timer);
+      if (typeof _learningSnapshotInFlight !== 'undefined' && _learningSnapshotInFlight?.request === request) {
+        _learningSnapshotInFlight = null;
       }
-      let sessions = lpMergeLearningSessions(sessionsRes.data || [], v2Res.data || [], pending, owner);
-      if(window.MoraRegrading)sessions=await window.MoraRegrading.overlay(sessions,owner);
-      checkCurrent();
-      const snap = lpAggregateLearning(profile, sessions, perfRes.data || [], answersRes.data || [], achRes.data || []);
-      // Presentation-only identities from the existing read, not session totals or new storage.
-      const localRegradeBlocked = typeof window !== 'undefined' && window.location?.protocol === 'http:' && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') && typeof SUPABASE_URL === 'string' && /^https:\/\//.test(SUPABASE_URL) && !/[?&]remoteContent=1(?:&|$)/.test(window.location.search || '');
-      const activePending = localRegradeBlocked ? pending.filter(op => op.type !== 'regrade_attempt') : pending;
-      snap.homePerformance = { rows: perfRes.data || [], complete: (perfRes.data || []).length < 20000,
-        pendingModules: [...new Set(activePending.map(op=>op.payload?.moduleKey||op.payload?.subject).filter(Boolean))],
-        publishedModules: [...new Set([...(v2Res.data || []).map(row=>row.module_key),
-          ...pending.filter(op=>op.type==='v2_session').map(op=>op.payload.moduleKey)])] };
-      checkCurrent();
-      _learningSnapshotCache = snap;
-      _learningSnapshotAt = Date.now();
-      dbSyncAchievements(snap).catch(() => {});
-      return snap;
-    })(),deadline]);
-  } finally {
-    active = false;
-    clearTimeout(timer);
+    }
+  })();
+  if (typeof _learningSnapshotInFlight !== 'undefined') {
+    _learningSnapshotInFlight = { owner, generation, request, promise: run };
   }
+  return run;
 }
 
 async function dbSyncAchievements(snapshot) {
@@ -2794,6 +2989,8 @@ function showAuthModal(mode = 'login', initialError = '', options = {}) {
             } catch { /* The university code is already consumed. Allow profile repair in Settings. */ }
             if (!ownsDialog()) return;
             _learningSnapshotCache = null;
+            if (typeof _learningSnapshotInFlight !== 'undefined') _learningSnapshotInFlight = null;
+            if (typeof moraSwrClearOwner === 'function') moraSwrClearOwner(authUser?.id);
             activateAccount();
             if (!nameSaved) showAuthToast('Email verified. Check your display name in Settings.', 'neutral');
             else showAuthToast('Account ready!', 'success');

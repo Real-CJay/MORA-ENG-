@@ -10737,6 +10737,7 @@ bootAuth().catch(() => {
     accountGeneration:()=>authGeneration, navigationGeneration:()=>_navigationEpoch,
     isBusy:()=>isActiveQuizScreen(),
     onChange:()=>{
+      publishedContentTransport.clearCache?.();
       if(!_routerReady)return;
       if(state.screen==='subjectHome'){
         hydrateSubjectHomePlacement({triggerCatalog:true,syncUrl:true});
@@ -10786,32 +10787,73 @@ window.addEventListener?.('mora-progress-queued',()=>{
 });
 let _remoteAttemptRequest=0;
 async function publishedContentTransport(action,req) {
-  const controller=new AbortController();let timer;
-  try{return await Promise.race([(async()=>{
-    if(typeof window._devV2Transport==='function')return window._devV2Transport(action,req);
-    if(window.location?.protocol==='http:'&&(window.location.hostname==='127.0.0.1'||window.location.hostname==='localhost')&&
-      typeof SUPABASE_URL==='string'&&/^https:\/\//.test(SUPABASE_URL)&&/[?&]remoteContent=0(?:&|$)/.test(window.location.search||'')){
-      throw Error('PUBLISHED_CONTENT_UNAVAILABLE');
+  if(typeof window._devV2Transport==='function'){
+    let timer;
+    try{return await Promise.race([
+      (async()=>window._devV2Transport(action,req))(),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('PUBLISHED_CONTENT_TIMEOUT')),30000);})
+    ]);}finally{clearTimeout(timer);}
+  }
+  if(window.location?.protocol==='http:'&&(window.location.hostname==='127.0.0.1'||window.location.hostname==='localhost')&&
+    typeof SUPABASE_URL==='string'&&/^https:\/\//.test(SUPABASE_URL)&&/[?&]remoteContent=0(?:&|$)/.test(window.location.search||'')){
+    throw Error('PUBLISHED_CONTENT_UNAVAILABLE');
+  }
+  const url=new URL(SUPABASE_URL+'/functions/v1/content-delivery');
+  url.searchParams.set('action',action);
+  for(const [key,value] of Object.entries(req)){
+    if(key==='moduleKey'||value==null)continue;
+    url.searchParams.set(key==='packId'||key==='assetId'?'itemId':key,value);
+  }
+  const cacheKey=url.toString();
+  const isJson=action==='head'||action==='list'||action==='version';
+  const inFlight=publishedContentTransport._inFlight||(publishedContentTransport._inFlight=new Map());
+  const listCache=publishedContentTransport._listCache||(publishedContentTransport._listCache=new Map());
+  if(action==='list'){
+    const cached=listCache.get(cacheKey);
+    if(cached&&Date.now()-cached.at<45000){
+      return typeof structuredClone==='function'?structuredClone(cached.data):JSON.parse(JSON.stringify(cached.data));
     }
-    const url=new URL(SUPABASE_URL+'/functions/v1/content-delivery');
-    url.searchParams.set('action',action);
-    for(const [key,value] of Object.entries(req)){
-      if(key==='moduleKey'||value==null)continue;
-      url.searchParams.set(key==='packId'||key==='assetId'?'itemId':key,value);
-    }
-    const response=await fetch(url.toString(),{signal:controller.signal});
-    if(!response.ok)throw Error('PUBLISHED_CONTENT_UNAVAILABLE');
-    return action==='head'||action==='list'||action==='version'?response.json():new Uint8Array(await response.arrayBuffer());
-  })(),new Promise((_,reject)=>{
-    // Include response-body reads; headers arriving alone do not finish delivery.
-    timer=setTimeout(()=>{reject(Error('PUBLISHED_CONTENT_TIMEOUT'));controller.abort();},30000);
-  })]);}finally{clearTimeout(timer);}
+    if(cached)listCache.delete(cacheKey);
+  }
+  let entry=inFlight.get(cacheKey);
+  if(!entry){
+    const controller=new AbortController();let timer;
+    const promise=Promise.race([(async()=>{
+      const response=await fetch(cacheKey,{signal:controller.signal});
+      if(!response.ok)throw Error('PUBLISHED_CONTENT_UNAVAILABLE');
+      const payload=isJson?await response.json():new Uint8Array(await response.arrayBuffer());
+      if(action==='list'){
+        if(listCache.size>=100){
+          const oldest=listCache.keys().next().value;
+          if(oldest!==undefined)listCache.delete(oldest);
+        }
+        listCache.set(cacheKey,{at:Date.now(),data:payload});
+      }
+      return payload;
+    })(),new Promise((_,reject)=>{
+      // Include response-body reads; headers arriving alone do not finish delivery.
+      timer=setTimeout(()=>{reject(Error('PUBLISHED_CONTENT_TIMEOUT'));controller.abort();},30000);
+    })]).finally(()=>{
+      clearTimeout(timer);
+      if(inFlight.get(cacheKey)===entry)inFlight.delete(cacheKey);
+    });
+    entry={promise,waiters:0};
+    inFlight.set(cacheKey,entry);
+  }
+  entry.waiters++;
+  const result=await entry.promise;
+  const needsClone=action==='list'||entry.waiters>1;
+  if(!needsClone)return result;
+  if(isJson)return typeof structuredClone==='function'?structuredClone(result):JSON.parse(JSON.stringify(result));
+  return result instanceof Uint8Array?result.slice():new Uint8Array(result);
 }
 window.MoraPublishedContentTransport=publishedContentTransport;
+publishedContentTransport.clearCache=()=>{publishedContentTransport._listCache?.clear();};
 
 async function loadRemoteCatalog(retryFailed = false) {
   const route=state.curriculumRoute,key=state.currentSubject;
   if(!route?.placementId)return;
+  if(retryFailed)publishedContentTransport.clearCache?.();
   const catalogRevision=window.MoraCurriculum?.getStatus?.()?.revision;
   const serial=++_remoteCatalogRequest,generation=authGeneration,navigation=_navigationEpoch;
   const current=()=>serial===_remoteCatalogRequest&&generation===authGeneration&&
@@ -10874,9 +10916,16 @@ async function loadRemoteCatalog(retryFailed = false) {
             continue;
           }
           try{
-            const verified=await window.MoraPublishedContent.loadVersion({moduleKey:key,
-              placementId:route.placementId,bucket:item.bucket,entryId:item.id},item.versionId,publishedContentTransport);
-            try{Object.assign(item,window.MoraPublishedMenu.summarize(verified));}finally{verified.release();}
+            const scope={project:typeof SUPABASE_URL==='undefined'?undefined:SUPABASE_URL,moduleKey:key,
+              placementId:route.placementId,bucket:item.bucket,entryId:item.id};
+            if(typeof window.MoraPublishedMenu?.loadVersionSummary==='function'){
+              const summary=await window.MoraPublishedMenu.loadVersionSummary(scope,item.versionId,publishedContentTransport);
+              item.questionCount=summary.questionCount;
+              item.questionIndex=summary.questionIndex;
+            }else{
+              const verified=await window.MoraPublishedContent.loadVersion(scope,item.versionId,publishedContentTransport);
+              try{Object.assign(item,window.MoraPublishedMenu.summarize(verified));}finally{verified.release();}
+            }
           }catch(_){failed.push(item);}
         }
       }));

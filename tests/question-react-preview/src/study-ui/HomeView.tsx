@@ -68,6 +68,7 @@ export interface HomeViewProps {
   initialTopicScrollKey?: string;
   onTopicScrollChange?: (moduleKey: string, topicKey: string) => void;
   onSelectModule: (key: string) => void;
+  onPrefetchModule?: (key: string) => void;
   onSelectTopic: (moduleKey: string, topicKey: string) => void;
   onPractice: (moduleKey: string) => void;
   onRoute: (route: string) => void;
@@ -225,6 +226,7 @@ function CarouselModuleButton(props: {
   onPointerEnter: (event: PointerEvent<HTMLButtonElement>) => void;
   onPointerLeave: () => void;
   onPointerCancel: () => void;
+  onFocus: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
   onSelect: () => void;
 }) {
@@ -246,6 +248,7 @@ function CarouselModuleButton(props: {
       onPointerEnter={props.onPointerEnter}
       onPointerLeave={props.onPointerLeave}
       onPointerCancel={props.onPointerCancel}
+      onFocus={props.onFocus}
       onKeyDown={props.onKeyDown}
       onClick={props.onSelect}
       dangerouslySetInnerHTML={htmlProp}
@@ -279,6 +282,7 @@ export function HomeView(props: HomeViewProps) {
     initialTopicScrollKey,
     onTopicScrollChange,
     onSelectModule,
+    onPrefetchModule,
     onSelectTopic,
     onPractice,
     onRoute,
@@ -303,6 +307,20 @@ export function HomeView(props: HomeViewProps) {
   const topicWidthRef = useRef<number>(0);
   const lastTopicModuleRef = useRef<string>('');
   const lastTopicChoiceRef = useRef<string>('');
+  const prefetchTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => { window.clearTimeout(prefetchTimerRef.current); }, []);
+
+  const scheduleModulePrefetch = (key: string) => {
+    if (!onPrefetchModule || !key || key === selectedKey) return;
+    window.clearTimeout(prefetchTimerRef.current);
+    prefetchTimerRef.current = window.setTimeout(() => {
+      onPrefetchModule(key);
+    }, 60);
+  };
+  const cancelModulePrefetch = () => {
+    window.clearTimeout(prefetchTimerRef.current);
+  };
 
   const selectedModule = modules.find(m => m.key === selectedKey) ?? null;
   const selectedIndex = selectedModule ? modules.indexOf(selectedModule) : -1;
@@ -980,9 +998,23 @@ export function HomeView(props: HomeViewProps) {
                     offset={offset}
                     btnStyle={btnStyle}
                     hovered={hoveredModule === m.key}
-                    onPointerEnter={pointerEnter(setHoveredModule, m.key)}
-                    onPointerLeave={() => setHoveredModule(cur => (cur === m.key ? null : cur))}
-                    onPointerCancel={() => setHoveredModule(cur => (cur === m.key ? null : cur))}
+                    onPointerEnter={event => {
+                      if (event.pointerType !== 'touch') {
+                        setHoveredModule(m.key);
+                        if (distance <= 2 && m.key !== selectedKey) scheduleModulePrefetch(m.key);
+                      }
+                    }}
+                    onPointerLeave={() => {
+                      cancelModulePrefetch();
+                      setHoveredModule(cur => (cur === m.key ? null : cur));
+                    }}
+                    onPointerCancel={() => {
+                      cancelModulePrefetch();
+                      setHoveredModule(cur => (cur === m.key ? null : cur));
+                    }}
+                    onFocus={() => {
+                      if (distance <= 2 && m.key !== selectedKey) onPrefetchModule?.(m.key);
+                    }}
                     onKeyDown={handleModuleKeyDown}
                     onSelect={() => onSelectModule(m.key)}
                   />

@@ -165,3 +165,40 @@ test('production mascot assets retain pinned hashes and include the approved pla
   const sw=fs.readFileSync('service-worker.js','utf8');
   for(const clip of ['one-tap','one-tap-cute','thinking-120','wrong-answer'])assert.ok(!sw.includes('/assets/mascot/v1/'+clip+'.json'),'Reactions must load on demand');
 });
+
+test('Stage 3a: Home avoids eager all-module prefetch, prefetches on hover/focus intent, and hydrates owner-scoped SWR safely',async()=>{
+ const f=fixture();try{
+  const started=[];
+  f.data={...f.data,modules:f.data.modules.map(m=>({...m,inventoryLoaded:false,detailReady:false,coverage:null,questionCount:null})),
+   loadModule:module=>{started.push(module.key);return Promise.resolve({...module,inventoryLoaded:true,detailReady:true,coverage:{attempted:1,total:4,percent:25}});}};
+  f.paint();await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(started,['math'],'Home must only load the selected module on mount and never eagerly prefetch all other modules');
+  const fluidBtn=f.c.document.querySelector('[data-home-module="fluid"]');
+  fluidBtn.dispatchEvent(new f.dom.window.Event('focus',{bubbles:false}));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(started,['math','fluid'],'Focusing another module button must prefetch only that target module');
+
+  // Owner-scoped SWR hydrates verified details on reload and rejects other accounts or mismatched revisions
+  const store=new Map();
+  f.c.getUserId=()=> 'student-swr';
+  f.c.window.MoraCurriculum={getStatus:()=>({revision:'rev-1'})};
+  f.c.window.MoraSWRCache={
+   read:(kind,owner)=>store.get(owner+':'+kind)||null,
+   write:(kind,owner,data)=>{store.set(owner+':'+kind,{data});return true;}
+  };
+  f.data={...f.data,ownerKey:'[1,"student-swr",true]',modules:f.data.modules.map(m=>({...m,inventoryLoaded:false,detailReady:false,coverage:null,questionCount:null})),
+   loadModule:module=>Promise.resolve({...module,inventoryLoaded:true,detailReady:true,coverage:{attempted:3,total:6,percent:50}})};
+  f.paint();await new Promise(resolve=>setImmediate(resolve));await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(store.has('student-swr:home-details'),'Verified Home module detail must persist to owner-scoped SWR');
+  // Simulate reload (new ownerKey with same userId, slow loadModule that never resolves immediately)
+  f.data={...f.data,ownerKey:'[2,"student-swr",true]',modules:f.data.modules.map(m=>({...m,inventoryLoaded:false,detailReady:false,coverage:null,questionCount:null})),
+   loadModule:()=>new Promise(()=>{})};
+  f.paint();
+  assert.match(f.c.document.querySelector('.home-coverage strong').textContent,/3 \/ 6/,'Returning student sees cached SWR progress immediately while background refresh runs');
+  // Cross-account switch must never read student-swr cache
+  f.c.getUserId=()=> 'other-student';
+  f.data={...f.data,ownerKey:'[3,"other-student",true]'};
+  f.paint();
+  assert.equal(f.c.document.querySelector('.home-coverage strong')?.textContent.includes('3 / 6')||false,false,'Different account must never inherit previous account SWR cache');
+ }finally{f.dom.window.close();}
+});
