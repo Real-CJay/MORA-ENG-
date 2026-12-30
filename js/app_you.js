@@ -59,7 +59,9 @@
     const localBlocked = window.location?.protocol === 'http:' && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') &&
       typeof SUPABASE_URL === 'string' && /^https:\/\//.test(SUPABASE_URL) && /[?&]remoteContent=0(?:&|$)/.test(window.location.search || '');
     if (!authored?.units?.length && !authored?.papers?.length || (localBlocked && bundled)) return { subject: bundled, entries, texts, authored, location, complete };
-    const groups = await Promise.all(buckets.map(bucket => publishedContentTransport('list', { placementId: location.placementId, bucket })));
+    const groups = typeof publishedContentTransport.listPlacement === 'function'
+      ? await publishedContentTransport.listPlacement(location.placementId, buckets)
+      : await Promise.all(buckets.map(bucket => publishedContentTransport('list', { placementId: location.placementId, bucket })));
     current();
     const allowed = new Map(buckets.map(bucket => [bucket, new Map((bucket === 'pastPaper' ? authored.papers : authored.units).map(row => [row.id, row.label]))]));
     for (const [i, group] of groups.entries()) {

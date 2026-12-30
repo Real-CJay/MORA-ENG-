@@ -1105,3 +1105,65 @@ test('Stage 3a: MoraSWRCache enforces owner/project isolation, midnight streak r
  swr.clearAll();
  assert.equal(store.size,0);
 });
+
+test('Stage 3b: dbLoadLearningSnapshot uses single-RPC bundle when available and falls back seamlessly on PGRST202',async()=>{
+ // 1. RPC available -> zero table queries, single RPC read
+ const f=learningHarness();
+ let rpcCalls=0;
+ f.c._sb.rpc=async name=>{
+  assert.equal(name,'get_learning_snapshot_bundle');
+  rpcCalls++;
+  return {data:{
+   sessions:[{subject:'math',app_mode:'practice',score:4,total:5,time_taken:25,completed_at:new Date().toISOString()}],
+   performance:[{subject:'math',question_id:'q1',correct_count:1,incorrect_count:0}],
+   recentAnswers:[],achievements:[],
+   v2Sessions:[{operation_id:'op-v2',module_key:'cs',app_mode:'practice',client_automatic_correct:2,client_automatic_total:2,manual_total:0,manual_completed:0,time_taken:15,completed_at:new Date().toISOString()}]
+  }};
+ };
+ const snap=await f.c.dbLoadLearningSnapshot();
+ assert.equal(rpcCalls,1);
+ assert.equal(f.calls.length,0,'RPC path must not run legacy 5-table scans');
+ assert.equal(snap.totals.totalQuizzes,2);
+ assert.deepEqual(Array.from(snap.homePerformance.publishedModules),['cs']);
+
+ // 2. Unapplied RPC (PGRST202) -> falls back transparently to existing 5-table reads
+ const f2=learningHarness();
+ let fallbackRpcCalls=0;
+ f2.c._sb.rpc=async()=>{fallbackRpcCalls++;return {error:{code:'PGRST202',message:'Could not find function'}};};
+ const snap2=await f2.c.dbLoadLearningSnapshot();
+ assert.equal(fallbackRpcCalls,1);
+ assert.ok(f2.calls.includes('quiz_sessions'),'PGRST202 must fall back to legacy 5-table reads');
+ assert.equal(snap2.totals.totalQuizzes,1);
+});
+
+test('Stage 3b: publishedContentTransport.listPlacement uses listAll in 1 request and falls back to 4 list calls on HTTP 400',async()=>{
+ const urls=[];
+ const makeCtx=(listAllStatus=200)=>{
+  const c={URL,Uint8Array,AbortController,setTimeout,clearTimeout,window:{},SUPABASE_URL:'https://synthetic.invalid',
+   sessionStorage:{getItem:()=>null,setItem(){}},
+   fetch:async url=>{
+    const u=new URL(url);urls.push(u.searchParams.get('action')+':'+(u.searchParams.get('bucket')||''));
+    if(u.searchParams.get('action')==='listAll'){
+     if(listAllStatus!==200)return {ok:false,status:listAllStatus,json:async()=>({error:'DELIVERY_INVALID_INPUT'})};
+     return {ok:true,status:200,json:async()=>({placementId:'p1',moduleKey:'math',buckets:{
+      pastUnit:[{entryId:'u1',bucket:'pastUnit',versionId:'v1',revision:1}],pastPaper:[],targetNormal:[],targetHard:[]}})};
+    }
+    const b=u.searchParams.get('bucket');
+    return {ok:true,status:200,json:async()=>({placementId:'p1',moduleKey:'math',entries:b==='pastUnit'?[{entryId:'u1',bucket:'pastUnit',versionId:'v1',revision:1}]:[]})};
+   }};
+  vm.createContext(c);
+  vm.runInContext(section(app,'let _remoteAttemptRequest=0;','async function loadRemoteCatalog('),c);
+  return c;
+ };
+ const buckets=['pastUnit','pastPaper','targetNormal','targetHard'];
+ const c1=makeCtx(200);
+ const g1=await c1.publishedContentTransport.listPlacement('p1',buckets);
+ assert.deepEqual(urls,['listAll:'],'listPlacement must make 1 listAll request when supported');
+ assert.equal(g1[0].entries[0].entryId,'u1');
+ assert.equal(g1[1].entries.length,0);
+ urls.length=0;
+ const c2=makeCtx(400);
+ const g2=await c2.publishedContentTransport.listPlacement('p1',buckets);
+ assert.deepEqual(urls,['listAll:','list:pastUnit','list:pastPaper','list:targetNormal','list:targetHard'],'HTTP 400 on listAll must fall back cleanly to 4 bucket lists');
+ assert.equal(g2[0].entries[0].entryId,'u1');
+});

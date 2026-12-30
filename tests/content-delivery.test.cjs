@@ -267,3 +267,46 @@ test('historical head verifies the exact earlier published version after a newer
   assert.equal((await get('manifest',{versionId:firstVersion})).status,404);
   await f.db.exec("update public.curriculum_placements set module_id='math' where id='sem1_math'");
 });
+
+test('Stage 3b: listAll returns all four published free buckets in one verified query and rejects malformed inputs or unpublished chains', async () => {
+  const reqUrl = new URL('https://example.test/delivery');
+  reqUrl.searchParams.set('action', 'listAll');
+  reqUrl.searchParams.set('placementId', scope.placementId);
+  const res = await deliveryHandler(new Request(reqUrl, { method: 'GET', headers: { origin: 'https://example.test' } }));
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cache-control'), 'public, max-age=60, stale-while-revalidate=300');
+  const body = await res.json();
+  assert.equal(body.placementId, scope.placementId);
+  assert.equal(body.moduleKey, 'math');
+  assert.equal(body.buckets.pastUnit.length, 1);
+  assert.equal(body.buckets.pastUnit[0].entryId, scope.entryId);
+  assert.deepEqual(body.buckets.pastPaper, []);
+  assert.deepEqual(body.buckets.targetNormal, []);
+  assert.deepEqual(body.buckets.targetHard, []);
+
+  // Reject unexpected extra query params on listAll
+  for (const [k, v] of [['bucket', 'pastUnit'], ['entryId', scope.entryId], ['versionId', publishedVersionId], ['itemId', 'p1']]) {
+    const bad = new URL(reqUrl);
+    bad.searchParams.set(k, v);
+    const badRes = await deliveryHandler(new Request(bad, { method: 'GET', headers: { origin: 'https://example.test' } }));
+    assert.equal(badRes.status, 400, `listAll must reject extra param ${k}`);
+    assert.equal((await badRes.json()).error, 'DELIVERY_INVALID_INPUT');
+  }
+
+  // Reject disallowed origin
+  const denied = await deliveryHandler(new Request(reqUrl, { method: 'GET', headers: { origin: 'https://evil.test' } }));
+  assert.equal(denied.status, 403);
+
+  // Unpublished semester hides placement from listAll identically to list
+  await f.db.exec("update public.curriculum_semesters set status='archived' where id='sem1'");
+  const hidden = await deliveryHandler(new Request(reqUrl, { method: 'GET', headers: { origin: 'https://example.test' } }));
+  assert.equal(hidden.status, 404);
+  await f.db.exec("update public.curriculum_semesters set status='published' where id='sem1'");
+
+  // Verify anon & authenticated still cannot invoke content_delivery_resolve directly
+  for (const role of ['anon', 'authenticated']) {
+    await f.db.exec(`set role ${role}`);
+    await assert.rejects(f.db.query("select public.content_delivery_resolve('sem1_math', null, null, 'listAll', null, null)"), /permission denied/);
+    await f.db.exec('reset role');
+  }
+});

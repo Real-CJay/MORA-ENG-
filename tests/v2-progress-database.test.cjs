@@ -15,7 +15,7 @@ test('V2 receipts save private personal history without touching public rankings
       grant usage on schema auth to authenticated;
       create table public.answer_history(user_id uuid, subject text, question_id text, selected integer, correct boolean, answered_at timestamptz, primary key(user_id,subject,question_id));
       create table public.question_performance(user_id uuid, subject text, question_id text, correct_count int, incorrect_count int, primary key(user_id,question_id));
-      create table public.quiz_sessions(id uuid default gen_random_uuid(), user_id uuid, subject text, app_mode text, score int, total int, time_taken int, countdown_limit int, completed_at timestamptz);`);
+      create table public.quiz_sessions(id uuid default gen_random_uuid(), user_id uuid, subject text, app_mode text, score int, total int, time_taken int, countdown_limit int, completed_at timestamptz, progress_operation_id uuid);`);
     await db.exec(migration('_progress_receipts_and_rate_limits.sql'));
     await db.exec(migration('_v2_personal_progress.sql'));
     await db.query('insert into auth.users values ($1),($2)',[a,b]);
@@ -72,5 +72,75 @@ test('V2 receipts save private personal history without touching public rankings
     await assert.rejects(save(op),/permission denied/);
     await assert.rejects(db.query('select mora_private.save_v2_progress_operation($1::jsonb)',[JSON.stringify(op)]),/permission denied/);
     await assert.rejects(db.query('select * from public.v2_answer_history'),/permission denied/);
+  }finally{await db.close();}
+});
+
+test('Stage 3b: get_learning_snapshot_bundle enforces SECURITY INVOKER RLS isolation, denies anon, and creates hot composite indexes',async()=>{
+  const db=new PGlite(),a=randomUUID(),b=randomUUID();
+  try{
+    await db.exec(`create role anon; create role authenticated; create role service_role;
+      create schema auth; create table auth.users(id uuid primary key);
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      grant usage on schema auth to authenticated;
+      create table public.answer_history(user_id uuid, subject text, question_id text, selected integer, correct boolean, answered_at timestamptz, primary key(user_id,subject,question_id));
+      create table public.question_performance(user_id uuid, subject text, question_id text, correct_count int, incorrect_count int, primary key(user_id,question_id));
+      create table public.quiz_sessions(id uuid default gen_random_uuid(), user_id uuid, subject text, app_mode text, score int, total int, time_taken int, countdown_limit int, completed_at timestamptz, progress_operation_id uuid);
+      create table public.user_achievements(user_id uuid, achievement_id text, progress numeric, unlocked_at timestamptz, primary key(user_id,achievement_id));
+      create table public.user_flags(user_id uuid, subject text, question_id text, primary key(user_id,question_id));
+      alter table public.answer_history enable row level security;
+      alter table public.question_performance enable row level security;
+      alter table public.quiz_sessions enable row level security;
+      alter table public.user_achievements enable row level security;
+      grant select on public.answer_history, public.question_performance, public.quiz_sessions, public.user_achievements to authenticated;
+      create policy ah_own on public.answer_history for select to authenticated using (user_id = (select auth.uid()));
+      create policy qp_own on public.question_performance for select to authenticated using (user_id = (select auth.uid()));
+      create policy qs_own on public.quiz_sessions for select to authenticated using (user_id = (select auth.uid()));
+      create policy ua_own on public.user_achievements for select to authenticated using (user_id = (select auth.uid()));`);
+    await db.exec(migration('_progress_receipts_and_rate_limits.sql'));
+    await db.exec(migration('_v2_personal_progress.sql'));
+    await db.exec(migration('_learning_snapshot_rpc_and_indexes.sql'));
+    await db.query('insert into auth.users values ($1),($2)',[a,b]);
+    const opA=randomUUID(),opB=randomUUID();
+    await db.query("insert into public.quiz_sessions(user_id,subject,app_mode,score,total,time_taken,completed_at,progress_operation_id) values ($1,'math','practice',4,5,30,now(),$2),($3,'fluid','exam',2,4,60,now(),$4)",[a,opA,b,opB]);
+    await db.query("insert into public.question_performance(user_id,subject,question_id,correct_count,incorrect_count) values ($1,'math','q1',2,0),($2,'fluid','q2',0,1)",[a,b]);
+    await db.query("insert into public.answer_history(user_id,subject,question_id,selected,correct,answered_at) values ($1,'math','q1',1,true,now()),($2,'fluid','q2',0,false,now())",[a,b]);
+    await db.query("insert into public.user_achievements(user_id,achievement_id,progress,unlocked_at) values ($1,'first_quiz',100,now()),($2,'streak3',50,null)",[a,b]);
+    await db.query("insert into public.v2_quiz_sessions(operation_id,user_id,module_key,content_version_id,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at) values ($1,$2,'cs','v1','practice',3,4,0,0,40,now()),($3,$4,'math','v2','exam',1,2,0,0,20,now())",[randomUUID(),a,randomUUID(),b]);
+
+    // Verify indexes exist
+    const idxNames=(await db.query("select indexname from pg_indexes where schemaname='public' and indexname like 'idx_%'")).rows.map(r=>r.indexname);
+    for(const expected of ['idx_quiz_sessions_user_completed','idx_answer_history_user_answered','idx_user_flags_user_subject','idx_v2_answer_history_user_module_answered','idx_v2_quiz_sessions_user_module_completed']){
+      assert.ok(idxNames.includes(expected),`missing index ${expected}`);
+    }
+
+    // Authenticated user A sees ONLY A's data (including progress_operation_id)
+    await db.exec('set role authenticated');
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[a]);
+    const resA=(await db.query('select public.get_learning_snapshot_bundle() as bundle')).rows[0].bundle;
+    assert.equal(resA.sessions.length,1);
+    assert.equal(resA.sessions[0].subject,'math');
+    assert.equal(resA.sessions[0].progress_operation_id,opA);
+    assert.equal(resA.performance.length,1);
+    assert.equal(resA.performance[0].question_id,'q1');
+    assert.equal(resA.recentAnswers.length,1);
+    assert.equal(resA.achievements.length,1);
+    assert.equal(resA.achievements[0].achievement_id,'first_quiz');
+    assert.equal(resA.v2Sessions.length,1);
+    assert.equal(resA.v2Sessions[0].module_key,'cs');
+
+    // Authenticated user B sees ONLY B's data
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[b]);
+    const resB=(await db.query('select public.get_learning_snapshot_bundle() as bundle')).rows[0].bundle;
+    assert.equal(resB.sessions.length,1);
+    assert.equal(resB.sessions[0].subject,'fluid');
+    assert.equal(resB.v2Sessions[0].module_key,'math');
+
+    // Missing auth.uid() raises 42501 SIGN_IN_REQUIRED
+    await db.query("select set_config('request.jwt.claim.sub','',false)");
+    await assert.rejects(db.query('select public.get_learning_snapshot_bundle()'),/SIGN_IN_REQUIRED/);
+
+    // Anon is denied EXECUTE permission
+    await db.exec('set role anon');
+    await assert.rejects(db.query('select public.get_learning_snapshot_bundle()'),/permission denied/);
   }finally{await db.close();}
 });

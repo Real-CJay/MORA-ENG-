@@ -10805,10 +10805,10 @@ async function publishedContentTransport(action,req) {
     url.searchParams.set(key==='packId'||key==='assetId'?'itemId':key,value);
   }
   const cacheKey=url.toString();
-  const isJson=action==='head'||action==='list'||action==='version';
+  const isJson=action==='head'||action==='list'||action==='listAll'||action==='version';
   const inFlight=publishedContentTransport._inFlight||(publishedContentTransport._inFlight=new Map());
   const listCache=publishedContentTransport._listCache||(publishedContentTransport._listCache=new Map());
-  if(action==='list'){
+  if(action==='list'||action==='listAll'){
     const cached=listCache.get(cacheKey);
     if(cached&&Date.now()-cached.at<45000){
       return typeof structuredClone==='function'?structuredClone(cached.data):JSON.parse(JSON.stringify(cached.data));
@@ -10820,9 +10820,9 @@ async function publishedContentTransport(action,req) {
     const controller=new AbortController();let timer;
     const promise=Promise.race([(async()=>{
       const response=await fetch(cacheKey,{signal:controller.signal});
-      if(!response.ok)throw Error('PUBLISHED_CONTENT_UNAVAILABLE');
+      if(!response.ok){const err=Error('PUBLISHED_CONTENT_UNAVAILABLE');err.status=response.status;throw err;}
       const payload=isJson?await response.json():new Uint8Array(await response.arrayBuffer());
-      if(action==='list'){
+      if(action==='list'||action==='listAll'){
         if(listCache.size>=100){
           const oldest=listCache.keys().next().value;
           if(oldest!==undefined)listCache.delete(oldest);
@@ -10842,13 +10842,48 @@ async function publishedContentTransport(action,req) {
   }
   entry.waiters++;
   const result=await entry.promise;
-  const needsClone=action==='list'||entry.waiters>1;
+  const needsClone=action==='list'||action==='listAll'||entry.waiters>1;
   if(!needsClone)return result;
   if(isJson)return typeof structuredClone==='function'?structuredClone(result):JSON.parse(JSON.stringify(result));
   return result instanceof Uint8Array?result.slice():new Uint8Array(result);
 }
 window.MoraPublishedContentTransport=publishedContentTransport;
 publishedContentTransport.clearCache=()=>{publishedContentTransport._listCache?.clear();};
+publishedContentTransport.listPlacement=async(placementId,buckets)=>{
+  const listEach=()=>Promise.all(buckets.map(bucket=>publishedContentTransport('list',{placementId,bucket})));
+  if(typeof window._devV2Transport==='function')return listEach();
+  const flagKey=typeof SUPABASE_URL==='string'&&SUPABASE_URL&&typeof sessionStorage!=='undefined'
+    ?'mora_unapplied_list_all_v1:'+SUPABASE_URL:'';
+  let unapplied=false;
+  if(flagKey){try{unapplied=sessionStorage.getItem(flagKey)==='1';}catch(_){}}
+  if(unapplied)return listEach();
+  try{
+    const all=await publishedContentTransport('listAll',{placementId});
+    if(all?.placementId!==placementId||typeof all?.moduleKey!=='string'||!all?.buckets||typeof all.buckets!=='object'){
+      throw Error('INVALID_PUBLISHED_LIST');
+    }
+    const listCache=publishedContentTransport._listCache;
+    const now=Date.now();
+    return buckets.map(bucket=>{
+      const group={placementId:all.placementId,moduleKey:all.moduleKey,
+        entries:Array.isArray(all.buckets[bucket])?all.buckets[bucket]:[]};
+      if(listCache&&typeof SUPABASE_URL==='string'){
+        try{
+          const u=new URL(SUPABASE_URL+'/functions/v1/content-delivery');
+          u.searchParams.set('action','list');u.searchParams.set('placementId',placementId);u.searchParams.set('bucket',bucket);
+          listCache.set(u.toString(),{at:now,data:group});
+        }catch(_){}
+      }
+      return group;
+    });
+  }catch(error){
+    if(error?.status===400){
+      if(flagKey){try{sessionStorage.setItem(flagKey,'1');}catch(_){}}
+      return listEach();
+    }
+    throw error;
+  }
+};
 
 async function loadRemoteCatalog(retryFailed = false) {
   const route=state.curriculumRoute,key=state.currentSubject;
@@ -10876,10 +10911,17 @@ async function loadRemoteCatalog(retryFailed = false) {
       pastPaper:new Map(authored.papers.map(row=>[row.id,row.label]))};
     const buckets=window.MoraPublishedMenu?.buckets||['pastUnit','pastPaper'];
     const failed=[];
-    const groups=await Promise.all(buckets.map(async bucket=>{
-      try{return await publishedContentTransport('list',{placementId:route.placementId,bucket});}
-      catch(_){failed.push({bucket,label:bucket});return null;}
-    }));
+    let groups=null;
+    if(typeof publishedContentTransport.listPlacement==='function'&&typeof window._devV2Transport!=='function'){
+      try{groups=await publishedContentTransport.listPlacement(route.placementId,buckets);}
+      catch(_){groups=null;}
+    }
+    if(!groups){
+      groups=await Promise.all(buckets.map(async bucket=>{
+        try{return await publishedContentTransport('list',{placementId:route.placementId,bucket});}
+        catch(_){failed.push({bucket,label:bucket});return null;}
+      }));
+    }
     if(groups.every(group=>!group))throw Error('CATALOG_UNAVAILABLE');
     if(!current())return;
     const entries=[];

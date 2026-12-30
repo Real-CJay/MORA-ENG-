@@ -23,7 +23,9 @@
    if(!authored.units.length&&!authored.papers.length)continue;
    const buckets=window.MoraPublishedMenu.buckets;
    let groups;
-   try{groups=await Promise.all(buckets.map(bucket=>publishedContentTransport('list',{placementId:placement.placementId,bucket})));}
+   try{groups=typeof publishedContentTransport.listPlacement==='function'
+    ?await publishedContentTransport.listPlacement(placement.placementId,buckets)
+    :await Promise.all(buckets.map(bucket=>publishedContentTransport('list',{placementId:placement.placementId,bucket})));}
    catch(error){
     const localBlocked=typeof window!=='undefined'&&window.location?.protocol==='http:'&&(window.location.hostname==='127.0.0.1'||window.location.hostname==='localhost')&&typeof SUPABASE_URL==='string'&&/^https:\/\//.test(SUPABASE_URL)&&/[?&]remoteContent=0(?:&|$)/.test(window.location.search||'');
     if(localBlocked&&subject){

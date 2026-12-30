@@ -42,6 +42,8 @@ async function fixture({validateImage,scoped=false,identityMigration=true,allowV
   await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20260924163708_private_v2_draft_identity.sql'),'utf8'));
   if(scoped)await db.exec(fs.readFileSync(path.join(__dirname,
     '../supabase/migrations/20260926091144_content_delivery_historical_version_head.sql'),'utf8'));
+  if(scoped)await db.exec(fs.readFileSync(path.join(__dirname,
+    '../supabase/migrations/20261230160100_content_delivery_list_all.sql'),'utf8'));
   if(identityMigration)await db.exec(fs.readFileSync(path.join(__dirname,
     '../supabase/migrations/20260926132426_published_question_identity_registry.sql'),'utf8'));
   if(identityMigration)await db.exec(fs.readFileSync(path.join(__dirname,

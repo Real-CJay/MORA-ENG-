@@ -2494,30 +2494,59 @@ async function dbLoadLearningSnapshot(force = false) {
         // reads are in flight. The receipt ID merge prevents double counting.
         const pending = await window.MoraProgressOutbox?.pending(owner) || [];
         checkCurrent();
-        const [sessionsRes, perfRes, answersRes, achRes, v2Res] = await Promise.all([
-          dbRun('learning sessions', () => _sb.from('quiz_sessions').select('*').eq('user_id', owner).order('completed_at', { ascending:false }).limit(5000)),
-          dbRun('learning performance', () => _sb.from('question_performance').select('subject, question_id, correct_count, incorrect_count').eq('user_id', owner).limit(20000)),
-          dbRun('learning answers', () => _sb.from('answer_history').select('subject, question_id, selected, correct, answered_at').eq('user_id', owner).order('answered_at', { ascending:false }).limit(25)),
-          dbRun('learning achievements', () => _sb.from('user_achievements').select('*').eq('user_id', owner)),
-          dbRun('learning V2 sessions', () => _sb.from('v2_quiz_sessions').select('operation_id,module_key,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at').eq('user_id', owner).order('completed_at',{ascending:false}).limit(5000))
-        ]);
-        checkCurrent();
-        const missingV2 = ['42P01','PGRST205'].includes(v2Res.error?.code);
-        if ([sessionsRes, perfRes, answersRes, achRes].some(result => result?.error) || (v2Res.error && !missingV2)) {
-          // Preserve the last confirmed snapshot and its age. Failed/partial reads
-          // are not evidence of zero progress and must not sync achievement changes.
-          throw new Error('Progress could not be loaded. Retry when you are online.');
+        let legacySessions = null, perfRows = null, recentAnswers = null, storedAch = null, v2Sessions = null;
+        const missingRpcStorageKey = typeof SUPABASE_URL === 'string' && SUPABASE_URL && typeof sessionStorage !== 'undefined'
+          ? 'mora_unapplied_snapshot_rpc_v1:' + SUPABASE_URL : '';
+        let skipSnapshotRpc = false;
+        if (missingRpcStorageKey) {
+          try { skipSnapshotRpc = sessionStorage.getItem(missingRpcStorageKey) === '1'; } catch (_) {}
         }
-        let sessions = lpMergeLearningSessions(sessionsRes.data || [], v2Res.data || [], pending, owner);
+        if (!skipSnapshotRpc && typeof _sb?.rpc === 'function') {
+          const rpcRes = await dbRun('learning snapshot bundle', () => _sb.rpc('get_learning_snapshot_bundle'));
+          checkCurrent();
+          if (!rpcRes?.error && rpcRes?.data && typeof rpcRes.data === 'object' && Array.isArray(rpcRes.data.sessions)) {
+            legacySessions = rpcRes.data.sessions;
+            perfRows = Array.isArray(rpcRes.data.performance) ? rpcRes.data.performance : [];
+            recentAnswers = Array.isArray(rpcRes.data.recentAnswers) ? rpcRes.data.recentAnswers : [];
+            storedAch = Array.isArray(rpcRes.data.achievements) ? rpcRes.data.achievements : [];
+            v2Sessions = Array.isArray(rpcRes.data.v2Sessions) ? rpcRes.data.v2Sessions : [];
+          } else if (rpcRes?.error && ['PGRST202', '42883', '42P01', 'PGRST205'].includes(rpcRes.error.code)) {
+            if (missingRpcStorageKey) { try { sessionStorage.setItem(missingRpcStorageKey, '1'); } catch (_) {} }
+          } else if (rpcRes?.error) {
+            throw new Error('Progress could not be loaded. Retry when you are online.');
+          }
+        }
+        if (legacySessions === null) {
+          const [sessionsRes, perfRes, answersRes, achRes, v2Res] = await Promise.all([
+            dbRun('learning sessions', () => _sb.from('quiz_sessions').select('*').eq('user_id', owner).order('completed_at', { ascending:false }).limit(5000)),
+            dbRun('learning performance', () => _sb.from('question_performance').select('subject, question_id, correct_count, incorrect_count').eq('user_id', owner).limit(20000)),
+            dbRun('learning answers', () => _sb.from('answer_history').select('subject, question_id, selected, correct, answered_at').eq('user_id', owner).order('answered_at', { ascending:false }).limit(25)),
+            dbRun('learning achievements', () => _sb.from('user_achievements').select('*').eq('user_id', owner)),
+            dbRun('learning V2 sessions', () => _sb.from('v2_quiz_sessions').select('operation_id,module_key,app_mode,client_automatic_correct,client_automatic_total,manual_total,manual_completed,time_taken,completed_at').eq('user_id', owner).order('completed_at',{ascending:false}).limit(5000))
+          ]);
+          checkCurrent();
+          const missingV2 = ['42P01','PGRST205'].includes(v2Res.error?.code);
+          if ([sessionsRes, perfRes, answersRes, achRes].some(result => result?.error) || (v2Res.error && !missingV2)) {
+            // Preserve the last confirmed snapshot and its age. Failed/partial reads
+            // are not evidence of zero progress and must not sync achievement changes.
+            throw new Error('Progress could not be loaded. Retry when you are online.');
+          }
+          legacySessions = sessionsRes.data || [];
+          perfRows = perfRes.data || [];
+          recentAnswers = answersRes.data || [];
+          storedAch = achRes.data || [];
+          v2Sessions = v2Res.data || [];
+        }
+        let sessions = lpMergeLearningSessions(legacySessions, v2Sessions, pending, owner);
         if(window.MoraRegrading)sessions=await window.MoraRegrading.overlay(sessions,owner);
         checkCurrent();
-        const snap = lpAggregateLearning(profile, sessions, perfRes.data || [], answersRes.data || [], achRes.data || []);
+        const snap = lpAggregateLearning(profile, sessions, perfRows, recentAnswers, storedAch);
         // Presentation-only identities from the existing read, not session totals or new storage.
         const localRegradeBlocked = typeof window !== 'undefined' && window.location?.protocol === 'http:' && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') && typeof SUPABASE_URL === 'string' && /^https:\/\//.test(SUPABASE_URL) && !/[?&]remoteContent=1(?:&|$)/.test(window.location.search || '');
         const activePending = localRegradeBlocked ? pending.filter(op => op.type !== 'regrade_attempt') : pending;
-        snap.homePerformance = { rows: perfRes.data || [], complete: (perfRes.data || []).length < 20000,
+        snap.homePerformance = { rows: perfRows, complete: perfRows.length < 20000,
           pendingModules: [...new Set(activePending.map(op=>op.payload?.moduleKey||op.payload?.subject).filter(Boolean))],
-          publishedModules: [...new Set([...(v2Res.data || []).map(row=>row.module_key),
+          publishedModules: [...new Set([...v2Sessions.map(row=>row.module_key),
             ...pending.filter(op=>op.type==='v2_session').map(op=>op.payload.moduleKey)])] };
         checkCurrent();
         _learningSnapshotCache = snap;
