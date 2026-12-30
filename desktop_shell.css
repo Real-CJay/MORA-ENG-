@@ -64,10 +64,10 @@ html { scrollbar-gutter:stable; }
 .mora-recovery-card>p { margin:8px 0 16px; color:#595959; }
 .desktop-main-nav,.desktop-section-nav,#desktopSessionNav{display:none}
 .nav-brand {
-  flex:none; padding:0; border:0; background:none; cursor:pointer;
+  flex:none; display:inline-flex; align-items:center; align-self:center; width:110px; height:36px; padding:0; border:0; background:none; cursor:pointer;
 }
 .nav-brand:focus-visible { outline:2px solid rgba(20,4,4,0.72); outline-offset:4px; }
-.mora-brand-logo { display:block; width:110px; height:auto; }
+.mora-brand-logo { display:block; width:100%; height:auto; aspect-ratio:640/165; }
 .mora-nav-icon { display:block; flex:none; }
 .nav-bar .mora-header-icon {
   display:block; flex:none; width:18px; height:18px;
@@ -148,7 +148,8 @@ html[data-study-startup] :is(#nav-back,#authPill) { visibility:hidden; }
  body[data-desktop-app=true] .nav-bar.nav-compact>div:first-child{max-height:none;opacity:1;pointer-events:auto;overflow:visible;transform:none}
  body[data-desktop-app=true] .nav-bar::before,body[data-desktop-app=true] .nav-bar::after{display:none!important}
  .nav-bar>div:first-child { min-height:64px; gap:32px; }
- .mora-brand-logo { width:140px; }
+ .nav-brand { width:140px; }
+ .mora-brand-logo { width:100%; }
  .desktop-main-nav{display:flex;align-items:stretch;align-self:stretch;gap:28px;margin-right:auto}
  .desktop-main-nav[hidden],.desktop-section-nav[hidden],#desktopSessionNav[hidden]{display:none}
  .desktop-main-nav button {
@@ -212,6 +213,7 @@ html[data-study-startup] :is(#nav-back,#authPill) { visibility:hidden; }
   :is(html[data-home-startup] body,html[data-study-startup] body,body[data-desktop-app=true]:not(.mora-session)) .nav-bar.nav-compact {
     background:#fff!important; padding:0 16px!important; gap:0!important; border:0!important;
     box-shadow:inset 0 -1px #e5e5e5,0 2px 8px #0000000f!important; backdrop-filter:none!important;
+    transition:none!important; min-height:64px;
     --header-menu-display:block; --header-account-display:none;
   }
   :is(html[data-home-startup] body,html[data-study-startup] body,body[data-desktop-app=true]:not(.mora-session)) .nav-bar>div:first-child {
@@ -236,6 +238,10 @@ html[data-study-startup] :is(#nav-back,#authPill) { visibility:hidden; }
   }
 }
 @media (width < 620px) {
+  :is(html[data-home-startup] body,html[data-study-startup] body,body[data-desktop-app=true]:not(.mora-session)) .nav-bar,
+  :is(html[data-home-startup] body,html[data-study-startup] body,body[data-desktop-app=true]:not(.mora-session)) .nav-bar.nav-compact {
+    min-height:96px;
+  }
   :is(html[data-home-startup] body,html[data-study-startup] body,body[data-desktop-app=true]:not(.mora-session)) .nav-bar>div:first-child {
     display:grid!important; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:52px 44px; gap:0 8px;
   }

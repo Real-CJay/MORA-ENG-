@@ -1,4 +1,4 @@
-import { createRef } from 'react';
+import { createRef, startTransition } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -54,13 +54,25 @@ function ensureEntry(container: HTMLElement, kind: StudyKind): MountedEntry {
   return entry;
 }
 
-function renderInto(container: HTMLElement | null | undefined, kind: StudyKind, node: ReactNode): MountedEntry | null {
+interface RenderOptions {
+  concurrent?: boolean;
+}
+
+function renderInto(container: HTMLElement | null | undefined, kind: StudyKind, node: ReactNode, opts?: RenderOptions): MountedEntry | null {
   if (!container) return null;
+  const existing = mounted.get(container);
+  const isSameKindUpdate = Boolean(existing && existing.kind === kind);
   const entry = ensureEntry(container, kind);
   try {
-    flushSync(() => {
-      entry.root.render(node);
-    });
+    if (opts?.concurrent && isSameKindUpdate && kind !== 'question-player') {
+      startTransition(() => {
+        entry.root.render(node);
+      });
+    } else {
+      flushSync(() => {
+        entry.root.render(node);
+      });
+    }
     if (kind === 'question-player') activePlayerContainer = container;
     else if (activePlayerContainer === container) activePlayerContainer = null;
     return entry;
@@ -72,12 +84,12 @@ function renderInto(container: HTMLElement | null | undefined, kind: StudyKind, 
   }
 }
 
-function mountHome(container: HTMLElement, props: HomeViewProps) {
-  renderInto(container, 'home', <HomeView {...props} />);
+function mountHome(container: HTMLElement, props: HomeViewProps, opts?: RenderOptions) {
+  renderInto(container, 'home', <HomeView {...props} />, opts);
 }
 
-function mountStudyPath(container: HTMLElement, props: StudyPathViewProps) {
-  renderInto(container, 'study-path', <StudyPathView {...props} />);
+function mountStudyPath(container: HTMLElement, props: StudyPathViewProps, opts?: RenderOptions) {
+  renderInto(container, 'study-path', <StudyPathView {...props} />, opts);
 }
 
 function mountQuestionPlayer(container: HTMLElement, props: QuestionPlayerProps) {

@@ -70,3 +70,17 @@ test('light study flag is restricted to Home and module screens, not account/adm
  for(const screen of ['landing','dashboard','enrollmentCatalog','subjectHome','paperHome']){c.window.MoraDesktopShell.sync({screen,readAdmin:()=>false,navigate(){}});assert.equal(c.document.body.dataset.desktopStudy,'true')}
  for(const screen of ['quiz','examQuiz','admin','profile','analytics']){c.window.MoraDesktopShell.sync({screen,readAdmin:()=>false,navigate(){}});assert.equal(c.document.body.dataset.desktopStudy,'false')}}finally{dom.window.close()}
 });
+
+test('Stage 2 layout stability guards: zero skeleton entrance restart, zero forced reflow, and zero nav-bar padding transition',()=>{
+ const app=fs.readFileSync('quiz_app.js','utf8');
+ const doRender=app.slice(app.indexOf('function _doRenderApp()'),app.indexOf('function finishAppRender('));
+ const finishRender=app.slice(app.indexOf('function finishAppRender('),app.indexOf('function appScrollToElement('));
+ assert.doesNotMatch(doRender,/\bwasSkeleton\b/,'_doRenderApp must not restart entrance animation while loading skeletons are visible');
+ assert.doesNotMatch(finishRender,/void\s+app\.offsetWidth/,'finishAppRender must not force synchronous layout reflow');
+ assert.match(finishRender,/isSkeletonNow/,'finishAppRender must skip app-view-enter while a loading skeleton is mounted');
+ const quizCss=fs.readFileSync('quiz_style.css','utf8');
+ assert.doesNotMatch(quizCss,/\.nav-bar\s*\{[^}]*transition\s*:[^;}]*\bpadding\b/s,'quiz_style.css must not animate .nav-bar padding');
+ const shellCss=fs.readFileSync('desktop_shell.css','utf8');
+ const mobileNav=shellCss.slice(shellCss.indexOf('@media (width < 1000px)'));
+ assert.match(mobileNav,/\.nav-bar[\s\S]*?transition\s*:\s*none/,'desktop_shell.css mobile .nav-bar must disable layout transitions on load');
+});

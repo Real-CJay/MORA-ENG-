@@ -550,7 +550,7 @@ export function HomeView(props: HomeViewProps) {
         <div className="demo-home-totals">
           <div>
             {!bulbFailed && (
-              <img src="/assets/mora-design/v1/home-bulb.svg" alt="" onError={() => setBulbFailed(true)} />
+              <img src="/assets/mora-design/v1/home-bulb.svg" width={40} height={40} alt="" onError={() => setBulbFailed(true)} />
             )}
             <div>
               <strong>{answeredText}</strong>
@@ -572,7 +572,7 @@ export function HomeView(props: HomeViewProps) {
               <span>ACCURACY</span>
             </div>
             {!targetFailed && (
-              <img src="/assets/mora-design/v1/home-target.svg" alt="" onError={() => setTargetFailed(true)} />
+              <img src="/assets/mora-design/v1/home-target.svg" width={40} height={40} alt="" onError={() => setTargetFailed(true)} />
             )}
           </div>
         </div>

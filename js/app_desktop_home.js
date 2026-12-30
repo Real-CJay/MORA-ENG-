@@ -30,15 +30,7 @@
     return topics.slice(start,start+4);
   }
   function prepareAssets(){
-    if(assetsState!=='idle')return;
-    if(!document.fonts||!window.Image){assetsState='ready';return;}
-    assetsState='loading';
-    const files=['/assets/mora-design/v1/home-bulb.svg','/assets/mora-design/v1/home-target.svg'];
-    const tasks=[...files].filter(Boolean).map(src=>new Promise(resolve=>{
-      const img=new window.Image();img.onload=()=>resolve();img.onerror=()=>{failedAssets.add(src);resolve();};img.src=src;
-    }));
-    tasks.push(document.fonts.load('800 30px "Mora Inter"').catch(()=>{}));
-    let timer;Promise.race([Promise.all(tasks),new Promise(resolve=>{timer=setTimeout(resolve,1500);})]).finally(()=>{clearTimeout(timer);assetsState='ready';refreshPanel();});
+    assetsState='ready';
   }
   function setHover(event){if(event.pointerType!=='touch')event.currentTarget.dataset.homeHover='';}
   function clearHover(event){delete event.currentTarget.dataset.homeHover;}
@@ -137,8 +129,8 @@
       '<div class="home-accuracy-line"><span class="study-activity-bars" aria-hidden="true">'+
       '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="2" y="12" width="5" height="10" rx="1"/><rect x="9.5" y="3" width="5" height="19" rx="1"/><rect x="17" y="8" width="5" height="14" rx="1"/></svg></span>'+
       meter(ratio,'Accuracy')+'</div><div class="demo-home-totals">'+
-      '<div><img src="/assets/mora-design/v1/home-bulb.svg" alt=""><div><strong>'+number(data.answered)+'</strong><span>QUESTIONS</span></div></div>'+
-      '<div><div><strong>'+accuracy.replace('%','<small>%</small>')+'</strong><span>ACCURACY</span></div><img src="/assets/mora-design/v1/home-target.svg" alt=""></div></div>'+(data.progressNotice||'')+
+      '<div><img src="/assets/mora-design/v1/home-bulb.svg" width="40" height="40" alt=""><div><strong>'+number(data.answered)+'</strong><span>QUESTIONS</span></div></div>'+
+      '<div><div><strong>'+accuracy.replace('%','<small>%</small>')+'</strong><span>ACCURACY</span></div><img src="/assets/mora-design/v1/home-target.svg" width="40" height="40" alt=""></div></div>'+(data.progressNotice||'')+
       (data.manualTotal?'<p class="study-home-note">Manual work: '+number(data.manualCompleted)+' / '+number(data.manualTotal)+' completed. Tracked separately.</p>':'')+
       '<button type="button" data-desktop-home-route="analytics">View activity →</button></aside>';
   }
@@ -223,9 +215,9 @@
     Promise.resolve().then(()=>key===ownerKey&&epoch===readEpoch?load(module,partial):null).then(result=>{
       if(key!==ownerKey||epoch!==readEpoch)return;
       if(result===null){loads.delete(module.key);if(typeof state!=='undefined'&&state.screen==='landing'&&document.querySelector('.study-home'))prepareSelected();return;}
-      loads.set(module.key,result?.historyUnavailable?'error':'ready');if(result)details.set(module.key,result);if(selectedKey===module.key)refreshPanel();prefetch();
+      loads.set(module.key,result?.historyUnavailable?'error':'ready');if(result)details.set(module.key,result);if(selectedKey===module.key)refreshPanel(false,true);prefetch();
     }).catch(()=>{
-      if(key===ownerKey&&epoch===readEpoch){loads.set(module.key,'error');if(selectedKey===module.key)refreshPanel();}
+      if(key===ownerKey&&epoch===readEpoch){loads.set(module.key,'error');if(selectedKey===module.key)refreshPanel(false,true);}
     });
   }
   async function prefetch(){
@@ -237,7 +229,7 @@
       loads.set(module.key,'loading');
       try{const value=await currentData.loadModule(module,partial=>{if(key===ownerKey&&epoch===readEpoch)details.set(module.key,partial);});if(key!==ownerKey||epoch!==readEpoch)return;if(value===null){loads.delete(module.key);return;}if(value)details.set(module.key,value);loads.set(module.key,value?.historyUnavailable?'error':'ready');}
       catch(_){if(key===ownerKey&&epoch===readEpoch)loads.set(module.key,'error');}
-      if(module.key===selectedKey)refreshPanel();
+      if(module.key===selectedKey)refreshPanel(false,true);
     }}finally{prefetching=false;}
   }
   function viewModel(data, isPending) {
@@ -366,11 +358,11 @@
       onRetrySemesters: () => { window.MoraSemesterEnrollments?.refresh(); }
     };
   }
-  function refreshPanel(animate = false) {
+  function refreshPanel(animate = false, concurrent = false) {
     if(!currentData||!mountedContainer?.isConnected||!mountedContainer.querySelector('.study-home'))return;
     const next=render(currentData);
-    if(window.MoraStudyUI?.isMounted?.(mountedContainer,'home')){mount(mountedContainer,next);return;}
-    if(next===placeholder||mountedContainer.querySelector('[data-home-loading]')){mount(mountedContainer,next);return;}
+    if(window.MoraStudyUI?.isMounted?.(mountedContainer,'home')){mount(mountedContainer,next,{concurrent});return;}
+    if(next===placeholder||mountedContainer.querySelector('[data-home-loading]')){mount(mountedContainer,next,{concurrent});return;}
     if(mounted.get(mountedContainer)?.html===next)return;
     const slot=mountedContainer.querySelector('.study-home .home-feature-slot'),m=currentData?.modules?.find(m=>m.key===selectedKey);
     if(slot&&m){
@@ -404,8 +396,6 @@
     currentData=data;
     if (!(data.modules||[]).some(m=>m.key===selectedKey)) selectedKey=window.MoraHomeModel?.initial(data.modules||[],data.sessions);
     prepareAssets();prepareSelected();
-    const selected=data.modules?.find(m=>m.key===selectedKey),selectedData=selected&&merged(selected);
-    if(!revealed&&(assetsState==='loading'||(selected&&data.loadModule&&(!selectedData.detailReady||selectedData.inventoryLoaded===false)&&!['ready','error'].includes(loads.get(selected.key)))))return placeholder;
     const html = '<main class="study-home"><header class="study-home-heading"><h1>'+
       escape(data.signedIn?'Welcome back, '+data.name+'.':'Your study space.')+(data.signedIn?'<span class="home-wave" aria-hidden="true">👋</span>':'')+'</h1></header>'+
       '<div class="study-home-grid">'+
@@ -458,7 +448,7 @@
     delete document.documentElement.dataset.guestStartup;
   }
 
-  function mount(container, html) {
+  function mount(container, html, opts) {
     mountedContainer=container;
     if (window.MoraStudyUI?.mountHome) {
       releasePreview?.();
@@ -512,7 +502,7 @@
         return;
       }
       unmountGuestLanding();
-      window.MoraStudyUI.mountHome(container, viewModel(currentData, isPlaceholder));
+      window.MoraStudyUI.mountHome(container, viewModel(currentData, isPlaceholder), opts);
       mounted.set(container, {html, root:container.firstElementChild,owner:ownerKey});
       prepareSelected();
       return;

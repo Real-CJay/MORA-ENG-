@@ -5334,13 +5334,12 @@ body.exam-active #app:not(:has(.mora-unified-exam)) {
 
 /* Final responsive polish: compact sticky nav, centered cards, unclipped actions. */
 .nav-bar {
-  will-change: padding, transform;
-  transition: padding 180ms ease, background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .nav-bar > div:first-child,
 #nav-back {
-  transition: opacity 180ms ease, transform 180ms ease, max-height 180ms ease, margin 180ms ease;
+  transition: opacity 180ms ease, transform 180ms ease;
 }
 
 .nav-bar.nav-compact {

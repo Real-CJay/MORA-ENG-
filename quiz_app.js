@@ -3132,17 +3132,7 @@ function studyMenuAsset(key, load) {
 function commitStudyMenu(app, layout, html, animateView = false) {
   const markup = document.createElement('template');
   markup.innerHTML = html;
-  const artwork = [...markup.content.querySelectorAll('img:is(.mora-module-art,.mora-semester-art)')]
-    .filter(img => !img.closest('[hidden]'))
-    .map(img => {
-      const asset = studyMenuAsset(img.src, () => {
-        const image = new Image();
-        image.src = img.src;
-        return image.decode().then(() => true);
-      });
-      return {img, asset};
-    });
-  const assets = artwork.map(({asset}) => asset);
+  const assets = [];
   if (markup.content.querySelector('.modules-tile-entry,[data-path-node]')) {
     assets.push(studyMenuAsset('React Modules', () => {
       if (window.MoraReactModules) return true;
@@ -3162,9 +3152,6 @@ function commitStudyMenu(app, layout, html, animateView = false) {
         .then(() => Boolean(window.MoraReactModules));
     }));
   }
-  if (document.fonts && !document.fonts.check('500 16px "Mora Inter"')) {
-    assets.push(studyMenuAsset('Mora Inter', () => document.fonts.load('500 16px "Mora Inter"')));
-  }
   const epoch = _renderEpoch, generation = authGeneration;
   let showedLoading = false;
   const commit = () => {
@@ -3181,14 +3168,16 @@ function commitStudyMenu(app, layout, html, animateView = false) {
     }
     unmountModulesPages(app);
     window.MoraStudyUI?.unmount?.(app);
-    for (const {img, asset} of artwork) {
-      if (asset.status !== 'failed') continue;
-      if (img.classList.contains('mora-module-art')) img.outerHTML = window.MoraDesktopUI?.artwork(state.currentSubject) || '';
-      else img.remove();
-    }
     app.replaceChildren(markup.content);
+    for (const img of app.querySelectorAll('img:is(.mora-module-art,.mora-semester-art)')) {
+      img.addEventListener('error', () => {
+        if (!img.isConnected) return;
+        if (img.classList.contains('mora-module-art')) img.outerHTML = window.MoraDesktopUI?.artwork(state.currentSubject) || '';
+        else img.remove();
+      }, { once: true });
+    }
     window.MoraReactModules?.mount(app);
-    finishAppRender(app, Boolean(animateView || showedLoading));
+    finishAppRender(app, Boolean(animateView));
   };
   const pending = assets.filter(asset => asset.status === 'loading');
   if (!pending.length) return commit();
@@ -4640,7 +4629,7 @@ async function updateModuleCoverage(host,props){
   const myGroups=props.myGroups.map(group=>({...group,
     modules:group.modules.map(card=>({...card,...updates.get(card.key)}))}));
   window.MoraModulesPages.mount(host,{...props,myGroups,
-    notice:props.notice||(partial?'Some module progress could not be loaded.':'')});
+    notice:props.notice||(partial?'Some module progress could not be loaded.':'')},{concurrent:true});
 }
 
 const _semesterBulkPending = new Set();
@@ -5151,11 +5140,10 @@ function _doRenderApp() {
   delete document.documentElement.dataset.studyStartup;
   const app = document.getElementById('app');
   const back = document.getElementById('nav-back');
-  const wasSkeleton = Boolean(app?.firstElementChild?.matches?.('[data-study-loading],[data-home-loading]'));
   const viewKey = state.screen === 'subjectHome'
     ? `subjectHome:${state.currentSubject || ''}:${state.curriculumRoute?.placementId || ''}:${state.remoteCatalog?.view || 'home'}`
     : state.screen;
-  const animateView = _lastRenderedScreen !== viewKey || wasSkeleton;
+  const animateView = _lastRenderedScreen !== viewKey;
   _lastRenderedScreen = viewKey;
   const studyLayout = window.MoraDesktopShell?.studyMenu?.(state.screen);
   if (app && animateView) app.classList.remove('app-view-enter');
@@ -5340,7 +5328,7 @@ function _doRenderApp() {
   }
   else if (state.screen === 'viewAll') { window.MoraStudyUI?.unmount?.(app); app.innerHTML = renderViewAll(); }
   app.querySelectorAll(':scope > [data-curriculum-status-notice], :scope > .study-home-notice').forEach(el => el.remove());
-  if (['landing','curriculumModules'].includes(state.screen)) {
+  if (['landing','curriculumModules'].includes(state.screen) && document.body?.dataset?.guestLanding !== 'true') {
     const catalogStatus = window.MoraCurriculum?.getStatus();
     if (catalogStatus?.error) {
       const notice=document.createElement('div');
@@ -5408,9 +5396,23 @@ function finishAppRender(app, animateView) {
   if (typeof window._applyAppZoom === 'function' && typeof window._getAppScaler === 'function') {
     if (!window._getAppScaler()) window._applyAppZoom();
   }
-  if (animateView && app) {
-    void app.offsetWidth;
-    app.classList.add('app-view-enter');
+  const isSkeletonNow = Boolean(app?.firstElementChild?.matches?.('[data-study-loading],[data-home-loading]'));
+  const isGuestLanding = document.body?.dataset?.guestLanding === 'true';
+  if (animateView && app && !isSkeletonNow && !isGuestLanding) {
+    if (!app.dataset.viewAnimBound) {
+      app.dataset.viewAnimBound = '1';
+      app.addEventListener('animationend', e => {
+        if (e.target === app) app.classList.remove('app-view-enter');
+      });
+    }
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        if (!app.isConnected || app.firstElementChild?.matches?.('[data-study-loading],[data-home-loading]')) return;
+        app.classList.add('app-view-enter');
+      });
+    } else {
+      app.classList.add('app-view-enter');
+    }
   }
   window.MoraDesktopShell?.mountSessionControls();
   window.MoraDesktopUI?.mountPageBack(state.screen);

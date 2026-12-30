@@ -53,23 +53,32 @@ test('guest and empty Home have useful destinations without Browse; failed membe
     f.data={...f.data,ownerKey:'student',signedIn:true,moduleStatus:'error'};f.paint();assert.match(f.c.document.body.textContent,/Your modules are unavailable/);
   }finally{f.dom.window.close();}
 });
-test('inventory reads keep the page in its placeholder until ready or Retry, and a new owner cancels a queued load',async()=>{
+test('inventory reads hydrate Home per-slot without blocking behind a global placeholder, and a new owner cancels a queued load',async()=>{
   const f=fixture();try{
-    f.data={...f.data,modules:f.data.modules.map(m=>({...m,inventoryLoaded:false})),loadModule:()=>Promise.reject(Error('Synthetic offline'))};
-    f.paint();assert.ok(f.c.document.querySelector('[data-home-loading]'));assert.equal(f.c.document.querySelector('.home-module-card'),null);
+    f.data={...f.data,modules:f.data.modules.map(m=>({...m,inventoryLoaded:false,coverage:null,questionCount:null})),loadModule:()=>Promise.reject(Error('Synthetic offline'))};
+    f.paint();
+    assert.equal(f.c.document.querySelector('[data-home-loading]'),null);
+    assert.ok(f.c.document.querySelector('.study-home-activity'));
+    assert.ok(f.c.document.querySelector('.home-module-card'));
+    assert.match(f.c.document.querySelector('.home-coverage').textContent,/Syncing your progress/);
     await new Promise(resolve=>setImmediate(resolve));f.paint();assert.ok(f.c.document.querySelector('[data-home-inventory-retry]'));
     let started=0;f.data={...f.data,ownerKey:'new-owner',loadModule:()=>{started++;return Promise.resolve()}};f.paint();
     f.data={...f.data,ownerKey:'different-owner',pending:true};f.paint();await new Promise(resolve=>setImmediate(resolve));
     assert.equal(started,0);assert.match(f.c.document.body.textContent,/Loading Home/);
   }finally{f.dom.window.close();}
 });
-test('partial inventory cannot reveal Home before the selected module has settled',async()=>{
+test('partial inventory hydrates the mounted Home card in place without tearing down or unmounting Home',async()=>{
  const f=fixture();try{let finish,partial;
-  f.data={...f.data,modules:f.data.modules.map(m=>({...m,inventoryLoaded:false,detailReady:false})),loadModule:(_,onPartial)=>{partial=onPartial;return new Promise(r=>finish=r)}};
-  f.paint();await new Promise(r=>setImmediate(r));partial({...f.data.modules[0],inventoryLoaded:true});
-  assert.ok(f.c.document.querySelector('[data-home-loading]'));assert.equal(f.c.document.querySelector('.home-module-card'),null);
-  finish({...f.data.modules[0],inventoryLoaded:true,detailReady:true});await new Promise(r=>setImmediate(r));
-  assert.ok(f.c.document.querySelector('.home-module-card'));assert.equal(f.c.document.querySelector('[data-home-loading]'),null);
+  f.data={...f.data,modules:f.data.modules.map(m=>({...m,inventoryLoaded:false,detailReady:false,coverage:null,questionCount:null})),loadModule:(_,onPartial)=>{partial=onPartial;return new Promise(r=>finish=r)}};
+  f.paint();
+  const root=f.c.document.querySelector('.study-home');
+  assert.ok(root);assert.equal(f.c.document.querySelector('[data-home-loading]'),null);
+  assert.ok(f.c.document.querySelector('.home-module-card'));
+  await new Promise(r=>setImmediate(r));partial({...f.data.modules[0],inventoryLoaded:true});
+  assert.equal(f.c.document.querySelector('.study-home'),root);
+  finish({...f.data.modules[0],inventoryLoaded:true,detailReady:true,coverage:{attempted:2,total:8,percent:25}});await new Promise(r=>setImmediate(r));
+  assert.equal(f.c.document.querySelector('.study-home'),root);
+  assert.match(f.c.document.querySelector('.home-coverage strong').textContent,/2 \/ 8/);
  }finally{f.dom.window.close();}
 });
 test('switching to an uncached module keeps Home mounted while its progress settles',async()=>{

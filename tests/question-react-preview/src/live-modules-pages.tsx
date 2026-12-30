@@ -1,3 +1,4 @@
+import { startTransition } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { MoraModulesPages, type MoraModulesPagesProps } from './modules-pages/MoraModulesPages';
@@ -39,8 +40,15 @@ function rootFor(host: HTMLElement) {
   return root;
 }
 
-export function mount(host: HTMLElement, props: MoraModulesPagesProps) {
+export function mount(host: HTMLElement, props: MoraModulesPagesProps, opts?: { concurrent?: boolean }) {
+  const isUpdate = roots.has(host);
   const root = rootFor(host);
+  if (opts?.concurrent && isUpdate) {
+    startTransition(() => {
+      root.render(<MoraModulesPages {...props} />);
+    });
+    return;
+  }
   flushSync(() => {
     root.render(<MoraModulesPages {...props} />);
   });
