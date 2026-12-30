@@ -39,6 +39,7 @@ export type LiveYouProps = {
   owner: string | null;
   screen: YouScreen;
   ready: boolean;
+  initialData?: StudyData | null;
   load: (retry: boolean) => Promise<StudyData>;
   loadFlags?: () => Promise<Flagged[] | null>;
   loadSmart: () => Promise<{ topics: Topic[]; complete: boolean }>;
@@ -306,7 +307,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=324';
+    script.src = '/vendor/react-question/settings.min.js?v=325';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -424,7 +425,7 @@ export function LiveYou(props: LiveYouProps) {
   const [selectedTab, setTab] = useState<'Overview' | 'Modules & Papers' | 'Leaderboards'>('Overview');
   const tab = props.screen === 'achievements' || props.screen === 'leaderboards'
     ? 'Leaderboards' : props.screen === 'analytics' ? selectedTab : 'Overview';
-  const [data, setData] = useState<StudyData | null>(null);
+  const [data, setData] = useState<StudyData | null>(() => (props.owner ? (props.initialData ?? null) : null));
   const [smart, setSmart] = useState<Awaited<ReturnType<LiveYouProps['loadSmart']>> | null>(null);
   const [failure, setFailure] = useState(false);
   const [request, setRequest] = useState(0);
@@ -443,14 +444,24 @@ export function LiveYou(props: LiveYouProps) {
   const [batchInput, setBatchInput] = useState('');
   const [batchError, setBatchError] = useState('');
   const [saving, setSaving] = useState(false);
-  const smartLoadedForRef = useRef<StudyData | null>(null);
+  const prevOwnerRef = useRef<string | null>(props.owner);
+  const smartLoadedForRef = useRef<string | null>(null);
   const flagsHydratedForRef = useRef<StudyData | null>(null);
-  const coverageLoadedForRef = useRef<StudyData | null>(null);
+  const coverageLoadedForRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!props.owner) return;
+    if (!props.owner) {
+      prevOwnerRef.current = null;
+      setData(null);
+      return;
+    }
     let current = true;
     setFailure(false);
+    const ownerChanged = prevOwnerRef.current !== props.owner;
+    prevOwnerRef.current = props.owner;
+    if (ownerChanged || request > 0) {
+      setData(request === 0 ? (props.initialData ?? null) : null);
+    }
     setSmart(null);
     setKnownCoverage({});
     setModuleDetails({});
@@ -513,31 +524,33 @@ export function LiveYou(props: LiveYouProps) {
 
   // Load Smart Practice priorities only when Overview or Weak Areas is active (never on History/Settings/Leaderboards).
   useEffect(() => {
-    if (!data || smartLoadedForRef.current === data) return;
+    const loadKey = `${props.owner ?? ''}:${request}`;
+    if (!data || smartLoadedForRef.current === loadKey) return;
     const needsSmart = (props.screen === 'analytics' && tab === 'Overview') || props.screen === 'weakAreas';
     if (!needsSmart) return;
     let active = true;
-    smartLoadedForRef.current = data;
+    smartLoadedForRef.current = loadKey;
     props.loadSmart().then(value => {
       if (active) setSmart(value);
     }).catch(() => {
       if (active) setSmart({ topics: [], complete: false });
     });
     return () => { active = false; };
-  }, [data, props.screen, tab]);
+  }, [data, props.owner, props.screen, request, tab]);
 
   // Batch module coverage loads only when the Modules & Papers tab is opened.
   useEffect(() => {
+    const loadKey = `${props.owner ?? ''}:${request}`;
     if (!data || tab !== 'Modules & Papers') return;
-    if (coverageLoadedForRef.current === data) return;
+    if (coverageLoadedForRef.current === loadKey) return;
     const modules = data.modules;
     if (!modules?.length) {
-      coverageLoadedForRef.current = data;
+      coverageLoadedForRef.current = loadKey;
       setCoverageReady(true);
       return;
     }
     let active = true;
-    coverageLoadedForRef.current = data;
+    coverageLoadedForRef.current = loadKey;
     setCoverageReady(false);
     Promise.allSettled(
       modules.map(row => props.loadModule(row.id).then(value => ({ id: row.id, value })))

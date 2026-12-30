@@ -209,7 +209,12 @@ async function loadUserProfile() {
     .select('display_name, is_admin, avatar_color, avatar_bg, avatar_icon, avatar_style, avatar_url')
     .eq('id', uid)
     .single());
-  if (generation === authGeneration) userProfile = data || null;
+  if (generation === authGeneration) {
+    userProfile = data || null;
+    if (uid && typeof moraSwrWrite === 'function') {
+      moraSwrWrite('admin-tab-hint', uid, data?.is_admin === true, 1024);
+    }
+  }
 }
 
 function refreshUserProfileInBackground(shouldRender = false) {
@@ -230,6 +235,13 @@ function refreshUserProfileInBackground(shouldRender = false) {
 }
 
 function isAdmin() { return userProfile?.is_admin === true; }
+// UI-only tab hint while live userProfile is still fetching on boot.
+// Never grants access: clicking Admin and all admin routes/RPCs still require live isAdmin() + MFA.
+function hasAdminTabHint() {
+  if (userProfile !== null) return userProfile?.is_admin === true;
+  const uid = getUserId();
+  return Boolean(uid && typeof moraSwrRead === 'function' && moraSwrRead('admin-tab-hint', uid)?.data === true);
+}
 
 // Called once on page load N/A resolves current session
 async function initAuth() {

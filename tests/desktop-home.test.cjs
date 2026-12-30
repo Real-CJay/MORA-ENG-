@@ -148,3 +148,59 @@ test('signed-in Home boot: curriculum background refresh never blocks cached Hom
   authDom.window.close();
  }finally{f.dom.window.close()}
 });
+
+test('Stage 3d single-frame paint & zero-flash navigation guards',()=>{
+ const app=fs.readFileSync('quiz_app.js','utf8');
+ const doRender=app.slice(app.indexOf('function _doRenderApp()'),app.indexOf('function finishAppRender('));
+ const finishRender=app.slice(app.indexOf('function finishAppRender('),app.indexOf('function appScrollToElement('));
+ assert.match(doRender,/readAdminHint:\s*\(\)=>typeof hasAdminTabHint==='function' && hasAdminTabHint\(\)/,'wires UI-only admin hint to desktop shell');
+ assert.match(doRender,/service\?\.refresh\(\{\s*background:\s*status === 'ready'\s*\}\)/,'Modules tab keeps ready enrollments mounted during background refresh');
+ assert.match(finishRender,/if\s*\(!hadViewEnter\)\s*\{\s*app\.classList\.add\('app-view-enter'\)/,'adds app-view-enter synchronously when not mid-animation to prevent 1-frame white flash');
+ assert.match(app,/dataset\?\.studyStartup === 'modules' && typeof preloadModulesPagesBundle === 'function'[\s\S]*?preloadModulesPagesBundle\(\)/,'preloads modules-pages bundle in parallel with bootAuth on /dashboard or /catalog');
+ const authSrc=fs.readFileSync('auth.js','utf8');
+ assert.match(authSrc,/function isAdmin\(\)\s*\{\s*return userProfile\?\.is_admin === true;\s*\}/,'isAdmin() remains strictly live server profile only');
+ assert.match(authSrc,/function hasAdminTabHint\(\)[\s\S]*?if\s*\(userProfile !== null\)\s*return userProfile\?\.is_admin === true;/,'hasAdminTabHint() yields to live userProfile as soon as loaded');
+ const homeTsx=fs.readFileSync('tests/question-react-preview/src/study-ui/HomeView.tsx','utf8');
+ assert.doesNotMatch(homeTsx,/home-bulb\.svg|home-target\.svg/,'HomeView inlines bulb and target SVGs for Frame-1 paint');
+ assert.match(homeTsx,/function HomeBulbSvg\(\)[\s\S]*function HomeTargetSvg\(\)/,'HomeView defines inline bulb and target SVG components');
+ assert.match(homeTsx,/titleAnimRef[\s\S]*animate:\s*false[\s\S]*animate:\s*true/,'HomeView skips home-title-enter opacity fade on initial mount');
+ // MoraYou initialData hydrates same owner synchronously and isolates across account switches
+ const youDom=new JSDOM('<div id="app"></div>');
+ try{
+  const mounted=[];
+  let uid='student-a', gen=1;
+  const snapA={profile:{display_name:'Student A'},sessions:[{completed_at:'2026-12-30T10:00:00Z',score:4,total:5,time_taken:60}],achievements:[{id:'a1',label:'First',progress:1,unlocked:true}],bySubject:{math:{attempted:5,accuracy:80,quizzes:1}}};
+  const yc={
+   window:youDom.window,document:youDom.window.document,localStorage:{getItem:()=>null,setItem(){},removeItem(){},length:0},
+   sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},
+   SUPABASE_URL:'https://example.supabase.co',
+   getUserId:()=>uid,authGeneration:gen,authReady:true,_learningSnapshotCache:snapA,
+   LEARNING_AVATARS:[{id:'initials',label:'Initials',icon:'SA',color:'#111',bg:'#eee',group:'Classic'}],
+   lpProfileAppearance:p=>({display_name:p?.display_name||'Student'}),
+   lpSubjectLabel:k=>k.toUpperCase(),
+   getSemesters:()=>[],getDepartments:()=>[],getStreams:()=>[],getModules:()=>[],
+   isAdmin:()=>false,isFlagged:()=>false,getFlaggedIds:()=>new Set(),SUBJECTS:{},
+   dbLoadLearningSnapshot:async()=>snapA,dbLoadHistory:async()=>[],dbLoadFlags:async()=>{},
+   dbRun:async(_l,fn)=>fn(),_sb:{from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:null,error:null}),limit:async()=>({data:[],error:null})})})})},
+   navigateDesktopPage(){},showAuthModal(){},authSignOut:async()=>{},updateProfileSetting:async()=>{},uploadProfileAvatar:async()=>{},downloadProgressRecovery(){},runAuthMutation:fn=>fn(),
+   setTimeout,clearTimeout
+  };
+  youDom.window.MoraAccount={mountYou:(_host,props)=>mounted.push(props),unmount(){}};
+  youDom.window.MoraDesktopUI={moduleTheme:()=>['#111','#fff','#eee']};
+  vm.createContext(yc);
+  vm.runInContext(fs.readFileSync('js/app_you.js','utf8'),yc);
+  const appEl=youDom.window.document.getElementById('app');
+  yc.window.MoraYou.mount(appEl,'analytics');
+  assert.ok(mounted.at(-1).initialData,'analytics receives synchronous initialData from _learningSnapshotCache');
+  assert.equal(mounted.at(-1).initialData.profile.display_name,'Student A');
+  // Cold history screen does not show a misleading empty attempts list before history loads
+  yc.window.MoraYou.unmount();
+  yc.window.MoraYou.mount(appEl,'history');
+  assert.equal(mounted.at(-1).initialData,null,'cold history screen waits for real attempts rather than flashing empty state');
+  // Account switch clears cached initialData so Student B never sees Student A
+  yc.window.MoraYou.unmount();
+  uid='student-b'; yc.authGeneration=2; yc._learningSnapshotCache=null;
+  yc.window.MoraYou.mount(appEl,'analytics');
+  assert.equal(mounted.at(-1).initialData,null,'account switch immediately clears previous owner initialData');
+ }finally{youDom.window.close();}
+});

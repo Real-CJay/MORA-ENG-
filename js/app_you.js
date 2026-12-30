@@ -5,6 +5,8 @@
   let promptedOwner = null;
   let intakeTableMissing = false;
   let pendingIntake = null;
+  let cachedIntake = null;
+  let cachedYouData = null;
   const intakeMissingKey = () => typeof SUPABASE_URL === 'string' && SUPABASE_URL ? 'mora_unapplied_intake_v1:' + SUPABASE_URL : '';
   const buckets = ['pastUnit', 'pastPaper', 'targetNormal', 'targetHard'];
   const intakeOptions = [21, 22, 23, 24, 25];
@@ -131,6 +133,7 @@
       return { batch: null, department: null, batchAvailable: false };
     }
     if (pendingIntake?.owner === owner) return pendingIntake.promise;
+    const generation = typeof authGeneration === 'number' ? authGeneration : 0;
     const promise = (async () => {
       const { data, error } = await _sb.from('student_intakes').select('batch,department').eq('user_id', owner).maybeSingle();
       if (error) {
@@ -142,11 +145,15 @@
         }
         return { batch: null, department: null, batchAvailable: false };
       }
-      return {
+      const value = {
         batch: data?.batch ?? null,
         department: typeof data?.department === 'string' ? data.department.trim() || null : null,
         batchAvailable: true
       };
+      if (owner === getUserId() && generation === authGeneration) {
+        cachedIntake = { owner, generation, value };
+      }
+      return value;
     })().finally(() => {
       if (pendingIntake?.promise === promise) pendingIntake = null;
     });
@@ -171,7 +178,66 @@
     if (!intakeOptions.includes(data) || owner !== getUserId() || generation !== authGeneration) throw Error('Intake could not be saved');
     intakeTableMissing = false;
     try { const k = intakeMissingKey(); if (k) sessionStorage.removeItem(k); } catch (_) {}
+    if (!student && owner === getUserId() && generation === authGeneration) {
+      cachedIntake = {
+        owner,
+        generation,
+        value: {
+          batch: data,
+          department: cachedIntake?.owner === owner && cachedIntake.generation === generation ? cachedIntake.value.department : null,
+          batchAvailable: true
+        }
+      };
+      if (cachedYouData?.owner === owner && cachedYouData.generation === generation) {
+        cachedYouData = { ...cachedYouData, data: { ...cachedYouData.data, batch: data, batchAvailable: true } };
+      }
+    }
     return data;
+  }
+
+  function buildAvatarsList() {
+    if (typeof LEARNING_AVATARS === 'undefined' || !Array.isArray(LEARNING_AVATARS)) return [];
+    return LEARNING_AVATARS.map(({id,label,icon,iconHtml,color,bg,group})=>({
+      id,label,color,bg,style:String(group||'').toLowerCase(),
+      icon:icon ?? (typeof DOMParser === 'function' ? new DOMParser().parseFromString(iconHtml || '','text/html').body.textContent : '')
+    }));
+  }
+
+  function buildSnapshotProjection(snapshot) {
+    const owned = window.MoraEnrollments?.snapshot();
+    const memberships = window.MoraSemesterEnrollments?.snapshot();
+    const roster = owned?.status==='ready' && memberships?.status==='ready' ? window.MoraEnrolledDashboard?.build(owned, { getSemesters,getDepartments,getStreams,getModules,
+      getStatus:()=>window.MoraCurriculum?.getStatus() }, memberships) || [] : [];
+    const bySubject = snapshot?.bySubject || {};
+    const keys = [...new Set([...roster.map(module=>module.key), ...Object.keys(bySubject)])];
+    return {
+      profile: lpProfileAppearance(snapshot?.profile),
+      sessions: Array.isArray(snapshot?.sessions) ? snapshot.sessions : [],
+      avatars: buildAvatarsList(),
+      milestones: (snapshot?.achievements || []).map(row=>({ id:row.id,title:row.label||row.title||row.id,progress:row.progress,unlocked:row.unlocked })),
+      modules: keys.map(id=>{
+        const label=lpSubjectLabel(id), [color,,tint]=window.MoraDesktopUI.moduleTheme(id,label), stats=bySubject[id];
+        return { id,label,color,tint,accuracy:stats?.attempted>0?stats.accuracy:null,quizzes:stats?.quizzes||0 };
+      })
+    };
+  }
+
+  function buildInitialYouData(owner, generation, screen) {
+    if (!owner || !authReady) return null;
+    const liveSnap = typeof _learningSnapshotCache !== 'undefined' ? _learningSnapshotCache : null;
+    const cached = cachedYouData && cachedYouData.owner === owner && cachedYouData.generation === generation ? cachedYouData : null;
+    if (cached) {
+      if (liveSnap && liveSnap !== cached.snapshotRef && typeof lpProfileAppearance === 'function' && window.MoraDesktopUI?.moduleTheme) {
+        return { ...cached.data, ...buildSnapshotProjection(liveSnap) };
+      }
+      return cached.data;
+    }
+    if (screen === 'history') return null;
+    if (!liveSnap || typeof lpProfileAppearance !== 'function' || typeof lpSubjectLabel !== 'function' || !window.MoraDesktopUI?.moduleTheme) return null;
+    const intake = cachedIntake && cachedIntake.owner === owner && cachedIntake.generation === generation
+      ? cachedIntake.value
+      : { batch: null, department: null, batchAvailable: false };
+    return { ...intake, ...buildSnapshotProjection(liveSnap), flags: [], attempts: [], papers: [] };
   }
 
   function batchDismissed(owner, dismiss = false) {
@@ -185,9 +251,16 @@
   function mount(app, screen) {
     if (!window.MoraAccount) return false;
     const owner = getUserId(), generation = authGeneration;
+    if (!owner || (cachedYouData && (cachedYouData.owner !== owner || cachedYouData.generation !== generation))) {
+      cachedYouData = null;
+    }
+    if (!owner || (cachedIntake && (cachedIntake.owner !== owner || cachedIntake.generation !== generation))) {
+      cachedIntake = null;
+    }
     if (active && active.owner === owner && active.generation === generation && active.host.isConnected) {
       active.props.ready = authReady;
       active.props.screen = screen;
+      active.props.initialData = buildInitialYouData(owner, generation, screen);
       active.host.classList.toggle('mora-account-settings', Boolean(owner && screen === 'profile'));
       if (screen !== 'history') active.host.querySelector('[slot="attempt-review"]')?.remove();
       window.MoraAccount.mountYou(active.host, active.props);
@@ -208,7 +281,8 @@
       }
       return scopes.get(key);
     };
-    let learning, paperTargets = new Map(), pendingReview = null;
+    let learning = (owner && authReady && typeof _learningSnapshotCache !== 'undefined' && _learningSnapshotCache) ? _learningSnapshotCache : null;
+    let paperTargets = new Map(), pendingReview = null;
 
     async function syncFlagKeys() {
       if (window._appSettings?.flags_enabled === false) return [];
@@ -404,11 +478,6 @@
       ]);
       current();
       learning = snapshot;
-      const owned = window.MoraEnrollments?.snapshot();
-      const memberships = window.MoraSemesterEnrollments?.snapshot();
-      const roster = owned?.status==='ready' && memberships?.status==='ready' ? window.MoraEnrolledDashboard?.build(owned, { getSemesters,getDepartments,getStreams,getModules,
-        getStatus:()=>window.MoraCurriculum?.getStatus() }, memberships) || [] : [];
-      const keys = [...new Set([...roster.map(module=>module.key), ...Object.keys(snapshot.bySubject)])];
       const attempts = history.map((row, index) => {
         const key = row.module_key || row.subject;
         const label = lpSubjectLabel(key), [color,,tint] = window.MoraDesktopUI.moduleTheme(key, label);
@@ -424,20 +493,17 @@
           automatic: total ? score + '/' + total + ' correct' : 'No automatically graded score', subject: key, color, tint };
       });
       paperTargets = new Map(attempts.map(attempt=>[attempt.id,attempt]));
-      return { ...intake, profile:lpProfileAppearance(snapshot.profile), sessions:snapshot.sessions, flags, attempts,
-        papers:attempts.filter(attempt=>attempt.fullPaper),
-        avatars:LEARNING_AVATARS.map(({id,label,icon,iconHtml,color,bg,group})=>({
-          id,label,color,bg,style:group.toLowerCase(),
-          icon:icon ?? new DOMParser().parseFromString(iconHtml,'text/html').body.textContent
-        })),
-        milestones:snapshot.achievements.map(row=>({ id:row.id,title:row.label||row.title||row.id,progress:row.progress,unlocked:row.unlocked })),
-        modules:keys.map(id=>{
-          const label=lpSubjectLabel(id), [color,,tint]=window.MoraDesktopUI.moduleTheme(id,label), stats=snapshot.bySubject[id];
-          return { id,label,color,tint,accuracy:stats?.attempted>0?stats.accuracy:null,quizzes:stats?.quizzes||0 };
-        }) };
+      const result = { ...intake, ...buildSnapshotProjection(snapshot), flags, attempts,
+        papers:attempts.filter(attempt=>attempt.fullPaper) };
+      cachedYouData = { owner, generation, snapshotRef: snapshot, data: result };
+      return result;
     }
 
     async function loadModule(key) {
+      if (!learning) {
+        learning = await dbLoadLearningSnapshot();
+        current();
+      }
       const inventory = await scope(key);
       const published = inventory.entries.length > 0 || learning.homePerformance.publishedModules.includes(key);
       const count = (table, column) => dbRun('verified coverage count', () =>
@@ -458,6 +524,10 @@
     }
 
     async function loadSmart() {
+      if (!learning) {
+        learning = await dbLoadLearningSnapshot();
+        current();
+      }
       const results = await Promise.allSettled(Object.keys(learning.bySubject).map(async key => {
         const inventory = await scope(key);
         current();
@@ -552,7 +622,8 @@
       }
     }
 
-    const props = { owner, screen, ready:authReady, load, loadFlags:()=>readFlags(true), loadSmart, loadModule, loadLeaderboard, setBatch:batch=>{current();return saveIntake(batch);},
+    const initialData = buildInitialYouData(owner, generation, screen);
+    const props = { owner, screen, ready:authReady, initialData, load, loadFlags:()=>readFlags(true), loadSmart, loadModule, loadLeaderboard, setBatch:batch=>{current();return saveIntake(batch);},
       batchPromptDismissed:batchDismissed(owner),dismissBatchPrompt:()=>batchDismissed(owner,true),
       clearFlag:(key,id)=>{current();if(isFlagged(key,id))toggleFlag(key,id);},
       practiceFlags:(key,id)=>{

@@ -21,6 +21,7 @@
     return you.includes(screen) ? 'you' : screen === 'admin' ? 'admin' : modules.includes(screen) ? 'modules' : 'home';
   }
   function allowedAdmin() { return context?.readAdmin?.() === true; }
+  function showAdminTab() { return allowedAdmin() || context?.readAdminHint?.() === true; }
   function mountHeaderMenu() {
     const root = document.getElementById('moraHeaderMenu');
     if (!root || headerMenu) return;
@@ -81,6 +82,14 @@
     });
     headerMenu = {close, signedInGroup};
   }
+  function bindButtonClick(node, screen) {
+    if (node.dataset.desktopBound === '1') return;
+    node.dataset.desktopBound = '1';
+    node.addEventListener('click', () => {
+      if (!context || (screen === 'admin' && !allowedAdmin())) { refresh(); return; }
+      context.navigate(screen);
+    });
+  }
   function button(screen, label, active, primary = false) {
     const node = document.createElement('button');
     node.type = 'button'; node.textContent = label;
@@ -89,10 +98,7 @@
     }
     node.dataset.desktopDestination = screen;
     if (active) node.setAttribute('aria-current','page');
-    node.addEventListener('click', () => {
-      if (!context || (screen === 'admin' && !allowedAdmin())) { refresh(); return; }
-      context.navigate(screen);
-    });
+    bindButtonClick(node, screen);
     return node;
   }
   function refresh() {
@@ -124,13 +130,27 @@
     document.body.classList.toggle('mora-session',session);
     const active = group(screen);
     const focusedDestination = main.contains(document.activeElement) ? document.activeElement.dataset.desktopDestination : '';
-    main.replaceChildren(button('landing','Home',active==='home',true),
-      button('dashboard','Modules',active==='modules',true),
-      button('analytics','You',active==='you',true));
-    if (allowedAdmin()) main.appendChild(button('admin','Admin',active==='admin',true));
+    const desired = [
+      ['landing', 'Home', active === 'home'],
+      ['dashboard', 'Modules', active === 'modules'],
+      ['analytics', 'You', active === 'you'],
+      ...(showAdminTab() ? [['admin', 'Admin', active === 'admin']] : [])
+    ];
+    const existing = [...main.children];
+    const canReuse = existing.length === desired.length
+      && existing.every((node, i) => node.tagName === 'BUTTON' && node.dataset.desktopDestination === desired[i][0]);
+    if (canReuse) {
+      for (let i = 0; i < desired.length; i++) {
+        bindButtonClick(existing[i], desired[i][0]);
+        if (desired[i][2]) existing[i].setAttribute('aria-current', 'page');
+        else existing[i].removeAttribute('aria-current');
+      }
+    } else {
+      main.replaceChildren(...desired.map(([dest, label, isCur]) => button(dest, label, isCur, true)));
+    }
     secondary.replaceChildren();
     main.hidden = session;
-    if (focusedDestination && !session) [...main.children].find(node=>node.dataset.desktopDestination===focusedDestination)?.focus({preventScroll:true});
+    if (focusedDestination && !session && !canReuse) [...main.children].find(node=>node.dataset.desktopDestination===focusedDestination)?.focus({preventScroll:true});
     secondary.hidden = true;
     refreshSession();
   }

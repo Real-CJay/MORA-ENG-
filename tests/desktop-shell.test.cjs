@@ -98,3 +98,38 @@ test('header menu opens About and Help modals without legacy placeholder dialog 
   assert.equal(closed,closedBefore+1);
  }finally{dom.window.close();}
 });
+
+test('Stage 3d single-paint nav: reuses static buttons in place and readAdminHint never authorizes Admin navigation',()=>{
+ const dom=new JSDOM('<body><nav id="desktopMainNav"><button type="button" data-desktop-destination="landing">Home</button><button type="button" data-desktop-destination="dashboard">Modules</button><button type="button" data-desktop-destination="analytics">You</button></nav><nav id="desktopSectionNav"></nav></body>');
+ try{
+  const c={window:dom.window,document:dom.window.document,isGuest:()=>false};
+  vm.createContext(c);vm.runInContext(source,c);
+  const staticHome=c.document.querySelector('[data-desktop-destination=landing]');
+  const staticModules=c.document.querySelector('[data-desktop-destination=dashboard]');
+  const staticYou=c.document.querySelector('[data-desktop-destination=analytics]');
+  const visits=[];
+  let liveAdmin=false, adminHint=false;
+  c.window.MoraDesktopShell.sync({
+   screen:'landing',
+   readAdmin:()=>liveAdmin,
+   readAdminHint:()=>adminHint,
+   navigate:id=>visits.push(id)
+  });
+  // Static buttons are bound and reused in place without DOM churn
+  assert.equal(c.document.querySelector('[data-desktop-destination=landing]'),staticHome);
+  assert.equal(c.document.querySelector('[data-desktop-destination=dashboard]'),staticModules);
+  assert.equal(c.document.querySelector('[data-desktop-destination=analytics]'),staticYou);
+  assert.equal(staticHome.getAttribute('aria-current'),'page');
+  staticModules.click();
+  assert.deepEqual(visits,['dashboard']);
+  // Visual hint shows Admin tab while live profile is pending, but clicking it is strictly rejected if liveAdmin is false
+  adminHint=true;
+  c.window.MoraDesktopShell.refresh();
+  const hintedAdmin=c.document.querySelector('[data-desktop-destination=admin]');
+  assert.ok(hintedAdmin,'UI-only admin hint renders placeholder tab during boot');
+  adminHint=false;
+  hintedAdmin.click();
+  assert.deepEqual(visits,['dashboard'],'clicking hinted Admin button never navigates without live readAdmin() === true');
+  assert.equal(c.document.querySelector('[data-desktop-destination=admin]'),null,'rejected click clears unverified Admin tab');
+ }finally{dom.window.close();}
+});

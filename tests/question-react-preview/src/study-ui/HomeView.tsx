@@ -87,6 +87,43 @@ function BoltSvg() {
   );
 }
 
+function HomeBulbSvg() {
+  return (
+    <svg viewBox="0 0 100 100" width={40} height={40} aria-hidden="true">
+      <g stroke="#FACC15" strokeWidth="3.5" strokeLinecap="round">
+        <line x1="50" y1="4" x2="50" y2="14" />
+        <line x1="26" y1="16" x2="33" y2="23" />
+        <line x1="74" y1="16" x2="67" y2="23" />
+        <line x1="12" y1="38" x2="22" y2="38" />
+        <line x1="88" y1="38" x2="78" y2="38" />
+        <line x1="20" y1="58" x2="28" y2="53" />
+        <line x1="80" y1="58" x2="72" y2="53" />
+      </g>
+      <path d="M50 22 C30 22, 25 42, 35 57 C40 64, 40 72, 40 72 L60 72 C60 72, 60 64, 65 57 C75 42, 70 22, 50 22 Z" fill="#FACC15" />
+      <path d="M40 32 C35 37, 35 47, 38 52" fill="none" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity="0.6" />
+      <path d="M42 77 L58 77 M43 83 L57 83 M45 89 L55 89" stroke="#1E293B" strokeWidth="4" strokeLinecap="round" />
+      <path d="M47 93 C47 98, 53 98, 53 93 Z" fill="#1E293B" />
+    </svg>
+  );
+}
+
+function HomeTargetSvg() {
+  return (
+    <svg viewBox="0 0 100 100" width={40} height={40} aria-hidden="true">
+      <circle cx="45" cy="55" r="40" fill="#EF4444" />
+      <circle cx="45" cy="55" r="30" fill="#FFFFFF" />
+      <circle cx="45" cy="55" r="20" fill="#EF4444" />
+      <circle cx="45" cy="55" r="10" fill="#FFFFFF" />
+      <circle cx="45" cy="55" r="4" fill="#EF4444" />
+      <g transform="translate(45, 55) rotate(225)">
+        <line x1="0" y1="0" x2="0" y2="12" stroke="#FBBF24" strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M-4 10 L4 10 L5 35 L-5 35 Z" fill="#1F2937" />
+        <path d="M0 30 C-18 30, -22 55, -5 48 C0 45, 0 35, 0 35 C0 35, 0 45, 5 48 C22 55, 18 30, 0 30 Z" fill="#FBBF24" />
+      </g>
+    </svg>
+  );
+}
+
 function StackedModuleCheckIcon() {
   return (
     <svg viewBox="0 0 32 32" width="30" height="30" fill="none" aria-hidden="true">
@@ -295,14 +332,13 @@ export function HomeView(props: HomeViewProps) {
 
   const [hoveredModule, setHoveredModule] = useState<string | null>(null);
   const [hoveredTopic, setHoveredTopic] = useState<string | null>(null);
-  const [bulbFailed, setBulbFailed] = useState(false);
-  const [targetFailed, setTargetFailed] = useState(false);
   const [guestTab, setGuestTab] = useState<'quiz' | 'labs' | 'smart'>('quiz');
   const [demoChoice, setDemoChoice] = useState<number | null>(null);
   const [demoChecked, setDemoChecked] = useState(false);
 
   const previewRef = useRef<HTMLDivElement>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
+  const titleAnimRef = useRef<{ key: string; animate: boolean } | null>(null);
   const topicRowHeightRef = useRef<number>(0);
   const topicWidthRef = useRef<number>(0);
   const lastTopicModuleRef = useRef<string>('');
@@ -324,6 +360,14 @@ export function HomeView(props: HomeViewProps) {
 
   const selectedModule = modules.find(m => m.key === selectedKey) ?? null;
   const selectedIndex = selectedModule ? modules.indexOf(selectedModule) : -1;
+  if (selectedModule) {
+    if (!titleAnimRef.current) {
+      titleAnimRef.current = { key: selectedModule.key, animate: false };
+    } else if (titleAnimRef.current.key !== selectedModule.key) {
+      titleAnimRef.current = { key: selectedModule.key, animate: true };
+    }
+  }
+  const animateTitle = Boolean(titleAnimRef.current?.animate);
 
   // Manage paired-snap topic viewport sizing, fades, and smooth scrolling through all module topics
   useLayoutEffect(() => {
@@ -567,9 +611,7 @@ export function HomeView(props: HomeViewProps) {
         </div>
         <div className="demo-home-totals">
           <div>
-            {!bulbFailed && (
-              <img src="/assets/mora-design/v1/home-bulb.svg" width={40} height={40} alt="" onError={() => setBulbFailed(true)} />
-            )}
+            <HomeBulbSvg />
             <div>
               <strong>{answeredText}</strong>
               <span>QUESTIONS</span>
@@ -589,9 +631,7 @@ export function HomeView(props: HomeViewProps) {
               </strong>
               <span>ACCURACY</span>
             </div>
-            {!targetFailed && (
-              <img src="/assets/mora-design/v1/home-target.svg" width={40} height={40} alt="" onError={() => setTargetFailed(true)} />
-            )}
+            <HomeTargetSvg />
           </div>
         </div>
         {progressNoticeHtml && <div dangerouslySetInnerHTML={{ __html: progressNoticeHtml }} />}
@@ -819,7 +859,7 @@ export function HomeView(props: HomeViewProps) {
             <BoltSvg /> UP NEXT
           </span>
           <div className="home-title-slot">
-            <div key={module.key} className="home-title-enter">
+            <div key={module.key} className={animateTitle ? 'home-title-enter' : undefined}>
               <h2>{module.label || module.key}</h2>
               <p className="home-module-context">
                 {semesters}
