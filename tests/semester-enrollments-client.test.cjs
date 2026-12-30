@@ -35,3 +35,38 @@ test('malformed semester rows preserve confirmed records and expose retry state'
  rows=[null];await api.refresh();assert.equal(api.snapshot().status,'error');assert.deepEqual(Array.from(api.snapshot().ids),['sem1']);
  rows=[];await api.refresh();assert.equal(api.snapshot().status,'ready');
 });
+
+test('owner-scoped SWR hydrates semester enrollments silently, validates records, and isolates accounts',async()=>{
+ const store=new Map();
+ const swr={
+  read(kind,uid){return store.get(`${uid}:${kind}`)||null;},
+  write(kind,uid,data){store.set(`${uid}:${kind}`,{v:1,owner:uid,data});}
+ };
+ swr.write('semester-enrollments','a',[{semester_id:'sem1',department_id:null,stream_id:null}]);
+ swr.write('semester-enrollments','bad',[{semester_id:'../bad',department_id:null,stream_id:null}]);
+ const handlers={},statuses=[];
+ let owner='a',generation=1,holdPromise=null;
+ const client={from:()=>({select:()=>({eq:async(_k,id)=>{
+  if(holdPromise){const p=holdPromise;holdPromise=null;await p;}
+  return {data:id==='a'?[{semester_id:'sem1',department_id:null,stream_id:null},{semester_id:'sem2',department_id:'cse',stream_id:null}]:[],error:null};
+ }})})};
+ const c={window:{MoraSWRCache:swr,addEventListener:(n,fn)=>{handlers[n]=fn;}},Set,setTimeout,clearTimeout};
+ vm.createContext(c);vm.runInContext(source,c);
+ let release;holdPromise=new Promise(r=>{release=r;});
+ const api=c.window.MoraSemesterEnrollments;
+ api.configure({client,userId:()=>owner,accountGeneration:()=>generation,onChange:()=>{statuses.push(api.snapshot().status);}});
+ assert.equal(api.snapshot().status,'ready');
+ assert.deepEqual([...api.snapshot().ids],['sem1']);
+ assert.ok(!statuses.includes('loading'),'background SWR revalidation must not flash loading status');
+ release();await tick();
+ assert.deepEqual([...api.snapshot().ids],['sem1','sem2']);
+ assert.equal(swr.read('semester-enrollments','a').data.length,2);
+ owner='bad';generation=2;
+ let releaseBad;holdPromise=new Promise(r=>{releaseBad=r;});
+ handlers['mora-auth-ready']();
+ assert.equal(api.snapshot().status,'loading');
+ releaseBad();await tick();
+ assert.equal(api.snapshot().status,'ready');
+ owner='b';generation=3;
+ assert.equal(api.snapshot().ids.length,0);
+});

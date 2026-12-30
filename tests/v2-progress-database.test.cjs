@@ -144,3 +144,159 @@ test('Stage 3b: get_learning_snapshot_bundle enforces SECURITY INVOKER RLS isola
     await assert.rejects(db.query('select public.get_learning_snapshot_bundle()'),/permission denied/);
   }finally{await db.close();}
 });
+
+test('Option B: RLS initplan & policy consolidation preserves owner/admin/guest isolation with zero duplicate permissive policies or bare auth.uid()',async()=>{
+  const db=new PGlite(),a=randomUUID(),b=randomUUID(),admin=randomUUID();
+  try{
+    await db.exec(`create role anon; create role authenticated; create role service_role;
+      create schema auth; create table auth.users(id uuid primary key);
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      grant usage on schema auth to anon, authenticated;
+      create table public.answer_history(user_id uuid, subject text, question_id text, selected integer, correct boolean, answered_at timestamptz, primary key(user_id,subject,question_id));
+      create table public.quiz_sessions(id uuid default gen_random_uuid(), user_id uuid, subject text, app_mode text, score int, total int, time_taken int, completed_at timestamptz);
+      create table public.question_performance(user_id uuid, subject text, question_id text, correct_count int, incorrect_count int, primary key(user_id,question_id));
+      create table public.user_achievements(user_id uuid, achievement_id text, progress numeric, unlocked_at timestamptz, primary key(user_id,achievement_id));
+      create table public.user_daily_activity(user_id uuid, activity_date date, quizzes_completed int, primary key(user_id,activity_date));
+      create table public.user_flags(user_id uuid, subject text, question_id text, primary key(user_id,question_id));
+      create table public.user_profiles(id uuid primary key, display_name text, is_admin boolean default false, public_profile boolean default false);
+      create table public.profiles(id uuid primary key, display_name text);
+      create table public.guest_quiz_sessions(id uuid default gen_random_uuid(), user_id uuid, is_linked boolean default false);
+      create table public.app_settings(key text primary key, value jsonb);
+      create table public.question_reports(id uuid default gen_random_uuid(), user_id uuid, details text);
+
+      create index idx_quiz_sessions_user_completed on public.quiz_sessions(user_id, completed_at desc);
+      create index quiz_sessions_user on public.quiz_sessions(user_id, completed_at desc);
+      create index idx_question_performance_user_subject on public.question_performance(user_id, subject);
+      create index question_perf_user_subject on public.question_performance(user_id, subject);
+
+      alter table public.answer_history enable row level security;
+      alter table public.quiz_sessions enable row level security;
+      alter table public.question_performance enable row level security;
+      alter table public.user_achievements enable row level security;
+      alter table public.user_daily_activity enable row level security;
+      alter table public.user_flags enable row level security;
+      alter table public.user_profiles enable row level security;
+      alter table public.profiles enable row level security;
+      alter table public.guest_quiz_sessions enable row level security;
+      alter table public.app_settings enable row level security;
+      alter table public.question_reports enable row level security;
+
+      grant select, insert, update on public.answer_history, public.question_performance, public.user_achievements, public.user_daily_activity, public.user_profiles to authenticated;
+      grant select, insert on public.quiz_sessions to authenticated;
+      grant select, insert, delete on public.user_flags to authenticated;
+      grant select, update on public.profiles to authenticated;
+      grant select, insert on public.guest_quiz_sessions to anon, authenticated;
+      grant select on public.app_settings, public.user_profiles to anon;
+      grant select, insert, update, delete on public.app_settings to authenticated;
+      grant select, insert, update on public.question_reports to authenticated;
+      grant insert on public.question_reports to anon;
+
+      -- Seed legacy duplicate / bare auth.uid() policies matching live pre-migration state
+      create policy "Users can read own answer history" on public.answer_history for select using (auth.uid() = user_id);
+      create policy "answer history own read" on public.answer_history for select using (user_id = auth.uid());
+      create policy "Users can update own answer history" on public.answer_history for update using (auth.uid() = user_id);
+      create policy "Users can read own sessions" on public.quiz_sessions for select using (auth.uid() = user_id);
+      create policy "quiz sessions own read" on public.quiz_sessions for select using (user_id = auth.uid());
+      create policy "Users can read own performance" on public.question_performance for select using (auth.uid() = user_id);
+      create policy "question performance own read" on public.question_performance for select using (user_id = auth.uid());
+      create policy "settings public read" on public.app_settings for select using (true);
+      create policy "settings admin write" on public.app_settings for all using (coalesce((select is_admin from public.user_profiles where id = auth.uid()), false));
+      create policy "guest sessions anonymous insert" on public.guest_quiz_sessions for insert with check (user_id is null and is_linked = false);
+      create policy "guest sessions linked user read" on public.guest_quiz_sessions for select using (user_id = auth.uid());
+      create policy "question_reports_insert_guest" on public.question_reports for insert to anon with check (user_id is null);
+      create policy "question_reports_read_own" on public.question_reports for select to authenticated using (user_id = auth.uid());
+      create policy "question_reports_admin_read" on public.question_reports for select to authenticated using (exists (select 1 from public.user_profiles p where p.id = auth.uid() and coalesce(p.is_admin, false) = true));`);
+
+    await db.exec(migration('_rls_initplan_and_policy_consolidation.sql'));
+
+    // 1. Verify duplicate indexes dropped while canonical indexes remain
+    const idxs=(await db.query("select indexname from pg_indexes where schemaname='public'")).rows.map(r=>r.indexname);
+    assert.ok(idxs.includes('idx_quiz_sessions_user_completed'));
+    assert.ok(!idxs.includes('quiz_sessions_user'));
+    assert.ok(idxs.includes('idx_question_performance_user_subject'));
+    assert.ok(!idxs.includes('question_perf_user_subject'));
+
+    // 2. Verify ZERO bare auth.uid() expressions and ZERO duplicate permissive policies across all 11 tables
+    const policies=(await db.query("select tablename, policyname, permissive, roles::text, cmd, coalesce(qual,'') as qual, coalesce(with_check,'') as with_check from pg_policies where schemaname='public'")).rows;
+    for(const p of policies){
+      const expr=`${p.qual} ${p.with_check}`;
+      // Remove initplan-wrapped "( SELECT auth.uid()" before checking for bare auth.uid()
+      const unwrapped=expr.replace(/\(\s*SELECT\s+auth\.uid\(\)(?:\s+AS\s+\w+)?\s*\)/gi,'');
+      assert.equal(/auth\.uid\s*\(/i.test(unwrapped),false,`Policy ${p.tablename}.${p.policyname} still has bare auth.uid(): ${expr}`);
+    }
+    const perTableCmdRole=new Map();
+    for(const p of policies.filter(x=>x.permissive==='PERMISSIVE')){
+      const cmds=p.cmd==='ALL'?['SELECT','INSERT','UPDATE','DELETE']:[p.cmd];
+      const roles=p.roles.replace(/[{}]/g,'').split(',').flatMap(r=>r==='public'?['anon','authenticated']:[r]);
+      for(const c of cmds){
+        for(const r of roles){
+          const key=`${p.tablename}:${c}:${r}`;
+          assert.equal(perTableCmdRole.has(key),false,`Duplicate permissive policy on ${key}: ${perTableCmdRole.get(key)} and ${p.policyname}`);
+          perTableCmdRole.set(key,p.policyname);
+        }
+      }
+    }
+
+    // 3. Seed synthetic rows for Student A, Student B, and Admin
+    await db.query('insert into auth.users values ($1),($2),($3)',[a,b,admin]);
+    await db.query("insert into public.user_profiles(id,display_name,is_admin,public_profile) values ($1,'Student A',false,false),($2,'Student B',false,true),($3,'Admin',true,false)",[a,b,admin]);
+    await db.query("insert into public.answer_history values ($1,'math','q1',1,true,now()),($2,'math','q1',0,false,now())",[a,b]);
+    await db.query("insert into public.quiz_sessions(user_id,subject,app_mode,score,total,time_taken,completed_at) values ($1,'math','practice',4,5,30,now()),($2,'fluid','exam',1,5,40,now())",[a,b]);
+    await db.query("insert into public.question_performance values ($1,'math','q1',2,0),($2,'math','q1',0,3)",[a,b]);
+    await db.query("insert into public.user_achievements values ($1,'a1',100,now()),($2,'a1',50,null)",[a,b]);
+    await db.query("insert into public.user_daily_activity values ($1,current_date,2),($2,current_date,1)",[a,b]);
+    await db.query("insert into public.user_flags values ($1,'math','q1'),($2,'math','q2')",[a,b]);
+    await db.query("insert into public.profiles values ($1,'A'),($2,'B')",[a,b]);
+    await db.query("insert into public.guest_quiz_sessions(user_id,is_linked) values ($1,true),($2,true)",[a,b]);
+    await db.query("insert into public.app_settings values ('theme','\"light\"'::jsonb)");
+    await db.query("insert into public.question_reports(user_id,details) values ($1,'report A'),($2,'report B')",[a,b]);
+
+    // 4. Student A isolation across every table + anti-escalation checks
+    await db.exec('set role authenticated');
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[a]);
+    assert.equal((await db.query('select * from public.answer_history')).rows.length,1);
+    assert.equal((await db.query('select * from public.quiz_sessions')).rows.length,1);
+    assert.equal((await db.query('select * from public.question_performance')).rows.length,1);
+    assert.equal((await db.query('select * from public.user_achievements')).rows.length,1);
+    assert.equal((await db.query('select * from public.user_daily_activity')).rows.length,1);
+    assert.equal((await db.query('select * from public.user_flags')).rows.length,1);
+    assert.equal((await db.query('select * from public.profiles')).rows.length,1);
+    assert.equal((await db.query('select * from public.guest_quiz_sessions')).rows.length,1);
+    assert.equal((await db.query('select * from public.question_reports')).rows.length,1);
+    // Student A can read own private profile + Student B public profile, NOT Admin private profile
+    const visProfiles=(await db.query('select id from public.user_profiles order by display_name')).rows.map(r=>r.id);
+    assert.deepEqual(visProfiles,[a,b]);
+    // Student A cannot reassign row ownership on UPDATE (WITH CHECK enforced)
+    await assert.rejects(db.query('update public.answer_history set user_id=$1 where user_id=$2',[b,a]),/row-level security/);
+    await assert.rejects(db.query('update public.question_performance set user_id=$1 where user_id=$2',[b,a]),/row-level security/);
+    await assert.rejects(db.query('update public.profiles set id=$1 where id=$2',[b,a]),/row-level security/);
+    // Student A cannot write app_settings or update question_reports
+    await assert.rejects(db.query("insert into public.app_settings values('hack','1'::jsonb)"),/row-level security/);
+    assert.equal((await db.query("update public.app_settings set value='2'::jsonb returning *")).rows.length,0);
+    assert.equal((await db.query("update public.question_reports set details='hijack' returning *")).rows.length,0);
+    // Fresh user cannot self-escalate is_admin=true on user_profiles insert
+    const newcomer=randomUUID();
+    await db.exec('reset role');
+    await db.query('insert into auth.users values ($1)',[newcomer]);
+    await db.exec('set role authenticated');
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[newcomer]);
+    await assert.rejects(db.query("insert into public.user_profiles(id,display_name,is_admin) values ($1,'Evil',true)",[newcomer]),/row-level security/);
+    await db.query("insert into public.user_profiles(id,display_name,is_admin) values ($1,'Good',false)",[newcomer]);
+
+    // 5. Admin can read all question_reports and write app_settings
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[admin]);
+    assert.equal((await db.query('select * from public.question_reports')).rows.length,2);
+    assert.equal((await db.query("update public.app_settings set value='\"updated\"'::jsonb returning *")).rows.length,1);
+
+    // 6. Anon can read app_settings and public profiles + submit guest report/session, NEVER read private profiles/tables
+    await db.exec('set role anon');
+    await db.query("select set_config('request.jwt.claim.sub','',false)");
+    assert.equal((await db.query('select * from public.app_settings')).rows.length,1);
+    const anonProfiles=(await db.query('select id from public.user_profiles')).rows.map(r=>r.id);
+    assert.deepEqual(anonProfiles,[b]);
+    await db.query("insert into public.question_reports(user_id,details) values (null,'guest report')");
+    await assert.rejects(db.query("insert into public.question_reports(user_id,details) values ($1,'forged')",[a]),/row-level security/);
+    await db.query('insert into public.guest_quiz_sessions(user_id,is_linked) values (null,false)');
+    assert.equal((await db.query('select * from public.guest_quiz_sessions')).rows.length,0);
+  }finally{await db.close();}
+});

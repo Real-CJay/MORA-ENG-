@@ -85,7 +85,15 @@ function coverStudentArea() {
     }
   }
   const app = document.getElementById('app');
-  if (app) app.innerHTML = '<div class="home-topics-skeleton" role="status" aria-label="Checking your account"></div>';
+  if (!app) return;
+  // Preserve neutral startup skeletons in place (zero student data, zero collapse/pulse restart).
+  if (app.firstElementChild?.matches?.('[data-home-loading], [data-study-loading]')) return;
+  app.innerHTML =
+    '<section class="study-home study-home-skeleton" data-home-loading aria-busy="true">' +
+    '<p class="study-home-loading-status" role="status">Checking your account…</p>' +
+    '<div class="study-home-skeleton-greeting" aria-hidden="true"></div>' +
+    '<div class="study-home-grid" aria-hidden="true"><div></div><div></div></div>' +
+    '</section>';
 }
 
 function activateAccount() {

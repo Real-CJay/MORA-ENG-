@@ -84,3 +84,67 @@ test('Stage 2 layout stability guards: zero skeleton entrance restart, zero forc
  const mobileNav=shellCss.slice(shellCss.indexOf('@media (width < 1000px)'));
  assert.match(mobileNav,/\.nav-bar[\s\S]*?transition\s*:\s*none/,'desktop_shell.css mobile .nav-bar must disable layout transitions on load');
 });
+
+test('signed-in Home boot: curriculum background refresh never blocks cached Home, snapshot timestamp never resets module loads, and static skeleton is preserved without collapse',()=>{
+ const f=fixture();
+ try{
+  f.signIn();
+  f.setMembership({status:'ready',ids:['sem1']});
+  f.c.window.MoraEnrollments={snapshot:()=>({status:'ready',ids:['math']})};
+  let curStatus={loading:true,source:'cache',revision:7};
+  f.c.window.MoraCurriculum={getStatus:()=>curStatus,getModuleEntries:()=>({units:[],papers:[]})};
+  f.c._learningSnapshotAt=1;
+  f.c._learningSnapshotCache={totals:{totalQuizzes:2,totalQuestions:10,totalCorrect:8,accuracy:80,currentStreak:1,manualTotal:0,manualCompleted:0},sessions:[{completed_at:'2026-12-30T10:00:00Z'}],homePerformance:{complete:true,pendingModules:[]}};
+  // 1. Background curriculum refresh over cached data must NOT hold Home on Loading Home
+  let html=f.paint();
+  assert.doesNotMatch(html,/Loading Home/,'cached curriculum refresh must not block Home behind skeleton');
+  assert.match(html,/80%/);
+  // Cold curriculum loading (no cache/server yet) still waits on skeleton
+  curStatus={loading:true,source:'idle',revision:0};
+  // Fresh account generation so confirmed cache doesn't mask cold pending behavior
+  f.c.authGeneration++;
+  assert.match(f.paint(),/Loading Home/,'cold uncached curriculum loading still displays skeleton');
+  // 2. progressRevision is content-fingerprinted, not tied to _learningSnapshotAt timestamp
+  curStatus={loading:false,source:'server',revision:7};
+  let capturedRevisions=[];
+  const realRender=f.c.window.MoraDesktopHome.render;
+  f.c.window.MoraDesktopHome.render=data=>{capturedRevisions.push(data.progressRevision);return realRender(data);};
+  f.c._learningSnapshotAt=1;
+  f.paint();
+  f.c._learningSnapshotAt=Date.now()+9999;
+  f.paint();
+  assert.equal(capturedRevisions[0],capturedRevisions[1],'background snapshot refresh with identical data must keep progressRevision stable');
+  f.c._learningSnapshotCache.totals.totalQuestions=11;
+  f.paint();
+  assert.notEqual(capturedRevisions[1],capturedRevisions[2],'changed snapshot totals must advance progressRevision');
+  // 3. Static [data-home-loading] skeleton is preserved without duplicate React mountHome while pending
+  const container=f.dom.window.document.createElement('div');
+  container.innerHTML='<section class="study-home study-home-skeleton" data-home-loading aria-busy="true"><div class="study-home-skeleton-greeting"></div></section>';
+  const originalNode=container.firstElementChild;
+  let reactMounts=0;
+  f.c.window.MoraStudyUI={isMounted:()=>false,mountHome:()=>{reactMounts++;}};
+  f.c.authGeneration++;
+  f.c.authReady=false;
+  const pendingHtml=realRender({ownerKey:'"pending-test"',pending:true});
+  f.c.window.MoraDesktopHome.mount(container,pendingHtml);
+  assert.equal(reactMounts,0,'must not tear down static [data-home-loading] skeleton to remount duplicate React skeleton');
+  assert.equal(container.firstElementChild,originalNode,'exact static skeleton DOM node stays mounted');
+  // 4. coverStudentArea preserves neutral [data-home-loading] skeleton in place, keeps inert=true, and scrubs real student content
+  const authSrc=fs.readFileSync('auth.js','utf8');
+  const coverSrc=authSrc.slice(authSrc.indexOf('function coverStudentArea()'),authSrc.indexOf('function activateAccount()'));
+  const authDom=new JSDOM('<div class="nav-bar"></div><div id="app"><section class="study-home study-home-skeleton" data-home-loading aria-busy="true"></section></div>');
+  const ac={document:authDom.window.document};
+  vm.createContext(ac);vm.runInContext(coverSrc,ac);
+  const staticSkel=authDom.window.document.querySelector('#app > [data-home-loading]');
+  ac.coverStudentArea();
+  assert.equal(authDom.window.document.getElementById('app').inert,true);
+  assert.equal(authDom.window.document.querySelector('.nav-bar').inert,true);
+  assert.equal(authDom.window.document.getElementById('app').firstElementChild,staticSkel,'neutral startup skeleton preserved without 64px collapse');
+  // When #app holds real student content, coverStudentArea scrubs it and renders neutral 2-column skeleton
+  authDom.window.document.getElementById('app').innerHTML='<main class="study-home">Private student score</main>';
+  ac.coverStudentArea();
+  assert.doesNotMatch(authDom.window.document.getElementById('app').textContent,/Private student score/);
+  assert.ok(authDom.window.document.querySelector('#app > .study-home-skeleton[data-home-loading]'),'replaces real content with neutral 2-column Home skeleton');
+  authDom.window.close();
+ }finally{f.dom.window.close()}
+});

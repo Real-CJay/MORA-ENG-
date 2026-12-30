@@ -146,3 +146,45 @@ test('Join all waits for the result of an overlapping module request before repo
   assert.equal(f.writes,2);
   assert.deepEqual([...f.api.snapshot().ids].sort(),['fluid','math']);
 });
+
+test('owner-scoped SWR hydrates enrollments immediately, revalidates silently without loading flash, validates rows, and isolates accounts',async()=>{
+  const store=new Map();
+  const swr={
+    read(kind,uid){return store.get(`${uid}:${kind}`)||null;},
+    write(kind,uid,data){store.set(`${uid}:${kind}`,{v:1,owner:uid,data});}
+  };
+  swr.write('enrollments','account-a',['math','fluid']);
+  swr.write('enrollments','account-bad',['../bad']);
+  const handlers={};
+  let owner='account-a',generation=1,releaseRead;
+  const statuses=[];
+  const client={from:()=>({select:()=>({eq:async(_k,id)=>{
+    if(releaseRead){const p=releaseRead;releaseRead=null;await p;}
+    return {data:id==='account-a'?[{module_id:'math'},{module_id:'cs'}]:[],error:null};
+  }})})};
+  const ctx={setTimeout,clearTimeout,Set,window:{MoraSWRCache:swr,addEventListener:(n,fn)=>{handlers[n]=fn;}}};
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/app_enrollments.js'),'utf8'),ctx);
+  let resolveHold;
+  releaseRead=new Promise(r=>{resolveHold=r;});
+  ctx.window.MoraEnrollments.configure({client,userId:()=>owner,accountGeneration:()=>generation,onChange:()=>{statuses.push(ctx.window.MoraEnrollments.snapshot().status);}});
+  // Immediately ready from owner-scoped SWR without entering 'loading'
+  assert.equal(ctx.window.MoraEnrollments.snapshot().status,'ready');
+  assert.deepEqual([...ctx.window.MoraEnrollments.snapshot().ids].sort(),['fluid','math']);
+  assert.ok(!statuses.includes('loading'),'background SWR revalidation must not flash loading status');
+  resolveHold();await tick();
+  assert.deepEqual([...ctx.window.MoraEnrollments.snapshot().ids].sort(),['cs','math']);
+  assert.deepEqual([...swr.read('enrollments','account-a').data].sort(),['cs','math']);
+  // Malformed SWR data is ignored and falls back to normal loading
+  owner='account-bad';generation=2;
+  let resolveBad;
+  releaseRead=new Promise(r=>{resolveBad=r;});
+  handlers['mora-auth-ready']();
+  assert.equal(ctx.window.MoraEnrollments.snapshot().status,'loading');
+  assert.deepEqual([...ctx.window.MoraEnrollments.snapshot().ids],[]);
+  resolveBad();await tick();
+  assert.equal(ctx.window.MoraEnrollments.snapshot().status,'ready');
+  // Switching to Account B never sees Account A's cached modules
+  owner='account-b';generation=3;
+  assert.equal(ctx.window.MoraEnrollments.snapshot().ids.length,0);
+});

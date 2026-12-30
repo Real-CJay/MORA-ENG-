@@ -11,6 +11,16 @@
   let pending = new Set();
   let error = '';
 
+  const validId = id => typeof id === 'string' && /^[a-z][a-z0-9_-]{0,63}$/.test(id);
+  function readCachedIds(uid) {
+    const entry = window.MoraSWRCache?.read?.('enrollments', uid);
+    if (!entry || !Array.isArray(entry.data) || !entry.data.every(validId)) return null;
+    return entry.data;
+  }
+  function writeCachedIds(uid, list) {
+    if (!uid || !Array.isArray(list)) return;
+    window.MoraSWRCache?.write?.('enrollments', uid, list, 16000);
+  }
   function notify() { config?.onChange?.(); }
   function syncAccount() {
     if (!config) return false;
@@ -20,10 +30,21 @@
     owner = nextOwner;
     generation = nextGeneration;
     request++;
-    ids = new Set();
     pending = new Set();
-    status = owner ? 'idle' : 'guest';
     error = '';
+    if (!owner) {
+      ids = new Set();
+      status = 'guest';
+    } else {
+      const cached = readCachedIds(owner);
+      if (cached) {
+        ids = new Set(cached);
+        status = 'ready';
+      } else {
+        ids = new Set();
+        status = 'idle';
+      }
+    }
     notify();
     return true;
   }
@@ -48,23 +69,28 @@
       })]);
     } finally { clearTimeout(timer); }
   }
-  async function refresh() {
+  async function refresh(options) {
     if (!config) return;
     syncAccount();
     if (!owner) { notify(); return; }
+    const background = !!(options && options.background && status === 'ready');
     const expectedOwner = owner, expectedGeneration = generation, serial = ++request;
-    status = 'loading'; error = ''; notify();
+    if (!background) {
+      status = 'loading'; error = ''; notify();
+    }
     let result;
     try {
       result = await bounded(config.client.from('user_module_enrollments').select('module_id').eq('user_id', expectedOwner));
     } catch (problem) { result = {error:problem}; }
     if (!current(expectedOwner, expectedGeneration, serial)) return;
     if (result?.error || !Array.isArray(result?.data) || result.data.some(row=>
-      !row || typeof row.module_id !== 'string' || !/^[a-z][a-z0-9_-]{0,63}$/.test(row.module_id))) {
+      !row || !validId(row.module_id))) {
       status = 'error'; error = messageFor(result?.error);
     } else {
-      ids = new Set((result?.data || []).map(row => row.module_id));
+      const nextList = (result?.data || []).map(row => row.module_id);
+      ids = new Set(nextList);
       status = 'ready'; error = '';
+      writeCachedIds(expectedOwner, nextList);
     }
     notify();
   }
@@ -147,11 +173,15 @@
     }
     return {ok:confirmed,reason:confirmed?'':firstError?'FAILED':status === 'ready'?'CONFIRMATION_FAILED':'FAILED'};
   }
+  function onAuthReady() {
+    syncAccount();
+    return refresh({ background: status === 'ready' });
+  }
   function configure(options) {
     config = options;
     syncAccount();
-    window.addEventListener('mora-auth-ready', refresh);
-    refresh();
+    window.addEventListener('mora-auth-ready', onAuthReady);
+    refresh({ background: status === 'ready' });
   }
   window.MoraEnrollments = {configure,refresh,snapshot,set,setMany};
 })();

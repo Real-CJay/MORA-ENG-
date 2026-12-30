@@ -325,7 +325,7 @@
         chosenTopicKey: chosen,
         previewTopics: preview.map(t => ({ key: String(t.key), unitKey: t.unitKey, label: t.label, completed: !!t.completed })),
         hasTopics: topics.length > 0,
-        loadState: loads.get(m.key) || 'idle',
+        loadState: loads.get(m.key) === 'loading' && details.get(m.key)?.detailReady ? 'ready' : (loads.get(m.key) || 'idle'),
         questionCount: Number.isFinite(m.questionCount) ? Number(m.questionCount) : null,
         historyUnavailable: !!m.historyUnavailable,
         coverage: c ? { attempted: Number(c.attempted) || 0, total: Number(c.total) || 0, percent: Number(c.percent) || 0 } : null
@@ -464,7 +464,7 @@
     if (guestLandingPromise) return guestLandingPromise;
     guestLandingPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/landing.min.js?v=323';
+      script.src = '/vendor/react-question/landing.min.js?v=324';
       script.async = true;
       script.onload = () => {
         if (window.MoraLanding?.mount) resolve(window.MoraLanding);
@@ -498,10 +498,17 @@
 
   function mount(container, html, opts) {
     mountedContainer=container;
+    const isPlaceholder = html === placeholder || !currentData || (!revealed && html !== confirmed);
+    const guestBooting = isPlaceholder && document.documentElement?.dataset?.guestStartup === 'true' && !currentData?.signedIn;
+    const staticLoadingNode = container.querySelector?.(':scope > [data-home-loading]');
+    if (isPlaceholder && !guestBooting && !window.MoraStudyUI?.isMounted?.(container, 'home')
+        && staticLoadingNode && !container.querySelector?.(':scope > .study-home:not([data-home-loading])')) {
+      unmountGuestLanding();
+      mounted.set(container, { html, root: staticLoadingNode, owner: ownerKey });
+      return;
+    }
     if (window.MoraStudyUI?.mountHome) {
       releasePreview?.();
-      const isPlaceholder = html === placeholder || !currentData || (!revealed && html !== confirmed);
-      const guestBooting = isPlaceholder && document.documentElement?.dataset?.guestStartup === 'true' && !currentData?.signedIn;
       const useGuestLanding = (!isPlaceholder && currentData && !currentData.signedIn && !currentData.unavailable && !currentData.curriculumError) || guestBooting;
       if (useGuestLanding) {
         const epoch = ++guestLandingEpoch;

@@ -1,7 +1,7 @@
 // Reusable supplied-artwork playback. Instances own their controller and cleanup; raw assets are shared.
 (function(){
  'use strict';const raw=new Map();
- const assetQuery=(()=>{try{const src=document.currentScript?.src;if(src){const v=new URL(src).searchParams.get('v');if(v)return '?v='+encodeURIComponent(v);}}catch(_){}return '?v=323';})();
+ const assetQuery=(()=>{try{const src=document.currentScript?.src;if(src){const v=new URL(src).searchParams.get('v');if(v)return '?v='+encodeURIComponent(v);}}catch(_){}return '?v=324';})();
  let lottiePromise=null;
  function ensureLottie(){
   if(window.lottie)return Promise.resolve(window.lottie);
