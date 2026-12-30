@@ -1,12 +1,12 @@
 const CACHE_PREFIX = 'mora-quiz';
-const CACHE_VERSION = 'mora-quiz-v330';
+const CACHE_VERSION = 'mora-quiz-v331';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE   = `${CACHE_VERSION}-runtime`;
 // Subject data cache is not versioned; it survives app updates so downloaded
 // modules remain available offline even after the user gets a new app version.
 const SUBJECTS_CACHE  = `${CACHE_PREFIX}-subjects`;
 // This mirrors the cache-busting query currently used by index.html.
-const PRECACHE_ASSET_VERSION = '322';
+const PRECACHE_ASSET_VERSION = '323';
 // Integrity applies during installation as well as document script loading.
 const VENDOR_INTEGRITY = {
   '/vendor/supabase-js@2.115.0/dist/umd/supabase.js':'sha384-CLZeq1dk8+Uzrs7TVvBUdlFoV5F0DMqgRoeHa8g5wJcuPe5SkVfEvdxB0ZuzlnBQ',
@@ -144,65 +144,25 @@ const OPTIONAL_APP_SHELL = [
   '/assets/icons/icon-512.png',
   '/assets/icons/icon-maskable-192.png',
   '/assets/icons/icon-maskable-512.png',
-  '/vendor/katex/fonts/KaTeX_AMS-Regular.ttf',
-  '/vendor/katex/fonts/KaTeX_AMS-Regular.woff',
   '/vendor/katex/fonts/KaTeX_AMS-Regular.woff2',
-  '/vendor/katex/fonts/KaTeX_Caligraphic-Bold.ttf',
-  '/vendor/katex/fonts/KaTeX_Caligraphic-Bold.woff',
   '/vendor/katex/fonts/KaTeX_Caligraphic-Bold.woff2',
-  '/vendor/katex/fonts/KaTeX_Caligraphic-Regular.ttf',
-  '/vendor/katex/fonts/KaTeX_Caligraphic-Regular.woff',
   '/vendor/katex/fonts/KaTeX_Caligraphic-Regular.woff2',
-  '/vendor/katex/fonts/KaTeX_Fraktur-Bold.ttf',
-  '/vendor/katex/fonts/KaTeX_Fraktur-Bold.woff',
   '/vendor/katex/fonts/KaTeX_Fraktur-Bold.woff2',
-  '/vendor/katex/fonts/KaTeX_Fraktur-Regular.ttf',
-  '/vendor/katex/fonts/KaTeX_Fraktur-Regular.woff',
   '/vendor/katex/fonts/KaTeX_Fraktur-Regular.woff2',
-  '/vendor/katex/fonts/KaTeX_Main-Bold.ttf',
-  '/vendor/katex/fonts/KaTeX_Main-Bold.woff',
   '/vendor/katex/fonts/KaTeX_Main-Bold.woff2',
-  '/vendor/katex/fonts/KaTeX_Main-BoldItalic.ttf',
-  '/vendor/katex/fonts/KaTeX_Main-BoldItalic.woff',
   '/vendor/katex/fonts/KaTeX_Main-BoldItalic.woff2',
-  '/vendor/katex/fonts/KaTeX_Main-Italic.ttf',
-  '/vendor/katex/fonts/KaTeX_Main-Italic.woff',
   '/vendor/katex/fonts/KaTeX_Main-Italic.woff2',
-  '/vendor/katex/fonts/KaTeX_Main-Regular.ttf',
-  '/vendor/katex/fonts/KaTeX_Main-Regular.woff',
   '/vendor/katex/fonts/KaTeX_Main-Regular.woff2',
-  '/vendor/katex/fonts/KaTeX_Math-BoldItalic.ttf',
-  '/vendor/katex/fonts/KaTeX_Math-BoldItalic.woff',
   '/vendor/katex/fonts/KaTeX_Math-BoldItalic.woff2',
-  '/vendor/katex/fonts/KaTeX_Math-Italic.ttf',
-  '/vendor/katex/fonts/KaTeX_Math-Italic.woff',
   '/vendor/katex/fonts/KaTeX_Math-Italic.woff2',
-  '/vendor/katex/fonts/KaTeX_SansSerif-Bold.ttf',
-  '/vendor/katex/fonts/KaTeX_SansSerif-Bold.woff',
   '/vendor/katex/fonts/KaTeX_SansSerif-Bold.woff2',
-  '/vendor/katex/fonts/KaTeX_SansSerif-Italic.ttf',
-  '/vendor/katex/fonts/KaTeX_SansSerif-Italic.woff',
   '/vendor/katex/fonts/KaTeX_SansSerif-Italic.woff2',
-  '/vendor/katex/fonts/KaTeX_SansSerif-Regular.ttf',
-  '/vendor/katex/fonts/KaTeX_SansSerif-Regular.woff',
   '/vendor/katex/fonts/KaTeX_SansSerif-Regular.woff2',
-  '/vendor/katex/fonts/KaTeX_Script-Regular.ttf',
-  '/vendor/katex/fonts/KaTeX_Script-Regular.woff',
   '/vendor/katex/fonts/KaTeX_Script-Regular.woff2',
-  '/vendor/katex/fonts/KaTeX_Size1-Regular.ttf',
-  '/vendor/katex/fonts/KaTeX_Size1-Regular.woff',
   '/vendor/katex/fonts/KaTeX_Size1-Regular.woff2',
-  '/vendor/katex/fonts/KaTeX_Size2-Regular.ttf',
-  '/vendor/katex/fonts/KaTeX_Size2-Regular.woff',
   '/vendor/katex/fonts/KaTeX_Size2-Regular.woff2',
-  '/vendor/katex/fonts/KaTeX_Size3-Regular.ttf',
-  '/vendor/katex/fonts/KaTeX_Size3-Regular.woff',
   '/vendor/katex/fonts/KaTeX_Size3-Regular.woff2',
-  '/vendor/katex/fonts/KaTeX_Size4-Regular.ttf',
-  '/vendor/katex/fonts/KaTeX_Size4-Regular.woff',
   '/vendor/katex/fonts/KaTeX_Size4-Regular.woff2',
-  '/vendor/katex/fonts/KaTeX_Typewriter-Regular.ttf',
-  '/vendor/katex/fonts/KaTeX_Typewriter-Regular.woff',
   '/vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2'
 ];
 
@@ -262,6 +222,27 @@ function offlineHtmlResponse() {
 
 function offlineAssetResponse() {
   return new Response('', { status: 504, statusText: 'Offline cache miss' });
+}
+
+function isImmutableSameOriginAsset(url) {
+  if (url.origin !== location.origin) return false;
+  if (
+    url.pathname === '/' ||
+    url.pathname === '/index.html' ||
+    url.pathname === '/service-worker.js' ||
+    url.pathname === '/manifest.json' ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/subject_data/')
+  ) return false;
+  if (url.searchParams.has('v')) return true;
+  return (
+    url.pathname.startsWith('/vendor/inter/') ||
+    url.pathname.startsWith('/vendor/katex/fonts/') ||
+    url.pathname.startsWith('/vendor/supabase-js@') ||
+    url.pathname.startsWith('/assets/mora-design/v1/') ||
+    url.pathname.startsWith('/assets/mascot/v1/') ||
+    url.pathname.startsWith('/IMAGES/')
+  );
 }
 
 function matchOrFallback(request, fallback) {
@@ -408,6 +389,22 @@ self.addEventListener('fetch', event => {
   }
 
   if (url.origin === location.origin) {
+    if (isImmutableSameOriginAsset(url)) {
+      event.respondWith(
+        caches.match(request).then(cached => {
+          if (cached) return cached;
+          return fetch(verifiedVendorRequest(request))
+            .then(response => {
+              if (!response || response.status !== 200) return response;
+              const copy = response.clone();
+              caches.open(RUNTIME_CACHE).then(cache => cache.put(request, copy));
+              return response;
+            })
+            .catch(() => offlineAssetResponse());
+        })
+      );
+      return;
+    }
     event.respondWith(
       fetch(request)
         .then(response => {

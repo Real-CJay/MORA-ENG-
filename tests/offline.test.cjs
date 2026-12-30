@@ -54,3 +54,30 @@ test('exams are protected from PWA update reloads',()=>{
   const ctx={state:{screen:'examQuiz'}};vm.runInNewContext(src.slice(a,b),ctx);
   assert.equal(ctx.isActiveQuiz(),true);ctx.state.screen='results';assert.equal(ctx.isActiveQuiz(),false);
 });
+test('versioned app assets serve cache-first while navigations and manifest remain network-first',async()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../service-worker.js'),'utf8');
+  const version=source.match(/PRECACHE_ASSET_VERSION\s*=\s*'([0-9]+)'/)?.[1];
+  assert.ok(version);
+  const fetches=[];
+  const handlers={};
+  const ctx={URL,Response,Request,location:{origin:'https://mora.test'},self:{addEventListener:(k,cb)=>handlers[k]=cb},
+    caches:{open:async()=>({put:async()=>{}}),match:async req=>{
+      const u=typeof req==='string'?req:req.url;
+      return u.includes(`?v=${version}`)||u.includes('/vendor/inter/')?new Response('cached-js',{status:200,headers:{'Content-Type':'text/javascript'}}):undefined;
+    }},
+    fetch:async req=>{fetches.push(typeof req==='string'?req:req.url);return new Response('net',{status:200,headers:{'Content-Type':'text/html'}});}};
+  vm.runInNewContext(source,ctx);
+  let res;
+  handlers.fetch({request:{method:'GET',mode:'cors',url:`https://mora.test/quiz_app.js?v=${version}`},respondWith:p=>{res=p},waitUntil:()=>{}});
+  assert.equal(await (await res).text(),'cached-js');
+  assert.equal(fetches.length,0,'versioned asset should hit cache-first without network fetch');
+  handlers.fetch({request:{method:'GET',mode:'cors',url:'https://mora.test/vendor/inter/InterVariable.woff2'},respondWith:p=>{res=p},waitUntil:()=>{}});
+  assert.equal(await (await res).text(),'cached-js');
+  assert.equal(fetches.length,0,'immutable vendor font should hit cache-first without network fetch');
+  handlers.fetch({request:{method:'GET',mode:'cors',url:`https://mora.test/manifest.json?v=${version}`},respondWith:p=>{res=p},waitUntil:()=>{}});
+  assert.equal(await (await res).text(),'net');
+  assert.equal(fetches.length,1,'manifest.json must stay network-first');
+  handlers.fetch({request:{method:'GET',mode:'navigate',url:'https://mora.test/'},respondWith:p=>{res=p},waitUntil:()=>{}});
+  assert.equal(await (await res).text(),'net');
+  assert.equal(fetches.length,2,'HTML navigation must stay network-first');
+});

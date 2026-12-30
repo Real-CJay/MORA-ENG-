@@ -426,7 +426,7 @@
     if (guestLandingPromise) return guestLandingPromise;
     guestLandingPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/vendor/react-question/landing.min.js?v=322';
+      script.src = '/vendor/react-question/landing.min.js?v=323';
       script.async = true;
       script.onload = () => {
         if (window.MoraLanding?.mount) resolve(window.MoraLanding);
@@ -479,14 +479,30 @@
           container.replaceChildren(host);
         }
         guestLandingHost = host;
+        const flushPendingLandingAction = () => {
+          const pendingAction = window.__moraPendingLandingAction;
+          if (pendingAction && typeof showAuthModal === 'function') {
+            delete window.__moraPendingLandingAction;
+            showAuthModal(pendingAction);
+          }
+        };
         const mountProps = {
           onSignIn: () => { if (typeof showAuthModal === 'function') showAuthModal('login'); },
           onGetStarted: () => { if (typeof showAuthModal === 'function') showAuthModal('signup'); }
         };
+        if (host.dataset.earlyMounted === '1' && window.MoraLanding?.mount) {
+          delete host.dataset.earlyMounted;
+          window.MoraLanding.mount(host, mountProps);
+          mounted.set(container, {html, root:host, owner:ownerKey});
+          flushPendingLandingAction();
+          return;
+        }
         loadGuestLandingBundle().then(api => {
           if (epoch !== guestLandingEpoch || !host.isConnected) return;
+          delete host.dataset.earlyMounted;
           api.mount(host, mountProps);
           mounted.set(container, {html, root:host, owner:ownerKey});
+          flushPendingLandingAction();
         }).catch(() => {
           if (epoch !== guestLandingEpoch || !container.isConnected) return;
           unmountGuestLanding();

@@ -1,5 +1,9 @@
 /* Shared shell. The module library also uses it at phone widths. */
 @font-face{font-family:'Mora Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('/vendor/inter/InterVariable.woff2') format('woff2')}
+@font-face{font-family:'Mora Inter Fallback';src:local('Arial');size-adjust:107%;ascent-override:90%;descent-override:22%;line-gap-override:0%}
+@media (pointer:coarse) {
+  input,textarea,select { font-size:16px; }
+}
 /* Keep shared page and tab geometry steady when the root scrollbar appears. */
 html { scrollbar-gutter:stable; }
 @supports not (scrollbar-gutter:stable) {

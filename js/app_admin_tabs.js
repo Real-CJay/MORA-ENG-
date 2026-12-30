@@ -5,6 +5,52 @@
     ['januda','Januda Ayya'],['security','Security'],['settings','Settings']];
   const defaultSection = sections[0][0];
   let active = null, selected = defaultSection, owner = null, ownerGeneration = null;
+  const assetQuery = (() => {
+    try {
+      const src = document.currentScript?.src;
+      if (src) {
+        const v = new URL(src).searchParams.get('v');
+        if (v) return '?v=' + encodeURIComponent(v);
+      }
+    } catch (_) {}
+    return '?v=323';
+  })();
+  const loadedScripts = new Map();
+  function loadScriptOnce(path) {
+    if (loadedScripts.has(path)) return loadedScripts.get(path);
+    const promise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = path + assetQuery;
+      script.async = false;
+      script.onload = () => resolve();
+      script.onerror = () => {
+        loadedScripts.delete(path);
+        reject(new Error('Could not load ' + path));
+      };
+      (document.head || document.documentElement).appendChild(script);
+    });
+    loadedScripts.set(path, promise);
+    return promise;
+  }
+  async function ensureStudioScripts() {
+    if (window.MoraContentStudio) return;
+    const deps = [
+      ['/js/math_catalogue.js', () => !!window.MoraMathCatalogue],
+      ['/js/app_math_authoring.js', () => !!window.MoraMathAuthoring],
+      ['/js/app_studio_workspace.js', () => !!window.MoraStudioWorkspace],
+      ['/js/app_content_studio.js', () => !!window.MoraContentStudio],
+      ['/js/app_content_batch_import.js', () => !!window.MoraContentBatchImport],
+    ];
+    for (const [path, check] of deps) {
+      if (!check()) await loadScriptOnce(path);
+    }
+    if (!window.MoraContentStudio) throw new Error('Content Studio did not initialize.');
+  }
+  async function ensureJanudaAdminScript() {
+    if (window.MoraJanudaAdmin) return;
+    await loadScriptOnce('/js/app_januda_admin.js');
+    if (!window.MoraJanudaAdmin) throw new Error('Januda Admin did not initialize.');
+  }
   const allowed = () => typeof isAdmin === 'function' && isAdmin() && !!getUserId();
   const generation = () => typeof authGeneration === 'number' ? authGeneration : 0;
   function current(session) {
@@ -76,8 +122,40 @@
       if(id==='security') { window.MoraAdminSecurity?.mount(panel); return; }
       if(id==='settings') { panel.innerHTML=renderAdminSettings(); return; }
       if(id==='curriculum') { window.MoraCurriculumAdmin.open({host:panel}); return; }
-      if(id==='upload') { window.MoraContentStudio.open({host:panel}); return; }
-      if(id==='januda') { window.MoraJanudaAdmin?.open({host:panel}); return; }
+      if(id==='upload') {
+        if (window.MoraContentStudio) { window.MoraContentStudio.open({host:panel}); return; }
+        panel.textContent='Loading Content Studio…'; panel.setAttribute('aria-busy','true');
+        try {
+          await ensureStudioScripts();
+          if(!current(session) || request!==session.request) return;
+          panel.replaceChildren(); panel.removeAttribute('aria-busy');
+          window.MoraContentStudio.open({host:panel});
+        } catch (_) {
+          if(!current(session) || request!==session.request) return;
+          panel.removeAttribute('aria-busy');
+          panel.textContent='Could not load Content Studio. ';
+          const retry=document.createElement('button'); retry.type='button'; retry.textContent='Retry';
+          retry.addEventListener('click',()=>select('upload')); panel.appendChild(retry);
+        }
+        return;
+      }
+      if(id==='januda') {
+        if (window.MoraJanudaAdmin) { window.MoraJanudaAdmin.open({host:panel}); return; }
+        panel.textContent='Loading Januda Ayya…'; panel.setAttribute('aria-busy','true');
+        try {
+          await ensureJanudaAdminScript();
+          if(!current(session) || request!==session.request) return;
+          panel.replaceChildren(); panel.removeAttribute('aria-busy');
+          window.MoraJanudaAdmin.open({host:panel});
+        } catch (_) {
+          if(!current(session) || request!==session.request) return;
+          panel.removeAttribute('aria-busy');
+          panel.textContent='Could not load Januda Ayya admin. ';
+          const retry=document.createElement('button'); retry.type='button'; retry.textContent='Retry';
+          retry.addEventListener('click',()=>select('januda')); panel.appendChild(retry);
+        }
+        return;
+      }
       panel.textContent='Loading statistics…'; panel.setAttribute('aria-busy','true');
       try {
         const html=await renderAdminStatistics();
