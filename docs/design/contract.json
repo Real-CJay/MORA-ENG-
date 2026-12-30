@@ -369,6 +369,7 @@
   ],
   "toolsOnlyPrefixes": [
     "docs/design/",
-    ".agents/skills/mora-design/"
+    ".agents/skills/mora-design/",
+    ".agents/skills/mora-workflow/"
   ]
 }

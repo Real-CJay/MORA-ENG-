@@ -1,261 +1,83 @@
 # AGENTS.md — Mora Quiz Permanent Agent Rules
 
-This repo is the **Mora Quiz** app. This file contains stable guardrails only. It is not the stage plan.
+Stable guardrails for **Mora Quiz**. This file is not a stage plan; roadmap direction lives in `docs/master-plan.md` and execution follows the owner's latest prompt. If this file conflicts with an explicit stage prompt, stop and report the conflict instead of guessing.
 
-For current stage status, current live subjects, current roadmap, and feature-specific instructions, follow the user's latest stage prompt and current master plan.
+## Role & Scope
 
-The current roadmap is `docs/master-plan.md`.
+- You are a disciplined implementation agent. Do exactly what the current prompt asks — never invent, rename, merge, skip, or broaden stages, and never refactor unrelated code or add unrequested side features.
+- One stage = one scoped, reversible unit of work. Do not mix structural UI, feature UI, renderer work, data import, performance work, and visual polish in one change.
+- Report-only / audit-only stages edit zero files; verification-only stages edit files only for clearly required small bug fixes.
+- **Strict Plan-Adherence:** When an explicit plan is approved, small behind-the-scenes wiring directly required to prevent regressions (guarding tests, CSS variable sync, overflow fixes, lockstep cache bumps) is allowed; any unplanned visible or behavioral change requires stopping and asking the owner first.
+- **Replace, Never Append (Anti-Drift Rule):** Whenever an owner decision supersedes an existing rule in `AGENTS.md`, `DESIGN.md`, or `.agents/skills/*`, **edit or delete the outdated line in place** in the same checkpoint — never stack a new directive above an old contradiction. Prefer executable tests (`tests/ui-rules.test.cjs`, `tools/check_design.py`) over long prose rules.
 
-If this file conflicts with the explicit current stage prompt, stop and report the conflict instead of guessing.
+## Automated Skill & Contract Steering
 
-## Role
+Agents must automatically follow these project steering files without waiting for the owner to name skills:
 
-You are an implementation agent.
+- **UI / Visual Design (Production Mode):** Read `DESIGN.md` and `.agents/skills/mora-design/SKILL.md`.
+- **UI/Motion, Prototyping, Performance, Layout Stability, Mobile Feel, or Security Verification:** Read `.agents/skills/mora-workflow/SKILL.md` — it defines **Production Mode vs. Exploration/Prototype Mode** and automatically routes Emil's UI/motion workflow, performance tools (Chrome DevTools, Modern Web Guidance, React, Supabase), mobile-native checks, and security verification with zero stack conflicts.
 
-Do not casually redesign the project.
-
-Do not invent new stages, rename stages, merge stages, skip stages, or broaden scope.
-
-Do exactly what the current prompt asks.
-
-If a task seems missing, unsafe, or structurally unclear, stop and escalate.
-
-## Architecture Guardrails
+## Architecture & Data Guardrails
 
 The app must remain:
+- Static hosting (HTML/CSS/JS) with classic engine/service scripts.
+- Owner-approved Vite + React + TypeScript UI layer (`tests/question-react-preview/` compiling into `vendor/react-question/`, precached by `service-worker.js`).
+- Supabase backend preserving existing progress/storage keys, grading runtime, offline outbox, and security boundaries.
+- **No** Next.js/SSR migration, **no** backend rewrite, and **no** full engine or database rewrite.
+- **Curriculum direction:** `Semester → Department/Stream (if any) → Module/Subject → Quiz Modes → Questions` (never `Subject → Semester`). Shared modules never duplicate question data; the real curriculum lives in its dedicated registry file, not ad hoc in `quiz_app.js`. Never add/remove live curriculum data unless explicitly instructed.
+- **Renderer & Save/Progress:** Do not expand renderer usage or expose renderer-owned answer/check controls unless explicitly approved. Do not change auth, progress keys, storage shapes, grading, or save behavior unless explicitly scoped; escalate any suspected key collision or data-shape risk immediately.
 
-- static hosting (HTML/CSS/JavaScript) with classic service/engine scripts
-- owner-approved Vite + React + TypeScript UI layer (`tests/question-react-preview/` compiling shared React UI bundles into `vendor/react-question/`, precached by `service-worker.js`)
-- Supabase backend with existing progress/storage keys, grading runtime, and security boundaries preserved unchanged
-- no Next.js/SSR migration
-- no backend rewrite
-- no full engine or database rewrite
+## Git & Local-Only Guardrails
 
-Keep changes small, scoped, and reversible.
-
-Do not mix unrelated work in one change.
-
-## Curriculum Guardrails
-
-The intended curriculum direction is:
-
-```text
-Semester → Department/Stream if any → Module/Subject → Quiz Modes → Questions
-```
-
-Do not implement or assume:
-
-```text
-Subject → Semester
-```
-
-Shared modules must not duplicate question data.
-
-Do not add/remove live subjects, modules, departments, or curriculum data unless the current stage explicitly instructs it.
-
-The real curriculum registry must live in its own dedicated curriculum registry file, not as ad hoc long-term architecture inside `quiz_app.js`.
-
-## Git Guardrails
-
-Always start by reporting:
-
+Always start every task by reporting:
 ```powershell
 git status --short
 git branch --show-current
 git rev-parse --short HEAD
 git log --oneline -n 15
 ```
+- Stop if tracked files are dirty unless the current task explicitly continues those changes.
+- Never use `git add -A` — stage exact files only.
+- **Standing branch-per-stage rule:** Create a feature branch off `main` (e.g., `git checkout -b feat/<stage-slug>`) before starting any new implementation stage so `main` stays a clean revert point, unless already on an authorized stage branch or instructed otherwise.
+- **Standing checkpoint authorization:** Before starting the next stage, commit the completed and verified current stage's approved changes (exact files + approved docs/rules; exclude unrelated work and exports). Stop rather than committing if ownership is unclear or required checks fail.
+- **Standing local-only direction (2026-10-30):** Continue development locally. Never auto-push, merge, deploy, delete branches, or propose deploy/push prompts as routine next steps — only deploy, push, or change hosted configuration on an explicit owner request.
 
-Stop if tracked files are dirty unless the current task explicitly continues those changes.
+## Production UI & Mobile Verification
 
-Never use:
+- **Enforceable UI Invariants:** Preserve every invariant tested by `node --test tests/ui-rules.test.cjs` (slim arrowless light scrollbars, custom `MoraSelect` popovers, keyed unified Januda Ayya chat stream, compositor-only motion using `transform`, `opacity`, and `clip-path` reveals — never `transition: all` or layout-geometry transitions except measured accordion `height` — with zero skeleton restarts and simultaneous Practice `Check` verdicts, card skeletons, unified option cards, and math layout). Never weaken or delete a rule test without explicit owner approval.
+- **Desktop + Mobile Verification:** Every authorized production UI batch must pass `tests/ui-rules.test.cjs`, inspect native browser renders at desktop (`1440×900`, `1024×768`) **and** mobile (`390×844`, `360×800`) per `docs/design/QUALITY.md`, and run `mobile-native` checks (flagging real-hardware touch/viewport/keyboard checks honestly).
 
-```powershell
-git add -A
-```
+## Universal Judgment Call Protocol (All Domains)
 
-Stage exact files only.
+- **Tier 1 (Tactical — silent):** Internal helper refactors, test assertions, and zero-risk local fixes (e.g., pixel rounding, removing duplicate DOM reads) that change zero behavior, APIs, security surface, or visible design.
+- **Tier 2 (Adaptive — report under `Deviations`):** Minor safe adjustments preserving approved intent and contracts (e.g., adding a missing `prefers-reduced-motion` guard or extra regression check).
+- **Tier 3 (Structural — ALWAYS stop and ask *"Is this okay?"* with 2–3 options, a recommendation, and zero unilateral edits):**
+  - **Security:** Auth/session flow, RLS policies, CSP/CORS headers, SRI hashes, Edge Function boundaries, HTML/KaTeX sanitization, or admin MFA/gates.
+  - **Data & Behavior:** Progress/storage keys, DB schema/migrations, grading/regrading logic, offline outbox format, curriculum registry shape, or routing/URLs.
+  - **Performance Architecture:** Service Worker caching strategy, persistent client caching/SWR, adding a package dependency, major script bundling/splitting, or new Supabase RPCs.
+  - **UI & Visual Design:** Changing, removing, or replacing any approved production layout, font family, color palette, interaction mode (e.g., Januda Ayya docked/floating chrome), or promoting a new visual direction from a prototype.
+  - **Release / Hosting:** Pushing, merging, deploying, deleting branches, or changing hosted Supabase/Vercel config.
+  - When unsure, treat as Tier 3.
 
-Standing branch-per-stage rule: always create a new feature branch off `main`
-(e.g. `git checkout -b feat/<stage-slug>`) before starting any new
-implementation stage so `main` remains a clean revert point, unless the owner
-explicitly instructs committing directly on the current branch.
+## Testing, Sync & Content Boundary
 
-Standing user authorization: before starting the next stage, commit the completed
-and verified current stage's approved changes, staging exact files only. Include
-approved supporting documentation/rule changes; exclude unrelated work and exports.
-If ownership is unclear or required checks fail, stop rather than committing.
-
-This does not authorize automatic pushes, merges, deployments, branch deletion,
-or a change of direction. Those still require an explicit user request.
-
-Standing owner direction (2026-10-30): continue development locally. Do not
-propose deployment/push approval questions as routine next steps. Only deploy
-to staging, update the public app, push, or change hosted configuration when the
-owner explicitly requests that action. "Continue" and "next" authorize continued
-local work, not a release or another release-approval prompt. Earlier rollout
-approvals do not authorize future deployments. Local verification and the
-exact-file checkpoint commits authorized above may continue.
-
-## Stage Guardrails
-
-One stage should stay one scoped unit of work.
-
-If the stage is report-only, do not edit files.
-
-If the stage is verification-only, do not edit files unless there is a clearly required small bug fix.
-
-Do not add helpful side features.
-
-Do not refactor unrelated code.
-
-Do not make dev/test-only features production-visible unless explicitly instructed.
-
-Do not change auth, database, save/progress, routing, renderer behavior, or production UI unless the current stage explicitly includes that scope.
-
-### Strict Plan-Adherence Rule
-
-When an explicit plan has been approved by the owner:
-
-- Small behind-the-scenes technical wiring directly required to make the approved plan work cleanly without regressions (such as guarding tests, syncing CSS variables/container queries, preventing unintended overflow, or bumping lockstep cache versions) is allowed.
-- Do **not** make any unplanned visible or behavioral changes outside the approved plan — specifically including adding, removing, or changing borders, backgrounds, shadows, or colors; changing typography; resizing panels, boxes, buttons, or margins beyond what was planned; or replacing, hiding, removing, or altering any existing modules, buttons, controls, layouts, or user workflows.
-- If any such change outside the approved plan appears necessary, stop immediately, explain why it is needed, and ask for explicit owner approval before touching it.
-
-## Renderer Guardrails
-
-Do not expand renderer usage beyond the current stage's requested surface.
-
-Do not use a renderer's own answer/check controls in the live quiz unless explicitly approved.
-
-Preserve existing live scoring/save behavior unless the current stage explicitly changes it.
-
-## UI Guardrails
-
-Do not mix structural UI, feature UI, renderer work, data import, performance work, and visual polish in one stage.
-
-Do not do broad theme/polish changes unless the current stage is specifically a UI polish stage.
-
-For Mora design work, read `DESIGN.md` and the project skill at
-`.agents/skills/mora-design/SKILL.md`. Use the archived reference IDs and their
-recorded status. Current code/tests are not visual approval. Documentation/tooling
-requests must not change the UI. For authorized UI work, follow
-`docs/design/QUALITY.md`: inspect native rendering, the actual viewport and
-affected states; run the design/evidence checks and compatibility checks.
-Do not claim app-wide fidelity from wide-desktop-only evidence, or change a
-design reference to excuse an implementation mismatch.
-Compare native mobile renders for every UI batch, including desktop-only
-changes. Use the mobile review widths in `docs/design/QUALITY.md`.
-
-Already-implemented design protection (Tier 3): changing, removing, or replacing
-any already-implemented UI design, layout mode, or interaction control (such as
-Januda Ayya's docked left-panned rail view, floating pop-up mode, window
-chrome/snap controls, mascot perch, or previously approved screen layouts) is
-strictly Tier 3. Always stop and explicitly ask the owner *"Is this okay?"* with
-options before making any unilateral change.
-
-### Permanent UI Implementation Rules (Strictly Enforced by `tests/ui-rules.test.cjs`)
-
-- **Global Slim Light Scrollbars (Zero Dark/Arrow Windows Scrollbars):** Every scrollable surface across the entire app — both Light DOM (`desktop_ui.css` `*::-webkit-scrollbar`) and every live Shadow DOM React stylesheet (`live-account.css`, `modules-pages.css`, `results-redesign.css`, `celebrations.css`, `landing.css`, `onboarding-quiz.css`, `onboarding-tour.css`) — must use the slim `6px` arrowless light pill scrollbar (`rgba(15, 23, 42, 0.16)` thumb, transparent track, `::-webkit-scrollbar-button { display: none }`). Bare `scrollbar-width: thin` outside an `@supports not selector(::-webkit-scrollbar)` block is strictly forbidden because it disables custom scrollbars in Chromium ≥ 121 on Windows.
-- **Unified Native Januda Ayya Chat Stream:** Hints and Official Walkthrough explanations must arrive as native chronological entries in `chatState.messages` (`kind: 'hint' | 'explanation' | 'text'`), never as separate DOM-spliced side cards. Every `#chatBody` item must have `flex-shrink: 0` so cards can never collapse/clip. `renderChatMessages()` must use keyed incremental DOM updates (`data-msg-id`) so already-rendered messages/math are never wiped or re-typeset on new messages, and `#chatBody` must keep sufficient bottom clearance (`≥ 124px` desktop / `≥ 96px` mobile) and scroll directly to `scrollHeight` so new hints and replies clear the mascot.
-- **Custom Popover Dropdowns Only:** Never add raw OS `<select>` elements inside live Shadow DOM React components (use `MoraSelect`); Light-DOM `<select>` elements must remain enhanced by `js/app_desktop_ui.js` with slim light scrollbars on `.mora-select-menu`. Header popovers (`.mora-qmap-popover`, `.mora-sound-popover`, `.mora-select-menu`) and menus must always layer cleanly above docked and floating Januda Ayya (`z-index`).
-- **Smooth Bidirectional Transitions Everywhere (Strict Global Rule):** Every screen switch (`#app.app-view-enter` on entering/quitting quizzes, navigating to Home, Modules, Study Path, You, Results, or Admin, and swapping out loading skeletons), loading overlay exit (`.mora-celebration-overlay.is-exiting`), modal/dialog open, docked rail, popover, inline reveal, and newly appended chat message must transition smoothly (using `cubic-bezier(0.22, 1, 0.36, 1)` and honoring `prefers-reduced-motion`). Never write CSS transitions that switch between numeric lengths and `auto`/`none` keywords (such as `margin: auto` ↔ `margin: 24px` or `width: 100%` ↔ `width: auto`), which causes 0ms snapping; always use explicit animatable `calc()` lengths or transforms in both states. Practice `Check` verdict states (`.opt-btn.correct`/`.wrong`, `.mq-option[data-verdict]`, and their letter markers) must reveal simultaneously in the exact same frame (`transition: none`) so wrong and right answers never stagger.
-- **Global Card-Skeleton Loading (Zero Visible Raw Text/Underline Loaders):** Every async loading surface across the entire app (Home, Modules, Browse, Study Path, You, Settings, Practice/Exam question hosts, Results review, Directory, Admin) must show clean, square round-ended `#f0f0f1` card skeleton placeholders (`12px` card corners / `8px` bar corners — never bubbly `24px` or `999px` ovals, and sized full enough to fill the viewport cleanly without leaving large empty gaps) with a gentle pulse (disabled under `prefers-reduced-motion`) and visually hidden `sr-only` `role="status"` labels — never visible bare `Loading…` text lines or underline placeholders.
-- **Unified Option Card Styling Across All Modules (Legacy + V2):** Hover rules on MCQ options must strictly exclude selected and graded states so hovering a selected option never flashes white in the middle on any module or mode. Legacy `.opt-letter` / `.exam-opt-letter` badges must always clear `box-shadow: none !important` so every module (Legacy and V2) renders identically with zero bevel/gloss mismatches.
-- **Math Readability, Phantom-Scrollbar Prevention & Lead/Prompt Hierarchy:** Never put `overflow-x: auto` on `.mq-option-body` or `.mora-given-data-chip` (or `display: inline-flex` on `.mora-given-data-chip`), which spawns unwanted Chromium vertical micro-scrollbars or collapses spaces around KaTeX; keep `overflow-y: hidden` on `.mq-math-display`. Keep `margin-block >= 4px` on `.mora-math-di .katex-base` so wrapped `\displaystyle` fractions never touch. Always guard 2-column `.mq-options` CSS rules with `:not(.mora-options-wide)` so long/multi-fraction options expand cleanly to 1-column full width. In multi-block question stems (`studyLayout && studyPlayer`), setup/context lines render calm grey (`.mora-q-lead`) and only the final question prompt renders bold black (`.mora-q-prompt`).
-- **Mandatory Desktop + Mobile Visual Verification:** Every authorized UI batch must run `node --test tests/ui-rules.test.cjs` AND inspect native browser renders at BOTH desktop (`1440×900`, `1024×768`) AND mobile (`390×844`, `360×800`) viewports before handoff. Never claim UI fidelity from desktop-only captures.
-
-## Save/Progress Guardrails
-
-Do not change progress key strategy, storage shape, Supabase logic, auth logic, or save/session behavior unless explicitly instructed.
-
-If you find a possible key collision or data-shape issue, stop and escalate with options.
-
-## Judgment Call Protocol
-
-Tier 1 — Tactical:
-Small local implementation choices. Allowed silently.
-
-Tier 2 — Adaptive:
-Small deviations that preserve intent. Allowed, but must be reported under `Deviations`.
-
-Tier 3 — Structural:
-Anything affecting architecture, stage scope, registry/data shape, routing, progress/save keys, production behavior, renderer scope, future prompts, or changing/removing any already-implemented UI design, layout mode, or interaction control. Stop and escalate (explicitly asking *"Is this okay?"* with options before any unilateral change).
-
-If unsure, treat it as Tier 3.
-
-A Tier 3 escalation must include:
-
-- 2–3 options
-- a recommendation
-- no unilateral decision
+- **Content boundary:** For maintenance and prototypes, use synthetic data (`examples/synthetic/catalog.json`, `docs/sample-bank-contract.md`). Never inspect real question text, figures, exports, or historical reports with question excerpts without explicit permission; only content-safe output from `tools/validate_content_safe.py` may enter AI context. Samples must never enter real quizzes or progress.
+- Run all stage-relevant checks (`node --check`, `git diff --check`, affected `tests/*.test.cjs`, and `python -B tools/check_sync.py` for cross-file/tool changes). Inspect any `REVIEW NEEDED`/`UNMAPPED` paths rather than silencing them.
+- Claim tests passed **only** if actually run; report every skipped or environment-blocked test honestly.
+- Every implementation handoff must state whether the change is local or deployed and include exact manual verification steps (navigation, actions, expected results).
 
 ## Required Report Format
 
-Every stage response must use:
-
+Every stage response must end with:
 ```text
 What I did:
   ...
 
 Deviations:
-  ...
+  none (or list)
 
 Escalations:
-  ...
+  none, stage complete (or Tier 3 options)
 ```
 
-If there are none:
-
-```text
-Deviations:
-  none
-
-Escalations:
-  none, stage complete
-```
-
-## Testing Rules
-
-### Content boundary
-
-For application maintenance, use `examples/synthetic/catalog.json` and
-`docs/sample-bank-contract.md`. Do not inspect real question text, figures,
-exports or historical reports containing question excerpts without explicit
-user permission. Validators may process real banks programmatically, but only
-content-safe output from `tools/validate_content_safe.py` should enter AI context.
-Do not stream older verbose validators/import previews for real content.
-Academic review belongs to the user. Synthetic examples supplement, not replace,
-behavioral regression tests. Samples must never enter real quizzes or progress.
-
-Run every check requested by the current stage prompt.
-
-For JavaScript edits, normally run syntax/diff checks requested by the prompt, such as:
-
-```powershell
-node --check quiz_app.js
-git diff --check
-```
-
-Only claim tests passed if actually run.
-
-Report any skipped test and why.
-
-For cross-file/tool changes, use `tools/compatibility.json` and run
-`python -B tools/check_sync.py` before the next-stage commit. Inspect reported
-REVIEW NEEDED/UNMAPPED paths; add focused coverage or escalate rather than
-silently marking them synced. Use `--reviewed` only after reviewing the listed
-prompt/doc/manifest changes; it cannot replace manual/browser acceptance.
-Keep schema, sample-only support and live-import compatibility distinct.
-Use `--inventory --output .local-reports/sync-status.json` for a generated file
-record, not handwritten per-file release numbers. Rerun after changes; a report
-or old file timestamp is not proof of compatibility. See `docs/tool-sync.md`.
-
-Every implementation handoff must explain how to manually check the updated
-content and behavior: exact navigation/actions and expected results, plus whether
-the change is local or deployed. A commit/version number alone is not this check.
-
-## Final Rule
-
-When in doubt, stop and report.
-
-Do not guess, silently redesign, or clean up outside scope.
+When in doubt, stop and report. Never guess, silently redesign, or clean up outside scope.

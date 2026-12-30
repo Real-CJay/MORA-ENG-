@@ -26,7 +26,7 @@
     "vendor/highlight/github-dark.min.css",
     "vendor/highlight/highlight.min.js"
   ],
-  "reviewPaths": ["AGENTS.md", "DESIGN.md", ".agents/skills/mora-design/*", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
+  "reviewPaths": ["AGENTS.md", "DESIGN.md", ".agents/skills/mora-design/*", ".agents/skills/mora-workflow/*", "docs/*", "tools/*.md", "tools/*prompt_generator.py", "tools/compatibility.json"],
   "contracts": {
     "januda": {
       "revision": 1,
@@ -54,7 +54,7 @@
     },
     "design-contract": {
       "revision": 1,
-      "paths": ["DESIGN.md", "AGENTS.md", ".vercelignore", ".agents/skills/mora-design/*", "docs/design/*", "tools/check_design.py", "tools/tests/test_design_contract.py", "tools/check_sync.py", "tools/compatibility.json", "tests/ui-rules.test.cjs"],
+      "paths": ["DESIGN.md", "AGENTS.md", ".vercelignore", ".agents/skills/mora-design/*", ".agents/skills/mora-workflow/*", "docs/design/*", "tools/check_design.py", "tools/tests/test_design_contract.py", "tools/check_sync.py", "tools/compatibility.json", "tests/ui-rules.test.cjs"],
       "tests": ["design-contract", "ui-rules"],
       "manual": "Read DESIGN.md and docs/design/QUALITY.md; inspect archived reference status and resolved Gemini differences. This tools-only stage must not edit runtime assets. Future UI batches require native reference comparisons and check_design.py --evidence; evidence completeness is not visual approval."
     },
