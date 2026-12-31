@@ -1,6 +1,7 @@
 .mora-module-path { position:relative; }
-.mora-path-companion { position:absolute; z-index:3; padding:0; border:0; background:none; cursor:pointer; clip-path:inset(-28px -16px 0); overflow:visible; isolation:isolate; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+.mora-path-companion { position:absolute; left:0; top:0; z-index:3; padding:0; border:0; background:none; cursor:pointer; clip-path:inset(-28px -16px 0); overflow:visible; isolation:isolate; touch-action:manipulation; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
 .mora-path-companion-body { position:absolute; inset:0; transform-origin:50% 95%; }
+.mora-mascot-player { contain:layout style; }
 .mora-mascot-player,.mora-mascot-player>span,.mora-mascot-player>img { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .mora-mascot-player svg { width:100%!important; height:100%!important; }
 .mora-mascot-player [hidden] { display:none!important; }

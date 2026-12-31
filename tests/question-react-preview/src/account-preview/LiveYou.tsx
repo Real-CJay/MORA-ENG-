@@ -69,7 +69,7 @@ export type LiveYouProps = {
   signUp?: () => void;
 };
 
-const button = 'inline-flex items-center justify-center gap-2 rounded-full border border-[#E5E5E5] bg-white px-4 py-2.5 text-xs font-medium hover:border-[#191919] cursor-pointer';
+const button = 'inline-flex items-center justify-center gap-2 rounded-full border border-[#E5E5E5] bg-white px-4 py-2.5 text-xs font-medium hover:border-[#191919] active:scale-[0.97] active:duration-150 transition-[border-color,background-color,color,scale] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer';
 function StudyStatus({ title, detail, retry, error = false, empty = false }: {
   title: string; detail?: string; retry?: () => void; error?: boolean; empty?: boolean;
 }) {
@@ -85,7 +85,7 @@ function StudyStatus({ title, detail, retry, error = false, empty = false }: {
     </div>
   );
 }
-const primary = 'inline-flex items-center justify-center gap-2 rounded-full bg-[#140404] px-4 py-2.5 text-xs font-semibold text-white hover:opacity-85 cursor-pointer';
+const primary = 'inline-flex items-center justify-center gap-2 rounded-full bg-[#140404] px-4 py-2.5 text-xs font-semibold text-white hover:opacity-85 active:scale-[0.97] active:duration-150 transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer';
 const panelTitle = 'text-xl font-semibold tracking-[-0.3px]';
 const secondary = 'mt-1 text-xs leading-relaxed text-[#666666]';
 const periods = ['Week', 'Month', 'Year', 'All time'] as const;
@@ -307,7 +307,7 @@ function loadSettingsComponent(): Promise<React.FC<MoraSettingsProps> | null> {
   if (settingsLoadPromise) return settingsLoadPromise;
   settingsLoadPromise = new Promise(resolve => {
     const script = document.createElement('script');
-    script.src = '/vendor/react-question/settings.min.js?v=327';
+    script.src = '/vendor/react-question/settings.min.js?v=328';
     script.async = true;
     script.onload = () => {
       const comp = (window as unknown as { MoraSettingsUI?: { MoraSettings?: React.FC<MoraSettingsProps> } }).MoraSettingsUI?.MoraSettings || null;
@@ -826,7 +826,7 @@ export function LiveYou(props: LiveYouProps) {
 
   return (
     <main className="mx-auto max-w-[1160px] px-4 pt-6 pb-10 sm:px-6 sm:pt-10 sm:pb-12">
-      <header className="you-snap-section flex flex-wrap items-center justify-between gap-4 mb-7">
+      <header className="you-snap-top flex flex-wrap items-center justify-between gap-4 mb-7">
         <div className="flex items-center gap-4 min-w-0">
           <span className="size-12 shrink-0 rounded-full text-white grid place-items-center overflow-hidden"
             style={{ background: data.profile.avatar_bg || '#140404', color: data.profile.avatar_color || '#fff' }}>
@@ -1030,7 +1030,7 @@ export function LiveYou(props: LiveYouProps) {
                       key={opt.id}
                       type="button"
                       onClick={() => setMasteryFilter(opt.id)}
-                      className={`px-3.5 py-1.5 rounded-[54px] text-xs font-semibold transition-all cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-[54px] text-xs font-semibold transition-[background-color,color,scale] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] cursor-pointer ${
                         masteryFilter === opt.id
                           ? 'bg-[#140404] text-white'
                           : 'text-[rgba(20,4,4,0.55)] hover:text-[#140404]'
@@ -1054,11 +1054,11 @@ export function LiveYou(props: LiveYouProps) {
                         key={row.id}
                         type="button"
                         onClick={() => setModule(row)}
-                        className="group w-full text-left rounded-[22px] bg-white border border-[rgba(0,0,0,0.09)] hover:border-[rgba(0,0,0,0.24)] hover:shadow-[0_10px_26px_rgba(20,4,4,0.06)] hover:-translate-y-0.5 active:translate-y-0 px-5 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 transition-all duration-200 cursor-pointer"
+                        className="group w-full text-left rounded-[22px] bg-white border border-[rgba(0,0,0,0.09)] hover:border-[rgba(0,0,0,0.24)] hover:shadow-[0_10px_26px_rgba(20,4,4,0.06)] active:scale-[0.99] active:duration-150 px-5 sm:px-6 py-4 sm:py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 transition-[border-color,box-shadow,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
                       >
                         <div className="flex items-center gap-4 min-w-0 md:w-[38%]">
                           <div
-                            className="w-12 h-12 rounded-2xl flex items-center justify-center border flex-shrink-0 transition-transform duration-200 group-hover:scale-105"
+                            className="w-12 h-12 rounded-2xl flex items-center justify-center border flex-shrink-0 transition-[transform,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
                             style={{ backgroundColor: row.tint, borderColor: `${row.color}30` }}
                           >
                             <YouModuleIcon id={row.id} label={row.label} color={row.color} />

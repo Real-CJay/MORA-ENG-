@@ -92,7 +92,7 @@
  function moduleArtwork(key, label) {
   const slug = moduleSlug(key,label);
   if (!slug) return artwork(key || label);
-  return '<img class="mora-module-art" src="/assets/mora-design/v1/'+slug+'.webp'+(slug==='electrical'?'?v=327':'')+'" width="256" height="256" alt="" decoding="async">';
+  return '<img class="mora-module-art" src="/assets/mora-design/v1/'+slug+'.webp'+(slug==='electrical'?'?v=328':'')+'" width="256" height="256" alt="" decoding="async">';
  }
  function semesterArtwork(id) {
   const match = /^sem([1-8])$/.exec(id);

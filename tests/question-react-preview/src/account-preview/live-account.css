@@ -9,6 +9,13 @@
 @source "./GuestAccountPrompt.tsx";
 @source "./YouLeaderboards.tsx";
 @source "./MoraInfoModal.tsx";
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
 
 body {
   background: #fff;
@@ -19,6 +26,20 @@ body {
   color: #191919;
   font-family: "Mora Inter", Inter, system-ui, sans-serif;
   --tw-border-style: solid;
+}
+
+:host button,
+:host a,
+:host [role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:host button,
+:host [role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .preview-auth { min-height: calc(100svh - 3rem); }
@@ -56,6 +77,11 @@ body {
   border: 2px solid #e5e5e5;
   border-radius: 24px;
   padding: clamp(1rem, 3vw, 1.75rem);
+}
+
+.you-snap-top {
+  scroll-snap-align: start;
+  scroll-margin-top: 160px;
 }
 
 .you-snap-section {

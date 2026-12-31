@@ -202,3 +202,36 @@ test('Stage 3a: Home avoids eager all-module prefetch, prefetches on hover/focus
   assert.equal(f.c.document.querySelector('.home-coverage strong')?.textContent.includes('3 / 6')||false,false,'Different account must never inherit previous account SWR cache');
  }finally{f.dom.window.close();}
 });
+
+test('Stage 5: 5-module carousel wraparound glides from edge in-direction and precision trackpad scroll stays native',()=>{
+  const f=fixture();
+  try{
+    f.dom.window.matchMedia=()=>({matches:false,addEventListener(){}});
+    const five=['m1','m2','m3','m4','m5'].map((key,i)=>({key,label:'Mod '+(i+1),palette:['#3B5BFF','#253ECC','#EEF2FF'],semesterLabels:['Semester 1'],topics:[{key:'t1',unitKey:1,label:'Topic 1'},{key:'t2',unitKey:2,label:'Topic 2'},{key:'t3',unitKey:3,label:'Topic 3'},{key:'t4',unitKey:4,label:'Topic 4'}],featuredKey:'t1',coverage:{attempted:1,total:4,percent:25},questionCount:4,detailReady:true,inventoryLoaded:true}));
+    f.data={...f.data,modules:five};
+    f.paint();
+    const doc=f.c.document;
+    const animCalls=[];
+    for(const btn of doc.querySelectorAll('[data-home-module]')){
+      btn.animate=(frames,opts)=>{
+        const anim={frames,opts,onfinish:null,oncancel:null,cancel(){this.oncancel?.();}};
+        animCalls.push({key:btn.dataset.homeModule,frames,opts});
+        return anim;
+      };
+    }
+    // Click m2 (step +1): m4 wraps from offset -2 to +2 and must enter from +edge instead of gliding 368px backwards
+    doc.querySelector('[data-home-module="m2"]').click();
+    assert.equal(animCalls.length,1,'Only the single wrapping module should trigger WAAPI edge wrap');
+    assert.equal(animCalls[0].key,'m4');
+    assert.equal(animCalls[0].frames[0].opacity,0,'Wrapping icon must enter from opacity 0 at edge');
+    assert.match(animCalls[0].frames[0].transform,/\+ 244px/,'Wrapping icon entering right side must start at +edge');
+    assert.match(animCalls[0].frames[1].transform,/\+ 184px/,'Wrapping icon entering right side must settle at +s2');
+    assert.equal(doc.querySelector('[data-home-module="m4"]').classList.contains('is-wrapping'),true,'Wrapping icon must suppress backward CSS transition');
+
+    // Precision trackpad (small deltaY, deltaMode 0) must not be hijacked by preventDefault
+    const viewport=doc.querySelector('[data-home-topics]');
+    const trackpad=new f.dom.window.WheelEvent('wheel',{deltaY:12,deltaMode:0,cancelable:true});
+    viewport.dispatchEvent(trackpad);
+    assert.equal(trackpad.defaultPrevented,false,'Precision trackpad deltas must remain native');
+  }finally{f.dom.window.close();}
+});

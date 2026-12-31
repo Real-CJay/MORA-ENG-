@@ -338,3 +338,59 @@ test('Stage 4 motion subtraction & crisp-text invariants stay enforced across CS
  assert.match(landingTsx,/scaleX\(/,'MoraLandingPage scroll progress bar must use compositor scaleX');
  assert.match(landingCss,/@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)/,'landing.css must gate hover behind fine pointer capability');
 });
+
+test('Stage 5: Study Path mascot positions via GPU translate3d and skips intermediate targets on rapid mid-exit clicks',async()=>{
+ const dom=new JSDOM('<!doctype html><body><div data-module-path="sem1/math"><div data-path-pane="mastery">'
+  +'<button data-path-node="0" data-path-key="1" aria-pressed="true"><span class="mora-path-footprint"></span></button>'
+  +'<button data-path-node="1" data-path-key="2" aria-pressed="false"><span class="mora-path-footprint"></span></button>'
+  +'<button data-path-node="2" data-path-key="3" aria-pressed="false"><span class="mora-path-footprint"></span></button>'
+  +'</div></div></body>');
+ try{
+  const w=dom.window;
+  w.MoraMascotPlayer={create:()=>({hold(){},tap(){},request(){},destroy(){},snapshot:()=>({phase:'idle'})})};
+  w.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};
+  w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+  const c={window:w,document:w.document,MoraMascotPlayer:w.MoraMascotPlayer,ResizeObserver:w.ResizeObserver,matchMedia:w.matchMedia,getComputedStyle:()=>({transform:'none'}),requestAnimationFrame:fn=>1,cancelAnimationFrame(){},setTimeout:()=>1,clearTimeout(){},innerWidth:1280};
+  vm.createContext(c);vm.runInContext(fs.readFileSync('js/app_path_mascot.js','utf8'),c);
+  const page=w.document.querySelector('[data-module-path]');
+  page.getBoundingClientRect=()=>({left:0,top:0,width:800,height:800});
+  const nodes=[...w.document.querySelectorAll('[data-path-node]')];
+  nodes.forEach((n,idx)=>{n.querySelector('.mora-path-footprint').getBoundingClientRect=()=>({left:100+idx*120,top:150+idx*140,width:142,height:100});});
+  const animResolvers=[];
+  const origCreate=w.document.createElement.bind(w.document);
+  w.MoraPathMascot.mount(page);
+  const host=page.querySelector('.mora-path-companion');
+  const body=host.querySelector('.mora-path-companion-body');
+  assert.equal(host.style.left,'','Mascot must not write layout style.left');
+  assert.equal(host.style.top,'','Mascot must not write layout style.top');
+  assert.match(host.style.transform,/^translate3d\(-?\d+px,\s*-?\d+px,\s*0\)$/,'Mascot must use integer-snapped GPU translate3d');
+
+  // Wire controllable WAAPI animation so we can interrupt mid-exit
+  body.animate=(frames,opts)=>{
+   let resolveFn;
+   const finished=new Promise(r=>{resolveFn=r;});
+   const entry={frames,opts,resolve:()=>resolveFn(),cancel(){resolveFn();},finished};
+   animResolvers.push(entry);
+   return entry;
+  };
+  // Rapid click node 2 then immediately click node 3 before node 2's exit finishes
+  page.dispatchEvent(new w.CustomEvent('mora-path-selection',{detail:{button:nodes[1]}}));
+  assert.equal(animResolvers.length,1,'First selection starts exit animation');
+  page.dispatchEvent(new w.CustomEvent('mora-path-selection',{detail:{button:nodes[2]}}));
+  assert.equal(animResolvers.length,1,'Rapid click mid-exit must reuse active exit instead of restarting/queuing');
+  // Complete exit animation -> mascot must skip node 2 and rise directly on node 3!
+  animResolvers[0].resolve();
+  await new Promise(r=>setImmediate(r));
+  await new Promise(r=>setImmediate(r));
+  assert.equal(page.moraMascot.snapshot().selected,'3','Mascot must skip intermediate node 2 and land directly on node 3');
+  assert.equal(page.moraMascot.snapshot().portals,1,'Skipped intermediate platform must count as 1 portal transfer, not 2');
+  // Re-tapping node 3 mid-entrance must NOT cancel the rise and trigger a second exit/enter!
+  page.dispatchEvent(new w.CustomEvent('mora-path-selection',{detail:{button:nodes[2]}}));
+  assert.equal(animResolvers.length,2,'Same-node tap mid-entrance must not cancel rise or start extra animations');
+  animResolvers[1].resolve();
+  await new Promise(r=>setImmediate(r));
+  assert.equal(page.moraMascot.snapshot().moving,false);
+  assert.equal(page.moraMascot.snapshot().portals,1);
+  assert.match(host.style.transform,/^translate3d\(-?\d+px,\s*-?\d+px,\s*0\)$/);
+ }finally{dom.window.close()}
+});

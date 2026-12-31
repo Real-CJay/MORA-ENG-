@@ -240,7 +240,6 @@ function PathPane(props: PathPaneProps) {
     dockRef
   } = props;
 
-  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const pathRef = useRef<SVGPathElement>(null);
 
@@ -276,10 +275,6 @@ function PathPane(props: PathPaneProps) {
     ro.observe(trackRef.current);
     return () => ro.disconnect();
   }, [drawConnector, items.length, active]);
-
-  useEffect(() => {
-    if (!active) setHoveredKey(null);
-  }, [active]);
 
   const dockNode = items.length ? (
     <section
@@ -329,12 +324,6 @@ function PathPane(props: PathPaneProps) {
                     data-path-detail={item.detail}
                     aria-controls={`path-dock-${paneKey}`}
                     aria-pressed={pressed}
-                    data-path-hover={hoveredKey === item.key ? '' : undefined}
-                    onPointerEnter={(event: PointerEvent) => {
-                      if (event.pointerType !== 'touch') setHoveredKey(item.key);
-                    }}
-                    onPointerLeave={() => setHoveredKey(cur => (cur === item.key ? null : cur))}
-                    onPointerCancel={() => setHoveredKey(cur => (cur === item.key ? null : cur))}
                     onClick={event => onSelect(item.key, event.detail === 0)}
                   >
                     <PlatformFootprint completed={item.completed} kind={kind} />
@@ -481,8 +470,8 @@ export function StudyPathView(props: StudyPathViewProps) {
         return;
       }
       const duration = easing === 'inOut'
-        ? Math.min(820, Math.max(420, 320 + Math.abs(distance) * 0.42))
-        : Math.min(620, Math.max(340, 240 + Math.abs(distance) * 0.45));
+        ? Math.min(540, Math.max(280, 240 + Math.abs(distance) * 0.3))
+        : Math.min(420, Math.max(220, 180 + Math.abs(distance) * 0.28));
       const startTime = performance.now();
       const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
       const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);

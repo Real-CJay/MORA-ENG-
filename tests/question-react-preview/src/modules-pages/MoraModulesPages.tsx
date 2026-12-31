@@ -291,7 +291,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
           MY MODULES (SEMESTER-WISE GROUPED — SIGNED-IN ONLY)
       ================================================================= */}
       {effectiveMode === 'modules' ? (
-        <main className="max-w-[1060px] mx-auto px-5 sm:px-6 pt-8 space-y-7" data-modules-view="modules">
+        <main className="modules-snap-top max-w-[1060px] mx-auto px-5 sm:px-6 pt-8 space-y-7" data-modules-view="modules">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className="text-[28px] sm:text-[32px] font-medium tracking-[-0.6px] text-[#140404]">
@@ -542,7 +542,7 @@ export function MoraModulesPages(props: MoraModulesPagesProps) {
           BROWSE MODULES (HIGH-CONTRAST BLACK SEMESTER TABS)
       ================================================================= */}
       {effectiveMode === 'browse' ? (
-        <main className="max-w-[1000px] mx-auto px-5 sm:px-6 pt-8 space-y-6" data-modules-view="browse">
+        <main className="modules-snap-top max-w-[1000px] mx-auto px-5 sm:px-6 pt-8 space-y-6" data-modules-view="browse">
           <div className="space-y-3">
             {!isGuest ? (
               <button

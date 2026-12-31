@@ -669,7 +669,13 @@ test('Permanent Rule: Tailwind v4 transition-property parity, crisp whole-screen
   }
 
   // 4. Hardened Tailwind v4 Shadow DOM stylesheets gate hover behind fine-pointer capability
-  for (const relCss of ['landing/landing.css', 'modules-pages/modules-pages.css']) {
+  for (const relCss of [
+    'landing/landing.css',
+    'modules-pages/modules-pages.css',
+    'celebrations/celebrations.css',
+    'study-ui/results-redesign.css',
+    'account-preview/live-account.css'
+  ]) {
     const css = fs.readFileSync(path.join(srcRoot, relCss), 'utf8');
     assert.doesNotMatch(css, /@custom-variant\s+hover\s*\(&:hover\)\s*;/, `${relCss} must not define ungated @custom-variant hover (&:hover)`);
     assert.match(css, /@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)/, `${relCss} must gate hover behind (hover: hover) and (pointer: fine)`);
@@ -684,5 +690,42 @@ test('Permanent Rule: Tailwind v4 transition-property parity, crisp whole-screen
   assert.match(workflowMd, /ask-emil/, 'mora-workflow/SKILL.md must retain the integrated ask-emil 4-step loop');
   assert.match(workflowMd, /fresh read-only `research` subagent/, 'mora-workflow/SKILL.md must require an independent review subagent');
   assert.match(workflowMd, /translate.*rotate.*scale/, 'mora-workflow/SKILL.md must document the Tailwind v4 translate/rotate/scale transition rule');
+  assert.match(workflowMd, /Stationary hit-boxes/, 'mora-workflow/SKILL.md must retain the stationary hit-box rule');
   assert.match(planMd, /Stage 4[\s\S]*REVIEW\.md[\s\S]*Stage 5[\s\S]*REVIEW\.md[\s\S]*Stage 6[\s\S]*REVIEW\.md[\s\S]*Stage 7[\s\S]*REVIEW\.md/, 'revamp-plan.md must include the independent REVIEW.md gate across Stages 4–7');
+});
+
+test('Permanent Rule: Stage 5 signature motion, interruptible GPU mascot, zero hover useState churn, and mobile-native baseline (v328)', () => {
+  const srcRoot = path.join(ROOT, 'tests', 'question-react-preview', 'src');
+  const homeViewSrc = fs.readFileSync(path.join(srcRoot, 'study-ui', 'HomeView.tsx'), 'utf8');
+  const studyPathSrc = fs.readFileSync(path.join(srcRoot, 'study-ui', 'StudyPathView.tsx'), 'utf8');
+  const homeCss = fs.readFileSync(path.join(ROOT, 'home_carousel.css'), 'utf8');
+  const pathMascotJs = fs.readFileSync(path.join(ROOT, 'js', 'app_path_mascot.js'), 'utf8');
+  const pathMascotCss = fs.readFileSync(path.join(ROOT, 'path_mascot.css'), 'utf8');
+  const shellCss = fs.readFileSync(path.join(ROOT, 'desktop_shell.css'), 'utf8');
+  const desktopCss = fs.readFileSync(path.join(ROOT, 'desktop_ui.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'quiz_app.js'), 'utf8');
+
+  // 1. Home carousel wraparound, zero hover React state, precision trackpad scroll, GPU scaleX meter
+  assert.doesNotMatch(homeViewSrc, /\[\s*hoveredModule\s*,/, 'HomeView.tsx must not store module hover state in React useState');
+  assert.doesNotMatch(homeViewSrc, /\[\s*hoveredTopic\s*,/, 'HomeView.tsx must not store topic hover state in React useState');
+  assert.match(homeViewSrc, /props\.offset\s*-\s*prevOffset\s*!==\s*-props\.step/, 'HomeView.tsx must detect circular carousel wraparounds explicitly');
+  assert.match(homeViewSrc, /is-wrapping/, 'HomeView.tsx must suppress backward CSS transitions during carousel wraparounds');
+  assert.match(homeViewSrc, /event\.deltaMode\s*===\s*0\s*&&\s*Math\.abs\(event\.deltaY\)\s*<\s*40/, 'HomeView.tsx must let precision trackpad scroll remain native');
+  assert.doesNotMatch(homeCss, /\.home-meter\s+i\{[^}]*transition:\s*width/i, 'home_carousel.css must animate .home-meter i with GPU scaleX, not layout width');
+  assert.match(homeCss, /\.home-carousel\s*\{[^}]*touch-action:\s*pan-y/, 'home_carousel.css must set touch-action: pan-y on .home-carousel');
+
+  // 2. Study Path zero hover useState + GPU translate3d interruptible mascot
+  assert.doesNotMatch(studyPathSrc, /\[\s*hoveredKey\s*,/, 'StudyPathView.tsx must not store platform hover state in React useState');
+  assert.doesNotMatch(pathMascotJs, /host\.style,\s*\{\s*left:/, 'app_path_mascot.js must position mascot via GPU transform translate3d, not left/top');
+  assert.match(pathMascotJs, /host\.style\.transform\s*=\s*`translate3d\(\$\{x\}px,\$\{y\}px,0\)`/, 'app_path_mascot.js must use integer-snapped translate3d');
+  assert.match(pathMascotJs, /travelPhase\s*===\s*'exiting'/, 'app_path_mascot.js must support immediate mid-flight retargeting');
+  assert.match(pathMascotCss, /\.mora-path-companion\s*\{[^}]*left:\s*0;\s*top:\s*0;/, 'path_mascot.css must pin companion origin at left:0; top:0 for translate3d');
+  assert.match(pathMascotCss, /\.mora-mascot-player\s*\{[^}]*contain:\s*layout\s+style/, 'path_mascot.css must isolate mascot SVG layout via contain: layout style');
+
+  // 3. Mobile-native platform baseline and <620px Modules/You heading clearance
+  assert.match(shellCss, /touch-action:\s*manipulation/, 'desktop_shell.css must set touch-action: manipulation on controls');
+  assert.match(shellCss, /-webkit-tap-highlight-color:\s*transparent/, 'desktop_shell.css must suppress native tap flash on controls');
+  assert.match(shellCss, /\.mora-menu-panel\s*\{[^}]*overscroll-behavior:\s*contain/, 'desktop_shell.css must contain overscroll in .mora-menu-panel');
+  assert.match(desktopCss, /scroll-padding-top:\s*calc\(112px\s*\+\s*env\(safe-area-inset-top,\s*0px\)\)/, 'desktop_ui.css must increase scroll-padding-top below 620px to clear the 2-row sticky navbar');
+  assert.match(appJs, /function navigateDesktopPage\(screen\)[\s\S]{0,480}window\.scrollTo/, 'navigateDesktopPage must reset scroll position to top when switching screens');
 });

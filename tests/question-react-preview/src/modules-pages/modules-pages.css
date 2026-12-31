@@ -32,6 +32,20 @@
   box-sizing: border-box;
 }
 
+:host button,
+:host a,
+:host [role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:host button,
+:host [role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 *::-webkit-scrollbar { width: 6px; height: 6px; }
 *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 *::-webkit-scrollbar-track { background: transparent; }
@@ -49,6 +63,11 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.modules-snap-top {
+  scroll-snap-align: start;
+  scroll-margin-top: 160px;
 }
 
 .modules-snap-section {
@@ -159,10 +178,15 @@
   border-color: var(--cta-border);
   color: var(--cta-accent);
 }
-.mp-practice-cta:hover:not(:disabled) {
-  background-color: var(--cta-accent);
-  border-color: var(--cta-accent);
-  color: #ffffff;
+.mp-practice-cta:active:not(:disabled) {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mp-practice-cta:hover:not(:disabled) {
+    background-color: var(--cta-accent);
+    border-color: var(--cta-accent);
+    color: #ffffff;
+  }
 }
 .mp-no-spin::-webkit-outer-spin-button,
 .mp-no-spin::-webkit-inner-spin-button {
@@ -186,19 +210,13 @@
 }
 
 /* Target Papers Empty State Flat Vector Tokens & Quiet Breathing Motion */
-.tp-empty-card:hover {
-  border-color: var(--tp-accent);
-  box-shadow: 0 10px 28px rgba(20, 4, 4, 0.05);
-}
 .tp-primary-cta {
   background-color: #ffffff;
   color: var(--tp-dark);
   border-color: var(--tp-accent);
 }
-.tp-primary-cta:hover {
-  background-color: var(--tp-dark);
-  color: #ffffff;
-  border-color: var(--tp-dark);
+.tp-primary-cta:active {
+  transform: scale(0.97);
 }
 .tp-svg-part {
   transform-box: fill-box;
@@ -219,12 +237,23 @@
 .tp-right-hover,
 .tp-center-hover,
 .tp-reticle {
-  transition: transform 0.44s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.tp-empty-card:hover .tp-left-hover { transform: translate(-5px, 1px) rotate(-4deg); }
-.tp-empty-card:hover .tp-right-hover { transform: translate(5px, 1px) rotate(4deg); }
-.tp-empty-card:hover .tp-center-hover { transform: translateY(-3px); }
-.tp-empty-card:hover .tp-reticle { transform: scale(1.05); }
+@media (hover: hover) and (pointer: fine) {
+  .tp-empty-card:hover {
+    border-color: var(--tp-accent);
+    box-shadow: 0 10px 28px rgba(20, 4, 4, 0.05);
+  }
+  .tp-primary-cta:hover {
+    background-color: var(--tp-dark);
+    color: #ffffff;
+    border-color: var(--tp-dark);
+  }
+  .tp-empty-card:hover .tp-left-hover { transform: translate(-5px, 1px) rotate(-4deg); }
+  .tp-empty-card:hover .tp-right-hover { transform: translate(5px, 1px) rotate(4deg); }
+  .tp-empty-card:hover .tp-center-hover { transform: translateY(-3px); }
+  .tp-empty-card:hover .tp-reticle { transform: scale(1.05); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   :host *,

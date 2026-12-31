@@ -216,10 +216,11 @@ function HomeMeter({ value, label }: { value: number | null; label: string }) {
   if (value === null) {
     return (
       <div className="home-meter" role="img" aria-label={`${label} unavailable`}>
-        <i style={{ width: '0%' }} />
+        <i style={{ transform: 'scaleX(0)' }} />
       </div>
     );
   }
+  const scale = Math.max(0, Math.min(100, value)) / 100;
   return (
     <div
       className="home-meter"
@@ -228,8 +229,9 @@ function HomeMeter({ value, label }: { value: number | null; label: string }) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={value}
+      aria-valuetext={`${value}%`}
     >
-      <i style={{ width: `${value}%` }} />
+      <i style={{ transform: `scaleX(${scale})` }} />
     </div>
   );
 }
@@ -258,8 +260,9 @@ function CarouselModuleButton(props: {
   iconHtml: string;
   distance: number;
   offset: number;
+  step: number;
+  rosterKey: string;
   btnStyle: CSSProperties;
-  hovered: boolean;
   onPointerEnter: (event: PointerEvent<HTMLButtonElement>) => void;
   onPointerLeave: () => void;
   onPointerCancel: () => void;
@@ -269,9 +272,102 @@ function CarouselModuleButton(props: {
 }) {
   const htmlProp = useMemo(() => ({ __html: props.iconHtml }), [props.iconHtml]);
   const btnRef = useRef<HTMLButtonElement>(null);
+  const prevOffsetRef = useRef<number | null>(null);
+  const prevRosterRef = useRef<string>(props.rosterKey);
+  const wrapAnimRef = useRef<Animation | null>(null);
+  const wrapGenRef = useRef(0);
+
   useLayoutEffect(() => {
-    if (btnRef.current) btnRef.current.inert = props.distance > 2;
-  }, [props.distance]);
+    const el = btnRef.current;
+    if (!el) return;
+    el.inert = props.distance > 2;
+
+    const rosterChanged = prevRosterRef.current !== props.rosterKey;
+    const prevOffset = rosterChanged ? null : prevOffsetRef.current;
+    if (!rosterChanged && prevOffset === props.offset) return;
+    prevRosterRef.current = props.rosterKey;
+    prevOffsetRef.current = props.offset;
+
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const wrapped = !reduced && prevOffset !== null && props.step !== 0 && props.offset - prevOffset !== -props.step;
+
+    wrapGenRef.current += 1;
+    const gen = wrapGenRef.current;
+    if (wrapAnimRef.current) {
+      wrapAnimRef.current.cancel();
+      wrapAnimRef.current = null;
+      el.classList.remove('is-wrapping');
+    }
+
+    if (!wrapped || typeof el.animate !== 'function') return;
+
+    const parentStyles = el.parentElement ? window.getComputedStyle(el.parentElement) : null;
+    const s1 = parseFloat(parentStyles?.getPropertyValue('--carousel-s1') || '') || 104;
+    const s2 = parseFloat(parentStyles?.getPropertyValue('--carousel-s2') || '') || 184;
+    const edge = parseFloat(parentStyles?.getPropertyValue('--carousel-edge') || '') || 244;
+    const slotX = (off: number) => {
+      const dist = Math.abs(off);
+      return off === 0 ? 0 : Math.sign(off) * (dist === 1 ? s1 : dist === 2 ? s2 : edge);
+    };
+    const slotOpacity = (dist: number) => (dist > 2 ? 0 : dist === 0 ? 1 : dist === 1 ? 0.9 : 0.5);
+
+    const prevDist = Math.abs(prevOffset);
+    el.classList.add('is-wrapping');
+
+    if (props.distance <= 2) {
+      // Enter smoothly from just outside the target side edge in the same direction as neighbors.
+      const enterSide = props.offset === 0 ? Math.sign(props.step) || 1 : Math.sign(props.offset);
+      const fromX = enterSide * edge;
+      const toX = slotX(props.offset);
+      const anim = el.animate(
+        [
+          { transform: `translate(calc(-50% + ${fromX}px), -50%)`, opacity: 0 },
+          { transform: `translate(calc(-50% + ${toX}px), -50%)`, opacity: slotOpacity(props.distance) }
+        ],
+        { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+      wrapAnimRef.current = anim;
+      const finish = () => {
+        if (wrapGenRef.current === gen) {
+          wrapAnimRef.current = null;
+          el.classList.remove('is-wrapping');
+        }
+      };
+      anim.onfinish = finish;
+      anim.oncancel = finish;
+    } else if (prevDist <= 2) {
+      // Exit smoothly past the previous side edge before resting invisibly at the wrapped off-stage slot.
+      const fromX = slotX(prevOffset);
+      const exitX = (Math.sign(prevOffset) || -Math.sign(props.step) || -1) * edge;
+      const anim = el.animate(
+        [
+          { transform: `translate(calc(-50% + ${fromX}px), -50%)`, opacity: slotOpacity(prevDist) },
+          { transform: `translate(calc(-50% + ${exitX}px), -50%)`, opacity: 0 }
+        ],
+        { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+      );
+      wrapAnimRef.current = anim;
+      const finish = () => {
+        if (wrapGenRef.current === gen) {
+          wrapAnimRef.current = null;
+          el.classList.remove('is-wrapping');
+        }
+      };
+      anim.onfinish = finish;
+      anim.oncancel = finish;
+    } else {
+      requestAnimationFrame(() => {
+        if (wrapGenRef.current === gen) el.classList.remove('is-wrapping');
+      });
+    }
+  }, [props.distance, props.offset, props.rosterKey]);
+
+  useEffect(() => () => {
+    wrapGenRef.current += 1;
+    wrapAnimRef.current?.cancel();
+    wrapAnimRef.current = null;
+  }, []);
+
   return (
     <button
       ref={btnRef}
@@ -281,7 +377,6 @@ function CarouselModuleButton(props: {
       aria-label={props.label}
       aria-pressed={props.offset === 0}
       style={props.btnStyle}
-      data-home-hover={props.hovered ? '' : undefined}
       onPointerEnter={props.onPointerEnter}
       onPointerLeave={props.onPointerLeave}
       onPointerCancel={props.onPointerCancel}
@@ -330,8 +425,6 @@ export function HomeView(props: HomeViewProps) {
     onRetrySemesters
   } = props;
 
-  const [hoveredModule, setHoveredModule] = useState<string | null>(null);
-  const [hoveredTopic, setHoveredTopic] = useState<string | null>(null);
   const [guestTab, setGuestTab] = useState<'quiz' | 'labs' | 'smart'>('quiz');
   const [demoChoice, setDemoChoice] = useState<number | null>(null);
   const [demoChecked, setDemoChecked] = useState(false);
@@ -339,6 +432,7 @@ export function HomeView(props: HomeViewProps) {
   const previewRef = useRef<HTMLDivElement>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
   const titleAnimRef = useRef<{ key: string; animate: boolean } | null>(null);
+  const prevCarouselRef = useRef<{ roster: string; index: number }>({ roster: '', index: -1 });
   const topicRowHeightRef = useRef<number>(0);
   const topicWidthRef = useRef<number>(0);
   const lastTopicModuleRef = useRef<string>('');
@@ -360,6 +454,17 @@ export function HomeView(props: HomeViewProps) {
 
   const selectedModule = modules.find(m => m.key === selectedKey) ?? null;
   const selectedIndex = selectedModule ? modules.indexOf(selectedModule) : -1;
+  const rosterKey = modules.map(m => m.key).join('|');
+  let carouselStep = 0;
+  if (selectedIndex >= 0 && prevCarouselRef.current.roster === rosterKey && prevCarouselRef.current.index >= 0) {
+    let diff = selectedIndex - prevCarouselRef.current.index;
+    if (diff > modules.length / 2) diff -= modules.length;
+    if (diff < -modules.length / 2) diff += modules.length;
+    carouselStep = diff;
+  }
+  useLayoutEffect(() => {
+    prevCarouselRef.current = { roster: rosterKey, index: selectedIndex };
+  }, [rosterKey, selectedIndex]);
   if (selectedModule) {
     if (!titleAnimRef.current) {
       titleAnimRef.current = { key: selectedModule.key, animate: false };
@@ -378,6 +483,7 @@ export function HomeView(props: HomeViewProps) {
     let disposed = false;
     let wheelTarget: number | null = null;
     let wheelDirection = 0;
+    let lastWheelStepAt = 0;
     let wheelTimer: number | undefined;
     let observer: ResizeObserver | undefined;
 
@@ -435,27 +541,36 @@ export function HomeView(props: HomeViewProps) {
 
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.metaKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY) || buttons.length < 3) return;
+      // Continuous precision trackpad gestures stay native and 1:1 with browser scroll-snap.
+      if (event.deltaMode === 0 && Math.abs(event.deltaY) < 40) {
+        finishWheel();
+        return;
+      }
       const direction = Math.sign(event.deltaY);
-      if (wheelTarget !== null && direction === wheelDirection) {
+      const now = performance.now();
+      if (wheelTarget !== null && direction === wheelDirection && now - lastWheelStepAt < 45) {
         event.preventDefault();
         return;
       }
       const rowH = getRowHeight();
-      const nextIdx = direction > 0
-        ? Math.floor((viewport.scrollTop + 0.5) / rowH) + 1
-        : Math.ceil((viewport.scrollTop - 0.5) / rowH) - 1;
-      const target = Math.max(0, Math.min(lastPair(), nextIdx));
-      if (Math.abs(viewport.scrollTop - target * rowH) < 1) return;
+      const baseIdx = wheelTarget !== null
+        ? wheelTarget
+        : direction > 0
+          ? Math.floor((viewport.scrollTop + 0.5) / rowH)
+          : Math.ceil((viewport.scrollTop - 0.5) / rowH);
+      const target = Math.max(0, Math.min(lastPair(), baseIdx + direction));
+      if (Math.abs(viewport.scrollTop - target * rowH) < 1 && wheelTarget === null) return;
       event.preventDefault();
       wheelTarget = target;
       wheelDirection = direction;
+      lastWheelStepAt = now;
       window.clearTimeout(wheelTimer);
       const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       viewport.scrollTo({
         top: target * rowH,
         behavior: reduced ? 'instant' : 'smooth'
       });
-      wheelTimer = window.setTimeout(finishWheel, 240);
+      wheelTimer = window.setTimeout(finishWheel, 160);
     };
 
     layout();
@@ -497,11 +612,6 @@ export function HomeView(props: HomeViewProps) {
     const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     viewport.scrollTo({ top: targetTop, behavior: reduced ? 'instant' : 'smooth' });
   }, [selectedModule?.key, selectedModule?.chosenTopicKey]);
-
-  // Ensure hovered state never lingers across module switches
-  useEffect(() => {
-    setHoveredTopic(null);
-  }, [selectedModule?.key]);
 
   if (pending) {
     return (
@@ -553,10 +663,6 @@ export function HomeView(props: HomeViewProps) {
       });
     }
   }
-
-  const pointerEnter = (setter: (key: string | null) => void, key: string) => (event: PointerEvent) => {
-    if (event.pointerType !== 'touch') setter(key);
-  };
 
   const renderActivity = () => {
     if (progressUnknown) {
@@ -933,10 +1039,6 @@ export function HomeView(props: HomeViewProps) {
                       type="button"
                       data-home-topic={topic.key}
                       aria-pressed={active}
-                      data-home-hover={hoveredTopic === topic.key ? '' : undefined}
-                      onPointerEnter={pointerEnter(setHoveredTopic, topic.key)}
-                      onPointerLeave={() => setHoveredTopic(cur => (cur === topic.key ? null : cur))}
-                      onPointerCancel={() => setHoveredTopic(cur => (cur === topic.key ? null : cur))}
                       onKeyDown={handleTopicKeyDown}
                       onClick={() => onSelectTopic(module.key, topic.key)}
                     >
@@ -953,10 +1055,6 @@ export function HomeView(props: HomeViewProps) {
                   type="button"
                   data-home-topic="mixed"
                   aria-pressed={module.mixed}
-                  data-home-hover={hoveredTopic === 'mixed' ? '' : undefined}
-                  onPointerEnter={pointerEnter(setHoveredTopic, 'mixed')}
-                  onPointerLeave={() => setHoveredTopic(cur => (cur === 'mixed' ? null : cur))}
-                  onPointerCancel={() => setHoveredTopic(cur => (cur === 'mixed' ? null : cur))}
                   onKeyDown={handleTopicKeyDown}
                   onClick={() => onSelectTopic(module.key, 'mixed')}
                 >
@@ -1021,10 +1119,9 @@ export function HomeView(props: HomeViewProps) {
                 if (offset > modules.length / 2) offset -= modules.length;
                 if (offset < -modules.length / 2) offset += modules.length;
                 const distance = Math.abs(offset);
-                const x = Math.sign(offset) * (distance === 1 ? 104 : distance === 2 ? 184 : 220);
                 const btnStyle = {
                   '--carousel-offset': String(offset),
-                  '--carousel-x': `${x}px`,
+                  '--carousel-sign': String(Math.sign(offset)),
                   opacity: distance > 2 ? 0 : distance === 0 ? 1 : distance === 1 ? 0.9 : 0.5,
                   zIndex: Math.max(1, 10 - distance)
                 } as CSSProperties;
@@ -1036,22 +1133,16 @@ export function HomeView(props: HomeViewProps) {
                     iconHtml={m.iconHtml}
                     distance={distance}
                     offset={offset}
+                    step={carouselStep}
+                    rosterKey={rosterKey}
                     btnStyle={btnStyle}
-                    hovered={hoveredModule === m.key}
                     onPointerEnter={event => {
-                      if (event.pointerType !== 'touch') {
-                        setHoveredModule(m.key);
-                        if (distance <= 2 && m.key !== selectedKey) scheduleModulePrefetch(m.key);
+                      if (event.pointerType !== 'touch' && distance <= 2 && m.key !== selectedKey) {
+                        scheduleModulePrefetch(m.key);
                       }
                     }}
-                    onPointerLeave={() => {
-                      cancelModulePrefetch();
-                      setHoveredModule(cur => (cur === m.key ? null : cur));
-                    }}
-                    onPointerCancel={() => {
-                      cancelModulePrefetch();
-                      setHoveredModule(cur => (cur === m.key ? null : cur));
-                    }}
+                    onPointerLeave={cancelModulePrefetch}
+                    onPointerCancel={cancelModulePrefetch}
                     onFocus={() => {
                       if (distance <= 2 && m.key !== selectedKey) onPrefetchModule?.(m.key);
                     }}
