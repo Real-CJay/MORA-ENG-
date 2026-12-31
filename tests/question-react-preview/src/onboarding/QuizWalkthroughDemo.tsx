@@ -1,15 +1,40 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, ArrowLeft, ArrowUp, Lightbulb, Check, Sparkles, X, ChevronRight, ChevronDown, Volume2, Flag, RotateCcw, Minus, HelpCircle } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowLeft,
+  ArrowUp,
+  Lightbulb,
+  Check,
+  X,
+  ChevronRight,
+  Volume2,
+  VolumeX,
+  Flag,
+  RotateCcw,
+  Minus,
+  BookOpen,
+  LayoutGrid
+} from 'lucide-react';
 import {
   PortalRootContext,
+  prefersReducedMotion,
+  easeOutMora,
   playMoraSound,
+  setMoraSoundMuted,
   JanudaMascot,
   type DemoQuestion,
   type TutorMessage
 } from './demoShared';
+import { MoraSelect, type MoraSelectOption } from '../account-preview/MoraSelect';
+
 const PREVIEW_BAR_H = 0;
-const easeOutQuint = (t: number) => 1 - Math.pow(1 - t, 5);
+
+const HELP_WITH_OPTIONS: MoraSelectOption[] = [
+  { value: 'anything', label: 'Ask anything' },
+  { value: 'hint', label: 'Give a hint' },
+  { value: 'concept', label: 'Explain concept' }
+];
 
 const DEMO_QUESTIONS: DemoQuestion[] = [
   {
@@ -122,11 +147,7 @@ const DEMO_QUESTIONS: DemoQuestion[] = [
   }
 ];
 
-// ============================================================================
-// 5. DEMO 2 — HANDS-ON FIRST QUIZ WALKTHROUGH (USER-CLICKED WITH POINTER)
-// ============================================================================
-
-type QuizStage = 'demo' | 'loading' | 'real' | 'finished';
+type QuizStage = 'demo' | 'real' | 'finished';
 type PromptTone = 'emerald' | 'amber' | 'violet';
 
 type GuidedQuizStepId =
@@ -158,6 +179,8 @@ interface GuidedStepMeta {
   anchorX?: number;
   /** Reading pause in ms before the pulsing outline and tapping cursor appear */
   pointerDelayMs: number;
+  /** Wait for tutor sidebar enter animation to finish before measuring target rect */
+  waitForSidebarSettle?: boolean;
 }
 
 const DEMO_CHAPTERS = [
@@ -207,7 +230,8 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     tone: 'emerald',
     badge: 'Step 4 · Correct response',
     headline: 'Select Option D',
-    subtext: 'Dissolution occurs when polymer swelling continues until chains separate completely in solvent.',
+    subtext:
+      'Dissolution occurs when polymer swelling continues until chains separate completely in solvent.',
     cue: 'Select Option D',
     anchorX: 0.78,
     pointerDelayMs: 0
@@ -240,10 +264,12 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     tone: 'emerald',
     badge: 'Step 7 · Progression',
     headline: 'Advance to the next question',
-    subtext: 'The official explanation remains visible on the right. Continue to Question 2 when ready.',
+    subtext:
+      'The official explanation remains visible on the right. Continue to Question 2 when ready.',
     cue: 'Click Continue',
     anchorX: 0.65,
-    pointerDelayMs: 2600
+    pointerDelayMs: 2600,
+    waitForSidebarSettle: true
   },
   'q2-open-hint': {
     chapter: 2,
@@ -251,7 +277,8 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     tone: 'amber',
     badge: 'Step 8 · Guided hints',
     headline: 'Request a hint before answering',
-    subtext: 'Open Hint whenever you need conceptual guidance without revealing the final answer.',
+    subtext:
+      'Open Hint whenever you need conceptual guidance without revealing the final answer.',
     cue: 'Click Hint',
     anchorX: 0.64,
     pointerDelayMs: 0
@@ -262,10 +289,12 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     tone: 'amber',
     badge: 'Step 9 · Progressive clues',
     headline: 'Reveal additional guidance',
-    subtext: 'Hints unlock step by step—from core concept to specific reasoning—so you stay in control.',
+    subtext:
+      'Hints unlock step by step—from core concept to specific reasoning—so you stay in control.',
     cue: 'Click Next hint',
     anchorX: 0.64,
-    pointerDelayMs: 2200
+    pointerDelayMs: 2200,
+    waitForSidebarSettle: true
   },
   'q2-close-tutor': {
     chapter: 2,
@@ -284,7 +313,8 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     tone: 'amber',
     badge: 'Step 11 · Targeted review',
     headline: 'Select Option B',
-    subtext: 'Choose Option B to preview contextual tutor support when an answer requires review.',
+    subtext:
+      'Choose Option B to preview contextual tutor support when an answer requires review.',
     cue: 'Select Option B',
     anchorX: 0.78,
     pointerDelayMs: 0
@@ -306,7 +336,8 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     tone: 'violet',
     badge: 'Step 13 · Tutor assistance',
     headline: 'Open Get help',
-    subtext: 'Launch the study tutor directly with tailored follow-up prompts for this question.',
+    subtext:
+      'Launch the study tutor directly with tailored follow-up prompts for this question.',
     cue: 'Click Get help',
     anchorX: 0.62,
     pointerDelayMs: 0
@@ -317,10 +348,12 @@ const GUIDED_STEPS: Record<GuidedQuizStepId, GuidedStepMeta> = {
     tone: 'violet',
     badge: 'Step 14 · Follow-up prompts',
     headline: 'Ask "Why not my choice?"',
-    subtext: 'Select a follow-up prompt to clarify misconceptions, or type your own question below.',
+    subtext:
+      'Select a follow-up prompt to clarify misconceptions, or type your own question below.',
     cue: 'Select prompt',
     anchorX: 0.62,
-    pointerDelayMs: 2400
+    pointerDelayMs: 2400,
+    waitForSidebarSettle: true
   },
   'q2-typing': {
     chapter: 3,
@@ -404,9 +437,14 @@ interface ClickPromptPointerProps {
   pointerDelayMs: number;
   paceKey: string | null;
   nudgeKey: number;
+  waitForSidebarSettle?: boolean;
 }
 
-/** Non-blocking animated target highlight, tapping mouse arrow & floating prompt card */
+/**
+ * Ordered-choreography target outline, tapping pointer & floating prompt card.
+ * Settles scroll & sidebar width FIRST -> glides with --mora-ease-out -> zero post-settle drift,
+ * no per-frame DOM layout reads, and integer left/top with transform:none at rest for crisp text.
+ */
 const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
   stepKey,
   targetId,
@@ -419,7 +457,8 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
   pointerReady,
   pointerDelayMs,
   paceKey,
-  nudgeKey
+  nudgeKey,
+  waitForSidebarSettle = false
 }) => {
   const portalRoot = React.useContext(PortalRootContext);
   const [visible, setVisible] = useState<boolean>(false);
@@ -429,9 +468,12 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
   const cardWrapRef = useRef<HTMLDivElement | null>(null);
   const caretRef = useRef<HTMLDivElement | null>(null);
 
+  const cachedCardHRef = useRef<number>(148);
   const currRectRef = useRef<{ top: number; left: number; width: number; height: number } | null>(
     null
   );
+  const cardAnchorRef = useRef<{ x: number; y: number } | null>(null);
+  const cardGlideRef = useRef<{ fromX: number; fromY: number; toX: number; toY: number } | null>(null);
   const morphRef = useRef<{
     from: { top: number; left: number; width: number; height: number };
     start: number;
@@ -443,121 +485,179 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
 
   const readEl = useCallback(() => {
     if (!targetId) return null;
-    const el = (portalRoot || document).querySelector(`[data-quiz="${targetId}"]`) as HTMLElement | null;
+    const root = portalRoot || document;
+    const el = root.querySelector(`[data-quiz="${targetId}"]`) as HTMLElement | null;
     if (!el) return null;
     const r = el.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) return null;
+    const inSidebar = Boolean(el.closest('aside'));
+    const asideEl = inSidebar ? (root.querySelector('aside') as HTMLElement | null) : null;
+    const asideLeft = asideEl ? Math.round(asideEl.getBoundingClientRect().left) : null;
     return {
       el,
-      rect: { top: r.top, left: r.left, width: r.width, height: r.height },
+      rect: {
+        top: Math.round(r.top),
+        left: Math.round(r.left),
+        width: Math.round(r.width),
+        height: Math.round(r.height)
+      },
       radius: window.getComputedStyle(el).borderRadius || '16px',
-      inSidebar: Boolean(el.closest('aside'))
+      inSidebar,
+      asideLeft
     };
-  }, [targetId]);
+  }, [portalRoot, targetId]);
 
+  const commitRingAndCard = useCallback(
+    (
+      r: { top: number; left: number; width: number; height: number },
+      radius: string,
+      inSidebar: boolean,
+      asideLeft: number | null
+    ) => {
+      const vw = Math.round(window.innerWidth);
+      const vh = Math.round(window.innerHeight);
+      const pad = 4;
+      const snappedTop = Math.round(r.top);
+      const snappedLeft = Math.round(r.left);
+      const snappedW = Math.max(0, Math.round(r.width));
+      const snappedH = Math.max(0, Math.round(r.height));
+
+      if (ringWrapRef.current) {
+        const rs = ringWrapRef.current.style;
+        rs.transform = `translate3d(${snappedLeft - pad}px, ${snappedTop - pad}px, 0)`;
+        rs.width = `${snappedW + pad * 2}px`;
+        rs.height = `${snappedH + pad * 2}px`;
+        rs.borderRadius =
+          radius === '9999px' || radius === '54px' ? '9999px' : `calc(${radius} + 3px)`;
+        rs.opacity = '1';
+      }
+
+      if (!cardWrapRef.current) return;
+      const cw = Math.round(Math.min(334, vw - 24));
+      const ws = cardWrapRef.current.style;
+      if (ws.width !== `${cw}px`) ws.width = `${cw}px`;
+
+      const ch = cachedCardHRef.current || 148;
+      const bottom = snappedTop + snappedH;
+      const cx = snappedLeft + snappedW / 2;
+      const cy = snappedTop + snappedH / 2;
+      const gap = 16;
+      const minTop = PREVIEW_BAR_H + 54;
+
+      let tx = Math.max(12, Math.min(vw - cw - 12, cx - cw / 2));
+      let ty = bottom + gap;
+      let side: 'top' | 'bottom' | 'right' = 'top';
+
+      if (inSidebar && vw >= 1024 && asideLeft !== null) {
+        tx = Math.max(12, asideLeft - cw - 16);
+        ty = Math.max(minTop, Math.min(vh - ch - 16, cy - ch / 2));
+        side = 'right';
+      } else if (bottom + gap + ch <= vh - 12) {
+        ty = bottom + gap;
+        side = 'top';
+      } else if (snappedTop - gap - ch >= minTop) {
+        ty = snappedTop - gap - ch;
+        side = 'bottom';
+      } else {
+        ty = Math.max(minTop, vh - ch - 14);
+        side = 'bottom';
+      }
+
+      const txInt = Math.round(tx);
+      const tyInt = Math.round(ty);
+      ws.left = `${txInt}px`;
+      ws.top = `${tyInt}px`;
+      ws.transform = '';
+      cardAnchorRef.current = { x: txInt, y: tyInt };
+
+      if (caretRef.current) {
+        const cs = caretRef.current.style;
+        const border = `1.5px solid ${palette.border}`;
+        cs.top = '';
+        cs.bottom = '';
+        cs.left = '';
+        cs.right = '';
+        cs.borderTop = 'none';
+        cs.borderRight = 'none';
+        cs.borderBottom = 'none';
+        cs.borderLeft = 'none';
+
+        if (side === 'right') {
+          cs.display = 'block';
+          cs.right = '-7px';
+          cs.top = `${Math.round(Math.max(20, Math.min(ch - 20, cy - tyInt)) - 6)}px`;
+          cs.borderTop = border;
+          cs.borderRight = border;
+        } else if (side === 'top') {
+          cs.display = 'block';
+          cs.top = '-7px';
+          cs.left = `${Math.round(Math.max(22, Math.min(cw - 22, cx - txInt)) - 6)}px`;
+          cs.borderTop = border;
+          cs.borderLeft = border;
+        } else {
+          cs.display = 'block';
+          cs.bottom = '-7px';
+          cs.left = `${Math.round(Math.max(22, Math.min(cw - 22, cx - txInt)) - 6)}px`;
+          cs.borderBottom = border;
+          cs.borderRight = border;
+        }
+      }
+    },
+    [palette.border]
+  );
+
+  /** Write-only paint pass — zero layout reads and zero width/height/left/top writes during active rAF morph */
   const paint = useCallback(
     (
       r: { top: number; left: number; width: number; height: number },
       radius: string,
-      inSidebar: boolean
+      inSidebar: boolean,
+      asideLeft: number | null,
+      morphProgress: number | null = null
     ) => {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const pad = 4;
-
-      if (ringWrapRef.current) {
-        const rs = ringWrapRef.current.style;
-        rs.transform = `translate3d(${r.left - pad}px, ${r.top - pad}px, 0)`;
-        rs.width = `${r.width + pad * 2}px`;
-        rs.height = `${r.height + pad * 2}px`;
-        rs.borderRadius = radius === '9999px' || radius === '54px' ? '9999px' : `calc(${radius} + 3px)`;
-      }
+      const vw = Math.round(window.innerWidth);
+      const vh = Math.round(window.innerHeight);
+      const snapped = {
+        top: Math.round(r.top),
+        left: Math.round(r.left),
+        width: Math.max(0, Math.round(r.width)),
+        height: Math.max(0, Math.round(r.height))
+      };
 
       if (pointerWrapRef.current) {
-        const px = Math.max(12, Math.min(vw - 26, r.left + r.width * anchorX));
-        const py = Math.max(PREVIEW_BAR_H + 8, Math.min(vh - 28, r.top + r.height * 0.62));
+        const px = Math.round(Math.max(12, Math.min(vw - 26, snapped.left + snapped.width * anchorX)));
+        const py = Math.round(
+          Math.max(PREVIEW_BAR_H + 8, Math.min(vh - 28, snapped.top + snapped.height * 0.62))
+        );
         pointerWrapRef.current.style.transform = `translate3d(${px}px, ${py}px, 0)`;
       }
 
-      if (cardWrapRef.current) {
-        const cw = Math.min(334, vw - 24);
-        if (cardWrapRef.current.style.width !== `${cw}px`) {
-          cardWrapRef.current.style.width = `${cw}px`;
-        }
-        const ch = cardWrapRef.current.offsetHeight || 146;
-        const bottom = r.top + r.height;
-        const cx = r.left + r.width / 2;
-        const cy = r.top + r.height / 2;
-        const gap = 16;
-        const minTop = PREVIEW_BAR_H + 54;
-
-        let tx = Math.max(12, Math.min(vw - cw - 12, cx - cw / 2));
-        let ty = bottom + gap;
-        let side: 'top' | 'bottom' | 'right' = 'top';
-
-        const asideEl = inSidebar ? ((portalRoot || document).querySelector('aside') as HTMLElement | null) : null;
-        if (inSidebar && vw >= 1024 && asideEl) {
-          const asideRect = asideEl.getBoundingClientRect();
-          tx = Math.max(12, asideRect.left - cw - 16);
-          ty = Math.max(minTop, Math.min(vh - ch - 16, cy - ch / 2));
-          side = 'right';
-        } else if (bottom + gap + ch <= vh - 12) {
-          ty = bottom + gap;
-          side = 'top';
-        } else if (r.top - gap - ch >= minTop) {
-          ty = r.top - gap - ch;
-          side = 'bottom';
-        } else {
-          ty = Math.max(minTop, vh - ch - 14);
-          side = 'bottom';
-        }
-
-        cardWrapRef.current.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
-
-        if (caretRef.current) {
-          const cs = caretRef.current.style;
-          const border = `1.5px solid ${palette.border}`;
-          cs.top = '';
-          cs.bottom = '';
-          cs.left = '';
-          cs.right = '';
-          cs.borderTop = 'none';
-          cs.borderRight = 'none';
-          cs.borderBottom = 'none';
-          cs.borderLeft = 'none';
-
-          if (side === 'right') {
-            cs.display = 'block';
-            cs.right = '-7px';
-            cs.top = `${Math.max(20, Math.min(ch - 20, cy - ty)) - 6}px`;
-            cs.borderTop = border;
-            cs.borderRight = border;
-          } else if (side === 'top') {
-            cs.display = 'block';
-            cs.top = '-7px';
-            cs.left = `${Math.max(22, Math.min(cw - 22, cx - tx)) - 6}px`;
-            cs.borderTop = border;
-            cs.borderLeft = border;
-          } else {
-            cs.display = 'block';
-            cs.bottom = '-7px';
-            cs.left = `${Math.max(22, Math.min(cw - 22, cx - tx)) - 6}px`;
-            cs.borderBottom = border;
-            cs.borderRight = border;
-          }
-        }
+      if (morphProgress !== null && morphProgress < 1 && cardWrapRef.current && cardGlideRef.current) {
+        if (ringWrapRef.current) ringWrapRef.current.style.opacity = '0';
+        const g = cardGlideRef.current;
+        const dx = Math.round((g.fromX - g.toX) * (1 - morphProgress));
+        const dy = Math.round((g.fromY - g.toY) * (1 - morphProgress));
+        cardWrapRef.current.style.transform = dx === 0 && dy === 0 ? '' : `translate3d(${dx}px, ${dy}px, 0)`;
+      } else {
+        cardGlideRef.current = null;
+        commitRingAndCard(snapped, radius, inSidebar, asideLeft);
       }
 
-      currRectRef.current = r;
+      currRectRef.current = snapped;
     },
-    [anchorX, palette.border]
+    [anchorX, commitRingAndCard]
   );
 
   useLayoutEffect(() => {
+    let settleTimer: number | null = null;
     const cancel = () => {
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
+      }
+      if (settleTimer !== null) {
+        window.clearTimeout(settleTimer);
+        settleTimer = null;
       }
     };
 
@@ -567,94 +667,132 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
       return;
     }
 
-    const foundNow = readEl();
-    if (foundNow) {
-      const { el, rect } = foundNow;
-      const scrollBox = el.closest('[data-scroll-container]') as HTMLElement | null;
-      if (scrollBox) {
-        const boxRect = scrollBox.getBoundingClientRect();
-        if (rect.top < boxRect.top + 12) {
-          scrollBox.scrollTop = Math.max(0, scrollBox.scrollTop - (boxRect.top + 16 - rect.top));
-        } else if (rect.top + rect.height > boxRect.bottom - 12) {
-          scrollBox.scrollTop += rect.top + rect.height - (boxRect.bottom - 16);
+    const reduced = prefersReducedMotion();
+
+    const startTracking = () => {
+      const foundNow = readEl();
+      if (foundNow) {
+        const { el, rect } = foundNow;
+        const scrollBox = el.closest('[data-scroll-container]') as HTMLElement | null;
+        if (scrollBox) {
+          const boxRect = scrollBox.getBoundingClientRect();
+          if (rect.top < boxRect.top + 12) {
+            scrollBox.scrollTop = Math.max(
+              0,
+              Math.round(scrollBox.scrollTop - (boxRect.top + 16 - rect.top))
+            );
+          } else if (rect.top + rect.height > boxRect.bottom - 12) {
+            scrollBox.scrollTop = Math.round(
+              scrollBox.scrollTop + rect.top + rect.height - (boxRect.bottom - 16)
+            );
+          }
         }
       }
-    }
 
-    const trackUntil = performance.now() + 380;
+      if (cardWrapRef.current) {
+        const h = Math.round(cardWrapRef.current.getBoundingClientRect().height);
+        if (h > 0) cachedCardHRef.current = h;
+      }
 
-    const stepFrame = (now: number): boolean => {
-      const info = readEl();
-      if (!info) {
-        return now < trackUntil;
-      }
-      setVisible(true);
-      const morph = morphRef.current;
-      if (morph) {
-        const rawT = Math.min(1, (now - morph.start) / morph.duration);
-        const t = easeOutQuint(rawT);
-        paint(
-          {
-            top: morph.from.top + (info.rect.top - morph.from.top) * t,
-            left: morph.from.left + (info.rect.left - morph.from.left) * t,
-            width: morph.from.width + (info.rect.width - morph.from.width) * t,
-            height: morph.from.height + (info.rect.height - morph.from.height) * t
-          },
-          info.radius,
-          info.inSidebar
-        );
-        if (rawT < 1 || now < trackUntil) return true;
-        morphRef.current = null;
-      } else {
-        paint(info.rect, info.radius, info.inSidebar);
-        if (now < trackUntil) return true;
-      }
-      return false;
-    };
+      const settledNow = readEl();
 
-    const tick = (now: number) => {
-      if (stepFrame(now)) {
-        rafRef.current = window.requestAnimationFrame(tick);
-      } else {
-        rafRef.current = null;
-      }
-    };
-
-    if (foundNow) {
-      setVisible(true);
-      if (currRectRef.current) {
-        paint(currRectRef.current, foundNow.radius, foundNow.inSidebar);
-        morphRef.current = {
-          from: { ...currRectRef.current },
-          start: performance.now(),
-          duration: 300
-        };
-      } else {
-        paint(foundNow.rect, foundNow.radius, foundNow.inSidebar);
-      }
-    } else if (currRectRef.current) {
-      morphRef.current = {
-        from: { ...currRectRef.current },
-        start: performance.now(),
-        duration: 300
+      const stepFrame = (now: number): boolean => {
+        const info = readEl();
+        if (!info) return false;
+        setVisible(true);
+        const morph = morphRef.current;
+        if (morph && !reduced && morph.duration > 0) {
+          const rawT = Math.min(1, (now - morph.start) / morph.duration);
+          const t = easeOutMora(rawT);
+          paint(
+            {
+              top: morph.from.top + (info.rect.top - morph.from.top) * t,
+              left: morph.from.left + (info.rect.left - morph.from.left) * t,
+              width: morph.from.width + (info.rect.width - morph.from.width) * t,
+              height: morph.from.height + (info.rect.height - morph.from.height) * t
+            },
+            info.radius,
+            info.inSidebar,
+            info.asideLeft,
+            rawT < 1 ? t : null
+          );
+          if (rawT < 1) return true;
+          morphRef.current = null;
+        } else {
+          morphRef.current = null;
+          paint(info.rect, info.radius, info.inSidebar, info.asideLeft, null);
+        }
+        return false;
       };
+
+      const tick = (now: number) => {
+        if (stepFrame(now)) {
+          rafRef.current = window.requestAnimationFrame(tick);
+        } else {
+          rafRef.current = null;
+        }
+      };
+
+      if (settledNow) {
+        setVisible(true);
+        if (!reduced && currRectRef.current) {
+          const prevAnchor = cardAnchorRef.current;
+          commitRingAndCard(settledNow.rect, settledNow.radius, settledNow.inSidebar, settledNow.asideLeft);
+          const nextAnchor = cardAnchorRef.current;
+          if (prevAnchor && nextAnchor) {
+            cardGlideRef.current = {
+              fromX: prevAnchor.x,
+              fromY: prevAnchor.y,
+              toX: nextAnchor.x,
+              toY: nextAnchor.y
+            };
+          }
+          paint(currRectRef.current, settledNow.radius, settledNow.inSidebar, settledNow.asideLeft, 0);
+          morphRef.current = {
+            from: { ...currRectRef.current },
+            start: performance.now(),
+            duration: 240
+          };
+          rafRef.current = window.requestAnimationFrame(tick);
+        } else {
+          morphRef.current = null;
+          cardGlideRef.current = null;
+          paint(settledNow.rect, settledNow.radius, settledNow.inSidebar, settledNow.asideLeft, null);
+        }
+      }
+    };
+
+    if (waitForSidebarSettle && !reduced) {
+      settleTimer = window.setTimeout(() => {
+        settleTimer = null;
+        startTracking();
+      }, 235);
+    } else {
+      startTracking();
     }
-    cancel();
-    rafRef.current = window.requestAnimationFrame(tick);
 
     const snapScroll = () => {
       if (morphRef.current) {
         morphRef.current = null;
-        cancel();
+        cardGlideRef.current = null;
+        if (rafRef.current !== null) {
+          window.cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
       }
       const info = readEl();
-      if (info) paint(info.rect, info.radius, info.inSidebar);
+      if (info) paint(info.rect, info.radius, info.inSidebar, info.asideLeft, null);
     };
 
     const sync = () => {
-      const still = stepFrame(performance.now());
-      if (still && rafRef.current === null) {
-        rafRef.current = window.requestAnimationFrame(tick);
+      if (cardWrapRef.current) {
+        const h = Math.round(cardWrapRef.current.getBoundingClientRect().height);
+        if (h > 0) cachedCardHRef.current = h;
+      }
+      if (settleTimer !== null) return;
+      const info = readEl();
+      if (info && !morphRef.current) {
+        paint(info.rect, info.radius, info.inSidebar, info.asideLeft, null);
       }
     };
 
@@ -667,7 +805,8 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       ro = new ResizeObserver(sync);
-      if (foundNow?.el) ro.observe(foundNow.el);
+      const foundEl = readEl()?.el;
+      if (foundEl) ro.observe(foundEl);
       if (cardWrapRef.current) ro.observe(cardWrapRef.current);
     }
 
@@ -680,28 +819,28 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
       window.removeEventListener('resize', sync);
       ro?.disconnect();
     };
-  }, [targetId, stepKey, readEl, paint, portalRoot]);
+  }, [targetId, stepKey, waitForSidebarSettle, readEl, paint, commitRingAndCard, portalRoot]);
 
   const node = (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-[58] pointer-events-none transition-opacity duration-200 ${
+      className={`fixed inset-0 z-[58] pointer-events-none transition-opacity duration-180 ${
         visible ? 'opacity-100' : 'opacity-0'
       }`}
       style={{
         fontFamily:
-          '"Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+          '"Mora Inter", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
       }}
     >
-      {/* Pulsing highlight outline hugging the target button (fades in after reading pause) */}
+      {/* Pulsing highlight outline hugging the target button */}
       <div
         ref={ringWrapRef}
-        className="fixed top-0 left-0 will-change-transform"
+        className="fixed top-0 left-0 transition-opacity duration-150 ease-out"
         style={{ borderRadius: '18px' }}
       >
         <div
-          className={`w-full h-full transition-all duration-300 ease-out ${
-            pointerReady ? 'opacity-100 scale-100' : 'opacity-0 scale-[0.985]'
+          className={`w-full h-full transition-opacity duration-200 ease-out ${
+            pointerReady ? 'opacity-100' : 'opacity-0'
           }`}
           style={{ borderRadius: 'inherit' }}
         >
@@ -710,30 +849,27 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
             style={{
               borderRadius: 'inherit',
               border: `2.5px solid ${palette.ring}`,
-              boxShadow: `0 0 0 4px ${palette.burst.replace(/0\.\d+\)/, '0.18)')}`
+              boxShadow: `0 0 0 4px ${palette.burst.replace(/0\.\d+\)/, '0.16)')}`
             }}
           />
         </div>
       </div>
 
-      {/* Suggestive hovering & tapping pointer cursor (mounts softly after reading pause) */}
-      <div ref={pointerWrapRef} className="fixed top-0 left-0 will-change-transform">
+      {/* Suggestive hovering & tapping pointer cursor */}
+      <div ref={pointerWrapRef} className="fixed top-0 left-0">
         {pointerReady ? (
           <span className="mora-cursor-enter block">
             <span
               className="mora-tap-burst absolute -top-2.5 -left-2.5 w-6 h-6 rounded-full"
-              style={{ border: `2.5px solid ${palette.burst}`, animationDelay: '220ms' }}
+              style={{ border: `2.5px solid ${palette.burst}`, animationDelay: '180ms' }}
             />
-            <span
-              className="mora-pointer-tap block origin-top-left"
-              style={{ animationDelay: '220ms' }}
-            >
+            <span className="mora-pointer-tap block origin-top-left" style={{ animationDelay: '180ms' }}>
               <svg
                 width="28"
                 height="32"
                 viewBox="0 0 28 32"
                 fill="none"
-                className="drop-shadow-[0_6px_12px_rgba(20,4,4,0.34)]"
+                className="drop-shadow-[0_4px_10px_rgba(20,4,4,0.32)]"
               >
                 <path
                   d="M3 2L23.5 15.8L14.2 17.5L18.3 26.8L14.4 28.5L10.3 19.2L3.5 25.4L3 2Z"
@@ -748,16 +884,17 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
         ) : null}
       </div>
 
-      {/* Larger, high-contrast floating instruction pop-up card (persistently mounted to glide smoothly) */}
-      <div ref={cardWrapRef} className="fixed top-0 left-0 will-change-transform">
+      {/* High-contrast floating instruction card — integer left/top, transform:none at rest */}
+      <div ref={cardWrapRef} data-quiz-guide-card="" className="fixed" style={{ top: '0px', left: '0px' }}>
         <div
-          className="relative rounded-2xl bg-white p-4 sm:p-[18px] transition-[border-color,box-shadow] duration-200 ease-out overflow-hidden"
+          key={`quiz-card-${stepKey}`}
+          className="mora-popup-in relative rounded-2xl bg-white p-4 sm:p-[18px] transition-colors duration-200 ease-out overflow-hidden"
           style={{
             border: `1.5px solid ${palette.border}`,
-            boxShadow: `0 22px 54px rgba(20,4,4,0.22), 0 0 0 4px ${palette.halo}`
+            boxShadow: `0 20px 48px rgba(20,4,4,0.2), 0 0 0 3px ${palette.halo}`
           }}
         >
-          {/* Enforced reading-pace timing bar while this step is locked */}
+          {/* GPU-composited reading-pace timing bar while this step is locked */}
           {!pointerReady && pointerDelayMs > 0 ? (
             <div
               aria-hidden="true"
@@ -802,7 +939,7 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
                   style={{ backgroundColor: palette.cueBg, color: palette.badgeText }}
                 >
                   <span
-                    className="w-1.5 h-1.5 rounded-full flex-shrink-0 animate-pulse"
+                    className="w-1.5 h-1.5 rounded-full flex-shrink-0"
                     style={{ backgroundColor: palette.dot }}
                   />
                   <span>{badge}</span>
@@ -818,7 +955,7 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
                     {pointerReady ? (
                       <span
                         key="quiz-cue-ready"
-                        className="mora-badge-pop inline-flex items-center px-3 py-0.5 rounded-[54px] text-[12px] font-semibold transition-colors duration-200"
+                        className="mora-badge-pop inline-flex items-center px-3 py-0.5 rounded-[54px] text-[12px] font-semibold"
                         style={{
                           backgroundColor: palette.cueBg,
                           border: `1px solid ${palette.cueBorder}`,
@@ -848,6 +985,10 @@ const ClickPromptPointer: React.FC<ClickPromptPointerProps> = ({
   return typeof document !== 'undefined' ? createPortal(node, portalRoot || document.body) : node;
 };
 
+// ============================================================================
+// DEMO 2 — 1:1 PRODUCTION PRACTICE WORKSPACE WALKTHROUGH + REAL MoraSelect
+// ============================================================================
+
 export const FirstTimeQuizWalkthroughDemo: React.FC<{
   onFinish?: () => void;
   onSkip?: () => void;
@@ -868,6 +1009,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   const [xpPop, setXpPop] = useState<boolean>(false);
   const [correctTotal, setCorrectTotal] = useState<number>(0);
   const [isFlagged, setIsFlagged] = useState<boolean>(false);
+  const [soundMuted, setSoundMuted] = useState<boolean>(false);
 
   // Januda Ayya panel state
   const [tutorOpen, setTutorOpen] = useState<boolean>(false);
@@ -881,13 +1023,12 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   const [draft, setDraft] = useState<string>('');
   const [helpWith, setHelpWith] = useState<'anything' | 'hint' | 'concept'>('anything');
 
-  // Timer, loader & toast state
+  // Timer & toast state
   const [elapsedSec, setElapsedSec] = useState<number>(0);
   const [timerPaused, setTimerPaused] = useState<boolean>(false);
-  const [loadPct, setLoadPct] = useState<number>(12);
   const [toast, setToast] = useState<string | null>(null);
 
-  const tutorEndRef = useRef<HTMLDivElement | null>(null);
+  const tutorScrollRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -931,7 +1072,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
     activeGuide.pointerDelayMs <= 0 ||
     readyGuideKey === activeGuidePaceKey;
 
-  // Pause briefly on each guided quiz step so the user can read feedback, hints, or walkthroughs first
+  // Pause on each guided quiz step while reading-pace hairline runs (1B preserved)
   useEffect(() => {
     if (!activeGuidePaceKey || activeGuide.pointerDelayMs <= 0) return;
     const id = window.setTimeout(
@@ -946,16 +1087,13 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
     setNudgeKey((k) => k + 1);
   }, []);
 
-  // Auto-scroll Januda Ayya thread when messages, hints, or walkthrough appear
-  useEffect(() => {
-    if (!tutorOpen) return;
-    const t = window.setTimeout(() => {
-      tutorEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    }, 90);
-    return () => window.clearTimeout(t);
+  // Synchronously settle Januda Ayya chat scroll on content changes (eliminates delayed smooth-scroll drift!)
+  useLayoutEffect(() => {
+    if (!tutorOpen || !tutorScrollRef.current) return;
+    tutorScrollRef.current.scrollTop = tutorScrollRef.current.scrollHeight;
   }, [tutorOpen, messages.length, isTyping, isHintOpen, revealedHints, showWalkthroughCard]);
 
-  // Quiz timer ticks smoothly during real quiz mode
+  // Quiz timer ticks during standalone real quiz mode
   useEffect(() => {
     if (stage !== 'real' || timerPaused) return;
     const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
@@ -992,7 +1130,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
         setTutorOpen(false);
         setTutorClosing(false);
         after?.();
-      }, 240);
+      }, prefersReducedMotion() ? 130 : 180);
     },
     [tutorOpen, tutorClosing, schedule]
   );
@@ -1004,13 +1142,13 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
         setIntroExiting(false);
         setShowIntro(false);
         after?.();
-      }, 260);
+      }, prefersReducedMotion() ? 130 : 180);
     },
     [schedule]
   );
 
-  /** Runs the authentic mascot loader transition straight into the live playable quiz */
-  const startRealQuizLoader = useCallback(() => {
+  /** Direct purposeful handoff to live quiz (zero fake percentage bar!) */
+  const startRealQuiz = useCallback(() => {
     clearScheduled();
     if (onFinish) {
       onFinish();
@@ -1023,17 +1161,9 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
     setCorrectTotal(0);
     setElapsedSec(0);
     setTimerPaused(false);
-    setLoadPct(14);
-    setStage('loading');
-
-    schedule(() => setLoadPct(52), 260);
-    schedule(() => setLoadPct(86), 620);
-    schedule(() => setLoadPct(100), 940);
-    schedule(() => {
-      playMoraSound('step', { fromTimer: true });
-      setStage('real');
-    }, 1260);
-  }, [clearScheduled, onFinish, resetQuestionVisuals, schedule]);
+    playMoraSound('step');
+    setStage('real');
+  }, [clearScheduled, onFinish, resetQuestionVisuals]);
 
   const handleReplayDemo = useCallback(() => {
     playMoraSound('tap');
@@ -1048,7 +1178,6 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
     setStage('demo');
   }, [clearScheduled, resetQuestionVisuals]);
 
-  /** Allows jumping cleanly between the 4 hands-on walkthrough chapters */
   const jumpToChapter = useCallback(
     (chapterIdx: number) => {
       playMoraSound('toggle');
@@ -1078,11 +1207,11 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
 
   const handleSelectOption = (optId: string) => {
     if (submitted) return;
+    if (isDemo && (!guidePointerReady || !['q1-pick-wrong', 'q1-pick-right', 'q2-pick-wrong'].includes(guidedId))) {
+      triggerGuideNudge();
+      return;
+    }
     if (isDemo) {
-      if (!guidePointerReady) {
-        triggerGuideNudge();
-        return;
-      }
       if (guidedId === 'q1-pick-wrong' && optId === 'A') {
         playMoraSound('tap');
         setSelectedId('A');
@@ -1125,7 +1254,6 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
       setXpPop(true);
       schedule(() => setXpPop(false), 1800);
       if (!isDemo) setCorrectTotal((c) => c + 1);
-      // Keep Januda Ayya closed until the user explicitly taps Why?
       if (isDemo && guidedId === 'q1-check-right') {
         setGuidedId('q1-open-why');
       }
@@ -1286,10 +1414,10 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
           setDoneCardVisible(true);
         }, 5400);
       }
-    }, 850);
+    }, 800);
   };
 
-  // Keyboard shortcuts during the live real quiz (1–5, H, F, Enter)
+  // Keyboard shortcuts during standalone real quiz mode (zero animation on keyboard actions)
   useEffect(() => {
     if (stage !== 'real') return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1332,76 +1460,15 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
   });
 
   const formatTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  const progressPct = Math.max(
-    8,
-    Math.round(((qIdx + (submitted && isCorrect ? 1 : 0.2)) / DEMO_QUESTIONS.length) * 100)
+  const progressRatio = Math.max(
+    0.08,
+    Math.min(1, (qIdx + (submitted && isCorrect ? 1 : 0.2)) / DEMO_QUESTIONS.length)
   );
 
-  // Loading transition matching the app's "Preparing your questions…" screen
-  if (stage === 'loading') {
-    return (
-      <div className="mora-page-fade h-screen bg-white flex flex-col items-center justify-center px-6 relative">
-        <div className="mora-popup-in relative flex flex-col items-center text-center">
-          <div
-            aria-hidden="true"
-            className="w-24 h-28 rounded-full blur-2xl opacity-35 -mb-14 pointer-events-none"
-            style={{
-              background: 'linear-gradient(180deg, #A78BFA 0%, #34D399 100%)'
-            }}
-          />
-          <JanudaMascot className="w-[82px] h-[82px] mora-float-gentle" happy />
-          <span className="mt-4 px-3.5 py-1 rounded-[54px] bg-[#EAFAEE] border border-[#C6EED2] text-[#008A5E] text-[10.5px] font-bold uppercase tracking-[0.09em]">
-            Materials Science &middot; Topic Mastery
-          </span>
-          <h2 className="mt-3 text-[19px] font-semibold tracking-[-0.3px] text-[#140404]">
-            Preparing your questions…
-          </h2>
-          <p className="mt-1 text-[12.5px] text-[rgba(20,4,4,0.48)]">
-            Shuffling unit drills &amp; Smart Practice priorities
-          </p>
-          <div className="mt-5 w-52 h-1.5 rounded-full bg-[#EFEFF3] overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all duration-300 ease-out"
-              style={{
-                width: `${loadPct}%`,
-                backgroundImage: 'linear-gradient(90deg, #1EA846 0%, #7C3AED 100%)'
-              }}
-            />
-          </div>
-          <span className="mt-2 text-[11px] font-medium text-[rgba(20,4,4,0.42)] tabular-nums">
-            {loadPct}%
-          </span>
-        </div>
-
-        <div className="mora-dock-in absolute bottom-8 rounded-[54px] bg-white border border-[#EAECEF] shadow-[0_8px_24px_rgba(20,4,4,0.06)] px-4 sm:px-5 py-2 flex flex-wrap items-center justify-center gap-3 text-[11.5px] text-[rgba(20,4,4,0.56)] mx-4">
-          <span>
-            <kbd className="px-1.5 py-0.5 rounded bg-[#F5F6F8] border border-[#E2E4E9] font-mono text-[10.5px] text-[#140404] mr-1">
-              1–4
-            </kbd>
-            to answer
-          </span>
-          <span>
-            <kbd className="px-1.5 py-0.5 rounded bg-[#F5F6F8] border border-[#E2E4E9] font-mono text-[10.5px] text-[#140404] mr-1">
-              Enter
-            </kbd>
-            to submit / next
-          </span>
-          <span>
-            <kbd className="px-1.5 py-0.5 rounded bg-[#FFFBEB] border border-[#E8C55A] font-mono text-[10.5px] text-[#8F6000] mr-1">
-              H
-            </kbd>
-            for hint
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  // Real quiz completion screen
   if (stage === 'finished') {
     const scorePct = Math.round((correctTotal / DEMO_QUESTIONS.length) * 100);
     return (
-      <div className="mora-page-fade h-screen bg-white flex items-center justify-center p-6">
+      <div className="mora-page-fade h-dvh bg-white flex items-center justify-center p-6">
         <div className="mora-modal-arrive w-full max-w-[440px] rounded-[28px] border border-[#EAECEF] bg-white p-8 text-center space-y-5 shadow-[0_18px_48px_rgba(20,4,4,0.06)]">
           <div className="flex justify-center">
             <JanudaMascot className="w-[82px] h-[82px]" happy waving />
@@ -1421,14 +1488,14 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
             <button
               type="button"
               onClick={handleReplayDemo}
-              className="h-11 rounded-[54px] border border-[#E2E4E9] hover:border-[#140404] text-sm font-semibold text-[#140404] cursor-pointer transition-colors"
+              className="h-11 rounded-[54px] border border-[#E2E4E9] hover:border-[#140404] active:scale-[0.97] text-sm font-semibold text-[#140404] cursor-pointer transition-[border-color,transform,scale] duration-150"
             >
               Replay demo
             </button>
             <button
               type="button"
-              onClick={startRealQuizLoader}
-              className="h-11 rounded-[54px] bg-[#140404] hover:bg-[#231414] text-white text-sm font-semibold cursor-pointer transition-colors"
+              onClick={startRealQuiz}
+              className="h-11 rounded-[54px] bg-[#140404] hover:bg-[#231414] active:scale-[0.97] text-white text-sm font-semibold cursor-pointer transition-[background-color,transform,scale] duration-150"
             >
               Retry quiz
             </button>
@@ -1445,8 +1512,8 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
     : 'border-[#ECEEF1]';
 
   return (
-    <div className="h-screen overflow-hidden bg-white text-[#140404] flex flex-col relative">
-      {/* Smooth Opening Instruction Pop-Up ("Before your first quiz") */}
+    <div className="h-dvh overflow-hidden bg-white text-[#140404] flex flex-col relative">
+      {/* Opening Instruction Pop-Up */}
       {isDemo && showIntro ? (
         <div
           className={`${
@@ -1491,18 +1558,18 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                   playMoraSound('step');
                   dismissIntroSmooth();
                 }}
-                className="group w-full sm:w-auto px-6 h-11 rounded-[54px] bg-[#140404] hover:bg-[#231414] text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 shadow-[0_8px_20px_rgba(20,4,4,0.14)] cursor-pointer transition-all active:scale-[0.985]"
+                className="group w-full sm:w-auto px-6 h-11 rounded-[54px] bg-[#140404] hover:bg-[#231414] active:scale-[0.97] text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 shadow-[0_8px_20px_rgba(20,4,4,0.14)] cursor-pointer transition-[background-color,transform,scale] duration-150"
               >
                 <span>Start guide</span>
-                <ArrowRight className="w-4 h-4 text-[#2ac852] transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight className="w-4 h-4 text-[#2ac852] transition-[transform,translate] duration-150 group-hover:translate-x-0.5" />
               </button>
               <button
                 type="button"
                 onClick={() => {
                   playMoraSound('tap');
-                  dismissIntroSmooth(startRealQuizLoader);
+                  dismissIntroSmooth(startRealQuiz);
                 }}
-                className="w-full sm:w-auto px-5 h-11 rounded-[54px] bg-white border border-[#E5E7EB] hover:border-[#140404] text-[13px] font-medium text-[rgba(20,4,4,0.68)] hover:text-[#140404] cursor-pointer transition-colors"
+                className="w-full sm:w-auto px-5 h-11 rounded-[54px] bg-white border border-[#E5E7EB] hover:border-[#140404] active:scale-[0.97] text-[13px] font-medium text-[rgba(20,4,4,0.68)] hover:text-[#140404] cursor-pointer transition-[border-color,color,transform,scale] duration-150"
               >
                 Skip to quiz
               </button>
@@ -1526,16 +1593,19 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
           pointerDelayMs={activeGuide.pointerDelayMs}
           paceKey={activeGuidePaceKey}
           nudgeKey={nudgeKey}
+          waitForSidebarSettle={activeGuide.waitForSidebarSettle}
         />
       ) : null}
 
-      {/* Toast */}
+      {/* Flex-centered Feedback Toast (transform:none at rest) */}
       {toast ? (
-        <div className="mora-toast fixed bottom-24 left-1/2 z-[65] pl-2 pr-4 py-2 rounded-[54px] bg-white text-[#140404] text-xs font-semibold shadow-[0_10px_28px_rgba(20,4,4,0.12)] border border-[rgba(20,4,4,0.08)] flex items-center gap-2 whitespace-nowrap">
-          <span className="w-5 h-5 rounded-full bg-[#EAFAEE] text-[#008A5E] flex items-center justify-center">
-            <Check className="w-3 h-3 stroke-[3]" />
-          </span>
-          <span>{toast}</span>
+        <div className="fixed inset-x-0 bottom-24 z-[65] flex justify-center pointer-events-none px-4">
+          <div className="mora-toast pl-2 pr-4 py-2 rounded-[54px] bg-white text-[#140404] text-xs font-semibold shadow-[0_10px_28px_rgba(20,4,4,0.12)] border border-[rgba(20,4,4,0.08)] flex items-center gap-2 whitespace-nowrap">
+            <span className="w-5 h-5 rounded-full bg-[#EAFAEE] text-[#008A5E] flex items-center justify-center">
+              <Check className="w-3 h-3 stroke-[3]" />
+            </span>
+            <span>{toast}</span>
+          </div>
         </div>
       ) : null}
 
@@ -1551,7 +1621,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                   key={chap.id}
                   type="button"
                   onClick={() => jumpToChapter(idx)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[54px] text-[11.5px] font-semibold transition-all duration-200 cursor-pointer whitespace-nowrap flex-shrink-0 ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[54px] text-[11.5px] font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap flex-shrink-0 ${
                     isCurrent
                       ? 'bg-[#140404] text-white'
                       : isDone
@@ -1570,9 +1640,9 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
             type="button"
             onClick={() => {
               playMoraSound('tap');
-              startRealQuizLoader();
+              startRealQuiz();
             }}
-            className="px-3 py-1 rounded-[54px] bg-white border border-[#DCDFE5] hover:border-[#140404] text-[#140404] text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap flex-shrink-0 transition-colors"
+            className="px-3 py-1 rounded-[54px] bg-white border border-[#DCDFE5] hover:border-[#140404] active:scale-[0.97] text-[#140404] text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap flex-shrink-0 transition-[border-color,color,transform,scale] duration-150"
           >
             <span>Skip to quiz</span>
             <ArrowRight className="w-3 h-3 text-[#1EA846]" />
@@ -1580,144 +1650,192 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
         </div>
       ) : null}
 
-      {/* Standard MORA Top Quiz Progress Header */}
-      <header className="flex-shrink-0 h-14 px-4 sm:px-6 border-b border-[#ECEEF1] bg-white flex items-center justify-between gap-3">
-        <div className="hidden lg:flex items-center flex-1 min-w-0">
+      {/* 1:1 Production Studio Header Bar (matches QuestionPlayerView StudioHeaderBar) */}
+      <header className="flex-shrink-0 bg-white border-b border-[#ECEEF1]">
+        <div className="h-14 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-1 sm:gap-2.5 flex-1 min-w-0 max-w-[430px]">
+            <button
+              type="button"
+              onClick={() => {
+                playMoraSound('tap');
+                startRealQuiz();
+              }}
+              aria-label="Exit session"
+              title="Exit session"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#E5E7EB] hover:border-[#140404] text-[#4B5563] hover:text-[#140404] flex items-center justify-center text-base sm:text-lg leading-none flex-shrink-0 cursor-pointer transition-colors duration-150"
+            >
+              ×
+            </button>
+
+            <button
+              type="button"
+              disabled
+              aria-label="Previous question"
+              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[#D1D5DB] cursor-not-allowed flex-shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </button>
+
+            {/* GPU scaleX progress bar (zero layout width changes) */}
+            <div className="relative h-2.5 flex-1 min-w-[40px] sm:min-w-[80px] rounded-full bg-[#E5E7EB] overflow-hidden p-[1px]">
+              <div
+                className="h-full w-full rounded-full bg-[#1EA846] origin-left transition-transform duration-280 ease-out"
+                style={{ transform: `scaleX(${progressRatio})` }}
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={isDemo}
+              onClick={handleContinue}
+              aria-label="Next question"
+              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[#4B5563] hover:text-[#140404] disabled:opacity-40 cursor-pointer flex-shrink-0 transition-colors duration-150"
+            >
+              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 flex-shrink-0">
+            <span className="text-[12px] sm:text-[12.5px] font-medium text-[#374151] tabular-nums">
+              {formatTime(elapsedSec)}
+            </span>
+            <button
+              type="button"
+              disabled={isDemo}
+              onClick={() => {
+                playMoraSound('tap');
+                setTimerPaused((p) => !p);
+              }}
+              className="hidden sm:inline-flex items-center h-7 px-2.5 rounded-lg border border-[#E5E7EB] text-[11.5px] font-medium text-[#140404] disabled:opacity-60 cursor-pointer whitespace-nowrap transition-colors duration-150"
+            >
+              {timerPaused ? 'Resume' : 'Pause'}
+            </button>
+            <button
+              type="button"
+              aria-label={soundMuted ? 'Unmute sounds' : 'Mute sounds'}
+              aria-pressed={!soundMuted}
+              onClick={() => {
+                const nextMuted = !soundMuted;
+                setSoundMuted(nextMuted);
+                setMoraSoundMuted(nextMuted);
+                if (!nextMuted) playMoraSound('tap');
+              }}
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-[#E5E7EB] hover:border-[#140404] flex items-center justify-center text-[#374151] hover:text-[#140404] cursor-pointer transition-colors duration-150 flex-shrink-0"
+            >
+              {soundMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              disabled={isDemo}
+              onClick={() => notify('Question Map jumps across any question or flag')}
+              className="h-7 sm:h-8 px-2 sm:px-2.5 rounded-full border border-[#E5E7EB] bg-[#FAFAFB] text-[11.5px] sm:text-[12px] font-semibold text-[#374151] inline-flex items-center gap-1 sm:gap-1.5 tabular-nums whitespace-nowrap disabled:opacity-80"
+            >
+              <LayoutGrid className="w-3.5 h-3.5 text-[#6B7280]" />
+              <span>
+                {qIdx + 1} / {isDemo ? 20 : DEMO_QUESTIONS.length}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Production Calm Subject Subheader (CALM_MODULE_PALETTES.materials) */}
+        <div className="px-3.5 sm:px-6 py-2 border-t border-[#F3F4F6] bg-[#FCFCFD] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className="px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap flex-shrink-0"
+              style={{
+                backgroundColor: '#ECFDF3',
+                color: '#166534',
+                border: '1px solid #BDECCF'
+              }}
+            >
+              MT1022 · Material Science
+            </span>
+            <span className="text-[12px] font-medium text-[#6B7280] truncate">
+              Topic Mastery · {currentQ.topic}
+            </span>
+          </div>
           {stage === 'real' ? (
             <button
               type="button"
               onClick={handleReplayDemo}
-              className="text-xs font-medium text-[rgba(20,4,4,0.48)] hover:text-[#140404] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+              className="text-xs font-medium text-[rgba(20,4,4,0.52)] hover:text-[#140404] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors duration-150"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Watch demo</span>
             </button>
           ) : null}
         </div>
-
-        <div className="flex items-center gap-2.5 flex-1 justify-start lg:justify-center min-w-0 max-w-[380px]">
-          <button
-            type="button"
-            disabled
-            aria-label="Previous question"
-            className="text-[#D1D5DB] cursor-not-allowed flex-shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-
-          <div className="relative h-2.5 flex-1 min-w-[80px] rounded-full bg-[#E5E7EB] overflow-hidden p-[1px]">
-            <div
-              className="h-full rounded-full bg-[#1EA846] transition-all duration-500 ease-out"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-
-          <button
-            type="button"
-            disabled={isDemo}
-            onClick={handleContinue}
-            aria-label="Next question"
-            className="text-[#4B5563] hover:text-[#140404] disabled:opacity-40 cursor-pointer flex-shrink-0 transition-colors"
-          >
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="flex items-center justify-end gap-2 sm:gap-2.5 lg:flex-1 flex-shrink-0">
-          <span className="text-[12.5px] font-medium text-[#374151] tabular-nums">
-            {formatTime(elapsedSec)}
-          </span>
-          <button
-            type="button"
-            disabled={isDemo}
-            onClick={() => {
-              playMoraSound('tap');
-              setTimerPaused((p) => !p);
-            }}
-            className="h-7 px-2.5 rounded-lg border border-[#E5E7EB] text-[11.5px] font-medium text-[#140404] disabled:opacity-60 cursor-pointer whitespace-nowrap transition-colors"
-          >
-            {timerPaused ? 'Resume' : 'Pause'}
-          </button>
-          <span className="text-[12px] font-medium text-[#4B5563] tabular-nums whitespace-nowrap">
-            {qIdx + 1} / {isDemo ? 20 : DEMO_QUESTIONS.length}
-          </span>
-        </div>
       </header>
 
-      {/* Main Split Workspace: Quiz Card + Januda Ayya Side Panel */}
+      {/* Main Split Workspace: Production Question Card + Docked Januda Ayya Side Panel */}
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
         <div className="flex-1 flex flex-col min-w-0 min-h-0 relative">
-          {/* Floating +15 XP badge on correct submission */}
+          {/* Flex-centered +15 XP badge (transform:none at rest) */}
           {xpPop ? (
-            <div className="mora-xp-pop absolute top-2.5 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-[54px] bg-[#1EA846] text-white text-[11.5px] font-bold shadow-[0_6px_16px_rgba(30,168,70,0.3)] whitespace-nowrap">
-              +15 XP ✓
+            <div className="absolute inset-x-0 top-2.5 z-20 flex justify-center pointer-events-none">
+              <div className="mora-xp-pop px-3 py-1 rounded-[54px] bg-[#1EA846] text-white text-[11.5px] font-bold shadow-[0_6px_16px_rgba(30,168,70,0.28)] whitespace-nowrap">
+                +15 XP ✓
+              </div>
             </div>
           ) : null}
 
           <main
             data-scroll-container="quiz"
-            className="mora-thin-scroll flex-1 overflow-y-auto px-4 sm:px-6 pt-7 pb-32 flex items-start justify-center"
+            className="mora-thin-scroll flex-1 overflow-y-auto px-4 sm:px-6 pt-6 pb-32 flex items-start justify-center"
           >
             <article
-              className={`w-full max-w-[660px] rounded-[24px] bg-white border p-5 sm:p-7 transition-all duration-300 ${cardBorderClass}`}
+              className={`w-full max-w-[660px] rounded-[24px] bg-white border p-5 sm:p-7 ${cardBorderClass}`}
             >
-              {/* Meta pills + audio + flag */}
+              {/* Production Practice Meta Row: Q# + Unit + Year + Flag */}
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="px-3 py-1 rounded-[54px] bg-[#F8F9FA] border border-[#E5E7EB] text-[12px] font-semibold text-[#374151]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="px-2.5 py-1 rounded-full bg-[#F4F4F5] border border-[#E4E4E7] text-[11.5px] font-bold text-[#27272A] tabular-nums">
+                    Q{qIdx + 1}
+                  </span>
+                  <span className="px-3 py-1 rounded-full bg-[#ECFDF3] border border-[#BDECCF] text-[11.5px] font-semibold text-[#166534]">
                     {currentQ.topic}
                   </span>
-                  <span className="px-3 py-1 rounded-[54px] bg-[#F8F9FA] border border-[#E5E7EB] text-[12px] font-semibold text-[#374151]">
+                  <span className="px-2.5 py-1 rounded-full bg-[#F8F9FA] border border-[#E5E7EB] text-[11.5px] font-semibold text-[#4B5563] tabular-nums">
                     {currentQ.year}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      isDemo ? triggerGuideNudge() : notify('Reading question aloud…')
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isDemo) {
+                      triggerGuideNudge();
+                      return;
                     }
-                    aria-label="Read aloud"
-                    className="w-8 h-8 rounded-full border border-[#E5E7EB] hover:border-[#140404] flex items-center justify-center text-[#374151] cursor-pointer transition-colors"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isDemo) {
-                        triggerGuideNudge();
-                        return;
-                      }
-                      playMoraSound('flag');
-                      setIsFlagged((f) => !f);
-                    }}
-                    className={`h-8 px-3 rounded-[54px] border text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                      isFlagged
-                        ? 'bg-[#FFFBEB] border-[#E8C55A] text-[#8F6000]'
-                        : 'bg-white border-[#E5E7EB] text-[#374151]'
-                    }`}
-                  >
-                    <Flag className={`w-3.5 h-3.5 ${isFlagged ? 'fill-current' : ''}`} />
-                    <span>{isFlagged ? 'Flagged' : 'Flag'}</span>
-                  </button>
-                </div>
+                    playMoraSound('flag');
+                    setIsFlagged((f) => !f);
+                  }}
+                  aria-pressed={isFlagged}
+                  className={`h-8 px-3 rounded-[54px] border text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors duration-150 ${
+                    isFlagged
+                      ? 'bg-[#FFFBEB] border-[#E8C55A] text-[#8F6000]'
+                      : 'bg-white border-[#E5E7EB] hover:border-[#140404] text-[#374151]'
+                  }`}
+                >
+                  <Flag className={`w-3.5 h-3.5 ${isFlagged ? 'fill-current' : ''}`} />
+                  <span>{isFlagged ? 'Flagged' : 'Flag'}</span>
+                </button>
               </div>
 
               {/* Prompt */}
-              <h1 className="mt-5 text-[17px] sm:text-[19px] font-semibold tracking-[-0.3px] leading-[1.42] text-[#140404]">
+              <h1 className="mt-5 text-[17px] sm:text-[18.5px] font-semibold tracking-[-0.25px] leading-[1.45] text-[#140404]">
                 {currentQ.prompt}
               </h1>
 
-              {/* Options */}
-              <div className="mt-5 space-y-2.5" role="radiogroup" aria-label="Answer options">
+              {/* Production-Parity Option Cards: simultaneous 1-frame Check verdict reveal (transition-none when graded) */}
+              <div className="mt-5 space-y-2.5" role="radiogroup" aria-label="Answer choices">
                 {currentQ.options.map((opt) => {
                   const selected = selectedId === opt.id;
                   const right = opt.id === currentQ.correctId;
 
                   let rowCls =
-                    'bg-white border-[#E5E7EB] hover:border-[#140404]/35 text-[#140404]';
+                    'bg-white border-[#E5E7EB] hover:border-[#008A5E]/55 text-[#140404]';
                   let keyCls = 'bg-[#F8F9FA] border-[#E5E7EB] text-[#4B5563]';
 
                   if (submitted) {
@@ -1732,8 +1850,9 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                       keyCls = 'bg-[#F8F9FA] border-[#ECEEF1] text-[rgba(20,4,4,0.38)]';
                     }
                   } else if (selected) {
-                    rowCls = 'bg-[#F6F8FA] border-[#140404] text-[#140404] shadow-[0_2px_0_#140404]';
-                    keyCls = 'bg-[#140404] border-[#140404] text-white';
+                    rowCls =
+                      'bg-[#EAFAEE] border-[#008A5E] text-[#140404] shadow-[0_2px_0_#008A5E]';
+                    keyCls = 'bg-[#008A5E] border-[#008A5E] text-white';
                   }
 
                   return (
@@ -1741,15 +1860,20 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                       key={opt.id}
                       type="button"
                       data-quiz={`opt-${opt.id}`}
+                      aria-pressed={selected}
                       disabled={submitted}
                       onClick={() => handleSelectOption(opt.id)}
-                      className={`w-full rounded-2xl border px-3.5 sm:px-4 py-3 flex items-center justify-between gap-3 text-left transition-all duration-200 ${
-                        submitted ? 'cursor-default' : 'cursor-pointer active:scale-[0.995]'
+                      className={`w-full rounded-2xl border px-3.5 sm:px-4 py-3 flex items-center justify-between gap-3 text-left ${
+                        submitted
+                          ? 'cursor-default transition-none'
+                          : 'cursor-pointer active:scale-[0.985] transition-[background-color,border-color,color,transform,scale] duration-150'
                       } ${rowCls}`}
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <span
-                          className={`w-6 h-6 rounded-md border text-[11.5px] font-bold flex items-center justify-center flex-shrink-0 transition-colors duration-200 ${keyCls}`}
+                          className={`w-6 h-6 rounded-md border text-[11.5px] font-bold flex items-center justify-center flex-shrink-0 ${
+                            submitted ? 'transition-none' : 'transition-colors duration-150'
+                          } ${keyCls}`}
                         >
                           {opt.id}
                         </span>
@@ -1759,13 +1883,13 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                       </div>
 
                       {submitted && right ? (
-                        <span className="mora-badge-pop text-[11px] font-semibold text-[#008A5E] whitespace-nowrap flex-shrink-0">
+                        <span className="text-[11px] font-semibold text-[#008A5E] whitespace-nowrap flex-shrink-0">
                           ✓ Correct
                         </span>
                       ) : null}
                       {submitted && selected && !right ? (
-                        <span className="mora-badge-pop text-[11px] font-semibold text-[#9A6700] whitespace-nowrap flex-shrink-0">
-                          ✕ Your choice
+                        <span className="text-[11px] font-semibold text-[#9A6700] whitespace-nowrap flex-shrink-0">
+                          × Your choice
                         </span>
                       ) : null}
                     </button>
@@ -1775,57 +1899,61 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
             </article>
           </main>
 
-          {/* Subtle floating status pill while Januda Ayya types the follow-up reply */}
+          {/* Flex-centered status pill while Januda Ayya replies */}
           {isDemo && guidedId === 'q2-typing' ? (
-            <div className="mora-popup-in absolute bottom-[86px] left-1/2 -translate-x-1/2 z-30 rounded-[54px] bg-white border border-[#D4C2FF] shadow-[0_14px_34px_rgba(124,58,237,0.18)] px-4.5 py-2.5 px-5 inline-flex items-center gap-2 text-[13px] font-semibold text-[#5B21B6] whitespace-nowrap">
-              <span className="w-2 h-2 rounded-full bg-[#7C3AED] animate-pulse" />
-              <span>Januda Ayya is replying…</span>
+            <div className="absolute inset-x-0 bottom-[86px] z-30 flex justify-center pointer-events-none px-4">
+              <div className="mora-popup-in rounded-[54px] bg-white border border-[#D4C2FF] shadow-[0_14px_34px_rgba(124,58,237,0.16)] px-5 py-2.5 inline-flex items-center gap-2 text-[13px] font-semibold text-[#5B21B6] whitespace-nowrap">
+                <span className="w-2 h-2 rounded-full bg-[#7C3AED] mora-ring-pulse" />
+                <span>Januda Ayya is replying…</span>
+              </div>
             </div>
           ) : null}
 
-          {/* Enforced reading-pause prompt after tutor reply before Finish unlocks */}
+          {/* Enforced reading-pause prompt after tutor reply before Finish unlocks (1B preserved) */}
           {isDemo && guidedId === 'q2-done' && !doneCardVisible ? (
-            <div className="mora-popup-in absolute bottom-[86px] left-1/2 -translate-x-1/2 z-30 rounded-[54px] bg-white border border-[#9CE2B7] shadow-[0_14px_36px_rgba(20,4,4,0.16)] pl-4 pr-2 py-1.5 inline-flex items-center gap-3 whitespace-nowrap overflow-hidden">
-              {!doneReady ? (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] overflow-hidden bg-[#EAFAEE]"
-                >
+            <div className="absolute inset-x-0 bottom-[86px] z-30 flex justify-center pointer-events-none px-4">
+              <div className="mora-popup-in pointer-events-auto relative rounded-[54px] bg-white border border-[#9CE2B7] shadow-[0_14px_36px_rgba(20,4,4,0.16)] pl-4 pr-2 py-1.5 inline-flex items-center gap-3 whitespace-nowrap overflow-hidden">
+                {!doneReady ? (
                   <div
-                    className="mora-pace-fill h-full w-full bg-[#1EA846]"
-                    style={{ animationDuration: '3000ms' }}
-                  />
-                </div>
-              ) : null}
-              <span className="w-2 h-2 rounded-full bg-[#1EA846] animate-pulse flex-shrink-0" />
-              <span className="text-[13px] font-semibold text-[#140404]">
-                Review the tutor response
-              </span>
-              <button
-                type="button"
-                disabled={!doneReady}
-                aria-disabled={!doneReady}
-                onClick={() => {
-                  if (!doneReady) return;
-                  clearScheduled();
-                  playMoraSound('complete');
-                  setDoneCardVisible(true);
-                }}
-                className={`px-3 py-1 rounded-[54px] text-[12px] font-semibold inline-flex items-center gap-1 transition-colors ${
-                  doneReady
-                    ? 'mora-btn-ready bg-[#140404] hover:bg-[#231414] text-white cursor-pointer'
-                    : 'bg-[#F3F4F6] border border-[#E5E7EB] text-[#9CA3AF] cursor-not-allowed'
-                }`}
-              >
-                <span>Finish</span>
-                <ArrowRight className={`w-3 h-3 ${doneReady ? 'text-[#2ac852]' : 'text-[#9CA3AF]'}`} />
-              </button>
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[3px] overflow-hidden bg-[#EAFAEE]"
+                  >
+                    <div
+                      className="mora-pace-fill h-full w-full bg-[#1EA846]"
+                      style={{ animationDuration: '3000ms' }}
+                    />
+                  </div>
+                ) : null}
+                <span className="w-2 h-2 rounded-full bg-[#1EA846] flex-shrink-0" />
+                <span className="text-[13px] font-semibold text-[#140404]">
+                  Review the tutor response
+                </span>
+                <button
+                  type="button"
+                  disabled={!doneReady}
+                  aria-disabled={!doneReady}
+                  onClick={() => {
+                    if (!doneReady) return;
+                    clearScheduled();
+                    playMoraSound('complete');
+                    setDoneCardVisible(true);
+                  }}
+                  className={`px-3 py-1 rounded-[54px] text-[12px] font-semibold inline-flex items-center gap-1 transition-[background-color,color,transform,scale] duration-150 ${
+                    doneReady
+                      ? 'mora-btn-ready bg-[#140404] hover:bg-[#231414] active:scale-[0.97] text-white cursor-pointer'
+                      : 'bg-[#F3F4F6] border border-[#E5E7EB] text-[#9CA3AF] cursor-not-allowed'
+                  }`}
+                >
+                  <span>Finish</span>
+                  <ArrowRight className={`w-3 h-3 ${doneReady ? 'text-[#2ac852]' : 'text-[#9CA3AF]'}`} />
+                </button>
+              </div>
             </div>
           ) : null}
 
-          {/* Bottom Bar: Standard Quiz Action Buttons */}
+          {/* Production-Parity Bottom Quiz Action Footer */}
           <footer className="flex-shrink-0 border-t border-[#ECEEF1] bg-white px-3 sm:px-5 min-h-[72px] py-2.5 flex items-center justify-center relative">
-            <div className="hidden xl:flex flex-col leading-tight absolute left-5 max-w-[155px]">
+            <div className="hidden xl:flex flex-col leading-tight absolute left-5 max-w-[168px]">
               {submitted ? (
                 isCorrect ? (
                   <div key="lbl-ok" className="mora-page-fade flex flex-col">
@@ -1836,7 +1964,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                   <div key="lbl-no" className="mora-page-fade flex flex-col">
                     <span className="text-[12.5px] font-bold text-[#9A6700]">Not quite</span>
                     <span className="text-[11px] text-[rgba(20,4,4,0.5)]">
-                      Review or try again.
+                      Review the explanation or try again.
                     </span>
                   </div>
                 )
@@ -1850,12 +1978,11 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
 
             {!submitted ? (
               <div key="bar-idle" className="mora-page-fade flex items-center justify-center gap-2 sm:gap-2.5">
-                {/* Preserved Warm Yellow Hint Button */}
                 <button
                   type="button"
                   data-quiz="btn-hint"
                   onClick={handleHintClick}
-                  className={`h-11 px-4 rounded-[54px] border text-[13px] sm:text-[13.5px] font-semibold inline-flex items-center gap-1.5 transition-all duration-200 cursor-pointer whitespace-nowrap flex-shrink-0 active:scale-[0.98] ${
+                  className={`h-11 px-4 rounded-[54px] border text-[13px] sm:text-[13.5px] font-semibold inline-flex items-center gap-1.5 transition-[background-color,border-color,color,transform,scale] duration-150 cursor-pointer whitespace-nowrap flex-shrink-0 active:scale-[0.97] ${
                     tutorOpen && isHintOpen
                       ? 'bg-[#FFFBEB] border-[#E8C55A] text-[#8F6000] shadow-[0_2px_10px_rgba(183,137,0,0.12)]'
                       : 'bg-[#FFFDF5] border-[#F1D88B] hover:bg-[#FFFBEB] text-[#8F6000]'
@@ -1875,9 +2002,9 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                   data-quiz="btn-check"
                   disabled={!selectedId}
                   onClick={handleCheck}
-                  className={`h-11 min-w-[132px] sm:min-w-[160px] px-6 rounded-[54px] text-[13.5px] sm:text-[14px] font-semibold transition-all duration-200 whitespace-nowrap flex-shrink-0 ${
+                  className={`h-11 min-w-[132px] sm:min-w-[160px] px-6 rounded-[54px] text-[13.5px] sm:text-[14px] font-semibold transition-[background-color,color,transform,scale] duration-150 whitespace-nowrap flex-shrink-0 ${
                     selectedId
-                      ? 'bg-[#140404] hover:bg-[#231414] text-white cursor-pointer active:scale-[0.98]'
+                      ? 'bg-[#140404] hover:bg-[#231414] text-white cursor-pointer active:scale-[0.97]'
                       : 'bg-[#EEF0F3] text-[#6B7280] cursor-not-allowed'
                   }`}
                 >
@@ -1890,16 +2017,16 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                   type="button"
                   data-quiz="btn-why"
                   onClick={handleWhyClick}
-                  className="h-11 px-4 sm:px-5 rounded-[54px] border border-[#E5E7EB] hover:border-[#140404] bg-white text-[13px] sm:text-[13.5px] font-semibold text-[#140404] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap flex-shrink-0 active:scale-[0.98] transition-colors"
+                  className="h-11 px-4 sm:px-5 rounded-[54px] border border-[#E5E7EB] hover:border-[#140404] bg-white text-[13px] sm:text-[13.5px] font-semibold text-[#140404] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap flex-shrink-0 active:scale-[0.97] transition-[border-color,color,transform,scale] duration-150"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[#7C3AED] flex-shrink-0" />
+                  <BookOpen className="w-3.5 h-3.5 text-[#7C3AED] flex-shrink-0" />
                   <span>Why?</span>
                 </button>
                 <button
                   type="button"
                   data-quiz="btn-continue"
                   onClick={handleContinue}
-                  className="h-11 px-6 rounded-[54px] bg-[#1EA846] hover:bg-[#17943B] text-white text-[13.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap flex-shrink-0 active:scale-[0.98] transition-colors"
+                  className="h-11 px-6 rounded-[54px] bg-[#28CC75] hover:bg-[#22BA69] text-[#14532D] shadow-[inset_0_-3px_0_#1FA85E] text-[13.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap flex-shrink-0 active:scale-[0.97] transition-[background-color,transform,scale] duration-150"
                 >
                   <span>{qIdx + 1 >= DEMO_QUESTIONS.length ? 'Finish' : 'Continue'}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -1911,16 +2038,16 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                   type="button"
                   data-quiz="btn-get-help"
                   onClick={handleGetHelpClick}
-                  className="h-10 sm:h-11 px-3.5 sm:px-4 rounded-[54px] border border-[#E5E7EB] hover:border-[#140404] bg-white text-[12.5px] sm:text-[13px] font-semibold text-[#140404] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap flex-shrink-0 active:scale-[0.98] transition-colors"
+                  className="h-10 sm:h-11 px-3.5 sm:px-4 rounded-[54px] border border-[#E5E7EB] hover:border-[#140404] bg-white text-[12.5px] sm:text-[13px] font-semibold text-[#140404] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap flex-shrink-0 active:scale-[0.97] transition-[border-color,color,transform,scale] duration-150"
                 >
-                  <HelpCircle className="w-3.5 h-3.5 text-[#7C3AED] flex-shrink-0" />
+                  <BookOpen className="w-3.5 h-3.5 text-[#7C3AED] flex-shrink-0" />
                   <span>Get help</span>
                 </button>
                 <button
                   type="button"
                   data-quiz="btn-retry"
                   onClick={handleRetry}
-                  className="h-10 sm:h-11 px-4 sm:px-5 rounded-[54px] bg-[#F5B81D] hover:bg-[#E5A910] text-[#140404] text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap flex-shrink-0 active:scale-[0.98] transition-colors"
+                  className="h-10 sm:h-11 px-4 sm:px-5 rounded-[54px] bg-[#FFC800] hover:bg-[#F2BC00] text-[#140404] shadow-[inset_0_-3px_0_#D99B00] text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap flex-shrink-0 active:scale-[0.97] transition-[background-color,transform,scale] duration-150"
                 >
                   <RotateCcw className="w-3.5 h-3.5 stroke-[2.3] flex-shrink-0" />
                   <span>Try again</span>
@@ -1929,7 +2056,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                   type="button"
                   data-quiz="btn-continue"
                   onClick={handleContinue}
-                  className="h-10 sm:h-11 px-3.5 sm:px-4 rounded-[54px] border border-[#E5E7EB] hover:border-[#140404] bg-white text-[12.5px] sm:text-[13px] font-semibold text-[#140404] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap flex-shrink-0 transition-colors"
+                  className="h-10 sm:h-11 px-3.5 sm:px-4 rounded-[54px] border border-[#E5E7EB] hover:border-[#140404] bg-white text-[12.5px] sm:text-[13px] font-semibold text-[#140404] inline-flex items-center gap-1 cursor-pointer whitespace-nowrap flex-shrink-0 active:scale-[0.97] transition-[border-color,color,transform,scale] duration-150"
                 >
                   <span>Continue</span>
                   <ArrowRight className="w-3.5 h-3.5 flex-shrink-0" />
@@ -1938,7 +2065,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
             )}
           </footer>
 
-          {/* Idle corner mascot launcher when panel is closed */}
+          {/* Stationary Hit-Box Corner Mascot Launcher when panel is closed */}
           {!tutorOpen ? (
             <button
               type="button"
@@ -1951,21 +2078,23 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                 setTutorOpen(true);
               }}
               aria-label="Open Januda Ayya"
-              className="mora-popup-in absolute bottom-[84px] right-4 z-10 p-1 cursor-pointer hover:-translate-y-1 transition-transform duration-200"
+              className="group mora-popup-in absolute bottom-[84px] right-4 z-10 p-1 cursor-pointer"
             >
-              <JanudaMascot className="w-[54px] h-[54px] drop-shadow-[0_8px_16px_rgba(124,58,237,0.22)]" />
+              <span className="block transition-[transform,translate,scale] duration-180 ease-out group-hover:-translate-y-1 group-active:scale-[0.96]">
+                <JanudaMascot className="w-[54px] h-[54px] drop-shadow-[0_6px_14px_rgba(124,58,237,0.22)]" />
+              </span>
             </button>
           ) : null}
         </div>
 
         {/* ===============================================================
-            JANUDA AYYA STUDY TUTOR PANEL (SMOOTH SLIDE IN & SLIDE OUT)
+            JANUDA AYYA DOCKED STUDY TUTOR PANEL (UNIFIED CHAT STREAM + MoraSelect)
         =============================================================== */}
         {tutorOpen ? (
           <aside
             className={`${
               tutorClosing ? 'mora-tutor-out' : 'mora-tutor-in'
-            } fixed inset-y-0 top-0 right-0 z-40 w-[92vw] max-w-[364px] lg:static lg:top-auto lg:w-[336px] xl:w-[376px] lg:flex-shrink-0 bg-white border-l border-[#ECEEF1] shadow-[-16px_0_40px_rgba(20,4,4,0.12)] lg:shadow-none flex flex-col min-h-0`}
+            } fixed top-0 bottom-[72px] right-0 z-40 w-[92vw] max-w-[364px] lg:static lg:bottom-auto lg:top-auto lg:w-[336px] xl:w-[376px] lg:flex-shrink-0 bg-white border-l border-b lg:border-b-0 border-[#ECEEF1] shadow-[-16px_0_40px_rgba(20,4,4,0.12)] lg:shadow-none flex flex-col min-h-0`}
           >
             <div className="flex-shrink-0 h-[56px] px-4 border-b border-[#ECEEF1] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1994,7 +2123,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                   type="button"
                   onClick={handleCloseTutorClick}
                   aria-label="Minimize"
-                  className="w-7 h-7 rounded-full hover:bg-[#F3F4F6] flex items-center justify-center text-[#6B7280] cursor-pointer transition-colors"
+                  className="w-7 h-7 rounded-full hover:bg-[#F3F4F6] flex items-center justify-center text-[#6B7280] cursor-pointer transition-colors duration-150"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -2003,7 +2132,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                   data-quiz="btn-close-tutor"
                   onClick={handleCloseTutorClick}
                   aria-label="Close Januda Ayya"
-                  className="w-7 h-7 rounded-full hover:bg-[#F3F4F6] flex items-center justify-center text-[#6B7280] cursor-pointer transition-colors"
+                  className="w-7 h-7 rounded-full hover:bg-[#F3F4F6] flex items-center justify-center text-[#6B7280] cursor-pointer transition-colors duration-150"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2011,17 +2140,22 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
             </div>
 
             <div
+              ref={tutorScrollRef}
               data-scroll-container="tutor"
-              className="mora-thin-scroll flex-1 overflow-y-auto px-3.5 py-3.5 space-y-3 bg-white"
+              className="mora-thin-scroll flex-1 overflow-y-auto px-3.5 py-3.5 space-y-3 bg-white flex flex-col"
             >
               {/* Greeting Bubble */}
-              <div className="mora-step-up rounded-2xl rounded-bl-md bg-[#F8F9FA] border border-[#ECEEF1] px-3.5 py-2.5 text-[12.5px] leading-[1.58] text-[#140404]">
-                Ask a question about this concept, review the official explanation, or unlock progressive hints step by step.
+              <div
+                data-msg-id="greeting"
+                className="flex-shrink-0 mora-step-up rounded-2xl rounded-bl-md bg-[#F8F9FA] border border-[#ECEEF1] px-3.5 py-2.5 text-[12.5px] leading-[1.58] text-[#140404]"
+              >
+                Ask a question about this concept, review the official explanation, or unlock
+                progressive hints step by step.
               </div>
 
-              {/* Preserved Warm Yellow Progressive Hint Card */}
+              {/* Progressive Hint Card */}
               {isHintOpen && revealedHints > 0 ? (
-                <div className="space-y-1">
+                <div data-msg-id="hint-stream" className="flex-shrink-0 space-y-1">
                   <div className="mora-page-fade flex items-center gap-1.5 px-1 text-[11px] font-semibold text-[#9A6700]">
                     <Lightbulb className="w-3.5 h-3.5 text-[#C2820A] fill-[#FEF08A]" />
                     <span>Januda Ayya &middot; Hint</span>
@@ -2039,7 +2173,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                           {currentQ.hints.map((h, i) => (
                             <span
                               key={h.id}
-                              className={`h-1.5 rounded-full transition-all duration-300 ${
+                              className={`h-1.5 rounded-full transition-colors duration-200 ${
                                 i < revealedHints ? 'w-3.5 bg-[#E0A81E]' : 'w-1.5 bg-[#EFE9D5]'
                               }`}
                             />
@@ -2057,7 +2191,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                           setIsHintOpen(false);
                         }}
                         aria-label="Hide hint"
-                        className="text-[#9A6700]/65 hover:text-[#8F6000] cursor-pointer flex-shrink-0 transition-colors"
+                        className="text-[#9A6700]/65 hover:text-[#8F6000] cursor-pointer flex-shrink-0 transition-colors duration-150"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -2093,7 +2227,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                           type="button"
                           data-quiz="btn-next-hint"
                           onClick={handleNextHintClick}
-                          className="inline-flex items-center gap-0.5 px-3 py-1 rounded-[54px] bg-[#FFFBEB] hover:bg-[#FEF3C7] border border-[#E8C55A] text-[11px] font-semibold text-[#8F6000] cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+                          className="inline-flex items-center gap-0.5 px-3 py-1 rounded-[54px] bg-[#FFFBEB] hover:bg-[#FEF3C7] border border-[#E8C55A] text-[11px] font-semibold text-[#8F6000] cursor-pointer active:scale-[0.97] transition-[background-color,transform,scale] duration-150 whitespace-nowrap"
                         >
                           <span>Next hint</span>
                           <ChevronRight className="w-3 h-3" />
@@ -2106,7 +2240,10 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
 
               {/* Official Walkthrough Card */}
               {showWalkthroughCard ? (
-                <div className="mora-popup-in rounded-2xl bg-white border border-[#E6EAEF] overflow-hidden shadow-[0_4px_14px_rgba(20,4,4,0.04)]">
+                <div
+                  data-msg-id="walkthrough"
+                  className="flex-shrink-0 mora-popup-in rounded-2xl bg-white border border-[#E6EAEF] overflow-hidden shadow-[0_4px_14px_rgba(20,4,4,0.04)]"
+                >
                   <div className="px-3.5 py-2 bg-[#F8FAFC] border-b border-[#ECEFF3] flex items-center justify-between gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-[#3B5BDB]">
                       Official Walkthrough
@@ -2122,14 +2259,14 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                     <button
                       type="button"
                       onClick={() => handleAskPrompt(`Why is ${currentQ.correctId} correct?`)}
-                      className="px-2.5 py-1 rounded-[54px] bg-[#F8F9FA] hover:bg-[#EFEFF3] border border-[#E2E4E9] text-[11px] font-medium text-[#140404] cursor-pointer transition-colors"
+                      className="px-2.5 py-1 rounded-[54px] bg-[#F8F9FA] hover:bg-[#EFEFF3] border border-[#E2E4E9] text-[11px] font-medium text-[#140404] cursor-pointer transition-colors duration-150"
                     >
                       Why is {currentQ.correctId} correct?
                     </button>
                     <button
                       type="button"
                       onClick={() => handleAskPrompt('Explain simpler')}
-                      className="px-2.5 py-1 rounded-[54px] bg-[#F8F9FA] hover:bg-[#EFEFF3] border border-[#E2E4E9] text-[11px] font-medium text-[#140404] cursor-pointer transition-colors"
+                      className="px-2.5 py-1 rounded-[54px] bg-[#F8F9FA] hover:bg-[#EFEFF3] border border-[#E2E4E9] text-[11px] font-medium text-[#140404] cursor-pointer transition-colors duration-150"
                     >
                       Explain simpler
                     </button>
@@ -2137,7 +2274,7 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                       type="button"
                       data-quiz="chip-why-not"
                       onClick={() => handleAskPrompt('Why not my choice?', true)}
-                      className="px-2.5 py-1 rounded-[54px] bg-[#F5F0FF] hover:bg-[#EAE0FF] border border-[#D8C7FF] text-[11px] font-semibold text-[#5B21B6] cursor-pointer active:scale-95 transition-all"
+                      className="px-2.5 py-1 rounded-[54px] bg-[#F5F0FF] hover:bg-[#EAE0FF] border border-[#D8C7FF] text-[11px] font-semibold text-[#5B21B6] cursor-pointer active:scale-[0.97] transition-[background-color,transform,scale] duration-150"
                     >
                       Why not my choice?
                     </button>
@@ -2145,11 +2282,12 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                 </div>
               ) : null}
 
-              {/* Follow-up Chat Bubbles */}
+              {/* Follow-up Chat Bubbles (unified keyed stream with flex-shrink-0) */}
               {messages.map((m) => (
                 <div
                   key={m.id}
-                  className={`mora-popup-in flex ${
+                  data-msg-id={m.id}
+                  className={`flex-shrink-0 mora-popup-in flex ${
                     m.sender === 'user' ? 'justify-end' : 'justify-start'
                   }`}
                 >
@@ -2165,26 +2303,27 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                 </div>
               ))}
 
-              {/* Typing dots while Januda Ayya drafts answer */}
+              {/* Subtle typing indicator (composited opacity pulse, zero bounce loop) */}
               {isTyping ? (
-                <div className="mora-popup-in inline-flex items-center gap-1 rounded-2xl rounded-bl-md bg-[#F8F9FA] border border-[#ECEEF1] px-3.5 py-2.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#7C3AED] animate-bounce" />
+                <div
+                  data-msg-id="typing"
+                  className="flex-shrink-0 mora-popup-in inline-flex items-center gap-1.5 rounded-2xl rounded-bl-md bg-[#F8F9FA] border border-[#ECEEF1] px-3.5 py-2.5 w-fit"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#7C3AED] mora-ring-pulse" />
                   <span
-                    className="w-1.5 h-1.5 rounded-full bg-[#7C3AED] animate-bounce"
-                    style={{ animationDelay: '140ms' }}
+                    className="w-1.5 h-1.5 rounded-full bg-[#7C3AED] mora-ring-pulse"
+                    style={{ animationDelay: '200ms' }}
                   />
                   <span
-                    className="w-1.5 h-1.5 rounded-full bg-[#7C3AED] animate-bounce"
-                    style={{ animationDelay: '280ms' }}
+                    className="w-1.5 h-1.5 rounded-full bg-[#7C3AED] mora-ring-pulse"
+                    style={{ animationDelay: '400ms' }}
                   />
                 </div>
               ) : null}
-
-              <div ref={tutorEndRef} />
             </div>
 
-            {/* Composer */}
-            <div className="flex-shrink-0 border-t border-[#ECEEF1] p-3 space-y-2 bg-white">
+            {/* Composer + REAL Production MoraSelect Popover (zero native OS select element) */}
+            <div className="flex-shrink-0 border-t border-[#ECEEF1] p-3 space-y-2.5 bg-white">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -2198,57 +2337,47 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
                 }}
                 className="flex items-center gap-2"
               >
-                <div className="flex-1 h-9 rounded-full border border-[#A78BFA] focus-within:border-[#7C3AED] px-3.5 flex items-center min-w-0 transition-colors">
+                <div className="flex-1 h-9 rounded-full border border-[#A78BFA] focus-within:border-[#7C3AED] px-3.5 flex items-center min-w-0 transition-colors duration-150">
                   <input
                     type="text"
                     disabled={isDemo}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     placeholder="Ask Januda Ayya anything..."
-                    className="w-full bg-transparent text-[12.5px] text-[#140404] placeholder:text-[#8E939E] focus:outline-none disabled:opacity-60"
+                    className="w-full bg-transparent text-[16px] sm:text-[12.5px] text-[#140404] placeholder:text-[#8E939E] focus:outline-none disabled:opacity-60"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={isDemo}
                   aria-label="Send message"
-                  className="w-9 h-9 rounded-full bg-[#140404] text-white flex items-center justify-center flex-shrink-0 cursor-pointer disabled:opacity-50 transition-opacity"
+                  className="w-9 h-9 rounded-full bg-[#140404] text-white flex items-center justify-center flex-shrink-0 cursor-pointer disabled:opacity-50 transition-opacity duration-150"
                 >
                   <ArrowUp className="w-4 h-4" />
                 </button>
               </form>
 
-              <div className="flex items-center justify-between px-0.5">
+              <div className="flex items-center justify-between gap-2 px-0.5">
                 <span className="text-[11.5px] text-[#6B7280] font-medium">Help with</span>
-                <div className="relative">
-                  <select
-                    aria-label="Help with"
-                    disabled={isDemo}
-                    value={helpWith}
-                    onChange={(e) => {
-                      const val = e.target.value as 'anything' | 'hint' | 'concept';
-                      setHelpWith(val);
-                      if (val === 'hint') {
-                        playMoraSound('hint');
-                        setIsHintOpen(true);
-                        if (revealedHints === 0) setRevealedHints(1);
-                        setHintPulseKey((k) => k + 1);
-                      } else {
-                        playMoraSound('tap');
-                      }
-                    }}
-                    className={`appearance-none rounded-full border pl-3 pr-7 py-1 text-[11.5px] font-medium focus:outline-none cursor-pointer disabled:opacity-60 transition-colors ${
-                      helpWith === 'hint'
-                        ? 'bg-[#FFFBEB] border-[#E8C55A] text-[#8F6000]'
-                        : 'bg-[#F8F9FA] border-[#E5E7EB] text-[#140404]'
-                    }`}
-                  >
-                    <option value="anything">Ask anything</option>
-                    <option value="hint">Give a hint</option>
-                    <option value="concept">Explain concept</option>
-                  </select>
-                  <ChevronDown className="w-3 h-3 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[#6B7280]" />
-                </div>
+                <MoraSelect
+                  ariaLabel="Help with"
+                  disabled={isDemo}
+                  value={helpWith}
+                  options={HELP_WITH_OPTIONS}
+                  className="w-[164px]"
+                  onChange={(val) => {
+                    const next = val as 'anything' | 'hint' | 'concept';
+                    setHelpWith(next);
+                    if (next === 'hint') {
+                      playMoraSound('hint');
+                      setIsHintOpen(true);
+                      if (revealedHints === 0) setRevealedHints(1);
+                      setHintPulseKey((k) => k + 1);
+                    } else {
+                      playMoraSound('tap');
+                    }
+                  }}
+                />
               </div>
             </div>
           </aside>
@@ -2291,18 +2420,18 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
               <button
                 type="button"
                 onClick={handleReplayDemo}
-                className="h-10 px-5 rounded-[54px] bg-white border border-[#DCDFE5] hover:border-[#140404] text-[12.5px] font-semibold text-[#140404] inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                className="h-10 px-5 rounded-[54px] bg-white border border-[#DCDFE5] hover:border-[#140404] active:scale-[0.97] text-[12.5px] font-semibold text-[#140404] inline-flex items-center gap-1.5 cursor-pointer transition-[border-color,color,transform,scale] duration-150 whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Replay guide</span>
               </button>
               <button
                 type="button"
-                onClick={startRealQuizLoader}
-                className="group h-10 px-6 rounded-[54px] bg-[#140404] hover:bg-[#231414] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-[0_8px_20px_rgba(20,4,4,0.14)] cursor-pointer transition-all active:scale-[0.985] whitespace-nowrap"
+                onClick={startRealQuiz}
+                className="group h-10 px-6 rounded-[54px] bg-[#140404] hover:bg-[#231414] active:scale-[0.97] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-[0_8px_20px_rgba(20,4,4,0.14)] cursor-pointer transition-[background-color,transform,scale] duration-150 whitespace-nowrap"
               >
                 <span>Start quiz</span>
-                <ArrowRight className="w-3.5 h-3.5 text-[#2ac852] transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight className="w-3.5 h-3.5 text-[#2ac852] transition-[transform,translate] duration-150 group-hover:translate-x-0.5" />
               </button>
             </div>
           </div>
@@ -2311,4 +2440,3 @@ export const FirstTimeQuizWalkthroughDemo: React.FC<{
     </div>
   );
 };
-

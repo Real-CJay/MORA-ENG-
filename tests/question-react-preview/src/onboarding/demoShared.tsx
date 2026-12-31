@@ -26,6 +26,85 @@ export function scrollContainerToTop(
   }
 }
 
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/**
+ * Exact cubic-bezier(0.22, 1, 0.36, 1) evaluator matching Mora's canonical --mora-ease-out token.
+ * Replaces easeOutQuint (which covered 97% of travel in the first 50% of duration).
+ */
+export function easeOutMora(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  const cx = 3 * 0.22;
+  const bx = 3 * (0.36 - 0.22) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * 1;
+  const by = 3 * (1 - 1) - cy;
+  const ay = 1 - cy - by;
+  let u = t;
+  for (let i = 0; i < 6; i += 1) {
+    const x = ((ax * u + bx) * u + cx) * u - t;
+    if (Math.abs(x) < 1e-4) break;
+    const dx = (3 * ax * u + 2 * bx) * u + cx;
+    if (Math.abs(dx) < 1e-5) break;
+    u -= x / dx;
+  }
+  u = Math.max(0, Math.min(1, u));
+  return ((ay * u + by) * u + cy) * u;
+}
+
+export interface IntegerSpotlightRect {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+  radius: number;
+}
+
+/**
+ * Builds an integer-snapped SVG evenodd path for a darkened scrim with a rounded cutout hole.
+ * Avoids full-viewport SVG <mask> alpha-buffer rasterization on every animation frame.
+ */
+export function roundedRectCutoutPath(
+  vw: number,
+  vh: number,
+  clipTop: number,
+  rect: IntegerSpotlightRect
+): string {
+  const W = Math.max(0, Math.round(vw));
+  const H = Math.max(0, Math.round(vh));
+  const topBound = Math.max(0, Math.round(clipTop));
+  const outer = `M0 ${topBound}H${W}V${H}H0Z`;
+
+  const x0 = Math.max(0, Math.round(rect.left));
+  const y0 = Math.max(topBound, Math.round(rect.top));
+  const x1 = Math.min(W, Math.round(rect.left + rect.width));
+  const y1 = Math.min(H, Math.round(rect.top + rect.height));
+  const w = x1 - x0;
+  const h = y1 - y0;
+  if (w <= 0 || h <= 0) return outer;
+
+  const r = Math.max(0, Math.min(Math.round(rect.radius), Math.floor(w / 2), Math.floor(h / 2)));
+  if (r === 0) {
+    return `${outer} M${x0} ${y0}H${x1}V${y1}H${x0}Z`;
+  }
+  return (
+    `${outer} ` +
+    `M${x0 + r} ${y0}` +
+    `H${x1 - r}` +
+    `A${r} ${r} 0 0 1 ${x1} ${y0 + r}` +
+    `V${y1 - r}` +
+    `A${r} ${r} 0 0 1 ${x1 - r} ${y1}` +
+    `H${x0 + r}` +
+    `A${r} ${r} 0 0 1 ${x0} ${y1 - r}` +
+    `V${y0 + r}` +
+    `A${r} ${r} 0 0 1 ${x0 + r} ${y0}Z`
+  );
+}
+
 export interface MoraModule {
   id: string;
   code: string;
@@ -406,67 +485,63 @@ export const JanudaMascot: React.FC<{
 export const DEMO_KEYFRAMES_CSS = `
   @keyframes moraMascotDrop {
     0% {
-      transform: translateY(-230px) scaleX(0.9) scaleY(1.14);
+      transform: translate3d(0, -180px, 0) scaleX(0.92) scaleY(1.1);
       opacity: 0;
       animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19);
     }
-    14% {
+    16% {
       opacity: 1;
       animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19);
     }
     54% {
-      transform: translateY(0px) scaleX(0.93) scaleY(1.09);
-      animation-timing-function: ease-out;
+      transform: translate3d(0, 0px, 0) scaleX(0.94) scaleY(1.07);
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     }
-    65% {
-      transform: translateY(7px) scaleX(1.22) scaleY(0.78);
-      animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1);
+    66% {
+      transform: translate3d(0, 6px, 0) scaleX(1.16) scaleY(0.84);
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     }
-    78% {
-      transform: translateY(-28px) scaleX(0.94) scaleY(1.07);
+    80% {
+      transform: translate3d(0, -20px, 0) scaleX(0.96) scaleY(1.05);
       animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19);
     }
-    89% {
-      transform: translateY(2px) scaleX(1.07) scaleY(0.93);
-      animation-timing-function: ease-out;
+    91% {
+      transform: translate3d(0, 2px, 0) scaleX(1.04) scaleY(0.96);
+      animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     }
     100% {
-      transform: translateY(0px) scaleX(1) scaleY(1);
+      transform: none;
       opacity: 1;
     }
   }
   @keyframes moraDropShadow {
-    0% { transform: scale(0.25); opacity: 0; }
+    0% { transform: scale(0.35); opacity: 0; }
     54% { transform: scale(0.95); opacity: 0.7; }
-    65% { transform: scale(1.22); opacity: 1; }
-    78% { transform: scale(0.78); opacity: 0.55; }
-    100% { transform: scale(1); opacity: 0.85; }
+    66% { transform: scale(1.16); opacity: 1; }
+    80% { transform: scale(0.82); opacity: 0.55; }
+    100% { transform: none; opacity: 0.85; }
   }
   @keyframes moraPlatformBump {
-    0%, 52% { transform: translateY(0); }
-    64% { transform: translateY(4px) scaleX(1.03); }
-    78% { transform: translateY(-1px) scaleX(0.99); }
-    100% { transform: translateY(0) scaleX(1); }
+    0%, 52% { transform: none; }
+    64% { transform: translate3d(0, 3px, 0) scaleX(1.02); }
+    78% { transform: translate3d(0, -1px, 0) scaleX(0.99); }
+    100% { transform: none; }
   }
   @keyframes moraImpactRing {
-    0%, 54% { transform: scale(0.65); opacity: 0; }
-    60% { opacity: 0.85; }
-    100% { transform: scale(1.38); opacity: 0; }
+    0%, 54% { transform: scale(0.72); opacity: 0; }
+    62% { opacity: 0.78; }
+    100% { transform: scale(1.32); opacity: 0; }
   }
   @keyframes moraWaveArm {
     0%, 100% { transform: rotate(0deg); }
-    20% { transform: rotate(22deg); }
-    40% { transform: rotate(-16deg); }
-    60% { transform: rotate(20deg); }
-    80% { transform: rotate(-10deg); }
+    20% { transform: rotate(20deg); }
+    40% { transform: rotate(-14deg); }
+    60% { transform: rotate(18deg); }
+    80% { transform: rotate(-8deg); }
   }
   @keyframes moraFloatGentle {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-5px); }
-  }
-  @keyframes moraSvgHalo {
-    0%, 100% { stroke-width: 7px; stroke-opacity: 0.62; }
-    50% { stroke-width: 14px; stroke-opacity: 0.16; }
+    0%, 100% { transform: translate3d(0, 0px, 0); }
+    50% { transform: translate3d(0, -4px, 0); }
   }
   @keyframes moraBackdropIn {
     0% { opacity: 0; }
@@ -477,161 +552,126 @@ export const DEMO_KEYFRAMES_CSS = `
     100% { opacity: 0; }
   }
   @keyframes moraModalArrive {
-    0% { opacity: 0; transform: translateY(20px) scale(0.94); }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
+    0% { opacity: 0; transform: translate3d(0, 10px, 0); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraModalExit {
-    0% { opacity: 1; transform: translateY(0) scale(1); }
-    100% { opacity: 0; transform: translateY(14px) scale(0.95); }
+    0% { opacity: 1; transform: none; }
+    100% { opacity: 0; transform: translate3d(0, 8px, 0); }
   }
   @keyframes moraPopupIn {
-    0% { opacity: 0; transform: translateY(12px) scale(0.94); }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
+    0% { opacity: 0; transform: translate3d(0, 6px, 0); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraPopupOut {
-    0% { opacity: 1; transform: translateY(0) scale(1); }
-    100% { opacity: 0; transform: translateY(8px) scale(0.95); }
+    0% { opacity: 1; transform: none; }
+    100% { opacity: 0; transform: translate3d(0, 5px, 0); }
   }
   @keyframes moraDockIn {
-    0% { opacity: 0; transform: translateY(22px) scale(0.96); }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
+    0% { opacity: 0; transform: translate3d(0, 10px, 0); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraDockOut {
-    0% { opacity: 1; transform: translateY(0) scale(1); }
-    100% { opacity: 0; transform: translateY(16px) scale(0.96); }
+    0% { opacity: 1; transform: none; }
+    100% { opacity: 0; transform: translate3d(0, 8px, 0); }
   }
   @keyframes moraBtnReady {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(30, 168, 70, 0.38); }
-    50% { transform: scale(1.04); box-shadow: 0 6px 20px rgba(30, 168, 70, 0.24), 0 0 0 6px rgba(30, 168, 70, 0); }
-    100% { transform: scale(1); box-shadow: 0 6px 18px rgba(20, 4, 4, 0.16), 0 0 0 0 rgba(30, 168, 70, 0); }
-  }
-  @keyframes moraAddPulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(30, 168, 70, 0.42); }
-    55% { box-shadow: 0 0 0 7px rgba(30, 168, 70, 0); }
+    0% { opacity: 0.88; transform: scale(0.97); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraToastDown {
-    0% { opacity: 0; transform: translate(-50%, -12px) scale(0.95); }
-    100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    0% { opacity: 0; transform: translate3d(0, -8px, 0); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraBadgePop {
-    0% { opacity: 0; transform: scale(0.84); }
-    65% { opacity: 1; transform: scale(1.04); }
-    100% { opacity: 1; transform: scale(1); }
+    0% { opacity: 0; transform: translate3d(0, 3px, 0); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraPageFade {
     0% { opacity: 0; }
     100% { opacity: 1; }
   }
   @keyframes moraSlideCard {
-    0% { opacity: 0; transform: translateY(12px) scale(0.985); }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
+    0% { opacity: 0; transform: translate3d(0, 8px, 0); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraPointerTap {
-    0%, 100% { transform: translate3d(13px, 14px, 0) scale(1) rotate(5deg); }
+    0%, 100% { transform: translate3d(10px, 11px, 0) scale(1) rotate(4deg); }
     42% { transform: translate3d(0px, 0px, 0) scale(1) rotate(0deg); }
-    54% { transform: translate3d(0px, 2px, 0) scale(0.86) rotate(-4deg); }
-    68% { transform: translate3d(2px, 2px, 0) scale(1) rotate(0deg); }
+    54% { transform: translate3d(0px, 2px, 0) scale(0.88) rotate(-3deg); }
+    68% { transform: translate3d(1px, 1px, 0) scale(1) rotate(0deg); }
   }
   @keyframes moraTapBurst {
-    0%, 48% { transform: scale(0.25); opacity: 0; }
-    56% { transform: scale(0.6); opacity: 0.9; }
-    100% { transform: scale(1.75); opacity: 0; }
+    0%, 48% { transform: scale(0.4); opacity: 0; }
+    56% { transform: scale(0.7); opacity: 0.85; }
+    100% { transform: scale(1.65); opacity: 0; }
   }
   @keyframes moraRingPulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.52; }
+    0%, 100% { opacity: 0.96; }
+    50% { opacity: 0.56; }
   }
   @keyframes moraNudgeShake {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-5px); }
-    75% { transform: translateX(5px); }
+    0%, 100% { transform: none; }
+    25% { transform: translate3d(-4px, 0, 0); }
+    75% { transform: translate3d(4px, 0, 0); }
   }
   @keyframes moraNudgeShakeB {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-5px); }
-    75% { transform: translateX(5px); }
-  }
-  @keyframes moraCursorRipple {
-    0% { transform: scale(0.3); opacity: 0.9; }
-    100% { transform: scale(1.75); opacity: 0; }
+    0%, 100% { transform: none; }
+    25% { transform: translate3d(-4px, 0, 0); }
+    75% { transform: translate3d(4px, 0, 0); }
   }
   @keyframes moraTutorSlideIn {
-    0% { opacity: 0; transform: translateX(28px); }
-    100% { opacity: 1; transform: translateX(0); }
+    0% { opacity: 0; transform: translate3d(20px, 0, 0); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraTutorSlideOut {
-    0% { opacity: 1; transform: translateX(0); }
-    100% { opacity: 0; transform: translateX(24px); }
+    0% { opacity: 1; transform: none; }
+    100% { opacity: 0; transform: translate3d(18px, 0, 0); }
   }
   @keyframes moraHintArrive {
-    0% {
-      opacity: 0;
-      transform: translateY(12px) scale(0.975);
-      box-shadow: 0 0 0 0 rgba(224, 168, 30, 0);
-    }
-    45% {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      box-shadow: 0 8px 24px rgba(183, 137, 0, 0.16), 0 0 0 3px rgba(241, 216, 139, 0.55);
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      box-shadow: 0 6px 20px rgba(183, 137, 0, 0.09), 0 0 0 0 rgba(241, 216, 139, 0);
-    }
+    0% { opacity: 0; transform: translate3d(0, 8px, 0); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraStepUp {
-    0% { opacity: 0; transform: translateY(10px); }
-    100% { opacity: 1; transform: translateY(0); }
+    0% { opacity: 0; transform: translate3d(0, 6px, 0); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraToastIn {
-    0% { opacity: 0; transform: translate(-50%, 14px) scale(0.95); }
-    100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    0% { opacity: 0; transform: translate3d(0, 8px, 0); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraXpPop {
-    0% { opacity: 0; transform: translate(-50%, 12px) scale(0.8); }
-    55% { opacity: 1; transform: translate(-50%, -2px) scale(1.06); }
-    100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    0% { opacity: 0; transform: translate3d(0, 8px, 0); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraCursorEnter {
-    0% { opacity: 0; transform: translate3d(8px, 8px, 0) scale(0.74); }
-    100% { opacity: 1; transform: translate3d(0px, 0px, 0) scale(1); }
+    0% { opacity: 0; transform: translate3d(6px, 6px, 0) scale(0.9); }
+    100% { opacity: 1; transform: none; }
   }
   @keyframes moraPaceFill {
     0% { transform: scaleX(0); }
     100% { transform: scaleX(1); }
   }
-  @keyframes moraDashFlow {
-    0% { stroke-dashoffset: 28; }
-    100% { stroke-dashoffset: 0; }
-  }
-  @keyframes moraPromptIn {
-    0% { opacity: 0; transform: translateY(10px); }
-    100% { opacity: 1; transform: translateY(0); }
-  }
   @keyframes gdBreath {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-2.4px); }
+    0%, 100% { transform: translate3d(0, 0px, 0); }
+    50% { transform: translate3d(0, -2.4px, 0); }
   }
   @keyframes gdBreathCenter {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-3.2px); }
-  }
-  @keyframes gdArcFlow {
-    0% { stroke-dashoffset: 24; }
-    100% { stroke-dashoffset: 0; }
+    0%, 100% { transform: translate3d(0, 0px, 0); }
+    50% { transform: translate3d(0, -3.2px, 0); }
   }
   .gd-svg-part { transform-box: fill-box; transform-origin: center bottom; }
   .gd-breath-a { animation: gdBreath 5.2s ease-in-out 0s infinite; }
   .gd-breath-center { animation: gdBreathCenter 5.2s ease-in-out 0.35s infinite; }
   .gd-breath-b { animation: gdBreath 5.2s ease-in-out 0.7s infinite; }
-  .gd-arc-flow { animation: gdArcFlow 2.6s linear infinite; }
   .gd-left-hover, .gd-right-hover, .gd-center-hover {
-    transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .group:hover .gd-left-hover { transform: translate(-6px, 1px) rotate(-8deg); }
-  .group:hover .gd-right-hover { transform: translate(6px, 1px) rotate(8deg); }
-  .group:hover .gd-center-hover { transform: translateY(-3px) scale(1.02); }
+  @media (hover: hover) and (pointer: fine) {
+    .group:hover .gd-left-hover { transform: translate(-6px, 1px) rotate(-8deg); }
+    .group:hover .gd-right-hover { transform: translate(6px, 1px) rotate(8deg); }
+    .group:hover .gd-center-hover { transform: translateY(-3px) scale(1.02); }
+  }
   .sp-rainbow-bg {
     background: linear-gradient(115deg, #3B82F6 0%, #8B5CF6 38%, #EC4899 72%, #F59E0B 100%);
   }
@@ -641,44 +681,40 @@ export const DEMO_KEYFRAMES_CSS = `
     background-clip: text;
     color: transparent;
   }
-  .mora-mascot-drop { animation: moraMascotDrop 0.92s linear both; }
-  .mora-drop-shadow { animation: moraDropShadow 0.92s linear both; }
-  .mora-platform-bump { animation: moraPlatformBump 0.92s linear both; }
-  .mora-impact-ring { animation: moraImpactRing 1.05s ease-out both; }
+  .mora-mascot-drop { animation: moraMascotDrop 0.86s linear backwards; }
+  .mora-drop-shadow { animation: moraDropShadow 0.86s linear backwards; }
+  .mora-platform-bump { animation: moraPlatformBump 0.86s linear backwards; }
+  .mora-impact-ring { animation: moraImpactRing 0.92s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   .mora-wave-arm { animation: moraWaveArm 1.05s ease-in-out infinite; }
   .mora-float-gentle { animation: moraFloatGentle 2.8s ease-in-out infinite; }
-  .mora-svg-halo { animation: moraSvgHalo 2s ease-in-out infinite; }
-  .mora-backdrop-in { animation: moraBackdropIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
-  .mora-backdrop-out { animation: moraBackdropOut 0.27s cubic-bezier(0.4, 0, 1, 1) both; }
-  .mora-modal-arrive { animation: moraModalArrive 0.48s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .mora-modal-exit { animation: moraModalExit 0.27s cubic-bezier(0.4, 0, 1, 1) both; }
-  .mora-popup-in { animation: moraPopupIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .mora-popup-out { animation: moraPopupOut 0.24s cubic-bezier(0.4, 0, 1, 1) both; }
-  .mora-dock-in { animation: moraDockIn 0.44s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .mora-dock-out { animation: moraDockOut 0.24s cubic-bezier(0.4, 0, 1, 1) both; }
-  .mora-btn-ready { animation: moraBtnReady 0.58s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .mora-add-pulse { animation: moraAddPulse 1.6s ease-out infinite; }
-  .mora-toast-top { animation: moraToastDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .mora-badge-pop { animation: moraBadgePop 0.34s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .mora-page-fade { animation: moraPageFade 0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
-  .mora-slide-card { animation: moraSlideCard 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .mora-cursor-enter { animation: moraCursorEnter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .mora-backdrop-in { animation: moraBackdropIn 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-backdrop-out { animation: moraBackdropOut 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  .mora-modal-arrive { animation: moraModalArrive 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-modal-exit { animation: moraModalExit 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  .mora-popup-in { animation: moraPopupIn 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-popup-out { animation: moraPopupOut 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  .mora-dock-in { animation: moraDockIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-dock-out { animation: moraDockOut 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  .mora-btn-ready { animation: moraBtnReady 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-toast-top { animation: moraToastDown 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-badge-pop { animation: moraBadgePop 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-page-fade { animation: moraPageFade 180ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-slide-card { animation: moraSlideCard 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-cursor-enter { animation: moraCursorEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   .mora-pace-fill { transform-origin: left center; animation-name: moraPaceFill; animation-timing-function: linear; animation-fill-mode: forwards; }
-  .mora-pointer-tap { animation: moraPointerTap 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
-  .mora-tap-burst { animation: moraTapBurst 1.4s ease-out infinite; }
-  .mora-ring-pulse { animation: moraRingPulse 1.6s ease-in-out infinite; }
-  .mora-nudge-shake { animation: moraNudgeShake 0.34s ease-in-out both; }
-  .mora-nudge-shake-a { animation: moraNudgeShake 0.34s ease-in-out both; }
-  .mora-nudge-shake-b { animation: moraNudgeShakeB 0.34s ease-in-out both; }
-  .mora-cursor-ripple { animation: moraCursorRipple 0.52s ease-out forwards; }
-  .mora-tutor-in { animation: moraTutorSlideIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .mora-tutor-out { animation: moraTutorSlideOut 0.25s cubic-bezier(0.4, 0, 1, 1) both; }
-  .mora-hint-arrive { animation: moraHintArrive 0.68s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .mora-step-up { animation: moraStepUp 0.38s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .mora-toast { animation: moraToastIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .mora-xp-pop { animation: moraXpPop 0.48s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .mora-dash-flow { animation: moraDashFlow 1.4s linear infinite; }
-  .mora-prompt-in { animation: moraPromptIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .mora-pointer-tap { animation: moraPointerTap 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .mora-tap-burst { animation: moraTapBurst 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .mora-ring-pulse { animation: moraRingPulse 1.8s ease-in-out infinite; }
+  .mora-nudge-shake { animation: moraNudgeShake 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-nudge-shake-a { animation: moraNudgeShake 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-nudge-shake-b { animation: moraNudgeShakeB 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-tutor-in { animation: moraTutorSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-tutor-out { animation: moraTutorSlideOut 170ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  .mora-hint-arrive { animation: moraHintArrive 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-step-up { animation: moraStepUp 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-toast { animation: moraToastIn 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-xp-pop { animation: moraXpPop 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .mora-thin-scroll { overscroll-behavior: contain; }
   .mora-thin-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
   .mora-thin-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
   .mora-thin-scroll::-webkit-scrollbar-track { background: transparent; }
@@ -693,6 +729,57 @@ export const DEMO_KEYFRAMES_CSS = `
     .mora-thin-scroll {
       scrollbar-width: thin;
       scrollbar-color: rgba(15, 23, 42, 0.18) transparent;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mora-mascot-drop,
+    .mora-drop-shadow,
+    .mora-platform-bump,
+    .mora-impact-ring,
+    .mora-wave-arm,
+    .mora-float-gentle,
+    .gd-breath-a,
+    .gd-breath-center,
+    .gd-breath-b,
+    .mora-pointer-tap,
+    .mora-tap-burst,
+    .mora-ring-pulse,
+    .mora-nudge-shake,
+    .mora-nudge-shake-a,
+    .mora-nudge-shake-b {
+      animation: none !important;
+      transform: none !important;
+    }
+    .mora-modal-arrive,
+    .mora-popup-in,
+    .mora-dock-in,
+    .mora-slide-card,
+    .mora-tutor-in,
+    .mora-hint-arrive,
+    .mora-step-up,
+    .mora-toast,
+    .mora-toast-top,
+    .mora-xp-pop,
+    .mora-badge-pop,
+    .mora-cursor-enter {
+      animation-name: moraPageFade !important;
+      animation-duration: 140ms !important;
+    }
+    .mora-modal-exit,
+    .mora-popup-out,
+    .mora-dock-out,
+    .mora-tutor-out {
+      animation-name: moraBackdropOut !important;
+      animation-duration: 120ms !important;
+    }
+    .mora-btn-ready {
+      animation: none !important;
+    }
+    .gd-left-hover,
+    .gd-right-hover,
+    .gd-center-hover {
+      transition: none !important;
+      transform: none !important;
     }
   }
 `;
@@ -732,7 +819,7 @@ export const MoraOnboardingShell: React.FC<MoraOnboardingShellProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={dialogLabel}
-        className="fixed inset-0 z-50 bg-[#FFFFFF] text-[#140404] antialiased selection:bg-[#EAFAEE] selection:text-[#008A5E] overflow-y-auto"
+        className="fixed inset-0 z-50 bg-[#FFFFFF] text-[#140404] antialiased selection:bg-[#EAFAEE] selection:text-[#008A5E] overflow-y-auto overscroll-contain"
         style={{
           fontFamily:
             '"Mora Inter", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'

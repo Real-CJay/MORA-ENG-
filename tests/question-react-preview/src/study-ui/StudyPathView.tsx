@@ -38,6 +38,10 @@ export interface StudyPathViewProps {
   archiveActionsHtml: string;
   memory?: StudyPathMemory;
   onMemoryChange?: (next: StudyPathMemory) => void;
+  /** Optional scroll container for isolated Shadow DOM previews (defaults to window in live production). */
+  scrollContainer?: HTMLElement | null;
+  /** Keeps the Topic Mastery action dock visible on initial render when true. */
+  defaultMasteryDockOpen?: boolean;
 }
 
 type PaneKey = 'mastery' | 'archives' | 'targetArchives';
@@ -383,7 +387,9 @@ export function StudyPathView(props: StudyPathViewProps) {
     mixedCardHtml,
     archiveActionsHtml,
     memory,
-    onMemoryChange
+    onMemoryChange,
+    scrollContainer = null,
+    defaultMasteryDockOpen = false
   } = props;
 
   // Strip any legacy bottom mixed platform item so Mixed Practice lives cleanly in its own card
@@ -411,7 +417,7 @@ export function StudyPathView(props: StudyPathViewProps) {
   const [selectedTargetArchives, setSelectedTargetArchives] = useState<string>(() =>
     targetArchiveItems.find(item => item.key === memory?.targetArchives)?.key ?? targetArchiveItems[0]?.key ?? ''
   );
-  const [masteryDockOpen, setMasteryDockOpen] = useState(false);
+  const [masteryDockOpen, setMasteryDockOpen] = useState(Boolean(defaultMasteryDockOpen));
 
   const activePane: PaneKey = mode === 'mastery' ? 'mastery' : archiveSub === 'target' ? 'targetArchives' : 'archives';
 
@@ -448,25 +454,36 @@ export function StudyPathView(props: StudyPathViewProps) {
     scrollAnimRef.current = null;
   }, []);
 
+  const getScrollY = useCallback(
+    () => (scrollContainer ? scrollContainer.scrollTop : window.scrollY),
+    [scrollContainer]
+  );
+
   const animateScrollTo = useCallback(
     (targetY: number, immediate: boolean, easing: 'out' | 'inOut' = 'out') => {
       const jump = (y: number) => {
+        if (scrollContainer) {
+          scrollContainer.scrollTop = y;
+          return;
+        }
         try {
           window.scrollTo({ top: y, left: window.scrollX, behavior: 'instant' as ScrollBehavior });
         } catch {
           window.scrollTo(window.scrollX, y);
         }
       };
-      const maxScroll = Math.max(0, (document.documentElement?.scrollHeight || 0) - window.innerHeight);
+      const maxScroll = scrollContainer
+        ? Math.max(0, scrollContainer.scrollHeight - scrollContainer.clientHeight)
+        : Math.max(0, (document.documentElement?.scrollHeight || 0) - window.innerHeight);
       const clamped = Math.max(0, Math.min(maxScroll, targetY));
-      const startY = window.scrollY;
+      const startY = getScrollY();
       const distance = clamped - startY;
       if (Math.abs(distance) < 1) return;
       cancelScrollAnimation();
       if (immediate || typeof window.requestAnimationFrame !== 'function') {
         programmaticScrollUntilRef.current = performance.now() + 120;
         jump(clamped);
-        if (dockScrollYRef.current !== undefined) dockScrollYRef.current = window.scrollY;
+        if (dockScrollYRef.current !== undefined) dockScrollYRef.current = getScrollY();
         return;
       }
       const duration = easing === 'inOut'
@@ -481,26 +498,26 @@ export function StudyPathView(props: StudyPathViewProps) {
         const nextY = startY + distance * curve(progress);
         programmaticScrollUntilRef.current = performance.now() + 180;
         jump(nextY);
-        if (dockScrollYRef.current !== undefined) dockScrollYRef.current = window.scrollY;
+        if (dockScrollYRef.current !== undefined) dockScrollYRef.current = getScrollY();
         if (progress < 1) {
           scrollAnimRef.current = window.requestAnimationFrame(step);
         } else {
           scrollAnimRef.current = null;
           programmaticScrollUntilRef.current = performance.now() + 140;
-          if (dockScrollYRef.current !== undefined) dockScrollYRef.current = window.scrollY;
+          if (dockScrollYRef.current !== undefined) dockScrollYRef.current = getScrollY();
         }
       };
       programmaticScrollUntilRef.current = performance.now() + duration + 120;
       scrollAnimRef.current = window.requestAnimationFrame(step);
     },
-    [cancelScrollAnimation]
+    [cancelScrollAnimation, scrollContainer, getScrollY]
   );
 
   useEffect(() => {
     const cancelOnUserScroll = () => {
       if (scrollAnimRef.current !== null) {
         programmaticScrollUntilRef.current = Math.max(programmaticScrollUntilRef.current, performance.now() + 180);
-        if (dockScrollYRef.current !== undefined) dockScrollYRef.current = window.scrollY;
+        if (dockScrollYRef.current !== undefined) dockScrollYRef.current = getScrollY();
       }
       cancelScrollAnimation();
     };
@@ -624,13 +641,16 @@ export function StudyPathView(props: StudyPathViewProps) {
     const toolbar = toolbarRef.current;
     if (!page || !layout) return;
 
-    const nav = document.querySelector('.nav-bar');
+    const nav = scrollContainer
+      ? scrollContainer.querySelector('header, .nav-bar')
+      : document.querySelector('.nav-bar');
+    const scrollTarget: EventTarget = scrollContainer || window;
     let scrollFrame: number | undefined;
     let pinScrollY = Number.POSITIVE_INFINITY;
     let wasScrolled = page.hasAttribute('data-path-scrolled');
 
     const syncScrolled = () => {
-      const nextScrolled = window.scrollY >= pinScrollY;
+      const nextScrolled = getScrollY() >= pinScrollY;
       if (nextScrolled !== wasScrolled) {
         wasScrolled = nextScrolled;
         page.toggleAttribute('data-path-scrolled', nextScrolled);
@@ -640,7 +660,7 @@ export function StudyPathView(props: StudyPathViewProps) {
     const updatePins = () => {
       const top = Math.max(0, Math.ceil(nav?.getBoundingClientRect().bottom || 0)) + (window.innerWidth > 660 ? 44 : 8);
       page.style.setProperty('--path-pin', `${top}px`);
-      pinScrollY = layout.getBoundingClientRect().top + window.scrollY - top;
+      pinScrollY = layout.getBoundingClientRect().top + getScrollY() - top;
       syncScrolled();
     };
 
@@ -650,17 +670,17 @@ export function StudyPathView(props: StudyPathViewProps) {
         scrollFrame = undefined;
         syncScrolled();
         if (scrollAnimRef.current !== null || performance.now() < programmaticScrollUntilRef.current) {
-          if (dockScrollYRef.current !== undefined) dockScrollYRef.current = window.scrollY;
+          if (dockScrollYRef.current !== undefined) dockScrollYRef.current = getScrollY();
           return;
         }
-        if (dockScrollYRef.current !== undefined && Math.abs(window.scrollY - dockScrollYRef.current) > 96) {
+        if (dockScrollYRef.current !== undefined && Math.abs(getScrollY() - dockScrollYRef.current) > 96) {
           closeMasteryDock();
         }
       });
     };
 
     updatePins();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    scrollTarget.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', updatePins, { passive: true });
     let ro: ResizeObserver | undefined;
     if (typeof window.ResizeObserver === 'function') {
@@ -672,11 +692,11 @@ export function StudyPathView(props: StudyPathViewProps) {
 
     return () => {
       ro?.disconnect();
-      window.removeEventListener('scroll', onScroll);
+      scrollTarget.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', updatePins);
       if (scrollFrame !== undefined) window.cancelAnimationFrame(scrollFrame);
     };
-  }, [closeMasteryDock]);
+  }, [closeMasteryDock, scrollContainer, getScrollY]);
 
   useEffect(() => {
     if (pendingTabScrollRef.current === null) return;
@@ -697,7 +717,7 @@ export function StudyPathView(props: StudyPathViewProps) {
     const resolvedSub = nextSub ?? archiveSub;
     const nextPane: PaneKey = nextMode === 'mastery' ? 'mastery' : resolvedSub === 'target' ? 'targetArchives' : 'archives';
     if (nextPane === activePane && nextMode === mode) return;
-    tabScrollRef.current[activePane] = window.scrollY;
+    tabScrollRef.current[activePane] = getScrollY();
     const saved = tabScrollRef.current[nextPane];
     const firstVisitToTarget = typeof saved !== 'number';
     pendingTabScrollRef.current = firstVisitToTarget ? 0 : saved;
@@ -735,8 +755,8 @@ export function StudyPathView(props: StudyPathViewProps) {
     const threshold = center ? 6 : 2;
     if (Math.abs(delta) <= threshold) return;
     const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    animateScrollTo(window.scrollY + delta, reduced);
-  }, [animateScrollTo, activeDockRef]);
+    animateScrollTo(getScrollY() + delta, reduced);
+  }, [animateScrollTo, activeDockRef, getScrollY]);
 
   function handleSelect(paneKey: PaneKey, key: string, fromKeyboard: boolean) {
     pointerSelectingRef.current = false;
@@ -744,11 +764,11 @@ export function StudyPathView(props: StudyPathViewProps) {
       const sameKey = selectedMastery === key;
       setSelectedMastery(key);
       setMasteryDockOpen(true);
-      dockScrollYRef.current = window.scrollY;
+      dockScrollYRef.current = getScrollY();
       programmaticScrollUntilRef.current = Math.max(programmaticScrollUntilRef.current, performance.now() + 450);
       if (sameKey) dispatchSelectionEvent(paneKey, key);
       requestAnimationFrame(() => {
-        dockScrollYRef.current = window.scrollY;
+        dockScrollYRef.current = getScrollY();
         const node = nodeRefs.current.mastery.get(key);
         if (node) scrollTargetIntoView(node, true, true);
         if (fromKeyboard) {

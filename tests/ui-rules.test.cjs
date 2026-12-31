@@ -674,7 +674,9 @@ test('Permanent Rule: Tailwind v4 transition-property parity, crisp whole-screen
     'modules-pages/modules-pages.css',
     'celebrations/celebrations.css',
     'study-ui/results-redesign.css',
-    'account-preview/live-account.css'
+    'account-preview/live-account.css',
+    'onboarding/onboarding-tour.css',
+    'onboarding/onboarding-quiz.css'
   ]) {
     const css = fs.readFileSync(path.join(srcRoot, relCss), 'utf8');
     assert.doesNotMatch(css, /@custom-variant\s+hover\s*\(&:hover\)\s*;/, `${relCss} must not define ungated @custom-variant hover (&:hover)`);
@@ -728,4 +730,52 @@ test('Permanent Rule: Stage 5 signature motion, interruptible GPU mascot, zero h
   assert.match(shellCss, /\.mora-menu-panel\s*\{[^}]*overscroll-behavior:\s*contain/, 'desktop_shell.css must contain overscroll in .mora-menu-panel');
   assert.match(desktopCss, /scroll-padding-top:\s*calc\(112px\s*\+\s*env\(safe-area-inset-top,\s*0px\)\)/, 'desktop_ui.css must increase scroll-padding-top below 620px to clear the 2-row sticky navbar');
   assert.match(appJs, /function navigateDesktopPage\(screen\)[\s\S]{0,480}window\.scrollTo/, 'navigateDesktopPage must reset scroll position to top when switching screens');
+});
+
+test('Permanent Rule: Stage 6 real-UI onboarding guides, compositor spotlight choreography, crisp ClearType text, and zero fake percentage loader (v329)', () => {
+  const srcRoot = path.join(ROOT, 'tests', 'question-react-preview', 'src', 'onboarding');
+  const sharedSrc = fs.readFileSync(path.join(srcRoot, 'demoShared.tsx'), 'utf8');
+  const tourSrc = fs.readFileSync(path.join(srcRoot, 'AppTourDemo.tsx'), 'utf8');
+  const quizSrc = fs.readFileSync(path.join(srcRoot, 'QuizWalkthroughDemo.tsx'), 'utf8');
+  const tourCss = fs.readFileSync(path.join(srcRoot, 'onboarding-tour.css'), 'utf8');
+  const quizCss = fs.readFileSync(path.join(srcRoot, 'onboarding-quiz.css'), 'utf8');
+
+  // 1. Real production components mounted in App Tour & MoraSelect in Quiz Walkthrough
+  assert.match(tourSrc, /import\s+\{[^}]*HomeView[^}]*\}\s+from\s+'\.\.\/study-ui\/HomeView'/, 'AppTourDemo must mount real production HomeView');
+  assert.match(tourSrc, /import\s+\{[^}]*StudyPathView[^}]*\}\s+from\s+'\.\.\/study-ui\/StudyPathView'/, 'AppTourDemo must mount real production StudyPathView');
+  assert.match(tourSrc, /import\s+\{[^}]*MoraModulesPages[^}]*\}\s+from\s+'\.\.\/modules-pages\/MoraModulesPages'/, 'AppTourDemo must mount real production MoraModulesPages');
+  assert.match(tourSrc, /import\s+\{[^}]*MixedPracticeStudioModal[^}]*\}\s+from\s+'\.\.\/modules-pages\/MixedPracticeStudioModal'/, 'AppTourDemo must mount real production MixedPracticeStudioModal');
+  assert.doesNotMatch(tourSrc, /NextPracticeEmptyCard|DemoStudyPathTrack|DemoPlatformFootprint/, 'AppTourDemo must not retain duplicated mock Home/StudyPath components');
+  assert.match(quizSrc, /import\s+\{[^}]*MoraSelect[^}]*\}\s+from\s+'\.\.\/account-preview\/MoraSelect'/, 'QuizWalkthroughDemo must mount real MoraSelect instead of raw <select>');
+  assert.doesNotMatch(quizSrc, /<select\b/i, 'QuizWalkthroughDemo must not render a raw OS <select>');
+
+  // 2. Zero easeOutQuint slam, zero SVG <mask>, zero fake percentage loader, zero per-frame offsetHeight reads
+  assert.doesNotMatch(tourSrc, /easeOutQuint/, 'AppTourDemo must use canonical easeOutMora instead of easeOutQuint');
+  assert.doesNotMatch(quizSrc, /easeOutQuint/, 'QuizWalkthroughDemo must use canonical easeOutMora instead of easeOutQuint');
+  assert.match(sharedSrc, /export function easeOutMora\(/, 'demoShared must export canonical easeOutMora cubic-bezier(0.22, 1, 0.36, 1)');
+  assert.match(sharedSrc, /export function roundedRectCutoutPath\(/, 'demoShared must build integer-snapped evenodd cutout path instead of SVG <mask>');
+  assert.doesNotMatch(tourSrc, /<mask\b/, 'AppTourDemo spotlight must not allocate a full-viewport SVG <mask>');
+  assert.doesNotMatch(tourSrc, /\.offsetHeight/, 'AppTourDemo paint() must not read offsetHeight on every rAF frame');
+  assert.doesNotMatch(quizSrc, /\.offsetHeight/, 'QuizWalkthroughDemo paint() must not read offsetHeight on every rAF frame');
+  assert.doesNotMatch(quizSrc, /setLoadPct|loadPct/, 'QuizWalkthroughDemo must not render the hardcoded fake percentage loader');
+
+  // 3. Crisp Windows ClearType text & compositor-only motion hygiene
+  assert.doesNotMatch(tourSrc, /will-change-transform/, 'AppTourDemo must not leave permanent will-change-transform on reading cards');
+  assert.doesNotMatch(quizSrc, /will-change-transform/, 'QuizWalkthroughDemo must not leave permanent will-change-transform on reading cards');
+  assert.doesNotMatch(tourSrc, /fontFamily:\s*\n?\s*'"Inter",/, 'AppTourDemo portaled overlay must prioritize bundled Mora Inter font');
+  assert.doesNotMatch(quizSrc, /fontFamily:\s*\n?\s*'"Inter",/, 'QuizWalkthroughDemo portaled overlay must prioritize bundled Mora Inter font');
+  assert.doesNotMatch(tourSrc, /\btransition-all\b/, 'AppTourDemo must not use transition-all');
+  assert.doesNotMatch(quizSrc, /\btransition-all\b/, 'QuizWalkthroughDemo must not use transition-all');
+  assert.doesNotMatch(sharedSrc, /cubic-bezier\(0\.4,\s*0,\s*1,\s*1\)/, 'demoShared must not use ease-in exits');
+  assert.doesNotMatch(sharedSrc, /moraSvgHalo|moraDashFlow|gdArcFlow|moraAddPulse/, 'demoShared must not retain stroke-width/stroke-dashoffset/box-shadow infinite paint loops');
+  assert.match(sharedSrc, /@media\s*\(prefers-reduced-motion:\s*reduce\)/, 'demoShared must include prefers-reduced-motion guards');
+  assert.match(quizSrc, /submitted\s*\?\s*'[^']*transition-none/, 'QuizWalkthroughDemo Practice Check verdicts must reveal simultaneously on one frame');
+
+  // 4. Mobile-native touch, canonical Tailwind @theme easing, and gentle reduced-motion baseline on onboarding Shadow DOM sheets
+  for (const [label, css] of [['onboarding-tour.css', tourCss], ['onboarding-quiz.css', quizCss]]) {
+    assert.match(css, /touch-action:\s*manipulation/, `${label} must set touch-action: manipulation`);
+    assert.match(css, /-webkit-tap-highlight-color:\s*transparent/, `${label} must suppress native tap flash`);
+    assert.match(css, /--ease-out:\s*cubic-bezier\(0\.22,\s*1,\s*0\.36,\s*1\)/, `${label} must override Tailwind --ease-out with Mora's canonical curve`);
+    assert.doesNotMatch(css, /animation-duration:\s*0\.01ms/, `${label} must keep gentler reduced-motion opacity fades instead of nuclear 0.01ms zeroing`);
+  }
 });
