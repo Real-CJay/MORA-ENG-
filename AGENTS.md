@@ -40,7 +40,7 @@ git log --oneline -n 15
 - Never use `git add -A` — stage exact files only.
 - **Standing branch-per-stage rule:** Create a feature branch off `main` (e.g., `git checkout -b feat/<stage-slug>`) before starting any new implementation stage so `main` stays a clean revert point, unless already on an authorized stage branch or instructed otherwise.
 - **Standing checkpoint authorization:** Before starting the next stage, commit the completed and verified current stage's approved changes (exact files + approved docs/rules; exclude unrelated work and exports). Stop rather than committing if ownership is unclear or required checks fail.
-- **Standing local-only direction (2026-10-30):** Continue development locally. Never auto-push, merge, deploy, delete branches, or propose deploy/push prompts as routine next steps — only deploy, push, or change hosted configuration on an explicit owner request.
+- **Standing Vercel Preview direction (2026-12-31):** After committing a completed, verified stage on a non-`main` feature branch, push that feature branch to `origin` (`git push -u origin <branch>`) so Vercel builds a Preview deployment for desktop + real-phone testing. Never push or merge to `main`, never deploy to production (`mora-eng.vercel.app`), never delete branches, and never change hosted Supabase/Vercel config without explicit owner approval.
 
 ## Production UI & Mobile Verification
 
@@ -56,7 +56,7 @@ git log --oneline -n 15
   - **Data & Behavior:** Progress/storage keys, DB schema/migrations, grading/regrading logic, offline outbox format, curriculum registry shape, or routing/URLs.
   - **Performance Architecture:** Service Worker caching strategy, persistent client caching/SWR, adding a package dependency, major script bundling/splitting, or new Supabase RPCs.
   - **UI & Visual Design:** Changing, removing, or replacing any approved production layout, font family, color palette, interaction mode (e.g., Januda Ayya docked/floating chrome), or promoting a new visual direction from a prototype.
-  - **Release / Hosting:** Pushing, merging, deploying, deleting branches, or changing hosted Supabase/Vercel config.
+  - **Release / Hosting:** Merging or pushing to `main`, deploying to production, deleting branches, or changing hosted Supabase/Vercel config (including preview CORS/auth redirect settings).
   - When unsure, treat as Tier 3.
 
 ## Testing, Sync & Content Boundary
