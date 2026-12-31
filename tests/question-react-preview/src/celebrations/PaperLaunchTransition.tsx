@@ -783,7 +783,7 @@ export const PaperLaunchTransition: React.FC<PaperLaunchTransitionProps> = ({
           <span
             ref={inkNibRef}
             style={{ left: `${initialClamped.toFixed(3)}%` }}
-            className={`absolute top-[9%] bottom-[19%] -ml-px w-[2px] rounded-full transition-[opacity,transform] duration-200 ${
+            className={`absolute top-[9%] bottom-[19%] -ml-px w-[2px] rounded-full transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               showNib ? 'opacity-100 scale-y-100' : 'opacity-0 scale-y-75'
             }`}
           >

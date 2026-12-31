@@ -56,35 +56,24 @@ then implement in **Production Mode**.
    (e.g., subtract → build → harden → verify) so every skill runs thoroughly
    without clashing output templates or token bloat.
 
-## 3. Automated Flow A — UI, Prototyping & Motion (Emil Workflow Integrated)
+## 3. Automated Flow A — UI, Prototyping & Motion (`ask-emil` 4-Step Loop Integrated)
 
-Auto-select the exact skill from the task itself:
+Every UI/motion stage follows this mandatory 4-step sequence (auto-selecting skills without asking the owner to name them):
 
-- **Exploring alternative visual/font/interaction directions:** Switch to
-  **Exploration / Prototype Mode** and run `prototype` (pair with `ui-research`
-  for prior art, `apple-design` for fluid Apple variants, `emil-design-eng` for
-  craft baseline) using isolated synthetic data (~20 multi-genre questions).
-- **Fixing an existing screen that feels off, stuttery, sluggish, or
-  over-animated:** Chain `improve-animations` sequentially, reading **one** mode
-  file per sub-step: `REMOVE.md` (cut bad/excess motion first) → `PERFORMANCE.md`
-  (fix frame drops & DOM/SVG paint) → `INTERRUPT.md` (clean mid-flight
-  retargeting). Use `AUDIT.md` only for repo-wide motion planning.
-- **Building/polishing a single UI interaction** (button, popover, modal, card,
-  hover/press): Load `emil-design-eng`.
-- **Coordinating 2+ moving elements** (Home carousel, Study Path + mascot +
-  dock, tab/view swaps, App Tour / Quiz Walkthrough): Load `choreograph`.
-- **Drag, swipe, sheet, spring momentum, or same-frame audio+visual sync:**
-  Load `gestures` + `apple-design` (apply Production Mode §12/§15 overrides
-  when editing live code; full freedom in Prototype Mode).
-- **Mobile layout, touch feel, viewport, or PWA platform checks:** Load
-  `mobile-native` (test desktop emulation for layout + report real-hardware
-  phone checks honestly).
-- **Pre-handoff UI quality gate (Production Mode):** Run `break-ui` (for newly
-  built/rebuilt components), `mora-design` (`DESIGN.md` + `check_design.py`),
-  and `improve-animations` (`REVIEW.md` Block/Approve gate).
-- **Post-approval taste capture:** After the owner accepts a milestone, run
-  `learn-taste` (propose-then-approve) to turn approved choices into durable
-  rules or tests.
+1. **Decide / Research (when exploring visual or interaction directions):**
+   Switch to **Exploration / Prototype Mode** and run `prototype` (pair with `ui-research` for prior art, `apple-design` for fluid Apple variants, `emil-design-eng` for craft baseline) using isolated synthetic data (~20 multi-genre questions).
+2. **Build / Subtract (pick the exact builder or cleanup skill):**
+   - **Fixing an existing screen that feels off, stuttery, sluggish, or over-animated:** Chain `improve-animations` sequentially, reading **one** mode file per sub-step: `REMOVE.md` (cut bad/excess motion first) → `PERFORMANCE.md` (fix frame drops & DOM/SVG paint) → `INTERRUPT.md` (clean mid-flight retargeting). Use `AUDIT.md` only for repo-wide motion planning.
+   - **Surviving-transition handoff rule:** Whenever `REMOVE.md` rewrites a *surviving* `transition-all` or `transition: all`, verify its exact replacement properties and curve with `emil-design-eng` + `RULES.md` — in Tailwind v4, `translate-*`, `rotate-*`, and `scale-*` animate individual CSS properties (`translate`, `rotate`, `scale`), **never** legacy `transform` (use `transition-transform` or list `translate`/`rotate`/`scale` explicitly).
+   - **Building/polishing a single UI interaction** (button, popover, modal, card, hover/press): Load `emil-design-eng`.
+   - **Coordinating 2+ moving elements** (Home carousel, Study Path + mascot + dock, tab/view swaps, App Tour / Quiz Walkthrough): Load `choreograph`.
+   - **Drag, swipe, sheet, spring momentum, or same-frame audio+visual sync:** Load `gestures` + `apple-design` (apply Production Mode §12/§15 overrides when editing live code; full freedom in Prototype Mode).
+3. **Break & Independently Review (Mandatory Pre-Commit Gate in Production Mode):**
+   - **Independent Motion Review:** Before committing or pushing any UI/motion batch, spawn a **fresh read-only `research` subagent** (never self-grade) running `improve-animations/REVIEW.md` + `RULES.md` against `git diff` and the compiled bundle CSS. Fix every **Block** finding and re-review until **Approve**.
+   - **Interactive Mid-Flight Verification:** In headless Brave (`1440×900`, `1024×768`, `390×844`, `360×800`), trigger actual `:hover` / click / toggle interactions on every modified animated control and assert computed `transitionProperty` + `transitionDuration` + mid-transition interpolation (never rely on static screenshots alone).
+   - **Quality & Mobile Checks:** Run `mobile-native` (flagging real-hardware touch/viewport/keyboard checks honestly), `mora-design` (`DESIGN.md` + `check_design.py`), and `break-ui` (for newly built/rebuilt components).
+4. **Lock Rule / Test (`learn-taste`):**
+   After owner corrections or milestone acceptance, convert unconditional bug patterns into executable tests in `tests/ui-rules.test.cjs` (never add brittle global bans that break legitimate celebration particles, input focus rings, or context-dependent curves; keep those in the `REVIEW.md` gate).
 
 ## 4. Automated Flow B — Performance & Stability
 

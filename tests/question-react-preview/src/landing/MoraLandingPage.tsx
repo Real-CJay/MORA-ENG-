@@ -1050,7 +1050,7 @@ const AuthenticMoraPathStage: React.FC<{
                       background: ringBg,
                       boxShadow: rimShadow
                     }}
-                    className={`relative z-10 w-[68px] h-[40px] rounded-full flex items-center justify-center transition-[transform,opacity] duration-200 ${
+                    className={`relative z-10 w-[68px] h-[40px] rounded-full flex items-center justify-center transition-[scale,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                       isActive ? 'scale-105' : 'group-hover:scale-105 opacity-85'
                     }`}
                   >
@@ -1356,7 +1356,7 @@ const AnimatedJanudaShowcase: React.FC<{
             )}
           </div>
           <div
-            className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-[background-color,color,transform] duration-150 ${
+            className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-[background-color,color,scale] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               phase === 'sending'
                 ? 'bg-[#2ac852] text-white scale-90'
                 : phase === 'typing' && typedQ.length > 0
@@ -1735,14 +1735,14 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
             <button
               type="button"
               onClick={() => triggerAction('Opening MORA Sign In…', onSignIn)}
-              className="px-3 sm:px-4 py-1.5 rounded-[54px] text-xs sm:text-[13px] font-medium text-[#140404] hover:bg-[#F5F5F5] transition-colors cursor-pointer whitespace-nowrap"
+              className="px-3 sm:px-4 py-1.5 rounded-[54px] text-xs sm:text-[13px] font-medium text-[#140404] hover:bg-[#F5F5F5] active:scale-[0.97] transition-[background-color,scale] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer whitespace-nowrap"
             >
               Sign in
             </button>
             <button
               type="button"
               onClick={() => triggerAction('Creating your MORA study space…', onGetStarted)}
-              className="px-3.5 sm:px-5 py-2 rounded-[54px] bg-[#140404] hover:opacity-90 text-white text-xs sm:text-[13px] font-medium transition-opacity cursor-pointer whitespace-nowrap"
+              className="px-3.5 sm:px-5 py-2 rounded-[54px] bg-[#140404] hover:opacity-90 active:scale-[0.97] text-white text-xs sm:text-[13px] font-medium transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer whitespace-nowrap"
             >
               Get started
             </button>
@@ -1837,7 +1837,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
             <button
               type="button"
               onClick={() => triggerAction('Launching MORA Sign Up…', onGetStarted)}
-              className="w-full sm:w-auto sm:min-w-[200px] px-8 py-3.5 rounded-[54px] bg-[#140404] hover:opacity-92 text-white text-[14.5px] font-medium inline-flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(20,4,4,0.14)] transition-opacity cursor-pointer"
+              className="w-full sm:w-auto sm:min-w-[200px] px-8 py-3.5 rounded-[54px] bg-[#140404] hover:opacity-92 active:scale-[0.97] text-white text-[14.5px] font-medium inline-flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(20,4,4,0.14)] transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
             >
               <span>Start practising free</span>
               <ArrowRight className="w-4 h-4 text-[#2ac852]" />
@@ -1845,7 +1845,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
             <button
               type="button"
               onClick={() => scrollToSection('curriculum')}
-              className="w-full sm:w-auto sm:min-w-[175px] px-7 py-3.5 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] text-[14.5px] font-medium text-[#140404] transition-colors cursor-pointer"
+              className="w-full sm:w-auto sm:min-w-[175px] px-7 py-3.5 rounded-[54px] bg-white border border-[rgba(0,0,0,0.12)] hover:border-[#140404] active:scale-[0.97] text-[14.5px] font-medium text-[#140404] transition-[border-color,scale] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
             >
               Browse module previews
             </button>
@@ -1855,7 +1855,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
         {/* Full-Width 6-Card Living Kinetic Engineering Deck (Zero-Re-Render 3D Mouse Tilt) */}
         <div
           ref={heroDeckRef}
-          className="relative z-10 w-full max-w-[1120px] mx-auto mt-9 sm:mt-11 px-4 sm:px-6 transition-transform duration-200 ease-out"
+          className="relative z-10 w-full max-w-[1120px] mx-auto mt-9 sm:mt-11 px-4 sm:px-6 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
         >
           <div className="flex overflow-x-auto md:overflow-visible md:flex-wrap lg:flex-nowrap items-center justify-start md:justify-center snap-x snap-mandatory md:snap-none gap-3 sm:gap-3.5 px-4 -mx-4 md:mx-0 md:px-0 py-5 md:py-3 no-scrollbar">
             {HERO_CARDS.map((card) => (
@@ -1874,7 +1874,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
                   setCurriculumId(mapId[card.code] || 'mat-sci');
                   scrollToSection('curriculum');
                 }}
-                className={`group snap-center w-[156px] sm:w-[168px] flex-shrink-0 rounded-[22px] bg-white/95 border border-[rgba(0,0,0,0.08)] shadow-[0_14px_34px_rgba(20,4,4,0.06)] p-3.5 text-left transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-2.5 hover:rotate-0 hover:border-[#140404] hover:shadow-[0_20px_38px_rgba(20,4,4,0.1)] cursor-pointer ${card.rotate}`}
+                className={`group snap-center w-[156px] sm:w-[168px] flex-shrink-0 rounded-[22px] bg-white/95 border border-[rgba(0,0,0,0.08)] shadow-[0_14px_34px_rgba(20,4,4,0.06)] p-3.5 text-left transition-[translate,rotate,scale,border-color] duration-200 active:duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-2.5 hover:rotate-0 hover:border-[#140404] active:scale-[0.98] cursor-pointer ${card.rotate}`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <span
@@ -2082,7 +2082,7 @@ export const MoraLandingPage: React.FC<MoraLandingPageProps> = ({ onGetStarted, 
                       borderColor: active ? m.borderHex : 'rgba(0,0,0,0.08)',
                       backgroundColor: active ? m.softBg : '#FFFFFF'
                     }}
-                    className={`w-full text-left p-4 rounded-2xl border-[1.5px] transition-[background-color,border-color,box-shadow] duration-200 cursor-pointer flex items-start gap-3.5 ${
+                    className={`w-full text-left p-4 rounded-2xl border-[1.5px] transition-[background-color,border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex items-start gap-3.5 ${
                       active ? 'shadow-[0_10px_26px_rgba(20,4,4,0.05)]' : 'hover:border-[rgba(0,0,0,0.18)]'
                     }`}
                   >

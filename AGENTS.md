@@ -45,7 +45,7 @@ git log --oneline -n 15
 ## Production UI & Mobile Verification
 
 - **Enforceable UI Invariants:** Preserve every invariant tested by `node --test tests/ui-rules.test.cjs` (slim arrowless light scrollbars, custom `MoraSelect` popovers, keyed unified Januda Ayya chat stream, compositor-only motion using `transform`, `opacity`, and `clip-path` reveals — never `transition: all` or layout-geometry transitions except measured accordion `height` — with zero skeleton restarts and simultaneous Practice `Check` verdicts, card skeletons, unified option cards, and math layout). Never weaken or delete a rule test without explicit owner approval.
-- **Desktop + Mobile Verification:** Every authorized production UI batch must pass `tests/ui-rules.test.cjs`, inspect native browser renders at desktop (`1440×900`, `1024×768`) **and** mobile (`390×844`, `360×800`) per `docs/design/QUALITY.md`, and run `mobile-native` checks (flagging real-hardware touch/viewport/keyboard checks honestly).
+- **Desktop + Mobile Verification:** Every authorized production UI batch must pass `tests/ui-rules.test.cjs`, pass an independent read-only `research` subagent review running `improve-animations` (`REVIEW.md` + `RULES.md`) on `git diff` + compiled CSS with verdict `Approve` before committing, verify interactive hover/click transitions mid-flight and inspect native browser renders at desktop (`1440×900`, `1024×768`) **and** mobile (`390×844`, `360×800`) per `docs/design/QUALITY.md`, and run `mobile-native` checks (flagging real-hardware touch/viewport/keyboard checks honestly).
 
 ## Universal Judgment Call Protocol (All Domains)
 
@@ -72,6 +72,15 @@ Every stage response must end with:
 ```text
 What I did:
   ...
+
+Skills loaded:
+  ... (exact skill files read in this stage; omit for non-UI/trivial replies)
+
+Independent Review Verdict:
+  Approve / Block (from fresh read-only REVIEW.md subagent; required for UI/motion stages)
+
+Interactive Motion Check:
+  ... (hovered/clicked controls verified mid-flight in Brave; required for UI/motion stages)
 
 Deviations:
   none (or list)

@@ -3256,10 +3256,10 @@ export function QuizPlaygroundApp() {
           }}
           title="Ask Januda Ayya"
           aria-label="Ask Januda Ayya"
-          className={`fixed mora-pg-mascot-fab z-40 transition-[opacity,transform] duration-300 ease-out cursor-pointer bg-transparent border-0 p-0 ${
+          className={`fixed mora-pg-mascot-fab z-40 transition-[opacity,translate,scale,visibility] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer bg-transparent border-0 p-0 ${
             showFloatingMascot
-              ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto hover:-translate-y-1'
-              : 'opacity-0 scale-90 translate-y-2 pointer-events-none'
+              ? 'visible opacity-100 motion-safe:scale-100 motion-safe:translate-y-0 pointer-events-auto motion-safe:hover:-translate-y-1 motion-safe:active:scale-[0.97]'
+              : 'invisible opacity-0 motion-safe:scale-90 motion-safe:translate-y-2 pointer-events-none'
           }`}
         >
           <img

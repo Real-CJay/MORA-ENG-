@@ -591,3 +591,98 @@ test('Regression Guard: Studio Split Mixed Practice + Smart Practice, Target Emp
   assert.match(quizGuideSrc, /disabled=\{!doneReady\}/, 'QuizWalkthroughDemo Finish pill must stay disabled while the final reading timing bar fills');
   assert.doesNotMatch(quizGuideSrc, /setReadyGuideKey\(activeGuidePaceKey\);[\s\S]{0,60}playMoraSound\('nudge'\)/, 'Nudge handler in QuizWalkthroughDemo must not bypass the step timing bar');
 });
+
+test('Permanent Rule: Tailwind v4 transition-property parity, crisp whole-screen fades, capability-gated hover, and workflow gate integrity (v327)', () => {
+  // 1. Scan all React TSX sources for Tailwind v4 transition-[...transform...] omitting translate/rotate/scale
+  const srcRoot = path.join(ROOT, 'tests', 'question-react-preview', 'src');
+  const walkTsx = (dir) => {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walkTsx(full));
+      else if (entry.name.endsWith('.tsx')) out.push(full);
+    }
+    return out;
+  };
+  const mismatches = [];
+  for (const file of walkTsx(srcRoot)) {
+    const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+    const src = fs.readFileSync(file, 'utf8');
+    const re = /className=(?:"([^"]*)"|\{`([\s\S]*?)`\})/g;
+    let m;
+    while ((m = re.exec(src)) !== null) {
+      const cls = m[1] ?? m[2] ?? '';
+      const transMatch = cls.match(/\btransition-\[([^\]]+)\]/);
+      if (!transMatch) continue;
+      const props = transMatch[1].split(',').map(p => p.trim().toLowerCase());
+      if (!props.includes('transform')) continue;
+      const usesTranslate = /(?:^|[\s:])-?translate-[xy0-9[]/.test(cls);
+      const usesRotate = /(?:^|[\s:])-?rotate-[0-9[]/.test(cls);
+      const usesScale = /(?:^|[\s:])scale-(?:[xy]-)?[0-9[]/.test(cls);
+      const missing = [];
+      if (usesTranslate && !props.includes('translate')) missing.push('translate');
+      if (usesRotate && !props.includes('rotate')) missing.push('rotate');
+      if (usesScale && !props.includes('scale')) missing.push('scale');
+      if (missing.length) {
+        const line = src.slice(0, m.index).split('\n').length;
+        mismatches.push(`${rel}:${line} uses ${transMatch[0]} without ${missing.join(', ')}`);
+      }
+    }
+  }
+  assert.deepEqual(
+    mismatches,
+    [],
+    `Tailwind v4 compiles translate-*/rotate-*/scale-* to separate CSS properties, not transform:\n${mismatches.join('\n')}`
+  );
+
+  // 2. Zero transition: all in hardened CSS & MoraLandingPage.tsx
+  const shellCss = fs.readFileSync(path.join(ROOT, 'desktop_shell.css'), 'utf8');
+  const desktopCss = fs.readFileSync(path.join(ROOT, 'desktop_ui.css'), 'utf8');
+  const quizCss = fs.readFileSync(path.join(ROOT, 'quiz_style.css'), 'utf8');
+  const homeCss = fs.readFileSync(path.join(ROOT, 'home_carousel.css'), 'utf8');
+  const landingTsx = fs.readFileSync(path.join(srcRoot, 'landing', 'MoraLandingPage.tsx'), 'utf8');
+  assert.doesNotMatch(shellCss, /transition\s*:\s*all\b/i, 'desktop_shell.css must not use transition: all');
+  assert.doesNotMatch(desktopCss, /transition\s*:\s*all\b/i, 'desktop_ui.css must not use transition: all');
+  assert.doesNotMatch(landingTsx, /\btransition-all\b/, 'MoraLandingPage.tsx must not use transition-all');
+
+  // 3. Whole-screen route/title entrance keyframes stay opacity-only (prevents Windows ClearType text blur)
+  const extractKeyframes = (src, name) => {
+    const start = src.search(new RegExp(`@keyframes\\s+${name}\\b`));
+    if (start < 0) return '';
+    const open = src.indexOf('{', start);
+    if (open < 0) return '';
+    let depth = 0;
+    for (let i = open; i < src.length; i++) {
+      if (src[i] === '{') depth++;
+      else if (src[i] === '}') { depth--; if (depth === 0) return src.slice(start, i + 1); }
+    }
+    return '';
+  };
+  for (const [label, css, kf] of [
+    ['desktop_shell.css', shellCss, 'moraScreenEnter'],
+    ['quiz_style.css', quizCss, 'appViewEnter'],
+    ['home_carousel.css', homeCss, 'homeTitleIn']
+  ]) {
+    const block = extractKeyframes(css, kf);
+    assert.ok(block, `${label} missing @keyframes ${kf}`);
+    assert.doesNotMatch(block, /transform|translate|scale/i, `${label} @keyframes ${kf} must remain opacity-only`);
+  }
+
+  // 4. Hardened Tailwind v4 Shadow DOM stylesheets gate hover behind fine-pointer capability
+  for (const relCss of ['landing/landing.css', 'modules-pages/modules-pages.css']) {
+    const css = fs.readFileSync(path.join(srcRoot, relCss), 'utf8');
+    assert.doesNotMatch(css, /@custom-variant\s+hover\s*\(&:hover\)\s*;/, `${relCss} must not define ungated @custom-variant hover (&:hover)`);
+    assert.match(css, /@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)/, `${relCss} must gate hover behind (hover: hover) and (pointer: fine)`);
+  }
+
+  // 5. Steering-doc drift guard: workflow router & AGENTS.md retain mandatory independent REVIEW.md gate and 4-step Emil loop
+  const agentsMd = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
+  const workflowMd = fs.readFileSync(path.join(ROOT, '.agents', 'skills', 'mora-workflow', 'SKILL.md'), 'utf8');
+  const planMd = fs.readFileSync(path.join(ROOT, '.agents', 'skills', 'mora-workflow', 'references', 'revamp-plan.md'), 'utf8');
+  assert.match(agentsMd, /REVIEW\.md/, 'AGENTS.md must retain the mandatory independent REVIEW.md gate');
+  assert.match(agentsMd, /Independent Review Verdict:/, 'AGENTS.md required report format must retain Independent Review Verdict');
+  assert.match(workflowMd, /ask-emil/, 'mora-workflow/SKILL.md must retain the integrated ask-emil 4-step loop');
+  assert.match(workflowMd, /fresh read-only `research` subagent/, 'mora-workflow/SKILL.md must require an independent review subagent');
+  assert.match(workflowMd, /translate.*rotate.*scale/, 'mora-workflow/SKILL.md must document the Tailwind v4 translate/rotate/scale transition rule');
+  assert.match(planMd, /Stage 4[\s\S]*REVIEW\.md[\s\S]*Stage 5[\s\S]*REVIEW\.md[\s\S]*Stage 6[\s\S]*REVIEW\.md[\s\S]*Stage 7[\s\S]*REVIEW\.md/, 'revamp-plan.md must include the independent REVIEW.md gate across Stages 4–7');
+});

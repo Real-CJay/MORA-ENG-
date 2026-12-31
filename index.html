@@ -20,13 +20,13 @@
       preloadRuntime.rel = 'preload';
       preloadRuntime.as = 'script';
       preloadRuntime.fetchPriority = 'high';
-      preloadRuntime.href = '/vendor/react-question/react-runtime.min.js?v=326';
+      preloadRuntime.href = '/vendor/react-question/react-runtime.min.js?v=327';
       document.head.appendChild(preloadRuntime);
       const preloadModules = document.createElement('link');
       preloadModules.rel = 'preload';
       preloadModules.as = 'script';
       preloadModules.fetchPriority = 'high';
-      preloadModules.href = '/vendor/react-question/modules-pages.min.js?v=326';
+      preloadModules.href = '/vendor/react-question/modules-pages.min.js?v=327';
       document.head.appendChild(preloadModules);
     }
     else if (/^\/(?:semester|subjects)\/[^/]+|^\/(?:past-papers|target-quiz)\/?$/.test(path) ||
@@ -45,13 +45,13 @@
         preloadRuntime.rel = 'preload';
         preloadRuntime.as = 'script';
         preloadRuntime.fetchPriority = 'high';
-        preloadRuntime.href = '/vendor/react-question/react-runtime.min.js?v=326';
+        preloadRuntime.href = '/vendor/react-question/react-runtime.min.js?v=327';
         document.head.appendChild(preloadRuntime);
         const preloadLanding = document.createElement('link');
         preloadLanding.rel = 'preload';
         preloadLanding.as = 'script';
         preloadLanding.fetchPriority = 'high';
-        preloadLanding.href = '/vendor/react-question/landing.min.js?v=326';
+        preloadLanding.href = '/vendor/react-question/landing.min.js?v=327';
         document.head.appendChild(preloadLanding);
       }
     }
@@ -89,7 +89,7 @@
 </script>
 <script>
   if (location.protocol === 'http:' || location.protocol === 'https:') {
-    document.write('<link rel="manifest" href="/manifest.json?v=326">');
+    document.write('<link rel="manifest" href="/manifest.json?v=327">');
   }
 </script>
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
@@ -102,13 +102,13 @@
   html[data-guest-startup="true"] .nav-bar,html[data-guest-startup="true"] #desktopSectionNav,html[data-guest-startup="true"] #desktopSessionNav,html[data-guest-startup="true"] .mora-mascot-launcher,html[data-guest-startup="true"] #moraMobileBar,html[data-guest-startup="true"] [data-home-loading]{display:none!important}
   html[data-guest-startup="true"] #app{padding:0;margin:0;max-width:none;width:100%;min-height:100dvh}
 </style>
-<link rel="stylesheet" href="/quiz_style.css?v=326">
-<link rel="stylesheet" href="/desktop_shell.css?v=326">
-<link rel="stylesheet" href="/desktop_ui.css?v=326">
-<link rel="stylesheet" href="/home_carousel.css?v=326">
-<link rel="stylesheet" href="/chat_mascot.css?v=326" media="print" data-mora-lazy-css>
-<link rel="stylesheet" href="/path_mascot.css?v=326" media="print" data-mora-lazy-css>
-<link rel="stylesheet" href="/vendor/katex/katex.min.css?v=326" media="print" data-mora-lazy-css>
+<link rel="stylesheet" href="/quiz_style.css?v=327">
+<link rel="stylesheet" href="/desktop_shell.css?v=327">
+<link rel="stylesheet" href="/desktop_ui.css?v=327">
+<link rel="stylesheet" href="/home_carousel.css?v=327">
+<link rel="stylesheet" href="/chat_mascot.css?v=327" media="print" data-mora-lazy-css>
+<link rel="stylesheet" href="/path_mascot.css?v=327" media="print" data-mora-lazy-css>
+<link rel="stylesheet" href="/vendor/katex/katex.min.css?v=327" media="print" data-mora-lazy-css>
 <script>
   (function () {
     const activate = link => { link.media = 'all'; };
@@ -350,7 +350,7 @@
   </div>
 </div>
 
-<script defer fetchpriority="high" id="moraReactRuntimeScript" src="/vendor/react-question/react-runtime.min.js?v=326"></script>
+<script defer fetchpriority="high" id="moraReactRuntimeScript" src="/vendor/react-question/react-runtime.min.js?v=327"></script>
 <script>
   if (document.documentElement.dataset.guestStartup === 'true') {
     (function bootGuestLandingFast() {
@@ -379,7 +379,7 @@
         if (document.documentElement.dataset.guestStartup !== 'true') return;
         if (window.MoraLanding?.mount) { mountNow(); return; }
         const s = document.createElement('script');
-        s.src = '/vendor/react-question/landing.min.js?v=326';
+        s.src = '/vendor/react-question/landing.min.js?v=327';
         s.async = true;
         s.fetchPriority = 'high';
         s.onload = mountNow;
@@ -394,59 +394,59 @@
   }
 </script>
 <script defer src="/vendor/supabase-js@2.115.0/dist/umd/supabase.js" integrity="sha384-CLZeq1dk8+Uzrs7TVvBUdlFoV5F0DMqgRoeHa8g5wJcuPe5SkVfEvdxB0ZuzlnBQ" crossorigin="anonymous"></script>
-<script defer src="/quiz_data.js?v=326"></script>
-<script defer src="/js/curriculum_registry.js?v=326"></script>
-<script defer src="/js/curriculum_module_adapter.js?v=326"></script>
-<script defer src="/js/app_enrollment_catalog.js?v=326"></script>
-<script defer src="/js/app_enrollments.js?v=326"></script>
-<script defer src="/js/app_semester_enrollments.js?v=326"></script>
-<script defer src="/js/app_enrolled_dashboard.js?v=326"></script>
-<script defer src="/auth.js?v=326"></script>
-<script defer src="/js/app_progress_outbox.js?v=326"></script>
-<script defer src="/vendor/dompurify/purify.min.js?v=326"></script>
-<script defer src="/vendor/format-parser/entities.min.js?v=326"></script>
-<script defer src="/js/math_protocol.js?v=326"></script>
-<script defer src="/js/math_worker_client.js?v=326"></script>
-<script defer src="/js/safe_formatting.js?v=326"></script>
-<script defer src="/js/app_helpers.js?v=326"></script>
-<script defer src="/js/app_subject_loader.js?v=326"></script>
-<script defer src="/js/app_offline_cache.js?v=326"></script>
-<script defer src="/js/app_directory_data.js?v=326"></script>
-<script defer src="/js/app_quiz_utils.js?v=326"></script>
-<script defer src="/js/app_transition_helpers.js?v=326"></script>
-<script defer src="/js/app_subject_helpers.js?v=326"></script>
-<script defer src="/js/app_question_render_bridge.js?v=326"></script>
-<script defer src="/js/curriculum_content_metadata.js?v=326"></script>
-<script defer fetchpriority="low" src="/js/app_curriculum_admin.js?v=326"></script>
-<script defer src="/js/question_runtime.js?v=326"></script>
-<script defer src="/js/app_v2_responses.js?v=326"></script>
-<script defer src="/js/app_v2_attempt.js?v=326"></script>
-<script defer src="/js/app_published_content.js?v=326"></script>
-<script defer src="/js/app_smart.js?v=326"></script>
-<script defer src="/js/app_regrading.js?v=326"></script>
-<script defer src="/js/app_published_menu.js?v=326"></script>
-<script defer fetchpriority="low" src="/js/app_v2_history_review.js?v=326"></script>
-<script defer src="/js/app_published_cache.js?v=326"></script>
-<script defer fetchpriority="low" src="/js/app_content_upload.js?v=326"></script>
-<script defer src="/js/content_schema.js?v=326"></script>
-<script defer fetchpriority="low" src="/js/app_admin_security.js?v=326"></script>
-<script defer fetchpriority="low" src="/js/app_admin_tabs.js?v=326"></script>
-<script defer src="/js/app_chat_controls.js?v=326"></script>
-<script defer src="/js/app_desktop_shell.js?v=326"></script>
-<script defer src="/js/app_desktop_ui.js?v=326"></script>
-<script defer src="/js/app_home_model.js?v=326"></script>
-<script defer fetchpriority="low" src="/vendor/react-question/account.min.js?v=326"></script>
-<script defer fetchpriority="low" src="/vendor/react-question/study-ui.min.js?v=326"></script>
-<script defer src="/js/app_you.js?v=326"></script>
-<script defer src="/js/app_home_data.js?v=326"></script>
-<script defer src="/js/app_desktop_home.js?v=326"></script>
-<script defer fetchpriority="low" src="/js/mascot_controller.js?v=326"></script>
-<script defer fetchpriority="low" src="/js/mascot_loop_data.js?v=326"></script>
-<script defer fetchpriority="low" src="/js/mascot_player.js?v=326"></script>
-<script defer fetchpriority="low" src="/js/app_path_mascot.js?v=326"></script>
-<script defer fetchpriority="low" src="/js/app_chat_mascot.js?v=326"></script>
-<script defer fetchpriority="low" src="/js/app_celebrations.js?v=326"></script>
-<script defer src="/quiz_app.js?v=326"></script>
-<script defer fetchpriority="low" src="/pwa.js?v=326"></script>
+<script defer src="/quiz_data.js?v=327"></script>
+<script defer src="/js/curriculum_registry.js?v=327"></script>
+<script defer src="/js/curriculum_module_adapter.js?v=327"></script>
+<script defer src="/js/app_enrollment_catalog.js?v=327"></script>
+<script defer src="/js/app_enrollments.js?v=327"></script>
+<script defer src="/js/app_semester_enrollments.js?v=327"></script>
+<script defer src="/js/app_enrolled_dashboard.js?v=327"></script>
+<script defer src="/auth.js?v=327"></script>
+<script defer src="/js/app_progress_outbox.js?v=327"></script>
+<script defer src="/vendor/dompurify/purify.min.js?v=327"></script>
+<script defer src="/vendor/format-parser/entities.min.js?v=327"></script>
+<script defer src="/js/math_protocol.js?v=327"></script>
+<script defer src="/js/math_worker_client.js?v=327"></script>
+<script defer src="/js/safe_formatting.js?v=327"></script>
+<script defer src="/js/app_helpers.js?v=327"></script>
+<script defer src="/js/app_subject_loader.js?v=327"></script>
+<script defer src="/js/app_offline_cache.js?v=327"></script>
+<script defer src="/js/app_directory_data.js?v=327"></script>
+<script defer src="/js/app_quiz_utils.js?v=327"></script>
+<script defer src="/js/app_transition_helpers.js?v=327"></script>
+<script defer src="/js/app_subject_helpers.js?v=327"></script>
+<script defer src="/js/app_question_render_bridge.js?v=327"></script>
+<script defer src="/js/curriculum_content_metadata.js?v=327"></script>
+<script defer fetchpriority="low" src="/js/app_curriculum_admin.js?v=327"></script>
+<script defer src="/js/question_runtime.js?v=327"></script>
+<script defer src="/js/app_v2_responses.js?v=327"></script>
+<script defer src="/js/app_v2_attempt.js?v=327"></script>
+<script defer src="/js/app_published_content.js?v=327"></script>
+<script defer src="/js/app_smart.js?v=327"></script>
+<script defer src="/js/app_regrading.js?v=327"></script>
+<script defer src="/js/app_published_menu.js?v=327"></script>
+<script defer fetchpriority="low" src="/js/app_v2_history_review.js?v=327"></script>
+<script defer src="/js/app_published_cache.js?v=327"></script>
+<script defer fetchpriority="low" src="/js/app_content_upload.js?v=327"></script>
+<script defer src="/js/content_schema.js?v=327"></script>
+<script defer fetchpriority="low" src="/js/app_admin_security.js?v=327"></script>
+<script defer fetchpriority="low" src="/js/app_admin_tabs.js?v=327"></script>
+<script defer src="/js/app_chat_controls.js?v=327"></script>
+<script defer src="/js/app_desktop_shell.js?v=327"></script>
+<script defer src="/js/app_desktop_ui.js?v=327"></script>
+<script defer src="/js/app_home_model.js?v=327"></script>
+<script defer fetchpriority="low" src="/vendor/react-question/account.min.js?v=327"></script>
+<script defer fetchpriority="low" src="/vendor/react-question/study-ui.min.js?v=327"></script>
+<script defer src="/js/app_you.js?v=327"></script>
+<script defer src="/js/app_home_data.js?v=327"></script>
+<script defer src="/js/app_desktop_home.js?v=327"></script>
+<script defer fetchpriority="low" src="/js/mascot_controller.js?v=327"></script>
+<script defer fetchpriority="low" src="/js/mascot_loop_data.js?v=327"></script>
+<script defer fetchpriority="low" src="/js/mascot_player.js?v=327"></script>
+<script defer fetchpriority="low" src="/js/app_path_mascot.js?v=327"></script>
+<script defer fetchpriority="low" src="/js/app_chat_mascot.js?v=327"></script>
+<script defer fetchpriority="low" src="/js/app_celebrations.js?v=327"></script>
+<script defer src="/quiz_app.js?v=327"></script>
+<script defer fetchpriority="low" src="/pwa.js?v=327"></script>
 </body>
 </html>

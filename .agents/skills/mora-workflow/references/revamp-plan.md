@@ -71,7 +71,7 @@ Execution order (owner-approved): **Stage 0 → Performance Stages 1–3 → Sta
 - **Outcome:** Test live on desktop and real phone, select winning direction (or hybrid), then update `DESIGN.md` + `docs/design/contract.json` cleanly before Stages 4–6.
 
 ### Stage 4 — Subtract Bad/Excess Motion & Apply Chosen Direction Foundation
-- **Skills:** `improve-animations` (`REMOVE.md` → `PERFORMANCE.md`) + `vercel-react-best-practices`.
+- **Skills:** `improve-animations` (`REMOVE.md` → `PERFORMANCE.md` → independent `REVIEW.md` gate) + `emil-design-eng` *(for surviving transitions)* + `vercel-react-best-practices`.
 - **Scope:**
   - Lock final motion/color/typography tokens from Stage P into `DESIGN.md` + `docs/design/contract.json`.
   - `MoraLandingPage.tsx`: move `scrollProgress` & `heroTilt` out of React `useState` into refs/compositor transforms, remove the 95 ms JS scroll hijack, fix the `00:14` blank-white flash caused by `key={activeCurriculum.id}` unmounting, pause offscreen SVGs with `IntersectionObserver`, and cut `stroke-dashoffset`/`background-position` repaints.
@@ -80,7 +80,7 @@ Execution order (owner-approved): **Stage 0 → Performance Stages 1–3 → Sta
 - **Checks:** `tests/ui-rules.test.cjs`, `npm run build:bundles`, desktop + mobile renders.
 
 ### Stage 5 — Signature Motion & Mobile-Native Polish
-- **Skills:** `emil-design-eng` + `improve-animations` (`INTERRUPT.md`) + `gestures` + `apple-design` + `mobile-native`.
+- **Skills:** `emil-design-eng` + `improve-animations` (`INTERRUPT.md` → independent `REVIEW.md` gate) + `gestures` + `apple-design` + `mobile-native`.
 - **Scope:**
   - `HomeView.tsx` & `home_carousel.css`: fix the 368 px 4×-speed carousel wraparound (exit past clip edge → invisible wrap → enter cleanly), replace hover `useState` with pure CSS `:hover`, and remove the sticky 240 ms touchpad wheel lock on Home topics.
   - `StudyPathView.tsx`, `js/app_path_mascot.js`, `js/mascot_player.js`: replace platform hover `useState` with CSS `:hover`, coordinate platform selection + scroll + mascot + dock into one interruptible target (no 210+260 ms lag queue), move mascot with GPU `transform` instead of `left`/`top`, and switch Lottie off SVG DOM mutation (`renderer: 'canvas'`).
@@ -88,7 +88,7 @@ Execution order (owner-approved): **Stage 0 → Performance Stages 1–3 → Sta
 - **Checks:** `tests/home-carousel.test.cjs`, `tests/mascot-controller.test.cjs`, `tests/ui-rules.test.cjs`, desktop + mobile visual review.
 
 ### Stage 6 — Real-UI App Tour & Quiz Walkthrough
-- **Skills:** `choreograph` + `emil-design-eng` + `mora-design`.
+- **Skills:** `choreograph` + `emil-design-eng` + `mora-design` + independent `REVIEW.md` gate.
 - **Scope:**
   - Replace duplicated fake mockup UI (`AppTourDemo.tsx`, `QuizWalkthroughDemo.tsx`) with a thin guided spotlight layer over the real `HomeView`, `StudyPathView`, and `QuestionPlayerView` fed isolated synthetic demo data (zero real writes/progress).
   - Replace `easeOutQuint` + full-screen SVG `<mask>` + per-frame `offsetHeight` thrash with an integer-snapped (`Math.round`), GPU-composited spotlight and ordered choreography (*settle layout/scroll → glide highlight → reveal readable copy → user-paced cue*).
@@ -97,9 +97,10 @@ Execution order (owner-approved): **Stage 0 → Performance Stages 1–3 → Sta
 - **Checks:** `npm run build:bundles`, `tests/ui-rules.test.cjs`, frame-by-frame scrub at 25% speed, desktop + mobile visual review.
 
 ### Stage 7 — Final Review Gate, Taste Lock-In & Optional Rive Mascot
-- **Skills:** `break-ui` + `improve-animations` (`REVIEW.md`) + Security gate + `mora-design` + `learn-taste`.
+- **Skills:** `break-ui` + independent `improve-animations` (`REVIEW.md`) + Security gate + `mora-design` + `learn-taste`.
 - **Scope:**
   - Compare final traces, request counts, and CLS videos against Stage 0 baseline.
   - Run `tests/ui-rules.test.cjs`, `tools/check_sync.py`, `tools/check_design.py`, and security regression checks.
   - Run `learn-taste` after owner acceptance to persist approved motion/visual rules cleanly into `DESIGN.md` / `tests/ui-rules.test.cjs`.
   - *(Optional Stage 7b, separate approval):* Convert the 10 mascot Lottie JSONs (~3.5 MB) into one compact Rive (`.riv`, ~30–80 KB) GPU state machine.
+  - *(Deferred Post-Revamp — Dedicated Landing Page Redesign, owner-noted 2026-12-31):* Upgrade the guest landing page into a more sophisticated showcase and replace `AuthenticMoraPathStage`'s recreated CSS platforms with the real lightweight `Platform` component (pure SVG/CSS from `src/modules/Platform.tsx`, inheriting Stage 5 upgrades while keeping cold landing FCP fast without eagerly loading Lottie).

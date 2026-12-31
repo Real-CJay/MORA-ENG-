@@ -5,6 +5,14 @@
 @source "./types.ts";
 @source "./papers";
 
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
 @font-face {
   font-family: "Mora Inter";
   src: url("../../../../vendor/inter/InterVariable.woff2") format("woff2");
@@ -132,5 +140,11 @@ body,
   .mora-pg-mascot-fab {
     bottom: 20px;
     right: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mora-modal-pop {
+    animation: none;
   }
 }
