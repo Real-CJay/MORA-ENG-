@@ -688,9 +688,16 @@ test('Permanent Rule: Tailwind v4 transition-property parity, crisp whole-screen
   const workflowMd = fs.readFileSync(path.join(ROOT, '.agents', 'skills', 'mora-workflow', 'SKILL.md'), 'utf8');
   const planMd = fs.readFileSync(path.join(ROOT, '.agents', 'skills', 'mora-workflow', 'references', 'revamp-plan.md'), 'utf8');
   assert.match(agentsMd, /REVIEW\.md/, 'AGENTS.md must retain the mandatory independent REVIEW.md gate');
+  assert.match(agentsMd, /binding engineering law/, 'AGENTS.md must treat active domain skills as binding engineering law');
+  assert.match(agentsMd, /Pre-Code Skill Gate/, 'AGENTS.md must enforce the Pre-Code Skill Gate before editing UI/motion code');
+  assert.match(agentsMd, /choreograph\/SKILL\.md/, 'AGENTS.md must include choreograph/SKILL.md Hard Rules in independent review for multi-element motion');
   assert.match(agentsMd, /Independent Review Verdict:/, 'AGENTS.md required report format must retain Independent Review Verdict');
   assert.match(workflowMd, /ask-emil/, 'mora-workflow/SKILL.md must retain the integrated ask-emil 4-step loop');
+  assert.match(workflowMd, /Pre-Code Skill Gate/, 'mora-workflow/SKILL.md must enforce the Pre-Code Skill Gate (Cast & Cut / Frequency Gate)');
   assert.match(workflowMd, /fresh read-only `research` subagent/, 'mora-workflow/SKILL.md must require an independent review subagent');
+  assert.match(workflowMd, /choreograph\/SKILL\.md[\s\S]*Hard Rules/, 'mora-workflow/SKILL.md must require un-blinded choreograph Hard Rules review when 2+ elements move');
+  assert.match(workflowMd, /close\/cancel\/back paths/, 'mora-workflow/SKILL.md must require local Playwright verification of close/cancel/back paths');
+  assert.match(workflowMd, /contact-sheet PNG/, 'mora-workflow/SKILL.md must require a stitched multi-frame contact-sheet PNG for multi-element transitions');
   assert.match(workflowMd, /translate.*rotate.*scale/, 'mora-workflow/SKILL.md must document the Tailwind v4 translate/rotate/scale transition rule');
   assert.match(workflowMd, /Stationary hit-boxes/, 'mora-workflow/SKILL.md must retain the stationary hit-box rule');
   assert.match(planMd, /Stage 4[\s\S]*REVIEW\.md[\s\S]*Stage 5[\s\S]*REVIEW\.md[\s\S]*Stage 6[\s\S]*REVIEW\.md[\s\S]*Stage 7[\s\S]*REVIEW\.md/, 'revamp-plan.md must include the independent REVIEW.md gate across Stages 4–7');

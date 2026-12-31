@@ -12,10 +12,11 @@ Stable guardrails for **Mora Quiz**. This file is not a stage plan; roadmap dire
 
 ## Automated Skill & Contract Steering
 
-Agents must automatically follow these project steering files without waiting for the owner to name skills:
+Agents must automatically follow these project steering files without waiting for the owner to name skills, resolving authority in this strict 3-tier order:
 
-- **UI / Visual Design (Production Mode):** Read `DESIGN.md` and `.agents/skills/mora-design/SKILL.md`.
-- **UI/Motion, Prototyping, Performance, Layout Stability, Mobile Feel, or Security Verification:** Read `.agents/skills/mora-workflow/SKILL.md` — it defines **Production Mode vs. Exploration/Prototype Mode** and automatically routes Emil's UI/motion workflow, performance tools (Chrome DevTools, Modern Web Guidance, React, Supabase), mobile-native checks, and security verification with zero stack conflicts.
+1. **Priority 1 — Safety, Scope & Owner's Latest Decision:** `AGENTS.md` architecture, security, data, content-boundary, git, and Tier 3 guardrails always hold and are never overridden by a generic skill.
+2. **Priority 2 — Binding Active Skills & Craft:** Active domain skills routed by `.agents/skills/mora-workflow/SKILL.md` (`choreograph`, `emil-design-eng`, `improve-animations`, `mobile-native`, `fix-layout-shift`, `vercel-react-best-practices`, `supabase-postgres-best-practices`, `security-audit`) plus `DESIGN.md` and `.agents/skills/mora-design/SKILL.md` are **binding engineering law**, never optional hints. Before editing UI/motion code, declare the active skill's **Pre-Code Skill Gate** (e.g., `choreograph` Cast & Cut list or `emil-design-eng` Frequency/Ingredients gate).
+3. **Priority 3 — Legacy Code & Older UI Rules:** Existing components and older tests never silently overrule a Skill Hard Rule. Whenever an older test or existing screen pattern conflicts with a Skill Hard Rule, **stop and escalate to the owner** (retire the old rule or explicitly waive the skill rule) instead of silently diluting the skill.
 
 ## Architecture & Data Guardrails
 
@@ -45,7 +46,7 @@ git log --oneline -n 15
 ## Production UI & Mobile Verification
 
 - **Enforceable UI Invariants:** Preserve every invariant tested by `node --test tests/ui-rules.test.cjs` (slim arrowless light scrollbars, custom `MoraSelect` popovers, keyed unified Januda Ayya chat stream, compositor-only motion using `transform`, `opacity`, and `clip-path` reveals — never `transition: all` or layout-geometry transitions except measured accordion `height` — with zero skeleton restarts and simultaneous Practice `Check` verdicts, card skeletons, unified option cards, and math layout). Never weaken or delete a rule test without explicit owner approval.
-- **Desktop + Mobile Verification:** Every authorized production UI batch must pass `tests/ui-rules.test.cjs`, pass an independent read-only `research` subagent review running `improve-animations` (`REVIEW.md` + `RULES.md`) on `git diff` + compiled CSS with verdict `Approve` before committing, verify interactive hover/click transitions mid-flight and inspect native browser renders at desktop (`1440×900`, `1024×768`) **and** mobile (`390×844`, `360×800`) per `docs/design/QUALITY.md`, and run `mobile-native` checks (flagging real-hardware touch/viewport/keyboard checks honestly).
+- **Desktop + Mobile Verification:** Every authorized production UI batch must pass `tests/ui-rules.test.cjs`, pass an un-blinded independent read-only `research` subagent review running `improve-animations` (`REVIEW.md` + `RULES.md`) **plus `choreograph/SKILL.md` Hard Rules when 2+ elements move** on `git diff`, compiled CSS, and newly mounted components (zero prompt exclusions hiding mounted modals or skill conflicts) with verdict `Approve` before committing, run a low-token local Playwright/Brave script across desktop (`1440×900`, `1024×768`) **and** mobile (`390×844`, `360×800`) per `docs/design/QUALITY.md` verifying immediate (`<100ms`) hover/click transitions, close/cancel/back paths (`×`, `Escape`), and a stitched multi-frame transition contact sheet for multi-element motion, and run `mobile-native` checks (flagging real-hardware touch/viewport/keyboard checks honestly).
 
 ## Universal Judgment Call Protocol (All Domains)
 
